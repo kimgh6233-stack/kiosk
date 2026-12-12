@@ -1,0 +1,20 @@
+{
+  "name": "인터랙티브 키오스크 · 로비 안내",
+  "short_name": "로비 키오스크",
+  "description": "삼성증권 잠실지점 로비 안내 키오스크",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "theme_color": "#1a43c8",
+  "background_color": "#f7f9ff",
+  "lang": "ko-KR",
+  "dir": "ltr",
+  "categories": ["business", "productivity"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
