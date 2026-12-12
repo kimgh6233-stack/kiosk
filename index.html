@@ -1115,7 +1115,7 @@ var subIdleT=0,resSec=30;
 function subArm(){clearTimeout(subIdleT);subIdleT=0;
  if(view!=='idle'||cat==null)return;
  subIdleT=setTimeout(()=>{subIdleT=0;if(view!=='idle'||cat==null)return;
-  cat=null;pg=0;renderTiles();lastTouch=Date.now()},20000)}
+  cat=null;pg=0;renderTiles();lastTouch=Date.now()},30000)}
 function subPoke(){if(cat!=null&&view==='idle')subArm()}
 document.addEventListener('pointerdown',subPoke,{capture:true,passive:true});
 document.addEventListener('touchstart',subPoke,{capture:true,passive:true});
@@ -3298,7 +3298,7 @@ html.kpCanvas body #kiosk{
 })();
 </script>
 <style id="bgmCss">
-/* 로비 배경음악(BGM) — 화면에는 아무 버튼도 두지 않는다.
+/* 로비 배경음악(BGM) — 단일 루프 트랙 한 개. 화면에는 아무 버튼도 두지 않는다.
    끄고 켜는 방법: 상단 오른쪽 날짜/시간(#clock)을 1.5초 안에 세 번 터치 → 켜짐↔꺼짐 (작은 토스트로만 알림) */
 #bgmBtn{display:none!important}
 #clock{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
@@ -3314,128 +3314,104 @@ html.kpCanvas body #kiosk{
 </style>
 <script id="bgmjs">
 /* ── 로비 배경음악(BGM) + 안내음 덕킹 ─────────────────────────────────────
-   피아노·바이올린·콘트라베이스 3중주 연주곡 3곡(bgm/bgm1~3.mp3)을
-   1 → 2 → 3 → 1 순서로 4초 크로스페이드로 끊김 없이 이어 재생해요.
-   · 평상시 볼륨 0.12 / 안내 음성이 나오는 동안은 끄지 않고 0.015로 아주 작게(덕킹)
-   · 안내가 끝나면 300ms 뒤 0.6초에 걸쳐 0.12로 복귀
-   · iOS는 <audio>.volume이 무시될 수 있어 AudioContext+GainNode를 먼저 쓰고,
-     못 쓰는 브라우저에서만 <audio>.volume 제어로 대체해요(무음 사고 방지).
-   · 첫 터치(pointerdown/touchstart/click)에 시작 — 브라우저 자동재생 정책
-   · 상단 우측 🎵 배경음 버튼: 켜기/끄기, 선택은 localStorage에 기억 */
+   v49d(2026-12-12): 곡 3개를 <audio> 두 개로 번갈아 크로스페이드하면 모바일에서
+   다음 곡을 버퍼링하며 끊겨서, ffmpeg로 3곡을 4초 크로스페이드로 이어 붙인
+   **한 파일(src: bgm/lobby_bgm.mp3, 8분 35초)** 을 <audio loop> 하나로 재생한다.
+   · 곡 전환 타이머·두 번째 오디오 play() 없음 → 곡 경계 끊김 원천 제거
+   · 평상시 볼륨 0.095 / 안내 음성이 나오는 동안 0.004 (평소의 4%, 끄지 않고 속삭이듯)
+   · iOS는 <audio>.volume이 무시될 수 있어 AudioContext + GainNode로 제어하고,
+     못 쓰는 브라우저에서만 <audio>.volume 으로 대체한다(무음 사고 방지)
+   · 첫 터치(pointerdown/touchstart/click)에서 ctx.resume()를 동기로 호출 — iOS 자동재생 정책
+   · 켜기/끄기: 상단 오른쪽 날짜/시간을 1.5초 안에 세 번 터치, 선택은 localStorage에 기억 */
 var BGM=(function(){
- var SRC=['./bgm/bgm1.mp3','./bgm/bgm2.mp3','./bgm/bgm3.mp3'];
- var LV_ON=0.12,LV_DUCK=0.015,XF=4.0,IN_S=0.25,OUT_S=0.6,RESTORE_MS=300;
- var on=true,started=false,cur=0,ti=0,fading=false,fadeT=0,restT=0,offT=0,blocked=0,duckN=0,btn=null;
- var els=[null,null],gn=[null,null],ac=null,mg=null,ok=false;
- var trc=[0,0],trt=[0,0],mv=LV_ON,mtv=LV_ON,tick=0;
+ var SRC='./bgm/lobby_bgm.mp3';
+ var LV_ON=0.095,LV_DUCK=0.004,IN_S=0.25,OUT_S=0.6,RESTORE_MS=300;   /* 평상시 0.095 · 안내 중 0.004(평소의 4%) */
+ var on=true,started=false,duckN=0,blocked=0,btn=null;
+ var el=null,gn=null,ac=null,mg=null,ok=false,acFail=0,why='init';
+ var trc=0,trt=1,mv=LV_ON,mtv=LV_ON,tick=0;
  try{if(localStorage.getItem('lobbyAI.bgm')==='off')on=false}catch(e){}
  function cl(v){return v<0?0:(v>1?1:v)}
  function ramp(p,v,t){var n=ac.currentTime;
   try{p.cancelScheduledValues(n);p.setValueAtTime(p.value,n);p.linearRampToValueAtTime(v,n+(t>0.02?t:0.02))}catch(e){try{p.value=v}catch(e2){}}}
- function setTrack(i,v,t){trt[i]=v;if(ok&&gn[i])ramp(gn[i].gain,v,t);else tickStart()}
+ function setTrack(v,t){trt=v;if(ok&&gn)ramp(gn.gain,v,t);else tickStart()}
  function setMaster(v,t){mtv=v;if(ok&&mg)ramp(mg.gain,v,t);else tickStart()}
  /* AudioContext를 못 쓰는 브라우저용: 볼륨을 40ms 간격으로 부드럽게 옮겨요 */
  function tickStep(){
-  var moving=false,i,d;
-  for(i=0;i<2;i++){d=trt[i]-trc[i];if(d>0.004||d<-0.004){trc[i]+=d*0.16;moving=true}else{trc[i]=trt[i]}}
-  d=mtv-mv;if(d>0.004||d<-0.004){mv+=d*0.16;moving=true}else{mv=mtv}
-  for(i=0;i<2;i++){try{els[i].volume=cl(trc[i]*mv)}catch(e){}}
+  var moving=false,d;
+  d=trt-trc;if(d>0.004||d<-0.004){trc+=d*0.16;moving=true}else{trc=trt}
+  d=mtv-mv;if(d>0.002||d<-0.002){mv+=d*0.16;moving=true}else{mv=mtv}
+  try{el.volume=cl(trc*mv)}catch(e){}
   if(!moving&&tick){clearInterval(tick);tick=0}
  }
  function tickStart(){if(ok||tick)return;tick=setInterval(tickStep,40)}
- function mk(i){
+ function mk(){
   var a=new Audio();
-  try{a.preload='none'}catch(e){}
+  try{a.preload='auto';a.loop=true}catch(e){}
   try{a.setAttribute('playsinline','');a.setAttribute('webkit-playsinline','')}catch(e){}
-  a.addEventListener('timeupdate',function(){if(i===cur)watch()});
-  a.addEventListener('ended',function(){if(i===cur)advance()});
-  a.addEventListener('error',function(){if(i===cur&&a.getAttribute('src'))setTimeout(function(){if(i===cur)advance()},800)});
+  a.addEventListener('error',function(){if(a.getAttribute('src'))why='audio-error';});
   return a
  }
  function initAudio(){
   if(ac!==null)return;
+  var AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC){acFail=99;ac=false;why='no-audiocontext';return}
   try{
-   var AC=window.AudioContext||window.webkitAudioContext;
-   if(!AC){ac=false;return}
-   ac=new AC();
+   ac=new AC();why='ctx:'+ac.state;
    mg=ac.createGain();mg.gain.value=LV_ON;mg.connect(ac.destination);
-   /* createMediaElementSource는 한 요소라도 실패하면 그 요소가 조용해지므로 먼저 확인 */
+   /* 한 요소만 연결한다. ./bgm/lobby_bgm.mp3 는 같은 오리진이라 CORS 없이 그대로 붙는다 */
    var probe=ac.createMediaElementSource(new Audio());probe.connect(ac.destination);
-   var g0=ac.createGain(),g1=ac.createGain();g0.gain.value=0;g1.gain.value=0;
-   ac.createMediaElementSource(els[0]).connect(g0);g0.connect(mg);
-   ac.createMediaElementSource(els[1]).connect(g1);g1.connect(mg);
-   gn[0]=g0;gn[1]=g1;ok=true;
-   for(var i=0;i<2;i++){try{els[i].volume=1}catch(e){}}
-  }catch(e){ok=false;gn=[null,null];try{if(ac&&ac.close)ac.close()}catch(e2){}mg=null;ac=false}
+   var g=ac.createGain();g.gain.value=1;
+   ac.createMediaElementSource(el).connect(g);g.connect(mg);
+   gn=g;ok=true;acFail=0;why='graph';
+   try{ac.onstatechange=function(){why='ctx:'+ac.state;
+     if(ac.state!=='running'){try{ac.resume()}catch(e){}}}}catch(e){}
+   try{el.volume=1}catch(e){}
+   setTrack(trt,0.05);setMaster(duckN?LV_DUCK:(mtv||LV_ON),0.05);
+  }catch(e){
+   ok=false;gn=null;acFail++;why='graph-fail:'+((e&&(e.name||e.message))||'?');
+   try{if(ac&&ac.close)ac.close()}catch(e2){}
+   mg=null;ac=(acFail>=3?false:null);      /* 3번까지 다시 시도, 그 뒤엔 <audio>.volume 대체 */
+  }
  }
- function playEl(i){var a=els[i],p=null;try{p=a.play()}catch(e){}
+ function resumeCtx(){try{if(ac&&ac.state!=='running'&&ac.resume)ac.resume()}catch(e){}}
+ function retryAudio(){if(ok||ac===false)return;initAudio();resumeCtx()}
+ function playEl(){resumeCtx();var p=null;try{p=el.play()}catch(e){}
   if(p&&p.then)p.then(function(){blocked=0},function(){blocked=1});return p}
  function start(){
   if(started)return;started=true;
-  initAudio();
-  try{if(ac&&ac.state!=='running'&&ac.resume)ac.resume()}catch(e){}
-  try{els[cur].src=SRC[ti];els[cur].preload='auto'}catch(e){}
-  playEl(cur);
-  setTrack(cur,1,1.5);setMaster(LV_ON,0.001);
- }
- function watch(){
-  if(!started||!on||fading)return;
-  var a=els[cur];if(!a||a.paused)return;
-  var d=a.duration;
-  if(!d||!isFinite(d)||d<8)return;
-  if(d-a.currentTime<=XF+0.5)advance();
- }
- function advance(){
-  if(fading)return;
-  var oldI=cur,nx=1-cur,ni=(ti+1)%3;
-  fading=true;ti=ni;
-  try{els[nx].src=SRC[ni];els[nx].preload='auto'}catch(e){}
-  playEl(nx);
-  setTrack(nx,1,XF);setTrack(oldI,0,XF);
-  clearTimeout(fadeT);fadeT=setTimeout(finish,XF*1000+150);
- }
- function finish(){
-  var oldI=1-cur;fading=false;
-  try{var o=els[oldI];o.pause();o.removeAttribute('src');if(o.load)o.load()}catch(e){}
-  cur=1-cur;
-  setTrack(cur,1,0.05);setTrack(1-cur,0,0.05);
+  initAudio();resumeCtx();
+  try{if(!el.getAttribute('src')){el.src=SRC}el.load&&el.load()}catch(e){}
+  playEl();setTrack(1,1.5);setMaster(LV_ON,0.001);
  }
  function duck(v){
   duckN=v?1:0;
   if(!started||!on)return;
   setMaster(v?LV_DUCK:LV_ON,v?IN_S:OUT_S);
  }
- function duckOn(){clearTimeout(restT);restT=0;duck(true)}
+ var restT=0;
+ function duckOn(){clearTimeout(restT);restT=0;duck(true)}                 /* 안내 시작: 예약된 복귀를 취소 */
  function duckOff(){clearTimeout(restT);restT=setTimeout(function(){duck(false)},RESTORE_MS)}
- function paint(){
-  if(!btn)return;
-  btn.className=on?'':'off';
-  btn.setAttribute('aria-pressed',on?'true':'false');
-  btn.setAttribute('aria-label',on?'배경음 켜짐. 누르면 끕니다.':'배경음 꺼짐. 누르면 켭니다.');
-  btn.innerHTML='<span class="bgic">'+(on?'🎵':'🔇')+'</span><span class="bgtx">배경음</span><span class="bgst">'+(on?'켜짐':'꺼짐')+'</span>';
- }
- function setOn(v){
-  on=!!v;
-  try{localStorage.setItem('lobbyAI.bgm',on?'on':'off')}catch(e){}
-  paint();
-  try{if(ac&&ac.state!=='running'&&ac.resume)ac.resume()}catch(e){}
-  if(on){
-   clearTimeout(offT);offT=0;
-   if(!started)start();
-   else{setMaster(duckN?LV_DUCK:LV_ON,0.8);if(els[cur].paused)playEl(cur)}
-  }else{
-   setMaster(0,0.7);
-   clearTimeout(offT);
-   offT=setTimeout(function(){if(!on)try{els[cur].pause()}catch(e){}},800);
-  }
- }
- /* 화면에는 버튼을 두지 않는다. 날짜/시간(#clock)을 1.5초 안에 세 번 터치하면 켜짐↔꺼짐 */
  function toast(msg){
   var t=document.getElementById('bgmToast');
   if(!t){t=document.createElement('div');t.id='bgmToast';t.setAttribute('role','status');t.setAttribute('aria-live','polite');document.body.appendChild(t)}
   t.textContent=msg;t.classList.add('show');
   clearTimeout(toast.t);toast.t=setTimeout(function(){try{t.classList.remove('show')}catch(e){}},1500);
  }
+ function setOn(v){
+  on=!!v;
+  try{localStorage.setItem('lobbyAI.bgm',on?'on':'off')}catch(e){}
+  resumeCtx();
+  if(on){
+   clearTimeout(setOn.t);setOn.t=0;
+   if(!started)start();
+   else{setMaster(duckN?LV_DUCK:LV_ON,0.8);if(el.paused)playEl()}
+  }else{
+   setMaster(0,0.7);
+   clearTimeout(setOn.t);
+   setOn.t=setTimeout(function(){if(!on)try{el.pause()}catch(e){}},800);
+  }
+ }
+ /* 화면에는 버튼을 두지 않는다. 날짜/시간(#clock)을 1.5초 안에 세 번 터치하면 켜짐↔꺼짐 */
  function mount(){
   var old=document.getElementById('bgmBtn');
   if(old&&old.parentNode)old.parentNode.removeChild(old);   /* 예전 화면에 남은 버튼도 숨김 */
@@ -3452,8 +3428,8 @@ var BGM=(function(){
    if(n>=3){n=0;setOn(!on);toast(on?'🎵 배경음 켜짐':'🎵 배경음 꺼짐')}
   }
   /* 한 번 누름이 두 번으로 세어지지 않게 '한 종류의 이벤트'만 듣는다.
-     (pointerdown 은 아이폰·패드·안드로이드 모두에서 터치 즉시 들어온다.
-      pointer 이벤트가 없는 옛 브라우저에서만 touchstart/mousedown 두 가지를 쓰고 시간으로 중복을 막는다) */
+     pointerdown 은 아이폰·패드·안드로이드 모두에서 터치 즉시 들어온다.
+     pointer 이벤트가 없는 옛 브라우저에서만 touchstart/mousedown 두 가지를 쓰고 시간으로 중복을 막는다 */
   if(window.PointerEvent){
    ck.addEventListener('pointerdown',tap);
   }else{
@@ -3464,38 +3440,38 @@ var BGM=(function(){
    ck.addEventListener('mousedown',tapMouse);
   }
  }
- function gest(e){
-  if(e&&e.target&&e.target.closest&&e.target.closest('#bgmBtn'))return;
-  try{if(ac&&ac.state!=='running'&&ac.resume)ac.resume()}catch(e2){}
+ function gest(){
+  resumeCtx();                /* 첫 터치(터치/포인터/클릭) 안에서 동기로 깨운다 — iOS 자동재생 정책 */
+  if(!ok&&ac!==false)retryAudio();
   if(!started){if(on)start();return}
-  if(on&&els[cur]&&els[cur].paused)playEl(cur);
+  if(on&&el&&el.paused)playEl();
  }
  function state(){
-  var e=els[cur]||{};var lv=ok&&mg?mg.gain.value:(trc[cur]*mv);var tk=ok&&gn[cur]?gn[cur].gain.value:trc[cur];
-  return{on:on,started:started,ok:ok,cur:cur,ti:ti,fading:fading,src:e.src||'',paused:!!e.paused,
+  var lv=ok&&mg?mg.gain.value:(trc*mv);var tk=ok&&gn?gn.gain.value:trc;
+  return{on:on,started:started,ok:ok,why:why,acFail:acFail,cur:0,ti:0,fading:false,
+   src:el.getAttribute('src')||'',paused:!!el.paused,loop:el.loop,
    level:+Number(lv||0).toFixed(3),track:+Number(tk||0).toFixed(3),eff:+Number((lv||0)*(tk||0)).toFixed(3),
-   volume:+Number(e.volume||0).toFixed(3),time:+Number(e.currentTime||0).toFixed(2),
-   dur:+Number(e.duration||0).toFixed(2),ctx:ac?ac.state:'none',duck:duckN,blocked:blocked}
+   volume:+Number(el.volume||0).toFixed(3),time:+Number(el.currentTime||0).toFixed(2),
+   dur:+Number(el.duration||0).toFixed(2),ctx:ac?ac.state:'none',duck:duckN,blocked:blocked}
  }
- els[0]=mk(0);els[1]=mk(1);
+ el=mk();el.src=SRC;
  mount();
- var API={state:state,on:function(){return on},set:setOn,els:els,ctx:function(){return ac}};
+ var API={state:state,on:function(){return on},set:setOn,els:[el],ctx:function(){return ac}};
  document.addEventListener('pointerdown',gest,{capture:true,passive:true});
  document.addEventListener('touchstart',gest,{capture:true,passive:true});
  document.addEventListener('click',gest,{capture:true,passive:true});
  document.addEventListener('keydown',gest,{capture:true,passive:true});
  document.addEventListener('visibilitychange',function(){
   if(document.visibilityState!=='visible')return;
-  try{if(ac&&ac.state!=='running'&&ac.resume)ac.resume()}catch(e){}
-  if(started&&on&&els[cur]&&els[cur].paused)playEl(cur);
+  resumeCtx();
+  if(started&&on&&el.paused)playEl();
  });
- /* 1.2초마다 안전 점검: 크로스페이드 시점 확인 + 멈춰 있으면 다시 재생 + 컨텍스트 복구 */
+ /* 1.2초마다 안전 점검: 멈춰 있으면 다시 재생 + 컨텍스트 복구 + loop 보정 */
  setInterval(function(){
   if(!started||!on)return;
-  if(ac&&ac.state==='suspended'){try{ac.resume()}catch(e){}}
-  var a=els[cur];if(!a)return;
-  if(a.paused){if(a.getAttribute('src'))playEl(cur);else{try{a.src=SRC[ti];playEl(cur);setTrack(cur,1,0.4)}catch(e){}}}
-  else watch();
+  if(ac&&ac.state==='suspended')resumeCtx();
+  if(el.paused)playEl();
+  else if(el.duration&&isFinite(el.duration)&&el.currentTime>=el.duration-0.05&&!el.loop){el.currentTime=0;playEl()}
  },1200);
  window.bgmDuckOn=duckOn;window.bgmDuckOff=duckOff;
  try{window.__lobby&&(window.__lobby.bgm=function(){return API.state()})}catch(e){}
