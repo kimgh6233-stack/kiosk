@@ -4020,15 +4020,15 @@ html body .hero #micBtn #bellTip{
   font-family:inherit!important;font-size:15px!important;font-weight:800!important;
   letter-spacing:-.01em!important;line-height:1.2!important;white-space:nowrap!important;
   z-index:2!important;cursor:pointer;
-  /* 2026-12-12: 2초 등장 → 7초 유지 → 2초 사라짐 → 5초 숨김(총 16초 반복). opacity만 제어해 레이아웃 고정 */
-  animation:bellTipFade 16s linear infinite;
+  /* 2026-12-12: 3.5초 등장 → 7초 유지 → 3.5초 사라짐 → 5초 숨김(총 19초 반복). opacity만 제어해 레이아웃 고정 */
+  animation:bellTipFade 19s ease-in-out infinite;
 }
-/* 0~2초 나타남(0~12.5%) · 2~9초 유지(12.5~56.25%) · 9~11초 사라짐(56.25~68.75%) · 11~16초 숨김(68.75~100%) */
+/* 0~3.5초 나타남(0~18.42%) · 3.5~10.5초 유지(18.42~55.26%) · 10.5~14초 사라짐(55.26~73.68%) · 14~19초 숨김(73.68~100%) */
 @keyframes bellTipFade{
   0%{opacity:0}
-  12.5%{opacity:1}
-  56.25%{opacity:1}
-  68.75%{opacity:0}
+  18.42%{opacity:1}
+  55.26%{opacity:1}
+  73.68%{opacity:0}
   100%{opacity:0}
 }
 @media (min-width:761px){
