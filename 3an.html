@@ -4088,9 +4088,17 @@ html body .hero #micBtn #bellTip{
   font-family:inherit!important;font-size:15px!important;font-weight:800!important;
   letter-spacing:-.01em!important;line-height:1.2!important;white-space:nowrap!important;
   z-index:2!important;cursor:pointer;
-  animation:bellTipIn .55s ease-out both;
+  /* 2026-12-12: 2초 등장 → 7초 유지 → 2초 사라짐 → 7초 숨김(총 18초 반복). opacity만 제어해 레이아웃 고정 */
+  animation:bellTipFade 18s linear infinite;
 }
-@keyframes bellTipIn{from{opacity:0}to{opacity:1}}
+/* 0~2초 나타남(0~11.11%) · 2~9초 유지(11.11~50%) · 9~11초 사라짐(50~61.11%) · 11~18초 숨김(61.11~100%) */
+@keyframes bellTipFade{
+  0%{opacity:0}
+  11.11%{opacity:1}
+  50%{opacity:1}
+  61.11%{opacity:0}
+  100%{opacity:0}
+}
 @media (min-width:761px){
   html body .hero button#micBtn #bellTip,
   html body .hero #micBtn #bellTip{
