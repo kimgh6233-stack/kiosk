@@ -672,7 +672,7 @@ C. 창구 안내: 신분증·서류 확인, 계좌 상태 변경, 상품·대출
 - 목록에 없는 업무로 오신 고객(달력 받으러 오신 분 포함): 번호표를 뽑고(이미 뽑으셨다면 그대로) 창구 대기. 목록에 없는 앱 문의는 로비매니저`;
 
 const DEF_SET={notice:"현재 모바일 정보를 옮기는 시스템 기능 장애로, 모바일 신분증만 소지하신 고객님은 금일 창구 업무를 보시기 어려운 점 양해 부탁드립니다.",noticeDate:'2026-12-07',noticeKeys:['신분증','비대면 서류','서류 제출','서류제출'],noticeKeysFor:"현재 모바일 정보를 옮기는 시스템 기능 장애로, 모바일 신분증만 소지하신 고객님은 금일 창구 업무를 보시기 어려운 점 양해 부탁드립니다.",brand:'인터랙티브 키오스크',ai:'on',headlines:'궁금하신 업무를 눌러 주세요|주차 · 운영시간 · 앱 사용법, 눌러서 확인해 주세요',
- fallback:'제가 정확히 답변드리기 어려운 내용입니다. 자세한 내용은 로비매니저에게 여쭤봐 주세요.',resultSec:14,listenSec:8,engine:'device',voiceGender:'female',voiceName:'',claudeVoice:'buttery',rate:0.92,pin:'0000',
+ fallback:'제가 정확히 답변드리기 어려운 내용입니다. 자세한 내용은 로비매니저에게 여쭤봐 주세요.',resultSec:30,listenSec:8,engine:'device',voiceGender:'female',voiceName:'',claudeVoice:'buttery',rate:0.92,pin:'0000',
  tStart:'08:30',tDoor:'08:55',tCash:'09:30',textMode:'auto',autoLearn:'on',
  deadlines:'해외주식 타사 대체출고 번호표=13:30\n해외주식 타사대체=14:00\n법인·상속 업무=14:00\n계좌개설=14:30\n현금 입출금=15:00\n일반 업무=15:30\n번호표 발급=15:50',
  ticketPhrase:'번호표가 없으시면 뽑으시고, 있으시면 창구 번호표 대기 부탁드립니다.',callAnnounce:'on',idleVoiceSec:60,pinned:'삼성증권 앱이 안 돼요\n주차\nmPOP 앱 사용법\n계좌 비밀번호\n외국인 업무 (해당 서류 지참)\n주문 정정·취소\n미성년자녀 업무 (해당 서류 지참)\n계좌 개설 (대면·비대면)\n대면 매수·매도\nPB 상담\n담당 PB\n법인 업무 (해당 서류 지참)\nISA 서민형 서류\n상속 처리\nIRP 필요서류',pageUrl:'https://claude.ai/artifact/NmbWnd4uQCD21zQyUhtB6L',idleVoice:'안녕하십니까 고객님. 어느 창구로 가야 할지 주차 운영시간 앱 사용법이 궁금하시면 화면의 업무를 눌러 주세요. 번호표를 뽑기 전이든 뽑은 뒤든 먼저 확인하시면 빠르게 안내해 드리겠습니다.',callPhrase:'로비매니저님, 고객님께서 도움을 필요로 하십니다. {업무} 관련 문의입니다.'};
@@ -1107,12 +1107,12 @@ $('pgPrev').onclick=goPrev;$('pgNext').onclick=()=>goPage(1);
  t.addEventListener('pointerup',e=>{if(sx==null)return;const dx=e.clientX-sx;sx=null;if(Math.abs(dx)>70){moved=true;if(dx<0&&!$('pgNext').disabled)goPage(1);else if(dx>0&&!$('pgPrev').disabled)goPrev()}});
  t.addEventListener('click',e=>{if(moved){e.stopPropagation();e.preventDefault();moved=false}},true);}
 setInterval(()=>{if(view==='idle'&&pg===0)adapt()},10*60000);
-/* 중메뉴(4가지 분류 안)에서 6초, 결과 안내 화면에서 30초 동안 터치가 없으면 첫 화면으로 */
+/* 중메뉴(4가지 분류 안)에서 8초, 결과 안내 화면에서 30초 동안 터치가 없으면 첫 화면으로 */
 var subIdleT=0,resSec=30;
 function subArm(){clearTimeout(subIdleT);subIdleT=0;
  if(view!=='idle'||cat==null)return;
  subIdleT=setTimeout(()=>{subIdleT=0;if(view!=='idle'||cat==null)return;
-  cat=null;pg=0;renderTiles();lastTouch=Date.now()},6000)}
+  cat=null;pg=0;renderTiles();lastTouch=Date.now()},8000)}
 function subPoke(){if(cat!=null&&view==='idle')subArm()}
 document.addEventListener('pointerdown',subPoke,{capture:true,passive:true});
 document.addEventListener('touchstart',subPoke,{capture:true,passive:true});
@@ -1276,8 +1276,8 @@ async function showResult(r,heardText,noLog,src){
  if(r.callOnly)await speak('네 고객님, 로비매니저를 바로 불러드리겠습니다.');else await speak(csSay(r,r.answer+(r.choices&&r.choices.length<=5?' '+r.choices.map((c,i)=>`${i+1}번, ${c.label}`).join('. ')+'.':'')));
  if(r.cat==='B'&&my===seq)await announce(r.title||'방문',r.call,my);
  if(my!==seq||view!=='result')return;
- /* 결과 안내 화면은 최소 30초 유지(서류·안내문을 읽을 시간) */
- resGo(Math.max(r.cat==='B'?90:r.choices?40:(+S().resultSec||14),30));
+ /* 결과 안내 화면은 기본 30초 유지(서류·안내문을 읽을 시간). 프로그레스 바·'N초 뒤' 글자가 이 값 하나만 따른다 */
+ resGo(Math.max(r.cat==='B'?90:r.choices?40:(+S().resultSec||30),30));
 }
 /* 결과 화면을 스크롤 없이 한 화면에 맞춰요: 글자를 큰 크기부터 조금씩 줄여 가며 맞춤 */
 function fitResult(){const body=$('rBody'),t=$('rText'),side=$('rSide'),big=document.body.classList.contains('big');
