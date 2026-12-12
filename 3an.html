@@ -3949,18 +3949,25 @@ var BGM=(function(){
   if(!ck||ck.__bgmTap)return;
   ck.__bgmTap=1;
   ck.setAttribute('title','날짜를 세 번 누르면 배경음이 켜지거나 꺼집니다');
-  var n=0,last=0,lastEvt=0;
+  var n=0,last=0;
   function tap(){
    var now=Date.now();
-   if(now-lastEvt<60)return;               /* 같은 터치의 pointerdown+click 중복 방지 */
-   lastEvt=now;
    if(now-last>1500)n=0;                   /* 1.5초 넘게 쉬면 처음부터 */
    last=now;n++;
    if(n>=3){n=0;setOn(!on);toast(on?'🎵 배경음 켜짐':'🎵 배경음 꺼짐')}
   }
-  ck.addEventListener('pointerdown',tap);
-  ck.addEventListener('touchstart',tap,{passive:true});
-  ck.addEventListener('click',tap);
+  /* 한 번 누름이 두 번으로 세어지지 않게 '한 종류의 이벤트'만 듣는다.
+     (pointerdown 은 아이폰·패드·안드로이드 모두에서 터치 즉시 들어온다.
+      pointer 이벤트가 없는 옛 브라우저에서만 touchstart/mousedown 두 가지를 쓰고 시간으로 중복을 막는다) */
+  if(window.PointerEvent){
+   ck.addEventListener('pointerdown',tap);
+  }else{
+   var lastTouch=0;
+   function tapTouch(){lastTouch=Date.now();tap()}
+   function tapMouse(){if(Date.now()-lastTouch<700)return;tap()}   /* 터치 뒤 따라오는 가짜 mousedown 무시 */
+   ck.addEventListener('touchstart',tapTouch,{passive:true});
+   ck.addEventListener('mousedown',tapMouse);
+  }
  }
  function gest(e){
   if(e&&e.target&&e.target.closest&&e.target.closest('#bgmBtn'))return;
