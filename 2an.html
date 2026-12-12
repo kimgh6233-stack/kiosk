@@ -3700,13 +3700,13 @@ html body #noticePop .nf,html body #noticePop .nf span{color:rgba(214,226,250,.6
 @media (min-width:761px) and (orientation:landscape){
   html body .hero{padding-top:0!important}
   html body .hero #an2eyebrow{
-    position:absolute!important;top:14.5%!important;left:10px!important;right:10px!important;
+    position:absolute!important;top:14%!important;left:10px!important;right:10px!important;
     margin:0!important;text-align:center!important;
     font-size:clamp(15px,1.45vw,26px)!important;line-height:1.3!important}
-  html body .hero #headline{top:18.5%!important;font-size:clamp(27px,3.15vw,52px)!important;line-height:1.26!important}
-  html body .hero button#micBtn.mic,html body .hero #micBtn{top:48%!important}
-  html body .hero .miclbl{top:77%!important}
-  html body .hero .ladder{bottom:14px!important}
+  html body .hero #headline{top:24.5%!important;font-size:clamp(27px,3.15vw,52px)!important;line-height:1.26!important}
+  html body .hero button#micBtn.mic,html body .hero #micBtn{top:43.5%!important}
+  html body .hero .miclbl{top:71.5%!important}
+  html body .hero .ladder{bottom:6.5%!important}
 }
 @media (min-width:761px) and (orientation:landscape){
   html body .hero button#micBtn.mic,html body .hero #micBtn{
@@ -3754,15 +3754,15 @@ body:has(#s2theme) #bgmBtn{background:rgba(255,255,255,.12);color:#e8edf8;border
 /* ── 로비 배경음악(BGM) + 안내음 덕킹 ─────────────────────────────────────
    피아노·바이올린·콘트라베이스 3중주 연주곡 3곡(bgm/bgm1~3.mp3)을
    1 → 2 → 3 → 1 순서로 4초 크로스페이드로 끊김 없이 이어 재생해요.
-   · 평상시 볼륨 0.30 / 안내 음성이 나오는 동안은 끄지 않고 0.05로 작게(덕킹)
-   · 안내가 끝나면 300ms 뒤 0.6초에 걸쳐 0.30으로 복귀
+   · 평상시 볼륨 0.12 / 안내 음성이 나오는 동안은 끄지 않고 0.015로 아주 작게(덕킹)
+   · 안내가 끝나면 300ms 뒤 0.6초에 걸쳐 0.12로 복귀
    · iOS는 <audio>.volume이 무시될 수 있어 AudioContext+GainNode를 먼저 쓰고,
      못 쓰는 브라우저에서만 <audio>.volume 제어로 대체해요(무음 사고 방지).
    · 첫 터치(pointerdown/touchstart/click)에 시작 — 브라우저 자동재생 정책
    · 상단 우측 🎵 배경음 버튼: 켜기/끄기, 선택은 localStorage에 기억 */
 var BGM=(function(){
  var SRC=['./bgm/bgm1.mp3','./bgm/bgm2.mp3','./bgm/bgm3.mp3'];
- var LV_ON=0.30,LV_DUCK=0.05,XF=4.0,IN_S=0.25,OUT_S=0.6,RESTORE_MS=300;
+ var LV_ON=0.12,LV_DUCK=0.015,XF=4.0,IN_S=0.25,OUT_S=0.6,RESTORE_MS=300;
  var on=true,started=false,cur=0,ti=0,fading=false,fadeT=0,restT=0,offT=0,blocked=0,duckN=0,btn=null;
  var els=[null,null],gn=[null,null],ac=null,mg=null,ok=false;
  var trc=[0,0],trt=[0,0],mv=LV_ON,mtv=LV_ON,tick=0;
