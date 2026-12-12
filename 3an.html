@@ -1258,6 +1258,14 @@ window.noticePolish=async function(t){if(!sample)return {n:t,keys:[]};try{const 
 
 JSON 하나로만 답하세요: {"notice":"안내문","keys":["단어"]}`,{modelTier:'quick',cache:false});const n=r&&typeof r.notice==='string'?r.notice.trim():'';const k=r&&Array.isArray(r.keys)?r.keys.map(x=>String(x).trim()).filter(x=>x.length>=2&&x.length<=12).slice(0,6):[];return {n:n&&n.length<=300?n:t,keys:k}}catch(e){return {n:t,keys:[]}}}
 window.noticeSave=async function(t,msgEl,keys){M.set.notice=t||'';M.set.noticeDate=t?dayKey():'';M.set.noticeKeys=Array.isArray(keys)?keys:[];M.set.noticeKeysFor=t||'';await saveMenu(msgEl);try{renderTiles()}catch(e){}}
+/* 미성년자녀 업무 큰 문구: 괄호가 줄 중간에서 찢어지지 않게 화면 표시만 5줄로 정돈 (원문 reply·음성은 그대로 → MP3 해시 그대로) */
+const MINOR_RE=/^대면 미성년자 업무\s*[\(（]대면 계좌개설\s*[,·]\s*OTP\s*[,·]\s*CDD[\)）]\s*시 창구에서 도와드리겠습니다\./;
+function minorDispHTML(t){const s=String(t==null?'':t).replace(/\s+/g,' ').trim();if(!MINOR_RE.test(s))return '';
+ return '<span class="ln">대면 미성년자 업무는</span>'
+  +'<span class="ln">창구에서 도와드리겠습니다.</span>'
+  +'<span class="ln sub">(대면 계좌개설 · OTP · CDD)</span>'
+  +'<span class="ln">기본 서류를 준비하시고</span>'
+  +'<span class="ln">번호표를 뽑아주세요.</span>'}
 async function showResult(r,heardText,noLog,src){
  if(r&&!r.__nd&&!r.callOnly&&typeof window.showNoticeThen==='function'&&noticeRelated(r.title)&&(window.__ntFor!==r.title||Date.now()-(window.__ntAt||0)>60000)){window.__ntFor=r.title;window.__ntAt=Date.now();window.showNoticeThen(()=>showResult({...r,__nd:1},heardText,noLog,src));return}
  if(r.title==='오늘의 특이사항')r={...r,answer:noticeText()};r={...r,answer:csText(r.answer)};
@@ -1275,7 +1283,7 @@ async function showResult(r,heardText,noLog,src){
  clearTimeout(resTimer);clearTimeout(idleTimer);stopSpeak();stopCallWatch();$('result').style.visibility='hidden';show('result');$('result').className='c-'+type+(r.docs||r.choices||r.path?' hasSide':'')+(r.choices&&r.choices.length>8?' wideC':'')+(r.path?' hasPath':'');$('rBack').classList.toggle('hide',!r.path);
  $('rIcon').className='icon';$('rIcon').innerHTML=ICONS[type];
  $('rTag').textContent=r.cat==='R'?'한 번 더 말씀해 주시겠습니까?':(r.title?r.title+' · ':'')+(TYPES[type]||'');
- $('rText').textContent=r.answer;
+ {const MHK=minorDispHTML(r.answer);if(MHK){$('rText').dataset.raw='1';$('rText').innerHTML=MHK}else{delete $('rText').dataset.raw;$('rText').textContent=r.answer}}
  $('rHeard').textContent=heardText&&!heardText.startsWith('(화면')?'말씀하신 내용: “'+heardText+'”':'';
  $('rCall').classList.add('hide');
  if(r.cat!=='R'&&heardText)hist.push({q:heardText,a:r.answer});hist=hist.slice(-3);
@@ -1304,11 +1312,11 @@ window.__lobby={showResult:(...a)=>showResult(...a),fromSc,goIdle,M:()=>M};
 $('rBack').onclick=()=>{if(!cur)return;const sc=M.sc.find(s=>s.name===cur.title);if(sc&&sc.choices)showResult(fromSc(sc),'(화면 선택) '+sc.name,true,'tile')};
 $('rChoices').onclick=e=>{const b=e.target.closest('button');if(!b||!cur||!cur.choices)return;const sc=M.sc.find(s=>s.name===cur.title)||{name:cur.title};const c=cur.choices[+b.dataset.c];if(c)showResult(fromChoice(sc,c),cur.heard||'(화면 선택) '+sc.name,false,'tile')};
 $('fbOk').onclick=()=>{if(!cur)return;addLog({t:Date.now(),kind:'fb',v:'ok',sc:cur.title||''});clearTimeout(resTimer);stopSpeak();
- document.querySelectorAll('.fbside').forEach(e=>e.classList.add('hide'));$('rText').textContent='도움이 되어 다행입니다. 감사합니다, 좋은 하루 보내세요.';resTimer=setTimeout(goIdle,4000)};
+ document.querySelectorAll('.fbside').forEach(e=>e.classList.add('hide'));delete $('rText').dataset.raw;$('rText').textContent='도움이 되어 다행입니다. 감사합니다, 좋은 하루 보내세요.';resTimer=setTimeout(goIdle,4000)};
 $('fbEsc').onclick=()=>{if(!cur)return;const c=cur;addLog({t:Date.now(),kind:'fb',v:'esc',sc:c.title||'',from:c.cat});
  if(c.escC){stopCallWatch();$('ackFab').classList.add('hide');showResult({cat:'C',title:c.title||'창구 안내',answer:'로비매니저 도움이 어려운 부분은 창구에서 도와드립니다. 실물 신분증을 준비해 주시고, '+S().ticketPhrase,handoff:'',esc:true},c.heard,true);return}
  if(c.cat==='B'){$('rCall').textContent='로비매니저님, 고객님께서 도움을 필요로 하십니다. 잠시만 기다려 주세요.';$('rCall').classList.remove('hide');$('ackFab').classList.remove('hide');clearTimeout(resTimer);resTimer=setTimeout(goIdle,90000);
-  ($('rText').textContent='현재 다른 고객님을 안내 중입니다. 1~2분 내로 이동하겠습니다.',speak('현재 다른 고객님을 안내 중입니다. 1~2분 내로 이동하겠습니다.')).then(()=>announce(c.title,'로비매니저님, 고객님께서 도움을 필요로 하십니다.'));return}
+  (delete $('rText').dataset.raw,$('rText').textContent='현재 다른 고객님을 안내 중입니다. 1~2분 내로 이동하겠습니다.',speak('현재 다른 고객님을 안내 중입니다. 1~2분 내로 이동하겠습니다.')).then(()=>announce(c.title,'로비매니저님, 고객님께서 도움을 필요로 하십니다.'));return}
  else showResult({cat:'B',title:c.title||'추가 도움',answer:'불편을 드려 죄송합니다. 로비매니저님, 고객님께서 도움을 필요로 하십니다. 잠시만 기다려 주세요.',call:'로비매니저님, 고객님께서 도움을 필요로 하십니다.',callOnly:true,handoff:'AI 안내로 해결되지 않음: '+(c.title||'')+(c.heard&&!c.heard.startsWith('(')?` / 고객: "${c.heard}"`:''),esc:true},c.heard,true)};
 
 /* 글자 입력 */
@@ -1939,6 +1947,7 @@ document.addEventListener('pointerdown',function(){if(window.__ttsU||!('speechSy
   if(!idle&&!pop.classList.contains('hide'))hide();wasIdle=idle},1000);
 })();</script><style id="lineCss">#rText,#rDocs li,#rDocsL li,.tile b,.tile em,#rChoices button,#headline,.faq h3,.faq p{word-break:keep-all;overflow-wrap:break-word}
 #rText .ln{display:block;white-space:nowrap}#rText .ln.wrap{white-space:normal}
+#rText .ln.sub{font-size:.68em;opacity:.85;font-weight:600;letter-spacing:-.01em;line-height:1.25}
 #rText,#rDocs,.r-main,.r-side{transition:none!important}</style>
 <script id="fit2">/* 답변 줄바꿈: 문장(뜻) 단위로 최대 2줄, 숫자·시간 중간에서 끊기지 않게. 넘치면 글자 크기를 줄여요 */
 (function(){const t=document.getElementById('rText');if(!t)return;const ph=()=>matchMedia('(orientation:landscape) and (max-height:0px)').matches;let busy=false,raf=0;
@@ -1946,11 +1955,11 @@ document.addEventListener('pointerdown',function(){if(window.__ttsU||!('speechSy
   const c=[];for(let i=1;i<s.length-1;i++){if(s[i]!==' ')continue;const pv=s[i-1];let pen=pv==='.'||pv==='?'||pv==='!'?0:pv===','?1:/[면고서때는은요]/.test(pv)?4:9;
    const a=s.slice(0,i),b=s.slice(i+1);if(Math.min(a.length,b.length)<4)pen+=10;c.push([Math.max(a.length,b.length)+pen*1.6,a,b])}
   if(!c.length)return [s];c.sort((x,y)=>x[0]-y[0]);return [c[0][1],c[0][2]]}
- function build(){const s=t.textContent;if(t.dataset.lt===s)return;busy=true;t.textContent='';const P=split(s);P.forEach((x,i)=>{const e=document.createElement('span');e.className='ln';e.textContent=x+(i<P.length-1?' ':'');t.appendChild(e)});t.dataset.lt=t.textContent;busy=false}
+ function build(){if(t.dataset.raw==='1')return;const s=t.textContent;if(t.dataset.lt===s)return;busy=true;t.textContent='';const P=split(s);P.forEach((x,i)=>{const e=document.createElement('span');e.className='ln';e.textContent=x+(i<P.length-1?' ':'');t.appendChild(e)});t.dataset.lt=t.textContent;busy=false}
  function over(){return [...t.querySelectorAll('.ln:not(.wrap)')].some(e=>e.scrollWidth>t.clientWidth+1)}
  function fit(){if(busy)return;build();busy=true;t.querySelectorAll('.ln').forEach(e=>e.classList.remove('wrap'));t.style.removeProperty('font-size');
   const hs=document.getElementById('result')?.classList.contains('hasSide');
-  const min=ph()?18:(hs?44:48),p=t.parentElement;let s=parseFloat(getComputedStyle(t).fontSize),n=0;
+  const min=t.dataset.raw==='1'?18:(ph()?18:(hs?44:48)),p=t.parentElement;let s=parseFloat(getComputedStyle(t).fontSize),n=0;
   while(n++<40&&s>min&&(over()||t.scrollHeight>t.clientHeight+2||(ph()&&p.scrollHeight>p.clientHeight+2))){s-=1.5;t.style.setProperty('font-size',s+'px','important')}
   if(over())t.querySelectorAll('.ln').forEach(e=>{if(e.scrollWidth>t.clientWidth+1)e.classList.add('wrap')});busy=false}
  const sched=()=>{cancelAnimationFrame(raf);fit();};
@@ -3433,7 +3442,8 @@ html body .hero .mic svg,html body .hero #micBtn svg{
 }
 html body .hero .miclbl{
   color:#fff!important;font-weight:800!important;letter-spacing:-.015em;
-  font-size:clamp(16px,1.42vw,27px)!important;white-space:nowrap!important;
+  /* 2026-12-12 사용자 피드백: 2안과 비슷한 크기로(1280에서 18px → 33px) */
+  font-size:clamp(26px,2.6vw,38px)!important;white-space:nowrap!important;
   margin:0!important;text-shadow:0 2px 14px rgba(4,20,60,.35);text-align:center;
 }
 /* 하단 진행 순서 띠 */
@@ -3737,8 +3747,9 @@ html body #kpInfo.d3{background:var(--a3)!important;color:#fff!important}
     height:auto!important;min-height:0!important;max-height:none!important;flex:0 0 auto!important;
     overflow:visible!important;margin:0!important;padding:0!important;
   }
+  /* 2026-12-12 사용자 피드백: 흰 벨 43% → 37.5% */
   html body .hero button#micBtn.mic,html body .hero #micBtn{
-    position:absolute!important;top:43%!important;left:50%!important;
+    position:absolute!important;top:37.5%!important;left:50%!important;
     transform:translateX(-50%)!important;margin:0!important;
   }
   html body .hero .miclbl{
