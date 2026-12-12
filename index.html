@@ -3207,13 +3207,22 @@ html body #tiles.cats .tile.cat .k7Click{
   width:auto!important;max-width:none!important;flex:none!important;
   display:inline-flex!important;align-items:center!important;justify-content:center!important;
   white-space:nowrap!important;transform:none!important;
-  opacity:0!important;transition:opacity .65s ease!important;
+  opacity:0;transition:opacity .65s ease!important;
   background:linear-gradient(135deg,#DFBD69 0%,#B88B2E 100%)!important;color:#fff!important;border:1.5px solid #fff!important;border-radius:999px!important;
   font-size:16px!important;font-weight:800!important;line-height:1.25!important;padding:5px 15px!important;
   box-shadow:0 2px 6px rgba(184,139,46,.26)!important;z-index:6!important;pointer-events:none!important}
 html body #tiles:not(.cats) .tile .hot{opacity:0!important;transition:opacity .65s ease!important}
-html.k7TouchHint #tiles:not(.cats) .tile .hot,
-html.k7TouchHint #tiles.cats .tile.cat .k7Click{opacity:1!important}
+html.k7TouchHint #tiles:not(.cats) .tile .hot{opacity:1!important}
+/* 2026-12-12: 4개 분류 카드 '터치하세요' 배지 — 2초 등장 → 7초 유지 → 2초 사라짐 → 5초 숨김(총 16초 반복). opacity만 제어 */
+html.k7TouchHint #tiles.cats .tile.cat .k7Click{opacity:1;animation:k7TouchFade 16s linear infinite}
+/* 0~2초 나타남(0~12.5%) · 2~9초 유지(12.5~56.25%) · 9~11초 사라짐(56.25~68.75%) · 11~16초 숨김(68.75~100%) */
+@keyframes k7TouchFade{
+  0%{opacity:0}
+  12.5%{opacity:1}
+  56.25%{opacity:1}
+  68.75%{opacity:0}
+  100%{opacity:0}
+}
 
 #tiles.slideL,#tiles.slideR{animation:none!important}
 html body .arrow,html body .tile,html body #tiles{transition:none!important}
@@ -3583,15 +3592,15 @@ html body .hero #micBtn #bellTip{
   font-family:inherit!important;font-size:15px!important;font-weight:800!important;
   letter-spacing:-.01em!important;line-height:1.2!important;white-space:nowrap!important;
   z-index:2!important;cursor:pointer;
-  /* 2026-12-12: 2초 등장 → 7초 유지 → 2초 사라짐 → 7초 숨김(총 18초 반복). opacity만 제어해 레이아웃 고정 */
-  animation:bellTipFade 18s linear infinite;
+  /* 2026-12-12: 2초 등장 → 7초 유지 → 2초 사라짐 → 5초 숨김(총 16초 반복). opacity만 제어해 레이아웃 고정 */
+  animation:bellTipFade 16s linear infinite;
 }
-/* 0~2초 나타남(0~11.11%) · 2~9초 유지(11.11~50%) · 9~11초 사라짐(50~61.11%) · 11~18초 숨김(61.11~100%) */
+/* 0~2초 나타남(0~12.5%) · 2~9초 유지(12.5~56.25%) · 9~11초 사라짐(56.25~68.75%) · 11~16초 숨김(68.75~100%) */
 @keyframes bellTipFade{
   0%{opacity:0}
-  11.11%{opacity:1}
-  50%{opacity:1}
-  61.11%{opacity:0}
+  12.5%{opacity:1}
+  56.25%{opacity:1}
+  68.75%{opacity:0}
   100%{opacity:0}
 }
 @media (min-width:761px){
