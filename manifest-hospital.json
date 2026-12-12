@@ -1,0 +1,20 @@
+{
+  "name": "병원 안내 키오스크 · 원무 안내",
+  "short_name": "병원 키오스크",
+  "description": "병원·의원 원무과 안내 키오스크",
+  "id": "./hospital.html",
+  "start_url": "./hospital.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "theme_color": "#1a43c8",
+  "background_color": "#f7f9ff",
+  "lang": "ko-KR",
+  "dir": "ltr",
+  "categories": ["health", "productivity"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
