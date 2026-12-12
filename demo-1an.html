@@ -8,18 +8,18 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="인터랙티브 키오스크">
-<meta name="application-name" content="인터랙티브 키오스크">
-<link rel="manifest" href="./manifest.json">
+<meta name="apple-mobile-web-app-title" content="병원 안내 키오스크">
+<meta name="application-name" content="병원 안내 키오스크">
+<link rel="manifest" href="./manifest-hospital.json">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-192.png">
-<title>인터랙티브 키오스크 · 로비 안내</title>
+<title>병원 안내 키오스크 · 원무 안내</title>
 <script>/* PWA: 홈 화면에 추가/앱 설치 배너 조건(manifest + 서비스워커) */
 if("serviceWorker" in navigator){addEventListener("load",function(){navigator.serviceWorker.register("./sw.js",{scope:"./"}).catch(function(){})})}
 </script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
 <style>
-/* VOICE 증권사 로비의 정중한 안내원 · IDEA 문 앞에 선 안내 데스크 전광판 · PICTURE 파란 안내판 위 큰 흰 마이크, 옆엔 큰 업무 타일 · COLOUR 흰 바탕+진한 블루, 창구 민트, 매니저 오렌지 · LAYOUT 왼쪽 말하기, 오른쪽 누르기, 위엔 지금 가능한 업무 */
+/* VOICE 병원 원무과의 정중한 안내원 · IDEA 접수처 앞 안내 데스크 · PICTURE 파란 안내판 위 큰 흰 종, 옆엔 큰 업무 타일 · COLOUR 흰 바탕+진한 블루, 창구 민트, 직원 오렌지 · LAYOUT 왼쪽 호출 벨, 오른쪽 누르기 */
 :root{color-scheme:light;--blue:#0b4fc4;--blue-d:#083a91;--blue2:#e8f0fe;--ink:#14171f;--sub:#5a6272;--bg:#f4f6fa;--line:#dde3ee;--mint:#0a8a66;--mint2:#e1f5ed;--orange:#d25a07;--orange2:#fdecdf;--red:#c62828}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
@@ -114,11 +114,12 @@ body.big #tiles{grid-template-rows:repeat(3,minmax(0,1fr))}body.big .tile b{font
     <section id="idle">
       <div class="hero">
         <div id="voiceHint" class="typeBtn" style="position:absolute;top:14px;left:50%;transform:translateX(-50%);margin:0;border-style:dashed;white-space:nowrap;font-size:15px;min-height:0;padding:6px 16px">화면을 한 번 눌러 주시면 음성으로 안내해 드리겠습니다</div>
-        <h1 id="headline">궁금하신 업무를 눌러 주세요</h1>
+        <h1 id="headline">궁금하신 내용을 눌러 주세요</h1>
+        <p id="heroSub">가실 창구를 바로 안내해 드리겠습니다</p>
         <button class="mic" id="micBtn" aria-label="안내 듣기"><svg viewBox="0 0 24 24" fill="none" stroke="#0b4fc4" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>
         <div class="miclbl" id="micLbl">눌러서 안내 듣기</div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;z-index:1"><button class="typeBtn" data-type>글자로 물어보기</button><button class="typeBtn" id="callBtn">안내 매니저 도움 요청</button></div>
-        <div class="ladder"><span class="on">① 화면 확인</span><i>→</i><span>② 안내 매니저</span><i>→</i><span>③ 창구</span></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;z-index:1"><button class="typeBtn" data-type>글자로 물어보기</button><button class="typeBtn" id="callBtn">원무과 직원 도움 요청</button></div>
+        <div class="ladder"><span class="on">① 화면 확인</span><i>→</i><span>② 원무과 직원</span><i>→</i><span>③ 창구</span></div>
       </div>
       <div class="faq">
         <div class="faq-h"><div><h3></h3><p id="faqSub">누르시면 음성으로 바로 안내해 드리겠습니다</p></div><button class="bigBtn" id="bigBtn">글씨 크게</button></div>
@@ -146,7 +147,7 @@ body.big #tiles{grid-template-rows:repeat(3,minmax(0,1fr))}body.big .tile b{font
     <section id="listen" class="center hide"><div>
       <div class="live"><i></i><span id="liveT">말씀을 듣고 있습니다</span></div>
       <p class="tip">패드 가까이에서 천천히 말씀해 주세요</p>
-      <p class="tip2">예) "현금 찾으러 왔어요", "주차 몇 시간 무료예요?"</p>
+      <p class="tip2">예) "진료 접수하고 싶어요", "주차 등록해 주세요"</p>
       <div id="heard"></div>
       <div class="btnrow"><button class="pbtn" id="doneBtn">다 말했어요</button><button class="gbtn" id="cancelBtn">취소</button></div>
     </div></section>
@@ -203,7 +204,7 @@ body.big #tiles{grid-template-rows:repeat(3,minmax(0,1fr))}body.big .tile b{font
 @media (max-width:760px),(max-aspect-ratio:1/1){#result.hasSide .r-body,#result.wideC .r-body,#result.hasPath .r-body{grid-template-columns:minmax(0,1fr);align-content:center}#result.hasSide .r-main{text-align:center}#result.wideC #rChoices.many{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
     <section id="result" class="hide">
-      <div class="r-top"><div class="tag" id="rTag"></div><div class="ladder l" id="rLadder"><span>① 화면 확인</span><i>→</i><span>② 안내 매니저</span><i>→</i><span>③ 창구</span></div><div class="icon" id="rIcon"></div></div>
+      <div class="r-top"><div class="tag" id="rTag"></div><div class="ladder l" id="rLadder"><span>① 화면 확인</span><i>→</i><span>② 원무과 직원</span><i>→</i><span>③ 창구</span></div><div class="icon" id="rIcon"></div></div>
       <div class="r-body" id="rBody">
         <div class="r-main"><h2 id="rText"></h2><div id="rQR" class="hide"><div id="rQRc"></div><div><b>휴대폰 카메라로 비춰 주세요</b><span id="rQRt"></span></div></div><p id="rHeard"></p><div id="rCall" class="hide"></div></div>
         <div class="r-side" id="rSide"><div id="rChoices" class="hide"></div><div id="rPath" class="hide"><div class="pt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span>앱 순서 · 이 화면을 사진으로 찍어 가셔도 됩니다</span></div><div class="chips" id="rPathC"></div><div class="pn" id="rPathN"></div></div><div id="rDocs" class="hide"><b id="rDocsT">기본 안내</b><ol id="rDocsL"></ol><div class="nt" id="rDocsN"></div></div></div>
@@ -218,7 +219,7 @@ body.big #tiles{grid-template-rows:repeat(3,minmax(0,1fr))}body.big .tile b{font
   </main>
 </div>
 
-<button id="ackFab" class="hide" aria-label="안내 매니저 확인"><i><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i><span>안내 매니저<br>확인</span></button>
+<button id="ackFab" class="hide" aria-label="원무과 직원 확인"><i><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i><span>원무과 직원<br>확인</span></button>
 <style>
 #ackFab{position:fixed;left:20px;bottom:20px;z-index:20;display:flex;align-items:center;gap:12px;background:var(--orange);color:#fff;border-radius:999px;padding:10px 26px 10px 10px;font-weight:800;font-size:20px;line-height:1.2;text-align:left;box-shadow:0 12px 30px rgba(210,90,7,.45);animation:fab 1.4s infinite}
 #ackFab i{width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,.22);display:grid;place-items:center}#ackFab svg{width:38px;height:38px}
@@ -250,7 +251,7 @@ body.big #tiles{grid-template-rows:repeat(3,minmax(0,1fr))}body.big .tile b{font
   <div class="btnrow" style="margin-top:8px;justify-content:flex-start"><button class="pbtn" id="noticeSave">안내문으로 다듬어 저장</button><button class="gbtn" id="noticeRaw">적은 그대로 저장</button><button class="gbtn" id="noticeDel">지우기</button></div>
   <div class="msg" id="noticeMsg" style="margin-top:6px;font-size:16px"></div>
 </div>
-  <h3>안내 매니저 요청 · AI에게 수정·보완 부탁하기</h3>
+  <h3>원무과 직원 요청 · AI에게 수정·보완 부탁하기</h3>
   <p style="margin:-4px 0 10px;color:var(--sub);font-size:15px">바뀐 안내, 예외 상황, 고칠 점을 평소 말하듯 적어 주세요. 예: "남성 음성도 나오는데 여성 음성으로 통일해 줘", "주차 등록은 건물 전체에서 한 곳만 돼"</p>
   <textarea id="reqIn" autocomplete="off" style="width:100%;min-height:120px;font-size:18px;padding:12px 14px;border:2px solid var(--line);border-radius:14px;resize:vertical" placeholder="요청 내용을 적거나 '말로 입력'을 눌러 말씀해 주세요"></textarea>
   <div class="btnrow" style="margin-top:12px;justify-content:flex-start"><button class="pbtn" id="reqGo">AI에게 보내기</button><button class="gbtn" id="reqMic">말로 입력</button><button class="gbtn" id="reqX">닫기</button></div>
@@ -292,33 +293,33 @@ body.big #tiles{grid-template-rows:repeat(3,minmax(0,1fr))}body.big .tile b{font
 @media(max-width:700px){.ab-flow,.ab-grid{grid-template-columns:minmax(0,1fr)}}
 </style>
 <section id="about" class="hide">
-  <div class="ab-top"><div style="max-width:1080px;margin:0 auto;display:flex;justify-content:space-between;gap:16px;align-items:flex-start"><div><small>지점 로비 태블릿 · 안내 매니저 서포트 AI</small><h1>번호표를 뽑기 전에도, 뽑은 뒤에도 고객이 먼저 확인하는 로비 안내</h1><p>고객이 업무를 누르거나 질문하면 지점 매뉴얼대로 바로 안내하고, 사람이 필요한 일만 안내 매니저를 호출합니다. 안내 매니저는 꼭 필요한 응대에, 창구는 준비된 고객에 집중할 수 있습니다.</p></div><button class="btn" id="aboutX" style="background:#fff;color:var(--blue);flex:none">닫기</button></div></div>
+  <div class="ab-top"><div style="max-width:1080px;margin:0 auto;display:flex;justify-content:space-between;gap:16px;align-items:flex-start"><div><small>병원 원무과 태블릿 · 원무 안내 서포트 AI</small><h1>접수 전에도, 접수한 뒤에도 환자가 먼저 확인하는 원무 안내</h1><p>환자가 업무를 누르거나 질문하면 병원 안내 내용대로 바로 알려 드리고, 사람이 필요한 일만 원무과 직원을 호출합니다. 원무과는 꼭 필요한 응대에, 창구는 서류를 준비한 환자에 집중할 수 있습니다.</p></div><button class="btn" id="aboutX" style="background:#fff;color:var(--blue);flex:none">닫기</button></div></div>
   <div class="ab">
-    <h2>지금 이 지점에서</h2><div class="ab-live" id="abLive"></div>
+    <h2>지금 이 병원에서</h2><div class="ab-live" id="abLive"></div>
     <h2>3단계 안내 흐름</h2>
-    <div class="ab-flow"><div style="background:var(--blue2)"><b>① AI가 바로 안내</b>운영시간, 주차, 앱 메뉴, 필요서류, 시설 위치처럼 정해진 답은 화면과 음성으로 즉시 안내</div><div style="background:var(--orange2)"><b>② 안내 매니저 호출</b>주차 등록, 비대면 개설 도움, 직원 연결처럼 사람이 필요한 일만 패드 방송과 휴대폰 알람으로 호출, 확인 버튼으로 마무리</div><div style="background:var(--mint2)"><b>③ 창구 안내</b>신분증·서류가 필요한 업무는 준비물을 미리 알리고 "번호표를 뽑고 창구 번호표 대기"로 안내해 헛걸음 감소</div></div>
+    <div class="ab-flow"><div style="background:var(--blue2)"><b>① 화면이 바로 안내</b>접수 방법, 수납, 제증명 서류, 시설 위치처럼 정해진 답은 화면과 음성으로 즉시 안내</div><div style="background:var(--orange2)"><b>② 원무과 직원 호출</b>주차 등록, 휠체어 지원, 보호자 상담 연결처럼 사람이 필요한 일만 패드 방송과 휴대폰 알람으로 호출, 확인 버튼으로 마무리</div><div style="background:var(--mint2)"><b>③ 창구 안내</b>신분증·서류가 필요한 업무는 준비물을 미리 알리고 "접수하시고 원무과 창구에서 대기"로 안내해 헛걸음 감소</div></div>
     <h2>주요 기능</h2>
     <div class="ab-grid">
-      <div><b>지점 매뉴얼 기반 AI</b><span>지점 업무 분담표·게시물·필요서류를 참고자료로 판단하고, 모르는 질문은 지어내지 않고 안내 매니저에게 연결</span></div>
-      <div><b>안내 매니저가 말로 가르치기</b><span>"로비 안내"를 3초 누르고 바뀐 내용을 적거나 말하면 안내 문구·업무·마감 시간에 바로 반영, 되돌리기 가능</span></div>
+      <div><b>병원 안내 내용 기반 AI</b><span>접수·수납·제증명·시설 안내를 참고자료로 판단하고, 모르는 질문은 지어내지 않고 원무과 직원에게 연결</span></div>
+      <div><b>원무과 직원이 말로 가르치기</b><span>"병원 안내"를 3초 누르고 바뀐 내용을 적거나 말하면 안내 문구·업무·마감 시간에 바로 반영, 되돌리기 가능</span></div>
       <div><b>시간에 맞춘 안내</b><span>업무별 마감 30분 전 알림, 현재 시간에 맞는 답변, 시간대별 많이 찾는 업무를 앞으로 자동 정렬</span></div>
       <div><b>어르신 배려</b><span>큰 글씨 자동 전환, 정중한 안내원 음성(전화번호는 한 자리씩), 화면 터치만으로 이용</span></div>
       <div><b>공식 영상 QR</b><span>앱 사용법 업무에는 공식 안내 영상 QR을 띄워 고객 휴대폰에서 바로 시청</span></div>
-      <div><b>운영 리포트</b><span>문의 수, 안내 매니저 없이 끝난 비율, 호출 후 확인 시간, 시간대별·업무별 통계와 CSV 저장</span></div>
+      <div><b>운영 리포트</b><span>문의 수, 원무과 직원 없이 끝난 비율, 호출 후 확인 시간, 시간대별·업무별 통계와 CSV 저장</span></div>
     </div>
     <h2>안전·개인정보</h2>
     <div class="ab-grid">
-      <div><b>개인정보를 받지 않음</b><span>고객 이름·연락처·계좌 정보를 묻거나 저장하지 않으며, 질문 기록은 30일 뒤 자동 삭제</span></div>
-      <div><b>투자 권유 없음</b><span>종목 추천·투자 판단을 하지 않고, 돈이 걸린 상담은 창구로 안내</span></div>
+      <div><b>개인정보를 받지 않음</b><span>환자 이름·연락처·주민번호를 묻거나 저장하지 않으며, 질문 기록은 30일 뒤 자동 삭제</span></div>
+      <div><b>진단·처방은 하지 않음</b><span>의학적 판단을 하지 않고, 진료·검사 상담은 원무과 직원과 진료과로 안내</span></div>
       <div><b>중립적인 호출 문구</b><span>불편을 말씀하신 고객도 방송에는 업무 주제만 말해 고객을 배려</span></div>
       <div><b>관리자 잠금</b><span>설정은 비밀번호로 보호하고 모든 변경은 기록·되돌리기 가능</span></div>
     </div>
     <h2>도입 방법</h2>
-    <div class="ab-flow"><div style="background:var(--bg)"><b>1. 태블릿 준비</b>갤럭시 탭 등 태블릿의 크롬에서 안내 페이지를 열고 거치</div><div style="background:var(--bg)"><b>2. 지점 정보 입력</b>업무 분담표·마감 시간·시설 위치를 넣고 도입 체크리스트 완료</div><div style="background:var(--bg)"><b>3. 안내 매니저 연결</b>휴대폰으로 QR을 비춰 호출판을 열면 바로 운영 시작</div></div>
+    <div class="ab-flow"><div style="background:var(--bg)"><b>1. 태블릿 준비</b>갤럭시 탭 등 태블릿의 크롬에서 안내 페이지를 열고 거치</div><div style="background:var(--bg)"><b>2. 병원 정보 입력</b>접수·수납 마감 시간과 시설 위치를 넣고 도입 체크리스트 완료</div><div style="background:var(--bg)"><b>3. 원무과 직원 연결</b>휴대폰으로 QR을 비춰 호출판을 열면 바로 운영 시작</div></div>
   </div>
 </section>
 <section id="board" class="hide">
-  <div class="bh"><h3>안내 매니저 호출판</h3><div class="btnrow"><button id="boardX">안내 화면으로</button></div></div>
+  <div class="bh"><h3>원무과 직원 호출판</h3><div class="btnrow"><button id="boardX">안내 화면으로</button></div></div>
   <div id="calls"></div>
   <div class="ov" id="arm"><div><h2>호출 알림 켜기</h2><p>휴대폰은 한 번 눌러야 소리·진동을 낼 수 있어요. 이 화면을 켜 둔 채로 두세요.</p><button class="bigok" id="alarmOn">눌러서 알림 켜기</button></div></div>
   <div class="ov alarm hide" id="alarm"><div><p style="font-weight:800;font-size:20px;margin:0 0 6px">방문 고객 호출</p><h2 id="alarmT"></h2><p id="alarmD"></p><button class="bigok" id="alarmAck">확인 · 지금 갈게요</button></div></div>
@@ -355,24 +356,24 @@ td,th{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;vert
   <div class="tabs" id="tabs"><button data-t="chk">도입 체크리스트</button><button data-t="rep">운영 리포트</button><button data-t="sc" class="on">자주 찾는 업무</button><button data-t="kb">AI 참고자료</button><button data-t="learn">자동 학습</button><button data-t="test">테스트</button><button data-t="set">설정</button><button data-t="log">기록</button><button data-t="bak">백업</button></div>
   <div class="pane">
     <div id="t-chk" class="hide">
-      <div class="note">새 지점에 설치하거나 처음 쓰기 시작할 때 아래 항목을 확인해 주세요. 완료된 항목은 자동으로 체크돼요.</div>
+      <div class="note">새 병원에 설치하거나 처음 쓰기 시작할 때 아래 항목을 확인해 주세요. 완료된 항목은 자동으로 체크돼요.</div>
       <div id="chkList"></div>
       <div class="sc" style="display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-top:16px">
         <div id="mgrQR" style="width:150px;height:150px;flex:none"></div>
-        <div style="flex:1;min-width:220px"><b style="font-size:18px">안내 매니저 휴대폰 연결</b><div class="rp">안내 매니저 휴대폰 카메라로 이 QR을 비추면 호출판이 열려요. 같은 주소를 휴대폰에서 열어도 됩니다.</div>
-        <label style="margin-top:10px">이 안내 페이지 주소 <small>· 다른 지점용으로 복사했다면 그 주소로 바꿔 주세요</small></label><div class="row"><input type="text" id="pageUrl" style="flex:1"><button class="btn l" id="pageUrlSave">저장</button></div></div>
+        <div style="flex:1;min-width:220px"><b style="font-size:18px">원무과 직원 휴대폰 연결</b><div class="rp">원무과 직원 휴대폰 카메라로 이 QR을 비추면 호출판이 열려요. 같은 주소를 휴대폰에서 열어도 됩니다.</div>
+        <label style="margin-top:10px">이 안내 페이지 주소 <small>· 다른 병원용으로 복사했다면 그 주소로 바꿔 주세요</small></label><div class="row"><input type="text" id="pageUrl" style="flex:1"><button class="btn l" id="pageUrlSave">저장</button></div></div>
       </div>
     </div>
     <div id="t-rep" class="hide">
       <div class="row" style="justify-content:space-between;margin-bottom:12px"><div class="row" id="repRange"><button class="btn" data-d="1">오늘</button><button class="btn l" data-d="7">7일</button><button class="btn l" data-d="14">14일</button><button class="btn l" data-d="30">30일</button></div><div class="row"><button class="btn l" id="repDemo">예시 데이터로 보기</button><button class="btn l" id="repCsv">기록 CSV 저장</button></div></div>
       <div id="repDemoNote" class="note hide" style="background:var(--orange2);color:#7a3a06"><b>예시 데이터입니다.</b> 실제 기록이 아니라 소개·시연용으로 만든 가상의 숫자예요. 다시 누르면 실제 기록으로 돌아가요.</div>
       <div class="stat" id="repKpi"></div>
-      <h4 style="margin:14px 0 8px">안내 단계 (AI → 안내 매니저 → 창구)</h4><div id="repStage"></div>
+      <h4 style="margin:14px 0 8px">안내 단계 (화면 → 원무과 직원 → 창구)</h4><div id="repStage"></div>
       <h4 style="margin:18px 0 8px">많이 찾는 업무 Top 10</h4><div id="repTop"></div>
       <h4 style="margin:18px 0 8px">시간대별 문의</h4><div id="repHour"></div>
       <h4 style="margin:18px 0 8px">AI가 답하기 어려웠던 질문 <small style="color:var(--sub);font-weight:400">· 'AI 참고자료'나 요청 창으로 가르치면 다음부터 안내돼요</small></h4><div id="repMiss"></div>
       <p class="msg" id="repMsg"></p>
-      <div class="note" style="margin-top:16px">개인정보 보호: 고객 이름·연락처·계좌 정보는 받거나 저장하지 않습니다. 고객 발화 기록은 30일, 안내 매니저 호출 기록은 30일이 지나면 자동으로 지워집니다.</div>
+      <div class="note" style="margin-top:16px">개인정보 보호: 환자 이름·연락처·주민번호는 받거나 저장하지 않습니다. 고객 발화 기록은 30일, 원무과 직원 호출 기록은 30일이 지나면 자동으로 지워집니다.</div>
     </div>
     <div id="t-sc">
       <div class="note">여기 있는 업무는 대기 화면의 타일로 보이고, 누르면 적어 둔 멘트가 그대로 나가요. 말로 물어본 질문에도 AI가 이 멘트를 먼저 써요. AI를 쓸 수 없을 때는 키워드로 찾아서 안내해요.</div>
@@ -381,7 +382,7 @@ td,th{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;vert
     </div>
     <div id="t-kb" class="hide">
       <div class="note">AI가 고객 질문에 답할 때 읽는 자료예요. 업무 분담표에서 고객에게 안내할 내용만 옮겨 두었어요. 내부 메모, 차량번호 같은 개인정보는 넣지 마세요.</div>
-      <label>안내 매니저 메모로 가르치기 <small>· 바뀐 내용, 예외 상황, 새로 알게 된 안내를 평소 말하듯 적어 주세요. 예: 주차 등록은 건물 전체에서 한 곳에서만 1번 돼요</small></label>
+      <label>원무과 직원 메모로 가르치기 <small>· 바뀐 내용, 예외 상황, 새로 알게 된 안내를 평소 말하듯 적어 주세요. 예: 주차 등록은 진료 시간만큼만 해 줘</small></label>
       <textarea id="editIn" placeholder="평소 말하듯 적어 주세요. AI가 참고자료와 업무 타일에 반영해요."></textarea>
       <p class="row"><button class="btn l" id="editMic">말로 알려주기</button><button class="btn" id="editGo">AI가 반영하기</button></p><div class="msg" id="editMsg"></div><div id="editOut"></div>
       <label>참고자료 전체 <small>· 직접 고쳐도 돼요</small></label>
@@ -419,9 +420,9 @@ td,th{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;vert
       </div>
       <label>운영 시간 <small>· 위쪽 '지금 가능한 업무' 표시에 써요</small></label>
       <div class="three">
-        <div><label><small>번호표 시작</small></label><input type="time" data-s="tStart"></div>
+        <div><label><small>접수 시작</small></label><input type="time" data-s="tStart"></div>
         <div><label><small>출입문 개방</small></label><input type="time" data-s="tDoor"></div>
-        <div><label><small>현금 시작</small></label><input type="time" data-s="tCash"></div>
+        <div><label><small>수납 시작</small></label><input type="time" data-s="tCash"></div>
       </div>
       <label>업무별 마감 시간 <small>· 한 줄에 하나씩 "업무=시:분". 위쪽 띠에는 가장 가까운 마감이 보이고, 30분 전부터 '마감 임박'으로 바뀌어요</small></label>
       <textarea data-s="deadlines" style="min-height:130px"></textarea>
@@ -429,7 +430,7 @@ td,th{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;vert
       <textarea data-s="pinned" style="min-height:150px"></textarea>
       <label>창구 안내 끝맺음 문장 <small>· 창구로 보내는 안내는 항상 이 문장으로 끝나요</small></label><input type="text" data-s="ticketPhrase">
       <div class="two">
-        <div><label>안내 매니저 호출 방송 <small>· 패드에서 소리로 불러요</small></label><select data-s="callAnnounce"><option value="on">켜기</option><option value="off">끄기</option></select></div>
+        <div><label>원무과 직원 호출 방송 <small>· 패드에서 소리로 불러요</small></label><select data-s="callAnnounce"><option value="on">켜기</option><option value="off">끄기</option></select></div>
         <div><label>호출 방송 문장 <small>· {업무} 자리에 업무 이름</small></label><input type="text" data-s="callPhrase"></div>
         <div><label>대기 화면 음성 안내 간격(초) <small>· 0이면 끔</small></label><input type="number" min="0" max="600" data-s="idleVoiceSec"></div>
       </div>
@@ -437,8 +438,8 @@ td,th{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;vert
       <div class="two">
       </div>
       <input type="hidden" data-s="pin">
-      <p class="row"><button class="btn" id="setSave">설정 저장</button><button class="btn l" id="setHear">음성 들어보기</button><button class="btn l" id="openBoard">안내 매니저 호출판 열기</button></p><p class="msg" id="setMsg"></p>
-      <div class="note">안내 매니저 휴대폰에서는 이 페이지 주소 끝에 <b>#manager</b>를 붙여 열면 호출판이 바로 열려요. 같은 계정으로 로그인하거나, 공유 메뉴에서 편집자로 초대해 주세요.</div>
+      <p class="row"><button class="btn" id="setSave">설정 저장</button><button class="btn l" id="setHear">음성 들어보기</button><button class="btn l" id="openBoard">원무과 직원 호출판 열기</button></p><p class="msg" id="setMsg"></p>
+      <div class="note">원무과 직원 휴대폰에서는 이 페이지 주소 끝에 <b>#manager</b>를 붙여 열면 호출판이 바로 열려요. 같은 계정으로 로그인하거나, 공유 메뉴에서 편집자로 초대해 주세요.</div>
     </div>
     <div id="t-log" class="hide">
       <div class="stat" id="logStat"></div>
@@ -462,281 +463,96 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const pad=n=>String(n).padStart(2,'0');
 
 const DEF_KB=`[응대 원칙]
-- 이 패드는 로비의 대화를 계속 듣거나 녹음하지 않음(개인정보보호법 제25조 제5항: 공개된 곳에 둔 영상·기기의 녹음 금지, 통신비밀보호법 제3조: 타인 간 대화 녹음·청취 금지). 고객에게 녹음 여부를 물으면 '녹음하지 않습니다'라고 안내
+- 이 패드는 대화를 계속 듣거나 녹음하지 않습니다(개인정보보호법 제25조 제5항, 통신비밀보호법 제3조). 녹음 여부를 물으시면 '녹음하지 않습니다'라고 안내합니다.
 - 친근한 말투가 아닌 안내원의 정중한 존댓말을 씁니다.
-- 종목 추천과 투자 판단은 하지 않습니다.
-- 단호하게 거절하지 않습니다. 애매하면 "제가 정확히 답변드리기 어려워 창구에서 확인해 주셔야 합니다"라고 안내합니다.
-- ISA·IRP·연금·퇴직·신용·대출 등 돈이 걸린 상담은 간단해 보여도 C(창구)로 보냅니다.
-- OTP·보안카드 관련 업무(발급, 등록, 분실, 오류)는 모두 C(창구)입니다.
-- 창구 업무에는 실물 신분증이 필요하다는 점을 함께 안내합니다.
+- 의학적 진단·처방·약 복용 판단은 하지 않습니다. 정확한 진단과 처방은 담당 의사 선생님이 하십니다.
+- 단호하게 거절하지 않습니다. 애매하면 "제가 정확히 답변드리기 어려우니 원무과에서 확인해 드리겠습니다"라고 안내합니다.
+- 환자분 이름·주민번호·연락처·병명은 묻지도 저장하지도 않습니다.
+- 진료 내용, 검사 결과, 예후에 대한 질문은 원무과 직원이나 담당 진료과로 연결합니다.
 
 [분류 기준]
-A. AI 직접 안내: 누구에게나 같은 답이 나가는 정보(운영시간, 주차 요금, 전화번호, 앱 메뉴 경로, 시설 위치). 업무 정보 안내 끝에는 "자세한 처리는 창구에서 확인해 주세요"를 덧붙입니다(화장실·카페 같은 시설 위치는 제외).
-B. 안내 매니저 연결: 현장 조치·직원 호출·고객 감정 대응이 필요한 일. "안내 매니저가 도와드리겠습니다"라고 안내합니다.
-C. 창구 안내: 신분증·서류 확인, 계좌 상태 변경, 상품·대출·세금. "번호표가 없으시면 뽑으시고, 있으시면 창구 번호표 대기 부탁드립니다."로 끝맺고 준비물을 미리 알려 드립니다. 종합·CMA에서 은행으로 이체해 현금으로 쓰는 경우가 아니라면 증권 관련 돈 문제는 모두 창구입니다.
+A. 화면에서 바로 안내: 누구에게나 같은 답이 나가는 정보(접수 방법, 수납, 제증명 서류와 수수료, 시설 위치, 검사 전 준비).
+B. 원무과 직원 연결: 주차 등록, 휠체어·이동 지원, 노약자·장애인 우선 안내, 보호자 상담 연결처럼 사람이 나서야 하는 일.
+C. 원무과 창구 안내: 서류 발급·수령, 진료비 정산, 예약 변경·취소, 보험 서류처럼 확인이 필요한 일. "접수하시고 원무과 창구에서 기다려 주세요."로 끝맺습니다.
 
-[불편을 말씀하시는 고객 응대 — CS 친절 사원의 마음으로]
-- 고객이 짜증·답답함·불편을 표현하면(예: "1588-0000 전화가 왜 안 돼?!", "왜 이렇게 오래 걸려") 먼저 "죄송합니다 고객님,"으로 사과하고 공감한 뒤 안내합니다. 변명하거나 따지지 않습니다.
-- 고객센터(1588-0000) 연결 불만: "죄송합니다 고객님, 1588-0000 통화 과부하로 통화가 어려운 점 양해 부탁드립니다. 안내 매니저가 직접 도와드리겠습니다."라고 안내하고 안내 매니저(B)를 호출합니다.
-- 이런 고객도 화면·방송·호출 문구에는 '불만, 항의, 민원, 화남, 짜증' 같은 표현을 절대 쓰지 않습니다. 호출 방송은 "안내 매니저님, ○○ 관련 문의 고객님 도와주시면 감사하겠습니다."처럼 업무 주제만 중립적으로 말합니다.
+[자주 묻는 안내]
+- 접수: 초진은 신분증을 가지고 원무과 창구에서 접수합니다. 재진은 이름과 생년월일만 말씀하시면 됩니다.
+- 수납: 진료가 끝나면 원무과 수납 창구에서 카드나 현금으로 결제합니다. 진료비 영수증은 바로 드립니다.
+- 대기: 접수번호가 진료과 대기 화면에 나오면 진료실로 들어갑니다. 순서가 지나면 원무과에 말씀해 주시면 다시 안내합니다.
+- 제증명: 진단서·소견서는 의사 확인 후 보통 1시간, 영문 서류는 2~3일 걸립니다. 대리인 수령 시 환자분 신분증 사본, 대리인 신분증, 가족관계증명서나 위임장이 필요합니다.
+- 검사: 피검사는 8시간 금식, 내시경은 전날 오후 9시 이후 금식입니다. 검사 결과는 진료 예약일에 의사 선생님이 설명합니다.
+- 시설: 채혈실과 검사실은 2층, 영상검사실은 1층 진료실 옆, 원외 약국은 건물 1층 출구 옆과 길 건너에 있습니다.
+- 주차: 원무과 직원이 차량 번호를 받아 진료 시간만큼 등록해 드립니다.
+- 운영: 평일 09:00부터 18:00까지, 토요일 09:00부터 13:00까지이고 점심시간은 12:30부터 13:30까지입니다. 병원마다 다를 수 있으니 정확한 시간은 원무과에 확인해 주세요.
 
-[창구 업무 기본 원칙]
-- 저희 지점에는 ATM과 통장정리 기기가 없습니다. 통장정리, 카드 발급(체크카드 등)은 창구 업무입니다.
-- 은행과 마찬가지로 서류·문서가 필요한 업무, 신분 확인이 필요한 업무는 대부분 창구 업무(C)로 생각하고 안내합니다.
+[불편을 말씀하시는 환자 응대]
+- 기다림·불친절·오류를 말씀하시면 먼저 "불편을 드려 죄송합니다"로 사과하고 원무과 직원을 연결합니다.
+- 호출 순번이 지나간 경우: "호출 순번이 지나간 경우 원무과 데스크에 말씀해 주시면 다시 안내해 드리겠습니다."
+- 응급 상황(가슴 통증, 호흡곤란, 심한 출혈, 쓰러짐)은 화면 안내보다 먼저 원무과 직원을 부르고 119를 안내합니다.
 
-[안내 매니저 연결 원칙]
-- 안내 매니저가 필요한 일(B)인데 안내 매니저가 자리에 없어 보여도 창구로 보내지 않습니다. "잠시만 안내 매니저를 기다려 주세요"라고 안내합니다.
-- 직원 상담, 담당 직원을 찾는 고객: "안내 매니저가 고객님의 정확한 투자상담 용무를 확인한 후 상담 가능한 직원님을 확인해 연결해 드리겠습니다. 잠시만 안내 매니저를 기다려 주세요."
-
-[시설]
-- 화장실: 위치는 안내 매니저가 안내해 드립니다.
-- 무인 프린트 가게: 네이버 지도에서 "무인 프린트"를 검색하시면 가까운 곳을 찾으실 수 있습니다.
-- 자녀 온라인 연결신청: 앱 켜기 → 메뉴 → 신청/변경 → 자녀 온라인 연결신청. 어려우시면 안내 매니저가 도와드립니다.
-- 주변 카페: 네이버 지도에서 "카페"를 검색하시면 가까운 곳을 찾으실 수 있습니다.
-
-[운영시간·번호표]
-- 출입문 개방 08:55
-- 번호표 배부 08:30부터. 일찍 오신 고객은 번호표를 뽑은 뒤 근처 카페에서 기다리시도록 권유
-- 현금 입출금: 실물 현금 입출금은 09:30~15:00에만 가능(참고 부탁드립니다). 15:00 이후 현금이 필요하신 고객은 안내 매니저에게 말씀해 달라고 안내
-- 해외주식 타사 업무 09:00~14:00
-- 해외주식 타사 대체출고: 마감(14:00) 전에 끝내려면 늦어도 13:30까지 번호표를 뽑으셔야 합니다. 보안카드·OTP는 준비하지 않으셔도 됨. 13:30이 지났으면 오늘 처리가 어려울 수 있다고 정중히 안내하고 창구 확인으로 안내
-- 법인·상속 업무 14:00까지, 계좌개설 14:30까지
-- 일반 업무 15:30까지. 시간이 지나면 창구에서도 처리가 어렵습니다.
-- 15:30 이후 번호표가 열려 있으면 보안카드, 잔고 확인, 계좌 비밀번호, 이체 등 간단한 업무만 가능
-- 번호표 마감 15:50. 마감 후에는 "오늘 업무가 어렵습니다"라고만 안내
-- 매수·매도: 접수 마감 후에도 가능(번호표를 뽑은 고객 기준)
-- 09:00~09:20은 직원 주문 처리 시간이라 상담 대기가 길어질 수 있음
-- 공모주 상장일 출고(대체출고): 창구 업무, 08:40부터 가능. 보안카드·OTP는 필요 없음(실물 신분증 준비)
-- 15:00 이후 현금 입출금을 원하시면: 실물 현금 업무는 15:00에 마감되었다고 정중히 안내하고, 안내 매니저에게 말씀해 달라고 안내(B)
-
-[주차]
-- 무료 시간과 요금은 건물마다 다르므로 안내 매니저가 안내합니다.
-- 주차 등록은 안내 매니저가 해 드립니다(B)
-
-[연락처]
-- 고객센터 1588-0000 (환율 우대, 주문 ARS 변경)
-- 퇴직연금 상담 1544-0000
-- 디지털 상담 1577-0000
-- 은행 ATM 송금: 기관코드는 창구에서 안내
-- 서류 발급처: 가까운 주민센터(초본 등)·세무서. 네이버 지도에서 "주민센터"를 검색하시면 찾으실 수 있습니다.
-- 돌아가신 분 계좌 찾기: 우체국 또는 금융감독원에 상속인 조회 신청
-
-[서류 공통 기준]
-- 신분증은 실물이 원칙이고, 모바일은 행정안전부 모바일 운전면허증만 됩니다.
-- 모든 서류는 발급 3개월 이내 원본만 받습니다.
-- 우체국 등기는 일반등기인지 빠른등기인지 미리 확인하고 가시도록 안내합니다.
-
-[수수료]
-- 비대면 개설 계좌 + 앱 주문 약 0.015% 수준
-- 대면 개설 계좌 + 앱 주문 약 0.15% 수준
-- 창구·전화 주문 약 0.5% 수준. 수수료는 거래금액에 따라 달라지므로 항상 "약 ○% 수준"으로만 안내하고, 자세한 수수료는 창구에 문의하도록 안내
-- 매도할 때는 수수료에 거래세·농특세가 더해져 합계 약 0.2%, 매수할 때는 수수료만 붙습니다.
-- 실제 금액은 매매내역에서 날짜와 종목을 고르면 수수료·거래세·농특세가 각각 보입니다.
-- 환율 우대는 1588-0000, 수수료 우대는 담당 직원과 협의합니다.
-
-[앱 메뉴 경로]
-- 사용법 전반: 검색창 "활용가이드" 또는 고객서비스 → 안내문의 → 활용가이드. 처음이면 홈의 "첫걸음 가이드", 게시판·챗봇
-- 자주 쓰는 메뉴 고정: 메뉴 하단을 옆으로 밀어 톱니바퀴에서 설정
-- 예약주문: 주식/파생 → 국내주식 → 주문 → 주식예약주문 (당일 1회 한정)
-- 자동주문: 검색 → 자동주문 신청 (30~90일 유지)
-- 주식 모으기: 계좌 선택 후 종목 검색. 타사 계좌에서 자동이체 가능
-- 달러 입금: "외화가상계좌" 검색 → 01계좌로 생성 → 달러 송금 → 해외주식잔고/수익에서 예수금 확인
-- 중국 주식: 통합증거금 또는 위안화 환전 후 매수
-- 미수금 확인: 종합 → 거래내역에서 마이너스 금액. 미수 미입금 시 즉시이체에 계좌가 안 보이는 것이 정상
-- 미수 발생 제한: 고객서비스 → 신청/변경 → 거래서비스 신청 → 국내주식 계좌 증거금 변경 → 미수 사용 제한 (100% 차단은 아님)
-- 계좌 비밀번호 변경: 고객서비스 → 신청/변경 → 보유계좌관리 → 계좌비밀번호변경. 모르면 비대면 실명확인 후 재설정 (개인 본인만, 비대면 개설 후 2주 내에는 지점 방문)
-- 대리인 주문: 검색 "대리인" → 온라인 타인신청. 두 분 모두 앱 계좌가 있어야 하고, 본인 폰에서 대리인 정보로 신청 → 대리인 폰에서 승인. 항목 4개를 하나씩 신청
-- 공모주 청약: 주식/파생 → 권리/청약 → 공모주 청약. 증거금 50% 납입, 환불 계좌 지정, 마지막 날 16:00 마감. 우대 자격은 종목정보에서 확인
-- ISA 서민형/일반형 확인: 연금/절세 → ISA 가입정보
-- IRP 가입확인서: 연금/절세 → 퇴직연금 → IRP 가입확인서 이메일 수령
-- 비대면 서류 제출: 고객서비스 → 신청/변경 → 비대면서류제출 → 처리가능 업무 및 필요서류
-- 서민형 소득확인증명서: 홈택스(손택스)에서 직접 발급 가능(모르면 세무서 방문 발급). 홈택스(손택스) 발급분은 전자지갑 → 링크 동의 → 캡처 → 비대면 서류제출로 등록 가능
-- 이벤트 신청: 홈 화면 상자 아이콘
-- 투자자정보 재등록: 2년마다 문자 안내. 이메일까지 입력해야 등록 완료. 거래에 큰 지장은 없지만 권장
-- 외국인 이메일 거래내역: 비밀번호는 생년월일이 아닌 등록번호 전체
-- 거래가 안 될 때: 앱 업데이트 여부부터 확인
-
-[개념 설명]
-- ISA는 개인종합자산관리계좌로, 해외주식 직접 매매가 안 되고 중도에는 원금만 인출할 수 있습니다.
-- 배당금은 주식 계좌로 입금됩니다. CMA RP는 밤 11시 50분경 자동 매수됩니다.
-- 간편비밀번호는 기기 1대에 1명만 등록되므로, 자녀 계좌는 공동인증서로 로그인합니다.
-- 계좌 해지는 주식과 잔액이 0이어야 하며, 남아 있으면 출고·이체 후 해지합니다.
-- 주문표는 대신 작성해 드릴 수 없고 고객 본인이 작성합니다.
-- 지점 달력은 관리고객 위주로 배부합니다.
-
-[업무 마감 시간 — 지점 게시물 기준]
-- 일반업무 09:00~15:30 / 계좌개설 09:00~14:30 / 법인업무 09:00~14:00 / 상속업무 09:00~14:00 / 입·출금업무 09:30~15:00 / 해외주식 타사대체 09:00~14:00
-- 법인 개설은 처리에 1~2시간 걸리며, 14:00까지 번호표를 뽑은 경우 처리 가능
-- 대기 고객이 많으면 영업시간 내 처리를 위해 번호표 접수가 조기 마감될 수 있음
-
-[신분증·서류 공통 기준 — 지점 게시물]
-- 신분증은 "실물(복사본 X) 원본"만 가능. 진위확인 불가(재발급 신청 등)·유효기간 지난 면허증은 사용 불가
-- 모바일 신분증은 행정안전부 발행 "운전면허증"만 가능 (모바일 주민등록증 사용 불가)
-- 대한민국 여권은 "여권정보증명서 + 주민등록 초본" 추가 필요 (구여권은 여권 + 초본, 유효기간 확인 필수)
-- 증빙서류(가족관계증명서, 기본증명서 등)는 "종이서류 원본"만 가능. 전자지갑 문서·팩스 불가. 발급일로부터 3개월 이내, 주민등록번호 13자리 모두 표기
-- 복지카드는 "인감증명서" 추가 필요 (단독 사용 불가)
-
-[필요서류 — 기본 안내 (정확한 서류는 창구에서 확인)]
-- 대면 미성년자 업무(대면 계좌개설, OTP, CDD): 창구 업무. 기본 서류는 3개월 이내 원본, 주민번호 13자리 표기로 준비(가족관계증명서·기본증명서·주민등록초본은 자녀 기준, 대리인 신분증·거래도장). 자세한 서류 안내 및 업무는 창구에서만 가능합니다
-- 조부모님이 손주 계좌 개설: 가족관계증명서 3대 표기(법정대리인=내방하는 조부모의 친자녀 기준), 기본증명서(손주 기준), 주민등록초본(손주 기준), 손주 부모님 신분증·인감증명서·인감도장, 대리인(조부모) 신분증, 거래도장
-- 상속: 가족관계증명서(상세, 망자 기준, 사망 표기), 사망진단서(사망 미표기 시), 대표상속인 신분증 원본, 상속인 전원의 인감증명서+인감도장(같이 내점 시 불필요), 국적상실·해외거주 상속인은 확인 필요
-- 외국인(국내 거주): 외국인등록증 또는 국내거소신고증, 외국인등록 사실증명서 또는 국내거소 사실증명서, 출입국에 관한 사실증명(2년, 국내 1년에 183일 이상 거주 확인), 거주자증명서 또는 본국 납세번호(SSN, TIN 등) 확인 서류. 미국·캐나다 시민권·영주권자는 SSN 필수
-- 법인(대표자): 대표자 신분증, 사업자등록증, 등기사항전부증명서(말소사항 포함 제출용 원본), 주주명부(직인), 전년도 표준재무제표증명원, 사무실 임대차계약서, 공급자용 세금계산서(최근 3개월 분 최소 3개), 거래도장, 은행통장. 대리인 개설 시 법인 인감증명서 + 위임장(법인 인감 날인) + 대리인 신분증. 고유번호증 법인(조합 등)은 서류가 달라 창구 확인
-- IRP: 재직증명서, 건강보험자격득실확인서, 퇴직소득원천징수영수증, 사업자등록증 등 서류가 있어야 지점 개설 가능, 없으면 모바일 스크래핑으로 개설. 자세한 건 창구 확인
-- ISA 서민형: 소득확인증명서(개인종합자산관리계좌 가입용). 홈택스(손택스)에서 직접 발급 가능, 발급 방법을 모르면 세무서 방문 발급. 대상자는 ISA 계좌 개설 시 [정보 불러오기]로 서민형 신청 가능. 이미 있는 일반형 ISA를 서민형으로 바꾸려면 실물 소득확인증명서를 창구에 제출
-- 타인 거래내역서·잔고내역서: 본인·대리인 신분증, 거래도장
-- 법인 계좌개설 시 고객확인제도(CDD) 강화로 법인 소유자·사실상 지배자 확인이 추가되어 시간이 더 걸릴 수 있음
-
-[대면·비대면 계좌개설 차이]
-- 계좌를 만들러 오신 고객은 대부분 대면으로 개설하러 왔다가, 수수료 차이(비대면 개설 계좌 앱 주문 약 0.015%, 대면 개설 계좌 약 0.15% 수준)를 안내받고 휴대폰 비대면 개설을 하십니다. 비대면 개설과 신규 개설 이벤트 신청은 안내 매니저가 옆에서 도와드립니다(B).
-
-[비대면 계좌개설]
-- 휴대폰 비대면 개설이 안 되면 먼저 안내 매니저가 도와드리고(B), 안내 매니저 도움이 어렵거나 필요 없는 부분은 창구(C)로 안내
-- "비대면 계좌개설 안심차단"을 신청한 고객은 주거래 은행에 가서 안심차단을 해제해야 비대면 계좌개설 가능 (신청 내용 확인: 신용정보원 홈페이지 credit4u.or.kr)
-
-[기타 지점 메모]
-- 비상장 주식 문의: 창구 업무. 번호표를 뽑고(이미 뽑으셨다면 대기하시다가) 창구에 문의
-- 주식 계좌 환율 우대: 계좌를 만든 관리점에서만 가능 (온라인 개설 계좌는 1588-0000)
-- 주문대리인: 모바일·온라인은 앱 "온라인 타인 신청", PC·창구는 "주문대리인 신청"
-- 협의 수수료: 법인은 지점, 개인은 계좌를 개설한 곳에 문의
-
-[앱 주요 메뉴 — 앱 실행 후 화면 하단의 '메뉴(≡)' 버튼을 먼저 누름]
-- 비대면 서류 제출: 메뉴 → 고객서비스 → 신청 및 변경 → 비대면 서류 제출 (홈택스·손택스로 발급한 ISA 서민형 서류 등록, 자녀서류 제출 등)
-- 자녀 계좌 개설: 메뉴 → 고객서비스 → 자녀자산 관리 → 자녀계좌개설 → 수수료이벤트 신청 (개설 후 자녀계좌로 공동인증서 발급 시 자녀 계좌에서 주식 주문 가능)
-- 계좌 비밀번호 변경(로그인 상태): 메뉴 → 고객서비스 → 신청 및 변경 → 보유계좌관리 → 계좌비밀번호 변경 (기존비번 → 임시비번 변경 → 재접속 후 재변경)
-- 국내주식 증거금(미수발생 제한): 메뉴 → 고객서비스 → 신청 및 변경 → 거래서비스이용신청 → 국내주식 계좌 증거금 신청 → 미수금 발생 제한 체크
-- ETF 거래 이용신청·교육등록: 메뉴 → 고객서비스 → 신청 및 변경 → 거래서비스이용신청 → 하단 [기타] → ETF 거래 이용신청 → ETF 교육이수등록 → 이수번호 입력
-- 과거 거래내역: 메뉴 → 자산/대출 → 자산/잔고 → 거래내역 → 계좌 선택 후 조회 날짜 설정
-- 즉시·예약·자동이체: 메뉴 → 자산/대출 → 이체/출금 (하단에서 입출금내역 확인)
-- 환전(원화↔외화): 메뉴 → 자산/대출 → 외화/해외이체 → 환전
-- 은행으로 외화 송금: 상단 검색창 [외화이체] (OTP/보안카드 필요, 없으면 모바일 OTP 발급)
-- 외화가상계좌: 상단 검색창 [외화가상계좌] (타기관 달러를 종합계좌로 가져오는 계좌, 해외주식잔고 '예수금'에서 확인)
-- 대체출고(타계좌로 주식 이체): 메뉴 → 자산/대출 → 대체출고
-- ISA 가입정보(만기일·납입한도): 메뉴 → 연금/절세 → ISA → 가입정보 확인
-- 매수했는데 체결 확인이 안 될 때: 돋보기에서 종목 검색 → [주문내역] → [미체결] 탭 확인
-- 주식 사는 법: 로그인 → 하단 [주식주문] → 돋보기로 종목 검색 → 가격(또는 시장가)·수량([현금 가능 수량] 안에서) → [현금매수] → 비밀번호 4자리 → [매수실행] → [주문내역]에서 체결 확인 → 메뉴 → [종합잔고] → [종목별]
-
-[공식 자료에서 확인한 앱 안내]
-- 주문 정정·취소: 앱 주식 주문 화면의 [주문내역] → [미체결] 탭에서 주문을 골라 정정 또는 취소. 이미 체결된 주문은 정정·취소 불가. 공식 유튜브 영상이 있으며, 태블릿 화면에 QR코드로 보여 줌
-- 호가주문: 미리 주문 수량을 정해 두고 호가창에서 매수·매도·정정 버튼만 눌러 빠르게 주문하는 기능(2025년 5월 개선)
-- PC(컴퓨터) MTS·HTS: PC용 공동인증서는 먼저 아이디·비밀번호를 찾은 뒤, 등록된 OTP나 보안카드로 인증서를 발급. PC에서 쓰시려면 PC용 MTS·HTS 프로그램을 내려받아 설치해야 함
-- 공동인증서 PC → 휴대폰 복사: 앱 로그인 화면 [인증/OTP] → [공동인증서] → [인증서 가져오기] → 12자리 인증번호 확인 → PC 홈페이지 [PC에서 스마트폰으로 공동인증서 복사] → 인증서 선택·비밀번호 → 12자리 번호 입력 → 앱 [가져오기]
-- 태블릿 전용 앱이 따로 있음(스마트폰은 모바일 앱)
-- 공식 유튜브 채널에 앱 사용법 영상이 있음
-
-[B. 안내 매니저 연결]
-- 번호표 발급 도움, 주차 등록
-- 마감 후 현금 입출금 고객, 15:00 현금 마감 불만: 저희는 은행이 아니라 15시부터 현금을 정산해 은행으로 보내야 한다고 정중히 설명하고, 안내 매니저가 가능 여부를 확인
-- 예약 고객, 상담 요청, 담당 직원 찾기, 온라인 예약 상담, 당사와 미리 통화하고 온 고객
-- DC·IRP 연금 이전·퇴직연금 상담, 모집인·투자권유대행인, ELB 문의, 3억 원 이상 대면거래 희망, 큰 금액·세금·양도세 상담 → 안내 매니저가 담당 직원에게 연결
-- 특정 지점·직원을 지정한 요청, 담당 직원 변경
-- 공모주 청약 알림을 받고 오신 고객
-- 비대면 계좌개설을 옆에서 도와 드림, 어르신 모바일 사용 도움, 미성년 자녀 아이디·비밀번호 찾기
-- 앱이 안 될 때(로그인 안 됨 포함)는 같은 문제로 봅니다: 휴대폰 변경(앱 삭제 후 재설치 + 안내 매니저), 계좌 비밀번호 4자리 5회 이상 오류(창구), 간편비밀번호 6자리 오류(안내 매니저), 그 밖의 오류(업데이트 확인 후 안내 매니저)
-- 항의·불만이 큰 고객: 정중히 안내 매니저가 도와드린다고 안내
-- AI가 답을 모르는 질문
-
-[필요서류 문의 — 이 문장 형식 그대로 안내]
-- 상속 처리, 외국인 계좌개설, IRP, ISA 서민형, 자녀(미성년) 계좌개설, 법인 계좌개설의 필요서류를 물으시면 서류 목록을 직접 나열하지 않고 이렇게 안내합니다:
-  "○○ 고객님, 기본 필요서류 안내문은 안내 매니저님께 확인하신 후, 정확한 서류 준비는 창구에서 안내 받으셔야 합니다."
-- 이때는 B(안내 매니저 연결)이고, 호출 방송은 "안내 매니저님, ○○ 필요서류 안내문 부탁드립니다."입니다.
-- 상속·법인은 14시까지라는 점을 한 문장 덧붙여도 됩니다.
-- ISA 서민형은 그 문장 뒤에 "소득확인증명서는 홈택스(손택스)에서 직접 발급받으실 수 있고, 발급이 어려우시면 세무서에서 발급받으실 수 있습니다."를 한 문장 덧붙입니다.
-
-[C. 창구 안내와 준비물]
-- 연금·IRP: IRP 개설, IRP 입금 후 신탁 매수, 연금 개시, 연금저축 이전·개설, IRP 확인서 발급. IRP 개설은 재직증명서 등 실물 서류. 연금저축은 구개인·신개인, 이전인지 개설인지 확인
-- ISA: 타사 이전, 해지와 세금, 서민형 변경, 납입금 타사 이체, 금융소득 종합과세 대상자. 중개형·일임형·신탁형 중 어느 유형인지 알아야 이전 신청 가능
-- 대출·신용: 증권담보·매도담보 대출, 신용거래, 레버리지, 반대매매 알림
-- 상품: 펀드, MMF/MMW, 공개매수 참여, 신주인수권·유상증자 (종목마다 조건이 다름)
-- 계좌·보안: OTP 카드 발급, 보안카드, 비밀번호 5회 이상 오류, 오래된 계좌, 조회용 계좌의 온라인 거래 신청, 비대면 개설 중복·실패, 잔고가 남은 계좌 해지, 주문대리인 신청
-- 대리인 업무: 가족 등 대리인의 업무 처리, 타인 거래내역서·잔고내역서. 준비물: 본인 확인 서류(가족관계증명서), 대리인 신분증, 본인 인감증명서 원본(3개월 이내), 본인 인감도장, 거래도장
-- 증명서·내역서: 잔고·거래내역서, 각종 증명서, 상속(14:00까지). 원본 3개월 이내
-- 법인: 신규 법인 계좌, 법인 협의 수수료, 개인투자자 등록. 설립 1년 미만 법인은 개설이 어렵습니다
-- 외국인·해외 납세자: 외국인 계좌개설, 재외국민·이중국적자, 해외 거주 납세자, 외국인 PC 거래용 실물 OTP. 신분증, 소셜넘버(SSN), CRS 번호 필요. 미국·캐나다·인도네시아 납세자는 납세번호 실물
-- 미성년자녀: 비대면 자녀 개설이 안 될 때, 이중국적 자녀 계좌. 법정대리인 서류 준비
-- 송금 실수(지급정지): 안내 매니저 업무가 아니라 창구 업무. 실물 신분증과 잘못 보낸 내용을 준비해 번호표를 뽑고(이미 뽑으셨다면 그대로) 창구 대기
-- 현금 입출금: 실물 현금은 09:30~15:00에만 가능, 15:00 이후는 안내 매니저에게 문의
-- 정확한 상담을 원하시는 고객: 정확한 상담은 창구에서만 가능
-
-[추가 안내 — 2026년 12월]
-- 대체출고(증여·타사 이체): 창구 업무. 한 번 보내면 되돌리기 어려우므로 번호표를 뽑고 창구에서 확인 후 처리. 실물 신분증 준비
-- ISA 만기 연장, 또는 이미 만기가 지난 ISA: 창구 업무. 번호표를 뽑고(이미 뽑으셨다면 그대로) 창구 대기
-- 계좌개설 상담을 원하는 고객: 창구에서 상담받은 뒤 비대면 계좌개설 또는 대면 계좌개설 중 선택
-- 앱 사용 중 다른 앱을 다녀오면 로그아웃되거나 데이터를 못 받아오는 경우(비대면 계좌개설 중 포함): 원인은 절전모드의 데이터 제한. 안드로이드는 설정 → 애플리케이션 → 전용 앱에서 배터리 '백그라운드에서 실행', 모바일데이터 '백그라운드 데이터 사용 허용', '데이터 세이버 미적용 앱 허용'. S20은 디바이스 케어 → 배터리 → 앱별 배터리 사용 관리 → 절전 상태로 전환하지 않을 앱에 전용 앱 추가. LG폰은 설정 → 앱 → 전용 앱 → 데이터에서 백그라운드 데이터·데이터 제한 예외 허용. 아이폰은 설정 → 배터리 → 저전력 모드 해제
-- 외국인 계좌개설 필요서류(창구 기준): ① 거소신고증/영주증/외국인등록증 실물(뒷면 만료일자 확인) ② 국내거소/외국인등록 사실증명 원본(거소·외국인번호 전부 표기, * 가림 불가, 발급 3개월 이내) ③ 출입국에 관한 사실증명 2년치 원본(최근 183일 한국 거주 확인 후 개설 가능) ④ 해외 거주지가 있거나 미국 국적이면 납세번호증 원본 또는 사본(사진 가능) ⑤ 휴대폰 지참. ②와 ③의 여권번호가 일치해야 하며, 다르면 신여권과 여권기록증명서(거소·외국인번호 전부 표기, 발급 3개월 이내) 확인 후 개설 가능. 외국인 계좌개설 업무시간은 평일 09:00~14:00
-- 외국인·대면 미성년자·법인 업무: 창구 업무(기본 서류 지참). 자세한 서류 안내 및 업무는 창구에서만 가능합니다
-- 금현물 계좌(개설 등 금 관련 업무): 창구 업무. 실물 신분증 준비, 번호표를 뽑고 창구 대기
-- 출금 정지(지급정지) 문의·해제, 계좌 해지: 창구 업무. 실물 신분증 준비, 번호표를 뽑고(이미 뽑으셨다면 그대로) 창구 대기
-- 직원 상담(투자상담, 발행어음, 채권상담, 금리상담, 세금 관련 문의, 연금 등): 안내 매니저에게 말씀하시도록 안내, 안내 매니저가 상담 가능한 직원 연결. 담당 직원을 찾는 고객도 안내 매니저에게 말씀하시도록 안내
-- 세금 신고·납부 등 일반 세금 문의: 가까운 세무서 방문 또는 문의 안내
-- 목록에 없는 업무로 오신 고객(달력 받으러 오신 분 포함): 번호표를 뽑고(이미 뽑으셨다면 그대로) 창구 대기. 목록에 없는 앱 문의는 안내 매니저`;
-
-const DEF_SET={notice:"현재 모바일 정보를 옮기는 시스템 기능 장애로, 모바일 신분증만 소지하신 고객님은 금일 창구 업무를 보시기 어려운 점 양해 부탁드립니다.",noticeDate:'2026-12-07',noticeKeys:['신분증','비대면 서류','서류 제출','서류제출'],noticeKeysFor:"현재 모바일 정보를 옮기는 시스템 기능 장애로, 모바일 신분증만 소지하신 고객님은 금일 창구 업무를 보시기 어려운 점 양해 부탁드립니다.",brand:'인터랙티브 키오스크',ai:'on',headlines:'궁금하신 업무를 눌러 주세요|주차 · 운영시간 · 앱 사용법, 눌러서 확인해 주세요',
- fallback:'제가 정확히 답변드리기 어려운 내용입니다. 자세한 내용은 안내 매니저에게 여쭤봐 주세요.',resultSec:30,listenSec:8,engine:'device',voiceGender:'female',voiceName:'',claudeVoice:'buttery',rate:0.92,pin:'0000',
- tStart:'08:30',tDoor:'08:55',tCash:'09:30',textMode:'auto',autoLearn:'on',
- deadlines:'해외주식 타사 대체출고 번호표=13:30\n해외주식 타사대체=14:00\n법인·상속 업무=14:00\n계좌개설=14:30\n현금 입출금=15:00\n일반 업무=15:30\n번호표 발급=15:50',
- ticketPhrase:'번호표가 없으시면 뽑으시고, 있으시면 창구 번호표 대기 부탁드립니다.',callAnnounce:'on',idleVoiceSec:60,pinned:'전용 앱이 안 돼요\n주차\n모바일 앱 사용법\n계좌 비밀번호\n외국인 업무 (해당 서류 지참)\n주문 정정·취소\n미성년자녀 업무 (해당 서류 지참)\n계좌 개설 (대면·비대면)\n대면 매수·매도\n직원 상담\n담당 직원\n법인 업무 (해당 서류 지참)\nISA 서민형 서류\n상속 처리\nIRP 필요서류',pageUrl:'',idleVoice:'안녕하십니까 고객님. 어느 창구로 가야 할지 주차 운영시간 앱 사용법이 궁금하시면 화면의 업무를 눌러 주세요. 번호표를 뽑기 전이든 뽑은 뒤든 먼저 확인하시면 빠르게 안내해 드리겠습니다.',callPhrase:'안내 매니저님, 고객님께서 도움을 필요로 하십니다. {업무} 관련 문의입니다.'};
+[안전]
+- 개인정보(이름·주민번호·연락처)를 화면에 입력하지 않습니다.
+- 진료비 금액이 화면마다 다르게 보이면 원무과 창구에서 확인하도록 안내합니다.`;
+const DEF_SET={notice:'',noticeDate:'',noticeKeys:[],noticeKeysFor:'',brand:'병원 안내 키오스크',ai:'on',headlines:'궁금하신 내용을 눌러 주세요|진료 접수·수납·제증명, 여기서 먼저 확인하세요',
+ fallback:'제가 정확히 답변드리기 어려운 내용입니다. 자세한 내용은 원무과 직원에게 여쭤봐 주세요.',resultSec:30,listenSec:8,engine:'device',voiceGender:'female',voiceName:'',claudeVoice:'buttery',rate:0.92,pin:'0000',
+ tStart:'08:30',tDoor:'08:50',tCash:'09:00',textMode:'auto',autoLearn:'on',
+ deadlines:'제증명=17:00\n진료 접수=17:30\n접수 마감=17:50\n진료비 수납=18:00',
+ ticketPhrase:'접수하시고 원무과 창구에서 기다려 주세요.',callAnnounce:'on',idleVoiceSec:60,
+ pinned:'진료 접수 방법\n진료비 수납\n제증명·서류 발급\n주차 등록\n채혈실·검사실 위치\n오늘의 특이사항',pageUrl:'',
+ idleVoice:'안녕하십니까. 진료 접수와 수납, 제증명 발급, 검사실 위치가 궁금하시면 화면의 업무를 눌러 주세요. 원무과 직원의 도움이 필요하시면 왼쪽의 원무과 직원 도움 요청을 눌러 주세요.',
+ callPhrase:'원무과 직원님, 고객님께서 도움을 필요로 하십니다.'};
 const DEF_SC=[
- {name:'현금 입출금',type:'ticket',keywords:['현금','입금','출금','인출','돈 찾','돈 넣','돈 뽑'],reply:'현금 입출금 고객님, 실물 현금 입출금은 09시 30분부터 15시까지만 가능하오니 참고 부탁드립니다. 번호표가 없으시면 뽑으시고, 있으시면 창구 번호표 대기 부탁드립니다. 15시 이후에 현금이 필요하시면 안내 매니저에게 말씀해 주세요.'},
- {name:'이체',type:'ticket',keywords:['이체','송금','돈 보내','보내려'],reply:'이체 고객님, 실물 신분증을 준비해 주시고, 번호표가 없으시면 뽑으시고, 있으시면 창구 번호표 대기 부탁드립니다.'},
- {name:'주차',type:'manager',keywords:['주차','차 댔','차를 댔','주차권','주차 시간','주차 몇','주차 요금','주차비','무료 주차'],reply:'',call:'안내 매니저님, 고객님 주차 등록 부탁드립니다.'},
- {name:'화장실',type:'info',keywords:['화장실','화장 실','토일렛'],reply:'화장실 위치는 안내 매니저가 안내해 드리겠습니다.'},
- {name:'운영시간',type:'info',keywords:['몇 시','몇시','운영','마감','영업시간','업무시간','언제까지'],reply:'일반 업무는 9시부터 15시 30분, 계좌개설은 14시 30분, 법인·상속 업무는 14시, 현금 입출금은 9시 30분부터 15시까지입니다. 번호표는 15시 50분에 마감되며, 대기 고객이 많으면 조기 마감될 수 있습니다.',docs:['일반업무 09:00 ~ 15:30','계좌개설 09:00 ~ 14:30','법인업무 09:00 ~ 14:00','상속업무 09:00 ~ 14:00','입/출금업무 09:30 ~ 15:00','해외주식 타사대체 09:00 ~ 14:00 (13:30까지 번호표)','번호표 발급 08:30 ~ 15:50 (대기 고객이 많으면 조기 마감)']},
-  {name:'전용 앱이 안 돼요',type:'info',keywords:['앱','어플','로그인','로그 인','접속이 안','접속 안','들어가지','간편비밀번호','간편 비밀번호','6자리','4자리','5번 틀','5회','다섯 번','폰 바꿨','핸드폰 바꿨','휴대폰 바꿨','기기 변경','기기변경','새 폰','앱이 안','앱 오류','업데이트'],reply:'전용 앱이 안 되시는 고객님, 해당하시는 경우를 눌러 주세요.',choices:[{label:'휴대폰을 바꿨어요',cat:'B',reply:'휴대폰을 바꾸셨다면 기존 앱을 그대로 옮겨 오면 사용이 안 됩니다. 앱을 삭제 후 다시 다운로드 받아 주시고 안내 매니저를 찾아 주세요. 안내 매니저가 로그인을 도와드리겠습니다.',call:'안내 매니저님, 휴대폰 변경 로그인 도움 부탁드립니다.'},{label:'계좌 비밀번호 4자리를 5회 이상 틀렸어요',cat:'C',reply:'계좌 비밀번호(통장 비밀번호) 4자리를 5회 이상 틀리셨다면 창구 업무입니다. 실물 신분증을 준비해 주시고, 번호표가 없으시면 뽑으시고, 있으시면 창구 번호표 대기 부탁드립니다.'},{label:'간편비밀번호 6자리가 안 돼요',cat:'B',reply:'로그인 수단인 간편비밀번호 6자리가 안 되시면 안내 매니저를 찾아 주세요. 안내 매니저가 직접 도와드리겠습니다.',call:'안내 매니저님, 간편비밀번호 로그인 도움 부탁드립니다.'},{"label": "다른 앱을 쓰다 오면 꺼지거나 로그아웃돼요", "cat": "A", "reply": "앱을 쓰시다가 다른 앱을 다녀오면 다시 로그인해야 하거나 정보가 안 불러와지는 경우, 휴대폰 절전 모드가 데이터를 막고 있는 것입니다. 다음 순서대로 앱의 백그라운드 사용을 허용해 주세요. 비대면 계좌개설 중에 끊기실 때도 같은 방법으로 해결됩니다. 그래도 안 되시면 안내 매니저가 도와드리겠습니다.", "docs": ["안드로이드(갤럭시): 설정 → 애플리케이션 → 전용 앱 → 배터리 → 백그라운드에서 실행 허용", "안드로이드(갤럭시): 설정 → 애플리케이션 → 전용 앱 → 모바일데이터 → 백그라운드 데이터 사용 허용", "안드로이드(갤럭시): 설정 → 애플리케이션 → 전용 앱 → 모바일데이터 → 데이터 세이버(절약모드) 미적용 앱 허용", "갤럭시 S20: 설정 → 디바이스 케어 → 배터리 → 앱별 배터리 사용 관리 → 절전 상태로 전환하지 않을 앱 → 전용 앱 선택 (안 보이면 [앱 추가]를 눌러 선택)", "LG폰: 설정 → 앱 → 전용 앱 → 데이터 → 백그라운드 데이터 허용, 데이터 제한 예외 앱 허용", "아이폰: 설정 → 배터리 → 저전력 모드 해제"]},{label:'그 밖에 앱이 잘 안 돼요',cat:'B',reply:'먼저 앱이 최신 버전으로 업데이트되어 있는지 확인해 주세요. 그래도 안 되시면 안내 매니저가 직접 도와드리겠습니다.',call:'안내 매니저님, 전용 앱 문의 고객님 도와주시면 감사하겠습니다.'}]},
- {name:'계좌 개설 (대면·비대면)',type:'info',keywords:['계좌 개설','계좌개설','계좌 만들','비대면 개설','비대면 계좌','대면 개설','신규','안심차단','안심 차단','이벤트','신규 이벤트','수수료 차이','비대면 차이'],reply:'계좌 개설 고객님, 비대면으로 개설하시면 앱 주문 수수료가 더 저렴합니다. 해당하시는 경우를 눌러 주세요. 계좌개설은 14시 30분까지 가능합니다.',choices:[{label:'대면·비대면 수수료 차이가 궁금해요',cat:'A',reply:'비대면으로 개설하신 계좌는 앱 주문 수수료가 약 0.015% 수준이고, 지점에서 대면으로 개설하신 계좌는 약 0.15% 수준입니다. 수수료는 거래금액에 따라 달라지며, 자세한 내용은 창구에 문의해 주세요. 그래서 대부분의 고객님께서 휴대폰으로 비대면 개설을 하십니다. 비대면 개설이나 신규 이벤트 신청이 어려우시면 안내 매니저가 도와드리겠습니다.',docs:['비대면 개설 계좌 + 앱 주문: 약 0.015% 수준','대면(지점) 개설 계좌 + 앱 주문: 약 0.15% 수준','창구·전화 주문: 약 0.5% 수준','매도할 때는 거래세·농특세가 더해져요','비대면 개설 후 신규 개설 이벤트 신청은 안내 매니저가 도와드리겠습니다']},{label:'휴대폰으로 비대면 개설·이벤트 신청할게요',cat:'B',reply:'비대면 계좌개설과 신규 개설 이벤트 신청은 안내 매니저가 옆에서 도와드리겠습니다. 실물 신분증을 준비해 주세요. 안내 매니저 도움이 어려운 부분은 창구에서 도와드립니다. 잠시만 안내 매니저를 기다려 주세요.',call:'안내 매니저님, 비대면 계좌개설과 이벤트 신청 도움 부탁드립니다.',escC:true},{label:'안심차단 해지 (주거래은행에서 해지)',cat:'A',reply:'비대면 계좌개설 안심차단을 신청하신 경우, 주거래 은행에 가셔서 안심차단을 해지하신 뒤 비대면 계좌개설을 진행해 주세요. 신청 내용은 신용정보원 홈페이지에서 확인하실 수 있습니다. 감사합니다.'},{"label": "상담받고 개설하고 싶어요", "cat": "C", "reply": "계좌개설 상담을 원하시는 고객님, 창구에서 상담받으신 뒤 비대면 계좌개설과 대면 계좌개설 중 편하신 방법을 선택하시면 됩니다. 비대면으로 개설하시면 앱 주문 수수료가 더 저렴합니다. 실물 신분증을 준비해 주시고, 번호표가 없으시면 뽑으시고, 있으시면 창구 번호표 대기 부탁드립니다."},{"label": "비대면 개설 중 앱이 꺼지거나 로그아웃돼요", "cat": "A", "reply": "앱을 쓰시다가 다른 앱을 다녀오면 다시 로그인해야 하거나 정보가 안 불러와지는 경우, 휴대폰 절전 모드가 데이터를 막고 있는 것입니다. 다음 순서대로 앱의 백그라운드 사용을 허용해 주세요. 비대면 계좌개설 중에 끊기실 때도 같은 방법으로 해결됩니다. 그래도 안 되시면 안내 매니저가 도와드리겠습니다.", "docs": ["안드로이드(갤럭시): 설정 → 애플리케이션 → 전용 앱 → 배터리 → 백그라운드에서 실행 허용", "안드로이드(갤럭시): 설정 → 애플리케이션 → 전용 앱 → 모바일데이터 → 백그라운드 데이터 사용 허용", "안드로이드(갤럭시): 설정 → 애플리케이션 → 전용 앱 → 모바일데이터 → 데이터 세이버(절약모드) 미적용 앱 허용", "갤럭시 S20: 설정 → 디바이스 케어 → 배터리 → 앱별 배터리 사용 관리 → 절전 상태로 전환하지 않을 앱 → 전용 앱 선택 (안 보이면 [앱 추가]를 눌러 선택)", "LG폰: 설정 → 앱 → 전용 앱 → 데이터 → 백그라운드 데이터 허용, 데이터 제한 예외 앱 허용", "아이폰: 설정 → 배터리 → 저전력 모드 해제"]},{label:'창구에서 대면으로 개설할게요',cat:'C',reply:'대면 계좌개설은 14시 30분까지 가능하며, 대면 개설 계좌는 앱 주문 수수료가 약 0.15% 수준입니다(거래금액에 따라 다름). 실물 신분증 원본을 준비해 주시고, 번호표가 없으시면 뽑으시고, 있으시면 창구 번호표 대기 부탁드립니다.'}]},
- {name:'해외주식 타사 대체출고',type:'ticket',keywords:['대체출고','대체 출고','타사 출고','타사로 옮','다른 증권사로','주식 옮기','이관'],reply:'해외주식 타사 대체출고 고객님, 마감 전에 처리하려면 늦어도 13시 30분까지 번호표를 뽑으셔야 합니다. 실물 신분증을 준비해 주시고, 번호표가 없으시면 뽑으시고, 있으시면 창구 번호표 대기 부탁드립니다.'},
- {name:'OTP·보안카드',type:'ticket',keywords:['otp','오티피','보안카드','보안 카드','tp 카드','티피','오티비'],reply:'OTP·보안카드 고객님, 창구에서 처리해 드립니다. 실물 신분증을 준비해 주시고, 번호표가 없으시면 뽑으시고, 있으시면 창구 번호표 대기 부탁드립니다.'},
- {name:'연금·IRP·ISA 업무',type:'ticket',keywords:['연금','irp','아이알피','isa','아이에스에이','퇴직'],reply:'연금·IRP·ISA(이전·해지·변경·서류·확인) 등은 창구 업무입니다. 정확한 안내를 위해 창구에서 도와드립니다. 실물 신분증을 준비해 주시고, 번호표가 없으시면 뽑으시고, 있으시면 창구 번호표 대기 부탁드립니다.'},
- {name:'대출·신용',type:'ticket',keywords:['대출','신용','담보','반대매매'],reply:'대출·신용 고객님, 창구에서 정확히 안내해 드립니다. 실물 신분증을 준비해 주시고, 번호표가 없으시면 뽑으시고, 있으시면 창구 번호표 대기 부탁드립니다.'},
- {name:'통장정리',type:'ticket',keywords:['통장정리','통장 정리','통장 찍','통장에 찍','통장 기장'],reply:'통장정리 고객님, 저희 지점에는 ATM과 통장정리 기기가 없어 창구에서 도와드립니다. 통장과 실물 신분증을 준비해 주시고, 번호표가 없으시면 뽑으시고, 있으시면 창구 번호표 대기 부탁드립니다.'},
- {name:'카드 발급',type:'ticket',keywords:['카드 발급','카드발급','카드 만들','체크카드','카드 받으러','카드 재발급','카드 분실'],reply:'카드 발급 고객님, 창구 업무입니다. 실물 신분증을 준비해 주시고, 번호표가 없으시면 뽑으시고, 있으시면 창구 번호표 대기 부탁드립니다.'},
- {"name": "직원 상담", "type": "manager", "keywords": ["상담", "직원 상담", "상담원", "상담 직원", "투자상담", "투자 상담", "발행어음", "채권", "금리", "연금 상담", "세금 상담", "상담 받", "상담받", "예약"], "reply": "직원 상담 고객님, 투자상담, 발행어음, 채권상담, 금리상담, 세금 관련 문의, 연금, ISA·RIA 계좌 이전 등 상담을 원하시면 안내 매니저에게 말씀해 주세요. 안내 매니저가 상담 가능한 직원님을 확인해 연결해 드리겠습니다.", "call": "안내 매니저님, 직원 상담 문의 고객님 도와주시면 감사하겠습니다."},
- {name:'모바일 앱 사용법',type:'info',keywords:['주식 사','주식 매수','매수 방법','주식 주문','사는 법','어떻게 사','매도','파는 법','팔려면','주식 팔','매수','사고 팔','사고팔','사용법','어떻게 해','어떻게 하','활용가이드','첫걸음','메뉴 어디','어디서 해','어디 있','환전 방법','이체 방법','etf'],reply:'앱에서 하실 일을 골라 주세요. 들어가는 순서를 크게 보여 드리니, 휴대폰으로 화면을 찍어 가시면 편합니다.',choices:[{"label": "주식 사고팔기 (매수·매도)", "cat": "A", "reply": "주식을 사거나 파실 때는 앱에서 회사 이름을 검색해 들어가신 뒤, 매수 또는 매도를 골라 화면의 순서대로 하시면 됩니다. 휴대폰 카메라로 이 화면을 찍어 가셔도 됩니다.", "path": ["로그인", "맨 아래 [주식주문]", "돋보기로 회사 이름 검색", "[매수] 또는 [매도] 선택", "가격 누르기 또는 [시장가]", "수량 입력", "계좌 비밀번호 4자리", "주문 실행"], "note": "살 때는 [현금 가능 수량] 안에서 넣어 주세요. 체결 확인은 [주문내역]에서 해 주세요."}, {"label": "즉시·예약·자동이체", "cat": "A", "reply": "즉시·예약·자동이체는 앱에서 화면의 순서대로 들어가시면 됩니다. 휴대폰 카메라로 이 화면을 찍어 가셔도 됩니다.", "path": ["메뉴(≡)", "자산/대출", "이체/출금"], "note": "입출금 내역은 이체 화면 아래에 있습니다."}, {"label": "잔고 보기", "cat": "A", "reply": "잔고 보기는 앱에서 화면의 순서대로 들어가시면 됩니다. 휴대폰 카메라로 이 화면을 찍어 가셔도 됩니다.", "path": ["메뉴(≡)", "종합잔고", "종목별"], "note": "로그인하신 뒤 들어가 주세요."}, {"label": "거래내역", "cat": "A", "reply": "거래내역은 앱에서 화면의 순서대로 들어가시면 됩니다. 휴대폰 카메라로 이 화면을 찍어 가셔도 됩니다.", "path": ["메뉴(≡)", "자산/대출", "자산/잔고", "거래내역"], "note": "계좌를 고르신 뒤 조회 날짜를 정해 주세요."}, {"label": "환전 (원화↔외화)", "cat": "A", "reply": "환전은 앱에서 화면의 순서대로 들어가시면 됩니다. 휴대폰 카메라로 이 화면을 찍어 가셔도 됩니다.", "path": ["메뉴(≡)", "자산/대출", "외화/해외이체", "환전"], "note": ""}, {"label": "ETF 이용신청·교육등록", "cat": "A", "reply": "ETF 이용신청·교육등록은 앱에서 화면의 순서대로 들어가시면 됩니다. 휴대폰 카메라로 이 화면을 찍어 가셔도 됩니다.", "path": ["메뉴(≡)", "고객서비스", "신청 및 변경", "거래서비스이용신청", "하단 [기타]", "ETF 거래 이용신청", "ETF 교육이수등록", "이수번호 입력"], "note": ""}, {"label": "비대면 서류 제출", "cat": "A", "reply": "비대면 서류 제출은 앱에서 화면의 순서대로 들어가시면 됩니다. 휴대폰 카메라로 이 화면을 찍어 가셔도 됩니다.", "path": ["메뉴(≡)", "고객서비스", "신청 및 변경", "비대면 서류 제출"], "note": "ISA 서민형·자녀 서류를 올릴 때 사용합니다."}, {"label": "자녀 계좌 개설", "cat": "A", "reply": "자녀 계좌 개설은 앱에서 화면의 순서대로 들어가시면 됩니다. 휴대폰 카메라로 이 화면을 찍어 가셔도 됩니다.", "path": ["메뉴(≡)", "고객서비스", "자녀자산 관리", "자녀계좌개설", "수수료이벤트 신청"], "note": "개설 후 자녀 공동인증서를 발급받으시면 주문하실 수 있습니다."}, {"label": "계좌 비밀번호 변경", "cat": "A", "reply": "로그인된 상태라면 앱에서 메뉴, 고객서비스, 신청 및 변경, 보유계좌관리, 계좌비밀번호 변경 순서로 바꾸실 수 있습니다. 비밀번호 4자리를 잊으셨거나 5회 이상 틀리셨다면 창구 업무입니다. 실물 신분증을 준비해 주시고, 번호표가 없으시면 뽑으시고, 있으시면 창구 번호표 대기 부탁드립니다.", "path": ["메뉴(≡)", "고객서비스", "신청 및 변경", "보유계좌관리", "계좌비밀번호 변경"], "note": "기존 비번 → 임시 비번 → 다시 접속하셔서 새 비번으로 바꿔 주세요."}, {"label": "미수 발생 제한", "cat": "A", "reply": "미수 발생 제한은 앱에서 화면의 순서대로 들어가시면 됩니다. 휴대폰 카메라로 이 화면을 찍어 가셔도 됩니다.", "path": ["메뉴(≡)", "고객서비스", "신청 및 변경", "거래서비스이용신청", "국내주식 계좌 증거금 신청", "미수금 발생 제한 체크"], "note": ""}, {"label": "은행으로 외화 송금", "cat": "A", "reply": "은행으로 외화 송금은 앱에서 화면의 순서대로 들어가시면 됩니다. 휴대폰 카메라로 이 화면을 찍어 가셔도 됩니다.", "path": ["맨 위 검색창", "외화이체"], "note": "OTP가 필요합니다. 없으시면 모바일 OTP를 발급받아 주세요."}, {"label": "외화가상계좌", "cat": "A", "reply": "외화가상계좌는 앱에서 화면의 순서대로 들어가시면 됩니다. 휴대폰 카메라로 이 화면을 찍어 가셔도 됩니다.", "path": ["맨 위 검색창", "외화가상계좌"], "note": "다른 곳 달러를 가져오는 계좌입니다. [해외주식잔고]에서 확인해 주세요."}, {"label": "주식 대체출고", "cat": "A", "reply": "주식 대체출고는 앱에서 화면의 순서대로 들어가시면 됩니다. 휴대폰 카메라로 이 화면을 찍어 가셔도 됩니다.", "path": ["메뉴(≡)", "자산/대출", "대체출고"], "note": "다른 증권사로 주식을 옮길 때 사용합니다."}, {"label": "ISA 가입정보", "cat": "A", "reply": "ISA 가입정보는 앱에서 화면의 순서대로 들어가시면 됩니다. 휴대폰 카메라로 이 화면을 찍어 가셔도 됩니다.", "path": ["메뉴(≡)", "연금/절세", "ISA", "가입정보 확인"], "note": "만기일·납입한도를 확인하실 수 있습니다."}, {"label": "체결 안 된 주문 확인", "cat": "A", "reply": "체결 안 된 주문 확인은 앱에서 화면의 순서대로 들어가시면 됩니다. 휴대폰 카메라로 이 화면을 찍어 가셔도 됩니다.", "path": ["돋보기로 종목 검색", "주문내역", "미체결 탭"], "note": ""}, {"label": "처음 써요 (활용가이드)", "cat": "A", "reply": "처음 쓰시면 앱 맨 위 검색창에 활용가이드를 입력해 보세요. 휴대폰 카메라로 이 화면을 찍어 가셔도 됩니다.", "path": ["맨 위 검색창", "활용가이드"], "note": "처음이시면 [첫걸음 가이드]를 눌러 보세요."}]},
- {name:'계좌 비밀번호',type:'info',keywords:['계좌 비밀번호','계좌비밀번호','비번 변경','비밀번호 변경','비밀번호 바꾸'],reply:'로그인된 상태라면 앱에서 메뉴, 고객서비스, 신청 및 변경, 보유계좌관리, 계좌비밀번호 변경 순서로 바꾸실 수 있습니다. 비밀번호 4자리를 잊으셨거나 5회 이상 틀리셨다면 창구 업무입니다. 실물 신분증을 준비해 주시고, 번호표가 없으시면 뽑으시고, 있으시면 창구 번호표 대기 부탁드립니다.',docs:['메뉴(≡) → 고객서비스 → 신청 및 변경 → 보유계좌관리 → 계좌비밀번호 변경','기존 비번 → 임시 비번 → 다시 접속하셔서 새 비번으로 바꿔 주세요.']},
- {name:'달러 입금',type:'info',keywords:['달러','외화','환전','외화가상계좌'],reply:'앱에서 "외화가상계좌"를 검색해 01계좌로 만드신 뒤 달러를 송금하시면, 해외주식잔고/수익에서 예수금을 확인하실 수 있습니다. 자세한 처리는 창구에서 확인해 주세요.'},
- {name:'공모주 상장일 출고',type:'ticket',keywords:['상장일','상장 일','공모주 출고','공모주 대체출고','공모주 옮','공모주 타사'],reply:'공모주 상장일 대체출고 고객님, 상장일 출고는 창구 업무로 08시 40분부터 가능합니다. 실물 신분증을 준비해 주시고, 번호표가 없으시면 뽑으시고, 있으시면 창구 번호표 대기 부탁드립니다.'},
- {name:'공모주 청약',type:'info',keywords:['공모주','청약'],reply:'앱에서 주식/파생, 권리/청약, 공모주 청약 순서로 신청하실 수 있습니다. 증거금은 50%이며 마지막 날 16시에 마감됩니다. 자세한 처리는 창구에서 확인해 주세요.'},
- {name:'ATM 송금',type:'info',keywords:['atm','에이티엠','기관코드','은행에서 보내'],reply:'은행 ATM에서 송금하실 때 기관코드는 창구에서 안내받으실 수 있습니다.'},
- {name:'대리인 업무',type:'ticket',keywords:['대리인','대신 왔','가족 대신','어머니 대신','아버지 대신','남편 대신','아내 대신'],reply:'대리인 업무 고객님, 가족관계증명서, 대리인 신분증, 본인 인감증명서 원본(3개월 이내), 본인 인감도장과 거래도장이 필요합니다. 번호표가 없으시면 뽑으시고, 있으시면 창구 번호표 대기 부탁드립니다.'},
- {name:'잔고·거래내역서(증명서)',type:'ticket',keywords:['내역서','잔고증명','거래내역','증명서','잔고 증명'],reply:'잔고·거래내역서와 각종 증명서는 창구에서 발급해 드립니다. 실물 신분증을 준비해 주시고, 번호표가 없으시면 뽑으시고, 있으시면 창구 번호표 대기 부탁드립니다.',docs:['본인 발급: 실물 신분증','가족 등 타인 거래내역서·잔고내역서: 본인·대리인 신분증, 거래도장']},
- {name:'상속 처리',type:'manager',keywords:['상속','돌아가신','사망','상속인'],reply:'상속 처리 고객님, 기본 필요서류 안내문은 안내 매니저님께 확인하신 후, 정확한 서류 준비는 창구에서 안내 받으셔야 합니다. 상속 업무는 14시까지 가능합니다.',call:'안내 매니저님, 상속 처리 필요서류 안내문 부탁드립니다.',docs:['모든 서류는 3개월 이내 발급 원본, 주민번호 13자리 전부 표기','가족관계증명서(상세) — 망자 기준 발급, 사망 표기','사망진단서 — 가족관계증명서에 "사망" 미표기 시','대표상속인(내점) 신분증 원본','상속인 전원의 인감증명서 + 인감도장 (같이 내점하면 불필요)','상속인 중 국적상실 또는 해외거주인 경우 확인 필요']},
- {name:'외국인 업무 (해당 서류 지참)',type:'ticket',keywords:['외국인 업무','외국인','외국인','외국','국적','ssn','이중국적','재외국민','외국인 계좌','외국인 계좌개설','외국인 계좌 개설','외국인등록증'],reply:'외국인 계좌개설 고객님, 아래 서류를 준비해 주세요. 외국인 계좌개설은 평일 오전 9시부터 오후 2시까지 가능하며, 정확한 서류 확인은 창구에서 해 드립니다.',call:'안내 매니저님, 외국인 계좌개설 필요서류 안내문 부탁드립니다.',docs:["거소신고증·영주증·외국인등록증 중 하나 실물 (뒷면 만료일자 꼭 확인)", "국내거소·외국인등록 사실증명 원본 — 거소·외국인번호 전부 표기(* 가림 불가), 발급 3개월 이내", "출입국에 관한 사실증명 2년치 원본 — 최근 183일 한국 거주 확인 후 개설 가능", "해외 거주지가 있거나 미국 국적이신 분: 납세번호증 원본 또는 사본(사진도 가능)", "휴대폰 지참", "※ 2번과 3번 서류의 여권번호가 서로 같아야 해요. 다르면 신여권과 여권기록증명서(거소·외국인번호 전부 표기, 발급 3개월 이내)를 확인한 뒤 개설할 수 있어요"]},
- {name:'미성년자녀 업무 (해당 서류 지참)',type:'ticket',keywords:['미성년자녀','미성년자','미성년자녀 업무','미성년 업무','자녀','아이 계좌','아들','딸','미성년','애 계좌','아기','자녀 계좌','자녀 계좌개설','자녀 계좌 개설','아이 계좌 개설','손주','손자','손녀'],reply:"대면 미성년자 업무(대면 계좌개설, OTP, CDD) 시 창구에서 도와드리겠습니다. 기본 서류 준비하시고 번호표를 뽑아주세요",call:'안내 매니저님, 자녀 계좌개설 필요서류 안내문 부탁드립니다.',docs:["계좌개설: 14:30까지, 아래 서류", "기본 서류는 3개월 이내 원본, 주민번호 13자리 표기", "가족관계증명서 (자녀 또는 내점인 기준)", "기본증명서 (자녀 기준, 상세·특정)", "주민등록초본 (자녀 기준)", "부모 신분증·거래도장", "자세한 서류 안내 및 업무는 창구에서만 가능합니다."]},
- {name:'법인 업무 (해당 서류 지참)',type:'ticket',keywords:['법인 업무','법인 서류','법인','회사 계좌','사업자','법인 계좌','법인 계좌개설','법인 계좌 개설','고유번호'],reply:'법인 계좌개설 고객님, 기본 필요서류 안내문은 안내 매니저님께 확인하신 후, 정확한 서류 준비는 창구에서 안내 받으셔야 합니다. 법인 업무는 14시까지 번호표를 뽑으셔야 하며, 처리에 1시간에서 2시간 정도 걸립니다.',call:'안내 매니저님, 법인 계좌개설 필요서류 안내문 부탁드립니다.',docs:['모든 서류는 3개월 이내 발급 원본','대표자 신분증 (공동대표는 전원 내점이 원칙, 1인 내점 시 나머지 대표자 개인 인감증명서 + 위임장)','사업자등록증 (등기사항전부증명서·임대차계약서상 주소 일치)','등기사항전부증명서 (말소사항 포함, 제출용 원본)','주주명부 (3개월 이내, 직인 날인)','전년도 표준재무제표증명원','사무실 임대차계약서','공급자용 세금계산서 (최근 3개월 분, 최소 3개)','거래도장','은행통장 (법인명 + 계좌번호 표기, 은행 직인 날인)','대리인 개설 시: 법인 인감증명서 + 위임장(법인 인감 날인) + 대리인 신분증']},
- {name:'IRP 필요서류',type:'manager',keywords:['irp 서류','아이알피 서류','irp 개설','아이알피 개설','재직증명'],reply:'IRP 고객님, 기본 필요서류 안내문은 안내 매니저님께 확인하신 후, 정확한 서류 준비는 창구에서 안내 받으셔야 합니다.',call:'안내 매니저님, IRP 필요서류 안내문 부탁드립니다.',docs:['재직증명서, 건강보험자격득실확인서, 퇴직소득원천징수영수증, 사업자등록증 등 서류가 있어야 지점에서 개설 가능','서류가 없으면 모바일로 스크래핑하여 개설 진행','서류 관련 자세한 사항은 창구 확인 필요']},
- {name:'ISA 서민형 서류',type:'manager',keywords:['서민형','소득확인','isa 서류','아이에스에이 서류','isa 서민형','서민형 서류','서민형 isa'],reply:'ISA 서민형 고객님, 기본 필요서류 안내문은 안내 매니저님께 확인하신 후, 정확한 서류 준비는 창구에서 안내 받으셔야 합니다. 소득확인증명서는 홈택스(손택스)에서 직접 발급받으실 수 있고, 발급이 어려우시면 세무서에서 발급받으실 수 있습니다.',call:'안내 매니저님, ISA 서민형 필요서류 안내문 부탁드립니다.',docs:['서민형: 소득확인증명서 (개인종합자산관리계좌 가입용)','홈택스(손택스)에서 직접 발급 가능 — 발급 방법을 모르시면 세무서에 방문하셔서 발급받으시면 됩니다','홈택스(손택스)에서 발급받으면 앱 비대면 서류 제출에 등록 가능 (전자지갑 → 링크 동의 → 캡처 → 비대면 서류 제출)','ISA 서민형 대상자는 ISA 계좌를 개설할 때 [정보 불러오기]로 서민형 신청 가능','이미 있는 ISA(일반형)를 서민형으로 바꾸려면 실물 소득확인증명서를 발급받아 창구에 제출']},
- {name:'오래된 계좌 찾기 (5년 이상)',type:'ticket',keywords:['오래된 계좌','휴면','5년','옛날 계좌','예전 계좌','잊은 계좌','계좌 찾'],reply:'오래 거래하지 않으신 계좌를 찾으러 오신 고객님, 창구 업무입니다. 실물 신분증을 준비해 주시고, 번호표가 없으시면 뽑으시고, 있으시면 창구 번호표 대기 부탁드립니다.'},
- {name:'송금 실수',type:'ticket',keywords:['잘못 보냈','잘못 송금','실수로','지급정지','착오','잘못 이체','잘못 입금','계좌 잘못'],reply:'송금 실수 고객님, 창구 업무입니다. 실물 신분증과 잘못 보내신 내용(계좌·금액)을 준비해 주시고, 번호표가 없으시면 뽑으시고, 있으시면 창구 번호표 대기 부탁드립니다.'},
- {name:'고객센터 연결',type:'manager',keywords:['고객센터','1588','콜센터','고객센터','상담원','전화를 안','전화 안 받','전화가 안','통화가 안','연결이 안','전화가 왜'],reply:'죄송합니다 고객님, 1588-0000 통화 과부하로 통화가 어려운 점 양해 부탁드립니다. 안내 매니저가 직접 도와드리겠습니다.',call:'안내 매니저님, 고객센터 관련 문의 고객님 도와주시면 감사하겠습니다.'},
- {name:'신분증·서류 기준',type:'info',keywords:['신분증','여권','모바일 신분증','복지카드','서류 기준','원본','복사본','팩스'],reply:'신분증은 실물 원본만 가능하고, 모바일 신분증은 행정안전부 모바일 운전면허증만 가능합니다. 증빙서류는 3개월 이내 발급된 종이 원본이어야 합니다.',docs:['신분증은 "실물 원본"만 가능 (복사본 불가, 진위확인 불가·유효기간 지난 면허증 사용 불가)','모바일 신분증은 행정안전부 발행 "모바일 운전면허증"만 가능 (모바일 주민등록증 불가)','대한민국 여권은 "여권정보증명서 + 주민등록초본" 추가 필요 (유효기간 지난 여권 불가)','증빙서류는 "종이서류 원본"만 가능 (전자지갑 문서·팩스 불가), 발급일로부터 3개월 이내, 주민번호 13자리 모두 표기','복지카드는 "인감증명서" 추가 필요']},
-  {name:'주문 정정·취소',type:'info',keywords:['정정','취소','주문 취소','주문 고치','가격 바꾸','미체결','주문 잘못'],reply:'주문을 고치거나 취소하시려면 앱 주식 주문 화면의 주문내역에서 미체결 주문을 골라 정정 또는 취소하실 수 있습니다. 화면의 QR코드를 휴대폰 카메라로 비추시면 안내 영상을 보실 수 있습니다. 자세한 내용은 안내 매니저에게 여쭤봐 주세요.',docs:['1. 앱 로그인 → [주식주문]','2. [주문내역] → [미체결] 탭에서 해당 주문 확인','3. [정정] 또는 [취소]를 눌러 가격·수량 확인 후 실행','※ 이미 체결된 주문은 정정·취소할 수 없어요'],video:'https://example.com/guide',videoLabel:'예시 안내 영상 링크'},
- {name:'PC(컴퓨터) MTS·HTS 문의',type:'info',keywords:['pc','피씨','컴퓨터','hts','에이치티에스','mts','엠티에스','공동인증서','인증서','홈트레이딩','노트북'],reply:'PC에서 쓰실 공동인증서는 먼저 아이디와 비밀번호를 찾으신 뒤, 등록된 OTP나 보안카드로 인증서를 발급받으시면 됩니다. PC에서 거래하시려면 PC용 MTS·HTS 프로그램을 내려받아 설치하셔야 합니다. 자세한 내용은 안내 매니저에게 여쭤봐 주세요.',docs:['아이디·비밀번호 찾기 (모르시면 먼저 찾기)','등록된 OTP 또는 보안카드로 PC용 공동인증서 발급','PC용 MTS·HTS 프로그램 내려받기 → 설치','설치한 프로그램에서 공동인증서로 로그인','※ OTP·보안카드가 없으시면 창구에서 발급받으셔야 합니다.']},
- {name:'비상장 주식',type:'ticket',keywords:['비상장','장외','비상장 주식','비상장주식'],reply:'비상장 주식 고객님, 창구에서 문의해 주세요. 번호표가 없으시면 뽑으시고, 있으시면 창구 번호표 대기 부탁드립니다.'},
- {name:'근처 카페',type:'info',keywords:['카페','커피','기다릴 곳','일찍 왔'],reply:'근처 카페는 네이버 지도에서 "카페"를 검색하시면 가까운 곳을 찾으실 수 있습니다. 번호표가 없으시면 먼저 뽑으신 뒤 기다리시면 편하십니다.'},{name:'무인 프린트 가게',type:'info',keywords:['프린트','프린터','인쇄','출력','복사기','무인 프린트','무인프린트'],reply:'무인 프린트 가게는 네이버 지도에서 "무인 프린트"를 검색하시면 가까운 곳을 찾으실 수 있습니다.'},{name:'자녀 온라인 연결신청',type:'info',keywords:['자녀 온라인','자녀온라인','자녀 연결','자녀 계좌 연결','자녀 계좌 보기','아이 계좌','미성년 자녀 조회'],reply:'자녀 온라인 연결신청은 앱에서 바로 하실 수 있습니다. 해당하시는 방법을 눌러 주세요.',choices:[{label:'앱으로 직접 신청할게요',cat:'A',reply:'아래 번호 순서대로 신청해 주세요.',path:['앱 켜기','메뉴','신청/변경','자녀 온라인 연결신청'],note:'어려우시면 안내 매니저가 옆에서 도와드리겠습니다.'},{label:'안내 매니저 도움 받을게요',cat:'B',reply:'안내 매니저가 자녀 온라인 연결신청을 도와드리겠습니다. 잠시만 기다려 주세요.',call:'안내 매니저님, 고객님 자녀 온라인 연결신청 도움 부탁드립니다.'}]},
- {name:'다른 은행·증권사 위치',type:'info',keywords:['국민은행','kb국민','KB국민','케이비','우리은행','미래에셋','신한은행','하나은행','한투','한국투자','유안타','유한타','nh투자','엔에이치','키움','농협','다른 은행','다른 증권사','은행 어디','은행 위치','근처 은행'],reply:'다른 은행·증권사는 네이버 지도에서 은행(증권사) 이름을 검색하신 뒤 길찾기로 찾아가 주세요.',docs:['네이버 지도에서 “국민은행”처럼 이름 입력','검색 결과에서 지점을 고른 뒤 길찾기 누르기','은행: KB국민은행 · 신한은행 · 우리은행 · 하나은행 등','증권사: 한국투자증권 · 유안타증권 · 미래에셋증권 · NH투자증권 · 키움증권 등']},
-{"name": "모바일 비대면 계좌개설", "type": "info", "keywords": ["비대면 계좌개설", "앱으로 계좌", "휴대폰으로 계좌", "폰으로 개설", "계좌개설 상담", "개설 상담", "개설 중 꺼", "개설하다 꺼"], "reply": "모바일 비대면 계좌개설 고객님, 해당하시는 경우를 눌러 주세요. 계좌개설은 14시 30분까지 가능합니다.", "choices": [{"label": "휴대폰으로 개설하는데 도와주세요", "cat": "B", "reply": "비대면 계좌개설과 신규 개설 이벤트 신청은 안내 매니저가 옆에서 도와드리겠습니다. 실물 신분증을 준비해 주세요. 잠시만 안내 매니저를 기다려 주세요.", "call": "안내 매니저님, 비대면 계좌개설 도움 부탁드립니다.", "escC": true}, {"label": "개설 중 앱이 꺼지거나 로그아웃돼요", "cat": "A", "reply": "앱을 쓰시다가 다른 앱을 다녀오면 다시 로그인해야 하거나 정보가 안 불러와지는 경우, 휴대폰 절전 모드가 데이터를 막고 있는 것입니다. 다음 순서대로 앱의 백그라운드 사용을 허용해 주세요. 비대면 계좌개설 중에 끊기실 때도 같은 방법으로 해결됩니다. 그래도 안 되시면 안내 매니저가 도와드리겠습니다.", "docs": ["안드로이드(갤럭시): 설정 → 애플리케이션 → 전용 앱 → 배터리 → 백그라운드에서 실행 허용", "안드로이드(갤럭시): 설정 → 애플리케이션 → 전용 앱 → 모바일데이터 → 백그라운드 데이터 사용 허용", "안드로이드(갤럭시): 설정 → 애플리케이션 → 전용 앱 → 모바일데이터 → 데이터 세이버(절약모드) 미적용 앱 허용", "갤럭시 S20: 설정 → 디바이스 케어 → 배터리 → 앱별 배터리 사용 관리 → 절전 상태로 전환하지 않을 앱 → 전용 앱 선택 (안 보이면 [앱 추가]를 눌러 선택)", "LG폰: 설정 → 앱 → 전용 앱 → 데이터 → 백그라운드 데이터 허용, 데이터 제한 예외 앱 허용", "아이폰: 설정 → 배터리 → 저전력 모드 해제"]}, {"label": "안심차단 해지 (주거래은행에서 해지)", "cat": "A", "reply": "비대면 계좌개설 안심차단을 신청하신 경우, 주거래 은행에 가셔서 안심차단을 해지하신 뒤 비대면 계좌개설을 진행해 주세요. 신청 내용은 신용정보원 홈페이지에서 확인하실 수 있습니다. 감사합니다."}, {"label": "상담받고 개설하고 싶어요", "cat": "C", "reply": "계좌개설 상담을 원하시는 고객님, 창구에서 상담받으신 뒤 비대면 계좌개설과 대면 계좌개설 중 편하신 방법을 선택하시면 됩니다. 비대면으로 개설하시면 앱 주문 수수료가 더 저렴합니다. 실물 신분증을 준비해 주시고, 번호표가 없으시면 뽑으시고, 있으시면 창구 번호표 대기 부탁드립니다."}]},
-{"name": "대체출고 (증여·타사 이체)", "type": "ticket", "keywords": ["증여", "주식 증여", "타사 이체", "타사이체", "주식 이체", "주식 보내", "주식을 보내", "자녀에게 주식", "가족에게 주식", "다른 계좌로 주식"], "reply": "대체출고(증여·타사 이체) 고객님, 주식을 다른 계좌로 보내는 대체출고는 한 번 처리되면 되돌리기 어려워 창구에서 정확히 확인하고 처리해 드립니다. 실물 신분증을 준비해 주시고, 번호표가 없으시면 뽑으시고, 있으시면 창구 번호표 대기 부탁드립니다.", "docs": ["한 번 보내시면 되돌리기 어려워, 창구에서 받는 분 계좌·종목·수량을 함께 확인해 드립니다", "실물 신분증을 준비해 주세요", "해외주식을 다른 증권사로 보내실 때는 13:30까지 번호표를 뽑으셔야 합니다"]},
-{"name": "ISA 만기 (연장·만기 지남)", "type": "ticket", "keywords": ["isa 만기", "만기 연장", "만기연장", "만기 됐", "만기됐", "만기 지났", "만기가 지", "아이에스에이 만기", "isa 연장", "만기"], "reply": "ISA 만기 고객님, 만기 연장이나 이미 만기가 지난 ISA는 창구에서 처리해 드립니다. 실물 신분증을 준비해 주시고, 번호표가 없으시면 뽑으시고, 있으시면 창구 번호표 대기 부탁드립니다."},
-{"name": "출금 정지(지급정지) 문의", "type": "ticket", "keywords": ["출금 정지", "출금정지", "지급정지", "지급 정지", "계좌 정지", "정지 해제", "계좌가 막", "출금이 안", "거래 정지", "사고 신고"], "reply": "출금 정지(지급정지) 문의 고객님, 계좌 정지 확인과 해제는 창구에서 처리해 드립니다. 실물 신분증을 준비해 주시고, 번호표가 없으시면 뽑으시고, 있으시면 창구 번호표 대기 부탁드립니다."},
-{"name": "금현물 계좌", "type": "ticket", "keywords": ["금현물", "금 현물", "금계좌", "금 계좌", "금 거래", "금거래", "금 투자", "금투자", "금 매매", "금 실물", "금 인출", "골드", "금시장", "krx 금"], "reply": "금현물 계좌 고객님, 금현물 계좌 개설 등 금 관련 업무는 창구에서 처리해 드립니다. 실물 신분증을 준비해 주시고, 번호표가 없으시면 뽑으시고, 있으시면 창구 번호표 대기 부탁드립니다."},
-{"name": "계좌 해지", "type": "ticket", "keywords": ["계좌 해지", "계좌해지", "해지", "계좌 없애", "계좌 닫", "계좌 폐쇄", "계좌 정리"], "reply": "계좌 해지 고객님, 창구에서 처리해 드립니다. 실물 신분증을 준비해 주시고, 번호표가 없으시면 뽑으시고, 있으시면 창구 번호표 대기 부탁드립니다."},
-{"name": "대면 매수·매도", "type": "ticket", "keywords": ["대면 매수", "대면 매도", "창구 매수", "창구 매도", "창구에서 주문", "주식 사러", "주식 팔러", "주식 사려", "주식 팔려", "매수", "매도", "주문하러"], "reply": "대면 매수·매도 고객님, 창구에서 주식 주문을 도와드립니다. 실물 신분증을 준비해 주시고, 번호표가 없으시면 뽑으시고, 있으시면 창구 번호표 대기 부탁드립니다.", "docs": ["창구 주문 수수료는 약 0.5% 수준이에요 (거래금액에 따라 달라지니 자세한 건 창구에 문의해 주세요)", "실물 신분증을 준비해 주세요", "09:00~09:20은 직원 주문 처리 시간이라 대기가 길어질 수 있습니다", "번호 대기시, NXT종목은 영업 마감 전까지 주문 가능"]},
-{"name": "담당 직원", "type": "manager", "keywords": ["담당 직원", "담당직원", "담당자", "만나러", "우리 직원", "직원님", "선생님"], "reply": "담당 직원을 찾으시는 고객님, 안내 매니저에게 말씀해 주세요. 담당 직원님께 바로 연결해 드리겠습니다.", "call": "안내 매니저님, 담당 직원을 찾으시는 고객님 도와주시면 감사하겠습니다."},
-{"name": "세금 관련 문의", "type": "info", "keywords": ["세금", "세무", "세무서", "세무소", "종합소득세", "양도세", "양도소득세", "연말정산", "세금 신고", "세금 납부"], "reply": "세금 관련 문의 고객님, 세금 신고나 납부 등 세금 관련 문의는 가까운 세무서에 방문하시거나 문의해 주세요. 투자와 관련된 세금 상담을 원하시면 안내 매니저에게 말씀해 주시면 직원 상담으로 연결해 드리겠습니다."},
-{"name": "오늘의 특이사항", "type": "info", "keywords": ["특이사항", "공지", "오늘 안내", "장애", "오류", "점검"], "reply": "오늘의 특이사항을 안내해 드립니다."},
-{"name": "ISA·RIA 계좌 이전 상담", "type": "manager", "keywords": ["ria", "알아이에이", "ria 계좌", "isa 이전", "isa 옮", "타사 isa", "isa 이관", "계좌 이전", "계좌 이관", "계좌 옮", "이전 상담"], "reply": "ISA·RIA 계좌 이전 상담 고객님, 다른 증권사에 있는 ISA나 RIA 계좌를 옮기시는 상담은 투자 상담 직원님이 도와드립니다. 안내 매니저에게 말씀해 주시면 직원 상담으로 연결해 드리겠습니다.", "call": "안내 매니저님, ISA·RIA 계좌 이전 상담 고객님 직원 연결 부탁드립니다."},
-{"name": "그 밖의 앱 문의", "type": "manager", "keywords": ["다른 앱 문의", "목록에 없는 앱"], "reply": "찾으시는 앱 안내가 목록에 없으시면 안내 매니저가 직접 도와드리겠습니다. 잠시만 기다려 주세요.", "call": "안내 매니저님, 목록에 없는 앱 문의 고객님 도와주시면 감사하겠습니다."},
-{"name": "그 밖의 창구 업무", "type": "ticket", "keywords": ["다른 창구 업무", "목록에 없는 창구"], "reply": "찾으시는 업무가 없으시면 창구에서 도와드리겠습니다. 번호표 뽑으시고 창구 대기 부탁드립니다."},
-{"name": "찾는 업무가 없어요", "type": "ticket", "keywords": ["기타 업무", "다른 업무", "목록에 없", "달력", "그냥 왔"], "reply": "찾으시는 업무가 없으시면 창구에서 도와드리겠습니다. 번호표 뽑으시고 창구 대기 부탁드립니다."}];
-const TYPES={info:'바로 안내',manager:'안내 매니저 도움',ticket:'창구 안내'};
-/* 궁금한 업무 4가지 분류 */
-const GRP={'ISA·RIA 계좌 이전 상담':3,'오늘의 특이사항':4,'대면 매수·매도':2,'출금 정지(지급정지) 문의':2,'계좌 해지':2,'금현물 계좌':2,'모바일 비대면 계좌개설':1,'그 밖의 앱 문의':1,'대체출고 (증여·타사 이체)':2,'ISA 만기 (연장·만기 지남)':2,'그 밖의 창구 업무':2,'찾는 업무가 없어요':4,'모바일 앱 사용법':1,'전용 앱이 안 돼요':1,'주문 정정·취소':1,'달러 입금':1,'공모주 청약':1,
-'계좌 개설 (대면·비대면)':2,'현금 입출금':2,'이체':2,'신분증·서류 기준':2,'상속 처리':2,'법인 업무 (해당 서류 지참)':2,'연금·IRP·ISA 업무':2,'IRP 필요서류':2,'ISA 서민형 서류':2,'OTP·보안카드':2,'통장정리':2,'송금 실수':2,'계좌 비밀번호':2,'오래된 계좌 찾기 (5년 이상)':2,'대출·신용':2,'해외주식 타사 대체출고':2,'카드 발급':2,'잔고·거래내역서(증명서)':2,'비상장 주식':2,'공모주 상장일 출고':2,'대리인 업무':2,'외국인 업무 (해당 서류 지참)':2,'미성년자녀 업무 (해당 서류 지참)':2,
-'운영시간':3,'근처 카페':4,'무인 프린트 가게':4,'자녀 온라인 연결신청':3,'고객센터 연결':3,'주차':3,'직원 상담':3,'담당 직원':3,'세금 관련 문의':4,
-'PC(컴퓨터) MTS·HTS 문의':4,'화장실':4,'다른 은행·증권사 위치':4,'ATM 송금':4};
+/* ── 1. 진료 접수·수납 ───────────────────────────────────────── */
+{name:'진료 접수 방법',type:'info',keywords:['접수','접수하러','접수하려','접수 방법','진료 접수','초진','처음 왔','처음 왔어요','재진','다시 왔','예약 확인','예약 변경','예약 바꾸','예약 취소','접수번호','접수증','진료 받으러','진료보러','진찰'],reply:'진료 접수는 원무과 창구에서 하실 수 있습니다. 해당하시는 경우를 눌러 주세요.',
+ choices:[
+  {label:'초진 접수, 처음 오셨어요',cat:'C',reply:'초진 접수는 원무과 창구에서 신분증을 내고 접수하시면 됩니다. 접수 후 안내해 드리는 진료과 대기석에서 기다려 주세요.',docs:['신분증 (주민등록증·운전면허증·여권)','건강보험증 또는 건강보험 자격 확인서','먹는 약이나 진료받은 병원이 있으면 메모해 오세요']},
+  {label:'재진 접수, 다니던 병원이에요',cat:'C',reply:'재진 접수는 원무과 창구에서 이름과 생년월일만 말씀하시면 됩니다. 접수증에 적힌 진료과와 접수번호를 확인해 주세요.'},
+  {label:'예약 확인·변경',cat:'A',reply:'예약하신 날짜와 시간은 모바일 앱이나 원무과 창구에서 확인하실 수 있습니다. 예약을 바꾸시려면 진료일 하루 전까지 원무과에 말씀해 주세요.'},
+  {label:'접수증 다시 받기',cat:'A',reply:'접수증을 잃어버리셨다면 원무과 창구에 말씀해 주세요. 같은 번호로 다시 뽑아 드립니다.'},
+  {label:'예약 취소',cat:'A',reply:'예약을 취소하시려면 진료일 하루 전까지 전화나 원무과 창구로 말씀해 주세요. 연락 없이 오지 않으시면 다음 예약이 어려울 수 있습니다.'}]},
+{name:'진료비 수납',type:'ticket',keywords:['수납','결제','진료비','계산','카드','현금','돈 내','비용','얼마','진찰료','본인부담'],reply:'진료비는 원무과 수납 창구에서 카드나 현금으로 내실 수 있습니다. 진료가 끝난 뒤 수납 창구에서 진료비를 확인하고 결제해 주세요.',docs:['수납 시간: 평일 09:00~18:00, 토요일 13:00까지','카드·현금·간편결제 모두 가능','영수증과 진료비 세부내역서는 수납 후 바로 드립니다']},
+{name:'대기 순서 확인',type:'info',keywords:['대기','순서','대기번호','내 차례','언제 들어가','기다려','대기 화면','호출'],reply:'대기 순서는 진료과 대기석 화면에서 확인하실 수 있습니다. 접수번호가 화면에 나오면 진료실로 들어가 주세요.',docs:['대기 화면: 각 진료과 대기석 앞 모니터','접수증의 번호와 대기 화면의 번호가 같습니다','순서가 지나면 원무과에 말씀해 주시면 다시 안내해 드립니다']},
+{name:'실손보험 청구 안내',type:'info',keywords:['실손','실비','보험','보험 청구','보험금','청구','보험사'],reply:'실손보험 청구에 필요한 서류는 진료비 영수증과 진료비 세부내역서입니다. 보험사 앱에서 바로 청구하시거나, 서류가 필요하시면 원무과에 말씀해 주세요.',docs:['진료비 영수증','진료비 세부내역서 (수납할 때 요청)','처방전 (약값 청구 시)','보험사 앱에서 청구하면 서류 없이도 가능']},
+
+/* ── 2. 제증명·서류 발급 ─────────────────────────────────────── */
+{name:'진단서·소견서',type:'ticket',keywords:['진단서','소견서','진단','의사 소견','병명','상병','진단명'],reply:'진단서와 소견서는 담당 의사 선생님 확인 후 발급됩니다. 접수 후 보통 1시간 정도 걸리며 원무과 창구에서 찾으실 수 있습니다.',docs:['신분증 지참 (대리인은 환자분 신분증 사본, 대리인 신분증, 가족관계증명서나 위임장)','수수료는 서류 종류에 따라 다르며 원무과에 문의','보험사 제출용이면 보험사 요청 서식을 함께 가져오세요']},
+{name:'처방전 발급·재발급',type:'info',keywords:['처방전','처방','약 처방','처방전 재발급','처방전 다시'],reply:'처방전은 진료가 끝난 뒤 원무과 창구에서 받으실 수 있습니다. 처방전을 잃어버리셨다면 재발급은 진료받은 날부터 1년 이내에 원무과에 신청해 주세요.'},
+{name:'진료비 세부내역서',type:'info',keywords:['세부내역서','세부 내역','내역서','진료 내역','영수 세부'],reply:'진료비 세부내역서는 원무과 창구에서 바로 발급해 드립니다. 실손보험 청구에 쓰시는 경우에는 몇 년 치가 필요한지 말씀해 주세요.'},
+{name:'입퇴원 확인서',type:'ticket',keywords:['입퇴원','입원 확인서','퇴원 확인서','입원','퇴원','입원했'],reply:'입퇴원 확인서는 입원했던 병동이나 원무과에서 발급해 드립니다. 퇴원한 뒤에도 발급되며, 보험 청구용으로 쓰실 때는 미리 말씀해 주세요.'},
+{name:'영수증 재발급',type:'info',keywords:['영수증','영수증 재발급','영수증 다시','계산서','현금영수증'],reply:'진료비 영수증을 잃어버리셨다면 원무과 창구에서 다시 발급해 드립니다. 언제 진료받으셨는지 알려 주시면 바로 찾아 드립니다.'},
+{name:'대리인 수령 서류',type:'info',keywords:['대리인','대신 받','가족이 받','아들이 받','딸이 받','어머니 대신','아버지 대신','위임장'],reply:'진단서 같은 서류를 가족이 대신 받으러 오실 때는 준비물이 있습니다. 아래 서류를 챙겨 오시면 원무과에서 받으실 수 있습니다.',docs:['환자분 신분증 사본','대리인 신분증','가족관계증명서 또는 위임장','서류를 받으실 때 환자분 연락처 확인']},
+{name:'제증명 수수료·소요시간',type:'info',keywords:['수수료','제증명','서류 발급','발급 시간','얼마나 걸','며칠','오늘 받','금액'],reply:'제증명 수수료는 서류 종류마다 다르고 보통 1시간 안에 발급됩니다. 영문 서류는 이틀에서 사흘 걸릴 수 있으니 미리 신청해 주세요.'},
+{name:'영문 제증명',type:'info',keywords:['영문','영어','english','해외','유학','비자','출국'],reply:'영문 진단서와 영문 확인서는 원무과에 신청하시면 됩니다. 여권에 적힌 이름과 생년월일을 정확히 알려 주세요.'},
+
+/* ── 3. 검사·시설 안내 ───────────────────────────────────────── */
+{name:'채혈실·검사실 위치',type:'info',keywords:['채혈','피 검사','피검사','혈액 검사','혈액검사','검사실','검사하러','주사'],reply:'채혈실은 2층 검사실 안쪽에 있습니다. 엘리베이터에서 내리시면 검사실 안내 표지를 따라오세요.'},
+{name:'영상검사실(X-ray·CT)',type:'info',keywords:['엑스레이','x-ray','xray','방사선','씨티','ct','영상','촬영'],reply:'엑스레이와 씨티 촬영실은 1층 진료실 옆에 있습니다. 검사 순서가 되면 방송으로 불러 드립니다.'},
+{name:'초음파·내시경실',type:'info',keywords:['초음파','내시경','위 내시경','대장 내시경','초음파실','내시경실'],reply:'초음파실과 내시경실은 2층 검사실에 있습니다. 내시경 검사는 예약 시간 10분 전까지 오셔서 준비해 주세요.'},
+{name:'원외 약국',type:'info',keywords:['약국','약','처방약','약 받','조제','외부 약국'],reply:'처방전은 병원 밖 원외 약국에서 조제받으실 수 있습니다. 건물 1층 출구 옆 약국과 길 건너 약국을 이용하실 수 있습니다.'},
+{name:'주차 등록',type:'manager',keywords:['주차','차 댔','차를 댔','주차권','주차 등록','주차 시간','무료 주차','주차비','주차 요금','차량'],reply:'주차 등록은 원무과 직원이 도와드립니다. 차량 번호를 말씀해 주시면 진료 시간만큼 주차를 등록해 드립니다.',call:'원무과 직원님, 고객님 주차 등록 부탁드립니다.'},
+{name:'화장실·수유실·정수기',type:'info',keywords:['화장실','화장 실','수유실','정수기','물','기저귀','아기'],reply:'화장실은 1층과 2층 복도 끝에 있고, 수유실은 2층 진료실 옆에 있습니다. 정수기는 각 층 대기석 옆에 있습니다.'},
+{name:'엘리베이터·층별 안내',type:'info',keywords:['엘리베이터','엘리베이타','계단','몇 층','층별','층 안내','올라가'],reply:'엘리베이터는 건물 가운데에 있습니다. 1층은 원무과와 수납, 2층은 진료실과 검사실, 3층은 입원 병동입니다.'},
+{name:'검사 전 준비(금식)',type:'info',keywords:['금식','검사 전','준비','물 먹','밥 먹','아침 먹','전날'],reply:'피검사는 8시간 금식이 필요하고, 내시경 검사는 전날 저녁 9시 이후 금식해 주세요. 물도 드시지 마시고 오셔야 합니다.'},
+
+{name:'시술·처치 전 안내',type:'info',keywords:['시술','시술 전','처치','마취','발치','레이저','도수치료','주사 치료','음주','전날 준비'],reply:'시술이나 처치 전 준비는 시술 종류에 따라 다릅니다. 접수할 때 어떤 시술인지 말씀해 주시면 준비 사항을 안내해 드립니다.',docs:['음주는 시술 전날과 당일 피해 주세요','복용 중인 약이 있으면 접수할 때 알려 주세요','금식이 필요한 시술은 접수할 때 따로 안내해 드립니다','임신 중이거나 임신 가능성이 있으면 미리 말씀해 주세요']},
+
+/* ── 4. 직원·원무 도움 ───────────────────────────────────────── */
+{name:'휠체어·이동 지원',type:'manager',keywords:['휠체어','목발','부축','걸음','이동','들것','구급'],reply:'휠체어가 필요하시면 원무과 직원이 가져다 드리고 이동도 도와드립니다. 잠시만 기다려 주세요.',call:'원무과 직원님, 휠체어 도움 부탁드립니다.'},
+{name:'노약자·장애인 우선 안내',type:'manager',keywords:['노약자','어르신','장애인','우선','임산부','우선 접수','먼저'],reply:'어르신과 장애인 고객님은 원무과에서 먼저 접수해 드립니다. 원무과 직원에게 말씀해 주세요.',call:'원무과 직원님, 우선 접수 도움 부탁드립니다.'},
+{name:'보호자 상담 연결',type:'manager',keywords:['보호자','상담','상담 연결','의사 선생님','면담','보호자가'],reply:'보호자 상담은 담당 의사 선생님과 시간을 정해서 안내해 드립니다. 원무과 직원에게 말씀해 주세요.',call:'원무과 직원님, 보호자 상담 연결 부탁드립니다.'},
+{name:'건의·기타 문의',type:'info',keywords:['건의','불편','민원','의견','기타','문의','목록에 없','찾는 게 없'],reply:'불편하셨던 점이나 건의하실 내용은 원무과에 말씀해 주세요. 말씀해 주신 내용은 원무과에서 확인하고 개선하겠습니다.'},
+{name:'오늘의 특이사항',type:'info',keywords:['특이사항','공지','오늘 안내','휴진','장애','오류','점검','바뀐'],reply:'오늘의 특이사항을 안내해 드립니다.'},
+{name:'원무과 직원 호출',type:'manager',keywords:['직원','도움','불러','호출','사람','직원 불러','도와줘'],reply:'도움이 필요하시면 화면 왼쪽의 원무과 직원 도움 요청을 눌러 주세요. 원무과 직원이 바로 오겠습니다.',call:'원무과 직원님, 고객님께서 도움을 필요로 하십니다.'}
+];
+const TYPES={info:'바로 안내',manager:'원무과 직원 도움',ticket:'원무과 창구 안내'};
+/* 궁금한 내용 4가지 분류 */
+const GRP={'진료 접수 방법':1,'진료비 수납':1,'대기 순서 확인':1,'실손보험 청구 안내':1,
+'진단서·소견서':2,'처방전 발급·재발급':2,'진료비 세부내역서':2,'입퇴원 확인서':2,'영수증 재발급':2,'대리인 수령 서류':2,'제증명 수수료·소요시간':2,'영문 제증명':2,
+'채혈실·검사실 위치':3,'영상검사실(X-ray·CT)':3,'초음파·내시경실':3,'원외 약국':3,'주차 등록':3,'화장실·수유실·정수기':3,'엘리베이터·층별 안내':3,'검사 전 준비(금식)':3,'시술·처치 전 안내':3,
+'휠체어·이동 지원':4,'노약자·장애인 우선 안내':4,'보호자 상담 연결':4,'건의·기타 문의':4,'오늘의 특이사항':4,'원무과 직원 호출':4};
 const grpOf=s=>GRP[s.name]||({info:1,ticket:2,manager:3}[s.type]||4);
-const CAT_SVG=['<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg>','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10h18M5 10V20M19 10V20M3 20h18M12 3 3 8h18z"/></svg>','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 21c1-4 4-6 7.5-6s6.5 2 7.5 6"/></svg>','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12h.01M12 12h.01M16 12h.01"/></svg>'];
-const CATS=[{t:'앱 문의',sub:'앱 사용법 · 사고팔기 · 계좌개설',c:'info'},{t:'창구 업무',sub:'계좌개설 · 매수·매도 · 입출금 · 서류 발급',c:'ticket'},{t:'매니저 도움',sub:'주차 · 직원 상담 · 고객센터',c:'manager'},{t:'기타 문의',sub:'화장실 · 카페 · 다른 은행 · 그 밖의 업무',c:'retry'}];
+const CAT_SVG=['<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4V2.5h6V4"/><path d="M8.5 9.5h7M8.5 13.5h7M8.5 17.5h4"/></svg>','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.5h7l5 5V21.5H6z"/><path d="M13 2.5V8h5"/><path d="M9 13h6M9 17h6"/></svg>','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10h18M5 10V20M19 10V20M3 20h18M12 3 3 8h18z"/></svg>','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 21c1-4 4-6 7.5-6s6.5 2 7.5 6"/></svg>'];
+const CATS=[{t:'진료 접수·수납',sub:'초진·재진 접수 · 예약 · 수납 · 대기',c:'ticket'},{t:'제증명·서류 발급',sub:'진단서 · 처방전 · 영수증 · 대리인',c:'info'},{t:'검사·시설 안내',sub:'채혈실 · 영상검사 · 약국 · 주차',c:'info'},{t:'직원·원무 도움',sub:'휠체어 · 우선 안내 · 상담 연결',c:'manager'}];
 let cat=null;
 const CAT2TYPE={A:'info',B:'manager',C:'ticket',R:'retry'};
 const ICONS={ticket:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 5h16v4a3 3 0 0 0 0 6v4H4v-4a3 3 0 0 0 0-6z"/><path d="M10 9v6M14 9v6"/></svg>',
@@ -745,44 +561,18 @@ const ICONS={ticket:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
  retry:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>'};
 const clone=a=>a.map(x=>({...x,keywords:[...x.keywords]}));
 let M={set:{...DEF_SET},sc:clone(DEF_SC),kb:DEF_KB};
-const LK='lobbyAI.cache21';
+const LK='hospitalKiosk.cache1';
 function clean(j){j=j||{};return{set:fixSet({...DEF_SET,...(j.set||{})}),kb:typeof j.kb==='string'&&j.kb.trim()?j.kb:DEF_KB,
  sc:(Array.isArray(j.sc)?j.sc:[]).filter(s=>s&&s.name&&s.reply).map(s=>({name:String(s.name),reply:String(s.reply),type:TYPES[s.type]?s.type:(s.type==='etc'?'info':'ticket'),keywords:(Array.isArray(s.keywords)?s.keywords:[]).map(String),...(s.auto?{auto:true}:{}),...(s.call?{call:String(s.call)}:{}),...(Array.isArray(s.choices)&&s.choices.length?{choices:s.choices.filter(c=>c&&c.label&&c.reply).map(c=>({label:String(c.label),cat:['A','B','C'].includes(c.cat)?c.cat:'C',reply:String(c.reply),...(c.call?{call:String(c.call)}:{}),...(c.escC?{escC:true}:{}),...(Array.isArray(c.docs)?{docs:c.docs.map(String)}:{}),...(Array.isArray(c.path)?{path:c.path.map(String),note:String(c.note||'')}:{})}))}:{}),...(Array.isArray(s.docs)&&s.docs.length?{docs:s.docs.map(String)}:{}),...(typeof s.video==='string'&&/^https:\/\//.test(s.video)?{video:s.video,videoLabel:String(s.videoLabel||'공식 안내 영상')}:{})}))}}
 try{const c=JSON.parse(localStorage.getItem(LK));if(c&&Array.isArray(c.sc)&&c.sc.length)M=clean(c)}catch(e){}
 const S=()=>M.set;
-/* 새로 추가된 기본 업무·참고자료를 저장된 매뉴얼에 자동으로 합쳐요 (안내 매니저가 지운 업무는 다시 넣지 않아요) */
-const LEGACY={'외국인 계좌개설':'외국인 업무 (해당 서류 지참)','자녀 계좌개설':'미성년자녀 업무 (해당 서류 지참)','법인 계좌개설':'법인 업무 (해당 서류 지참)','직원 상담·담당 직원':'직원 상담','잔고·거래내역서':'잔고·거래내역서(증명서)','공동인증서 옮기기':'','앱 사용법':'모바일 앱 사용법','전용 앱 문제':'전용 앱이 안 돼요','로그인 안 될 때':'','계좌 개설':'계좌 개설 (대면·비대면)','주식 사는 방법':'매수·매도 방법'};
-/* 예전 기본값에 있던 틀린 내용은 저장된 매뉴얼에서도 고쳐요 */
-const FIXTILE={'계좌 개설 (대면·비대면)':/^(?![\s\S]*상담받으신)/,'전용 앱이 안 돼요':/^(?![\s\S]*백그라운드)/,'외국인 업무 (해당 서류 지참)':/^(?![\s\S]*183일 한국)/,'ISA 서민형 서류':/^(?![\s\S]*정보 불러오기)/,'근처 카페':/스타벅스|파스쿠찌/,'화장실':/출입문으로 나가/,'주차':/10분당 1,000원/,'무인 프린트 가게':/무인 프린트/,'다른 은행·증권사 위치':/네이버 지도/,'해외주식 타사 대체출고':/보안카드나 OTP/,'비상장 주식':/1588-0000/,'현금 입출금':/3번 창구/,'공모주 상장일 출고':/보안카드나 OTP/,'모바일 앱 사용법':/ISA 서민형 전환|^(?![\s\S]*5회 이상 틀리)|^(?![\s\S]*주식 사고팔기)|^(?![\s\S]*"주식 매수")/};
-const FIXKB=[[/- 미성년 자녀\(법정대리인 내점\):[^\n]*/,'- 대면 미성년자 업무(대면 계좌개설, OTP, CDD): 창구 업무. 기본 서류는 3개월 이내 원본, 주민번호 13자리 표기로 준비(가족관계증명서·기본증명서·주민등록초본은 자녀 기준, 대리인 신분증·거래도장). 자세한 서류 안내 및 업무는 창구에서만 가능합니다'],[/- 외국인 업무·미성년자녀 업무·법인 업무:[^\n]*/,'- 외국인·대면 미성년자·법인 업무: 창구 업무(기본 서류 지참). 자세한 서류 안내 및 업무는 창구에서만 가능합니다'],[/- 화장실: 출입문으로 나가셔서 오른쪽에 있습니다\./,'- 화장실: 위치는 안내 매니저가 안내해 드립니다.'],[/- 무인 프린트 가게: 무인 프린트[^\n]*/,'- 무인 프린트 가게: 네이버 지도에서 "무인 프린트"를 검색하시면 가까운 곳을 찾으실 수 있습니다.'],[/- 주변 카페: 건물 1층에 파스쿠찌와 맥도날드, 옆 건물에 스타벅스/,'- 주변 카페: 네이버 지도에서 "카페"를 검색하시면 가까운 곳을 찾으실 수 있습니다.'],[/- 기본 회차 시간은 30분[^\n]*\n- 1시간 30분 초과 시[^\n]*/,'- 무료 시간과 요금은 건물마다 다르므로 안내 매니저가 안내합니다.'],[/- 지점 팩스 000-0000-0000\n/,''],[/- 서류 발급처: 가까운 주민센터\(초본 등\), 가까운 세무서/,'- 서류 발급처: 가까운 주민센터(초본 등)·세무서. 네이버 지도에서 "주민센터"를 검색하시면 찾으실 수 있습니다.'],[/- 주차 등록은 당사에서 1번만[^\n]*\n/,''],[/- ISA 서민형: 소득확인증명서\(개인종합자산관리계좌 가입용\)(?!\. 홈택스)/,'- ISA 서민형: 소득확인증명서(개인종합자산관리계좌 가입용). 홈택스(손택스)에서 직접 발급 가능'],[/- 서민형 소득확인증명서: 홈택스 → 전자지갑/,'- 서민형 소득확인증명서: 홈택스(손택스)에서 직접 발급 가능. 제출은 홈택스(손택스) → 전자지갑'],[/(- 상속·법인은 14시까지라는 점을 한 문장 덧붙여도 됩니다\.)(?!\n- ISA 서민형은)/,'$1\n- ISA 서민형은 그 문장 뒤에 "소득확인증명서는 홈택스(손택스)에서 직접 발급받으실 수 있습니다."를 한 문장 덧붙입니다.'],[/- 주변 카페: 파스쿠찌 1층, 할리스\(미래에셋 옆\)/,'- 주변 카페: 네이버 지도에서 "카페"를 검색하시면 가까운 곳을 찾으실 수 있습니다.'],[/ 대체출고에는 보안카드나 OTP가 필요합니다\./,' 보안카드·OTP는 준비하지 않으셔도 됨.'],[/\. 대체출고에는 보안카드나 OTP 필요/,''],
- [/- 비상장 주식 문의: 1588-0000/,'- 비상장 주식 문의: 창구 업무. 번호표를 뽑고(이미 뽑으셨다면 대기하시다가) 창구에 문의'],[/\(비상장주식 문의, 환율 우대/,'(환율 우대'],
- [/- 현금 입출금 09:30~15:00 \(3번 창구\)/,'- 현금 입출금: 실물 현금 입출금은 09:30~15:00에만 가능(참고 부탁드립니다). 15:00 이후 현금이 필요하신 고객은 안내 매니저에게 말씀해 달라고 안내'],
- [/- 현금 입출금: 09:30~15:00, 3번 창구/,'- 현금 입출금: 실물 현금은 09:30~15:00에만 가능, 15:00 이후는 안내 매니저에게 문의'],
- [/(공모주 상장일 출고\(대체출고\): 08:40부터 업무 가능)\. 보안카드나 OTP 필요/,'공모주 상장일 출고(대체출고): 창구 업무, 08:40부터 가능. 보안카드·OTP는 필요 없음(실물 신분증 준비)'],
- [/안내 매니저가 3번 창구에 가능 여부를 확인해 드린다고 안내/,'안내 매니저에게 말씀해 달라고 안내'],
- [/3번 창구는 3시부터 현금 정산 창구가 되니 순번을 기다려 주시면 빠르게 처리해 드린다고 안내/,'15시부터 현금 정산을 한다고 정중히 설명하고, 안내 매니저가 가능 여부를 확인'],
- [/- ISA 서민형: 소득확인증명서\(개인종합자산관리계좌 가입용\)(?![^\n]*정보 불러오기)[^\n]*/,'- ISA 서민형: 소득확인증명서(개인종합자산관리계좌 가입용). 홈택스(손택스)에서 직접 발급 가능, 발급 방법을 모르면 세무서 방문 발급. 대상자는 ISA 계좌 개설 시 [정보 불러오기]로 서민형 신청 가능. 이미 있는 일반형 ISA를 서민형으로 바꾸려면 실물 소득확인증명서를 창구에 제출'],
- [/- 서민형 소득확인증명서:(?![^\n]*세무서)[^\n]*/,'- 서민형 소득확인증명서: 홈택스(손택스)에서 직접 발급 가능(모르면 세무서 방문 발급). 홈택스(손택스) 발급분은 전자지갑 → 링크 동의 → 캡처 → 비대면 서류제출로 등록 가능'],
- [/\(ISA 일반형→서민형 전환, 자녀서류 제출 등\)/,'(홈택스·손택스로 발급한 ISA 서민형 서류 등록, 자녀서류 제출 등)'],
- [/(소득확인증명서는 홈택스\(손택스\)에서 직접 발급받으실 수 있)습니다\."를/,'$1고, 발급이 어려우시면 세무서에서 발급받으실 수 있습니다."를'],
- [' 공동친권은 친권자 모두 내방 또는 미내방 친권자의 신분증+인감증명서+인감도장.','']];
-const MIGP=[["찾으시는 업무가 목록에 없으셔도 괜찮습니다. 창구에서 도와드립니다. 번호표를 뽑고 창구 번호표 대기 부탁드립니다.", "찾으시는 업무가 없으시면 창구에서 도와드리겠습니다. 번호표 뽑으시고 창구 대기 부탁드립니다."], ["찾으시는 업무가 목록에 없으셔도 괜찮습니다. 창구에서 도와드립니다. 번호표가 없으시면 뽑으시고, 있으시면 창구 번호표 대기 부탁드립니다.", "찾으시는 업무가 없으시면 창구에서 도와드리겠습니다. 번호표 뽑으시고 창구 대기 부탁드립니다."], ["번호표를 뽑고 창구 번호표 대기 부탁드립니다.", "번호표가 없으시면 뽑으시고, 있으시면 창구 번호표 대기 부탁드립니다."], ["번호표를 뽑으셨어도, 안 뽑으셨어도 여기서 먼저 확인하세요", "번호표 뽑기 전·후 모두, 여기서 먼저 확인해 주세요"], ["번호표 뽑기 전에, 여기서 먼저 확인하세요", "번호표 뽑기 전·후 모두, 여기서 먼저 확인해 주세요"], ["번호표 뽑기 전에, 저에게 먼저 물어보세요", "번호표 뽑기 전·후 모두, 여기서 먼저 확인해 주세요"], ["번호표 뽑기 전에 먼저 확인해 주세요.", "번호표를 뽑기 전이든 뽑은 뒤든 먼저 확인해 주세요."], ["번호표를 먼저 뽑으신 뒤 기다리시면 편하십니다.", "번호표가 없으시면 먼저 뽑으신 뒤 기다리시면 편하십니다."], ["번호표를 먼저 뽑아 두시면 편합니다.", "번호표가 없으시면 먼저 뽑아 두시면 편합니다."], ["번호표를 뽑고 창구에 문의", "번호표를 뽑고(이미 뽑으셨다면 대기하시다가) 창구에 문의"], ["번호표를 뽑고 창구 대기", "번호표를 뽑고(이미 뽑으셨다면 그대로) 창구 대기"], ["어느 창구로 가야 할지, 주차, 운영시간, 앱 사용법이 궁금하시면 화면의 업무를 눌러 주세요. 번호표를 뽑기 전이든 뽑은 뒤든 먼저 확인해 주세요.", "안녕하십니까, 고객님. 어느 창구로 가야 할지, 주차, 운영시간, 앱 사용법이 궁금하시면 화면의 업무를 눌러 주세요. 번호표를 뽑기 전이든 뽑은 뒤든 먼저 확인하시면 빠르게 안내해 드리겠습니다."], ["앱 주문 수수료는 비대면 개설 계좌 0.015%, 대면 개설 계좌 0.15%이고, 창구·전화 주문은 0.5%입니다. 매도하실 때는 거래세와 농특세가 더해집니다. 자세한 처리는 창구에서 확인해 주세요.", "앱 주문 수수료는 비대면 개설 계좌 약 0.015%, 대면 개설 계좌 약 0.15% 수준이고, 창구·전화 주문은 약 0.5% 수준입니다. 매도하실 때는 거래세와 농특세가 더해집니다. 수수료는 거래금액에 따라 달라지며, 자세한 내용은 창구에 문의해 주세요."], ["비대면으로 개설하신 계좌는 앱 주문 수수료가 0.015%이고, 지점에서 대면으로 개설하신 계좌는 0.15%입니다.", "비대면으로 개설하신 계좌는 앱 주문 수수료가 약 0.015% 수준이고, 지점에서 대면으로 개설하신 계좌는 약 0.15% 수준입니다. 수수료는 거래금액에 따라 달라지며, 자세한 내용은 창구에 문의해 주세요."], ["대면 개설 계좌는 앱 주문 수수료가 0.15%입니다.", "대면 개설 계좌는 앱 주문 수수료가 약 0.15% 수준입니다(거래금액에 따라 다름)."], ["비대면 개설 계좌 + 앱 주문: 0.015% (1,000만 원 거래 시 1,500원)", "비대면 개설 계좌 + 앱 주문: 약 0.015% 수준"], ["대면(지점) 개설 계좌 + 앱 주문: 0.15% (1,000만 원 거래 시 15,000원)", "대면(지점) 개설 계좌 + 앱 주문: 약 0.15% 수준"], ["창구·전화 주문: 0.5%", "창구·전화 주문: 약 0.5% 수준"], ["비대면 개설 계좌 + 앱 주문 0.015% (1,000만 원 거래 시 1,500원)", "비대면 개설 계좌 + 앱 주문 약 0.015% 수준"], ["대면 개설 계좌 + 앱 주문 0.15% (15,000원)", "대면 개설 계좌 + 앱 주문 약 0.15% 수준"], ["창구·전화 주문 0.5% (50,000원)", "창구·전화 주문 약 0.5% 수준. 수수료는 거래금액에 따라 달라지므로 항상 \"약 ○% 수준\"으로만 안내하고, 자세한 수수료는 창구에 문의하도록 안내"], ["(비대면 개설 계좌 앱 주문 0.015%, 대면 개설 계좌 0.15%)", "(비대면 개설 계좌 앱 주문 약 0.015%, 대면 개설 계좌 약 0.15% 수준)"], ["창구 주문 수수료는 0.5%예요 (앱 주문은 더 저렴해요)", "창구 주문 수수료는 약 0.5% 수준이에요 (거래금액에 따라 달라지니 자세한 건 창구에 문의해 주세요)"], ["창구 주문 수수료: 0.5% (시연용 예시, 앱 주문은 더 저렴해요)", "창구 주문 수수료: 약 0.5% 수준 (시연용 예시, 거래금액에 따라 달라집니다)"], ["비대면 개설 계좌 + 앱 주문: 0.01% (시연용 예시)", "비대면 개설 계좌 + 앱 주문: 약 0.01% 수준 (시연용 예시)"], ["지점 대면 개설 계좌 + 앱 주문: 0.1% (시연용 예시)", "지점 대면 개설 계좌 + 앱 주문: 약 0.1% 수준 (시연용 예시)"], ["창구·전화 주문: 0.5% (시연용 예시)", "창구·전화 주문: 약 0.5% 수준 (시연용 예시)"],["직원 상담 고객님, 투자상담, 발행어음, 채권상담, 금리상담, 세금 관련 문의, 연금 등 상담을 원하시면 안내 매니저에게 말씀해 주세요.", "직원 상담 고객님, 투자상담, 발행어음, 채권상담, 금리상담, 세금 관련 문의, 연금, ISA·RIA 계좌 이전 등 상담을 원하시면 안내 매니저에게 말씀해 주세요."]];function mig(s){return typeof s==="string"?MIGP.reduce((a,[o,n])=>a.split(o).join(n),s):s}
-/* 짧은 안내(2줄 이내): 기본 업무의 답변·선택지·화면 안내를 짧게 바꿔요 */
-const SHORT={"현금 입출금": {"reply": "현금 입출금은 09시 30분부터 15시까지 가능합니다. 번호표를 뽑고 잠시만 기다려 주세요.", "docs": ["15시 이후 현금이 필요하면 안내 매니저에게 말씀해 주세요"]}, "이체": {"reply": "이체는 창구에서 도와드리겠습니다. 신분증을 준비하시고 번호표를 뽑아 주세요."}, "주차": {"reply": "", "docs": ["등록은 안내 매니저가 도와드리겠습니다", "무료 시간·요금은 건물마다 다릅니다"]}, "운영시간": {"reply": "일반 업무는 15시 30분, 계좌개설은 14시 30분, 현금 업무는 15시까지 가능합니다."}, "전용 앱이 안 돼요": {"reply": "해당하시는 경우를 눌러 주시면 자세히 안내해 드리겠습니다.", "choices": {"휴대폰을 바꿨어요": {"reply": "앱을 삭제하신 뒤 다시 설치해 주시면, 로그인은 안내 매니저가 도와드리겠습니다."}, "계좌 비밀번호 4자리를 5회 이상 틀렸어요": {"label": "비밀번호 4자리 5회 이상 틀림", "reply": "창구에서 도와드리는 업무입니다. 신분증을 준비하시고 번호표를 뽑아 주세요."}, "간편비밀번호 6자리가 안 돼요": {"reply": "안내 매니저가 바로 도와드리겠습니다. 잠시만 기다려 주세요."}, "다른 앱을 쓰다 오면 꺼지거나 로그아웃돼요": {"reply": "휴대폰 절전 모드 때문에 생기는 현상입니다. 다음 순서대로 설정을 바꿔 주세요.", "docs": ["갤럭시: 설정→애플리케이션→전용 앱→배터리→백그라운드 실행 허용", "갤럭시: …→모바일데이터→백그라운드 데이터 허용", "갤럭시: …→모바일데이터→데이터 세이버 미적용", "S20: 디바이스 케어→배터리→절전 제외 앱 목록에 추가", "LG폰: 설정→앱→전용 앱→데이터→백그라운드·제한 예외 허용", "아이폰: 설정→배터리→저전력 모드 끄기"], "label": "다른 앱 갔다 오면 꺼져요"}, "그 밖에 앱이 잘 안 돼요": {"reply": "먼저 앱을 최신 버전으로 업데이트해 주세요. 그래도 안 되시면 안내 매니저가 도와드리겠습니다."}}}, "계좌 개설 (대면·비대면)": {"reply": "비대면으로 개설하시면 수수료가 더 저렴합니다. 계좌개설은 14시 30분까지 가능합니다.", "choices": {"대면·비대면 수수료 차이가 궁금해요": {"label": "수수료 차이", "reply": "앱 주문 수수료는 비대면 개설 계좌 약 0.015%, 대면 개설 계좌 약 0.15% 수준입니다.", "docs": ["비대면 개설 + 앱 주문: 약 0.015%", "대면 개설 + 앱 주문: 약 0.15%", "창구·전화 주문: 약 0.5%", "거래금액에 따라 달라집니다"]}, "휴대폰으로 비대면 개설·이벤트 신청할게요": {"label": "휴대폰으로 개설·이벤트 신청", "reply": "안내 매니저가 옆에서 도와드리겠습니다. 실물 신분증을 준비해 주세요."}, "안심차단 해지 (주거래은행에서 해지)": {"reply": "안심차단(새 계좌 개설을 막는 서비스)은 주거래 은행에서 해지하실 수 있습니다. 해지하신 뒤 비대면 계좌개설을 진행해 주세요. 감사합니다."}, "상담받고 개설하고 싶어요": {"reply": "창구에서 상담 후 개설 방법을 안내해 드리겠습니다. 신분증을 준비하시고 번호표를 뽑아 주세요."}, "비대면 개설 중 앱이 꺼지거나 로그아웃돼요": {"reply": "휴대폰 절전 모드 때문에 생기는 현상입니다. 다음 순서대로 설정을 바꿔 주세요.", "docs": ["갤럭시: 설정→애플리케이션→전용 앱→배터리→백그라운드 실행 허용", "갤럭시: …→모바일데이터→백그라운드 데이터 허용", "갤럭시: …→모바일데이터→데이터 세이버 미적용", "S20: 디바이스 케어→배터리→절전 제외 앱 목록에 추가", "LG폰: 설정→앱→전용 앱→데이터→백그라운드·제한 예외 허용", "아이폰: 설정→배터리→저전력 모드 끄기"], "label": "개설 중 앱이 꺼져요"}, "창구에서 대면으로 개설할게요": {"label": "창구에서 개설할게요", "reply": "14시 30분까지 가능합니다. 신분증을 준비하시고 번호표를 뽑아 주세요."}}}, "대면 매수·매도": {"reply": "주문은 창구에서 도와드리겠습니다. 신분증을 준비하시고 번호표를 뽑아 주세요.", "docs": ["창구 수수료 약 0.5% (대면 수수료 문의는 창구에서)", "09:00~09:20은 대기가 길어질 수 있습니다", "번호 대기시, NXT종목은 영업 마감 전까지 주문 가능"]}, "해외주식 타사 대체출고": {"reply": "13시 30분까지 번호표를 뽑아 주셔야 합니다. 실물 신분증을 준비해 주세요."}, "OTP·보안카드": {"reply": "OTP·보안카드는 창구에서 도와드리는 업무입니다. 신분증을 준비하시고 번호표를 뽑아 주세요."}, "연금·IRP·ISA 업무": {"reply": "연금·IRP·ISA(이전·해지·변경·서류·확인) 등은 창구 업무입니다. 신분증을 준비하시고 번호표를 뽑아 주세요."}, "대출·신용": {"reply": "대출·신용은 창구에서 도와드리는 업무입니다. 신분증을 준비하시고 번호표를 뽑아 주세요."}, "통장정리": {"reply": "통장정리는 창구에서 도와드리겠습니다. 통장과 신분증을 준비하시고 번호표를 뽑아 주세요."}, "카드 발급": {"reply": "카드 발급은 창구에서 도와드리는 업무입니다. 신분증을 준비하시고 번호표를 뽑아 주세요."}, "직원 상담": {"reply": "투자·채권·금리·연금 상담을 원하시면 안내 매니저에게 말씀해 주세요. 직원님께 연결해 드리겠습니다."}, "모바일 앱 사용법": {"reply": "하실 업무를 눌러 주세요. 안내 화면은 사진으로 찍어 가셔도 됩니다.", "choices": "APPALL"}, "계좌 비밀번호": {"reply": "다음 순서대로 변경하실 수 있습니다. 5회 이상 틀리셨다면 창구에서 도와드리겠습니다."}, "달러 입금": {"reply": "앱에서 '외화가상계좌'를 만드신 뒤 달러를 보내 주시면 됩니다."}, "공모주 상장일 출고": {"reply": "상장일 출고는 08시 40분부터 가능합니다. 신분증을 준비하시고 번호표를 뽑아 주세요."}, "공모주 청약": {"reply": "앱 권리/청약 → 공모주 청약. 마지막 날 16시 마감."}, "수수료": {"reply": "수수료는 앱 약 0.015~0.15%, 창구 약 0.5% 수준이며, 거래금액에 따라 달라집니다."}, "대리인 업무": {"reply": "오른쪽 서류를 준비하시고 번호표를 뽑아 주세요.", "docs": ["가족관계증명서", "대리인 신분증", "본인 인감증명서 (3개월 이내)", "본인 인감도장·거래도장"]}, "잔고·거래내역서(증명서)": {"reply": "증명서·잔고 발급은 창구에서 도와드리겠습니다. 신분증을 준비하시고 번호표를 뽑아 주세요.", "docs": ["본인: 실물 신분증", "가족 등 타인: 본인·대리인 신분증, 거래도장"]}, "상속 처리": {"reply": "필요서류는 먼저 안내 매니저가 안내해 드리고, 자세한 확인은 창구에서 도와드리겠습니다.", "docs": ["1차 안내 매니저: 필요서류 안내", "2차 창구: 자세한 서류 확인 · 14시까지", "3개월 이내 원본, 주민번호 13자리", "가족관계증명서(상세, 고인 기준)", "사망진단서 (사망 미표기 시)", "대표상속인 신분증", "상속인 전원 인감증명서·도장", "국적상실·해외거주 상속인 확인"]}, "외국인 업무 (해당 서류 지참)": {"reply": "필요서류는 먼저 안내 매니저가 안내해 드리고, 자세한 확인은 창구에서 도와드리겠습니다.", "docs": ["1차 안내 매니저: 필요서류 안내", "2차 창구: 자세한 서류 확인 · 평일 9~14시", "거소신고증·영주증·외국인등록증 실물 (만료일 확인)", "거소·외국인등록 사실증명 원본 (3개월 이내)", "출입국 사실증명 2년치 (183일 거주 확인)", "미국 국적·해외 거주: 납세번호증", "휴대폰", "※ 2·3번 서류의 여권번호가 같아야 합니다"]}, "미성년자녀 업무 (해당 서류 지참)": {"reply": "대면 미성년자 업무(대면 계좌개설, OTP, CDD) 시 창구에서 도와드리겠습니다. 기본 서류 준비하시고 번호표를 뽑아주세요", "docs": ["계좌개설: 14:30까지, 아래 서류", "기본 서류는 3개월 이내 원본, 주민번호 13자리 표기", "가족관계증명서 (자녀 또는 내점인 기준)", "기본증명서 (자녀 기준, 상세·특정)", "주민등록초본 (자녀 기준)", "부모 신분증·거래도장", "자세한 서류 안내 및 업무는 창구에서만 가능합니다."]}, "법인 업무 (해당 서류 지참)": {"reply": "필요서류는 먼저 안내 매니저가 안내해 드리고, 자세한 확인은 창구에서 도와드리겠습니다.", "docs": ["1차 안내 매니저: 필요서류 안내 (안내 파일)", "2차 창구: 자세한 서류 확인 · 14시 마감", "처리에 1~2시간 걸려요"]}, "IRP 필요서류": {"reply": "필요서류는 먼저 안내 매니저가 안내해 드리고, 자세한 확인은 창구에서 도와드리겠습니다.", "docs": ["1차 안내 매니저: 필요서류 안내", "2차 창구: 자세한 서류 확인", "재직·소득 서류가 있으면 지점 개설", "서류가 없으면 모바일로 개설", "자세한 건 창구 확인"]}, "ISA 서민형 서류": {"reply": "필요서류는 먼저 안내 매니저가 안내해 드리고, 자세한 확인은 창구에서 도와드리겠습니다.", "docs": ["1차 안내 매니저: 필요서류 안내", "2차 창구: 자세한 서류 확인", "소득확인증명서 (ISA 가입용)", "발급이 어려우면 세무서에서", "앱 비대면 서류 제출로 등록 가능", "신규 개설 시 [정보 불러오기]로 신청", "일반형→서민형: 실물 서류를 창구에 제출"]}, "오래된 계좌 찾기 (5년 이상)": {"reply": "오래된 계좌 찾기는 창구에서 도와드리겠습니다. 신분증을 준비하시고 번호표를 뽑아 주세요."}, "송금 실수": {"reply": "창구에서 도와드리겠습니다. 신분증과 보내신 계좌·금액을 확인해 주세요."}, "고객센터 연결": {"reply": "고객센터 연결이 어려우셨다면 안내 매니저가 바로 도와드리겠습니다. 잠시만 기다려 주세요."}, "신분증·서류 기준": {"reply": "신분증은 실물 원본, 서류는 3개월 이내 발급한 종이 원본으로 준비해 주세요.", "docs": ["신분증 실물 원본만 (복사본 불가)", "모바일은 운전면허증만 가능", "여권: 여권정보증명서 + 초본 추가", "서류: 종이 원본, 3개월 이내", "복지카드: 인감증명서 추가"]}, "주문 정정·취소": {"reply": "앱 주문내역 → 미체결에서 정정·취소하실 수 있습니다."}, "PC(컴퓨터) MTS·HTS 문의": {"reply": "인증서를 발급받으신 뒤 PC 프로그램을 설치해 주세요.", "docs": ["아이디·비밀번호 찾기", "OTP·보안카드로 인증서 발급", "PC 프로그램 설치 후 로그인", "OTP가 없으면 창구에서 발급"]}, "비상장 주식": {"reply": "비상장 주식은 창구에서 안내해 드리겠습니다. 번호표를 뽑아 주세요."}, "근처 카페": {"reply": "근처 카페는 네이버 지도에서 \"카페\"를 검색하시면 가까운 곳을 찾으실 수 있습니다."}, "무인 프린트 가게": {"reply": "무인 프린트 가게는 네이버 지도에서 \"무인 프린트\"를 검색하시면 가까운 곳을 찾으실 수 있습니다."}, "다른 은행·증권사 위치": {"reply": "다른 은행·증권사는 네이버 지도에서 은행(증권사) 이름을 검색하신 뒤 길찾기로 찾아가 주세요.", "docs": ["네이버 지도에서 “국민은행”처럼 이름 입력", "검색 결과에서 지점을 고른 뒤 길찾기 누르기", "은행: KB국민은행 · 신한은행 · 우리은행 · 하나은행 등", "증권사: 한국투자증권 · 유안타증권 · 미래에셋증권 · NH투자증권 · 키움증권 등"]}, "모바일 비대면 계좌개설": {"reply": "해당하시는 경우를 눌러 주세요. 계좌개설은 14시 30분까지 가능합니다.", "choices": {"휴대폰으로 개설하는데 도와주세요": {"label": "개설 도와주세요", "reply": "안내 매니저가 옆에서 도와드리겠습니다. 실물 신분증을 준비해 주세요."}, "개설 중 앱이 꺼지거나 로그아웃돼요": {"reply": "휴대폰 절전 모드 때문에 생기는 현상입니다. 다음 순서대로 설정을 바꿔 주세요.", "docs": ["갤럭시: 설정→애플리케이션→전용 앱→배터리→백그라운드 실행 허용", "갤럭시: …→모바일데이터→백그라운드 데이터 허용", "갤럭시: …→모바일데이터→데이터 세이버 미적용", "S20: 디바이스 케어→배터리→절전 제외 앱 목록에 추가", "LG폰: 설정→앱→전용 앱→데이터→백그라운드·제한 예외 허용", "아이폰: 설정→배터리→저전력 모드 끄기"], "label": "개설 중 앱이 꺼져요"}, "상담받고 개설하고 싶어요": {"reply": "창구에서 상담 후 개설 방법을 안내해 드리겠습니다. 신분증을 준비하시고 번호표를 뽑아 주세요."}}}, "대체출고 (증여·타사 이체)": {"reply": "되돌리기 어려운 업무라 창구에서 도와드리겠습니다. 신분증을 준비하시고 번호표를 뽑아 주세요.", "docs": ["받는 분 계좌·종목·수량 확인", "해외주식 타사 이체는 13:30까지 번호표"]}, "ISA 만기 (연장·만기 지남)": {"reply": "ISA 만기·연장은 창구에서 도와드리는 업무입니다. 신분증을 준비하시고 번호표를 뽑아 주세요."}, "출금 정지(지급정지) 문의": {"reply": "출금 정지는 창구에서 도와드리는 업무입니다. 신분증을 준비하시고 번호표를 뽑아 주세요."}, "금현물 계좌": {"reply": "금현물 계좌 등 금 관련 업무는 창구에서 도와드리겠습니다. 신분증을 준비하시고 번호표를 뽑아 주세요."}, "계좌 해지": {"reply": "계좌 해지는 창구에서 도와드리겠습니다. 신분증을 준비하시고 번호표를 뽑아 주세요."}, "담당 직원": {"reply": "안내 매니저에게 말씀해 주시면 담당 직원님께 연결해 드리겠습니다."}, "세금 관련 문의": {"reply": "세금 신고·납부 문의는 가까운 세무서에서 도와드리고 있습니다. 투자 관련 세금 상담은 안내 매니저에게 말씀해 주세요."}, "ISA·RIA 계좌 이전 상담": {"reply": "ISA·RIA 이전은 직원 상담으로 도와드리겠습니다. 안내 매니저에게 말씀해 주세요."}, "그 밖의 앱 문의": {"reply": "목록에 없는 앱 문의는 안내 매니저가 직접 도와드리겠습니다."}, "그 밖의 창구 업무": {"reply": "찾으시는 업무가 없으시면 창구에서 도와드리겠습니다. 번호표를 뽑아 주세요."}, "찾는 업무가 없어요": {"reply": "찾으시는 업무가 없으시면 창구에서 도와드리겠습니다. 번호표를 뽑아 주세요."}},SHORT_MP={"주식 사고팔기 (매수·매도)": "아래 번호 순서대로 진행해 주세요.", "계좌 비밀번호 변경": "다음 순서대로 바꿔 주세요. 5회 이상 틀리셨다면 창구에서 도와드립니다.", "처음 써요 (활용가이드)": "앱 검색창에 '활용가이드'를 입력해 주세요."};
-const FIX2={"화장실": {"reply": "화장실 위치는 안내 매니저가 안내해 드리겠습니다."}, "운영시간": {"docs": ["일반 업무 09:00~15:30", "계좌개설 09:00~14:30", "법인 업무 09:00~14:00", "상속 업무 09:00~14:00", "입출금 업무 09:30~15:00", "해외주식 타사 대체출고 09:00~14:00 (번호표 13:30까지)", "번호표 발급 08:30~15:50 (대기가 많으면 일찍 마감)"]}, "해외주식 타사 대체출고": {"reply": "해외주식을 다른 증권사로 옮기시는 업무입니다. 13시 30분까지 번호표를 뽑아 주세요.", "docs": ["대체출고: 주식을 다른 계좌로 옮기기", "실물 신분증 준비"]}, "OTP·보안카드": {"reply": "OTP(일회용 비밀번호 기기)·보안카드는 창구에서 도와드리는 업무입니다. 신분증을 준비하시고 번호표를 뽑아 주세요."}, "연금·IRP·ISA 업무": {"reply": "연금·IRP·ISA(이전·해지·변경·서류·확인) 등은 창구 업무입니다. 신분증을 준비하시고 번호표를 뽑아 주세요.", "docs": ["IRP: 개인형 퇴직연금 계좌", "ISA: 세금 혜택 받는 절세 계좌"]}, "대출·신용": {"reply": "대출·신용(빌린 돈으로 투자)은 창구에서 도와드리는 업무입니다. 신분증을 준비하시고 번호표를 뽑아 주세요."}, "직원 상담": {"reply": "투자·채권·금리·연금 상담은 직원이 도와드리겠습니다. 안내 매니저에게 말씀해 주세요."}, "담당 직원": {"reply": "담당 직원님은 안내 매니저가 연결해 드리겠습니다."}, "달러 입금": {"reply": "앱에서 외화가상계좌(달러 받는 전용 계좌)를 만드신 뒤 보내 주시면 됩니다."}, "공모주 상장일 출고": {"reply": "상장일 출고(받은 공모주 옮기기)는 08시 40분부터 가능합니다. 신분증을 준비하시고 번호표를 뽑아 주세요."}, "공모주 청약": {"reply": "공모주 청약(새로 상장할 주식 신청)은 앱에서 하실 수 있습니다. 마지막 날 16시에 마감됩니다.", "docs": ["앱 메뉴 → 권리/청약 → 공모주 청약"]}, "ATM 송금": {"reply": "은행 ATM에서 보내실 때 기관코드는 창구에서 안내받으실 수 있습니다."}, "송금 실수": {"reply": "잘못 보내신 돈은 창구에서 도와드리겠습니다. 보내신 계좌와 금액을 확인하시고 번호표를 뽑아 주세요."}, "비상장 주식": {"reply": "비상장 주식(증권시장에 없는 주식)은 창구에서 안내해 드리겠습니다. 번호표를 뽑아 주세요."}, "PC(컴퓨터) MTS·HTS 문의": {"reply": "인증서를 발급받으신 뒤 HTS(PC 주식 프로그램)를 설치해 주세요."}, "대체출고 (증여·타사 이체)": {"reply": "대체출고(주식을 다른 계좌로 옮기기)는 창구에서 도와드리겠습니다. 신분증을 준비하시고 번호표를 뽑아 주세요.", "docs": ["되돌리기 어려워 창구에서 처리", "받는 분 계좌·종목·수량 확인", "해외주식 타사 이체는 13:30까지 번호표"]}, "ISA 만기 (연장·만기 지남)": {"reply": "ISA(절세 계좌) 만기·연장은 창구에서 도와드리는 업무입니다. 신분증을 준비하시고 번호표를 뽑아 주세요."}, "출금 정지(지급정지) 문의": {"reply": "출금 정지(돈을 찾을 수 없게 막힌 상태)는 창구에서 도와드리는 업무입니다. 신분증을 준비하시고 번호표를 뽑아 주세요."}, "금현물 계좌": {"reply": "금현물 계좌(금을 사고파는 계좌) 등 금 업무는 창구에서 도와드리겠습니다. 신분증을 준비하시고 번호표를 뽑아 주세요."}, "오늘의 특이사항": {"reply": "오늘의 특이사항을 안내해 드리겠습니다."}, "ISA·RIA 계좌 이전 상담": {"reply": "ISA(절세 계좌)·RIA 이전은 직원 상담으로 도와드리겠습니다. 안내 매니저에게 말씀해 주세요."}, "IRP 필요서류": {"docs": ["1차 안내 매니저: 필요서류 안내", "2차 창구: 자세한 서류 확인", "IRP: 개인형 퇴직연금 계좌", "재직·소득 서류가 있으면 지점 개설", "서류가 없으면 모바일로 개설"]}, "외국인 업무 (해당 서류 지참)": {"reply": "외국인 업무는 창구에서 도와드리겠습니다. 해당 서류를 준비하시고 번호표를 뽑아 주세요.", "docs": ["계좌개설: 평일 09:00~14:00, 아래 서류", "거소신고증·영주증·외국인등록증 실물 (만료일 확인)", "거소·외국인등록 사실증명 원본 (3개월 이내)", "출입국 사실증명 2년치 (183일 거주 확인)", "미국 국적·해외 거주: 납세번호증", "휴대폰", "※ 두 사실증명의 여권번호가 같아야 합니다", "1차 매니저 안내 → 2차 창구 확인"]}, "ISA 서민형 서류": {"docsFix": {"소득확인증명서 (ISA 가입용)": "소득확인증명서(개인종합자산관리계좌) -(대면 변경시 문서 지참 방문)", "발급이 어려우면 세무서에서": null}}, "미성년자녀 업무 (해당 서류 지참)": {"reply": "대면 미성년자 업무(대면 계좌개설, OTP, CDD) 시 창구에서 도와드리겠습니다. 기본 서류 준비하시고 번호표를 뽑아주세요", "docs": ["계좌개설: 14:30까지, 아래 서류", "기본 서류는 3개월 이내 원본, 주민번호 13자리 표기", "가족관계증명서 (자녀 또는 내점인 기준)", "기본증명서 (자녀 기준, 상세·특정)", "주민등록초본 (자녀 기준)", "부모 신분증·거래도장", "자세한 서류 안내 및 업무는 창구에서만 가능합니다."]}, "법인 업무 (해당 서류 지참)": {"reply": "법인 업무는 창구에서 도와드리겠습니다. 해당 서류를 준비하시고 번호표를 뽑아 주세요.", "docs": ["필요서류: 안내 매니저가 안내 파일로 보여 드리겠습니다", "계좌개설: 14:00 마감, 처리 1~2시간", "1차 매니저 안내 → 2차 창구 확인"]}},FIX2C={"계좌 개설 (대면·비대면)": {"안심차단 해지 (주거래은행에서 해지)": {"reply": "안심차단(새 계좌 개설을 막는 서비스)은 주거래 은행에서 해지하실 수 있습니다. 해지하신 뒤 비대면 계좌개설을 진행해 주세요. 감사합니다."}}, "모바일 앱 사용법": {"미수 발생 제한": {"reply": "미수(외상 매수)를 막는 설정입니다. 다음 순서대로 진행해 주세요."}, "ETF 이용신청·교육등록": {"reply": "ETF(상장 펀드)는 교육 등록 후 신청하실 수 있습니다. 다음 순서대로 진행해 주세요."}, "외화가상계좌": {"note": "다른 곳 달러를 받는 전용 계좌입니다. [해외주식잔고]에서 확인해 주세요."}, "주식 대체출고": {"reply": "대체출고(주식 옮기기)는 다음 순서대로 진행해 주세요."}, "주식 사고팔기 (매수·매도)": {"note": "살 때는 [현금 가능 수량] 안에서 넣어 주세요. 체결(거래 성사)은 [주문내역]에서 확인해 주세요."}, "체결 안 된 주문 확인": {"note": "미체결: 아직 거래가 안 된 주문입니다."}}};function applyFix2(out){try{out.forEach(s=>{const x=FIX2[s.name];if(x){if(x.reply)s.reply=x.reply;if(x.docs)s.docs=x.docs.slice();if(x.docsFix&&s.docs)s.docs=s.docs.map(d=>d in x.docsFix?x.docsFix[d]:d).filter(d=>d)}
- const y=FIX2C[s.name];if(y&&Array.isArray(s.choices))s.choices.forEach(c=>{const z=y[c.label];if(!z)return;if(z.reply)c.reply=z.reply;if(z.note)c.note=z.note})})}catch(e){}return out}
-function applyShort(out){try{out.forEach(s=>{const x=SHORT[s.name];if(!x)return;if(x.reply)s.reply=x.reply;if(x.docs)s.docs=x.docs.slice();
- if(Array.isArray(s.choices)){if(x.choices==='APPALL')s.choices.forEach(c=>{c.reply=SHORT_MP[c.label]||'다음 순서대로 들어가 주세요. 화면을 찍어 가셔도 됩니다.'});
-  else if(x.choices)s.choices.forEach(c=>{const y=x.choices[c.label];if(!y)return;if(y.label)c.label=y.label;if(y.reply)c.reply=y.reply;if(y.docs)c.docs=y.docs.slice()})}})}catch(e){}return applyFix2(out)}
-const OLD_CALL='안내 매니저님, {업무} 관련 문의 고객님 도와주시면 감사하겠습니다.';
-function fixSet(s){s=JSON.parse(mig(JSON.stringify(s)));if(typeof s.pinned==='string')s.pinned=s.pinned.replace(/외국인 계좌개설/g,'외국인 업무 (해당 서류 지참)').replace(/자녀 계좌개설/g,'미성년자녀 업무 (해당 서류 지참)').replace(/법인 계좌개설/g,'법인 업무 (해당 서류 지참)');if(+s.rate===0.95||+s.rate===0.98||+s.rate===1.05)s.rate=0.92;if(!s.pinMM&&typeof s.pinned==='string'){s.pinMM=1;if(!s.pinned.includes('대면 매수·매도'))s.pinned=s.pinned.includes('계좌 개설 (대면·비대면)')?s.pinned.replace('계좌 개설 (대면·비대면)','계좌 개설 (대면·비대면)\n대면 매수·매도'):s.pinned+'\n대면 매수·매도'}if(s.brand==='로비 안내')s.brand=DEF_SET.brand;if(s.callPhrase===OLD_CALL)s.callPhrase=DEF_SET.callPhrase;return s}
-function mergeTiles(sc,set){sc=JSON.parse(mig(JSON.stringify(sc)));
- sc=sc.filter(s=>!['번호표','매수·매도 방법'].includes(s.name));
- /* 예전 업무 이름을 새 업무로 바꿔요: '전용 앱 문제'와 '로그인 안 될 때'는 '전용 앱이 안 돼요' 하나로 합쳤어요 */
- sc=sc.flatMap(s=>{if(!(s.name in LEGACY))return[s];const to=LEGACY[s.name],d=DEF_SC.find(x=>x.name===to);return to&&d&&!sc.some(x=>x.name===to)?[{...d,keywords:[...d.keywords]}]:[]}).filter((s,i,a)=>a.findIndex(x=>x.name===s.name)===i);
- const rm=new Set(Array.isArray(set&&set.removed)?set.removed:[]),out=sc.map(s=>{const d=DEF_SC.find(x=>x.name===s.name);if(d&&FIXTILE[s.name]&&FIXTILE[s.name].test(JSON.stringify(s)))s={...d,keywords:[...d.keywords]};return d&&d.video&&!s.video?{...s,video:d.video,videoLabel:d.videoLabel}:s});
- DEF_SC.forEach((d,i)=>{if(rm.has(d.name)||out.some(s=>s.name===d.name))return;out.push({...d,keywords:[...d.keywords]})});{const a=out.findIndex(s=>s.name==='대면 매수·매도'),b=out.findIndex(s=>s.name==='계좌 개설 (대면·비대면)');if(a>=0&&b>=0&&a!==b+1){const [x]=out.splice(a,1);out.splice(out.findIndex(s=>s.name==='계좌 개설 (대면·비대면)')+1,0,x)}}return applyShort(out)}
-function mergeKb(t){let out=mig(t);FIXKB.forEach(([a,b])=>{out=out.replace(a,b)});if(!out.includes('녹음하지 않음')){const ln=DEF_KB.split('\n').find(l=>l.includes('녹음하지 않음'));out=out.includes('[응대 원칙]\n')?out.replace('[응대 원칙]\n','[응대 원칙]\n'+ln+'\n'):ln+'\n'+out}const secs=DEF_KB.split(/\n(?=\[)/);secs.forEach(sec=>{const head=(sec.match(/^\[[^\]]+\]/)||[])[0];if(head&&!out.includes(head))out=out.trim()+'\n\n'+sec.trim()});return out}
+/* 기본값은 병원 안내 한 벌만 씁니다 (옛 데이터 병합 없음) */
+const LEGACY={},FIXTILE={},FIXKB=[],MIGP=[],SHORT={},SHORT_MP={},FIX2={},FIX2C={};function mig(s){return s}
+const OLD_CALL='원무과 직원님, {업무} 관련 문의 고객님 도와주시면 감사하겠습니다.';
+function fixSet(s){return s}
+function mergeTiles(sc,set){const rm=new Set(Array.isArray(set&&set.removed)?set.removed:[]),out=(Array.isArray(sc)?sc:[]).filter(s=>s&&s.name&&s.reply).map(s=>({...s,keywords:Array.isArray(s.keywords)?[...s.keywords]:[s.name]}));
+ DEF_SC.forEach(d=>{if(rm.has(d.name)||out.some(s=>s.name===d.name))return;out.push({...d,keywords:[...d.keywords]})});return out}
+function mergeKb(t){return typeof t==='string'&&t.trim()?t:DEF_KB}
 M.sc=mergeTiles(M.sc,M.set);M.kb=mergeKb(M.kb);
 
 /* 저장소 */
@@ -797,21 +587,21 @@ async function saveKb(msgEl){cacheLocal();
  try{await kbRef.set({text:M.kb,updated:Date.now()});if(msgEl)setMsg(msgEl,'저장했어요')}catch(e){if(msgEl)setMsg(msgEl,'저장하지 못했어요 ('+(e&&e.code)+')',true)}}
 const dayKey=d=>{d=d||new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
 let logQ=Promise.resolve(),LOGS=[];
-try{LOGS=JSON.parse(localStorage.getItem('lobbyAI.log')||'[]')}catch(e){}
+try{LOGS=JSON.parse(localStorage.getItem('hospital.log')||'[]')}catch(e){}
 async function loadLogs(){
  if(!db)return;const days=[...Array(30)].map((_,k)=>{const d=new Date();d.setDate(d.getDate()-k);return dayKey(d)});
  const res=await Promise.all(days.map(k=>db.doc('logs/'+k).get().then(s=>s.exists?(s.data().items||[]):[]).catch(()=>[])));
  const all=res.flat().filter(l=>l&&l.t);if(all.length){LOGS=all.sort((a,b)=>b.t-a.t);adapt()}}
 function addLog(e){
  LOGS.unshift(e);
- try{localStorage.setItem('lobbyAI.log',JSON.stringify(LOGS.slice(0,400)))}catch(x){}
+ try{localStorage.setItem('hospital.log',JSON.stringify(LOGS.slice(0,400)))}catch(x){}
  if(!db)return;
  logQ=logQ.then(async()=>{const ref=db.doc('logs/'+dayKey());const s=await ref.get();const items=s.exists?[...(s.data().items||[])]:[];items.unshift(e);await ref.set({items:items.slice(0,600)})}).catch(()=>{});
 }
 async function postCall(title,heard,handoff){
  if(!db)return null;
  try{const t=Date.now(),id=String(t);await db.collection('calls').doc(id).set({t,title:String(title||''),heard:String(heard||''),handoff:String(handoff||''),ack:false,done:false});return id}catch(e){return null}}
-/* 안내 매니저 호출: 패드 방송 + 휴대폰 호출판 + 확인 여부 표시 */
+/* 원무과 직원 호출: 패드 방송 + 휴대폰 호출판 + 확인 여부 표시 */
 let actx=null;
 document.addEventListener('pointerdown',()=>{try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state!=='running')actx.resume()}catch(e){}},{passive:true,capture:true});
 function chime(){if(!actx)return Promise.resolve();try{const t0=actx.currentTime;[[784,0],[659,.38]].forEach(([f,d])=>{const o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.value=f;o.connect(g);g.connect(actx.destination);g.gain.setValueAtTime(.0001,t0+d);g.gain.exponentialRampToValueAtTime(.45,t0+d+.03);g.gain.exponentialRampToValueAtTime(.0001,t0+d+.7);o.start(t0+d);o.stop(t0+d+.75)})}catch(e){}return new Promise(r=>setTimeout(r,1150))}
@@ -824,7 +614,7 @@ function ackDone(text){const my=seq;stopCallWatch();$('ackFab').classList.add('h
  if(view!=='result')return;clearTimeout(resTimer);stopSpeak();$('rCall').textContent=text;$('rCall').classList.remove('hide');fitResult();
  document.querySelectorAll('.fbside').forEach(e=>e.classList.add('hide'));setTimeout(()=>{if(my===seq&&view==='result')goIdle()},600)}
 $('ackFab').onclick=()=>{if(curCallId&&db)db.doc('calls/'+curCallId).update({ack:true,done:true,ackAt:Date.now()}).catch(()=>{});
- addLog({t:Date.now(),kind:'ack',sc:cur&&cur.title||''});ackDone('안내 매니저가 확인했습니다. 곧 도와드리겠습니다.')};
+ addLog({t:Date.now(),kind:'ack',sc:cur&&cur.title||''});ackDone('원무과 직원이 확인했습니다. 곧 도와드리겠습니다.')};
 let ackAwayTimer=null;
 new MutationObserver(()=>{
  const fab=$('ackFab'),res=$('result');
@@ -837,9 +627,9 @@ new MutationObserver(()=>{
  }
 }).observe($('result'),{attributes:true,attributeFilter:['class']});
 function startCall(title,heard,handoff,my,call){
- stopCallWatch();clearTimeout(ackAwayTimer);ackAwayTimer=null;curCallId=null;annEnd=0;$('ackFab').classList.remove('hide');const el=$('rCall');el.textContent='잠시만 기다려 주시면 안내 매니저가 도와드리겠습니다.';el.classList.remove('hide');
+ stopCallWatch();clearTimeout(ackAwayTimer);ackAwayTimer=null;curCallId=null;annEnd=0;$('ackFab').classList.remove('hide');const el=$('rCall');el.textContent='잠시만 기다려 주시면 원무과 직원이 도와드리겠습니다.';el.classList.remove('hide');
  let st={ack:false,done:false},busy=false,annCnt=0;const t0=Date.now();
- /* 알람/방송이 2번 울리면 자동으로 안내 매니저 확인 처리 후 종료 */
+ /* 알람/방송이 2번 울리면 자동으로 원무과 직원 확인 처리 후 종료 */
  callTimers.push(setInterval(async()=>{
   if(view!=='result'||st.ack||st.done){stopCallWatch();return;}
   if(busy||!annEnd)return;
@@ -850,11 +640,11 @@ function startCall(title,heard,handoff,my,call){
    st.ack=true;st.done=true;
    if(curCallId&&db)db.doc('calls/'+curCallId).update({ack:true,done:true,ackAt:Date.now()}).catch(()=>{});
    addLog({t:Date.now(),kind:'ack',sc:title||''});
-   ackDone('안내 매니저가 확인했습니다. 곧 도와드리겠습니다.')}},1000));
+   ackDone('원무과 직원이 확인했습니다. 곧 도와드리겠습니다.')}},1000));
  postCall(title,heard,handoff).then(id=>{
-  if(!id){if(my===seq)el.textContent='잠시만 기다려 주시면 안내 매니저가 도와드리겠습니다.';if(view==='result')fitResult();return}
+  if(!id){if(my===seq)el.textContent='잠시만 기다려 주시면 원무과 직원이 도와드리겠습니다.';if(view==='result')fitResult();return}
   curCallId=id;
-  callUnsub=db.doc('calls/'+id).onSnapshot(s=>{if(!s.exists)return;st=s.data();if(st.ack||st.done)ackDone('안내 매니저가 확인했습니다. 곧 도와드리겠습니다.')},()=>{});
+  callUnsub=db.doc('calls/'+id).onSnapshot(s=>{if(!s.exists)return;st=s.data();if(st.ack||st.done)ackDone('원무과 직원이 확인했습니다. 곧 도와드리겠습니다.')},()=>{});
  });
 }
 
@@ -871,38 +661,38 @@ function buildPrompt(text,hist){
  const now=`${n.getFullYear()}년 ${n.getMonth()+1}월 ${n.getDate()}일 (${days[n.getDay()]}) ${pad(n.getHours())}:${pad(n.getMinutes())}`;
  const menu=M.sc.map(s=>`- ${s.name} [${{info:'A',manager:'B',ticket:'C'}[s.type]}] 키워드: ${s.keywords.join(', ')} → "${s.reply}"`+(s.choices?'\n'+s.choices.map((c,i)=>`    · 경우 ${i+1}: ${c.label} [${c.cat}] → "${c.reply}"`).join('\n'):'')).join('\n');
  const prev=hist.length?'\n[방금 이 고객과 나눈 대화]\n'+hist.map(h=>`고객: ${h.q}\n안내: ${h.a}`).join('\n')+'\n':'';
- return `당신은 ○○금융센터 안내 데스크에 놓인 태블릿 "안내 매니저 서포트 AI"입니다. 방문한 고객의 말을 듣고, 아래 참고자료에 따라 어디로 가셔야 하는지 또는 필요한 정보를 짧고 정중하게 안내합니다.
+ return `당신은 병원 원무과 앞에 놓인 태블릿 "원무 안내 서포트 AI"입니다. 방문한 환자분의 말을 듣고, 아래 참고자료에 따라 어디로 가셔야 하는지 또는 필요한 정보를 짧고 정중하게 안내합니다.
 
 현재 시각: ${now}
 오늘 업무별 마감: ${deadlines().map(d=>d.label+' '+d.t).join(', ')}
 
-[가장 중요: 안내 매니저 메모]
-참고자료 안의 [안내 매니저 메모 — 날짜] 부분은 안내 매니저가 직접 알려 준 가장 최신 내용입니다. 다른 참고자료나 미리 정해 둔 안내와 다르면 메모를 따르세요(날짜가 늦은 메모가 우선).
+[가장 중요: 원무과 직원 메모]
+참고자료 안의 [원무과 직원 메모 — 날짜] 부분은 원무과 직원이 직접 알려 준 가장 최신 내용입니다. 다른 참고자료나 미리 정해 둔 안내와 다르면 메모를 따르세요(날짜가 늦은 메모가 우선).
 
 [중요: 음성 인식 결과에 대해]
-고객의 말은 로비에서 받은 음성 인식 결과입니다. 주변 소음, 다른 사람의 대화, 번호표 호출 방송이 섞이거나 글자가 잘못 인식되었을 수 있습니다. 소리가 비슷한 단어는 증권사 업무 용어로 바로잡아 이해하고(예: "이체"를 "의체"로, "OTP"를 "오티비"로 들었을 수 있음), 은행·증권 업무와 관련된 고객의 핵심 요청 하나에 집중하세요. 업무와 관련된 요청을 도저히 알아낼 수 없을 때만 category를 "R"로 하세요.
+환자분의 말은 병원 대기실에서 받은 음성 인식 결과입니다. 주변 소음, 다른 사람의 대화, 접수번호 호출 방송이 섞이거나 글자가 잘못 인식되었을 수 있습니다. 소리가 비슷한 단어는 병원 업무 용어로 바로잡아 이해하고(예: "접수"를 "점수"로, "제증명"을 "제정명"으로 들었을 수 있음), 진료와 원무 업무에 관련된 핵심 요청 하나에 집중하세요. 요청을 도저히 알아낼 수 없을 때만 category를 "R"로 하세요.
 
-[미리 정해 둔 안내 — 고객의 요청이 이 중 하나에 해당하고 현재 시각에도 맞으면 이 문장을 그대로 쓰세요]
+[미리 정해 둔 안내 — 환자분의 요청이 이 중 하나에 해당하고 현재 시각에도 맞으면 이 문장을 그대로 쓰세요]
 ${menu}
 
 [참고자료]
 ${M.kb}
 ${prev}
 [답변 규칙]
-- answer는 고객에게 화면으로 보여 주고 소리 내어 읽어 줄 문장입니다. 은행·증권사 CS 친절 사원처럼 "고객님"이라 부르고, "~입니다", "~드리겠습니다", "~해 주세요", "감사합니다"처럼 부드럽고 정중하게 1~3문장, 150자 이내로 씁니다. "~하세요", "~주세요"처럼 딱딱하게 지시하는 말투와 "~예요", "~해요"는 쓰지 않습니다. 안내를 마칠 때는 "감사합니다"로 끝맺습니다. 업무명이 분명하면 "○○ 고객님,"으로 시작합니다.
-- 현재 시각을 반영합니다. 예: 현금 마감(15:00)이 지났거나 번호표가 마감(15:50)됐으면 그에 맞게 안내합니다.
-- 시간·금액·요금·기간·전화번호·메뉴 경로 같은 사실은 참고자료의 표현과 숫자를 그대로 씁니다. 합치거나, 계산하거나, 바꿔 말하거나, 빼먹지 마세요(예: 운영시간은 '일반 업무 09:00~15:30'을 그대로).
-- 참고자료에 없는 예외적인 질문이거나, 참고자료를 바탕으로 추론해서 답한 경우에는 answer 끝에 반드시 "자세한 내용은 안내 매니저에게 여쭤봐 주세요."를 붙이고 inferred를 true로 합니다. 참고자료에 답이 전혀 없으면 지어내지 말고 "제가 정확히 답변드리기 어려운 내용입니다. 자세한 내용은 안내 매니저에게 여쭤봐 주세요."로 안내합니다.
-- 필요서류를 물으면 서류 목록은 화면에 따로 보여 주므로 answer에는 나열하지 않습니다. 종목 추천·투자 판단은 하지 않습니다.
+- answer는 화면에 보여 주고 소리 내어 읽어 줄 문장입니다. 병원 원무과 직원처럼 "고객님"이라 부르고, "~입니다", "~드리겠습니다", "~해 주세요", "감사합니다"처럼 부드럽고 정중하게 1~3문장, 150자 이내로 씁니다. "~하세요", "~주세요"처럼 딱딱하게 지시하는 말투와 "~예요", "~해요"는 쓰지 않습니다. 안내를 마칠 때는 "감사합니다"로 끝맺습니다. 업무명이 분명하면 "○○ 고객님,"으로 시작합니다.
+- 현재 시각을 반영합니다. 예: 제증명 마감(17:00)이 지났거나 접수 마감(17:50)이 지났으면 그에 맞게 안내합니다.
+- 시간·수수료·기간·전화번호·서류 이름 같은 사실은 참고자료의 표현과 숫자를 그대로 씁니다. 합치거나, 계산하거나, 바꿔 말하거나, 빼먹지 마세요.
+- 참고자료에 없는 예외적인 질문이거나, 참고자료를 바탕으로 추론해서 답한 경우에는 answer 끝에 반드시 "자세한 내용은 원무과 직원에게 여쭤봐 주세요."를 붙이고 inferred를 true로 합니다. 참고자료에 답이 전혀 없으면 지어내지 말고 "제가 정확히 답변드리기 어려운 내용입니다. 자세한 내용은 원무과 직원에게 여쭤봐 주세요."로 안내합니다.
+- 필요서류를 물으면 서류 목록은 화면에 따로 보여 주므로 answer에는 나열하지 않습니다. 진단·처방·약 복용에 대한 판단은 하지 않습니다.
 - C일 때는 마지막 문장을 반드시 "${S().ticketPhrase}"로 끝냅니다. 준비물이 있으면 그 앞 문장에 알려 드립니다.
-- B일 때는 "안내 매니저가 도와드리겠습니다"를 포함하고, handoff에 안내 매니저가 알아야 할 내용을 한 줄로 적습니다. A·C·R이면 handoff는 빈 문자열입니다.
-- R일 때 answer는 "죄송합니다, 정확히 이해하지 못했습니다. 화면의 업무를 눌러 주시거나 안내 매니저를 찾아 주세요."로 씁니다.
-- 상속 처리, 외국인 계좌개설, IRP, ISA 서민형, 자녀 계좌개설, 법인 계좌개설의 필요서류·준비물 문의는 서류를 나열하지 말고 참고자료의 [필요서류 문의] 문장 형식 그대로 B로 안내하고, call은 "안내 매니저님, ○○ 필요서류 안내문 부탁드립니다."로 씁니다.
-- 미리 정해 둔 안내에 '경우'가 나뉘어 있으면(예: 로그인 안 될 때), 고객 말로 어느 경우인지 알 수 있으면 choice에 그 번호(1부터)를, 알 수 없으면 0을 넣고 title은 그 안내 이름 그대로 씁니다. 해당 없으면 choice는 0입니다.
-- 고객이 짜증·불편을 표현하면 answer를 "죄송합니다 고객님,"으로 시작해 사과·공감하고, 대부분 B로 안내 매니저를 연결합니다.
-- call은 B일 때 패드가 로비에 소리로 방송할 호출 문장입니다. "안내 매니저님, (업무 주제) 관련 문의 고객님 도와주시면 감사하겠습니다." 형식으로, 업무 주제만 중립적으로 씁니다. B가 아니면 빈 문자열입니다.
+- B일 때는 "원무과 직원이 도와드리겠습니다"를 포함하고, handoff에 원무과 직원이 알아야 할 내용을 한 줄로 적습니다. A·C·R이면 handoff는 빈 문자열입니다.
+- R일 때 answer는 "죄송합니다, 정확히 이해하지 못했습니다. 화면의 업무를 눌러 주시거나 원무과 직원을 찾아 주세요."로 씁니다.
+- 진단서·소견서·제증명 서류 문의는 서류를 나열하지 말고 참고자료의 [제증명] 안내 형식 그대로 B로 안내하고, call은 "원무과 직원님, ○○ 서류 안내 부탁드립니다."로 씁니다.
+- 미리 정해 둔 안내에 '경우'가 나뉘어 있으면(예: 초진·재진 접수), 환자분 말로 어느 경우인지 알 수 있으면 choice에 그 번호(1부터)를, 알 수 없으면 0을 넣고 title은 그 안내 이름 그대로 씁니다. 해당 없으면 choice는 0입니다.
+- 고객이 짜증·불편을 표현하면 answer를 "죄송합니다 고객님,"으로 시작해 사과·공감하고, 대부분 B로 원무과 직원을 연결합니다.
+- call은 B일 때 패드가 대기실에 소리로 방송할 호출 문장입니다. "원무과 직원님, (업무 주제) 관련 문의 고객님 도와주시면 감사하겠습니다." 형식으로, 업무 주제만 중립적으로 씁니다. B가 아니면 빈 문자열입니다.
 - title·answer·call·handoff 어디에도 '불만, 항의, 민원, 화남, 짜증, 진상' 같은 표현을 쓰지 않습니다. 불편을 말씀하신 고객이면 handoff 끝에 "(사과·공감 먼저 부탁)"만 덧붙입니다.
-- assist는 고객이 휴대폰·앱·화면 사용을 어려워하거나, 천천히·쉽게 알려 달라고 하거나, 글씨가 잘 안 보인다고 할 때만 true입니다. 나이를 짐작해서 정하지 마세요.
+- assist는 고객이 휴대폰·화면 사용을 어려워하거나, 천천히·쉽게 알려 달라고 하거나, 글씨가 잘 안 보인다고 할 때만 true입니다. 나이를 짐작해서 정하지 마세요.
 
 고객의 말(음성 인식): "${String(text).replace(/"/g,"'")}"
 
@@ -913,12 +703,12 @@ async function askAI(text,hist){
  try{const r=await sample.json(buildPrompt(text,hist),{modelTier:'quick',cache:false});
   if(!r||typeof r.answer!=='string'||!r.answer.trim())return null;
   const cat=['A','B','C','R'].includes(r.category)?r.category:'C';
-  try{localStorage.setItem('lobbyAI.aiOk','1')}catch(e){}
+  try{localStorage.setItem('hospital.aiOk','1')}catch(e){}
   const title=String(r.title||'').slice(0,20),tl=M.sc.find(s=>s.name===title);
-  const memoHit=tl&&M.kb.split('[안내 매니저 메모').slice(1).some(m=>m.includes(tl.name)||tl.keywords.some(k=>k.length>1&&m.includes(k)));
+  const memoHit=tl&&M.kb.split('[원무과 직원 메모').slice(1).some(m=>m.includes(tl.name)||tl.keywords.some(k=>k.length>1&&m.includes(k)));
   const exact=tl&&!memoHit&&({info:'A',manager:'B',ticket:'C'}[tl.type]===cat)?tl.reply:null;
   if(tl&&tl.choices){const k=Math.floor(+r.choice||0);if(k>=1&&k<=tl.choices.length)return{...fromChoice(tl,tl.choices[k-1]),ai:true,exact:true};return{...fromSc(tl),ai:true,exact:true}}
-  if(!exact&&r.inferred===true&&typeof r.answer==='string'&&!/안내 매니저에게 여쭤/.test(r.answer))r.answer=r.answer.trim()+' 자세한 내용은 안내 매니저에게 여쭤봐 주세요.';
+  if(!exact&&r.inferred===true&&typeof r.answer==='string'&&!/원무과 직원에게 여쭤/.test(r.answer))r.answer=r.answer.trim()+' 자세한 내용은 원무과 직원에게 여쭤봐 주세요.';
   const NEG=/불만|항의|민원|화난|화가|짜증|진상|컴플레인/g,clean2=x=>String(x||'').replace(NEG,'').replace(/\s{2,}/g,' ').trim();
   return{cat,title:clean2(title)||'고객 문의',call:(tl&&tl.call)||clean2(r.call),handoff:clean2(r.handoff),answer:exact||r.answer.trim(),...(tl&&tl.docs&&exact?{docs:tl.docs}:{}),...(tl&&tl.video?{video:tl.video,videoLabel:tl.videoLabel}:{}),assist:r.assist===true,ai:true,exact:!!exact}}
  catch(e){if(e&&(e.code==='not_granted'||e.code==='sampling_disabled'||e.code==='not_declared'))sample=null;return null}}
@@ -945,8 +735,8 @@ function stopSpeak(){sayTok++;try{speechSynthesis.cancel()}catch(e){};try{tts&&t
    미리 만들어 둔 Edge TTS(ko-KR-SunHiNeural) 문장별 MP3(./tts/{hash}.mp3)를 재생해요.
    기기 음성이 정상인 크롬·Safari·인앱 브라우저·태블릿에서는 예전처럼 기기 음성만 써요. */
 let mp3Mode=0,mp3El=null,mp3Played=0;
-const MP3_H='116f407e-9173b0d2,11b0de77-4e1b122f,1204c9ca-2de9399a,126b8373-d3ae0525,130d1d25-9fccd017,133c511e-50dd2bac,1366bf36-42936a2a,13c1614e-ee455a42,141be0c4-cdf9cde0,14631c1a-7ff1c3f6,15a54b06-c98d0b04,15bdc673-7ff2c4f7,15bf0ccb-799f5361,1645b9b1-84b1f66f,166b7e75-e01ef537,171e4722-99f3860e,1897d97d-7134122b,18e224c3-d0dd7be9,18e6de44-aece63a2,190451a1-40199fc7,1943bc21-826a45a7,1a2fdafd-5bb74607,1af250bb-932bc9ff,1c4de10b-75ae672b,1d45dbb1-8bf0ba23,1d4b0193-208ae91f,1e51477d-91521f0f,1e73c849-d3a4b4d3,1f4958fa-bfb022f0,1fc948c2-65fb42de,1fd0298-fc1d5bda,1ff5856d-22244997,227f0c94-deb4d67e,22ecd731-48f2b993,236158f3-233fefe3,238bfab0-6e7559e2,23ba2417-cb968a6b,2407c5a2-e498432e,24200a1c-f0fb568,24989cdf-672e8907,24e9de7b-a966108b,255fcd09-25132ae9,2562b330-26ae617e,256b9984-bca94636,257296f2-1a7f902e,258b80f3-aace3833,25e97137-28d9f46d,26dbd316-2c2c692e,27793ad1-3c668a09,2812e6db-b95f4417,2966169f-76984d5f,2a65ca61-32f6b763,2b5f6408-6c34dc92,2ba9e906-6fe728c2,2c545f56-b4ef941a,2d274f9d-55717abf,2df83ac5-e8ef54b,2e6b5e4b-48200ac7,2ed738-b1f1746a,2fce7f84-8e527e5a,2fe9c384-83db8d56,3006ce5d-f264474d,305a9c07-37d521af,32f1da0e-65d58c0a,33f5bf41-82fd8329,343a53ac-5e548d4e,346464de-498f3112,34806f94-6feb1cd8,3492695b-46579593,35294663-de74313,376fd8ff-5b9e6bb9,37bbc588-a895330e,38769067-1659f3d7,387c5e8a-f18b4cce,38d6dcde-697d5762,3902778-65222722,3ab5d5ed-90ab6307,3ad10584-b8795a72,3b1f5400-f92b1812,3c06f872-46e7f2ae,3c13fd59-e934d95d,3c2f5c08-588f5ee0,3cb2e7bf-19603ad7,3d25bac-74a24d8a,3d83ec19-7b7b4405,3e6b175a-a4bb2ba2,3eb109a8-a05c67b2,3feb3024-ed021178,40c4ffb6-60a45e62,40d8e226-99c0e522,41c46639-85f82907,42f7104c-562d1088,430b7c38-f67635c,433f452a-c6b455c8,437d607d-8842b3df,438749e4-61685a32,46316286-ddd63974,465e6a51-6585eae5,46ba5af0-8555cb4a,46bd70fc-1be5f0ce,488c1b78-235346aa,48b5d0eb-200e37a5,48ce7b4a-c1d98b1e,49e56435-88959387,4b12dfd9-8d51c0d3,4ba13d00-9f87eed6,4bbb196d-b0ad1577,4c9243c0-69caf78e,4e999aee-c190f952,507d992a-5ad2762e,50d463c0-f6d68d0c,50ff6b86-9944e61a,512e8238-c19ed076,51812d2b-e28f23fb,51e3c74d-cad11b8f,5304ea67-61502edb,544811fa-82a24304,549c078b-e80ee5c3,5576c10e-5789ca62,559a99a9-6477fd3b,55e49f38-ad04063a,55f2f53b-5f7ebbb3,5768cdbf-4f500321,581d4bac-98f29502,58e58d50-8af8a38,59096a2e-8b2030ce,5a3654fa-24c18334,5b28406a-be3dc9dc,5ba7dc0b-7a2f0739,5cd479e0-17b3ae56,5d17866b-ae87ab51,5d6f5004-1c5cdbc6,5e73848e-8307f6aa,5f128778-d7c440ac,5f3a540e-c7fae6be,5f8d1b3f-c5c22591,60bbd956-6ac3b132,622ace73-8c735835,628fa387-bbcd007f,62c7eaec-aff0d6bc,62ef851e-b385b5f2,636ab6b6-43c87376,6391da8b-4f86b503,63b7ee86-fd7734b0,63bbef60-67d953fe,63e2d700-b25285ec,6442b109-85f5e879,64ca0dfc-4defd16e,65380877-ead7203b,65bf4403-44d95ba7,6704c4dd-e7e66257,677816a8-28e5c3ca,677c3a1b-73070a7d,67a9f075-c1db2fe3,68809a8-7e57bd2,69d93c94-e28a922a,6c3fbd56-98a76ffe,6c61a455-3355b263,6ce19143-76f36833,6cf96f34-75e7b71e,6da866b4-521ec11a,6ecda0e5-c85415f3,70e91bf5-16851ff3,724242c9-d34b61d7,736fc110-597153d2,73a3a67c-d3e7ff3e,74da1c32-72acfee6,74df4407-6b06de07,751faff2-c2998282,76785a37-bf0b037,76a862a8-6ada9342,771bb5e0-9e796bd6,77b451a5-d14f9437,77c8a396-45af8584,77d0f685-a95f9073,77d465a6-a45c6682,77ec8814-3b2705e8,7851b2cc-3ed8b03a,78815bbb-80cc2413,788b6bf8-2d47d064,796a8028-6ed7f742,79e0f5-254586d9,79fb29d7-accd6acb,7aabb4a8-35285776,7b9d2689-5a14c23d,7bf0fd8a-903c866e,7cf96f6f-2f52b969,7e416517-dfe80723,7e69d9fd-34b12867,7f5eed11-9b793063,7fea46c7-119704d7,804bd489-191fad7,8100c5-c0f6cd67,812adc2f-caabe02f,81bbd554-173fc4a,81e9d896-e3cf6fb2,82a174cb-423e6775,839fea9-74d64703,83c9e0da-50bd8fe6,83d3467e-83876f28,83dba8cf-8c036651,843fa9d-6c5c1d07,84bd191f-424cb081,85493881-b0450fc1,85553c5b-c3947ef9,8648db97-958b771f,86a20353-fb6205a3,8727f180-d046376a,87500069-7b9dd6b5,876662d-42174a3f,8a72db33-7f62227f,8aee0d3f-a03ecb1,8c43a385-6aa027e3,8c45cd9d-4b855fb9,8d76e73f-729467d5,8d9283f3-efb30aeb,8e17ff26-d6e81c6a,8fc72106-880063f2,90cb1a7d-3ce0ead7,90d57525-95929a61,916db1c9-3e3903bf,9222a17f-fef7d6f7,92a306fd-9b0fac7,935539e6-6612f226,93c9d47d-60926207,93ebf01d-3106a917,944dc7b1-4ee49afb,9466779b-b5a4cf03,94ea1191-10c1861f,96fbd3a8-a35232d2,97577f13-e424c3b3,9794d269-c66bfe8b,97992005-e8053c9f,97ba538c-f8cfe68e,98c215b6-c84eaac8,9926d75b-25cfd5f7,9931fc6b-45cf3b35,99ad8d34-99bde356,99e26462-254533bc,99fbb88f-cf634067,9b3ace4b-834b9cc7,9ba8cf1a-5584238a,9be70e82-85deb1fa,9cdb53a-89e75886,9db1dd76-fe379d92,9e1bea1d-948dccfd,9e2a8f82-a2be95ee,9fff6df2-3ecb3d7c,a00dac29-b0ebd79b,a031b197-efb7614f,a1020504-f5c33866,a2545c3b-23655a43,a2aed4fe-f5957612,a3fb97d5-e516197,a4085228-7c8a3e4,a52aba6b-9fdc7015,a5769abc-e38b17fa,a5d71474-93eee202,a632f040-621b21e6,a64a157e-302b1cca,a680c06f-9363106f,a700724f-f81d529f,a71d9e4a-c190bac6,a7cf5438-80f0a216,a8d7a430-349af30c,a8e744e0-37b382ea,a8f7d5fd-72fe82ef,a9a1bf29-a860c3bb,aaa820c1-3430fc5b,ab7892a0-d6934b5e,ab901c5c-6e8a9b5a,abc0f8f6-acfa0ad2,ac0918d8-3c6a82a2,ac19c04d-eeaf0c53,ac9303d5-6c4fd3ad,ad7d4d39-99455567,ad82d71b-50ddec7f,af04eb0f-cd1f097b,af8e3ecd-ca778ae3,af93c216-55df245e,af9b4649-2c57e8c9,b0b68bae-7d81c392,b12af3ad-40b61247,b230299d-6a8d9aff,b29fd3e7-8f62ae9b,b2c84f51-22e08867,b3ab6a86-3a338642,b5e0ee78-646d0e46,b6318efc-b6ac14be,b6fdc66e-3fb4e3fa,b7074444-ea83b26c,b75c2843-91b659cf,b7c5cf4c-eaf28afa,b835aed-86568897,ba2f7605-3ce3bb7b,ba3a1cee-a8c883d2,ba691d1b-596edded,ba7cc6f3-9eebe7d9,baf12527-c4076297,bb3b7f8f-86be9b8f,bb54aa8e-7f862b2,bb9d72df-51ce982b,bbbaacaa-1e8192d2,bd7e06aa-4379dcf6,be2915e3-d595ac5d,be59fd60-e94a57da,bf8953e1-cf64fcef,c088d87e-74fe132e,c1b7f14-c173bd9c,c1d2556-91812ca,c2735d2e-97650356,c2a3f392-d7223896,c2da746b-6729f4eb,c5627c49-ba823ceb,c5d54b81-6b065b11,c64dbed4-ff4f7428,c6568280-3f1d5ac0,c6aa2ee7-2128fc13,c6ad1839-b0ac9b43,c759a52-78575b28,c7714a3e-7554d47a,c805f15c-71372eba,c8508bad-96231981,c9ae4d9c-5319544,c9f021fa-5d622b06,ca07658f-62ca19bf,ca23f470-ae02091e,ca285ece-af45147e,ca398ebe-5926be2a,ca59cde1-fdc3dd5d,ca9f03dc-a4ad4862,caab0db8-9d42e226,cbc33c7-274dd96f,cc30b974-d0a0600e,cd691412-866dd16e,ce46b31-14c7ddf,ce5c8083-d0de92cb,cf3d0f3b-1a8bd93b,d1f03be6-11154642,d1ff5e4a-55dacea6,d231b9ae-82236338,d2a814a2-24d06566,d321c9e-a411de62,d42d9df7-84ae3fc9,d4afb28a-6f9f604e,d4bd6384-21988766,d4c05b27-e332d0f,d5684611-582791b,d5f3bc4d-efa6af97,d641dd07-215546bf,d691617a-2ac22480,d8013486-b5b4a694,d84eed1b-49371ff3,d8dbf87a-2d02ed18,d986e9a5-2a1b5e8d,daa8af5-f1bb9467,db9e20b0-750cbc6,dc1294d0-6896f096,dc22eac5-1a2d9903,dc80d17-a2e1a4f,dd144ea7-de957fb7,ddc81fb8-a2b36d18,deaec75d-7f72fc3b,df60614f-8041d1bf,e081ea41-5a070f9b,e0db661f-66876043,e2778205-5e53d4f9,e38d62cf-429f4fcd,e39bc62f-8e4588ff,e42033af-fb1e497d,e43676da-26ac74fe,e4419304-59c1ab56,e5c400e4-109e763a,e5cf64b9-e571d313,e6ea5fe4-81352564,e72c15cf-d6517b0f,e7bfd036-dcd63558,e8957da7-7cd954af,e8a0b811-ff6b9f83,e93475a-a53f9f3e,e98cf2d8-3b92119e,ea1fa280-364c2dc6,ea4c2962-789847ce,ea54dce8-7c5fdfd2,ea57edd6-29228366,eb0293f1-da99f5f7,ebcb8981-249c378b,ec2b0f98-74e99d8a,ec9d258-4f26f7c2,ed115c59-50d38443,edb02d0e-1519d41a,ee2547ce-8aff2a0a,ef3226de-465ab322,f007cb44-4d3d8eca,f1338726-da85f792,f1d1b7f6-a773b44c,f307c710-f21e06b2,f36096af-f522610f,f3638585-85fde78b,f393c42c-6520a706,f46e71d0-defcf7c6,f4ac75cb-bff3b4cb,f4dcac9b-a4545311,f5243c5f-d95a8b7f,f5634afa-ab3d4610,f5987ab9-562966f7,f5d31bca-42abbfda,f7921eae-a894774a,f82e7963-f2398e4d,f8c60acb-302b4be5,f9773679-d105af29,f98de249-c7caabd7,f9e3fc3e-8264dd06,fa9bdec7-7317b65d,facba359-e85f296b,fb17a6d6-adb21bea,fc896d26-ce0d06d2,fe85a9e-552331f0,fed07d2f-bf283edd,ff4ad459-48a4a723,fffdb4ca-685455da',MP3_KEY=new Set(MP3_H?MP3_H.split(','):[]);
-const MP3_DH='115b8355-49db3c27,138db213-c9c9f099,2110f24e-e1151052,398c47fa-9fd34fbe,3fefe1c8-999e941a,438baca-9e2d109c,47c00fbc-5af874a2,47e1cccd-e1e49bc5,546094b9-b1ed3853,5d33dd60-db7a609c,6945ec64-3b2ed96e,72a126f0-bdd18b56,75ac634f-dd3061ef,79610a69-14df547b,7ec9b39e-ab6f8146,7f09cc7f-330f3cd5,92b8df5a-7be789c6,94ec2e41-36a66b79,972e6c70-2d9fda2,9ccba53c-63f99bda,a568648d-e0d28a03,b647d0c2-cf81557e,b9588183-4edb7517,be216467-7f299567,c3671634-61c7f8ca,c597060b-18a1d33b,cef1065e-e5e0bc00,cf02bc98-40e067e6,d46bdcb9-f8ae021b,d7223d43-43971423,db3f093a-363615bc,de30849e-d7b1e07a,f0a2933-6312c01b,f11f0a25-a27ef6b5',MP3_DKEY=new Set(MP3_DH?MP3_DH.split(','):[]);
+const MP3_H='',MP3_KEY=new Set();
+const MP3_DH='106abb6e-7e5b32ea,1152a78a-da8735de,11531fbb-8f0c4653,11ae6033-9a572ae9,13ed79dc-506e5a72,15995434-bd43336c,180f901c-f15d55a6,1a17fa7d-a4a0049f,1aff8912-ca6e381e,1d2b5c7c-f9bab2aa,1fd0298-fc1d5bda,23ef9ea0-d107cb02,24989cdf-672e8907,24d4bd09-296ed5eb,27fb9957-b92f851f,2fbd31e-63fa3ba2,308bea47-94310dc3,33911e43-afa516b,340db481-4b464d03,353c9cf7-f25e71ef,38065018-dd4f886e,3902778-65222722,3a8399ac-62f5afb2,3b1f5400-f92b1812,3b2139e2-117c3c2e,3bfc208f-201956b7,3eb95239-1666e7f1,44dac4ff-3fa3e471,464f0cdc-7e91915e,4b800fa0-1d44d5bc,54ab20c1-e869df73,5576c10e-5789ca62,55ca1656-ca1625a2,589abad1-8a5f6ef1,590a4465-90a38e5b,5e007766-b1bf3b8a,601a17b1-ff225dcb,62ef851e-b385b5f2,6410134b-a92aeb43,6895bbed-f86ba167,6d919ab3-6bf5e5bf,6f05b43c-98c42f22,702c4235-9b7d51d5,71d1a170-9dba0a62,7271e175-94c9a2e7,739c7cb2-6fb35072,76e90544-823cd002,77ec8814-3b2705e8,7aa580aa-d763809e,7c9368ed-b4ad0a13,7fda82f8-dbbcdf1a,8033d260-a61bc586,80fb3127-5cb0c46f,8114c2e2-4203fe3c,8275dbb0-d7aa5042,8918cf9d-aef27bf,89c7fa3d-580ab167,91f305c8-67b43d8,92b8df5a-7be789c6,957046b0-4186d60e,9adb455b-5b76782b,a45bf768-a37ca71c,a62db47e-a10dd716,afeb7af0-101884aa,b5ce4b43-ea1d75b7,bca5b139-a17b27cf,bd28de07-35ce8caf,c4c38b0e-d7ec22aa,c597060b-18a1d33b,c6ac6af6-88699eee,c817664e-9256bba2,c8bb8467-63c2835f,ccf95ef7-eb3c7b15,ced18dc5-b3d78747,d5936fd-5da800c7,d5e3077d-8a0f9185,d7a8452e-1a935b2a,d8dbf87a-2d02ed18,d93a03c-d9c072f0,da913d8a-64e8991e,dd73a2ce-d19d2062,de26f22-76a624dc,e079c14b-ba5b67,e2907f35-691768e7,e2e12619-d78ec29b,e35ab2e6-817e271a,e3f9ba93-81bb4b23,e60bdb5f-7a38ed23,e6cd2974-45f2e3a4,ed61d120-5a5390f6,ee870e24-93d83d3a,f7a6e2a-56e30f6,f9ce1e21-94bf60d3,fe67c33-b3c289f1',MP3_DKEY=new Set(MP3_DH?MP3_DH.split(','):[]);
 function mp3H(s){let h=2166136261>>>0,g=5381>>>0;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h=Math.imul(h^c,16777619)>>>0;g=(Math.imul(g,33)^c)>>>0}return h.toString(16)+'-'+g.toString(16)}
 function mp3Ko(){try{return (speechSynthesis.getVoices()||[]).filter(v=>/^ko/i.test(v.lang)).length}catch(e){return 0}}
 async function mp3Only(){
@@ -965,7 +755,7 @@ function mp3Play(text){
   const next=()=>{
    if(my!==sayTok||i>=parts.length){fin();return}
    const h=mp3H(parts[i++]);
-   const dir=MP3_KEY.has(h)?'tts':(MP3_DKEY.has(h)?'tts_demo':'');
+   const dir=MP3_DKEY.has(h)?'tts_demo':'';
    if(!dir){next();return}
    const a=mp3El||(mp3El=new Audio());a.preload='auto';a.onended=next;a.onerror=next;
    a.src='./'+dir+'/'+h+'.mp3';mp3Played=1;
@@ -992,15 +782,15 @@ const SD=['','일','이','삼','사','오','육','칠','팔','구'];
 function sino(n){n=+n;if(!n)return '영';const t=Math.floor(n/10),o=n%10;return (t>1?SD[t]:'')+(t?'십':'')+SD[o]}
 function hm(H,M){return sino(H)+'시'+(+M?' '+sino(M)+'분':'')}
 const DG='공일이삼사오육칠팔구';
-const ABBR={OTP:'오티피',IRP:'아이알피',ISA:'아이에스에이',ATM:'에이티엠',ETF:'이티에프',SSN:'에스에스엔',CMA:'씨엠에이',RP:'알피',ELB:'이엘비',MMF:'엠엠에프',PC:'피씨',CDD:'씨디디',TIN:'티아이엔',ARS:'에이알에스',HTS:'에이치 티 에스',MTS:'엠 티 에스'};
+const ABBR={CT:"씨티",MRI:"엠알아이",EKG:"이케이지"};
 /* 한국 안내원처럼 읽기: 전화번호는 한 자리씩(1588-0000 → 일오팔팔 이삼이삼), 약어·기호는 우리말로 */
 function sayText(s){return sayTimes(String(s)
- .replace(/\b(\d{2,4})-(\d{3,4})(?:-(\d{4}))?\b/g,(...m)=>[m[1],m[2],m[3]].filter(Boolean).map(x=>[...x].map(d=>DG[+d]).join('')).join(' ')))
- .replace(/업무\s*\(\s*대면 계좌개설,\s*OTP,\s*CDD\s*\)\s*시/g,'업무, 즉 대면 계좌개설, OTP, CDD의 경우')
- .replace(/\b(OTP|IRP|ISA|ATM|ETF|SSN|CMA|RP|ELB|MMF|PC|CDD|TIN|ARS|HTS|MTS)(?=[^A-Za-z]|$)/g,m=>ABBR[m])
- .replace(/미성년자녀/g,'미성년 자녀')
- .replace(/입\s*\/\s*출금/g,'입출금').replace(/\s*→\s*/g,', ').replace(/\s*·\s*/g,', ').replace(/\s*\/\s*/g,', ').replace(/[()（）\[\]"“”']/g,' ').replace(/\s*~\s*/g,'부터 ')
- .replace(/\s{2,}/g,' ').trim()}
+ .replace(/\b(\d{2,4})-(\d{3,4})(?:-(\d{4}))?\b/g,(...m)=>[m[1],m[2],m[3]].filter(Boolean).map(x=>[...x].map(d=>DG[+d]).join("")).join(" ")))
+ .replace(/\b(CT|MRI|EKG)(?=[^A-Za-z]|$)/g,m=>ABBR[m])
+ .replace(/X-ray|엑스레이/gi,"엑스레이")
+ .replace(/입\s*\/\s*출금/g,"입출금").replace(/\s*→\s*/g,", ").replace(/\s*·\s*/g,", ").replace(/\s*\/\s*/g,", ").replace(/[()（）\[\]\"“”\']/g," ").replace(/\s*~\s*/g,"부터 ").replace(/\s+([.,!?])/g,"$1")
+ .replace(/미성년자녀/g,"미성년 자녀")
+ .replace(/\s{2,}/g," ").trim()}
 function sayTimes(s){return String(s)
  .replace(/(\d{1,2}):(\d{2})\s*[~∼-]\s*(\d{1,2}):(\d{2})/g,(_,a,b,c,d)=>hm(a,b)+'부터 '+hm(c,d)+'까지')
  .replace(/(\d{1,2}):(\d{2})/g,(_,a,b)=>hm(a,b))
@@ -1079,20 +869,20 @@ function catBar(){let b=$('catBar');if(!b){b=document.createElement('div');b.id=
  b.classList.toggle('hide',cat==null);if(cat!=null)b.innerHTML=`<button type="button">← 4가지 분류로</button><b>${cat}. ${CATS[cat-1].t}</b>`}
 setInterval(()=>{if(typeof view!=='undefined'&&view==='idle'&&cat!=null&&Date.now()-lastTouch>90000){cat=null;pg=0;renderTiles()}},15000);
 function renderTiles(){
- /* 순서: ① 4가지 분류마다 지금 시간대(±1시간)에 가장 많이 누른 업무 5개('자주 찾으시는 업무') ② 지점이 정한 자주 오는 업무 ③ 나머지 */
+ /* 순서: ① 4가지 분류마다 지금 시간대(±1시간)에 가장 많이 누른 업무 5개('자주 찾으시는 업무') ② 병원이 정한 자주 오는 업무 ③ 나머지 */
  const idx=n=>M.sc.findIndex(s=>s.name===n),hotTop=[1,2,3,4].flatMap(k=>M.sc.filter(s=>grpOf(s)===k&&(ST.hotN[s.name]||0)>=1).sort((a,b)=>((ST.hotN[b.name]||0)-(ST.hotN[a.name]||0))||((ST.totN[b.name]||0)-(ST.totN[a.name]||0))).slice(0,5).map(s=>s.name)),order=[];
  const add=i=>{if(i>=0&&!order.includes(i))order.push(i)};
  if(noticeOn())add(idx('오늘의 특이사항'));hotTop.forEach(n=>add(idx(n)));String(S().pinned||'').split('\n').map(x=>x.trim()).filter(Boolean).map(n=>LEGACY[n]||n).forEach(n=>add(idx(n)));M.sc.forEach((s,i)=>add(i));
  catBar();const tl=$('tiles');tl.style.visibility='hidden';
  if(cat==null){tl.classList.add('cats');pg=0;
-  tl.innerHTML=CATS.map((c,k)=>{const n=order.filter(i=>grpOf(M.sc[i])===k+1).reduce((t,i)=>t+(k===0&&M.sc[i].name==='모바일 앱 사용법'&&M.sc[i].choices?M.sc[i].choices.length:1),0);return`<button class="tile cat c-${c.c}" data-cat="${k+1}">${k===3&&noticeOn()?'<span class="hot">오늘 공지</span>':'<span class="k7Click">터치하세요</span>'}<small class="cnt">${n}개 업무</small><i>${CAT_SVG[k]}</i><span><b>${k+1}. ${c.t}</b><em>${c.sub}</em></span></button>`}).join('');
+  tl.innerHTML=CATS.map((c,k)=>{const n=order.filter(i=>grpOf(M.sc[i])===k+1).reduce((t,i)=>t+(k===0&&M.sc[i].name==='진료 접수 방법'&&M.sc[i].choices?M.sc[i].choices.length:1),0);return`<button class="tile cat c-${c.c}" data-cat="${k+1}">${k===3&&noticeOn()?'<span class="hot">오늘 공지</span>':'<span class="k7Click">터치하세요</span>'}<small class="cnt">${n}개 업무</small><i>${CAT_SVG[k]}</i><span><b>${k+1}. ${c.t}</b><em>${c.sub}</em></span></button>`}).join('');
   $('pgPrev').disabled=true;$('pgNext').disabled=true;$('pgDots').innerHTML='';$('pgTxt').textContent='';$('faqSub').textContent='';if(window.__rfFix)window.__rfFix();if(window.__kpOnePage)window.__kpOnePage();if(window.__kpFitTitles)window.__kpFitTitles();void tl.offsetHeight;tl.style.visibility='';return}
- tl.classList.remove('cats');const items=[];order.filter(i=>grpOf(M.sc[i])===cat).forEach(i=>{const sc=M.sc[i];if(cat===1&&sc.name==='모바일 앱 사용법'&&sc.choices&&sc.choices.length)sc.choices.forEach((c,j)=>items.push([i,j]));else items.push([i,-1])});
+ tl.classList.remove('cats');const items=[];order.filter(i=>grpOf(M.sc[i])===cat).forEach(i=>{const sc=M.sc[i];if(cat===1&&sc.name==='진료 접수 방법'&&sc.choices&&sc.choices.length)sc.choices.forEach((c,j)=>items.push([i,j]));else items.push([i,-1])});
  /* 한 화면에 8개(큰 글씨는 6개)씩, 큰 화살표로 넘겨 봐요 */
  const PS=document.body.classList.contains('big')?6:8,pages=Math.max(1,Math.ceil(items.length/PS));pg=Math.min(Math.max(pg,0),pages-1);
  const list=items.slice(pg*PS,pg*PS+PS);
  $('tiles').innerHTML=list.map(([i,j],kk)=>{const k=pg*PS+kk,s=M.sc[i],w=ST.hotN[s.name]||0,t=ST.totN[s.name]||0;
-  if(j>=0){const c=s.choices[j];return`<button class="tile c-info" data-i="${i}" data-c="${j}"><i>${ICONS.info}</i><span><b>${esc(c.label)}</b><em>모바일 앱 안내</em></span></button>`}
+  if(j>=0){const c=s.choices[j];return`<button class="tile c-info" data-i="${i}" data-c="${j}"><i>${ICONS.info}</i><span><b>${esc(c.label)}</b><em>눌러서 안내</em></span></button>`}
   const badge=s.name==='오늘의 특이사항'&&noticeOn()?'오늘 공지':hotTop.includes(s.name)?'자주 찾으시는 업무':'';
   return`<button class="tile c-${s.type}${badge?' isHot':''}" data-i="${i}">${badge?`<span class="hot">${badge}</span>`:''}<i>${ICONS[s.type]||ICONS.info}</i><span><b>${esc(s.name)}</b><em>${TYPES[s.type]||''}</em></span></button>`}).join('');
  $('pgPrev').disabled=cat==null&&pg===0;$('pgNext').disabled=pg>=pages-1;$('pgDots').innerHTML=Array.from({length:pages},(_,i)=>`<i class="${i===pg?'on':''}"></i>`).join('');$('pgTxt').textContent=`${pg+1} / ${pages}`;
@@ -1125,7 +915,7 @@ document.addEventListener('click',subPoke,{capture:true,passive:true});
 /* 4가지 분류를 눌러 세부 메뉴로 들어갈 때 읽어 주는 안내 음성
    (약어는 sayText가 우리말로 바꿔 읽어요. 문장 끝을 그대로 두어야 MP3 해시가 맞음) */
 function subIntro(k){const n=(CATS[k-1]&&CATS[k-1].t)||'';
- /* '매니저 도움'처럼 이름이 '안내'로 끝나는 분류는 '안내입니다'를 또 붙이지 않아요 */
+ /* '원무 도움'처럼 이름이 '안내'로 끝나지 않는 분류에만 '안내입니다'를 붙여요 */
  const head=/안내$/.test(n)?n+'입니다.':n+' 안내입니다.';
  return head+' 안내받으실 내용을 다음 버튼을 눌러 찾으시고 눌러 주시면 안내 도와드리겠습니다.'}
 function subOpen(k){cat=k;pg=0;renderTiles();lastTouch=Date.now();subArm();try{speak(subIntro(k))}catch(e){}}
@@ -1139,7 +929,7 @@ document.addEventListener('pointerdown',resPoke,{capture:true,passive:true});
 $('tiles').onclick=e=>{const b=e.target.closest('.tile');if(!b)return;if(b.dataset.cat){subOpen(+b.dataset.cat);return}if(b.dataset.c!=null){const sc=M.sc[+b.dataset.i],c=sc&&sc.choices&&sc.choices[+b.dataset.c];if(c){hist=[];showResult(fromChoice(sc,c),'(화면 선택) '+c.label,false,'tile')}return}const sc=M.sc[+b.dataset.i];if(sc){hist=[];showResult(fromSc(sc),'(화면 선택) '+sc.name,false,'tile')}};
 
 let hi=0;
-function rotateHead(reset){const h=String(S().headlines||'').split('|').map(x=>x.trim()).map(x=>/^(번호표 뽑기 전·후 모두, 여기서 먼저 확인해 주세요|번호표 뽑기 전\/후 터치로 업무 확인하세요|가실 창구를 바로 안내해 드리겠습니다)$/.test(x)?'궁금하신 업무를 눌러 주세요':x).filter((x,i,a)=>a.indexOf(x)===i).filter(Boolean);window.__HL=h;if(!h.length)return;
+function rotateHead(reset){const h=String(S().headlines||'').split('|').map(x=>x.trim()).filter((x,i,a)=>a.indexOf(x)===i).filter(Boolean);window.__HL=h;if(!h.length)return;
  hi=0;const el=$('headline');if(reset){el.textContent=h[0];el.style.opacity=1;return}el.style.opacity=0;setTimeout(()=>{el.textContent=h[hi%h.length];el.style.opacity=1;hi++},reset?0:450)}
 /* 큰 안내 문구 자동 넘김(5.5초)은 끔: 첫 문구만 고정 */
 /* 대기 화면 음성 안내: 정해진 간격마다 큰 안내 문구를 읽어요 (영업시간에만) */
@@ -1151,16 +941,16 @@ setInterval(()=>{const sec=+S().idleVoiceSec||0;if(!sec||view!=='idle'||window._
  if(m<toMin(S().tStart)||m>last+10)return;
  if(now-lastIdleVoice<sec*1000||now-lastTouch<sec*1000)return;
  if(document.visibilityState!=='visible'||voiceBusy||speaking||!$('ackFab').classList.contains('hide'))return;
- let shared=0;try{shared=+localStorage.getItem('lobbyAI.idleVoiceAt')||0}catch(e){}
+ let shared=0;try{shared=+localStorage.getItem('hospital.idleVoiceAt')||0}catch(e){}
  if(now-shared<sec*1000-1500)return;
  lastIdleVoice=now;voiceBusy=true;
  (async()=>{ /* 여러 기기에서 열려 있어도 1분에 한 번만: 저장소에 마지막 방송 시각을 남겨 한 기기만 말해요 */
   if(db){try{const ref=db.doc('kiosk/voice'),s=await ref.get(),at=s.exists?+s.data().at||0:0;if(Date.now()-at<sec*1000-3000){voiceBusy=false;return}await ref.set({at:Date.now()})}catch(e){}}
-  try{localStorage.setItem('lobbyAI.idleVoiceAt',String(Date.now()))}catch(e){}
+  try{localStorage.setItem('hospital.idleVoiceAt',String(Date.now()))}catch(e){}
   const t=String(S().idleVoice||$('headline').textContent).trim();if(t&&view==='idle')await speak(t);voiceBusy=false})()},1000);
 let voiceBusy=false;
 /* 업무 마감 20분 전부터 3분마다 마감 안내 방송 (이 시간에는 기본 대기 음성을 쉬어요) */
-let closeSaid={};try{closeSaid=JSON.parse(localStorage.getItem('lobbyAI.closeSaid')||'{}')}catch(e){}
+let closeSaid={};try{closeSaid=JSON.parse(localStorage.getItem('hospital.closeSaid')||'{}')}catch(e){}
 setInterval(()=>{const n=new Date(),sNow=n.getHours()*3600+n.getMinutes()*60+n.getSeconds(),dk=n.getFullYear()+'-'+(n.getMonth()+1)+'-'+n.getDate();
  const due=[];let active=false;
  deadlines().forEach(d=>{const left=toMin(d.t)*60-sNow;if(left>0&&left<=1200){active=true;const k=Math.floor((1200-left)/180),key=dk+'|'+d.label+'|'+d.t+'|'+k;if(!closeSaid[key])due.push({d,left,key})}});
@@ -1170,9 +960,9 @@ setInterval(()=>{const n=new Date(),sNow=n.getHours()*3600+n.getMinutes()*60+n.g
  window.__closing=active;
  if(!due.length&&!post||document.visibilityState!=='visible'||voiceBusy||speaking)return;
  if(!$('admin').classList.contains('hide')||!$('pinM').classList.contains('hide')||!$('reqM').classList.contains('hide')||!$('ackFab').classList.contains('hide'))return;
- due.forEach(x=>{closeSaid[x.key]=1});if(post)closeSaid[post.key]=1;try{const ks=Object.keys(closeSaid);if(ks.length>200)ks.slice(0,ks.length-100).forEach(k=>delete closeSaid[k]);localStorage.setItem('lobbyAI.closeSaid',JSON.stringify(closeSaid))}catch(e){}
+ due.forEach(x=>{closeSaid[x.key]=1});if(post)closeSaid[post.key]=1;try{const ks=Object.keys(closeSaid);if(ks.length>200)ks.slice(0,ks.length-100).forEach(k=>delete closeSaid[k]);localStorage.setItem('hospital.closeSaid',JSON.stringify(closeSaid))}catch(e){}
  const groups={};due.forEach(x=>{(groups[x.d.t]=groups[x.d.t]||[]).push(x)});
- const msg=Object.keys(groups).sort().map(t=>{const g=groups[t],mins=Math.max(1,Math.ceil(g[0].left/60));return `${g.map(x=>x.d.label).join(', ')} 마감 ${mins}분 전입니다. ${t} 이후에는 접수가 어려우니, 해당 업무를 보실 고객님께서는 서둘러 번호표를 뽑아 주세요.`}).join(' ')+(post?(due.length?' ':'')+(post.labels.some(l=>/번호표 발급/.test(l))?'오늘 번호표 발급이 마감되어 업무 접수가 모두 끝났습니다. 양해 부탁드립니다.':`오늘 ${post.labels.join(', ')} 접수는 마감되었습니다. 이용에 참고 부탁드립니다.`):'');
+ const msg=Object.keys(groups).sort().map(t=>{const g=groups[t],mins=Math.max(1,Math.ceil(g[0].left/60));return `${g.map(x=>x.d.label).join(', ')} 마감 ${mins}분 전입니다. ${t} 이후에는 접수가 어려우니, 해당 업무를 보실 고객님께서는 서둘러 접수해 주세요.`}).join(' ')+(post?(due.length?' ':'')+(post.labels.some(l=>/접수 마감/.test(l))?'오늘 접수가 모두 마감되었습니다. 양해 부탁드립니다.':`오늘 ${post.labels.join(', ')} 접수는 마감되었습니다. 이용에 참고 부탁드립니다.`):'');
  voiceBusy=true;
  (async()=>{ /* 여러 기기에서 열려 있어도 한 번만 */
   const key=due.map(x=>x.key).concat(post?[post.key]:[]).join(',');
@@ -1184,10 +974,10 @@ const toMin=t=>{const[a,b]=String(t||'0:0').split(':').map(Number);return a*60+(
 function deadlines(){return String(S().deadlines||'').split(/\n|\|/).map(l=>{const i=l.lastIndexOf('=');return i>0?{label:l.slice(0,i).trim(),t:l.slice(i+1).trim()}:null}).filter(d=>d&&d.label&&/^\d{1,2}:\d{2}$/.test(d.t)).sort((a,b)=>toMin(a.t)-toMin(b.t))}
 function updStatus(){const n=new Date(),m=n.getHours()*60+n.getMinutes(),s=S();let t,c='';
  const up=deadlines().filter(d=>toMin(d.t)>m);
- if(m<toMin(s.tStart)){t=`번호표는 ${s.tStart}부터 뽑으실 수 있습니다`;c='off'}
- else if(m<toMin(s.tDoor)){t=`번호표 발급 중 · 출입문은 ${s.tDoor}에 열립니다`+(m<520?' · 공모주 상장일 출고 08:40부터':'')}
- else if(m<toMin(s.tCash)){t=`번호표 발급 중 · 현금 입출금은 ${s.tCash}부터`}
- else if(!up.length){t='오늘 번호표 발급이 마감되었습니다';c='off'}
+ if(m<toMin(s.tStart)){t=`접수는 ${s.tStart}부터 가능합니다`;c='off'}
+ else if(m<toMin(s.tDoor)){t=`출입문은 ${s.tDoor}에 열립니다 · 접수는 ${s.tStart}부터`}
+ else if(m<toMin(s.tCash)){t=`접수 중 · 수납은 ${s.tCash}부터`}
+ else if(!up.length){t='오늘 접수가 마감되었습니다';c='off'}
  else{const ft=up[0].t,left=toMin(ft)-m;t=up.filter(d=>d.t===ft).map(d=>d.label).join(' · ')+` ${ft}까지`;
   if(left<=30){t+=` · 마감 ${left}분 전`;c='warn'}else if(m>=540&&m<560){t+=' · 상담 대기가 길어질 수 있습니다';c='warn'}}
  $('statusT').textContent=t;$('statusT').className=c;
@@ -1226,7 +1016,7 @@ async function finishListen(){
 }
 function cancelListen(){clearTimeout(silenceT);clearTimeout(maxT);finishing=true;try{dic&&dic.active()&&dic.stop()}catch(e){}}
 $('micBtn').onclick=()=>{stopSpeak();speak(String(S().idleVoice||'').replace(/,\s*/g,' ').trim())};
-$('callBtn').onclick=()=>{hist=[];showResult({cat:'B',title:'직원 도움',answer:'안내 매니저님, 고객님께서 도움을 필요로 하십니다.',call:'안내 매니저님, 고객님께서 도움을 필요로 하십니다.',callOnly:true,handoff:'고객이 화면에서 직접 안내 매니저를 요청함'},'(화면 선택) 안내 매니저 도움 요청',false,'tile')};$('doneBtn').onclick=finishListen;$('cancelBtn').onclick=goIdle;
+$('callBtn').onclick=()=>{hist=[];showResult({cat:'B',title:'직원 도움',answer:'원무과 직원님, 고객님께서 도움을 필요로 하십니다.',call:'원무과 직원님, 고객님께서 도움을 필요로 하십니다.',callOnly:true,handoff:'고객이 화면에서 직접 원무과 직원을 요청함'},'(화면 선택) 원무과 직원 도움 요청',false,'tile')};$('doneBtn').onclick=finishListen;$('cancelBtn').onclick=goIdle;
 
 async function ask(text){
  const my=++seq;show('think');$('thinkHeard').textContent='“'+text+'”';
@@ -1236,36 +1026,24 @@ async function ask(text){
 }
 let cur=null;
 /* 친절한 CS 팀장 말투: 화면·음성 공통 다듬기 + 음성에만 첫인사·공감·끝인사 */
-const CSR=[['해당하시는 경우를 눌러 주세요.','해당하시는 경우를 눌러 주시면 자세히 안내해 드리겠습니다.'],['잠시만 기다려 주세요.','잠시만 기다려 주시면 감사하겠습니다.'],['안내 매니저를 기다려 주세요.','안내 매니저를 기다려 주시면 감사하겠습니다.'],['안내 매니저를 찾아 주세요.','안내 매니저에게 말씀해 주시면 바로 도와드리겠습니다.'],['창구에서 문의해 주세요.','창구에 문의해 주시면 친절히 안내해 드리겠습니다.'],['처리해 드립니다.','처리해 드리겠습니다.'],['안내해 드립니다.','안내해 드리겠습니다.'],['도와드립니다.','도와드리겠습니다.']];
+const CSR=[['해당하시는 경우를 눌러 주세요.','해당하시는 경우를 눌러 주시면 자세히 안내해 드리겠습니다.'],['잠시만 기다려 주세요.','잠시만 기다려 주시면 감사하겠습니다.'],['원무과 직원을 기다려 주세요.','원무과 직원을 기다려 주시면 감사하겠습니다.'],['원무과 직원을 찾아 주세요.','원무과 직원에게 말씀해 주시면 바로 도와드리겠습니다.'],['창구에서 문의해 주세요.','창구에 문의해 주시면 친절히 안내해 드리겠습니다.'],['처리해 드립니다.','처리해 드리겠습니다.'],['안내해 드립니다.','안내해 드리겠습니다.'],['도와드립니다.','도와드리겠습니다.']];
 function csText(t){return typeof t==='string'?CSR.reduce((a,[o,n])=>a.split(o).join(n),t):t}
 function csSay(r,t){if(!r||r.cat==='R'||!t)return t;
  const sorry=/안 ?돼요|정지|실수|꺼지|로그아웃|틀렸|분실|안 왔/.test((r.title||'')+' '+t.slice(0,60));
  let s=sorry?'불편을 드려 죄송합니다. '+t:(/^[^,.]{1,30}고객님,/.test(t)?'네, '+t:t);
  if(!/감사합니다\.?\s*$/.test(s))s=s.trim()+' 감사합니다.';return s}
 function noticeOn(){const s=S();return !!(s.notice&&String(s.notice).trim()&&s.noticeDate===dayKey())}
-function noticeText(){return noticeOn()?String(S().notice).trim():'오늘은 따로 안내드릴 특이사항이 없습니다. 궁금하신 점은 안내 매니저에게 말씀해 주세요.'}
+function noticeText(){return noticeOn()?String(S().notice).trim():'오늘은 따로 안내드릴 특이사항이 없습니다. 궁금하신 점은 원무과 직원에게 말씀해 주세요.'}
 const NSTOP=new Set(['현재','금일','오늘','고객','고객님','양해','부탁','부탁드립니다','업무','창구','보시기','어려운','기능','장애','시스템','소지','소지하신','관련','안내','이용','불가','정보','문제','점','드립니다','합니다','있습니다','없습니다','가능','처리','잠시','죄송합니다','바랍니다']);
 function noticeKeys(){const s=S();if(Array.isArray(s.noticeKeys)&&s.noticeKeys.length&&s.noticeKeysFor===s.notice)return s.noticeKeys;
  return [...new Set((String(s.notice||'').match(/[가-힣A-Za-z0-9]{2,}/g)||[]).map(w=>w.replace(/(으로|에서|께서|이며|이고|으며|하신|하는|해서|을|를|이|가|은|는|로|에|의|만|도|과|와)$/,'')).filter(w=>w.length>=2&&!NSTOP.has(w)))].slice(0,8)}
 function noticeRelated(title){if(!noticeOn()||!title||title==='오늘의 특이사항')return false;const s=M.sc.find(x=>x.name===title);if(!s)return false;const txt=JSON.stringify(s);return noticeKeys().some(k=>txt.includes(k))}
 function noticeGet(){return noticeOn()?String(S().notice).trim():''}
-window.noticePolish=async function(t){if(!sample)return {n:t,keys:[]};try{const r=await sample.json(`증권사 지점 로비 키오스크의 "오늘의 특이사항" 공지를 만듭니다. 안내 매니저가 짧게 적은 메모를 고객에게 보여 줄 정중한 안내문 한두 문장으로 다듬어 주세요. 메모에 없는 사실(시간, 원인, 해결 예정, 대안 등)은 절대 덧붙이지 않습니다. "현재 ~로,"처럼 상황을 먼저 말하고 "~양해 부탁드립니다."처럼 정중한 존댓말로 끝냅니다.
-예시) 메모: 모바일 정보 시스템 문제로, 모바일 신분증만 소지시 업무 불가 → 안내문: 현재 모바일 정보를 옮기는 시스템 기능 장애로, 모바일 신분증만 소지하신 고객님은 금일 창구 업무를 보시기 어려운 점 양해 부탁드립니다.
-
-메모: ${t}
-
-그리고 이 공지와 관련된 키오스크 업무를 찾을 핵심 단어를 2~5개 고릅니다(예: 신분증, 현금, 대체출고, 계좌개설). 업무 안내문에 실제로 나올 법한 짧은 단어로 고릅니다.
-
-JSON 하나로만 답하세요: {"notice":"안내문","keys":["단어"]}`,{modelTier:'quick',cache:false});const n=r&&typeof r.notice==='string'?r.notice.trim():'';const k=r&&Array.isArray(r.keys)?r.keys.map(x=>String(x).trim()).filter(x=>x.length>=2&&x.length<=12).slice(0,6):[];return {n:n&&n.length<=300?n:t,keys:k}}catch(e){return {n:t,keys:[]}}}
+window.noticePolish=async function(t){if(!sample)return {n:t,keys:[]};try{const r=await sample.json(`병원 원무과 안내 키오스크의 "오늘의 특이사항" 공지를 만듭니다. 원무과 직원이 짧게 적은 메모를 환자에게 보여 줄 정중한 안내문 한두 문장으로 다듬어 주세요. 메모에 없는 사실(시간, 원인, 해결 예정, 대안 등)은 절대 덧붙이지 않습니다. "현재 ~로,"처럼 상황을 먼저 말하고 "~양해 부탁드립니다."처럼 정중한 존댓말로 끝냅니다.\n예시) 메모: 오늘 오후 진료 휴진 → 안내문: 현재 오늘 오후 진료가 휴진입니다. 방문에 참고해 주시기 바라며 양해 부탁드립니다.\n\n메모: ${t}\n\n그리고 이 공지와 관련된 키오스크 업무를 찾을 핵심 단어를 2~5개 고릅니다(예: 휴진, 접수, 수납, 주차). 업무 안내문에 실제로 나올 법한 짧은 단어로 고릅니다.\n\nJSON 하나로만 답하세요: {"notice":"안내문","keys":["단어"]}`,{modelTier:'quick',cache:false});const n=r&&typeof r.notice==='string'?r.notice.trim():'';const k=r&&Array.isArray(r.keys)?r.keys.map(x=>String(x).trim()).filter(x=>x.length>=2&&x.length<=12).slice(0,6):[];return {n:n&&n.length<=300?n:t,keys:k}}catch(e){return {n:t,keys:[]}}}
 window.noticeSave=async function(t,msgEl,keys){M.set.notice=t||'';M.set.noticeDate=t?dayKey():'';M.set.noticeKeys=Array.isArray(keys)?keys:[];M.set.noticeKeysFor=t||'';await saveMenu(msgEl);try{renderTiles()}catch(e){}}
 /* 미성년자녀 업무 큰 문구: 괄호가 줄 중간에서 찢어지지 않게 화면 표시만 5줄로 정돈 (원문 reply·음성은 그대로 → MP3 해시 그대로) */
-const MINOR_RE=/^대면 미성년자 업무\s*[\(（]대면 계좌개설\s*[,·]\s*OTP\s*[,·]\s*CDD[\)）]\s*시 창구에서 도와드리겠습니다\./;
-function minorDispHTML(t){const s=String(t==null?'':t).replace(/\s+/g,' ').trim();if(!MINOR_RE.test(s))return '';
- return '<span class="ln">대면 미성년자 업무는</span>'
-  +'<span class="ln">창구에서 도와드리겠습니다.</span>'
-  +'<span class="ln sub">(대면 계좌개설 · OTP · CDD)</span>'
-  +'<span class="ln">기본 서류를 준비하시고</span>'
-  +'<span class="ln">번호표를 뽑아주세요.</span>'}
+const MINOR_RE=/$^/;
+function minorDispHTML(t){return ''}
 async function showResult(r,heardText,noLog,src){
  if(r&&!r.__nd&&!r.callOnly&&typeof window.showNoticeThen==='function'&&noticeRelated(r.title)&&(window.__ntFor!==r.title||Date.now()-(window.__ntAt||0)>60000)){window.__ntFor=r.title;window.__ntAt=Date.now();window.showNoticeThen(()=>showResult({...r,__nd:1},heardText,noLog,src));return}
  if(r.title==='오늘의 특이사항')r={...r,answer:noticeText()};r={...r,answer:csText(r.answer)};
@@ -1273,13 +1051,13 @@ async function showResult(r,heardText,noLog,src){
  const step={A:0,R:0,B:1,C:2}[r.cat]??2;[...$('rLadder').querySelectorAll('span')].forEach((s,i)=>s.classList.toggle('on',i===step));
  document.querySelectorAll('.fbside').forEach(e=>e.classList.toggle('hide',r.cat==='R'||r.cat==='C'||!!r.esc||!!r.choices));
  const rq=$('rQR');rq.classList.toggle('hide',!r.video);if(r.video){$('rQRt').textContent=(r.videoLabel||'공식 안내 영상')+' (유튜브)';const svg=qrSvg(r.video);if(svg)$('rQRc').innerHTML=svg;else rq.classList.add('hide')}
- const rd=$('rDocs');rd.classList.toggle('hide',!r.docs);if(r.docs){$('rDocsT').textContent=/서류/.test(r.title||'')||r.call&&/서류/.test(r.call)||/(계좌개설|상속|IRP|ISA)/.test(r.title||'')?'기본 필요서류 (정확한 서류는 창구에서 다시 확인해 드립니다)':'화면으로 보는 안내';
+ const rd=$('rDocs');rd.classList.toggle('hide',!r.docs);if(r.docs){$('rDocsT').textContent=/서류/.test(r.title||'')||r.call&&/서류/.test(r.call)||/(진단서|소견서|제증명|서류|대리인)/.test(r.title||'')?'기본 필요서류 (정확한 서류는 창구에서 다시 확인해 드립니다)':'화면으로 보는 안내';
   /* 목록 번호가 두 번 붙지 않게: 앞의 '1.' 같은 번호는 떼고, ※ 줄은 아래 참고로 */
   const items=r.docs.filter(d=>!/^\s*※/.test(d)).map(d=>String(d).replace(/^\s*\d+\.\s*/,'')),notes=r.docs.filter(d=>/^\s*※/.test(d));
   $('rDocsL').innerHTML=items.map(d=>`<li>${esc(d)}</li>`).join('');$('rDocsN').textContent=notes.join(' ')}
- const rp=$('rPath');rp.classList.toggle('hide',!r.path);if(r.path){$('rPathC').innerHTML=r.path.map((s,i)=>`<span><em class="no">${i+1}</em>${esc(s)}</span>`).join('');$('rPathN').innerHTML=(r.note?`<div class="tip">${esc(r.note)}</div>`:'')+'<div class="help">더 궁금하시면 <b>1차 안내 매니저</b> → 해결이 안 되면 <b>2차 창구</b>로 안내해 드립니다</div>'}
+ const rp=$('rPath');rp.classList.toggle('hide',!r.path);if(r.path){$('rPathC').innerHTML=r.path.map((s,i)=>`<span><em class="no">${i+1}</em>${esc(s)}</span>`).join('');$('rPathN').innerHTML=(r.note?`<div class="tip">${esc(r.note)}</div>`:'')+'<div class="help">더 궁금하시면 <b>1차 원무과 직원</b> → 해결이 안 되면 <b>2차 창구</b>로 안내해 드립니다</div>'}
  const rc=$('rChoices');rc.classList.toggle('hide',!r.choices);rc.classList.toggle('many',!!r.choices&&r.choices.length>5);rc.innerHTML=r.choices?r.choices.map((c,i)=>`<button data-c="${i}"><b>${i+1}</b><span>${esc(c.label)}</span></button>`).join(''):'';
- $('fbEsc').textContent=r.escC?'안내 매니저 도움이 어려워요 · 창구로':r.cat==='B'?'안내 매니저가 아직 안 왔어요':'해결이 안 됐어요 · 안내 매니저 도움 요청';
+ $('fbEsc').textContent=r.escC?'원무과 직원 도움이 어려워요 · 창구로':r.cat==='B'?'원무과 직원이 아직 안 왔어요':'해결이 안 됐어요 · 원무과 직원 도움 요청';
  clearTimeout(resTimer);clearTimeout(idleTimer);stopSpeak();stopCallWatch();$('result').style.visibility='hidden';show('result');$('result').className='c-'+type+(r.docs||r.choices||r.path?' hasSide':'')+(r.choices&&r.choices.length>8?' wideC':'')+(r.path?' hasPath':'');$('rBack').classList.toggle('hide',!r.path);
  $('rIcon').className='icon';$('rIcon').innerHTML=ICONS[type];
  $('rTag').textContent=r.cat==='R'?'한 번 더 말씀해 주시겠습니까?':(r.title?r.title+' · ':'')+(TYPES[type]||'');
@@ -1293,7 +1071,7 @@ async function showResult(r,heardText,noLog,src){
  if(r.cat==='B')startCall(r.title||'방문',heardText,r.handoff,my,r.call);
  fitResult();if(window.__fitNow)window.__fitNow();if(window.__kpFitDocs)window.__kpFitDocs();$('result').style.visibility='';
  const bar=$('rBar');bar.style.transition='none';bar.style.width='100%';
- if(r.callOnly)await speak('네 고객님, 안내 매니저를 바로 불러드리겠습니다.');else await speak(csSay(r,r.answer+(r.choices&&r.choices.length<=5?' '+r.choices.map((c,i)=>`${i+1}번, ${c.label}`).join('. ')+'.':'')));
+ if(r.callOnly)await speak('네 고객님, 원무과 직원을 바로 불러드리겠습니다.');else await speak(csSay(r,r.answer+(r.choices&&r.choices.length<=5?' '+r.choices.map((c,i)=>`${i+1}번, ${c.label}`).join('. ')+'.':'')))
  if(r.cat==='B'&&my===seq)await announce(r.title||'방문',r.call,my);
  if(my!==seq||view!=='result')return;
  /* 결과 안내 화면은 기본 30초 유지(서류·안내문을 읽을 시간). 프로그레스 바·'N초 뒤' 글자가 이 값 하나만 따른다 */
@@ -1314,10 +1092,10 @@ $('rChoices').onclick=e=>{const b=e.target.closest('button');if(!b||!cur||!cur.c
 $('fbOk').onclick=()=>{if(!cur)return;addLog({t:Date.now(),kind:'fb',v:'ok',sc:cur.title||''});clearTimeout(resTimer);stopSpeak();
  document.querySelectorAll('.fbside').forEach(e=>e.classList.add('hide'));delete $('rText').dataset.raw;$('rText').textContent='도움이 되어 다행입니다. 감사합니다, 좋은 하루 보내세요.';resTimer=setTimeout(goIdle,4000)};
 $('fbEsc').onclick=()=>{if(!cur)return;const c=cur;addLog({t:Date.now(),kind:'fb',v:'esc',sc:c.title||'',from:c.cat});
- if(c.escC){stopCallWatch();$('ackFab').classList.add('hide');showResult({cat:'C',title:c.title||'창구 안내',answer:'안내 매니저 도움이 어려운 부분은 창구에서 도와드립니다. 실물 신분증을 준비해 주시고, '+S().ticketPhrase,handoff:'',esc:true},c.heard,true);return}
- if(c.cat==='B'){$('rCall').textContent='안내 매니저님, 고객님께서 도움을 필요로 하십니다. 잠시만 기다려 주세요.';$('rCall').classList.remove('hide');$('ackFab').classList.remove('hide');clearTimeout(resTimer);resTimer=setTimeout(goIdle,90000);
-  (delete $('rText').dataset.raw,$('rText').textContent='현재 다른 고객님을 안내 중입니다. 1~2분 내로 이동하겠습니다.',speak('현재 다른 고객님을 안내 중입니다. 1~2분 내로 이동하겠습니다.')).then(()=>announce(c.title,'안내 매니저님, 고객님께서 도움을 필요로 하십니다.'));return}
- else showResult({cat:'B',title:c.title||'추가 도움',answer:'불편을 드려 죄송합니다. 안내 매니저님, 고객님께서 도움을 필요로 하십니다. 잠시만 기다려 주세요.',call:'안내 매니저님, 고객님께서 도움을 필요로 하십니다.',callOnly:true,handoff:'AI 안내로 해결되지 않음: '+(c.title||'')+(c.heard&&!c.heard.startsWith('(')?` / 고객: "${c.heard}"`:''),esc:true},c.heard,true)};
+ if(c.escC){stopCallWatch();$('ackFab').classList.add('hide');showResult({cat:'C',title:c.title||'창구 안내',answer:'원무과 직원 도움이 어려운 부분은 창구에서 도와드립니다. 실물 신분증을 준비해 주시고, '+S().ticketPhrase,handoff:'',esc:true},c.heard,true);return}
+ if(c.cat==='B'){$('rCall').textContent='원무과 직원님, 고객님께서 도움을 필요로 하십니다. 잠시만 기다려 주세요.';$('rCall').classList.remove('hide');$('ackFab').classList.remove('hide');clearTimeout(resTimer);resTimer=setTimeout(goIdle,90000);
+  (delete $('rText').dataset.raw,$('rText').textContent='현재 다른 환자분을 안내 중입니다. 잠시 후 이동하겠습니다.',speak('현재 다른 환자분을 안내 중입니다. 잠시 후 이동하겠습니다.')).then(()=>announce(c.title,'원무과 직원님, 고객님께서 도움을 필요로 하십니다.'));return}
+ else showResult({cat:'B',title:c.title||'추가 도움',answer:'불편을 드려 죄송합니다. 원무과 직원님, 고객님께서 도움을 필요로 하십니다. 잠시만 기다려 주세요.',call:'원무과 직원님, 고객님께서 도움을 필요로 하십니다.',callOnly:true,handoff:'화면 안내로 해결되지 않음: '+(c.title||'')+(c.heard&&!c.heard.startsWith('(')?` / 고객: "${c.heard}"`:''),esc:true},c.heard,true)};
 
 /* 글자 입력 */
 function openType(){clearTimeout(resTimer);stopSpeak();$('typeIn').value='';$('typeM').classList.remove('hide');$('typeIn').focus();idleTimer=setTimeout(goIdle,60000)}
@@ -1347,16 +1125,16 @@ $('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;[...$('tab
 
 /* 변경 기록과 되돌리기 */
 let HIST=[],histRef=null,LEARN={last:'',notes:[],added:[]},learnRef=null;
-try{HIST=JSON.parse(localStorage.getItem('lobbyAI.hist')||'[]')}catch(e){}
-try{LEARN={...LEARN,...JSON.parse(localStorage.getItem('lobbyAI.learn')||'{}')}}catch(e){}
+try{HIST=JSON.parse(localStorage.getItem('hospital.hist')||'[]')}catch(e){}
+try{LEARN={...LEARN,...JSON.parse(localStorage.getItem('hospital.learn')||'{}')}}catch(e){}
 async function pushHist(what){HIST.unshift({t:Date.now(),what,sc:clone(M.sc),kb:M.kb,set:{...M.set}});HIST=HIST.slice(0,8);
- try{localStorage.setItem('lobbyAI.hist',JSON.stringify(HIST))}catch(e){}
+ try{localStorage.setItem('hospital.hist',JSON.stringify(HIST))}catch(e){}
  if(histRef)try{await histRef.set({items:HIST})}catch(e){}}
-async function saveLearn(){try{localStorage.setItem('lobbyAI.learn',JSON.stringify(LEARN))}catch(e){}if(learnRef)try{await learnRef.set(LEARN)}catch(e){}}
+async function saveLearn(){try{localStorage.setItem('hospital.learn',JSON.stringify(LEARN))}catch(e){}if(learnRef)try{await learnRef.set(LEARN)}catch(e){}}
 function renderLearn(){computeStats();
  const L=LOGS.filter(l=>!l.kind&&l.t>=Date.now()-14*864e5),fb=LOGS.filter(l=>l.kind==='fb'&&l.t>=Date.now()-14*864e5);
  const ok=fb.filter(f=>f.v==='ok').length,esc2=fb.filter(f=>f.v==='esc').length;
- $('learnStat').innerHTML=`<div>최근 14일 문의<b>${L.length}</b></div><div>AI 단계에서 해결<b>${fb.length?Math.round(ok/fb.length*100)+'%':'-'}</b></div><div>안내 매니저·창구로 넘김<b>${esc2}</b></div><div>화면 어려움 신호<b>${Math.round(ST.assistRate*100)}%</b></div><div>글씨 크기<b style="font-size:20px">${ST.big?'크게':'보통'}</b></div>`;
+ $('learnStat').innerHTML=`<div>최근 14일 문의<b>${L.length}</b></div><div>AI 단계에서 해결<b>${fb.length?Math.round(ok/fb.length*100)+'%':'-'}</b></div><div>원무과 직원·창구로 넘김<b>${esc2}</b></div><div>화면 어려움 신호<b>${Math.round(ST.assistRate*100)}%</b></div><div>글씨 크기<b style="font-size:20px">${ST.big?'크게':'보통'}</b></div>`;
  $('learnOut').innerHTML=LEARN.at?`<div class="sc"><b>마지막 학습: ${esc(new Date(LEARN.at).toLocaleString('ko-KR'))}</b>${(LEARN.added||[]).length?`<div class="rp">추가·보강: ${LEARN.added.map(esc).join(', ')}</div>`:''}${(LEARN.notes||[]).map(n=>`<div class="rp">· ${esc(n)}</div>`).join('')}</div>`:'<div class="sc">아직 학습한 적이 없어요. 고객 질문이 5건 이상 쌓이면 관리자 화면을 열 때 자동으로 학습해요.</div>';
  $('histList').innerHTML=HIST.map((h,i)=>`<div class="sc"><div class="sc-h"><span><b style="font-size:16px">${esc(h.what)}</b><br><small style="color:var(--sub)">${esc(new Date(h.t).toLocaleString('ko-KR'))} 이전 상태</small></span><button class="btn l" data-undo="${i}">이때로 되돌리기</button></div></div>`).join('')||'<p style="color:var(--sub)">아직 바뀐 기록이 없어요.</p>'}
 $('histList').onclick=async e=>{const i=e.target.dataset&&e.target.dataset.undo;if(i==null)return;const h=HIST[+i];if(!h)return;
@@ -1371,7 +1149,7 @@ async function learn(auto){
  learning=true;setMsg($('learnMsg'),auto?'오늘 질문으로 자동 학습 중이에요…':'학습 중이에요…');
  const esc3=new Set(LOGS.filter(l=>l.kind==='fb'&&l.v==='esc').map(l=>l.sc));
  const lines=L.slice(0,160).map(l=>`- "${String(l.heard).slice(0,80).replace(/"/g,"'")}" → ${l.sc}${l.cat==='R'?' (못 알아들음)':''}${l.tile?'':' (타일 없음)'}${esc3.has(l.sc)?' (해결 안 됨 신고 있음)':''}`).join('\n');
- const prompt=`증권사 지점 로비 안내 태블릿의 "자주 찾는 업무" 타일과 키워드를 고객 질문 기록으로 개선하려 합니다.
+ const prompt=`병원 원무과 안내 태블릿의 "자주 찾는 업무" 타일과 키워드를 고객 질문 기록으로 개선하려 합니다.
 
 [현재 타일]
 ${M.sc.map(s=>`- ${s.name} [${s.type}] 키워드: ${s.keywords.join(', ')} / 멘트: ${s.reply}`).join('\n')}
@@ -1384,7 +1162,7 @@ ${lines}
 
 할 일:
 1. addKeywords: 기존 타일로 안내됐어야 하는데 키워드가 없어 놓친 표현을 찾아 그 타일에 키워드로 추가합니다(음성 인식 오타 표현 포함). 타일당 최대 5개.
-2. addTiles: 여러 번(2회 이상) 물었는데 맞는 타일이 없는 업무가 있고, 그 답이 참고자료에 있을 때만 새 타일을 만듭니다. 최대 3개. type은 info(바로 안내)/manager(안내 매니저)/ticket(창구). ticket이면 reply의 마지막 문장은 "${S().ticketPhrase}". reply는 정중한 존댓말 1~3문장, 참고자료에 있는 사실만, "○○ 고객님,"으로 시작해도 됩니다. 참고자료에 답이 없으면 만들지 않습니다.
+2. addTiles: 여러 번(2회 이상) 물었는데 맞는 타일이 없는 업무가 있고, 그 답이 참고자료에 있을 때만 새 타일을 만듭니다. 최대 3개. type은 info(바로 안내)/manager(원무과 직원)/ticket(창구). ticket이면 reply의 마지막 문장은 "${S().ticketPhrase}". reply는 정중한 존댓말 1~3문장, 참고자료에 있는 사실만, "○○ 고객님,"으로 시작해도 됩니다. 참고자료에 답이 없으면 만들지 않습니다.
 3. notes: 관리자가 참고자료에 추가하면 좋을 내용(참고자료에 답이 없어 자주 막힌 질문 등)을 짧게 최대 4개 적습니다.
 
 JSON 하나로만 답하세요: {"addKeywords":[{"name":"기존 타일 이름","keywords":["..."]}],"addTiles":[{"name":"","type":"info","keywords":[""],"reply":""}],"notes":[""]}`;
@@ -1402,10 +1180,10 @@ JSON 하나로만 답하세요: {"addKeywords":[{"name":"기존 타일 이름","
 $('learnGo').onclick=()=>learn(false);
 
 /* 관리자가 알려준 수정 내용 반영 */
-/* 안내 매니저 요청 처리: 설정·안내 문구·타일·마감 시간·참고자료를 AI가 바꾸고, 기능 추가가 필요한 요청은 목록에 남겨요 */
-const SET_KEYS={brand:'상단 표시 이름',headlines:'큰 안내 문구(| 구분)',fallback:'모를 때 안내',resultSec:'답변 화면 유지 초',engine:'안내 음성 엔진 device|claude|off',voiceGender:'목소리 성별 female|male|auto',voiceName:'기기 목소리 이름(빈칸=자동)',claudeVoice:'AI 음성 목소리 buttery|airy|glassy|rounded',rate:'말하기 속도 0.7~1.3',textMode:'글씨 크기 auto|normal|large',ticketPhrase:'창구 안내 끝맺음 문장',callAnnounce:'호출 방송 on|off',callPhrase:'호출 방송 기본 문장({업무})',idleVoiceSec:'대기 화면 음성 간격 초(0=끔)',idleVoice:'대기 화면 음성 문장',deadlines:'업무별 마감(업무=시:분, 줄바꿈)',pinned:'앞쪽에 둘 업무 이름(줄바꿈)',tStart:'번호표 시작 시각',tDoor:'출입문 개방 시각',tCash:'현금 시작 시각'};
+/* 원무과 직원 요청 처리: 설정·안내 문구·타일·마감 시간·참고자료를 AI가 바꾸고, 기능 추가가 필요한 요청은 목록에 남겨요 */
+const SET_KEYS={brand:'상단 표시 이름',headlines:'큰 안내 문구(| 구분)',fallback:'모를 때 안내',resultSec:'답변 화면 유지 초',engine:'안내 음성 엔진 device|claude|off',voiceGender:'목소리 성별 female|male|auto',voiceName:'기기 목소리 이름(빈칸=자동)',claudeVoice:'AI 음성 목소리 buttery|airy|glassy|rounded',rate:'말하기 속도 0.7~1.3',textMode:'글씨 크기 auto|normal|large',ticketPhrase:'창구 안내 끝맺음 문장',callAnnounce:'호출 방송 on|off',callPhrase:'호출 방송 기본 문장({업무})',idleVoiceSec:'대기 화면 음성 간격 초(0=끔)',idleVoice:'대기 화면 음성 문장',deadlines:'업무별 마감(업무=시:분, 줄바꿈)',pinned:'앞쪽에 둘 업무 이름(줄바꿈)',tStart:'접수 시작 시각',tDoor:'출입문 개방 시각',tCash:'현금 시작 시각'};
 let reqRef=null;
-function memoHead(){const d=new Date();return `[안내 매니저 메모 — ${dayKey(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}]`}
+function memoHead(){const d=new Date();return `[원무과 직원 메모 — ${dayKey(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}]`}
 function addMemo(text){M.kb=M.kb.trim()+'\n\n'+memoHead()+'\n'+String(text).trim()}
 async function applyRequest(t,msgEl,outEl){
  msgEl.classList.remove('err');outEl.innerHTML='';
@@ -1413,7 +1191,7 @@ async function applyRequest(t,msgEl,outEl){
  /* 항상 켜 두고 듣기·녹음 요청은 법적 문제로 반영하지 않아요 */
  if(/(계속|항상|하루\s*종일|늘|자동으로|몰래|상시)[^.]{0,20}(듣|들어|녹음|청취|마이크)|녹음\s*(해|켜|기능)|대화.{0,10}(듣|녹음)/.test(t)&&!/(말로 입력|받아쓰기)/.test(t)){
   saveReq('blocked-legal');msgEl.classList.add('err');
-  msgEl.textContent='이 요청은 반영하지 않았어요. 로비에서 고객님과 안내 매니저의 대화를 계속 듣거나 녹음하면 개인정보보호법과 통신비밀보호법 위반이 될 수 있어요. 고객 안내 내용은 "말로 입력"으로 한두 문장씩 알려 주세요.';return}
+  msgEl.textContent='이 요청은 반영하지 않았어요. 대기실에서 고객님과 원무과 직원의 대화를 계속 듣거나 녹음하면 개인정보보호법과 통신비밀보호법 위반이 될 수 있어요. 고객 안내 내용은 "말로 입력"으로 한두 문장씩 알려 주세요.';return}
  /* AI를 쓸 수 없어도 요청은 버리지 않고 참고자료에 그대로 넣어요 */
  const fallback=async why=>{await pushHist('“'+t.slice(0,30)+'” 반영 전');addMemo(t);await saveKb();saveReq('memo');
   if(!$('admin').classList.contains('hide'))$('kbText').value=M.kb;
@@ -1422,9 +1200,9 @@ async function applyRequest(t,msgEl,outEl){
  if(!sample)return fallback('지금은 AI 정리 기능을 쓸 수 없어서 원문 그대로 넣었어요.');
  msgEl.textContent='AI가 요청을 읽고 반영하고 있어요… (길면 1분쯤 걸려요)';
  let voices=[];try{voices=speechSynthesis.getVoices().filter(v=>/^ko/i.test(v.lang)).map(v=>v.name)}catch(e){}
- const prompt=`증권사 지점 로비 안내 태블릿(안내 매니저 서포트 AI)을 안내 매니저의 요청대로 고칩니다. 요청이 기존 내용과 다르면 요청을 따르고, 요청과 관계없는 것은 바꾸지 않습니다. 요청은 길 수 있고 음성 인식으로 받았을 수 있어 오타가 있을 수 있습니다(예: "창고 업무"는 "창구 업무"). 요청에 담긴 내용을 하나도 빠뜨리지 말고 모두 반영하세요.
+ const prompt=`병원 원무과 안내 태블릿(원무과 직원 서포트 AI)을 원무과 직원의 요청대로 고칩니다. 요청이 기존 내용과 다르면 요청을 따르고, 요청과 관계없는 것은 바꾸지 않습니다. 요청은 길 수 있고 음성 인식으로 받았을 수 있어 오타가 있을 수 있습니다(예: "창고 업무"는 "창구 업무"). 요청에 담긴 내용을 하나도 빠뜨리지 말고 모두 반영하세요.
 
-[안내 매니저 요청]
+[원무과 직원 요청]
 ${t}
 
 [바꿀 수 있는 설정과 현재 값]
@@ -1444,7 +1222,7 @@ ${M.kb}
 - 화면 배치·새 버튼·새 기능처럼 설정·문구·타일·참고자료로 할 수 없는 요청은 needsDev에 적습니다.
 
 JSON 하나로만 답하세요(짧고 정확하게):
-{"set":{},"tiles":[{"name":"","action":"update|add|remove","reply":"","keywords":[],"type":"","call":""}],"kbEdits":[{"find":"","replace":""}],"kbAdd":"","changes":["바꾼 내용 짧게"],"needsDev":[],"reply":"안내 매니저에게 할 한두 문장 답"}`;
+{"set":{},"tiles":[{"name":"","action":"update|add|remove","reply":"","keywords":[],"type":"","call":""}],"kbEdits":[{"find":"","replace":""}],"kbAdd":"","changes":["바꾼 내용 짧게"],"needsDev":[],"reply":"원무과 직원에게 할 한두 문장 답"}`;
  let r=null;
  for(let k=0;k<2&&!r;k++){try{r=await sample.json(prompt,{cache:false,...(k?{modelTier:'complex'}:{})});if(!r||typeof r!=='object')r=null}catch(e){r=null;if(e&&(e.code==='not_granted'||e.code==='sampling_disabled'))break;if(!k)msgEl.textContent='한 번 더 꼼꼼히 읽고 있어요…'}}
  if(!r)return fallback('AI가 이번 요청을 자동으로 정리하지 못했어요.');
@@ -1471,7 +1249,7 @@ function renderSc(){
   <label>업무 이름 <small>· 타일에 보여요</small></label><input type="text" id="eName" value="${esc(s.name)}">
   <label>키워드 <small>· 쉼표로 구분 (AI를 못 쓸 때 사용)</small></label><textarea id="eKw">${esc(s.keywords.join(', '))}</textarea>
   <label>안내 멘트</label><textarea id="eRp">${esc(s.reply)}</textarea>
-  <label>안내 매니저 호출 방송 <small>· 안내 유형이 '안내 매니저 도움'일 때 패드가 소리로 불러요. 비우면 기본 문장</small></label><input type="text" id="eCall" value="${esc(s.call||'')}" placeholder="예: 안내 매니저님, 고객님 주차 등록 부탁드립니다.">
+  <label>원무과 직원 호출 방송 <small>· 안내 유형이 '원무과 직원 도움'일 때 패드가 소리로 불러요. 비우면 기본 문장</small></label><input type="text" id="eCall" value="${esc(s.call||'')}" placeholder="예: 원무과 직원님, 고객님 주차 등록 부탁드립니다.">
   <label>안내 유형</label><select id="eTp">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}"${k===s.type?' selected':''}>${v}</option>`).join('')}</select>
   <p class="row"><button class="btn" data-a="ok" data-i="${i}">저장</button><button class="btn l" data-a="hear">멘트 들어보기</button><button class="btn l" data-a="cancel">취소</button><button class="btn d" data-a="del" data-i="${i}">삭제</button></p></div>`
  :`<div class="sc"><div class="sc-h"><b>${esc(s.name)}</b><span class="row"><button class="btn l" data-a="up" data-i="${i}" aria-label="위로 올리기">↑</button><button class="btn l" data-a="edit" data-i="${i}">수정</button></span></div>
@@ -1491,12 +1269,12 @@ $('kbReset').onclick=e=>{const b=e.target;if(b.dataset.c){M.kb=DEF_KB;$('kbText'
 $('testGo').onclick=async()=>{const t=$('testIn').value.trim();if(!t)return;
  $('testOut').innerHTML='<div class="sc">확인하고 있어요…</div>';
  const r=await decide(t,[]);const type=CAT2TYPE[r.cat]||'ticket';
- $('testOut').innerHTML=`<div class="sc"><b>${r.cat==='R'?'다시 묻기':esc(r.title)} · ${TYPES[type]||'다시 묻기'}</b><div class="rp">“${esc(r.answer)}”</div>${r.handoff?`<div class="rp">안내 매니저 전달: ${esc(r.handoff)}</div>`:''}<div class="rp" style="font-size:14px">${r.ai?'AI가 판단했어요':'키워드로 찾았어요 (AI 꺼짐·미허용·오류)'}</div></div>`;speak(r.answer)};
+ $('testOut').innerHTML=`<div class="sc"><b>${r.cat==='R'?'다시 묻기':esc(r.title)} · ${TYPES[type]||'다시 묻기'}</b><div class="rp">“${esc(r.answer)}”</div>${r.handoff?`<div class="rp">원무과 직원 전달: ${esc(r.handoff)}</div>`:''}<div class="rp" style="font-size:14px">${r.ai?'AI가 판단했어요':'키워드로 찾았어요 (AI 꺼짐·미허용·오류)'}</div></div>`;speak(r.answer)};
 $('testIn').onkeydown=e=>{if(e.key==='Enter')$('testGo').click()};
 function fillSet(){try{const sel=$('voiceSel'),cur=S().voiceName||'';sel.innerHTML='<option value="">자동 (성별에 맞춰 고르기)</option>'+speechSynthesis.getVoices().filter(v=>/^ko/i.test(v.lang)).map(v=>`<option value="${esc(v.name)}">${esc(v.name)}${FEM.test(v.name)?' · 여성':MAL.test(v.name)?' · 남성':''}</option>`).join('');sel.value=cur}catch(e){}document.querySelectorAll('[data-s]').forEach(el=>el.value=S()[el.dataset.s])}
 function readSet(){document.querySelectorAll('[data-s]').forEach(el=>{let v=el.value;if(el.type==='number')v=+v;M.set[el.dataset.s]=v});if(!/^\d{4}$/.test(String(M.set.pin)))M.set.pin='0000'}
 $('setSave').onclick=()=>{readSet();pickVoice();applyTexts();saveMenu($('setMsg'))};
-$('setHear').onclick=()=>{try{localStorage.setItem('lobbyAI.voiceOk','1')}catch(e){}readSet();pickVoice();speak('궁금하신 업무를 눌러 주세요.')};
+$('setHear').onclick=()=>{try{localStorage.setItem('hospital.voiceOk','1')}catch(e){}readSet();pickVoice();speak('궁금하신 내용을 눌러 주세요.')};
 $('openBoard').onclick=()=>{$('admin').classList.add('hide');location.hash='manager'};
 function renderLog(){
  computeStats();const items=LOGS.filter(l=>!l.kind);
@@ -1515,7 +1293,7 @@ $('bakIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;
  catch(x){setMsg($('bakMsg'),'매뉴얼 파일이 아니에요',true)}e.target.value=''};
 $('bakReset').onclick=e=>{const b=e.target;if(b.dataset.c){M.sc=clone(DEF_SC);renderSc();renderTiles();saveMenu($('bakMsg'));b.textContent='업무 목록을 기본으로 초기화';delete b.dataset.c}else{b.dataset.c=1;b.textContent='한 번 더 누르면 초기화'}};
 
-/* 안내 매니저 호출판 (휴대폰) */
+/* 원무과 직원 호출판 (휴대폰) */
 let unsubCalls=null,alarmOn=false,seen=null,openCalls=[],alarmT=null,wake=null,alarmCnt={};
 function vib(){try{navigator.vibrate&&navigator.vibrate([400,150,400,150,400])}catch(e){}}
 function ringOnce(){const c=openCalls.find(d=>!d.ack);if(!c||!alarmOn)return;
@@ -1527,7 +1305,7 @@ function alarmLoop(){clearInterval(alarmT);const need=openCalls.some(d=>!d.ack);
  $('alarm').classList.toggle('hide',!need||!alarmOn);
  if(need){const c=openCalls.find(d=>!d.ack);$('alarmT').textContent=c.title||'도움 요청';$('alarmD').textContent=c.handoff||(c.heard&&!c.heard.startsWith('(')?'고객: “'+c.heard+'”':'');$('alarmAck').dataset.id=c.id;
   document.title='● 고객 호출 · '+(c.title||'');if(alarmOn){ringOnce();alarmT=setInterval(ringOnce,9000)}}
- else document.title='안내 매니저 호출판'}
+ else document.title='원무과 직원 호출판'}
 $('alarmOn').onclick=async()=>{alarmOn=true;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();await actx.resume()}catch(e){}
  try{wake=await navigator.wakeLock.request('screen')}catch(e){}
  $('arm').classList.add('hide');chime();alarmLoop()};
@@ -1556,7 +1334,7 @@ function route(){if(location.hash==='#manager')openBoard();else $('board').class
 window.addEventListener('hashchange',route);
 
 
-/* 로비 안내(왼쪽 위 글자)를 3초 꾹 누르면 안내 매니저 요청 창 */
+/* 병원 안내(왼쪽 위 글자)를 3초 꾹 누르면 원무과 직원 요청 창 */
 {let lp=null;const br=$('brand');br.style.userSelect='none';br.style.webkitTouchCallout='none';
  const cancel=()=>{clearTimeout(lp);lp=null;br.style.opacity=''};
  br.addEventListener('pointerdown',e=>{cancel();br.style.transition='opacity 3s linear';br.style.opacity='.35';lp=setTimeout(()=>{cancel();openReq()},3000)});
@@ -1573,7 +1351,7 @@ async function renderReqList(){const el=$('reqList');if(!db){el.innerHTML='<p>�
  try{const s=await db.collection('requests').orderBy('t','desc').limit(15).get();
   el.innerHTML=s.docs.map(d=>{const x=d.data(),t=new Date(x.t);return`<div class="sc" style="padding:10px 12px;margin:8px 0"><b>${t.getMonth()+1}/${t.getDate()} ${pad(t.getHours())}:${pad(t.getMinutes())}</b> ${x.status==='pending'?'<span style="color:var(--orange);font-weight:800">· 기능 추가 대기</span>':'<span style="color:var(--mint);font-weight:800">· 반영됨</span>'}<div>${esc(x.text)}</div></div>`}).join('')||'<p>아직 요청이 없어요.</p>'}catch(e){el.innerHTML='<p>불러오지 못했어요.</p>'}}
 
-/* 운영 리포트: 본사·지점장 보고용 지표 */
+/* 운영 리포트: 본사·병원장 보고용 지표 */
 let repDays=7;
 $('repRange').onclick=e=>{const b=e.target.closest('button');if(!b)return;repDays=+b.dataset.d;[...$('repRange').children].forEach(x=>x.className='btn'+(x===b?'':' l'));renderRep()};
 function bars(rows,unit){const mx=Math.max(1,...rows.map(r=>r[1]));return rows.map(([k,v,c])=>`<div style="display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) 72px;gap:10px;align-items:center;margin:5px 0"><span>${esc(k)}</span><span style="background:var(--line);border-radius:6px;height:18px;overflow:hidden"><i style="display:block;height:100%;width:${v/mx*100}%;background:${c||'var(--blue)'}"></i></span><b style="text-align:right;font-variant-numeric:tabular-nums">${v}${unit||'건'}</b></div>`).join('')||'<p style="color:var(--sub)">아직 데이터가 없어요.</p>'}
@@ -1586,8 +1364,8 @@ async function renderRep(){
  let calls=[];if(repDemo){calls=LOGS.filter(l=>l.cat==='B'&&l.t>=from).map(l=>({t:l.t,ackAt:l.t+(25+Math.round(Math.random()*60))*1000}))}else if(db){try{const s=await db.collection('calls').where('t','>=',from).limit(1000).get();calls=s.docs.map(d=>d.data())}catch(e){}}
  const acked=calls.filter(c=>c.ackAt&&c.ackAt>c.t),avg=acked.length?Math.round(acked.reduce((a,c)=>a+(c.ackAt-c.t),0)/acked.length/1000):null;
  const noMgr=cnt('A')+cnt('C');
- $('repKpi').innerHTML=[['총 문의',Q.length+'건'],['하루 평균',(Q.length/days).toFixed(1)+'건'],['안내 매니저 없이 끝난 안내',noMgr+'건'+(Q.length?` (${Math.round(noMgr/Q.length*100)}%)`:'')],['안내 매니저 호출',calls.length+'건'],['호출 후 평균 확인 시간',avg==null?'-':(avg>=60?Math.floor(avg/60)+'분 '+avg%60+'초':avg+'초')],['고객이 누른 "해결됐어요"',ok+'건'+((ok+esc2)?` (${Math.round(ok/(ok+esc2)*100)}%)`:'')]].map(([k,v])=>`<div>${k}<b style="font-size:22px">${v}</b></div>`).join('');
- $('repStage').innerHTML=bars([['① 바로 안내 (AI)',cnt('A'),'var(--blue)'],['② 안내 매니저 연결',cnt('B'),'var(--orange)'],['③ 창구 안내',cnt('C'),'var(--mint)'],['다시 묻기 (이해 못 함)',cnt('R'),'#9aa3b2']]);
+ $('repKpi').innerHTML=[['총 문의',Q.length+'건'],['하루 평균',(Q.length/days).toFixed(1)+'건'],['원무과 직원 없이 끝난 안내',noMgr+'건'+(Q.length?` (${Math.round(noMgr/Q.length*100)}%)`:'')],['원무과 직원 호출',calls.length+'건'],['호출 후 평균 확인 시간',avg==null?'-':(avg>=60?Math.floor(avg/60)+'분 '+avg%60+'초':avg+'초')],['고객이 누른 "해결됐어요"',ok+'건'+((ok+esc2)?` (${Math.round(ok/(ok+esc2)*100)}%)`:'')]].map(([k,v])=>`<div>${k}<b style="font-size:22px">${v}</b></div>`).join('');
+ $('repStage').innerHTML=bars([['① 바로 안내 (화면)',cnt('A'),'var(--blue)'],['② 원무과 직원 연결',cnt('B'),'var(--orange)'],['③ 창구 안내',cnt('C'),'var(--mint)']])
  const tc={};Q.forEach(l=>{const n=tileOf(l)||l.sc;if(n)tc[n]=(tc[n]||0)+1});
  $('repTop').innerHTML=bars(Object.entries(tc).sort((a,b)=>b[1]-a[1]).slice(0,10));
  const hc={};Q.forEach(l=>{const x=new Date(l.t).getHours();hc[x]=(hc[x]||0)+1});
@@ -1595,7 +1373,7 @@ async function renderRep(){
  const miss=Q.filter(l=>l.heard&&!String(l.heard).startsWith('(')&&(l.cat==='R'||/고객 문의|창구 확인|미분류/.test(l.sc||''))).slice(0,30);
  $('repMiss').innerHTML=miss.map(l=>{const d=new Date(l.t);return`<div class="sc" style="padding:8px 12px;margin:6px 0"><small style="color:var(--sub)">${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}</small> “${esc(l.heard)}”</div>`}).join('')||'<p style="color:var(--sub)">없어요.</p>';
 }
-$('repCsv').onclick=async()=>{const rows=[['일시','고객 발화','안내','단계','방식']].concat(LOGS.filter(l=>!l.kind).map(l=>{const d=new Date(l.t);return[`${dayKey(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`,l.heard||'',l.sc||'',{A:'AI 안내',B:'안내 매니저',C:'창구',R:'다시 묻기'}[l.cat]||'',l.src==='tile'?'화면 선택':l.src==='voice'?'음성':'글자']}));
+$('repCsv').onclick=async()=>{const rows=[['일시','고객 발화','안내','단계','방식']].concat(LOGS.filter(l=>!l.kind).map(l=>{const d=new Date(l.t);return[`${dayKey(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`,l.heard||'',l.sc||'',{A:'AI 안내',B:'원무과 직원',C:'창구',R:'다시 묻기'}[l.cat]||'',l.src==='tile'?'화면 선택':l.src==='voice'?'음성':'글자']}));
  const csv='﻿'+rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\r\n');
  const dl=window.claude&&await claude.use('downloads').catch(()=>null);
  if(!dl){setMsg($('repMsg'),'여기서는 파일 저장이 안 돼요',true);return}
@@ -1606,7 +1384,7 @@ async function pruneLogs(){if(!db)return;try{const cut=(()=>{const d=new Date();
 /* ===== 판매·도입용: 도입 체크리스트, 제품 소개, 예시 데이터 ===== */
 window.__LOGS=()=>LOGS;
 $('repDemo').onclick=()=>{repDemo=!repDemo;renderRep()};
-function makeDemo(){const out=[],now=new Date(),w=M.sc.map(s=>({s,w:({'화장실':6,'주차':7,'현금 입출금':9,'이체':6,'OTP·보안카드':5,'계좌 개설':5,'로그인 안 될 때':5,'운영시간':4,'직원 상담·담당 직원':3,'고객센터 연결':3})[s.name]||1})),tw=w.reduce((a,x)=>a+x.w,0);
+function makeDemo(){const out=[],now=new Date(),w=M.sc.map(s=>({s,w:({"진료 접수 방법":9,"진료비 수납":8,"대기 순서 확인":6,"제증명·서류 발급":5,"진단서·소견서":5,"주차 등록":6,"채혈실·검사실 위치":5,"화장실·수유실·정수기":4,"원외 약국":3,"검사 전 준비(금식)":3})[s.name]||1})),tw=w.reduce((a,x)=>a+x.w,0);
  const hourW=[[8,2],[9,9],[10,8],[11,6],[12,4],[13,7],[14,8],[15,5]];
  for(let d=13;d>=0;d--){const day=new Date(now);day.setDate(day.getDate()-d);if(day.getDay()===0||day.getDay()===6)continue;const n=18+Math.floor(Math.random()*14);
   for(let k=0;k<n;k++){let r=Math.random()*46,hh=9;for(const[x,wt]of hourW){if((r-=wt)<0){hh=x;break}}const t=new Date(day);t.setHours(hh,Math.floor(Math.random()*60),0,0);if(t>now)continue;
@@ -1618,12 +1396,12 @@ function renderChk(){
  const ok=k=>{try{return localStorage.getItem(k)==='1'}catch(e){return false}},s=S();
  const items=[
   [s.pin!=='0000','관리자 비밀번호 바꾸기','처음 비밀번호(0000)는 누구나 알 수 있어요. 고객이 관리자 화면에 들어오지 못하게 꼭 바꿔 주세요.','set'],
-  [s.brand&&s.brand!=='로비 안내','상단 지점 이름 넣기','예: "○○금융센터 로비 안내"','set'],
-  [ok('lobbyAI.aiOk'),'AI 사용 허용하기','테스트 탭에서 질문을 한 번 해 보고 허용을 눌러 주세요. 고객 앞에서 허용 창이 뜨지 않아요.','test'],
-  [ok('lobbyAI.voiceOk'),'안내 음성 들어보기','설정 탭에서 목소리·속도를 고르고 "음성 들어보기"로 확인해 주세요.','set'],
-  [deadlines().length>0,'업무별 마감 시간 확인','지점 게시물과 같은지 확인해 주세요. 위쪽 띠에 가장 가까운 마감이 보여요.','set'],
-  [/화장실/.test(M.kb),'시설·지점 정보 넣기','화장실 위치, 주변 카페, 주차 규정처럼 지점마다 다른 내용을 AI 참고자료에 넣어 주세요.','kb'],
-  [!!s.boardSeen,'안내 매니저 휴대폰 호출판 열기','아래 QR을 안내 매니저 휴대폰으로 비추고 "알림 켜기"를 눌러 주세요.',''],
+  [s.brand&&s.brand!=='병원 안내','상단 병원 이름 넣기','예: "○○병원 원무 안내"','set'],
+  [ok('hospital.aiOk'),'AI 사용 허용하기','테스트 탭에서 질문을 한 번 해 보고 허용을 눌러 주세요. 고객 앞에서 허용 창이 뜨지 않아요.','test'],
+  [ok('hospital.voiceOk'),'안내 음성 들어보기','설정 탭에서 목소리·속도를 고르고 "음성 들어보기"로 확인해 주세요.','set'],
+  [deadlines().length>0,'업무별 마감 시간 확인','병원 게시물과 같은지 확인해 주세요. 위쪽 띠에 가장 가까운 마감이 보여요.','set'],
+  [/화장실/.test(M.kb),'시설·병원 정보 넣기','화장실 위치, 원외 약국, 주차 규정처럼 병원마다 다른 내용을 AI 참고자료에 넣어 주세요.','kb'],
+  [!!s.boardSeen,'원무과 직원 휴대폰 호출판 열기','아래 QR을 원무과 직원 휴대폰으로 비추고 "알림 켜기"를 눌러 주세요.',''],
   [null,'태블릿 화면 꺼짐 방지','태블릿 설정 → 디스플레이 → 화면 자동 꺼짐을 가장 길게, 충전기를 연결해 두세요. (직접 확인)',''],
  ];
  $('chkList').innerHTML=items.map(([v,t,d,tab])=>`<div class="sc" style="display:flex;gap:14px;align-items:flex-start"><b style="flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:18px;background:${v?'var(--mint2)':v===false?'var(--orange2)':'#eceef2'};color:${v?'var(--mint)':v===false?'var(--orange)':'var(--sub)'}">${v?'✓':v===false?'!':'·'}</b><div style="flex:1"><b style="font-size:17px">${esc(t)}</b><div class="rp" style="margin-top:4px">${esc(d)}</div></div>${tab&&!v?`<button class="btn l" data-go="${tab}">바로 가기</button>`:''}</div>`).join('');
@@ -1634,7 +1412,7 @@ $('pageUrlSave').onclick=()=>{const v=$('pageUrl').value.trim();if(!/^https:\/\/
 /* 제품 소개 화면 (#about) */
 function openAbout(){$('about').classList.remove('hide');
  const now=Date.now(),L=LOGS.filter(l=>!l.kind&&l.t>=now-7*864e5),n=L.length,self=L.filter(l=>l.cat==='A'||l.cat==='C').length;
- $('abLive').innerHTML=n?`<div><b>${n}건</b>최근 7일 문의</div><div><b>${Math.round(self/n*100)}%</b>안내 매니저 없이 끝난 안내</div><div><b>${M.sc.length}개</b>안내 중인 업무</div>`:`<div><b>${M.sc.length}개</b>안내 중인 업무</div><div style="flex:2"><b style="font-size:18px">운영 기록이 쌓이면</b>문의 수와 안내 매니저 업무 절감 효과가 여기에 표시돼요</div>`}
+ $('abLive').innerHTML=n?`<div><b>${n}건</b>최근 7일 문의</div><div><b>${Math.round(self/n*100)}%</b>원무과 직원 없이 끝난 안내</div><div><b>${M.sc.length}개</b>안내 중인 업무</div>`:`<div><b>${M.sc.length}개</b>안내 중인 업무</div><div style="flex:2"><b style="font-size:18px">운영 기록이 쌓이면</b>문의 수와 원무과 직원 업무 절감 효과가 여기에 표시돼요</div>`}
 $('aboutBtn').onclick=()=>{$('admin').classList.add('hide');openAbout()};
 $('aboutX').onclick=()=>{$('about').classList.add('hide');if(location.hash==='#about')(function(){try{history.replaceState(null,'',location.href.split('#')[0])}catch(e){location.hash=''}})()};
 /* 시작 */
@@ -1658,6 +1436,7 @@ if(window.claude&&claude.use){
   kbRef.onSnapshot(s=>{if(!s.exists)return;const t=s.data().text;if(typeof t==='string'&&t.trim()){M.kb=mergeKb(t);cacheLocal();if(!$('admin').classList.contains('hide')&&document.activeElement!==$('kbText'))$('kbText').value=M.kb}},()=>{});
   route()}).catch(()=>route());
 }else route();
+window.__hosp={sayText,csSay,csText,subIntro,fromSc,fromChoice,noticeText,renderTiles,goIdle,M:()=>M,S:()=>S(),CATS:()=>CATS};
 }
 </script>
 <style id="cat4">
@@ -1803,9 +1582,9 @@ body.big .hero>*:not(#headline),body.big .faq>*,body.big .center>div{zoom:1}
 <style id="micCall">.hero>div:has(>#callBtn){display:none!important}
 .hero .ladder{font-size:clamp(14px,min(3.1vh,1.62vw),23px)!important;zoom:1!important;gap:4px;flex-wrap:nowrap!important;white-space:nowrap}.hero .ladder span{padding:6px 11px}.hero .ladder i{font-size:.8em}@media (min-width:761px) and (orientation:portrait){.hero .ladder{font-size:19px!important}}@media (max-width:760px){.hero .ladder{font-size:16px!important;flex-wrap:wrap!important}}</style>
 <script id="micCallJs">
-/* 큰 동그라미 버튼 = 안내 매니저 부르기 (글자로 물어보기·작은 부르기 버튼은 숨김) */
+/* 큰 동그라미 버튼 = 원무과 직원 부르기 (글자로 물어보기·작은 부르기 버튼은 숨김) */
 (function(){const m=document.getElementById('micBtn'),c=document.getElementById('callBtn'),l=document.getElementById('micLbl');if(!m||!c)return;
- m.onclick=e=>{e.preventDefault();c.click()};m.setAttribute('aria-label','안내 매니저 도움 요청');if(l)l.textContent='안내 매니저 도움 요청';
+ m.onclick=e=>{e.preventDefault();c.click()};m.setAttribute('aria-label','원무과 직원 도움 요청');if(l)l.textContent='원무과 직원 도움 요청';
  const s=m.querySelector('svg');if(s)s.innerHTML='<path d="M6 9a6 6 0 0 1 12 0c0 6.5 2.5 8.5 2.5 8.5h-17S6 15.5 6 9z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/>';})();
 </script>
 <script id="micGap">
@@ -1827,13 +1606,13 @@ document.addEventListener('contextmenu',e=>{if(!e.target.closest('input,textarea
 document.addEventListener('selectstart',e=>{if(!e.target.closest||!e.target.closest('input,textarea,[contenteditable],#admin,#board'))e.preventDefault()},true);
 /* 3) 서류 안내 아래: 가까운 주민센터 한 줄 */
 (function(){const L=document.getElementById('rDocsL'),N=document.getElementById('rDocsN');if(!L||!N)return;
- const NOTE='※ 빠진 서류는 가까운 주민센터에서 발급하실 수 있습니다 (네이버 지도에서 "주민센터" 검색)';
- const RE=/가족관계증명서|기본증명서|주민등록|초본|인감증명서|사실증명/;
+ const NOTE='※ 가족관계증명서 같은 서류는 가까운 주민센터에서 발급하실 수 있습니다';
+ const RE=/가족관계증명서|기본증명서|주민등록등본|주민등록초본|인감증명서|사실증명/;
  new MutationObserver(()=>{if(RE.test(L.textContent)&&!/출입국/.test(L.textContent)&&!N.textContent.includes('가까운 주민센터'))N.textContent=(N.textContent?N.textContent+' ':'')+NOTE}).observe(L,{childList:true,subtree:true,characterData:true});})();
-/* 5) 14:30 이후(번호표 마감 전): 위쪽 안내를 계좌개설 마감 안내로 */
-(function(){const st=document.getElementById('statusT');if(!st)return;const TXT='오늘 계좌개설 접수는 14:30에 마감되었습니다';let busy=false;
+/* 5) 17:00 이후(접수 마감 전): 위쪽 안내를 제증명 마감 안내로 */
+(function(){const st=document.getElementById('statusT');if(!st)return;const TXT='오늘 제증명 접수는 17:00에 마감되었습니다';let busy=false;
  function chk(){if(busy)return;const n=new Date(),m=n.getHours()*60+n.getMinutes();
-  if(m>=870&&st.className!=='off'&&st.textContent!==TXT){busy=true;st.textContent=TXT;st.className='warn';busy=false}}
+  if(m>=1020&&st.className!=='off'&&st.textContent!==TXT){busy=true;st.textContent=TXT;st.className='warn';busy=false}}
  new MutationObserver(chk).observe(st,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:['class']});setInterval(chk,15000);chk();})();
 </script>
 <style id="iphoneLand">
@@ -1969,7 +1748,7 @@ document.addEventListener('pointerdown',function(){if(window.__ttsU||!('speechSy
  addEventListener('resize',()=>{t.dataset.lt='';cancelAnimationFrame(raf);raf=requestAnimationFrame(fit)})})();</script><script id="kioskPlusJs">
 /* 키오스크 보완 기능
    1 화면 꺼짐 방지 · 인터넷 끊김 알림 · 새벽 자동 새로고침
-   2 관리자 '시연·도입' 탭: 지점 정보 바꾸기, 도입 효과 계산, 시연 모드
+   2 관리자 '시연·도입' 탭: 병원 정보 바꾸기, 도입 효과 계산, 시연 모드
    3 고객용 '쉬운 보기 · Language': 대비 높게, 글씨 크게, 외국어 안내 */
 (function(){
   var $=function(id){return document.getElementById(id)};
@@ -2033,7 +1812,7 @@ document.addEventListener('pointerdown',function(){if(window.__ttsU||!('speechSy
   var L=window.__lobby||null;
   function getM(){return L&&L.M?L.M():null}
   function call(name){try{var f=window[name];if(typeof f==='function')return f.apply(null,[].slice.call(arguments,1))}catch(e){}}
-  function logs(){try{return JSON.parse(LS.get('lobbyAI.log')||'[]')}catch(e){return[]}}
+  function logs(){try{return JSON.parse(LS.get('hospital.log')||'[]')}catch(e){return[]}}
 
   /* ── 3. 시연 모드 ── */
   var demo=null;
@@ -2085,7 +1864,7 @@ document.addEventListener('pointerdown',function(){if(window.__ttsU||!('speechSy
     var all=M.kb+'\n'+JSON.stringify(M.sc),rows=[],seen={};
     function add(a){if(a&&!seen[a]){seen[a]=1;rows.push(a)}}
         (all.match(/\b0\d{1,2}-\d{3,4}-\d{4}\b|\b1\d{3}-\d{4}\b/g)||[]).forEach(add);
-    var br=all.match(/[가-힣]{1,6}지점/);if(br)add(br[0]);
+    var br=all.match(/[가-힣]{1,6}(?:병원|의원)/);if(br)add(br[0]);
     return rows.slice(0,10);
   }
   function renderPlus(){
@@ -2095,15 +1874,15 @@ document.addEventListener('pointerdown',function(){if(window.__ttsU||!('speechSy
     var nd=Object.keys(days).length,real=L14.length>=20&&nd>=1;
     var perDay=real?Math.round(L14.length/nd):120,aRate=real?Math.round(L14.filter(function(l){return l.cat==='A'}).length/L14.length*100):60;
     p.innerHTML=
-    '<h4>시연 모드</h4><p class="kpNote">손대지 않아도 고객 질문 → 안내 화면이 자동으로 돌아가요. 미팅·박람회용이에요. 시연 중 기록은 남지 않고, 안내 매니저 호출은 하지 않아요. 화면을 누르면 멈춰요. 주소 끝에 #demo 를 붙여 열면 바로 시작해요.</p>'+
+    '<h4>시연 모드</h4><p class="kpNote">손대지 않아도 고객 질문 → 안내 화면이 자동으로 돌아가요. 미팅·전시회용이에요. 시연 중 기록은 남지 않고, 원무과 직원 호출은 하지 않아요. 화면을 누르면 멈춰요. 주소 끝에 #demo 를 붙여 열면 바로 시작해요.</p>'+
     '<div class="kpBtns"><button class="pri" id="kpD1">시연 시작 · 소리 켜기</button><button id="kpD0">시연 시작 · 소리 끄기</button></div>'+
-    '<h4>지점 정보 바꾸기</h4><p class="kpNote">다른 지점에 설치할 때 지점 이름·전화번호 같은 문구를 업무 안내, AI 참고자료, 설정에서 한 번에 바꿔요. 바꾸기 전 상태는 \'자동 학습 → 바뀐 기록 · 되돌리기\'에 남아요.</p>'+
+    '<h4>병원 정보 바꾸기</h4><p class="kpNote">다른 병원에 설치할 때 병원 이름·전화번호 같은 문구를 업무 안내, AI 참고자료, 설정에서 한 번에 바꿔요. 바꾸기 전 상태는 \'자동 학습 → 바뀐 기록 · 되돌리기\'에 남아요.</p>'+
     '<div class="kpIn" style="grid-template-columns:1fr;margin-bottom:10px"><label>상단 표시 이름<input id="kpBrand" value="'+esc(M.set.brand||'')+'"></label></div>'+
     '<div id="kpRows">'+rows.concat(['','','']).map(function(a){return row(a,'')}).join('')+'</div>'+
     '<div class="kpBtns"><button id="kpCount">바뀔 곳 세기</button><button class="pri" id="kpApply">모두 바꾸고 저장</button></div><p class="kpMsg" id="kpMsg"></p>'+
     '<h4>도입 효과 계산</h4><p class="kpNote">'+(real?'최근 14일 실제 기록으로 채웠어요. ':'아직 기록이 적어서 예시 가정값으로 채웠어요. ')+'숫자를 바꾸면 바로 다시 계산돼요. 결과는 예상치예요.</p>'+
-    '<div class="kpIn"><label>하루 로비 문의(건)<input id="kpN" type="number" min="0" value="'+perDay+'"></label><label>화면만으로 끝난 비율(%)<input id="kpR" type="number" min="0" max="100" value="'+aRate+'"></label><label>1건당 응대 시간(분)<input id="kpMin" type="number" min="0" step="0.5" value="2"></label><label>한 달 근무일<input id="kpD" type="number" min="0" value="22"></label></div>'+
-    '<div class="kpOut"><div><small>하루 줄어드는 안내 매니저 응대</small><strong id="kpO1"></strong></div><div><small>하루 아끼는 시간</small><strong id="kpO2"></strong></div><div><small>한 달 아끼는 시간</small><strong id="kpO3"></strong></div></div>'+
+    '<div class="kpIn"><label>하루 원무과 문의(건)<input id="kpN" type="number" min="0" value="'+perDay+'"></label><label>화면만으로 끝난 비율(%)<input id="kpR" type="number" min="0" max="100" value="'+aRate+'"></label><label>1건당 응대 시간(분)<input id="kpMin" type="number" min="0" step="0.5" value="2"></label><label>한 달 근무일<input id="kpD" type="number" min="0" value="22"></label></div>'+
+    '<div class="kpOut"><div><small>하루 줄어드는 원무과 직원 응대</small><strong id="kpO1"></strong></div><div><small>하루 아끼는 시간</small><strong id="kpO2"></strong></div><div><small>한 달 아끼는 시간</small><strong id="kpO3"></strong></div></div>'+
     '<div class="kpBtns"><button id="kpCopy">결재용 요약 복사</button></div><p class="kpMsg" id="kpMsg2"></p>';
     $('kpD1').onclick=function(){closeAdmin();startDemo(true)};
     $('kpD0').onclick=function(){closeAdmin();startDemo(false)};
@@ -2122,7 +1901,7 @@ document.addEventListener('pointerdown',function(){if(window.__ttsU||!('speechSy
     var M=getM(),ps=pairs().filter(function(q){return q[1]&&q[0]!==q[1]}),brand=$('kpBrand').value.trim();
     if(!ps.length&&brand===(M.set.brand||'')){msg('kpMsg','바꿀 문구를 적어 주세요',true);return}
     var n=0;ps.forEach(function(q){n+=countIn(M,q[0])});
-    try{await call('pushHist','지점 정보 바꾸기')}catch(e){}
+    try{await call('pushHist','병원 정보 바꾸기')}catch(e){}
     function f(s){ps.forEach(function(q){s=s.split(q[0]).join(q[1])});return s}
     M.sc=deep(M.sc,f);M.kb=f(M.kb);var ns=deep(M.set,f);for(var k in ns)M.set[k]=ns[k];
     if(brand)M.set.brand=brand;
@@ -2135,7 +1914,7 @@ document.addEventListener('pointerdown',function(){if(window.__ttsU||!('speechSy
   function nums(){var n=+$('kpN').value||0,r=Math.min(100,Math.max(0,+$('kpR').value||0)),m=+$('kpMin').value||0,d=+$('kpD').value||0;var cut=n*r/100;return{n:n,r:r,m:m,d:d,cut:cut,day:cut*m/60,month:cut*m/60*d}}
   function fmtH(h){return h<1?Math.round(h*60)+'분':(Math.round(h*10)/10)+'시간'}
   function calc(){var x=nums();$('kpO1').textContent=Math.round(x.cut)+'건';$('kpO2').textContent=fmtH(x.day);$('kpO3').textContent=fmtH(x.month)}
-  function summary(){var x=nums(),M=getM();return['[로비 안내 태블릿 도입 효과 예상]','· 대상: '+((M&&M.set.brand)||'지점 로비'),'· 하루 로비 문의 '+x.n+'건 중 '+x.r+'%를 화면 안내로 해결한다고 가정','· 1건당 안내 매니저 응대 '+x.m+'분, 한 달 '+x.d+'일 근무 기준','→ 하루 안내 매니저 응대 '+Math.round(x.cut)+'건 감소, 하루 '+fmtH(x.day)+' 절약','→ 한 달 약 '+fmtH(x.month)+' 절약','※ 위 수치는 가정값으로 계산한 예상치예요. 실제 효과는 운영 리포트로 확인해요.'].join('\n')}
+  function summary(){var x=nums(),M=getM();return['[원무 안내 키오스크 도입 효과 예상]','· 대상: '+((M&&M.set.brand)||'병원 원무과'),'· 하루 원무과 문의 '+x.n+'건 중 '+x.r+'%를 화면 안내로 해결한다고 가정','· 1건당 원무과 직원 응대 '+x.m+'분, 한 달 '+x.d+'일 근무 기준','→ 하루 원무과 직원 응대 '+Math.round(x.cut)+'건 감소, 하루 '+fmtH(x.day)+' 절약','→ 한 달 약 '+fmtH(x.month)+' 절약','※ 위 수치는 가정값으로 계산한 예상치예요. 실제 효과는 운영 리포트로 확인해요.'].join('\n')}
 
   /* ── 4. 쉬운 보기 · Language ── */
   var LANG={
@@ -2242,7 +2021,7 @@ document.addEventListener('pointerdown',function(){if(window.__ttsU||!('speechSy
   '#kpBoardWait{padding:12px 16px;margin:10px 16px;border-radius:14px;background:#fff;border:1px solid #dcdfe4}#kpBoardWait b{display:block;margin-bottom:8px;font-size:17px}',
   '.kpSatRow{display:grid;grid-template-columns:110px minmax(0,1fr) 60px;gap:10px;align-items:center;margin:6px 0}.kpSatRow div{height:14px;border-radius:7px;background:#eceef2;overflow:hidden}.kpSatRow div i{display:block;height:100%}.kpSatRow span{text-align:right;font-variant-numeric:tabular-nums}',
   'html.kpTalking #tiles button.kpGlow,html.kpTalking #kpInfo.d3{animation-play-state:paused}',
-  /* 안내 매니저 확인 버튼: 아이콘이 동그라미 밖으로 나가지 않게, 다른 버튼을 가리지 않게 */
+  /* 원무과 직원 확인 버튼: 아이콘이 동그라미 밖으로 나가지 않게, 다른 버튼을 가리지 않게 */
   'html body #ackFab i{flex:none}html body #ackFab i svg{width:62%!important;height:62%!important}html body #ackFab span{white-space:nowrap}',
   '@media (min-height:0px){html body:has(#ackFab:not(.hide)) #result .r-foot{padding-left:clamp(150px,19vw,230px)}}',
   'html.kpIdle body #ackFab{display:none!important}',
@@ -2304,13 +2083,13 @@ document.addEventListener('pointerdown',function(){if(window.__ttsU||!('speechSy
   function waitBtns(){return '<div class="kpWaitBtns">'+WOPTS.map(function(m){return '<button data-w="'+m+'">'+(m===0?'없음':m===30?'30분+':m+'분')+'</button>'}).join('')+'<button data-w="off">표시 끄기</button></div>'}
   function paintWaitBtns(){[].slice.call(document.querySelectorAll('.kpWaitBtns button')).forEach(function(b){var fresh=WAIT.min!=null&&Date.now()-WAIT.at<90*60000;b.classList.toggle('on',b.dataset.w==='off'?!fresh:fresh&&+b.dataset.w===WAIT.min)})}
   document.addEventListener('click',function(e){var b=e.target.closest('.kpWaitBtns button');if(!b)return;if(b.dataset.w==='off'){WAIT={min:null,at:0};try{localStorage.removeItem('kioskPlus.wait')}catch(x){}if(db)db.doc('kp/wait').set({min:null,at:0}).catch(function(){});renderInfo();paintWaitBtns()}else setWait(+b.dataset.w)});
-  /* 안내 매니저 호출판에 대기 시간 버튼 */
+  /* 원무과 직원 호출판에 대기 시간 버튼 */
   var board=$('board');
-  if(board){var bw=document.createElement('div');bw.id='kpBoardWait';bw.innerHTML='<b>지금 창구 대기 시간 알리기</b>'+waitBtns()+'<small style="display:block;margin-top:6px;color:#5a6272">누르면 로비 패드 위쪽에 바로 표시돼요. 1시간 30분이 지나면 자동으로 사라져요.</small>';var bh=board.querySelector('.bh');board.insertBefore(bw,bh?bh.nextSibling:board.firstChild);paintWaitBtns()}
+  if(board){var bw=document.createElement('div');bw.id='kpBoardWait';bw.innerHTML='<b>지금 창구 대기 시간 알리기</b>'+waitBtns()+'<small style="display:block;margin-top:6px;color:#5a6272">누르면 안내 화면 위쪽에 바로 표시돼요. 1시간 30분이 지나면 자동으로 사라져요.</small>';var bh=board.querySelector('.bh');board.insertBefore(bw,bh?bh.nextSibling:board.firstChild);paintWaitBtns()}
   /* 관리자 '시연·도입' 탭에도 */
   var tabs=$('tabs');
   if(tabs)tabs.addEventListener('click',function(){setTimeout(function(){
-    var p=$('t-plus');if(p&&!p.classList.contains('hide')&&!$('kpAdmWait')){p.insertAdjacentHTML('afterbegin','<h4 id="kpAdmWait">창구 예상 대기 시간</h4><p class="kpNote">고른 시간이 손님 화면 위쪽에 "창구 대기 약 15분"으로 나와요. 안내 매니저 호출판에서도 바꿀 수 있어요.</p>'+waitBtns());paintWaitBtns()}
+    var p=$('t-plus');if(p&&!p.classList.contains('hide')&&!$('kpAdmWait')){p.insertAdjacentHTML('afterbegin','<h4 id="kpAdmWait">창구 예상 대기 시간</h4><p class="kpNote">고른 시간이 환자 화면 위쪽에 "창구 대기 약 15분"으로 나와요. 원무과 직원 호출판에서도 바꿀 수 있어요.</p>'+waitBtns());paintWaitBtns()}
     var r=$('t-rep');if(r&&!r.classList.contains('hide'))renderSatReport();
   },0)});
 
@@ -2403,7 +2182,7 @@ document.addEventListener('pointerdown',function(){if(window.__ttsU||!('speechSy
     'html body #tiles.cats .tile.cat:not(.kpRow){justify-content:center!important}',
     'html body #tiles.cats .tile.cat.kpRow{justify-content:flex-start!important;align-items:center!important}',
     'html body #tiles.cats .tile.cat>span{min-width:0}',
-    /* 아이콘은 벨(안내 매니저 도움 요청)만 남기고 업무 카드에서는 뺌 */
+    /* 아이콘은 벨(원무과 직원 도움 요청)만 남기고 업무 카드에서는 뺌 */
     'html body #tiles .tile>i{display:none!important}',
     'html body #tiles .tile::after{display:none!important}',
     'html body #tiles.cats .tile.cat em{min-height:2lh}',
@@ -2475,7 +2254,7 @@ document.addEventListener('pointerdown',function(){if(window.__ttsU||!('speechSy
   var st=document.createElement('style');st.textContent=[
     'html body .r-foot{position:relative}',
     '.kpSeason{display:none!important}',
-    /* 안내 매니저 확인 버튼은 원래 자리(왼쪽 아래)로: 오른쪽이면 [처음으로]를 가림 */
+    /* 원무과 직원 확인 버튼은 원래 자리(왼쪽 아래)로: 오른쪽이면 [처음으로]를 가림 */
     'html body #ackFab{left:20px!important;right:auto!important}',
     '#kpLeft{position:absolute;right:0;top:-22px;font:600 13px/1.4 Pretendard,"Apple SD Gothic Neo",sans-serif;opacity:.62;white-space:nowrap;pointer-events:none}',
     '#kpLeft.hide{display:none}',
@@ -2527,7 +2306,7 @@ document.addEventListener('pointerdown',function(){if(window.__ttsU||!('speechSy
     if(roomUp<upNeed&&sc>1){/* 자리가 모자라면 크기를 조금 줄여 맞춤 */
       var s2=Math.max(1,(tb-upNeed-top)/(tb-tt));sc=Math.min(sc,s2);textH=(tb-tt)*sc;roomUp=(tb-textH)-top;up=Math.max(0,Math.min(upNeed,roomUp))}
     h.style.transform='translateY(-'+Math.round(up)+'px) scale('+sc.toFixed(3)+')';
-    /* 호출 버튼(종)과 그 아래 '안내 매니저 도움 요청' 글자를 조금 올림 */
+    /* 호출 버튼(종)과 그 아래 '원무과 직원 도움 요청' 글자를 조금 올림 */
     var lbl=document.getElementById('micLbl'),hb=tb-up,gw=Math.max(56,Math.round(innerHeight*.07));
     /* 조금만 올림: 최대 화면 높이의 4% */
     var bu=Math.max(0,Math.min(Math.round(innerHeight*.04),Math.round(br.top-(hb+gw))));
@@ -2616,7 +2395,7 @@ var tl=$('tiles');if(tl)new MutationObserver(fix).observe(tl,{childList:true});
 var fq=document.querySelector('.faq');if(fq)new MutationObserver(fix).observe(fq,{childList:true,subtree:true,attributes:true,attributeFilter:['class','disabled']});
 fix();
 /* P2-14 FAB 라벨 한 줄 */
-var fs=document.querySelector('#ackFab span');if(fs)fs.textContent='안내 매니저 확인';
+var fs=document.querySelector('#ackFab span');if(fs)fs.textContent='원무과 직원 확인';
 /* P0-4 관리자 진입: 제목을 2초 길게 누르거나 3초 안에 5번 누르기 */
 var g=$('gear'),br=$('brand');
 function openPin(){if(g)g.click()}
@@ -2822,7 +2601,7 @@ html body #fbEsc,html body #ackFab,html body .bh,html body #kpInfo.d3{text-shado
              ⑤개 업무 황토색 사각 배지 → 얇은 필 + › ⑥우측 상단 중복 마감 박스 제거
              ⑦서체·행간·자간·대비 강화
    기준: 우디 UI 사전(카드 그리드·상태 피드백·모션 절제) · 석PD 컬러 톤(저채도 딥톤) ·
-        당사 금융 키오스크 품격(흰 바탕 + 딥네이비 + 브랜드 블루, 금색은 안내판 테두리 한 곳만)
+        병원 안내 키오스크 품격(흰 바탕 + 딥네이비 + 브랜드 블루, 금색은 안내판 테두리 한 곳만)
    ===================================================================== */
 :root{
   --k7navy:#1428A0;      /* 제목·본문 진한 남색 */
@@ -2866,7 +2645,7 @@ html body #headline{font-size:clamp(34px,4.1vw,56px)!important;font-weight:800!i
 html body .hero .mic{width:clamp(108px,8vw,132px)!important}
 html body .hero .mic{box-shadow:0 0 0 3px rgba(255,255,255,.96),0 0 0 5px rgba(210,180,120,.9),0 16px 34px rgba(4,18,48,.35)!important}
 html body .hero .miclbl{font-size:clamp(20px,1.7vw,25px)!important;font-weight:800!important;letter-spacing:-.01em}
-/* 글래스 보조 버튼 (글자로 물어보기 · 안내 매니저 도움 요청) */
+/* 글래스 보조 버튼 (글자로 물어보기 · 원무과 직원 도움 요청) */
 html body .hero .typeBtn:not(#voiceHint){background:rgba(255,255,255,.12)!important;
   border:1px solid rgba(255,255,255,.44)!important;border-radius:14px!important;color:#fff!important;
   font-weight:700!important;padding:11px 20px!important;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
@@ -2990,7 +2769,7 @@ html body #statusT.off{background:#EEF1F6!important;color:#5A6B85!important;bord
 html body #statusT.off::before{background:#8C99AE!important}
 
 /* ── 4. 우측 상단 중복 마감 박스 제거 ────────────────────────────
-   위쪽 가운데 배지(#statusT)가 '계좌개설 14:30까지 · 마감 28분 전'을 이미 안내하므로
+   위쪽 가운데 배지(#statusT)가 '진료 접수 17:30까지 · 마감 28분 전'을 이미 안내하므로
    같은 마감 안내를 두 번 보여 주지 않습니다. 창구 대기 시간만 남깁니다. */
 html body #kpHR{display:none!important}
 html body #kpHR:has(#kpInfo.w.on){display:flex!important}
@@ -3020,7 +2799,7 @@ html body #fsBtn.fsOn+#clock{margin-left:auto!important}
 html body #fsBtn svg{width:16px!important;height:16px!important}
 html body #fsBtn+#clock{margin-left:12px!important}
 @media (max-width:760px){html body #fsBtn{min-height:34px;padding:0 10px!important;font-size:12px!important}}
-/* 안내 결과 화면 안내 매니저 확인 버튼: 고급 골드 톤 통일 + 첫 화면(#idle) 복귀 시 즉시 숨김 */
+/* 안내 결과 화면 원무과 직원 확인 버튼: 고급 골드 톤 통일 + 첫 화면(#idle) 복귀 시 즉시 숨김 */
 html body #ackFab{
   background:linear-gradient(135deg,#DFBD69 0%,#B88B2E 100%)!important;
   color:#fff!important;border:1.5px solid #F4DF9F!important;
@@ -3028,7 +2807,7 @@ html body #ackFab{
   text-shadow:0 1px 2px rgba(110,74,10,.35)!important}
 html body:has(#idle:not(.hide)) #ackFab{display:none!important}
 
-/* 잠시만 기다려 주시면 안내 매니저가 도와드리겠습니다 (#rCall) 크고 또렷하게 */
+/* 잠시만 기다려 주시면 원무과 직원이 도와드리겠습니다 (#rCall) 크고 또렷하게 */
 html body #rCall:not(.hide){
   font-size:clamp(22px,2.2vw,32px)!important;font-weight:800!important;
   line-height:1.4!important;letter-spacing:-.02em!important;
@@ -3089,7 +2868,7 @@ html body #headline{
   margin:0 0 18px!important;overflow:hidden!important}
 html body .faq-h h3:empty+#faqSub{min-height:2.65em!important}
 
-/* ② 종 위치 살짝 아래로 + 안내 매니저 도움 요청 글씨 키우기 */
+/* ② 종 위치 살짝 아래로 + 원무과 직원 도움 요청 글씨 키우기 */
 html body .hero .mic{margin-top:16px!important;margin-bottom:18px!important}
 html body .hero .miclbl{font-size:clamp(24px,2.4vw,33px)!important;font-weight:800!important;letter-spacing:-.02em!important;margin-top:4px!important}
 
@@ -3104,7 +2883,7 @@ html body #rHeard{
   font-weight:600!important;color:#41597F!important;margin-top:10px!important}
 html body #rDocsL li,html body #rDocsN{font-size:clamp(18px,1.5vw,22px)!important;line-height:1.5!important}
 
-/* ④ 해결이 안 됐어요·안내 매니저 도움 요청 = 고급 금색 / ⑤ 처음으로 = 실버 톤 */
+/* ④ 해결이 안 됐어요·원무과 직원 도움 요청 = 고급 금색 / ⑤ 처음으로 = 실버 톤 */
 html body #fbEsc{
   background:linear-gradient(180deg,#DFC072 0%,#B68A2E 100%)!important;
   color:#fff!important;border:1px solid #A47B22!important;
@@ -3112,7 +2891,7 @@ html body #fbEsc{
   text-shadow:0 1px 2px rgba(90,62,10,.35)!important}
 html body #rHome,html body .r-foot .gbtn{
   background:linear-gradient(180deg,#FFFFFF 0%,#E5EBF3 100%)!important;
-  color:#1E2F4D!important;border:1.5px solid #C3CDD9!important;
+  color:#1E2F4D!important;border:1.5px solid #C3CCDA!important;
   box-shadow:0 2px 6px rgba(15,35,68,.08),inset 0 1px 0 #fff!important;
   font-weight:800!important}
 
@@ -3120,12 +2899,12 @@ html body .r-body:has(#rSide.hide){grid-template-columns:1fr!important}
 
 
 /* ── 9. 2026-12-10 22:02 패드 실물 피드백 최종 반영 ───────────────── */
-/* ① 궁금하신 업무를 눌러 주세요 -> 오른쪽 안내 문구 높이까지 내림 */
+/* ① 궁금하신 내용을 눌러 주세요 -> 오른쪽 안내 문구 높이까지 내림 */
 html body .hero{justify-content:flex-start!important;padding-top:34px!important}
 html body #headline{
   margin-top:6px!important;margin-bottom:28px!important;
   height:2.4em!important;min-height:2.4em!important;max-height:2.4em!important}
-/* ② 종 위치 -> 오른쪽 2번째 카드(창구 업무) 높이까지 내림 */
+/* ② 종 위치 -> 오른쪽 2번째 카드(원무과 창구) 높이까지 내림 */
 html body .hero .mic{margin-top:46px!important;margin-bottom:20px!important}
 html body .hero .miclbl{color:#fff!important;font-size:clamp(25px,2.5vw,34px)!important}
 
@@ -3166,7 +2945,7 @@ html body #headline{
   height:108px!important;min-height:108px!important;max-height:108px!important;
   flex:0 0 108px!important;margin:6px 0 0!important;overflow:hidden!important}
 
-/* ② 종 위치(창구 업무 줄) + 종과 안내 매니저 도움 요청 간격 확대 */
+/* ② 종 위치(창구 업무 줄) + 종과 원무과 직원 도움 요청 간격 확대 */
 html body .hero .mic{margin-top:52px!important;margin-bottom:26px!important}
 html body .hero .miclbl{margin-top:0!important;margin-bottom:auto!important;font-size:clamp(22px,2.1vw,30px)!important;white-space:nowrap!important}
 
@@ -3224,7 +3003,7 @@ html body .kpGlow{box-shadow:none!important}
 </style>
 <style id="padfit20261211">
 /* ── 12. 2026-12-11 태블릿(1280×800·1024×768) 현장 최종 검수 수정 ───────────── */
-/* ① 홈 화면 왼쪽 패널이 화면 높이보다 길어 3단계 안내(①화면 확인→②안내 매니저→③창구)가
+/* ① 홈 화면 왼쪽 패널이 화면 높이보다 길어 3단계 안내(①화면 확인→②원무과 직원→③창구)가
       잘리거나(1280×800) 아예 보이지 않던(1280×720·1024×768) 문제
       → 단계 띠는 항상 패널 맨 아래에 붙이고, 종·글씨 사이 여백만 화면 높이에 맞춰 줄임 */
 html body .hero button#micBtn.mic,html body .hero #micBtn{transform:none!important}
@@ -3308,7 +3087,7 @@ html.kpCanvas body #kiosk{
 })();
 </script>
 <style id="bgmCss">
-/* 로비 배경음악(BGM) — 단일 루프 트랙 한 개. 화면에는 아무 버튼도 두지 않는다.
+/* 병원 배경음악(BGM) — 단일 루프 트랙 한 개. 화면에는 아무 버튼도 두지 않는다.
    끄고 켜는 방법: 상단 오른쪽 날짜/시간(#clock)을 1.5초 안에 세 번 터치 → 켜짐↔꺼짐 (작은 토스트로만 알림) */
 #bgmBtn{display:none!important}
 #clock{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
@@ -3323,7 +3102,7 @@ html.kpCanvas body #kiosk{
 @media (max-width:520px){#bgmToast{top:44px;right:10px;font-size:12px;padding:6px 11px}}
 </style>
 <script id="bgmjs">
-/* ── 로비 배경음악(BGM) + 안내음 덕킹 ─────────────────────────────────────
+/* ── 병원 배경음악(BGM) + 안내음 덕킹 ─────────────────────────────────────
    v49d(2026-12-12): 곡 3개를 <audio> 두 개로 번갈아 크로스페이드하면 모바일에서
    다음 곡을 버퍼링하며 끊겨서, ffmpeg로 3곡을 4초 크로스페이드로 이어 붙인
    **한 파일(src: bgm/lobby_bgm.mp3, 8분 35초)** 을 <audio loop> 하나로 재생한다.
@@ -3339,7 +3118,7 @@ var BGM=(function(){
  var on=true,started=false,duckN=0,blocked=0,btn=null;
  var el=null,gn=null,ac=null,mg=null,ok=false,acFail=0,why='init';
  var trc=0,trt=1,mv=LV_ON,mtv=LV_ON,tick=0;
- try{if(localStorage.getItem('lobbyAI.bgm')==='off')on=false}catch(e){}
+ try{if(localStorage.getItem('hospital.bgm')==='off')on=false}catch(e){}
  function cl(v){return v<0?0:(v>1?1:v)}
  function ramp(p,v,t){var n=ac.currentTime;
   try{p.cancelScheduledValues(n);p.setValueAtTime(p.value,n);p.linearRampToValueAtTime(v,n+(t>0.02?t:0.02))}catch(e){try{p.value=v}catch(e2){}}}
@@ -3409,7 +3188,7 @@ var BGM=(function(){
  }
  function setOn(v){
   on=!!v;
-  try{localStorage.setItem('lobbyAI.bgm',on?'on':'off')}catch(e){}
+  try{localStorage.setItem('hospital.bgm',on?'on':'off')}catch(e){}
   resumeCtx();
   if(on){
    clearTimeout(setOn.t);setOn.t=0;
@@ -3489,12 +3268,12 @@ var BGM=(function(){
 })();
 </script>
 <script id="periodicNotice">
-/* 2026-12-12 사용자 요청: 키오스크가 켜져 있는 동안 5분마다 '지나간 번호표' 안내를 자동 송출.
+/* 2026-12-12 요청: 키오스크가 켜져 있는 동안 5분마다 '지나간 호출 순번' 안내를 자동 송출.
    - 첫 터치(오디오 잠금 해제) 시점부터 5분 간격
    - 다른 안내 음성이 재생 중이거나 홈 화면이 아니면 조용해질 때까지 3초마다 미룸(겹쳐서 끊지 않음)
    - __lobby.say() = speak() 그대로 → 배경음악 덕킹(0.095↔0.004)·MP3 캐시·기기 음성 경로 모두 기존 그대로 */
 (function(){
- const TEXT='지나간 번호표는 업무가 불가능하오니 다시 뽑아주시면 감사하겠습니다.';
+ const TEXT='호출 순번이 지나간 경우 원무과 데스크에 말씀해 주시면 다시 안내해 드리겠습니다.';
  const PERIOD=300000,CHECK=2000,RETRY=3000;
  let started=false,last=0,tick=null,quietTimer=null,busy=false;
  const st={fires:0,deferred:0,lastAt:0};
@@ -3571,5 +3350,12 @@ var BGM=(function(){
  });
 })();
 </script>
+<style id="heroSubCss">
+#heroSub{display:none}
+@media (min-width:761px) and (orientation:landscape){
+ body .hero #heroSub{display:block!important;position:absolute!important;top:26.2%!important;left:12px!important;right:12px!important;margin:0!important;padding:0!important;font-size:clamp(15px,1.5vw,19px)!important;font-weight:700!important;line-height:1.3!important;white-space:nowrap!important;opacity:.94!important;text-align:center!important;word-break:keep-all!important;z-index:1!important}
+}
+</style>
+
 </body>
 </html>
