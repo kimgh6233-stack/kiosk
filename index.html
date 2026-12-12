@@ -956,7 +956,7 @@ const ABBR={mPOP:'엠팝',MPOP:'엠팝',OTP:'오티피',IRP:'아이알피',ISA:'
 function sayText(s){return sayTimes(String(s)
  .replace(/\b(\d{2,4})-(\d{3,4})(?:-(\d{4}))?\b/g,(...m)=>[m[1],m[2],m[3]].filter(Boolean).map(x=>[...x].map(d=>DG[+d]).join('')).join(' ')))
  .replace(/\b(mPOP|MPOP|OTP|IRP|ISA|PB|ATM|ETF|SSN|CMA|RP|ELB|MMF|PC|CDD|TIN|ARS|HTS|MTS)(?=[^A-Za-z]|$)/g,m=>ABBR[m])
- .replace(/미성년자/g,'미성년, 자')
+ .replace(/미성년자/g,'미성년 자')
  .replace(/입\s*\/\s*출금/g,'입출금').replace(/\s*→\s*/g,', ').replace(/\s*·\s*/g,', ').replace(/\s*\/\s*/g,', ').replace(/[()（）\[\]"“”']/g,' ').replace(/\s*~\s*/g,'부터 ')
  .replace(/\s{2,}/g,' ').trim()}
 function sayTimes(s){return String(s)
