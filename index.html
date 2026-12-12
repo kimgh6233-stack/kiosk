@@ -938,12 +938,16 @@ async function decide(text,hist){
 
 /* 음성 출력 */
 let voice=null;
-const FEM=/female|여성|여자|유나|소라|지안|수현|ism|kob|heami|sunhi|yuna|sora|jimin|seoyeon|yumi|nara|jiyun/i,MAL=/(^|[^a-z])male|남성|남자|민수|koc|kod|injoon|minsang|hyunsu|junwoo/i;
+const FEM=/female|여성|여자|유나|소라|지안|수현|서연|선희|지윤|지민|하은|ism|kob|heami|sunhi|yuna|sora|jimin|seoyeon|yumi|nara|jiyun/i,MAL=/(^|[^a-z])male|남성|남자|민수|현수|준우|injoon|minsang|hyunsu|junwoo|koc|kod/i;
 function pickVoice(){try{const v=speechSynthesis.getVoices().filter(v=>/^ko/i.test(v.lang));const s=(typeof M!=='undefined'&&M.set)||{};
- const g=s.voiceGender||'female',named=s.voiceName&&v.find(x=>x.name===s.voiceName);
+ const g=s.voiceGender||'female';
+ /* 관리자가 저장한 목소리가 '여자' 설정인데 남자 음성이면 무시한다 */
+ const namedRaw=s.voiceName?v.find(x=>x.name===s.voiceName):null;
+ const named=namedRaw&&(g!=='female'||!MAL.test(namedRaw.name))?namedRaw:null;
  const pool=g==='female'?v.filter(x=>FEM.test(x.name)&&!MAL.test(x.name)):g==='male'?v.filter(x=>MAL.test(x.name)):v;
  const notOpp=g==='female'?v.filter(x=>!MAL.test(x.name)):g==='male'?v.filter(x=>!FEM.test(x.name)):v;
- const best=L=>L.find(x=>/premium|프리미엄/i.test(x.name))||L.find(x=>/enhanced|향상|neural|natural/i.test(x.name))||L.find(x=>!x.localService&&/google/i.test(x.name))||L.find(x=>/samsung/i.test(x.name))||L.find(x=>/google/i.test(x.name));
+ /* iOS 유나 → 프리미엄/향상/뉴럴 → 삼성 → 구글 순으로 여성 음성을 먼저 고른다 */
+ const best=L=>L.find(x=>/yuna|유나/i.test(x.name))||L.find(x=>/premium|프리미엄/i.test(x.name))||L.find(x=>/enhanced|향상|neural|natural/i.test(x.name))||L.find(x=>/samsung|삼성/i.test(x.name))||L.find(x=>!x.localService&&/google/i.test(x.name))||L.find(x=>/google/i.test(x.name));
  voice=named||best(pool)||pool[0]||best(notOpp)||notOpp[0]||v[0]||null}catch(e){}}
 if('speechSynthesis' in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}
 let sayTok=0;
@@ -964,12 +968,12 @@ function sayOne(t,fast){return new Promise(res=>{ /* res(true) = 실제로 소�
   try{if(speechSynthesis.paused)speechSynthesis.resume();speechSynthesis.speak(u);if(speechSynthesis.paused)speechSynthesis.resume()}catch(e){if(!started)fin(false)}
  };
  attempt(true,r);
- /* 1.1초 안에 시작 못 하면: 고른 목소리(내려받은 음성)를 비우고 기본 한국어 음성으로 다시 */
- timers.push(setTimeout(()=>{if(done||started)return;try{ttsSoftCancel();attempt(false,r)}catch(e){}},1100));
- /* 2.4초에도 조용하면 말 속도를 1로 마지막 시도 */
- timers.push(setTimeout(()=>{if(done||started)return;try{ttsSoftCancel();attempt(false,1)}catch(e){}},2400));
- /* 시작 자체를 못 하면 '기기 음성 무음'으로 보고 인터넷 음성으로 넘긴다 */
- timers.push(setTimeout(()=>{if(done)return;if(!started){try{window.__ttsDeviceDead=true;window.__ttsDeadAt=Date.now()}catch(e){}fin(false)}else fin(true)},fast?1700:3400));
+ /* 2.2초 안에 시작 못 하면: 고른 여성 목소리·속도 0.92 그대로 한 번 더 재생 (cancel 직후 60ms 뒤 speak) */
+ timers.push(setTimeout(()=>{if(done||started)return;try{ttsSoftCancel();setTimeout(()=>{if(!done&&!started)attempt(true,r)},60)}catch(e){}},2200));
+ /* 4.4초에도 조용하면: 같은 목소리·같은 속도로 마지막 한 번 (목소리를 비우지 않음) */
+ timers.push(setTimeout(()=>{if(done||started)return;try{ttsSoftCancel();setTimeout(()=>{if(!done&&!started)attempt(true,r)},60)}catch(e){}},4400));
+ /* 그래도 시작을 못 하면 '기기 음성 완전 무음(__ttsDeviceDead)'으로 보고 그때만 인터넷 음성으로 넘긴다 */
+ timers.push(setTimeout(()=>{if(done)return;if(!started){try{window.__ttsDeviceDead=true;window.__ttsDeadAt=Date.now()}catch(e){}fin(false)}else fin(true)},fast?3000:5600));
  /* 시작되면 끝날 때까지 기다리되, 이벤트가 안 와도 잠기지 않게 안전 타임아웃 */
  timers.push(setTimeout(()=>{if(done)return;fin(started)},1600+t.length*260/r+1500));
 })}
@@ -1010,7 +1014,7 @@ function netSpeak(text){return new Promise(res=>{
   if(myTok!==sayTok||i>=ch.length){fin(okAny);return}
   const t=ch[i++],a=new Audio();ttsAudio=a;
   a.preload='auto';a.src='https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ko&q='+encodeURIComponent(t);
-  try{a.playbackRate=0.95}catch(e){}
+  try{a.playbackRate=0.92}catch(e){}
   let step=false;const go=ok=>{if(step)return;step=true;clearTimeout(to);if(ok){okAny=true;setTimeout(next,60)}else fin(okAny)};
   const to=setTimeout(()=>go(a.currentTime>0),8000);
   a.onended=()=>go(true);a.onerror=()=>go(false);
