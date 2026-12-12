@@ -3739,6 +3739,7 @@ html body #noticePop .nf,html body #noticePop .nf span{color:rgba(214,226,250,.6
  cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;white-space:nowrap;
  -webkit-tap-highlight-color:transparent}
 #bgmBtn .bgic{font-size:15px;line-height:1}
+#bgmBtn .bgst{opacity:.72;font-weight:700;margin-left:1px}
 #bgmBtn.off{color:#9aa5b8;border-color:#e2e7ef;background:#f7f9fc}
 #bgmBtn:active{transform:scale(.97)}
 /* 2안(딥 네이비·골드) 헤더에 맞춘 모양 */
@@ -3746,7 +3747,7 @@ html body header #bgmBtn{background:rgba(255,255,255,.10);color:#dfe9ff;
  border-color:rgba(255,255,255,.24);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 html body header #bgmBtn.off{background:rgba(255,255,255,.04);color:rgba(214,229,255,.55);border-color:rgba(255,255,255,.14)}
 body:has(#s2theme) #bgmBtn{background:rgba(255,255,255,.12);color:#e8edf8;border-color:rgba(255,255,255,.35)}
-@media (max-width:520px){#bgmBtn{padding:0 10px;min-height:30px;font-size:12px}#bgmBtn .bgtx{display:none}}
+@media (max-width:520px){#bgmBtn{padding:0 10px;min-height:30px;font-size:12px}#bgmBtn .bgst{display:none}}
 @media (min-width:761px){#bgmBtn{margin-left:12px}#bgmBtn+#clock{margin-left:12px}}
 </style>
 <script id="bgmjs">
@@ -3849,7 +3850,7 @@ var BGM=(function(){
   btn.className=on?'':'off';
   btn.setAttribute('aria-pressed',on?'true':'false');
   btn.setAttribute('aria-label',on?'배경음 켜짐. 누르면 끕니다.':'배경음 꺼짐. 누르면 켭니다.');
-  btn.innerHTML='<span class="bgic">'+(on?'🎵':'🔇')+'</span><span class="bgtx">배경음 '+(on?'켜짐':'꺼짐')+'</span>';
+  btn.innerHTML='<span class="bgic">'+(on?'🎵':'🔇')+'</span><span class="bgtx">배경음</span><span class="bgst">'+(on?'켜짐':'꺼짐')+'</span>';
  }
  function setOn(v){
   on=!!v;
