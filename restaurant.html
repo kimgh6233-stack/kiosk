@@ -551,7 +551,7 @@ const GRP={'시그니처 대표 메뉴':1,'맵기·간 조절':1,'알레르기 �
 '주차 등록·무료 시간':4,'매장 와이파이':4,'화장실 위치·비밀번호':4,'영업시간·브레이크타임':4,'분실물·기타 문의':4,'오늘의 특이사항':4};
 const grpOf=s=>GRP[s.name]||({info:1,ticket:2,manager:3}[s.type]||4);
 const CAT_SVG=['<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v8a3 3 0 0 0 6 0V3"/><path d="M9 11v10"/><path d="M18 3c-1.6 2.2-2 4.4-2 7 0 2 .8 3 2 3v8"/></svg>','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10h18M5 10V20M19 10V20M3 20h18M12 3 3 8h18z"/></svg>','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h16l-1.5 12h-13z"/><path d="M8 8V6a4 4 0 0 1 8 0v2"/><path d="M9.5 13h5"/></svg>','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V9l7-5 7 5v11"/><path d="M9.5 20v-6h5v6"/></svg>'];
-const CATS=[{t:'메뉴·원산지·알레르기',sub:'대표 메뉴 · 맵기 · 알레르기',c:'info'},{t:'웨이팅·좌석·이용 방법',sub:'웨이팅 · 단체석 · 주문 결제',c:'ticket'},{t:'포장·예약·할인·영수증',sub:'포장 · 회식 예약 · 영수증',c:'ticket'},{t:'주차·와이파이·매장 시설',sub:'주차 · 와이파이 · 화장실',c:'manager'}];
+const CATS=[{t:'메뉴·원산지·알레르기',sub:'대표 메뉴 · 알레르기',c:'info'},{t:'웨이팅·좌석·이용 방법',sub:'웨이팅 · 단체석',c:'ticket'},{t:'포장·예약·할인·영수증',sub:'포장 · 회식 예약',c:'ticket'},{t:'주차·와이파이·매장 시설',sub:'주차 · 매장 시설',c:'manager'}];
 let cat=null;
 const CAT2TYPE={A:'info',B:'manager',C:'ticket',R:'retry'};
 const ICONS={ticket:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 5h16v4a3 3 0 0 0 0 6v4H4v-4a3 3 0 0 0 0-6z"/><path d="M10 9v6M14 9v6"/></svg>',
