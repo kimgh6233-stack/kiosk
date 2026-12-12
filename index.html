@@ -10,7 +10,6 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="인터랙티브 키오스크">
 <meta name="application-name" content="인터랙티브 키오스크">
-<meta name="referrer" content="no-referrer">
 <title>인터랙티브 키오스크 · 로비 안내</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
 <style>
@@ -807,25 +806,10 @@ async function postCall(title,heard,handoff){
  try{const t=Date.now(),id=String(t);await db.collection('calls').doc(id).set({t,title:String(title||''),heard:String(heard||''),handoff:String(handoff||''),ack:false,done:false});return id}catch(e){return null}}
 /* 로비매니저 호출: 패드 방송 + 휴대폰 호출판 + 확인 여부 표시 */
 let actx=null;
-/** 모바일 음성: 첫 터치(사용자 제스처)에서 엔진을 깨우고, 실제로 소리가 나는지 확인해 둔다 */
-let __utts=[],ttsAudio=null;
-function ttsSpeaking(){try{return ('speechSynthesis' in window)&&(speechSynthesis.speaking||speechSynthesis.pending)}catch(e){return false}}
-/** 말하고 있을 때만 cancel(): 말 중이 아닐 때 부르면 바로 뒤따르는 speak()까지 취소되는 iOS·삼성 버그 */
-function ttsSoftCancel(){try{if(!('speechSynthesis' in window))return false;if(speechSynthesis.speaking||speechSynthesis.pending){speechSynthesis.cancel();return true}return false}catch(e){return false}}
-function ttsUnlock(){try{
- if(!('speechSynthesis' in window)||window.__ttsUnlocked)return;
- window.__ttsUnlocked=true;
- var u=new SpeechSynthesisUtterance(' ');u.volume=0;u.rate=1;u.lang='ko-KR';
- u.onstart=function(){try{window.__ttsProbeOk=true;window.__ttsDeviceDead=false}catch(e){}};
- __utts.push(u);if(__utts.length>8)__utts.shift();
- try{if(speechSynthesis.paused)speechSynthesis.resume();speechSynthesis.speak(u);if(speechSynthesis.paused)speechSynthesis.resume()}catch(e){}
- /* 터치 직후 아직 아무 안내도 하지 않았는데 '무음'으로 단정하면 삼성패드가 구글 번역 음성(남성처럼 들림)으로 넘어간다 → 무음 판정은 sayOne이 안내를 실제로 시도할 때만 한다. */
- setTimeout(function(){try{if(!window.__ttsProbeOk&&!ttsSpeaking()){window.__ttsProbeNoSignal=true}}catch(e){}},1800);
-}catch(e){}}
-document.addEventListener('pointerdown',()=>{try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state!=='running')actx.resume()}catch(e){}try{ttsUnlock()}catch(e){}},{passive:true,capture:true});
+document.addEventListener('pointerdown',()=>{try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state!=='running')actx.resume()}catch(e){}},{passive:true,capture:true});
 function chime(){if(!actx)return Promise.resolve();try{const t0=actx.currentTime;[[784,0],[659,.38]].forEach(([f,d])=>{const o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.value=f;o.connect(g);g.connect(actx.destination);g.gain.setValueAtTime(.0001,t0+d);g.gain.exponentialRampToValueAtTime(.45,t0+d+.03);g.gain.exponentialRampToValueAtTime(.0001,t0+d+.7);o.start(t0+d);o.stop(t0+d+.75)})}catch(e){}return new Promise(r=>setTimeout(r,1150))}
 let annEnd=0,speaking=0;
-async function announce(title,call,mySeq){if(S().callAnnounce==='off')return;try{ttsUnlock()}catch(e){}await chime();if(mySeq!=null&&mySeq!==seq)return;await speak(call||String(S().callPhrase||'').replace('{업무}',title||'방문'));annEnd=Date.now()}
+async function announce(title,call,mySeq){if(S().callAnnounce==='off')return;await chime();if(mySeq!=null&&mySeq!==seq)return;await speak(call||String(S().callPhrase||'').replace('{업무}',title||'방문'));annEnd=Date.now()}
 let callUnsub=null,callTimers=[];
 function stopCallWatch(){if(callUnsub){callUnsub();callUnsub=null}callTimers.forEach(t=>{clearTimeout(t);clearInterval(t)});callTimers=[]}
 let curCallId=null;
@@ -939,103 +923,29 @@ async function decide(text,hist){
 
 /* 음성 출력 */
 let voice=null;
-const FEM=/female|여성|여자|yuna|유나|sora|소라|heami|해미|sunhi|선희|seoyeon|서연|jiyun|지윤|jimin|지민|haeun|하은|yumi|nara|지안|수현|ism|kob/i,MAL=/(^|[^a-z])male|남성|남자|injoon|인준|hyunsu|현수|junwoo|준우|minsang|민상|minsu|민수|eddy|reed|rocko|grandpa|jester|koc|kod/i;
+const FEM=/female|여성|여자|유나|소라|지안|수현|ism|kob|heami|sunhi|yuna|sora|jimin|seoyeon|yumi|nara|jiyun/i,MAL=/(^|[^a-z])male|남성|남자|injoon|인준|hyunsu|현수|junwoo|준우|minsang|민상|minsu|민수|eddy|reed|rocko|grandpa|jester|koc|kod/i;
 function pickVoice(){try{const v=speechSynthesis.getVoices().filter(v=>/^ko/i.test(v.lang));const s=(typeof M!=='undefined'&&M.set)||{};
- const g=s.voiceGender||'female';
- /* 관리자가 저장한 목소리가 '여자' 설정인데 남자 음성이면 무시한다 */
- const namedRaw=s.voiceName?v.find(x=>x.name===s.voiceName):null;
- const named=namedRaw&&(g!=='female'||!MAL.test(namedRaw.name))?namedRaw:null;
- /* 확실한 여성 목소리(FEM이면서 남성 표기가 없는 것)만 후보로 쓴다 */
- const pool=g==='female'?v.filter(x=>FEM.test(x.name)&&!MAL.test(x.name)):g==='male'?v.filter(x=>MAL.test(x.name)&&!FEM.test(x.name)):v.filter(x=>FEM.test(x.name)&&!MAL.test(x.name));
- /* iOS 유나 → 프리미엄/향상/뉴럴 → 삼성 → 구글 순으로 여성 음성을 먼저 고른다 */
- const best=L=>L.find(x=>/yuna|유나/i.test(x.name))||L.find(x=>/premium|프리미엄/i.test(x.name))||L.find(x=>/enhanced|향상|neural|natural/i.test(x.name))||L.find(x=>/samsung|삼성/i.test(x.name))||L.find(x=>!x.localService&&/google/i.test(x.name))||L.find(x=>/google/i.test(x.name));
- /* 확인된 여성 목소리가 하나도 없으면 voice=null → u.voice를 비우고 lang='ko-KR'만 준다(기기 기본 여성 음성).
-    notOpp[0]·v[0]처럼 확인되지 않은 목소리를 꽂으면 iOS/삼성 기본 남성 음성(eddy·reed 등)이 나온다. */
- voice=named||best(pool)||pool[0]||null}catch(e){}}
+ const g=s.voiceGender||'female',named=s.voiceName&&v.find(x=>x.name===s.voiceName);
+ const pool=g==='female'?v.filter(x=>FEM.test(x.name)&&!MAL.test(x.name)):g==='male'?v.filter(x=>MAL.test(x.name)):v;
+ const notOpp=g==='female'?v.filter(x=>!MAL.test(x.name)):g==='male'?v.filter(x=>!FEM.test(x.name)):v;
+ const best=L=>L.find(x=>/premium|프리미엄/i.test(x.name))||L.find(x=>/enhanced|향상|neural|natural/i.test(x.name))||L.find(x=>!x.localService&&/google/i.test(x.name))||L.find(x=>/samsung/i.test(x.name))||L.find(x=>/google/i.test(x.name));
+ voice=named||best(pool)||pool[0]||best(notOpp)||notOpp[0]||v[0]||null}catch(e){}}
 if('speechSynthesis' in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}
 let sayTok=0;
-function stopSpeak(){sayTok++;ttsSoftCancel();try{tts&&tts.stop()}catch(e){};try{if(ttsAudio){ttsAudio.onended=ttsAudio.onerror=null;ttsAudio.pause();ttsAudio=null}}catch(e){}}
+function stopSpeak(){sayTok++;try{speechSynthesis.cancel()}catch(e){};try{tts&&tts.stop()}catch(e){}}
 /* 모든 안내를 짧은 '화장실 안내'와 같은 빠르기로: 문장 하나씩, 같은 속도·같은 목소리로 읽고 문장 사이에 잠깐 쉬어요 */
-function sayOne(t,fast){return new Promise(res=>{ /* res(true) = 기기 음성으로 소리가 난 것으로 인정 */
+function sayOne(t){return new Promise(res=>{
  const r=0.92;
  if(!voice)pickVoice();
- let done=false,started=false,cur=null;const timers=[];
- /* 삼성패드는 onstart 이벤트가 늦거나 아예 오지 않는 경우가 있다. 그래도 speechSynthesis.speaking/pending이면
-    '지금 말하는 중'이다. 이때 cancel하거나 인터넷 음성으로 넘기면 저음·느린 구글 번역 음성(=남성처럼 들림)이 나온다. */
- const talking=()=>{try{return ('speechSynthesis' in window)&&(speechSynthesis.speaking||speechSynthesis.pending)}catch(e){return false}};
- const mark=()=>{if(started)return;started=true;try{window.__ttsProbeOk=true;window.__ttsDeviceDead=false}catch(e){}};
- const fin=ok=>{if(done)return;done=true;timers.forEach(clearTimeout);try{const i=__utts.indexOf(cur);if(i>=0)__utts.splice(i,1)}catch(e){}res(ok===undefined?started:!!ok)};
- const attempt=(useVoice,rate)=>{
-  const u=new SpeechSynthesisUtterance(t);u.lang='ko-KR';u.rate=rate;u.pitch=1;u.volume=1;
-  if(useVoice&&voice){try{u.voice=voice}catch(e){}}
-  u.onstart=mark;
-  u.onend=()=>fin(true);
-  u.onerror=e=>{try{window.__ttsErr=String((e&&e.error)||'error')}catch(_){}if(started||talking())fin(true)};
-  cur=u;__utts.push(u);if(__utts.length>8)__utts.shift();
-  try{if(speechSynthesis.paused)speechSynthesis.resume();speechSynthesis.speak(u);if(speechSynthesis.paused)speechSynthesis.resume()}catch(e){if(!started)fin(false)}
- };
- attempt(true,r);
- /* 150ms마다 확인: 이벤트가 누락돼도 speaking이면 이미 소리가 나고 있으므로 시작으로 인정한다 */
- const poll=()=>{if(done||started)return;if(talking()){mark();return}timers.push(setTimeout(poll,150))};
- timers.push(setTimeout(poll,150));
- /* 정말 아무 반응(말하는 중 신호조차)이 없을 때만 3초에 한 번 같은 여성 목소리·0.92로 조용히 다시 재생 */
- timers.push(setTimeout(()=>{if(done||started||talking())return;try{ttsSoftCancel();setTimeout(()=>{if(!done&&!started&&!talking())attempt(true,r)},60)}catch(e){}},3000));
- /* 최종 판정: 한 번이라도 시작/말하는 중 신호가 있었으면 성공. 끝까지 신호가 없고 '한국어 기기 음성'도 없을 때만 실패로 보고 인터넷 음성으로 넘긴다.
-    (한국어 기기 음성이 있으면 v41처럼 그 음성으로 나오게 두고, 절대 실패로 단정하지 않는다) */
- timers.push(setTimeout(()=>{if(done)return;
-  if(started||talking()){mark();fin(true);return}
-  let ko=0;try{ko=speechSynthesis.getVoices().filter(v=>/^ko/i.test(v.lang)).length}catch(e){}
-  try{window.__ttsNoSignal=(window.__ttsNoSignal||0)+1}catch(e){}
-  if(!ko){try{window.__ttsDeviceDead=true;window.__ttsDeadAt=Date.now();window.__ttsDeadKo=0}catch(e){}fin(false);return}
-  fin(true)},Math.max(9000,3000+t.length*300)));
- /* 이벤트가 끝까지 안 와도 잠기지 않게 넉넉한 안전 타임아웃(소리는 나고 있으면 성공 처리) */
- timers.push(setTimeout(()=>{if(done)return;fin(started||talking()||!('speechSynthesis' in window))},Math.max(9500,3200+t.length*320)));
-})}
+ const u=new SpeechSynthesisUtterance(t);u.lang='ko-KR';u.rate=r;u.pitch=1;try{if(voice)u.voice=voice}catch(e){}
+ let done=false;const fin=()=>{if(done)return;done=true;clearTimeout(tm);res()};
+ const tm=setTimeout(fin,1500+t.length*260/r);u.onend=fin;u.onerror=fin;speechSynthesis.speak(u)})}
 async function deviceSpeak(text){
  if(!('speechSynthesis' in window))return false;
- if(window.__ttsDeviceDead===true){
-  /* 한국어 기기 음성이 없는 기기에서만 이 플래그가 선다. 60초 뒤에는 다시 기기 음성부터 시도한다. */
-  if(!(window.__ttsDeadAt&&Date.now()-window.__ttsDeadAt>60000))return false;
-  window.__ttsDeviceDead=false;
- }
- /* 말 중이 아닐 때 cancel() → 곧바로 speak()는 함께 취소됨(iOS·삼성). 취소는 말 중일 때만, 취소했으면 60ms 뒤 시작 */
- if(ttsSoftCancel())await new Promise(r=>setTimeout(r,60));
- const my=++sayTok;
- try{if(speechSynthesis.paused)speechSynthesis.resume()}catch(e){}
+ speechSynthesis.cancel();const my=++sayTok;
  const parts=String(text).split(/(?<=[.?!])\s+/).map(s=>s.trim()).filter(Boolean);
- let any=false;
- for(let i=0;i<parts.length;i++){
-  if(my!==sayTok)return true;
-  const ok=await sayOne(parts[i]);
-  if(my!==sayTok)return true;
-  if(ok)any=true;
-  else if(!any)return false;
-  if(i<parts.length-1)await new Promise(r=>setTimeout(r,40));
- }
- return any}
-/* 기기 음성이 무음인 패드(한국어 TTS 미설치·웹뷰 차단)를 위한 인터넷 음성 안내 */
-function netChunks(text){const out=[];String(text).split(/(?<=[.?!,~])\s+/).forEach(s=>{
- s=String(s).trim();if(!s)return;
- while(s.length>140){let k=s.lastIndexOf(' ',140);if(k<40)k=140;out.push(s.slice(0,k).trim());s=s.slice(k).trim()}
- if(s)out.push(s)});return out}
-function netSpeak(text){return new Promise(res=>{
- const myTok=sayTok,ch=netChunks(text);
- if(!ch.length){res(false);return}
- let i=0,okAny=false,ended=false;
- const fin=ok=>{if(ended)return;ended=true;try{if(ttsAudio){ttsAudio.onended=ttsAudio.onerror=null;ttsAudio.pause();ttsAudio=null}}catch(e){}res(!!ok)};
- const next=()=>{
-  if(ended)return;
-  if(myTok!==sayTok||i>=ch.length){fin(okAny);return}
-  const t=ch[i++],a=new Audio();ttsAudio=a;
-  a.preload='auto';a.src='https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ko&q='+encodeURIComponent(t);
-  try{a.playbackRate=1.12}catch(e){}
-  let step=false;const go=ok=>{if(step)return;step=true;clearTimeout(to);if(ok){okAny=true;setTimeout(next,60)}else fin(okAny)};
-  const to=setTimeout(()=>go(a.currentTime>0),8000);
-  a.onended=()=>go(true);a.onerror=()=>go(false);
-  try{const p=a.play();if(p&&p.catch)p.catch(()=>go(false))}catch(e){go(false)}
- };
- next();
-})}
+ for(let i=0;i<parts.length;i++){if(my!==sayTok)return true;await sayOne(parts[i]);if(my!==sayTok)return true;if(i<parts.length-1)await new Promise(r=>setTimeout(r,40))}
+ return true}
 /* 음성용 시간 읽기 통일: 15시 30분 → 십오시 삼십분, 09:30~15:00 → 구시 삼십분부터 십오시까지 */
 const SD=['','일','이','삼','사','오','육','칠','팔','구'];
 function sino(n){n=+n;if(!n)return '영';const t=Math.floor(n/10),o=n%10;return (t>1?SD[t]:'')+(t?'십':'')+SD[o]}
@@ -1064,10 +974,9 @@ async function speak(text){
 async function speak0(text){
  const eng=S().engine;if(!text||eng==='off')return;text=sayText(text);
  if(eng==='claude'&&tts){try{await tts.speak(text,{language:'ko',voice:S().claudeVoice||'buttery',rate:Math.min(1.5,Math.max(.7,+S().rate||1))});return}catch(e){if(e&&e.code==='viewer_stopped')return}}
- /* ① 기기(패드) 음성 → ② 기기 음성이 무음이면 인터넷 음성 → ③ 그래도 안 되면 클로드 음성 */
+ /* 기기 음성 한 가지로 통일: 같은 목소리만 써요 */
  if(!voice)pickVoice();
  if(await deviceSpeak(text))return;
- if(await netSpeak(text))return;
  if(tts){try{await tts.speak(text,{language:'ko',voice:S().claudeVoice||'buttery'})}catch(e){}}}
 
 /* QR 코드 (외부 라이브러리 없이 페이지 안에서 만들어요) */
@@ -1511,13 +1420,7 @@ $('testIn').onkeydown=e=>{if(e.key==='Enter')$('testGo').click()};
 function fillSet(){try{const sel=$('voiceSel'),cur=S().voiceName||'';sel.innerHTML='<option value="">자동 (성별에 맞춰 고르기)</option>'+speechSynthesis.getVoices().filter(v=>/^ko/i.test(v.lang)).map(v=>`<option value="${esc(v.name)}">${esc(v.name)}${FEM.test(v.name)?' · 여성':MAL.test(v.name)?' · 남성':''}</option>`).join('');sel.value=cur}catch(e){}document.querySelectorAll('[data-s]').forEach(el=>el.value=S()[el.dataset.s])}
 function readSet(){document.querySelectorAll('[data-s]').forEach(el=>{let v=el.value;if(el.type==='number')v=+v;M.set[el.dataset.s]=v});if(!/^\d{4}$/.test(String(M.set.pin)))M.set.pin='0000'}
 $('setSave').onclick=()=>{readSet();pickVoice();applyTexts();saveMenu($('setMsg'))};
-$('setHear').onclick=async()=>{try{localStorage.setItem('lobbyAI.voiceOk','1')}catch(e){}readSet();pickVoice();
- let vs=[];try{vs=speechSynthesis.getVoices().filter(v=>/^ko/i.test(v.lang)).map(v=>v.name)}catch(e){}
- window.__ttsProbeOk=false;const t0=Date.now();
- await speak('궁금하신 업무를 눌러 주세요.');
- const byNet=window.__ttsDeviceDead===true;
- setMsg($('setMsg'),`음성 확인: ${byNet?'기기 음성이 무음이라 인터넷 음성으로 재생':'기기 음성으로 재생'} · 선택된 목소리 ${voice?voice.name:'시스템 기본(ko-KR)'} · 한국어 목소리 ${vs.length}개${vs.length?'('+vs.slice(0,3).join(', ')+')':''} · ${Date.now()-t0}ms`,byNet);
-};
+$('setHear').onclick=()=>{try{localStorage.setItem('lobbyAI.voiceOk','1')}catch(e){}readSet();pickVoice();speak('궁금하신 업무를 눌러 주세요.')};
 $('openBoard').onclick=()=>{$('admin').classList.add('hide');location.hash='manager'};
 function renderLog(){
  computeStats();const items=LOGS.filter(l=>!l.kind);
@@ -1946,7 +1849,7 @@ document.addEventListener('selectstart',e=>{if(!e.target.closest||!e.target.clos
 }
 </style>
 <script id="ttsUnlock">/* 아이폰·패드: 첫 터치 때 음성을 깨워 두어, 그 뒤 안내가 바로 나오게 해요 */
-document.addEventListener('pointerdown',function(){ttsUnlock()},{capture:true,passive:true});</script><style id="noticeCss">#noticePop{position:fixed;inset:0;z-index:40;background:rgba(10,20,45,.45);display:grid;place-items:center;padding:20px}#noticePop.hide{display:none}#noticePop .nb{background:#fff;border-radius:24px;max-width:760px;width:100%;padding:26px 28px 22px;box-shadow:0 20px 60px rgba(0,0,0,.3);border-top:8px solid #d25a07}#noticePop h3{margin:0 0 12px;font-size:clamp(20px,3vw,30px);color:#d25a07}#noticePop p{margin:0 0 18px;font-size:clamp(18px,2.6vw,28px);line-height:1.45;font-weight:700;color:#16213a;word-break:keep-all}#noticePop button{font:inherit;font-size:clamp(17px,2.2vw,22px);font-weight:800;padding:12px 34px;border-radius:14px;border:0;background:#0b4fc4;color:#fff}#noticePop .nf{display:flex;justify-content:space-between;align-items:center;gap:10px;color:#667;font-size:15px}@media (orientation:landscape) and (max-height:0px){#noticePop .nb{padding:14px 18px}#noticePop h3{font-size:18px;margin-bottom:6px}#noticePop p{font-size:17px;margin-bottom:10px}#noticePop button{font-size:15px;padding:8px 22px}}</style>
+document.addEventListener('pointerdown',function(){if(window.__ttsU||!('speechSynthesis' in window))return;window.__ttsU=1;try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;u.lang='ko-KR';speechSynthesis.speak(u)}catch(e){}},{capture:true,passive:true});</script><style id="noticeCss">#noticePop{position:fixed;inset:0;z-index:40;background:rgba(10,20,45,.45);display:grid;place-items:center;padding:20px}#noticePop.hide{display:none}#noticePop .nb{background:#fff;border-radius:24px;max-width:760px;width:100%;padding:26px 28px 22px;box-shadow:0 20px 60px rgba(0,0,0,.3);border-top:8px solid #d25a07}#noticePop h3{margin:0 0 12px;font-size:clamp(20px,3vw,30px);color:#d25a07}#noticePop p{margin:0 0 18px;font-size:clamp(18px,2.6vw,28px);line-height:1.45;font-weight:700;color:#16213a;word-break:keep-all}#noticePop button{font:inherit;font-size:clamp(17px,2.2vw,22px);font-weight:800;padding:12px 34px;border-radius:14px;border:0;background:#0b4fc4;color:#fff}#noticePop .nf{display:flex;justify-content:space-between;align-items:center;gap:10px;color:#667;font-size:15px}@media (orientation:landscape) and (max-height:0px){#noticePop .nb{padding:14px 18px}#noticePop h3{font-size:18px;margin-bottom:6px}#noticePop p{font-size:17px;margin-bottom:10px}#noticePop button{font-size:15px;padding:8px 22px}}</style>
 <div id="noticePop" class="hide" role="dialog"><div class="nb"><h3>📢 오늘의 특이사항</h3><p id="noticePopT"></p><div class="nf"><span>기타 문의 → 오늘의 특이사항에서 다시 볼 수 있어요</span><button type="button" id="noticePopX">확인</button></div></div></div>
 <script id="noticeJs">(function(){const $$=id=>document.getElementById(id);
  const fill=()=>{try{const t=noticeGet();$$('noticeIn').value=t;$$('noticeMsg').textContent=t?'지금 고객 화면에 나오고 있어요':''}catch(e){}};
