@@ -1107,8 +1107,8 @@ $('pgPrev').onclick=goPrev;$('pgNext').onclick=()=>goPage(1);
  t.addEventListener('pointerup',e=>{if(sx==null)return;const dx=e.clientX-sx;sx=null;if(Math.abs(dx)>70){moved=true;if(dx<0&&!$('pgNext').disabled)goPage(1);else if(dx>0&&!$('pgPrev').disabled)goPrev()}});
  t.addEventListener('click',e=>{if(moved){e.stopPropagation();e.preventDefault();moved=false}},true);}
 setInterval(()=>{if(view==='idle'&&pg===0)adapt()},10*60000);
-/* 중메뉴(4가지 분류 안)에서 6초 동안 터치가 없으면 첫 화면으로 돌아가요 */
-var subIdleT=0;
+/* 중메뉴(4가지 분류 안)에서 6초, 결과 안내 화면에서 30초 동안 터치가 없으면 첫 화면으로 */
+var subIdleT=0,resSec=30;
 function subArm(){clearTimeout(subIdleT);subIdleT=0;
  if(view!=='idle'||cat==null)return;
  subIdleT=setTimeout(()=>{subIdleT=0;if(view!=='idle'||cat==null)return;
@@ -1117,6 +1117,13 @@ function subPoke(){if(cat!=null&&view==='idle')subArm()}
 document.addEventListener('pointerdown',subPoke,{capture:true,passive:true});
 document.addEventListener('touchstart',subPoke,{capture:true,passive:true});
 document.addEventListener('click',subPoke,{capture:true,passive:true});
+/* 결과 안내 화면: 서류·안내문을 읽을 시간을 주고 30초 뒤 복귀(터치하면 다시 30초) */
+function resGo(sec){resSec=sec;const bar=$('rBar');
+ bar.style.transition='none';bar.style.width='100%';
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{bar.style.transition='width '+sec+'s linear';bar.style.width='0%'}));
+ clearTimeout(resTimer);resTimer=setTimeout(goIdle,sec*1000)}
+function resPoke(){if(view==='result'&&resTimer)resGo(resSec)}
+document.addEventListener('pointerdown',resPoke,{capture:true,passive:true});
 $('tiles').onclick=e=>{const b=e.target.closest('.tile');if(!b)return;if(b.dataset.cat){cat=+b.dataset.cat;pg=0;renderTiles();lastTouch=Date.now();subArm();return}if(b.dataset.c!=null){const sc=M.sc[+b.dataset.i],c=sc&&sc.choices&&sc.choices[+b.dataset.c];if(c){hist=[];showResult(fromChoice(sc,c),'(화면 선택) '+c.label,false,'tile')}return}const sc=M.sc[+b.dataset.i];if(sc){hist=[];showResult(fromSc(sc),'(화면 선택) '+sc.name,false,'tile')}};
 
 let hi=0;
@@ -1269,9 +1276,8 @@ async function showResult(r,heardText,noLog,src){
  if(r.callOnly)await speak('네 고객님, 로비매니저를 바로 불러드리겠습니다.');else await speak(csSay(r,r.answer+(r.choices&&r.choices.length<=5?' '+r.choices.map((c,i)=>`${i+1}번, ${c.label}`).join('. ')+'.':'')));
  if(r.cat==='B'&&my===seq)await announce(r.title||'방문',r.call,my);
  if(my!==seq||view!=='result')return;
- const sec=r.cat==='B'?90:r.choices?40:(+S().resultSec||14);
- requestAnimationFrame(()=>requestAnimationFrame(()=>{bar.style.transition=`width ${sec}s linear`;bar.style.width='0%'}));
- resTimer=setTimeout(goIdle,sec*1000);
+ /* 결과 안내 화면은 최소 30초 유지(서류·안내문을 읽을 시간) */
+ resGo(Math.max(r.cat==='B'?90:r.choices?40:(+S().resultSec||14),30));
 }
 /* 결과 화면을 스크롤 없이 한 화면에 맞춰요: 글자를 큰 크기부터 조금씩 줄여 가며 맞춤 */
 function fitResult(){const body=$('rBody'),t=$('rText'),side=$('rSide'),big=document.body.classList.contains('big');
