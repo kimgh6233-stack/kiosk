@@ -3764,14 +3764,14 @@ html body #noticePop .nf,html body #noticePop .nf span{color:rgba(214,226,250,.6
    다음 곡을 버퍼링하며 끊겨서, ffmpeg로 3곡을 4초 크로스페이드로 이어 붙인
    **한 파일(src: bgm/lobby_bgm.mp3, 8분 35초)** 을 <audio loop> 하나로 재생한다.
    · 곡 전환 타이머·두 번째 오디오 play() 없음 → 곡 경계 끊김 원천 제거
-   · 평상시 볼륨 0.095 / 안내 음성이 나오는 동안 0.004 (평소의 4%, 끄지 않고 속삭이듯)
+   · 평상시 볼륨 0.077 / 안내 음성이 나오는 동안 0.004 (평소의 약 5%, 끄지 않고 속삭이듯)
    · iOS는 <audio>.volume이 무시될 수 있어 AudioContext + GainNode로 제어하고,
      못 쓰는 브라우저에서만 <audio>.volume 으로 대체한다(무음 사고 방지)
    · 첫 터치(pointerdown/touchstart/click)에서 ctx.resume()를 동기로 호출 — iOS 자동재생 정책
    · 켜기/끄기: 상단 오른쪽 날짜/시간을 1.5초 안에 세 번 터치, 선택은 localStorage에 기억 */
 var BGM=(function(){
  var SRC='./bgm/lobby_bgm.mp3';
- var LV_ON=0.095,LV_DUCK=0.004,IN_S=0.25,OUT_S=0.6,RESTORE_MS=300;   /* 평상시 0.095 · 안내 중 0.004(평소의 4%) */
+ var LV_ON=0.077,LV_DUCK=0.004,IN_S=0.25,OUT_S=0.6,RESTORE_MS=300;   /* 평상시 0.077 · 안내 중 0.004(평소의 약 5%) */
  var on=true,started=false,duckN=0,blocked=0,btn=null;
  var el=null,gn=null,ac=null,mg=null,ok=false,acFail=0,why='init';
  var trc=0,trt=1,mv=LV_ON,mtv=LV_ON,tick=0;
@@ -3928,7 +3928,7 @@ var BGM=(function(){
 /* 2026-12-12 사용자 요청: 키오스크가 켜져 있는 동안 5분마다 '지나간 번호표' 안내를 자동 송출.
    - 첫 터치(오디오 잠금 해제) 시점부터 5분 간격
    - 다른 안내 음성이 재생 중이거나 홈 화면이 아니면 조용해질 때까지 3초마다 미룸(겹쳐서 끊지 않음)
-   - __lobby.say() = speak() 그대로 → 배경음악 덕킹(0.095↔0.004)·MP3 캐시·기기 음성 경로 모두 기존 그대로 */
+   - __lobby.say() = speak() 그대로 → 배경음악 덕킹(0.077↔0.004)·MP3 캐시·기기 음성 경로 모두 기존 그대로 */
 (function(){
  const TEXT='지나간 번호표는 업무가 불가능하오니 다시 뽑아주시면 감사하겠습니다.';
  const PERIOD=300000,CHECK=2000,RETRY=3000;
