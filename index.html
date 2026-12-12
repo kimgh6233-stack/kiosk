@@ -3298,20 +3298,19 @@ html.kpCanvas body #kiosk{
 })();
 </script>
 <style id="bgmCss">
-/* 로비 배경음악(BGM) — 상단 우측 🎵 배경음(켜짐/꺼짐) 작은 필 버튼 */
-#bgmBtn{flex:none;display:inline-flex;align-items:center;gap:5px;min-height:34px;padding:0 13px;border-radius:999px;
- border:1.5px solid var(--line);background:#fff;font:inherit;font-size:13px;font-weight:800;color:var(--sub);
- cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;white-space:nowrap;
- -webkit-tap-highlight-color:transparent}
-#bgmBtn .bgic{font-size:15px;line-height:1}
-#bgmBtn .bgst{opacity:.72;font-weight:700;margin-left:1px}
-#bgmBtn.off{color:#9aa5b8;border-color:#e2e7ef;background:#f7f9fc}
-#bgmBtn:active{transform:scale(.97)}
-/* 1안·3안(밝은 화이트 헤더)에 맞춘 모양 — 어두운 글씨 + 연한 테두리 */
-html body header #bgmBtn{background:#fff;color:#41506b;border-color:var(--line)}
-html body header #bgmBtn.off{background:#f5f7fb;color:#9aa5b8;border-color:#e4e9f1}
-@media (max-width:520px){#bgmBtn{padding:0 10px;min-height:30px;font-size:12px}#bgmBtn .bgst{display:none}}
-@media (min-width:761px){#bgmBtn{margin-left:12px}#bgmBtn+#clock{margin-left:12px}}
+/* 로비 배경음악(BGM) — 화면에는 아무 버튼도 두지 않는다.
+   끄고 켜는 방법: 상단 오른쪽 날짜/시간(#clock)을 1.5초 안에 세 번 터치 → 켜짐↔꺼짐 (작은 토스트로만 알림) */
+#bgmBtn{display:none!important}
+#clock{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#bgmToast{position:fixed;top:76px;right:20px;z-index:9999;pointer-events:none;
+ padding:7px 13px;border-radius:999px;background:rgba(20,32,58,.92);color:#fff;
+ border:1px solid rgba(255,255,255,.20);
+ font:800 13px/1.25 inherit;letter-spacing:.2px;white-space:nowrap;
+ box-shadow:0 6px 18px -6px rgba(10,20,40,.5);
+ -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+ opacity:0;transform:translateY(-6px);transition:opacity .18s ease,transform .18s ease}
+#bgmToast.show{opacity:1;transform:translateY(0)}
+@media (max-width:520px){#bgmToast{top:44px;right:10px;font-size:12px;padding:6px 11px}}
 </style>
 <script id="bgmjs">
 /* ── 로비 배경음악(BGM) + 안내음 덕킹 ─────────────────────────────────────
@@ -3430,18 +3429,33 @@ var BGM=(function(){
    offT=setTimeout(function(){if(!on)try{els[cur].pause()}catch(e){}},800);
   }
  }
+ /* 화면에는 버튼을 두지 않는다. 날짜/시간(#clock)을 1.5초 안에 세 번 터치하면 켜짐↔꺼짐 */
+ function toast(msg){
+  var t=document.getElementById('bgmToast');
+  if(!t){t=document.createElement('div');t.id='bgmToast';t.setAttribute('role','status');t.setAttribute('aria-live','polite');document.body.appendChild(t)}
+  t.textContent=msg;t.classList.add('show');
+  clearTimeout(toast.t);toast.t=setTimeout(function(){try{t.classList.remove('show')}catch(e){}},1500);
+ }
  function mount(){
-  var hd=document.querySelector('header');if(!hd)return;
-  btn=document.getElementById('bgmBtn');
-  if(!btn){
-   btn=document.createElement('button');btn.id='bgmBtn';btn.type='button';
-   btn.onclick=function(e){e.stopPropagation();setOn(!on)};
-   var ck=document.getElementById('clock');
-   if(ck&&ck.parentNode===hd&&ck.nextSibling)hd.insertBefore(btn,ck.nextSibling);
-   else if(ck&&ck.parentNode===hd)hd.appendChild(btn);
-   else hd.appendChild(btn);
-  }else{btn.onclick=function(e){e.stopPropagation();setOn(!on)}}
-  paint();
+  var old=document.getElementById('bgmBtn');
+  if(old&&old.parentNode)old.parentNode.removeChild(old);   /* 예전 화면에 남은 버튼도 숨김 */
+  btn=null;
+  var ck=document.getElementById('clock')||document.querySelector('header #clock');
+  if(!ck||ck.__bgmTap)return;
+  ck.__bgmTap=1;
+  ck.setAttribute('title','날짜를 세 번 누르면 배경음이 켜지거나 꺼집니다');
+  var n=0,last=0,lastEvt=0;
+  function tap(){
+   var now=Date.now();
+   if(now-lastEvt<60)return;               /* 같은 터치의 pointerdown+click 중복 방지 */
+   lastEvt=now;
+   if(now-last>1500)n=0;                   /* 1.5초 넘게 쉬면 처음부터 */
+   last=now;n++;
+   if(n>=3){n=0;setOn(!on);toast(on?'🎵 배경음 켜짐':'🎵 배경음 꺼짐')}
+  }
+  ck.addEventListener('pointerdown',tap);
+  ck.addEventListener('touchstart',tap,{passive:true});
+  ck.addEventListener('click',tap);
  }
  function gest(e){
   if(e&&e.target&&e.target.closest&&e.target.closest('#bgmBtn'))return;
