@@ -3490,7 +3490,7 @@ html body #tiles.cats .tile.cat{
     0 16px 36px -14px rgba(10,50,130,.60),
     0 4px 12px rgba(10,50,130,.16),
     inset 0 1px 0 rgba(255,255,255,.10)!important;
-  overflow:hidden!important;
+  overflow:visible!important;
   transform:none!important;
 }
 html body #tiles.cats .tile.cat::before{display:none!important}     /* 금색 책갈피 없음 */
@@ -3545,9 +3545,11 @@ html body #tiles.cats .tile.cat small.cnt{
   z-index:2!important;
 }
 html body #tiles.cats .tile.cat small.cnt::after{content:none!important;display:none!important}
-/* 터치 안내 배지(3초 무터치) */
+/* 터치 안내 배지(3초 무터치) — 카드 우하단, 업무 수와 겹치지 않게 */
 html body #tiles.cats .tile.cat .k7Click,
 html body #tiles.cats .tile.cat .hot{
+  position:absolute!important;top:auto!important;bottom:clamp(10px,1.7vh,20px)!important;
+  right:clamp(14px,1.5vw,26px)!important;left:auto!important;
   background:#fff!important;color:var(--a3)!important;border:0!important;
   box-shadow:0 6px 16px rgba(3,18,56,.24)!important;
   font-weight:800!important;letter-spacing:-.01em;
@@ -3752,7 +3754,11 @@ html body #kpInfo.d3{background:var(--a3)!important;color:#fff!important}
 html.kpCanvas{background:#0d3b8e!important}
 html.kpCanvas body{background:#0d3b8e!important}
 /* 세로 화면: 인사말 두 줄은 숨기고 7안 배치 그대로 */
-@media (orientation:portrait){#an3eyebrow,#an3tag{display:none!important}}
+@media (orientation:portrait){
+  #an3eyebrow,#an3tag{display:none!important}
+  html body .hero .miclbl{margin-top:12px!important;margin-bottom:0!important}
+  html body .hero .ladder{margin-top:16px!important}
+}
 
 /* 휴대폰 가로(7안의 720px 가상 캔버스): 화면 폭이 아니라 캔버스 폭 기준으로 글자를 다시 잡아
    패드에서 보던 크기 그대로 보이게 합니다 (vw 값은 실제 폰 폭 기준이라 그대로 두면 너무 작아짐) */
