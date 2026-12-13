@@ -945,7 +945,7 @@ function stopSpeak(){sayTok++;try{speechSynthesis.cancel()}catch(e){};try{tts&&t
    미리 만들어 둔 Edge TTS(ko-KR-SunHiNeural) 문장별 MP3(./tts/{hash}.mp3)를 재생해요.
    기기 음성이 정상인 크롬·Safari·삼성 인터넷·삼성패드에서는 예전처럼 기기 음성만 써요. */
 let mp3Mode=0,mp3El=null,mp3Played=0;
-const MP3_H='116f407e-9173b0d2,11b0de77-4e1b122f,1204c9ca-2de9399a,126b8373-d3ae0525,130d1d25-9fccd017,133c511e-50dd2bac,1366bf36-42936a2a,13c1614e-ee455a42,141be0c4-cdf9cde0,14631c1a-7ff1c3f6,15a54b06-c98d0b04,15bdc673-7ff2c4f7,15bf0ccb-799f5361,1645b9b1-84b1f66f,166b7e75-e01ef537,171e4722-99f3860e,1897d97d-7134122b,18e224c3-d0dd7be9,18e6de44-aece63a2,190451a1-40199fc7,1943bc21-826a45a7,1a2fdafd-5bb74607,1af250bb-932bc9ff,1c4de10b-75ae672b,1d45dbb1-8bf0ba23,1d4b0193-208ae91f,1e51477d-91521f0f,1e73c849-d3a4b4d3,1f4958fa-bfb022f0,1fc948c2-65fb42de,1fd0298-fc1d5bda,1ff5856d-22244997,227f0c94-deb4d67e,22ecd731-48f2b993,236158f3-233fefe3,238bfab0-6e7559e2,23ba2417-cb968a6b,2407c5a2-e498432e,24200a1c-f0fb568,24989cdf-672e8907,24e9de7b-a966108b,255fcd09-25132ae9,2562b330-26ae617e,256b9984-bca94636,257296f2-1a7f902e,258b80f3-aace3833,25e97137-28d9f46d,26dbd316-2c2c692e,27793ad1-3c668a09,2812e6db-b95f4417,2966169f-76984d5f,2a65ca61-32f6b763,2b5f6408-6c34dc92,2ba9e906-6fe728c2,2c545f56-b4ef941a,2d274f9d-55717abf,2df83ac5-e8ef54b,2e6b5e4b-48200ac7,2ed738-b1f1746a,2fce7f84-8e527e5a,2fe9c384-83db8d56,3006ce5d-f264474d,305a9c07-37d521af,32f1da0e-65d58c0a,33f5bf41-82fd8329,343a53ac-5e548d4e,346464de-498f3112,34806f94-6feb1cd8,3492695b-46579593,35294663-de74313,376fd8ff-5b9e6bb9,37bbc588-a895330e,38769067-1659f3d7,387c5e8a-f18b4cce,38d6dcde-697d5762,3902778-65222722,3ab5d5ed-90ab6307,3ad10584-b8795a72,3b1f5400-f92b1812,3c06f872-46e7f2ae,3c13fd59-e934d95d,3c2f5c08-588f5ee0,3cb2e7bf-19603ad7,3d25bac-74a24d8a,3d83ec19-7b7b4405,3e6b175a-a4bb2ba2,3eb109a8-a05c67b2,3feb3024-ed021178,40c4ffb6-60a45e62,40d8e226-99c0e522,41c46639-85f82907,42f7104c-562d1088,430b7c38-f67635c,433f452a-c6b455c8,437d607d-8842b3df,438749e4-61685a32,46316286-ddd63974,465e6a51-6585eae5,46ba5af0-8555cb4a,46bd70fc-1be5f0ce,488c1b78-235346aa,48b5d0eb-200e37a5,48ce7b4a-c1d98b1e,49e56435-88959387,4b12dfd9-8d51c0d3,4ba13d00-9f87eed6,4bbb196d-b0ad1577,4c9243c0-69caf78e,4e999aee-c190f952,507d992a-5ad2762e,50d463c0-f6d68d0c,50ff6b86-9944e61a,512e8238-c19ed076,51812d2b-e28f23fb,51e3c74d-cad11b8f,5304ea67-61502edb,544811fa-82a24304,549c078b-e80ee5c3,5576c10e-5789ca62,559a99a9-6477fd3b,55e49f38-ad04063a,55f2f53b-5f7ebbb3,5768cdbf-4f500321,581d4bac-98f29502,58e58d50-8af8a38,59096a2e-8b2030ce,5a3654fa-24c18334,5b28406a-be3dc9dc,5ba7dc0b-7a2f0739,5cd479e0-17b3ae56,5d17866b-ae87ab51,5d6f5004-1c5cdbc6,5e73848e-8307f6aa,5f128778-d7c440ac,5f3a540e-c7fae6be,5f8d1b3f-c5c22591,60bbd956-6ac3b132,622ace73-8c735835,628fa387-bbcd007f,62c7eaec-aff0d6bc,62ef851e-b385b5f2,636ab6b6-43c87376,6391da8b-4f86b503,63b7ee86-fd7734b0,63bbef60-67d953fe,63e2d700-b25285ec,6442b109-85f5e879,64ca0dfc-4defd16e,65380877-ead7203b,65bf4403-44d95ba7,6704c4dd-e7e66257,677816a8-28e5c3ca,677c3a1b-73070a7d,67a9f075-c1db2fe3,68809a8-7e57bd2,69d93c94-e28a922a,6c3fbd56-98a76ffe,6c61a455-3355b263,6ce19143-76f36833,6cf96f34-75e7b71e,6da866b4-521ec11a,6ecda0e5-c85415f3,70e91bf5-16851ff3,724242c9-d34b61d7,736fc110-597153d2,73a3a67c-d3e7ff3e,74da1c32-72acfee6,74df4407-6b06de07,751faff2-c2998282,76785a37-bf0b037,76a862a8-6ada9342,771bb5e0-9e796bd6,77b451a5-d14f9437,77c8a396-45af8584,77d0f685-a95f9073,77d465a6-a45c6682,77ec8814-3b2705e8,7851b2cc-3ed8b03a,78815bbb-80cc2413,788b6bf8-2d47d064,796a8028-6ed7f742,79e0f5-254586d9,79fb29d7-accd6acb,7aabb4a8-35285776,7b9d2689-5a14c23d,7bf0fd8a-903c866e,7cf96f6f-2f52b969,7e416517-dfe80723,7e69d9fd-34b12867,7f5eed11-9b793063,7fea46c7-119704d7,804bd489-191fad7,8100c5-c0f6cd67,812adc2f-caabe02f,81bbd554-173fc4a,81e9d896-e3cf6fb2,82a174cb-423e6775,839fea9-74d64703,83c9e0da-50bd8fe6,83d3467e-83876f28,83dba8cf-8c036651,843fa9d-6c5c1d07,84bd191f-424cb081,85493881-b0450fc1,85553c5b-c3947ef9,8648db97-958b771f,86a20353-fb6205a3,8727f180-d046376a,87500069-7b9dd6b5,876662d-42174a3f,8a72db33-7f62227f,8aee0d3f-a03ecb1,8c43a385-6aa027e3,8c45cd9d-4b855fb9,8d76e73f-729467d5,8d9283f3-efb30aeb,8e17ff26-d6e81c6a,8fc72106-880063f2,90cb1a7d-3ce0ead7,90d57525-95929a61,916db1c9-3e3903bf,9222a17f-fef7d6f7,92a306fd-9b0fac7,935539e6-6612f226,93c9d47d-60926207,93ebf01d-3106a917,944dc7b1-4ee49afb,9466779b-b5a4cf03,94ea1191-10c1861f,96fbd3a8-a35232d2,97577f13-e424c3b3,9794d269-c66bfe8b,97992005-e8053c9f,97ba538c-f8cfe68e,98c215b6-c84eaac8,9926d75b-25cfd5f7,9931fc6b-45cf3b35,99ad8d34-99bde356,99e26462-254533bc,99fbb88f-cf634067,9b3ace4b-834b9cc7,9ba8cf1a-5584238a,9be70e82-85deb1fa,9cdb53a-89e75886,9db1dd76-fe379d92,9e1bea1d-948dccfd,9e2a8f82-a2be95ee,9fff6df2-3ecb3d7c,a00dac29-b0ebd79b,a031b197-efb7614f,a1020504-f5c33866,a2545c3b-23655a43,a2aed4fe-f5957612,a3fb97d5-e516197,a4085228-7c8a3e4,a52aba6b-9fdc7015,a5769abc-e38b17fa,a5d71474-93eee202,a632f040-621b21e6,a64a157e-302b1cca,a680c06f-9363106f,a700724f-f81d529f,a71d9e4a-c190bac6,a7cf5438-80f0a216,a8d7a430-349af30c,a8e744e0-37b382ea,a8f7d5fd-72fe82ef,a9a1bf29-a860c3bb,aaa820c1-3430fc5b,ab7892a0-d6934b5e,ab901c5c-6e8a9b5a,abc0f8f6-acfa0ad2,ac0918d8-3c6a82a2,ac19c04d-eeaf0c53,ac9303d5-6c4fd3ad,ad7d4d39-99455567,ad82d71b-50ddec7f,af04eb0f-cd1f097b,af8e3ecd-ca778ae3,af93c216-55df245e,af9b4649-2c57e8c9,b0b68bae-7d81c392,b12af3ad-40b61247,b230299d-6a8d9aff,b29fd3e7-8f62ae9b,b2c84f51-22e08867,b3ab6a86-3a338642,b5e0ee78-646d0e46,b6318efc-b6ac14be,b6fdc66e-3fb4e3fa,b7074444-ea83b26c,b75c2843-91b659cf,b7c5cf4c-eaf28afa,b835aed-86568897,ba2f7605-3ce3bb7b,ba3a1cee-a8c883d2,ba691d1b-596edded,ba7cc6f3-9eebe7d9,baf12527-c4076297,bb3b7f8f-86be9b8f,bb54aa8e-7f862b2,bb9d72df-51ce982b,bbbaacaa-1e8192d2,bd7e06aa-4379dcf6,be2915e3-d595ac5d,be59fd60-e94a57da,bf8953e1-cf64fcef,c088d87e-74fe132e,c1b7f14-c173bd9c,c1d2556-91812ca,c2735d2e-97650356,c2a3f392-d7223896,c2da746b-6729f4eb,c5627c49-ba823ceb,c5d54b81-6b065b11,c64dbed4-ff4f7428,c6568280-3f1d5ac0,c6aa2ee7-2128fc13,c6ad1839-b0ac9b43,c759a52-78575b28,c7714a3e-7554d47a,c805f15c-71372eba,c8508bad-96231981,c9ae4d9c-5319544,c9f021fa-5d622b06,ca07658f-62ca19bf,ca23f470-ae02091e,ca285ece-af45147e,ca398ebe-5926be2a,ca59cde1-fdc3dd5d,ca9f03dc-a4ad4862,caab0db8-9d42e226,cbc33c7-274dd96f,cc30b974-d0a0600e,cd691412-866dd16e,ce46b31-14c7ddf,ce5c8083-d0de92cb,cf3d0f3b-1a8bd93b,d1f03be6-11154642,d1ff5e4a-55dacea6,d231b9ae-82236338,d2a814a2-24d06566,d321c9e-a411de62,d42d9df7-84ae3fc9,d4afb28a-6f9f604e,d4bd6384-21988766,d4c05b27-e332d0f,d5684611-582791b,d5f3bc4d-efa6af97,d641dd07-215546bf,d691617a-2ac22480,d8013486-b5b4a694,d84eed1b-49371ff3,d8dbf87a-2d02ed18,d986e9a5-2a1b5e8d,daa8af5-f1bb9467,db9e20b0-750cbc6,dc1294d0-6896f096,dc22eac5-1a2d9903,dc80d17-a2e1a4f,dd144ea7-de957fb7,ddc81fb8-a2b36d18,deaec75d-7f72fc3b,df60614f-8041d1bf,e081ea41-5a070f9b,e0db661f-66876043,e2778205-5e53d4f9,e38d62cf-429f4fcd,e39bc62f-8e4588ff,e42033af-fb1e497d,e43676da-26ac74fe,e4419304-59c1ab56,e5c400e4-109e763a,e5cf64b9-e571d313,e6ea5fe4-81352564,e72c15cf-d6517b0f,e7bfd036-dcd63558,e8957da7-7cd954af,e8a0b811-ff6b9f83,e93475a-a53f9f3e,e98cf2d8-3b92119e,ea1fa280-364c2dc6,ea4c2962-789847ce,ea54dce8-7c5fdfd2,ea57edd6-29228366,eb0293f1-da99f5f7,ebcb8981-249c378b,ec2b0f98-74e99d8a,ec9d258-4f26f7c2,ed115c59-50d38443,edb02d0e-1519d41a,ee2547ce-8aff2a0a,ef3226de-465ab322,f007cb44-4d3d8eca,f1338726-da85f792,f1d1b7f6-a773b44c,f307c710-f21e06b2,f36096af-f522610f,f3638585-85fde78b,f393c42c-6520a706,f46e71d0-defcf7c6,f4ac75cb-bff3b4cb,f4dcac9b-a4545311,f5243c5f-d95a8b7f,f5634afa-ab3d4610,f5987ab9-562966f7,f5d31bca-42abbfda,f7921eae-a894774a,f82e7963-f2398e4d,f8c60acb-302b4be5,f9773679-d105af29,f98de249-c7caabd7,f9e3fc3e-8264dd06,fa9bdec7-7317b65d,facba359-e85f296b,fb17a6d6-adb21bea,fc896d26-ce0d06d2,fe85a9e-552331f0,fed07d2f-bf283edd,ff4ad459-48a4a723,fffdb4ca-685455da',MP3_KEY=new Set(MP3_H?MP3_H.split(','):[]);
+const MP3_H='116f407e-9173b0d2,11b0de77-4e1b122f,1204c9ca-2de9399a,126b8373-d3ae0525,130d1d25-9fccd017,133c511e-50dd2bac,1366bf36-42936a2a,13c1614e-ee455a42,141be0c4-cdf9cde0,14631c1a-7ff1c3f6,15a54b06-c98d0b04,15bdc673-7ff2c4f7,15bf0ccb-799f5361,1645b9b1-84b1f66f,166b7e75-e01ef537,171e4722-99f3860e,1897d97d-7134122b,18e224c3-d0dd7be9,18e6de44-aece63a2,190451a1-40199fc7,1943bc21-826a45a7,1a2fdafd-5bb74607,1af250bb-932bc9ff,1c4de10b-75ae672b,1d45dbb1-8bf0ba23,1d4b0193-208ae91f,1e51477d-91521f0f,1e73c849-d3a4b4d3,1f4958fa-bfb022f0,1fc948c2-65fb42de,1fd0298-fc1d5bda,1ff5856d-22244997,227f0c94-deb4d67e,22ecd731-48f2b993,236158f3-233fefe3,238bfab0-6e7559e2,23ba2417-cb968a6b,2407c5a2-e498432e,24200a1c-f0fb568,24989cdf-672e8907,24e9de7b-a966108b,255fcd09-25132ae9,2562b330-26ae617e,256b9984-bca94636,257296f2-1a7f902e,258b80f3-aace3833,25e97137-28d9f46d,26dbd316-2c2c692e,27793ad1-3c668a09,2812e6db-b95f4417,2966169f-76984d5f,2a65ca61-32f6b763,2b5f6408-6c34dc92,2ba9e906-6fe728c2,2c545f56-b4ef941a,2d274f9d-55717abf,2df83ac5-e8ef54b,2e6b5e4b-48200ac7,2ed738-b1f1746a,2fce7f84-8e527e5a,2fe9c384-83db8d56,3006ce5d-f264474d,305a9c07-37d521af,32f1da0e-65d58c0a,33f5bf41-82fd8329,343a53ac-5e548d4e,346464de-498f3112,34806f94-6feb1cd8,3492695b-46579593,35294663-de74313,376fd8ff-5b9e6bb9,37bbc588-a895330e,38769067-1659f3d7,387c5e8a-f18b4cce,38d6dcde-697d5762,3902778-65222722,3ab5d5ed-90ab6307,3ad10584-b8795a72,3b1f5400-f92b1812,3c06f872-46e7f2ae,3c13fd59-e934d95d,3c2f5c08-588f5ee0,3cb2e7bf-19603ad7,3d25bac-74a24d8a,3d83ec19-7b7b4405,3e6b175a-a4bb2ba2,3eb109a8-a05c67b2,3feb3024-ed021178,40c4ffb6-60a45e62,40d8e226-99c0e522,41c46639-85f82907,42f7104c-562d1088,430b7c38-f67635c,433f452a-c6b455c8,437d607d-8842b3df,438749e4-61685a32,46316286-ddd63974,465e6a51-6585eae5,46ba5af0-8555cb4a,46bd70fc-1be5f0ce,488c1b78-235346aa,48b5d0eb-200e37a5,48ce7b4a-c1d98b1e,49e56435-88959387,4b12dfd9-8d51c0d3,4ba13d00-9f87eed6,4bbb196d-b0ad1577,4c9243c0-69caf78e,4e999aee-c190f952,507d992a-5ad2762e,50d463c0-f6d68d0c,50ff6b86-9944e61a,512e8238-c19ed076,51812d2b-e28f23fb,51e3c74d-cad11b8f,5304ea67-61502edb,544811fa-82a24304,549c078b-e80ee5c3,5576c10e-5789ca62,559a99a9-6477fd3b,55e49f38-ad04063a,55f2f53b-5f7ebbb3,5768cdbf-4f500321,581d4bac-98f29502,58e58d50-8af8a38,59096a2e-8b2030ce,5a3654fa-24c18334,5b28406a-be3dc9dc,5ba7dc0b-7a2f0739,5cd479e0-17b3ae56,5d17866b-ae87ab51,5d6f5004-1c5cdbc6,5e73848e-8307f6aa,5f128778-d7c440ac,5f3a540e-c7fae6be,5f8d1b3f-c5c22591,60bbd956-6ac3b132,622ace73-8c735835,628fa387-bbcd007f,62c7eaec-aff0d6bc,62ef851e-b385b5f2,636ab6b6-43c87376,6391da8b-4f86b503,63b7ee86-fd7734b0,63bbef60-67d953fe,63e2d700-b25285ec,6442b109-85f5e879,64ca0dfc-4defd16e,65380877-ead7203b,65bf4403-44d95ba7,6704c4dd-e7e66257,677816a8-28e5c3ca,677c3a1b-73070a7d,67a9f075-c1db2fe3,68809a8-7e57bd2,69d93c94-e28a922a,6c3fbd56-98a76ffe,6c61a455-3355b263,6ce19143-76f36833,6cf96f34-75e7b71e,6da866b4-521ec11a,6ecda0e5-c85415f3,70e91bf5-16851ff3,724242c9-d34b61d7,736fc110-597153d2,73a3a67c-d3e7ff3e,74da1c32-72acfee6,74df4407-6b06de07,751faff2-c2998282,76785a37-bf0b037,76a862a8-6ada9342,771bb5e0-9e796bd6,77b451a5-d14f9437,77c8a396-45af8584,77d0f685-a95f9073,77d465a6-a45c6682,77ec8814-3b2705e8,7851b2cc-3ed8b03a,78815bbb-80cc2413,788b6bf8-2d47d064,796a8028-6ed7f742,79e0f5-254586d9,79fb29d7-accd6acb,7aabb4a8-35285776,7b9d2689-5a14c23d,7bf0fd8a-903c866e,7cf96f6f-2f52b969,7e416517-dfe80723,7e69d9fd-34b12867,7f5eed11-9b793063,7fea46c7-119704d7,804bd489-191fad7,8100c5-c0f6cd67,812adc2f-caabe02f,81bbd554-173fc4a,81e9d896-e3cf6fb2,82a174cb-423e6775,839fea9-74d64703,83c9e0da-50bd8fe6,83d3467e-83876f28,83dba8cf-8c036651,843fa9d-6c5c1d07,84bd191f-424cb081,85493881-b0450fc1,85553c5b-c3947ef9,8648db97-958b771f,86a20353-fb6205a3,8727f180-d046376a,87500069-7b9dd6b5,876662d-42174a3f,8a72db33-7f62227f,8aee0d3f-a03ecb1,8c43a385-6aa027e3,8c45cd9d-4b855fb9,8d76e73f-729467d5,8d9283f3-efb30aeb,8e17ff26-d6e81c6a,8fc72106-880063f2,90cb1a7d-3ce0ead7,90d57525-95929a61,916db1c9-3e3903bf,9222a17f-fef7d6f7,92a306fd-9b0fac7,935539e6-6612f226,93c9d47d-60926207,93ebf01d-3106a917,944dc7b1-4ee49afb,9466779b-b5a4cf03,94ea1191-10c1861f,96fbd3a8-a35232d2,97577f13-e424c3b3,9794d269-c66bfe8b,97992005-e8053c9f,97ba538c-f8cfe68e,98c215b6-c84eaac8,9926d75b-25cfd5f7,9931fc6b-45cf3b35,99ad8d34-99bde356,99e26462-254533bc,99fbb88f-cf634067,9b3ace4b-834b9cc7,9ba8cf1a-5584238a,9be70e82-85deb1fa,9cdb53a-89e75886,9db1dd76-fe379d92,9e1bea1d-948dccfd,9e2a8f82-a2be95ee,9fff6df2-3ecb3d7c,a00dac29-b0ebd79b,a031b197-efb7614f,a1020504-f5c33866,a2545c3b-23655a43,a2aed4fe-f5957612,a3fb97d5-e516197,a4085228-7c8a3e4,a52aba6b-9fdc7015,a5769abc-e38b17fa,a5d71474-93eee202,a632f040-621b21e6,a64a157e-302b1cca,a680c06f-9363106f,a700724f-f81d529f,a71d9e4a-c190bac6,a7cf5438-80f0a216,a8d7a430-349af30c,a8e744e0-37b382ea,a8f7d5fd-72fe82ef,a9a1bf29-a860c3bb,aaa820c1-3430fc5b,ab7892a0-d6934b5e,ab901c5c-6e8a9b5a,abc0f8f6-acfa0ad2,ac0918d8-3c6a82a2,ac19c04d-eeaf0c53,ac9303d5-6c4fd3ad,ad7d4d39-99455567,ad82d71b-50ddec7f,af04eb0f-cd1f097b,af8e3ecd-ca778ae3,af93c216-55df245e,af9b4649-2c57e8c9,b0b68bae-7d81c392,b12af3ad-40b61247,b230299d-6a8d9aff,b29fd3e7-8f62ae9b,b2c84f51-22e08867,b3ab6a86-3a338642,b5e0ee78-646d0e46,b6318efc-b6ac14be,b6fdc66e-3fb4e3fa,b7074444-ea83b26c,b75c2843-91b659cf,b7c5cf4c-eaf28afa,b835aed-86568897,ba2f7605-3ce3bb7b,ba3a1cee-a8c883d2,ba691d1b-596edded,ba7cc6f3-9eebe7d9,baf12527-c4076297,bb3b7f8f-86be9b8f,bb54aa8e-7f862b2,bb9d72df-51ce982b,bbbaacaa-1e8192d2,bd7e06aa-4379dcf6,be2915e3-d595ac5d,be59fd60-e94a57da,bf8953e1-cf64fcef,c088d87e-74fe132e,c1b7f14-c173bd9c,c1d2556-91812ca,c2735d2e-97650356,c2a3f392-d7223896,c2da746b-6729f4eb,c5627c49-ba823ceb,c5d54b81-6b065b11,c64dbed4-ff4f7428,c6568280-3f1d5ac0,c6aa2ee7-2128fc13,c6ad1839-b0ac9b43,c759a52-78575b28,c7714a3e-7554d47a,c805f15c-71372eba,c8508bad-96231981,c9ae4d9c-5319544,c9f021fa-5d622b06,ca07658f-62ca19bf,ca23f470-ae02091e,ca285ece-af45147e,ca398ebe-5926be2a,ca59cde1-fdc3dd5d,ca9f03dc-a4ad4862,caab0db8-9d42e226,cbc33c7-274dd96f,cc30b974-d0a0600e,cd691412-866dd16e,ce46b31-14c7ddf,ce5c8083-d0de92cb,cf3d0f3b-1a8bd93b,d1f03be6-11154642,d1ff5e4a-55dacea6,d231b9ae-82236338,d2a814a2-24d06566,d321c9e-a411de62,d42d9df7-84ae3fc9,d4afb28a-6f9f604e,d4bd6384-21988766,d4c05b27-e332d0f,d5684611-582791b,d5f3bc4d-efa6af97,d641dd07-215546bf,d691617a-2ac22480,d8013486-b5b4a694,d84eed1b-49371ff3,d8dbf87a-2d02ed18,d986e9a5-2a1b5e8d,daa8af5-f1bb9467,db9e20b0-750cbc6,dc1294d0-6896f096,dc22eac5-1a2d9903,dc80d17-a2e1a4f,dd144ea7-de957fb7,ddc81fb8-a2b36d18,deaec75d-7f72fc3b,df60614f-8041d1bf,e081ea41-5a070f9b,e0db661f-66876043,e2778205-5e53d4f9,e38d62cf-429f4fcd,e39bc62f-8e4588ff,e42033af-fb1e497d,e43676da-26ac74fe,e4419304-59c1ab56,e5c400e4-109e763a,e5cf64b9-e571d313,e6ea5fe4-81352564,e72c15cf-d6517b0f,e7bfd036-dcd63558,e8957da7-7cd954af,e8a0b811-ff6b9f83,e93475a-a53f9f3e,e98cf2d8-3b92119e,ea1fa280-364c2dc6,ea4c2962-789847ce,ea54dce8-7c5fdfd2,ea57edd6-29228366,eb0293f1-da99f5f7,ebcb8981-249c378b,ec2b0f98-74e99d8a,ec9d258-4f26f7c2,ed115c59-50d38443,edb02d0e-1519d41a,ee2547ce-8aff2a0a,ef3226de-465ab322,f007cb44-4d3d8eca,f1338726-da85f792,f1d1b7f6-a773b44c,f307c710-f21e06b2,f36096af-f522610f,f3638585-85fde78b,f393c42c-6520a706,f46e71d0-defcf7c6,f4ac75cb-bff3b4cb,f4dcac9b-a4545311,f5243c5f-d95a8b7f,f5634afa-ab3d4610,f5987ab9-562966f7,f5d31bca-42abbfda,f7921eae-a894774a,f82e7963-f2398e4d,f8c60acb-302b4be5,f9773679-d105af29,f98de249-c7caabd7,f9e3fc3e-8264dd06,fa9bdec7-7317b65d,facba359-e85f296b,fb17a6d6-adb21bea,fc896d26-ce0d06d2,fe85a9e-552331f0,fed07d2f-bf283edd,ff4ad459-48a4a723,fffdb4ca-685455da,b809e774-b4a6e666,aa371747-89804965,2c7d6905-56e6f4e7,e72cdbcc-b779b3f4',MP3_KEY=new Set(MP3_H?MP3_H.split(','):[]);
 function mp3H(s){let h=2166136261>>>0,g=5381>>>0;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h=Math.imul(h^c,16777619)>>>0;g=(Math.imul(g,33)^c)>>>0}return h.toString(16)+'-'+g.toString(16)}
 function mp3Ko(){try{return (speechSynthesis.getVoices()||[]).filter(v=>/^ko/i.test(v.lang)).length}catch(e){return 0}}
 async function mp3Only(){
@@ -3207,20 +3207,38 @@ html body #tiles.cats .tile.cat .k7Click{
   width:auto!important;max-width:none!important;flex:none!important;
   display:inline-flex!important;align-items:center!important;justify-content:center!important;
   white-space:nowrap!important;transform:none!important;
-  opacity:0;transition:opacity .65s ease!important;
+  opacity:0;transition:none!important;
   background:linear-gradient(135deg,#DFBD69 0%,#B88B2E 100%)!important;color:#fff!important;border:1.5px solid #fff!important;border-radius:999px!important;
   font-size:16px!important;font-weight:800!important;line-height:1.25!important;padding:5px 15px!important;
   box-shadow:0 2px 6px rgba(184,139,46,.26)!important;z-index:6!important;pointer-events:none!important}
+/* '터치하세요' 배지만 바탕을 ::before 판으로 옮긴다(글자만 페이드) — '오늘 공지'(.hot)는 그대로 */
+html body #tiles.cats .tile.cat .k7Click{background:transparent!important;border-color:transparent!important;box-shadow:none!important}
 html body #tiles:not(.cats) .tile .hot{opacity:0!important;transition:opacity .65s ease!important}
 html.k7TouchHint #tiles:not(.cats) .tile .hot{opacity:1!important}
-/* 2026-12-12: 4개 분류 카드 '터치하세요' 배지 — 3.5초 등장 → 7초 유지 → 3.5초 사라짐 → 5초 숨김(총 19초 반복). opacity만 제어 */
-html.k7TouchHint #tiles.cats .tile.cat .k7Click{opacity:1;animation:k7TouchFade 19s ease-in-out infinite}
-/* 0~3.5초 나타남(0~18.42%) · 3.5~10.5초 유지(18.42~55.26%) · 10.5~14초 사라짐(55.26~73.68%) · 14~19초 숨김(73.68~100%) */
-@keyframes k7TouchFade{
+/* 2026-12-14 (2안): '터치하세요/클릭하세요' 문구와 사라지는 효과를 분리.
+   배지 바탕(::before 판)과 글자를 따로 움직여, 2초 동안 천천히 사라지는 동안에도 카드 테두리·뒤 글씨가
+   배지 안으로 비쳐 글자가 겹쳐 보이지 않는다. 판은 글자가 다 사라진 뒤 0.3초에 걷힌다.
+   나타남 3.5초 → 그대로 7초 → 글자 사라짐 2초 → 판 걷힘 0.3초 → 숨김 4.7초 (17.5초 반복) */
+html body #tiles.cats .tile.cat .k7Click::before{
+  content:''!important;position:absolute!important;inset:-1.5px!important;border-radius:inherit!important;
+  background:linear-gradient(135deg,#DFBD69 0%,#B88B2E 100%)!important;border:1.5px solid #fff!important;
+  box-shadow:0 2px 6px rgba(184,139,46,.26)!important;z-index:-1!important;pointer-events:none!important;opacity:0}
+html.k7TouchHint #tiles.cats .tile.cat .k7Click{opacity:1;animation:k7TouchText 17.5s linear infinite}
+html.k7TouchHint #tiles.cats .tile.cat .k7Click::before{animation:k7TouchPlate 17.5s linear infinite}
+/* 글자: 3.5초 나타남(0~20%) · 7초 그대로(20~60%) · 2초 사라짐(60~71.43%) · 그 뒤 0 */
+@keyframes k7TouchText{
   0%{opacity:0}
-  18.42%{opacity:1}
-  55.26%{opacity:1}
-  73.68%{opacity:0}
+  20%{opacity:1}
+  60%{opacity:1}
+  71.43%{opacity:0}
+  100%{opacity:0}
+}
+/* 바탕 판: 글자와 같이 나타나 12.5초까지 그대로 · 12.5~12.8초에 걷힘 */
+@keyframes k7TouchPlate{
+  0%{opacity:0}
+  20%{opacity:1}
+  71.43%{opacity:1}
+  73.14%{opacity:0}
   100%{opacity:0}
 }
 
@@ -3336,14 +3354,14 @@ html.kpCanvas body #kiosk{
    다음 곡을 버퍼링하며 끊겨서, ffmpeg로 3곡을 4초 크로스페이드로 이어 붙인
    **한 파일(src: bgm/lobby_bgm.mp3, 8분 35초)** 을 <audio loop> 하나로 재생한다.
    · 곡 전환 타이머·두 번째 오디오 play() 없음 → 곡 경계 끊김 원천 제거
-   · 평상시 볼륨 0.077 / 안내 음성이 나오는 동안 0.004 (평소의 약 5%, 끄지 않고 속삭이듯)
+   · 평상시 볼륨 0.0385(2026-12-14 3안으로 절반) / 안내 음성이 나오는 동안 0.002 (평소의 약 5%, 끄지 않고 속삭이듯)
    · iOS는 <audio>.volume이 무시될 수 있어 AudioContext + GainNode로 제어하고,
      못 쓰는 브라우저에서만 <audio>.volume 으로 대체한다(무음 사고 방지)
    · 첫 터치(pointerdown/touchstart/click)에서 ctx.resume()를 동기로 호출 — iOS 자동재생 정책
    · 켜기/끄기: 상단 오른쪽 날짜/시간을 1.5초 안에 세 번 터치, 선택은 localStorage에 기억 */
 var BGM=(function(){
  var SRC='./bgm/lobby_bgm.mp3';
- var LV_ON=0.077,LV_DUCK=0.004,IN_S=0.25,OUT_S=0.6,RESTORE_MS=300;   /* 평상시 0.077 · 안내 중 0.004(평소의 약 5%) */
+ var LV_ON=0.0385,LV_DUCK=0.002,IN_S=0.25,OUT_S=0.6,RESTORE_MS=300;   /* 2026-12-14 3안: 기존 0.077의 절반(0.0385) · 안내 중 0.002(평소의 약 5%) */
  var on=true,started=false,duckN=0,blocked=0,btn=null;
  var el=null,gn=null,ac=null,mg=null,ok=false,acFail=0,why='init';
  var trc=0,trt=1,mv=LV_ON,mtv=LV_ON,tick=0;
@@ -3497,25 +3515,33 @@ var BGM=(function(){
 })();
 </script>
 <script id="periodicNotice">
-/* 2026-12-12 사용자 요청: 키오스크가 켜져 있는 동안 5분마다 '지나간 번호표' 안내를 자동 송출.
-   - 첫 터치(오디오 잠금 해제) 시점부터 5분 간격
-   - 다른 안내 음성이 재생 중이거나 홈 화면이 아니면 조용해질 때까지 3초마다 미룸(겹쳐서 끊지 않음)
-   - __lobby.say() = speak() 그대로 → 배경음악 덕킹(0.077↔0.004)·MP3 캐시·기기 음성 경로 모두 기존 그대로 */
+/* 2026-12-14 사용자 승인 1안: 5분에 한 문장 → 4분(240초)마다 3문장을 0초·45초·90초 간격으로 순서대로 송출.
+   - 첫 터치(오디오 잠금 해제) 시점부터 4분 뒤 첫 송출, 이후 4분 간격
+   - 다른 안내 음성이 재생 중이거나 홈 화면이 아니면 조용해질 때까지 1초마다 미룸(겹쳐서 끊지 않음)
+   - 40초 넘게 늦어진 문장은 건너뛰고 다음 순서로 (몰아서 3문장이 연달아 나오지 않게)
+   - __lobby.say() = speak() 그대로 → 배경음악 덕킹·MP3 캐시·기기 음성 경로 모두 기존 그대로 */
 (function(){
- const TEXT='지나간 번호표는 업무가 불가능하오니 다시 뽑아주시면 감사하겠습니다.';
- const PERIOD=300000,CHECK=2000,RETRY=3000;
- let started=false,last=0,tick=null,quietTimer=null,busy=false;
- const st={fires:0,deferred:0,lastAt:0};
- /* 실제로 재생 중인 오디오만 센다(안내음 MP3). 재생이 끝나거나 멈추면 바로 빠진다. */
+ const STEPS=[
+  {at:0,text:'지나간 번호표는 업무가 불가하오니 다시 뽑아주시면 감사하겠습니다.'},
+  {at:45000,text:'종이 번호표를 뽑으시고 순번을 기다려주세요'},
+  {at:90000,text:'저를 눌러주세요. 궁금하신 업무를 도와 드리겠습니다'}
+ ];
+ const PERIOD=240000,CHECK=1000,LATE=40000;
+ let started=false,cycleAt=0,step=0,busy=false,tick=null;
+ const st={fires:0,skipped:0,waiting:0,lastAt:0,lastStep:-1,cycles:0};
+ /* 실제로 재생 중인 안내음 오디오만 센다(배경음악은 '말하는 중'이 아니므로 제외). 끝나거나 멈추면 바로 빠진다. */
  const media=new Set();
  try{
   const P=HTMLMediaElement.prototype.play;
   HTMLMediaElement.prototype.play=function(){
-   const a=this;media.add(a);
-   if(!a.__pn){a.__pn=1;
-    a.addEventListener('ended',function(){media.delete(a)});
-    a.addEventListener('pause',function(){if(a.paused)media.delete(a)});
-    a.addEventListener('emptied',function(){media.delete(a)});}
+   const a=this;
+   if(!(window.BGM&&window.BGM.els&&window.BGM.els.indexOf(a)>=0)){
+    media.add(a);
+    if(!a.__pn){a.__pn=1;
+     a.addEventListener('ended',function(){media.delete(a)});
+     a.addEventListener('pause',function(){if(a.paused)media.delete(a)});
+     a.addEventListener('emptied',function(){media.delete(a)});}
+   }
    const r=P.apply(this,arguments);
    if(r&&r.catch)r.catch(function(){media.delete(a)});
    return r};
@@ -3527,27 +3553,45 @@ var BGM=(function(){
   try{if(mediaBusy())return true}catch(e){}
   return false}
  function calm(){return !speakingNow()&&isIdle()&&!document.hidden}
- function fire(){
-  if(busy)return;
+ function say(text){
   busy=true;
-  if(!calm()){busy=false;st.deferred++;if(!quietTimer)quietTimer=setTimeout(function(){quietTimer=null;fire()},RETRY);return}
-  if(quietTimer){clearTimeout(quietTimer);quietTimer=null}
-  last=Date.now();st.fires++;st.lastAt=last;
   let p=null;
-  try{
-   if(window.__lobby&&typeof window.__lobby.say==='function')p=window.__lobby.say(TEXT);
-  }catch(e){}
+  try{if(window.__lobby&&typeof window.__lobby.say==='function')p=window.__lobby.say(text)}catch(e){}
   Promise.resolve(p).then(function(){busy=false},function(){busy=false});
+ }
+ function fireStep(i){
+  if(!STEPS[i])return;
+  st.fires++;st.lastStep=i;st.lastAt=Date.now();
+  say(STEPS[i].text);
+ }
+ function tickNow(){
+  if(!started)return;
+  const now=Date.now();
+  /* 4분이 지나면 다음 주기로 (밀려 있던 주기는 한 번에 정리) */
+  while(now-cycleAt>=PERIOD){cycleAt+=PERIOD;step=0;st.cycles++}
+  while(step<STEPS.length){
+   const due=cycleAt+STEPS[step].at;
+   if(now<due)return;
+   if(now-due>LATE){step++;st.skipped++;continue}   /* 너무 늦었으면 건너뛰고 다음 순서로 */
+   if(busy||!calm()){st.waiting++;return}           /* 조용해지면 1초 뒤 다시 시도 */
+   fireStep(step);step++;return;
+  }
  }
  function start(){
   if(started)return;
-  started=true;last=Date.now();
-  tick=setInterval(function(){if(Date.now()-last>=PERIOD&&!quietTimer)fire()},CHECK);
+  started=true;cycleAt=Date.now()+PERIOD;step=0;
+  tick=setInterval(tickNow,CHECK);
  }
  ['pointerdown','touchstart','click','keydown'].forEach(function(ev){document.addEventListener(ev,start,{once:true,passive:true})});
  /* 검증용(화면에는 없음) */
- window.__periodicNotice={state:function(){return {started:started,fires:st.fires,deferred:st.deferred,lastAt:st.lastAt,
-   period:PERIOD,text:TEXT,idle:isIdle(),speaking:speakingNow(),media:media.size}},fire:fire,start:start};
+ window.__periodicNotice={
+  state:function(){return {started:started,period:PERIOD,steps:STEPS.map(function(x){return {at:x.at,text:x.text}}),
+   step:step,cycles:st.cycles,fires:st.fires,skipped:st.skipped,waiting:st.waiting,lastStep:st.lastStep,lastAt:st.lastAt,
+   cycleElapsed:started?Date.now()-cycleAt:-1,idle:isIdle(),speaking:speakingNow(),media:media.size}},
+  fire:function(i){fireStep(i==null?step:i)},
+  tick:tickNow,
+  start:start
+ };
 })();
 </script>
 <style id="wrapBalance">
@@ -3592,15 +3636,24 @@ html body .hero #micBtn #bellTip{
   font-family:inherit!important;font-size:15px!important;font-weight:800!important;
   letter-spacing:-.01em!important;line-height:1.2!important;white-space:nowrap!important;
   z-index:2!important;cursor:pointer;
-  /* 2026-12-12: 3.5초 등장 → 7초 유지 → 3.5초 사라짐 → 5초 숨김(총 19초 반복). opacity만 제어해 레이아웃 고정 */
-  animation:bellTipFade 19s ease-in-out infinite;
+  /* 2026-12-14: 3.5초 등장 → 7초 유지 → 2초 사라짐 → 숨김(17.5초 반복). opacity만 제어해 레이아웃 고정 */
+  animation:bellTipText 17.5s linear infinite;
 }
-/* 0~3.5초 나타남(0~18.42%) · 3.5~10.5초 유지(18.42~55.26%) · 10.5~14초 사라짐(55.26~73.68%) · 14~19초 숨김(73.68~100%) */
-@keyframes bellTipFade{
+/* 2026-12-14 (2안): 문구(글자)와 사라지는 효과를 분리. 바탕 판(::before)은 글자가 다 사라진 뒤 0.3초에 걷혀서,
+   2초 동안 천천히 사라지는 동안에도 뒤에 있는 '로비매니저 도움 요청' 글씨가 배지 안으로 비치지 않는다.
+   나타남 3.5초(0~20%) → 그대로 7초(20~60%) 글자 사라짐 2초(60~71.43%) → 판 걷힘(71.43~73.14%) → 숨김 */
+@keyframes bellTipText{
   0%{opacity:0}
-  18.42%{opacity:1}
-  55.26%{opacity:1}
-  73.68%{opacity:0}
+  20%{opacity:1}
+  60%{opacity:1}
+  71.43%{opacity:0}
+  100%{opacity:0}
+}
+@keyframes bellTipPlate{
+  0%{opacity:0}
+  20%{opacity:1}
+  71.43%{opacity:1}
+  73.14%{opacity:0}
   100%{opacity:0}
 }
 @media (min-width:761px){
@@ -3623,13 +3676,22 @@ html body .hero #micBtn #bellTip{
   html body .hero #micBtn #bellTip{top:auto!important;bottom:100%!important;margin:0 0 7px 0!important}
 }
 
-/* 테마 색 */
-html body .hero button#micBtn #bellTip,
-html body .hero #micBtn #bellTip{
+/* 테마 색 — 바탕(그라데이션·테두리·그림자)은 ::before 판이 그리고, 글자만 페이드한다(2026-12-14 2안) */
+html body .hero button#micBtn #bellTip::before,
+html body .hero #micBtn #bellTip::before{
+  content:''!important;position:absolute!important;inset:-1.5px!important;border-radius:inherit!important;
   background:linear-gradient(160deg,#ffffff 0%,#f2f7ff 55%,#dde9fc 100%)!important;
-  color:#0b4fc4!important;
   border:1.5px solid rgba(210,180,120,.95)!important;
   box-shadow:0 7px 16px rgba(4,18,48,.30),inset 0 1px 0 rgba(255,255,255,.95)!important;
+  z-index:-1!important;pointer-events:none!important;opacity:0;
+  animation:bellTipPlate 17.5s linear infinite;
+}
+html body .hero button#micBtn #bellTip,
+html body .hero #micBtn #bellTip{
+  background:transparent!important;
+  color:#0b4fc4!important;
+  border:1.5px solid transparent!important;
+  box-shadow:none!important;
   text-shadow:none!important;
 }
 </style>
