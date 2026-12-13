@@ -115,7 +115,7 @@ body.big #tiles{grid-template-rows:repeat(3,minmax(0,1fr))}body.big .tile b{font
       <div class="hero">
         <div id="voiceHint" class="typeBtn" style="position:absolute;top:14px;left:50%;transform:translateX(-50%);margin:0;border-style:dashed;white-space:nowrap;font-size:15px;min-height:0;padding:6px 16px">화면을 한 번 눌러 주시면 음성으로 안내해 드리겠습니다</div>
         <h1 id="headline">궁금하신 업무를 눌러 주세요</h1>
-        <button class="mic" id="micBtn" aria-label="안내 듣기"><svg viewBox="0 0 24 24" fill="none" stroke="#0b4fc4" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg><span id="bellTip" aria-hidden="true">클릭하세요</span></button>
+        <button class="mic" id="micBtn" aria-label="안내 듣기"><svg viewBox="0 0 24 24" fill="none" stroke="#0b4fc4" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg><span id="bellTip" aria-hidden="true"><span class="bt">클릭하세요</span></span></button>
         <div class="miclbl" id="micLbl">눌러서 안내 듣기</div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;z-index:1"><button class="typeBtn" data-type>글자로 물어보기</button><button class="typeBtn" id="callBtn">로비매니저 도움 요청</button></div>
         <div class="ladder"><span class="on">① 화면 확인</span><i>→</i><span>② 로비매니저</span><i>→</i><span>③ 창구</span></div>
@@ -1083,7 +1083,7 @@ function renderTiles(){
  if(noticeOn())add(idx('오늘의 특이사항'));hotTop.forEach(n=>add(idx(n)));String(S().pinned||'').split('\n').map(x=>x.trim()).filter(Boolean).map(n=>LEGACY[n]||n).forEach(n=>add(idx(n)));M.sc.forEach((s,i)=>add(i));
  catBar();const tl=$('tiles');tl.style.visibility='hidden';
  if(cat==null){tl.classList.add('cats');pg=0;
-  tl.innerHTML=CATS.map((c,k)=>{const n=order.filter(i=>grpOf(M.sc[i])===k+1).reduce((t,i)=>t+(k===0&&M.sc[i].name==='mPOP 앱 사용법'&&M.sc[i].choices?M.sc[i].choices.length:1),0);return`<button class="tile cat c-${c.c}" data-cat="${k+1}">${k===3&&noticeOn()?'<span class="hot">오늘 공지</span>':'<span class="k7Click">터치하세요</span>'}<small class="cnt">${n}개 업무</small><i>${CAT_SVG[k]}</i><span><b>${k+1}. ${c.t}</b><em>${c.sub}</em></span></button>`}).join('');
+  tl.innerHTML=CATS.map((c,k)=>{const n=order.filter(i=>grpOf(M.sc[i])===k+1).reduce((t,i)=>t+(k===0&&M.sc[i].name==='mPOP 앱 사용법'&&M.sc[i].choices?M.sc[i].choices.length:1),0);return`<button class="tile cat c-${c.c}" data-cat="${k+1}">${k===3&&noticeOn()?'<span class="hot">오늘 공지</span>':'<span class="k7Click"><span class="bt">터치하세요</span></span>'}<small class="cnt">${n}개 업무</small><i>${CAT_SVG[k]}</i><span><b>${k+1}. ${c.t}</b><em>${c.sub}</em></span></button>`}).join('');
   $('pgPrev').disabled=true;$('pgNext').disabled=true;$('pgDots').innerHTML='';$('pgTxt').textContent='';$('faqSub').textContent='';if(window.__rfFix)window.__rfFix();if(window.__kpOnePage)window.__kpOnePage();if(window.__kpFitTitles)window.__kpFitTitles();void tl.offsetHeight;tl.style.visibility='';return}
  tl.classList.remove('cats');const items=[];order.filter(i=>grpOf(M.sc[i])===cat).forEach(i=>{const sc=M.sc[i];if(cat===1&&sc.name==='mPOP 앱 사용법'&&sc.choices&&sc.choices.length)sc.choices.forEach((c,j)=>items.push([i,j]));else items.push([i,-1])});
  /* 한 화면에 8개(큰 글씨는 6개)씩, 큰 화살표로 넘겨 봐요 */
@@ -3211,34 +3211,29 @@ html body #tiles.cats .tile.cat .k7Click{
   background:linear-gradient(135deg,#DFBD69 0%,#B88B2E 100%)!important;color:#fff!important;border:1.5px solid #fff!important;border-radius:999px!important;
   font-size:16px!important;font-weight:800!important;line-height:1.25!important;padding:5px 15px!important;
   box-shadow:0 2px 6px rgba(184,139,46,.26)!important;z-index:6!important;pointer-events:none!important}
-/* '터치하세요' 배지만 바탕을 ::before 판으로 옮긴다(글자만 페이드) — '오늘 공지'(.hot)는 그대로 */
-html body #tiles.cats .tile.cat .k7Click{background:transparent!important;border-color:transparent!important;box-shadow:none!important}
 html body #tiles:not(.cats) .tile .hot{opacity:0!important;transition:opacity .65s ease!important}
 html.k7TouchHint #tiles:not(.cats) .tile .hot{opacity:1!important}
-/* 2026-12-14 (2안): '터치하세요/클릭하세요' 문구와 사라지는 효과를 분리.
-   배지 바탕(::before 판)과 글자를 따로 움직여, 2초 동안 천천히 사라지는 동안에도 카드 테두리·뒤 글씨가
-   배지 안으로 비쳐 글자가 겹쳐 보이지 않는다. 판은 글자가 다 사라진 뒤 0.3초에 걷힌다.
-   나타남 3.5초 → 그대로 7초 → 글자 사라짐 2초 → 판 걷힘 0.3초 → 숨김 4.7초 (17.5초 반복) */
-html body #tiles.cats .tile.cat .k7Click::before{
-  content:''!important;position:absolute!important;inset:-1.5px!important;border-radius:inherit!important;
-  background:linear-gradient(135deg,#DFBD69 0%,#B88B2E 100%)!important;border:1.5px solid #fff!important;
-  box-shadow:0 2px 6px rgba(184,139,46,.26)!important;z-index:-1!important;pointer-events:none!important;opacity:0}
-html.k7TouchHint #tiles.cats .tile.cat .k7Click{opacity:1;animation:k7TouchText 17.5s linear infinite}
-html.k7TouchHint #tiles.cats .tile.cat .k7Click::before{animation:k7TouchPlate 17.5s linear infinite}
-/* 글자: 3.5초 나타남(0~20%) · 7초 그대로(20~60%) · 2초 사라짐(60~71.43%) · 그 뒤 0 */
+/* 2026-12-14 (2안): '터치하세요' 문구와 사라지는 효과를 분리.
+   배지 바탕(부모)과 글자(안쪽 .bt)를 따로 움직인다 → 2초 동안 천천히 사라지는 동안에도
+   배지 바탕은 그대로 불투명해서 카드 테두리·뒤 글씨가 비쳐 글자가 겹쳐 보이지 않는다.
+   바탕: 나타남(3.5초) → 12.5초까지 그대로 → 12.5~12.8초에 걷힘
+   글자: 나타남(3.5초) → 7초 그대로 → 10.5~12.5초에 2초 동안 사라짐
+   17.5초 반복(종 '클릭하세요'와 같은 박자) */
+html.k7TouchHint #tiles.cats .tile.cat .k7Click{opacity:1;animation:k7TouchPill 17.5s linear infinite}
+html body #tiles.cats .tile.cat .k7Click>.bt{display:inline-block!important;font:inherit!important;color:inherit!important;
+  letter-spacing:inherit!important;white-space:nowrap!important;opacity:0;animation:k7TouchText 17.5s linear infinite}
+@keyframes k7TouchPill{
+  0%{opacity:0}
+  20%{opacity:1}
+  71.43%{opacity:1}
+  73.14%{opacity:0}
+  100%{opacity:0}
+}
 @keyframes k7TouchText{
   0%{opacity:0}
   20%{opacity:1}
   60%{opacity:1}
   71.43%{opacity:0}
-  100%{opacity:0}
-}
-/* 바탕 판: 글자와 같이 나타나 12.5초까지 그대로 · 12.5~12.8초에 걷힘 */
-@keyframes k7TouchPlate{
-  0%{opacity:0}
-  20%{opacity:1}
-  71.43%{opacity:1}
-  73.14%{opacity:0}
   100%{opacity:0}
 }
 
@@ -3636,12 +3631,18 @@ html body .hero #micBtn #bellTip{
   font-family:inherit!important;font-size:15px!important;font-weight:800!important;
   letter-spacing:-.01em!important;line-height:1.2!important;white-space:nowrap!important;
   z-index:2!important;cursor:pointer;
-  /* 2026-12-14: 3.5초 등장 → 7초 유지 → 2초 사라짐 → 숨김(17.5초 반복). opacity만 제어해 레이아웃 고정 */
+  /* 2026-12-14(2안): 배지 바탕은 12.5초까지 불투명, 글자(.bt)만 2초 동안 사라진다 — 17.5초 반복 */
+  animation:bellTipPill 17.5s linear infinite;
+}
+html body .hero #micBtn #bellTip>.bt,
+html body .hero button#micBtn #bellTip>.bt{
+  display:inline-block!important;font:inherit!important;color:inherit!important;
+  letter-spacing:inherit!important;white-space:nowrap!important;opacity:0;
   animation:bellTipText 17.5s linear infinite;
 }
-/* 2026-12-14 (2안): 문구(글자)와 사라지는 효과를 분리. 바탕 판(::before)은 글자가 다 사라진 뒤 0.3초에 걷혀서,
-   2초 동안 천천히 사라지는 동안에도 뒤에 있는 '로비매니저 도움 요청' 글씨가 배지 안으로 비치지 않는다.
-   나타남 3.5초(0~20%) → 그대로 7초(20~60%) 글자 사라짐 2초(60~71.43%) → 판 걷힘(71.43~73.14%) → 숨김 */
+/* 2026-12-14 (2안): 문구(글자 .bt)와 사라지는 효과를 분리 — 바탕은 그대로 두고 글자만 2초 동안 사라진다.
+   글자: 나타남 3.5초(0~20%) → 7초 그대로(20~60%) → 2초 사라짐(60~71.43%) → 0
+   바탕: 나타남 3.5초 → 12.5초까지 그대로 → 12.5~12.8초에 걷힘 */
 @keyframes bellTipText{
   0%{opacity:0}
   20%{opacity:1}
@@ -3649,7 +3650,7 @@ html body .hero #micBtn #bellTip{
   71.43%{opacity:0}
   100%{opacity:0}
 }
-@keyframes bellTipPlate{
+@keyframes bellTipPill{
   0%{opacity:0}
   20%{opacity:1}
   71.43%{opacity:1}
@@ -3676,22 +3677,13 @@ html body .hero #micBtn #bellTip{
   html body .hero #micBtn #bellTip{top:auto!important;bottom:100%!important;margin:0 0 7px 0!important}
 }
 
-/* 테마 색 — 바탕(그라데이션·테두리·그림자)은 ::before 판이 그리고, 글자만 페이드한다(2026-12-14 2안) */
-html body .hero button#micBtn #bellTip::before,
-html body .hero #micBtn #bellTip::before{
-  content:''!important;position:absolute!important;inset:-1.5px!important;border-radius:inherit!important;
-  background:linear-gradient(160deg,#ffffff 0%,#f2f7ff 55%,#dde9fc 100%)!important;
-  border:1.5px solid rgba(210,180,120,.95)!important;
-  box-shadow:0 7px 16px rgba(4,18,48,.30),inset 0 1px 0 rgba(255,255,255,.95)!important;
-  z-index:-1!important;pointer-events:none!important;opacity:0;
-  animation:bellTipPlate 17.5s linear infinite;
-}
+/* 테마 색 (2026-12-14 2안: 바탕은 배지가 그대로 그리고 글자만 페이드) */
 html body .hero button#micBtn #bellTip,
 html body .hero #micBtn #bellTip{
-  background:transparent!important;
+  background:linear-gradient(160deg,#ffffff 0%,#f2f7ff 55%,#dde9fc 100%)!important;
   color:#0b4fc4!important;
-  border:1.5px solid transparent!important;
-  box-shadow:none!important;
+  border:1.5px solid rgba(210,180,120,.95)!important;
+  box-shadow:0 7px 16px rgba(4,18,48,.30),inset 0 1px 0 rgba(255,255,255,.95)!important;
   text-shadow:none!important;
 }
 </style>
