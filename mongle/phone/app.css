@@ -188,7 +188,7 @@ body::before {
 /* 홈 화면 사진 바탕 모드 */
 /* 캡처 사진을 화면 전체(상태 표시줄·홈 막대 자리 포함)에 1:1로 깔아 독이 잘리지 않게 함 */
 #shot {
-  position: fixed; left: 0; top: 0; width: 100vw; height: 100lvh; z-index: 0;
+  position: absolute; left: 0; top: 0; width: 100vw; height: 100lvh; z-index: 0;
   background: #000 no-repeat 0 0 / 100% 100%;
   display: none; pointer-events: none;
 }
@@ -267,3 +267,7 @@ html, body { touch-action: manipulation; }
 body.screen-mode #stage, #shot { touch-action: none; }
 /* 이름 묻는 중에는 말풍선이 아이콘을 가려도 사진까지 눌리게 */
 body.naming #pet { pointer-events: none; }
+
+/* 사진 모드: 문서 높이를 화면 전체로 (아이폰 웹앱 아래 검은 띠 없애기) */
+html:has(body.screen-mode) { min-height: calc(100% + env(safe-area-inset-top)); }
+body.screen-mode { height: auto; min-height: calc(100% + env(safe-area-inset-top)); }
