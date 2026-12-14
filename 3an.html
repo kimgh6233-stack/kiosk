@@ -816,7 +816,7 @@ async function postCall(title,heard,handoff){
 /* 로비매니저 호출: 패드 방송 + 휴대폰 호출판 + 확인 여부 표시 */
 let actx=null;
 document.addEventListener('pointerdown',()=>{try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state!=='running')actx.resume()}catch(e){}},{passive:true,capture:true});
-function chime(){if(!actx)return Promise.resolve();try{const t0=actx.currentTime;/* 2026-12-14 저녁: 패드에서 깨져서 높은 배음·압축기 제거, 부드러운 두 음 · 최대 15% · 두 음 솔·미(784·659Hz) */[[784,0],[659,.38]].forEach(([f,d])=>{const o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.value=f;o.connect(g);g.connect(actx.destination);g.gain.setValueAtTime(.0001,t0+d);g.gain.exponentialRampToValueAtTime(.15,t0+d+.03);g.gain.exponentialRampToValueAtTime(.0001,t0+d+.7);o.start(t0+d);o.stop(t0+d+.75)})}catch(e){}return new Promise(r=>setTimeout(r,1150))}
+async function chime(){if(!actx)return;/* 2026-12-14 밤: 안내 음성 직후 오디오가 잠시 멈춰(suspended) 띵동이 묻히는 기기 대비 — 먼저 깨우고 0.2초 쉰 뒤 울림 */try{if(actx.state!=='running')await actx.resume()}catch(e){}await new Promise(r=>setTimeout(r,200));try{const t0=actx.currentTime+.05;/* 2026-12-14 저녁: 패드에서 깨져서 높은 배음·압축기 제거, 부드러운 두 음 · 최대 15% · 두 음 솔·미(784·659Hz) */[[784,0],[659,.38]].forEach(([f,d])=>{const o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.value=f;o.connect(g);g.connect(actx.destination);g.gain.setValueAtTime(.0001,t0+d);g.gain.exponentialRampToValueAtTime(.15,t0+d+.03);g.gain.exponentialRampToValueAtTime(.0001,t0+d+.7);o.start(t0+d);o.stop(t0+d+.75)})}catch(e){}await new Promise(r=>setTimeout(r,1200))}
 let annEnd=0,speaking=0;
 async function announce(title,call,mySeq){if(S().callAnnounce==='off')return;await chime();if(mySeq!=null&&mySeq!==seq)return;await speak(call||String(S().callPhrase||'').replace('{업무}',title||'방문'));annEnd=Date.now()}
 let callUnsub=null,callTimers=[];
@@ -851,7 +851,8 @@ function startCall(title,heard,handoff,my,call){
   if(busy||!annEnd)return;
   if(Date.now()-t0>180000){stopCallWatch();return}
   if(Date.now()-annEnd<10000||speaking||view==='listen'||view==='think')return;
-  busy=true;try{await announce(title,call)}catch(e){}annCnt++;busy=false;
+  /* 2026-12-14 밤: '로비매니저님…' 방송이 10초 뒤 또 나와 중복으로 들림 → 다시 방송하지 않고, 화면 문구만 바꿈 */
+  busy=true;annCnt++;busy=false;
   if(annCnt>=1&&!st.ack&&!st.done){
    st.ack=true;st.done=true;
    if(curCallId&&db)db.doc('calls/'+curCallId).update({ack:true,done:true,ackAt:Date.now()}).catch(()=>{});
@@ -1005,7 +1006,7 @@ function sayText(s){return sayTimes(String(s)
  .replace(/업무\s*\(\s*대면 계좌개설,\s*OTP,\s*CDD\s*\)\s*시/g,'업무, 즉 대면 계좌개설, OTP, CDD의 경우')
  .replace(/\b(mPOP|MPOP|OTP|IRP|ISA|PB|ATM|ETF|SSN|CMA|RP|ELB|MMF|PC|CDD|TIN|ARS|HTS|MTS)(?=[^A-Za-z]|$)/g,m=>ABBR[m])
  .replace(/미성년자녀/g,'미성년 자녀')
- .replace(/입\s*\/\s*출금/g,'입출금').replace(/\s*→\s*/g,', ').replace(/\s*·\s*/g,', ').replace(/\s*\/\s*/g,', ').replace(/[()（）\[\]"“”']/g,' ').replace(/\s*~\s*/g,'부터 ')
+ .replace(/입\s*\/\s*출금/g,'입출금').replace(/\s*→\s*/g,', ').replace(/\s*·\s*/g,', ').replace(/\s*\/\s*/g,', ').replace(/[()（）\[\]"“”']/g,' ').replace(/(\d+)\s*~\s*(\d+)\s*분/g,(_,a,b)=>sino(a)+'분에서 '+sino(b)+'분').replace(/1\s*~\s*2\s*시간/g,'한두 시간').replace(/2\s*~\s*3\s*시간/g,'두세 시간').replace(/(\d+)\s*~\s*(\d+)\s*일/g,(_,a,b)=>sino(a)+'일에서 '+sino(b)+'일')/* 2026-12-14: 1~2분 → 일분에서 이분 */.replace(/\s*~\s*/g,'부터 ')
  .replace(/\s{2,}/g,' ').trim()}
 function sayTimes(s){return String(s)
  .replace(/(\d{1,2}):(\d{2})\s*[~∼-]\s*(\d{1,2}):(\d{2})/g,(_,a,b,c,d)=>hm(a,b)+'부터 '+hm(c,d)+'까지')
