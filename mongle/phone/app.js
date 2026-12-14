@@ -1,5 +1,5 @@
 // 몽글이 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, parseLocal, appUrl, appFallback, busUrl, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp } from './commands.js?v=17';
+import { isWake, parseLocal, appUrl, appFallback, busUrl, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp } from './commands.js?v=18';
 
 const $ = (s) => document.querySelector(s);
 const stage = $('#stage');
@@ -978,7 +978,7 @@ async function startPicking({ all = false, auto = false } = {}) {
   say('아이콘 이름을 읽고 있어요', { speak: false });
   let items = [];
   try {
-    const { scanIcons } = await import('./scan.js?v=17');
+    const { scanIcons } = await import('./scan.js?v=18');
     items = await scanIcons(store.shot, innerWidth, shotH(), safeTop() + 6, (status, p) => {
       const first = /load|initializ/i.test(status);
       bubbleText.textContent = first ? `글자 읽는 도구 준비 중 ${Math.round(p * 100)}%\n(처음 한 번만 조금 걸려요)` : `아이콘 이름을 읽고 있어요 ${Math.round(p * 100)}%`;
@@ -1052,7 +1052,7 @@ async function askName(it, n) {
   picking.mode = 'name';
   setFace('listen');
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=17'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=18'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
   if (!picking) return;
   say(`이 아이콘 이름이 뭐예요? ${n}`, {
     speak: false,
@@ -1205,7 +1205,7 @@ async function showIconInfo(ic) {
   document.body.classList.add('naming');
   if (navigator.vibrate) navigator.vibrate(15);
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=17'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=18'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('think');
   say(`이 아이콘은 '${ic.name}' 이름으로 기억하고 있어요. 틀렸으면 고쳐 주세요.`, {
@@ -1244,7 +1244,7 @@ async function askSlotName(sl) {
   st.busy = true;
   document.body.classList.add('naming');
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=17'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=18'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('listen');
   say('이 아이콘 이름이 뭐예요? 한 번만 알려 주시면 기억할게요.', {
@@ -1337,3 +1337,20 @@ if (window.visualViewport) visualViewport.addEventListener('resize', () => setTi
 document.addEventListener('focusout', () => setTimeout(resetZoom, 150));
 // 사진 모드에서 화면이 위아래로 밀리지 않게
 addEventListener('scroll', () => { if (screenMode() && !document.activeElement.matches('input') && scrollY) window.scrollTo(0, 0); });
+
+// ---------- 새 버전 자동 받기 ----------
+// 홈 화면 앱은 옛 화면을 오래 들고 있어서, 열 때마다 새 버전이 있는지 보고 있으면 새로 불러옴
+const MY_VER = (new URL(import.meta.url).searchParams.get('v')) || '';
+$('#ver').textContent = MY_VER ? 'v' + MY_VER : '';
+async function checkUpdate() {
+  try {
+    const html = await (await fetch('index.html?t=' + Date.now(), { cache: 'no-store' })).text();
+    const m = html.match(/app\.js\?v=(\d+)/);
+    if (!startCmd && m && MY_VER && m[1] !== MY_VER && sessionStorage.getItem('mongle.upd') !== m[1]) {
+      sessionStorage.setItem('mongle.upd', m[1]);   // 같은 버전으로 계속 새로고침하지 않게
+      location.replace(location.pathname + '?u=' + m[1]);
+    }
+  } catch { /* 인터넷 없으면 그냥 씀 */ }
+}
+checkUpdate();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
