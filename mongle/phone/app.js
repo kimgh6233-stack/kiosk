@@ -1,5 +1,5 @@
 // 몽글이 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, parseLocal, appUrl, appFallback, busUrl, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName } from './commands.js?v=7';
+import { isWake, parseLocal, appUrl, appFallback, busUrl, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName } from './commands.js?v=8';
 
 const $ = (s) => document.querySelector(s);
 const stage = $('#stage');
@@ -739,7 +739,7 @@ async function startPicking({ all = false, auto = false } = {}) {
   say('아이콘 이름을 읽고 있어요', { speak: false });
   let items = [];
   try {
-    const { scanIcons } = await import('./scan.js?v=7');
+    const { scanIcons } = await import('./scan.js?v=8');
     items = await scanIcons(store.shot, innerWidth, shotH(), safeTop() + 6, (status, p) => {
       const first = /load|initializ/i.test(status);
       bubbleText.textContent = first ? `글자 읽는 도구 준비 중 ${Math.round(p * 100)}%\n(처음 한 번만 조금 걸려요)` : `아이콘 이름을 읽고 있어요 ${Math.round(p * 100)}%`;
@@ -813,7 +813,7 @@ async function askName(it, n) {
   picking.mode = 'name';
   setFace('listen');
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=7'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=8'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
   if (!picking) return;
   say(`이 아이콘 이름이 뭐예요? ${n}`, {
     speak: false,
@@ -938,8 +938,65 @@ document.addEventListener('pointerdown', (e) => {
     setFace('happy', 1500);
     const url = urlForName(best.name);
     if (url) go(url, fallbackForName(best.name));
+    else say(`${josa(best.name, '은', '는')} 몽글이가 직접 열 수 없는 앱이에요. 실제 홈 화면에서 눌러 주세요.`, { ms: 3500, speak: false });
+    return;
   }
+  // 아직 이름 모르는 아이콘을 누르면: 그 아이콘 하나만 크게 보여 주고 이름을 한 번만 물어봄
+  const sl = nearSlot(e.clientX, e.clientY);
+  if (sl) { e.preventDefault(); askSlotName(sl); }
 }, { capture: true });
+
+function nearSlot(x, y) {
+  let best = null, bd = Infinity;
+  for (const sl of store.slots) {
+    const d = Math.hypot(sl.x * innerWidth - x, sl.y * shotH() - y);
+    if (d < bd && d < (sl.r || 34)) { bd = d; best = sl; }
+  }
+  return best;
+}
+async function askSlotName(sl) {
+  const pt = { x: sl.x * innerWidth, y: sl.y * shotH() }, r = sl.r || 34;
+  ripple(pt.x, pt.y);
+  showRing(pt, r);
+  st.busy = true;
+  document.body.classList.add('naming');
+  let img = '';
+  try { const { iconPreview } = await import('./scan.js?v=8'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; }
+  const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
+  setFace('listen');
+  say('이 아이콘 이름이 뭐예요? 한 번만 알려 주시면 기억할게요.', {
+    speak: false,
+    img,
+    field: {
+      placeholder: '예: 카카오톡',
+      onSubmit: (raw) => {
+        const v = snapName(raw);   // 카톡 → 카카오톡, 갤러리 → 사진
+        const icons = { ...store.icons };
+        saveIcon(icons, v, pt, r);
+        store.icons = icons;
+        done();
+        setFace('happy', 2000);
+        const name = icons[normName(v)] ? icons[normName(v)].name : v;
+        const url = urlForName(name);
+        say(`기억했어요. 이제 ${josa(name, '이라고', '라고')} 하면 알려 드릴게요.`, { ms: 3500 });
+        if (url) go(url, fallbackForName(name));
+      },
+    },
+    actions: [{ label: '취소', run: () => { done(); hideBubble(); } }],
+  });
+}
+
+// 화면이 확대되거나 밀리지 않게 (두 번 탭 확대·두 손가락 확대·끌기 막기). 설정 창 안 스크롤만 허용
+for (const ev of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', (e) => {
+  if (e.touches.length > 1 || !e.target.closest('.sheet')) e.preventDefault();
+}, { passive: false });
+let lastTouchEnd = 0;
+document.addEventListener('touchend', (e) => {
+  const now = Date.now();
+  if (now - lastTouchEnd < 350 && !e.target.closest('button, input, .sheet')) e.preventDefault();
+  lastTouchEnd = now;
+}, { passive: false });
 
 $('#shot-file').addEventListener('change', async (e) => {
   const f = e.target.files && e.target.files[0];
@@ -982,3 +1039,5 @@ if (startCmd) {
 } else if (!restored) {
   setTimeout(() => say('몽글이를 누르고 말해 주세요', { ms: 3500, speak: false }), 600);
 }
+// 키보드가 닫힌 뒤 화면이 밀려 있으면 제자리로
+document.addEventListener('focusout', () => setTimeout(() => { if (!document.activeElement || document.activeElement === document.body) window.scrollTo(0, 0); }, 80));

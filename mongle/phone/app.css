@@ -261,3 +261,9 @@ body.picking #bubble-actions input { pointer-events: auto; }
 /* 아이콘을 눌러 달라고 할 때: 말풍선·몽글이가 아이콘을 가려도 사진까지 눌리게 (버튼만 누름) */
 body.wait-tap #bubble, body.wait-tap #pet { pointer-events: none; }
 body.wait-tap #bubble-actions button { pointer-events: auto; }
+
+/* 화면 고정: 두 번 탭 확대 막기, 사진 바탕은 끌어도 안 움직이게 */
+html, body { touch-action: manipulation; }
+body.screen-mode #stage, #shot { touch-action: none; }
+/* 이름 묻는 중에는 말풍선이 아이콘을 가려도 사진까지 눌리게 */
+body.naming #pet { pointer-events: none; }
