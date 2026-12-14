@@ -3278,12 +3278,13 @@ html.k7TouchHint #tiles:not(.cats) .tile .hot{opacity:1!important}
    17.5초 반복(종 '클릭하세요'와 같은 박자) */
 html.k7TouchHint #tiles.cats .tile.cat .k7Click{opacity:1;animation:k7TouchPill 17.5s linear infinite}
 html body #tiles.cats .tile.cat .k7Click>.bt{display:inline-block!important;font:inherit!important;color:inherit!important;
-  letter-spacing:inherit!important;white-space:nowrap!important;opacity:0;animation:k7TouchText 17.5s linear infinite}
+  letter-spacing:inherit!important;white-space:nowrap!important;opacity:1;animation:none}
+/* 2026-12-14 밤: 글자만 먼저 사라지고 빈 주황 배지가 남던 문제 → 배지와 글자가 같이 사라지도록 (글자는 배지 투명도를 그대로 따름) */
 @keyframes k7TouchPill{
   0%{opacity:0}
   20%{opacity:1}
-  71.43%{opacity:1}
-  73.14%{opacity:0}
+  60%{opacity:1}
+  71.43%{opacity:0}
   100%{opacity:0}
 }
 @keyframes k7TouchText{
