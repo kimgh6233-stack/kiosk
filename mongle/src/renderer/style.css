@@ -1,0 +1,140 @@
+:root {
+  --ivory: #fbf7ee;
+  --ink: #1d2420;
+  --green: #5fae80;
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1); /* ease-out */
+}
+
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "NanumGothic", sans-serif;
+}
+
+/* 몽글이 위치 (JS가 transform으로 이동) */
+#pet {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 120px;
+  height: 111px;
+  will-change: transform;
+  cursor: pointer;
+}
+#pet.dragging { cursor: grabbing; }
+
+#ground-shadow {
+  position: absolute;
+  left: 22px;
+  bottom: -5px;
+  width: 76px;
+  height: 11px;
+  border-radius: 50%;
+  background: rgba(29, 36, 32, 0.16);
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+#flip { width: 100%; height: 100%; transition: transform 200ms var(--ease); }
+#flip.left { transform: scaleX(-1); }
+
+#hop {
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 100%;
+  will-change: transform;
+}
+
+.mongle { width: 100%; height: 100%; display: block; overflow: visible; }
+
+/* 표정 전환: 짧고 부드럽게 */
+.mongle .face { opacity: 0; transition: opacity 180ms var(--ease); }
+.mongle.face-idle .f-idle,
+.mongle.face-listen .f-listen,
+.mongle.face-think .f-think,
+.mongle.face-happy .f-happy,
+.mongle.face-sad .f-sad,
+.mongle.face-surprised .f-surprised { opacity: 1; }
+
+/* 눈 깜빡임 */
+.mongle .blinker {
+  transform-box: fill-box;
+  transform-origin: 50% 60%;
+  transition: transform 70ms ease-out;
+}
+.mongle.blink .blinker { transform: scaleY(0.12); }
+
+/* 볼은 기쁠 때 조금 더 진하게 */
+.mongle .cheeks { transition: opacity 200ms var(--ease); }
+.mongle.face-happy .cheeks { opacity: 1.0; }
+.mongle.face-sad .cheeks { opacity: 0.55; }
+
+/* 새싹 살랑살랑 */
+.mongle .sprout-pose,
+.mongle .sprout {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.mongle .sprout { animation: sway 2.8s ease-in-out infinite; }
+.walking .mongle .sprout { animation-duration: 0.92s; }
+.mongle .sprout-pose { transition: transform 240ms var(--ease); }
+.mongle.face-sad .sprout-pose { transform: rotate(16deg) translateY(4px); }
+.mongle.face-sad .sprout { animation-duration: 4.4s; }
+.mongle.face-surprised .sprout-pose { transform: translateY(-4px) scaleY(1.06); }
+@keyframes sway {
+  0%, 100% { transform: rotate(-5deg); }
+  50% { transform: rotate(5deg); }
+}
+
+/* 생각 중 점 3개 */
+.mongle .dots circle { opacity: 0.25; animation: dot 1.2s ease-out infinite; }
+.mongle .dots circle:nth-child(2) { animation-delay: 0.2s; }
+.mongle .dots circle:nth-child(3) { animation-delay: 0.4s; }
+@keyframes dot {
+  0%, 60%, 100% { opacity: 0.25; }
+  25% { opacity: 1; }
+}
+
+/* 말풍선: 아이보리 바탕 + 진한 글씨 */
+#bubble {
+  position: fixed;
+  left: 0;
+  top: 0;
+  max-width: 240px;
+  padding: 10px 15px 11px;
+  border-radius: 16px;
+  background: var(--ivory);
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  box-shadow: 0 6px 18px rgba(29, 36, 32, 0.14), 0 0 0 1px rgba(29, 36, 32, 0.07);
+  opacity: 0;
+  transform: translateY(6px) scale(0.96);
+  transform-origin: var(--tail-x, 50%) 100%;
+  transition: opacity 200ms var(--ease), transform 200ms var(--ease);
+  pointer-events: none;
+  white-space: pre-line;
+}
+#bubble.show { opacity: 1; transform: none; }
+#bubble::after {
+  content: "";
+  position: absolute;
+  left: var(--tail-x, 50%);
+  bottom: -6px;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  background: var(--ivory);
+  transform: rotate(45deg);
+  box-shadow: 1px 1px 0 rgba(29, 36, 32, 0.07);
+}
+#bubble.below { transform-origin: var(--tail-x, 50%) 0; }
+#bubble.below::after { bottom: auto; top: -6px; box-shadow: -1px -1px 0 rgba(29, 36, 32, 0.07); }
