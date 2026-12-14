@@ -30,9 +30,33 @@ export const APPS = [
   { id: 'naver', name: '네이버', words: ['네이버', 'naver'], url: 'naversearchapp://', fallback: 'https://m.naver.com/' },
   { id: 'instagram', name: '인스타그램', words: ['인스타그램', '인스타', 'instagram'], url: 'instagram://', fallback: 'https://www.instagram.com/' },
   { id: 'kurly', name: '컬리', words: ['컬리', '마켓컬리', 'kurly'] },
-  // 목록에는 없지만 말로 부를 수 있는 앱
+  // 아이폰 기본 앱 (홈 화면 이름표 그대로, 다른 이름으로 불러도 알아들음)
+  { id: 'photos', name: '사진', words: ['사진', '갤러리', '사진첩', '앨범', '포토', 'photos'], url: 'photos-redirect://', extra: true },
+  { id: 'camera', name: '카메라', words: ['카메라', 'camera'], extra: true },
+  { id: 'settings', name: '설정', words: ['설정', '환경설정', 'settings'], extra: true },
+  { id: 'clock', name: '시계', words: ['시계', '알람', '타이머', '스톱워치', 'clock'], extra: true },
+  { id: 'calendar', name: '캘린더', words: ['캘린더', '달력', '일정', 'calendar'], url: 'calshow://', extra: true },
+  { id: 'notes', name: '메모', words: ['메모', '노트', 'notes'], url: 'mobilenotes://', extra: true },
+  { id: 'reminders', name: '미리 알림', words: ['미리알림', '리마인더', '할일'], extra: true },
+  { id: 'calculator', name: '계산기', words: ['계산기', 'calculator'], extra: true },
+  { id: 'weather', name: '날씨', words: ['날씨', 'weather'], extra: true },
+  { id: 'maps', name: '지도', words: ['지도', '애플지도', 'maps'], url: 'maps://', extra: true },
+  { id: 'music', name: '음악', words: ['음악', '애플뮤직', 'music'], url: 'music://', extra: true },
+  { id: 'mail', name: '메일', words: ['메일', '이메일', 'mail'], url: 'message://', extra: true },
+  { id: 'messages', name: '메시지', words: ['메시지', '문자', '문자메시지', 'messages'], url: 'sms:', extra: true },
+  { id: 'phone', name: '전화', words: ['전화', '통화', 'phone'], extra: true },
+  { id: 'contacts', name: '연락처', words: ['연락처', '주소록', 'contacts'], extra: true },
+  { id: 'appstore', name: 'App Store', words: ['appstore', '앱스토어', '앱스토아'], url: 'itms-apps://', extra: true },
+  { id: 'files', name: '파일', words: ['파일', 'files'], extra: true },
+  { id: 'health', name: '건강', words: ['건강', 'health'], extra: true },
+  { id: 'wallet', name: '지갑', words: ['지갑', 'wallet', '월렛'], extra: true },
+  { id: 'shortcuts', name: '단축어', words: ['단축어', 'shortcuts'], url: 'shortcuts://', extra: true },
+  { id: 'facetime', name: 'FaceTime', words: ['facetime', '페이스타임'], extra: true },
+  { id: 'voicememo', name: '음성 메모', words: ['음성메모', '녹음', '녹음기'], extra: true },
+  { id: 'translate', name: '번역', words: ['번역', '번역기'], extra: true },
+  { id: 'findmy', name: '나의 찾기', words: ['나의찾기', '내아이폰찾기', '찾기앱'], extra: true },
   { id: 'youtube', name: '유튜브', words: ['유튜브', 'youtube'], url: 'youtube://', fallback: 'https://m.youtube.com/', extra: true },
-  { id: 'safari', name: '사파리', words: ['사파리', 'safari'], url: 'https://www.google.com/', extra: true },
+  { id: 'safari', name: 'Safari', words: ['사파리', 'safari'], url: 'https://www.google.com/', extra: true },
 ];
 export const ICON_ORDER = APPS.filter((a) => !a.extra).map((a) => a.id);
 export const APP_NAMES = Object.fromEntries(APPS.map((a) => [a.id, a.name]));
@@ -40,6 +64,35 @@ const BY_ID = Object.fromEntries(APPS.map((a) => [a.id, a]));
 // 긴 이름부터 찾아야 "네이버 블로그"가 "네이버"로 잘못 잡히지 않음
 const WORDS = APPS.flatMap((a) => a.words.map((w) => [w, a.id])).sort((a, b) => b[0].length - a[0].length);
 const norm = (t) => t.toLowerCase().replace(/[\s.·]/g, '');
+
+export const normName = norm;
+
+// 말한 이름의 다른 이름들 (예: 갤러리 → 사진·갤러리·앨범…). 모르는 이름이면 그 이름만
+export function aliasesOf(name) {
+  const id = exactApp(name) || findApp(name);
+  const n = norm(name);
+  return id ? [...new Set([n, ...BY_ID[id].words])] : [n];
+}
+export function urlForName(name) { const id = exactApp(name); return id ? appUrl(id) : ''; }
+export function fallbackForName(name) { const id = exactApp(name); return id ? appFallback(id) : ''; }
+
+// 글자 인식으로 읽은 이름을 아는 앱 이름에 맞춤 (예: "유니브시" → "유니브 AI"). 비슷한 게 없으면 그대로
+export function snapName(raw) {
+  const t = norm(raw);
+  if (!t) return raw;
+  let best = null, bs = 0;
+  for (const [w, id] of WORDS) {
+    const d = lev(t, w), sc = 1 - d / Math.max(t.length, w.length);
+    if (sc > bs) { bs = sc; best = id; }
+  }
+  return bs >= 0.6 ? BY_ID[best].name : raw.trim();
+}
+function lev(a, b) {
+  const m = a.length, n = b.length, d = Array.from({ length: m + 1 }, (_, i) => [i, ...Array(n).fill(0)]);
+  for (let j = 1; j <= n; j++) d[0][j] = j;
+  for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[m][n];
+}
 
 export function findApp(text) {
   const t = norm(text);

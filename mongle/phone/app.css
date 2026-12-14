@@ -205,7 +205,6 @@ body.screen-mode #ask {
 }
 body.screen-mode.typing #ask { opacity: 1; pointer-events: auto; transform: none; }
 body.screen-mode #pet .shadow { height: 7px; }
-body.picking #pet { opacity: 0.35; transition: opacity 200ms var(--ease); }
 
 /* 툭 칠 때 물결 */
 .tap-ripple {
@@ -234,3 +233,23 @@ body.picking #pet { opacity: 0.35; transition: opacity 200ms var(--ease); }
 #bubble.fixed::after { display: none; }
 body.picking #bubble { pointer-events: none; }
 body.picking #bubble-actions button { pointer-events: auto; }
+
+/* 아이콘 배우기: 지금 묻는 아이콘 표시 */
+.focus-ring {
+  position: fixed; width: 76px; height: 76px; margin: -38px 0 0 -38px; z-index: 2;
+  border-radius: 22px; border: 3px solid var(--coral);
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.35);
+  pointer-events: none; opacity: 0; transform: scale(0.9);
+  transition: opacity 180ms var(--ease), transform 180ms var(--ease), left 220ms var(--ease), top 220ms var(--ease);
+}
+.focus-ring.show { opacity: 1; transform: none; }
+/* 말풍선 안 이름 입력칸 */
+.bubble-field { display: flex; gap: 8px; width: 100%; }
+.bubble-field input {
+  flex: 1; min-width: 0; height: 40px; padding: 0 12px;
+  border: 0; border-radius: 12px; background: var(--field);
+  font: inherit; font-size: 16px; color: var(--ink);
+  -webkit-user-select: text; user-select: text;
+}
+.bubble-field input:focus { outline: none; box-shadow: inset 0 0 0 1.5px var(--green); }
+body.picking #bubble-actions input { pointer-events: auto; }
