@@ -2,7 +2,7 @@
 
 // 바탕화면 앱 목록 (공유판 2026-12-14 순서). 사진 바탕을 고르면 이 순서로 한 번만 물어봄
 // words: 말로 부르는 이름들 (띄어쓰기·대소문자 무시)
-// url: 열 수 있는 앱만. 없으면 몽글이는 아이콘으로 가서 "눌러 주세요"라고만 함
+// url: 열 수 있는 앱만. 없으면 동치미는 아이콘으로 가서 "눌러 주세요"라고만 함
 export const APPS = [
   { id: 'explore', name: '탐색', words: ['탐색'] },
   { id: 'entertain', name: '엔터테인먼트', words: ['엔터테인먼트', '엔터'] },
@@ -20,7 +20,7 @@ export const APPS = [
   { id: 'kling', name: 'KLINGAI', words: ['klingai', '클링ai', '클링에이아이', '클링'] },
   { id: 'chrome', name: 'Chrome', words: ['chrome', '크롬'], url: 'googlechrome://', fallback: 'https://www.google.com/' },
   { id: 'heyzyla', name: 'HeyZyla', words: ['heyzyla', '헤이질라', '질라'] },
-  { id: 'mongle', name: '몽글이', words: ['몽글이앱'] },
+  { id: 'mongle', name: '동치미', words: ['동치미앱', '몽글이앱'] },
   { id: 'finance', name: '금융', words: ['금융'] },
   { id: 'nextstop', name: '이번정거장', words: ['이번정거장', '정거장'] },
   { id: 'productivity', name: '생산성', words: ['생산성'] },
@@ -148,6 +148,9 @@ export function parseLocal(raw) {
     if (query) return { action: 'web_search', app: ok.includes(app) ? app : 'safari', query };
   }
 
+  // 3-0) 자기 이름으로 앱 열기: "동치미 열어줘" (이름이 흔한 낱말이라 따로 처리)
+  if (/^(?:동치미|몽글이)\s*(?:앱)?\s*(?:좀\s*)?(?:열어|켜|실행|틀어|보여)/.test(text)) return { action: 'open_app', app: 'mongle' };
+
   // 3) 앱 열기: "크롬 열어줘", "넷플릭스 켜줘", "주차등록 눌러줘"
   m = text.match(/^(.+?)\s*(?:앱|어플)?\s*(?:좀\s*)?(?:열어|켜|실행|틀어|눌러|들어가)/);
   if (m) {
@@ -164,9 +167,10 @@ export function parseLocal(raw) {
   return null;
 }
 
-// 이름만 부르기: "몽글아", "몽글아아", "몽글이야", "몽글이"
+// 이름만 부르기: "동치미야", "동치미야아", "동치미야", "동치미"
 export function isWake(raw) {
-  return /^(?:헤이\s*)?몽글(?:아+|이야|이|아야)?[\s.!?~]*$/.test(raw.trim());
+  // 새 이름(동치미)과 예전 이름(몽글) 둘 다 알아들음
+  return /^(?:헤이\s*)?(?:동치미|몽글)(?:아+|이야|이|아야|야)?[\s.!?~]*$/.test(raw.trim());
 }
 
 // 버스 도착: "5627 언제 도착해?", "5627번 버스 몇 분 남았어", "143번 언제 와"

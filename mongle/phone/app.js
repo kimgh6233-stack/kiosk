@@ -1,4 +1,4 @@
-// 몽글이 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
+// 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
 import { isWake, parseLocal, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl } from './commands.js?v=20';
 
 const VER = '20';             // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
@@ -211,18 +211,18 @@ const CHATTER = [
   ['너무 멀리 가지는 않을게요.', 'idle'], ['여기에서 기다리고 있을게요.', 'idle'],
   ['잎이 살랑거리는 느낌이에요.', 'happy'], ['가끔은 멈춰 서도 괜찮아요.', 'idle'],
   ['불러 주시면 바로 갈게요.', 'listen'], ['오늘은 천천히 걸어 볼게요.', 'idle'],
-  ['저 아이콘은 동그랗네요.', 'think'], ['쉬었다가 다시 움직일게요, 몽글.', 'happy'],
+  ['저 아이콘은 동그랗네요.', 'think'], ['쉬었다가 다시 움직일게요, 동치미.', 'happy'],
 ];
 const TOUCH = [
   ['네, 여기 있어요.', 'happy'], ['깜짝 놀랐어요.', 'surprised'], ['살살 눌러 주세요.', 'idle'],
   ['또 눌러 주셨네요.', 'happy'], ['간지러워요, 조금만요.', 'happy'], ['부르셨어요?', 'listen'],
   ['볼이 눌렸어요.', 'surprised'], ['여러 번 누르면 어지러워요.', 'surprised'],
-  ['잠깐만 쉬게 해 주세요.', 'sad'], ['네, 듣고 있어요, 몽글.', 'listen'],
+  ['잠깐만 쉬게 해 주세요.', 'sad'], ['네, 듣고 있어요, 동치미.', 'listen'],
 ];
 const OPEN_LINES = ['열어 드릴게요.', '이쪽으로 갈게요.', '찾았어요, 여기예요.', '이 앱이 맞지요?', '문을 열어 드릴게요.'];
 const pickOne = (a) => a[Math.floor(Math.random() * a.length)];
 let lastChatter = 0;
-const LINES = ['몽글', '산책 중', '불러 주세요', '몽글몽글'];
+const LINES = ['동치미', '산책 중', '불러 주세요', '동글동글'];
 let last = performance.now();
 function tick(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -326,7 +326,7 @@ function listen(auto = false) {
     return;
   }
   if (listening) { rec.stop(); return; }
-  // 이미 "몽글아"를 기다리며 듣는 중이면 마이크를 새로 켜지 않고 그대로 이어서 들음 (둘이 마이크를 다투면 아무것도 안 들림)
+  // 이미 "동치미야"를 기다리며 듣는 중이면 마이크를 새로 켜지 않고 그대로 이어서 들음 (둘이 마이크를 다투면 아무것도 안 들림)
   if (wakeRec) { enterCmdMode(); return; }
   if (pending) clearPending();
   rec = new Rec();
@@ -347,7 +347,7 @@ function listen(auto = false) {
     heard = t;
     clearTimeout(quiet);
     bubbleText.textContent = t || '듣고 있어요';
-    // "몽글아"만 들리고 잠깐 조용하면 말이 끝나기를 기다리지 않고 바로 대답
+    // "동치미야"만 들리고 잠깐 조용하면 말이 끝나기를 기다리지 않고 바로 대답
     clearTimeout(wakeTimer);
     if (isWake(t)) wakeTimer = setTimeout(() => { finalText = t; rec.stop(); }, 700);
   };
@@ -366,11 +366,12 @@ function listen(auto = false) {
   };
   try { rec.start(); } catch { listening = false; st.busy = false; voiceFails += 1; voiceFallback(false); }
 }
-// ---------- "몽글아" 기다리기 (항상 듣기) ----------
-// 한 번 눌러 마이크를 허락받은 뒤부터 화면이 켜져 있는 동안 "몽글아"를 기다림.
-// "몽글아"만 부르면 "네!" 하고 듣기, "몽글아 인스타 열어줘"처럼 이어 말하면 바로 실행
+// ---------- "동치미야" 기다리기 (항상 듣기) ----------
+// 한 번 눌러 마이크를 허락받은 뒤부터 화면이 켜져 있는 동안 "동치미야"를 기다림.
+// "동치미야"만 부르면 "네!" 하고 듣기, "동치미야 인스타 열어줘"처럼 이어 말하면 바로 실행
 let wakeRec = null, wakeBlocked = false, wakeArmed = false;
-const WAKE_RE = /(?:헤이\s*)?몽글(?:아+|이야|이|아야)?/;
+// 새 이름(동치미)을 기본으로, 예전 이름(몽글)도 그대로 알아들음
+const WAKE_RE = /(?:헤이\s*)?(?:동치미|몽글)(?:아+|이야|이|아야|야)?/;
 function wakeWanted() { return store.wake && wakeArmed && !wakeBlocked && !wakeDeaf && !!Rec; }
 function startWake() {
   if (!wakeWanted() || wakeRec || listening || st.busy || pending || picking || learning || document.hidden) return;
@@ -386,10 +387,10 @@ function startWake() {
     const idx = e.results.length - 1, res = e.results[idx], t = res[0].transcript.trim();
     if (!t) return;
     const prevT = wakeLast; wakeLast = t;
-    if (performance.now() < wakeMuteUntil || /뭘 하고 싶|불러 주세요|듣고 있어요/.test(t)) return;   // 몽글이 자기 목소리는 무시
+    if (performance.now() < wakeMuteUntil || /뭘 하고 싶|불러 주세요|듣고 있어요/.test(t)) return;   // 동치미 자기 목소리는 무시
     clearTimeout(timer);
     if (cmdMode && (idx >= cmdMode.base || t !== cmdMode.prev)) {
-      // "듣고 있어요" 중: "몽글아" 없이 한 말 전체가 명령 (명령 듣기 전에 들린 말은 빼고)
+      // "듣고 있어요" 중: "동치미야" 없이 한 말 전체가 명령 (명령 듣기 전에 들린 말은 빼고)
       let c = t;
       if (cmdMode.prev && idx < cmdMode.base && c.startsWith(cmdMode.prev)) c = c.slice(cmdMode.prev.length);
       c = c.replace(WAKE_RE, '').replace(/^[\s,.!?~]+/, '').trim();
@@ -403,7 +404,7 @@ function startWake() {
     if (!m) return;
     const rest = t.slice(m.index + m[0].length).replace(/^[\s,.!?~]+/, '').trim();
     if (!rest) {
-      // "몽글아"만: 마이크를 끄지 않고 그대로 명령 듣기로
+      // "동치미야"만: 마이크를 끄지 않고 그대로 명령 듣기로
       if (res.isFinal) { answerWake(idx + 1); return; }
       timer = setTimeout(() => answerWake(idx + 1), 800);
       return;
@@ -415,7 +416,7 @@ function startWake() {
     wakeErr = e.error || 'error';
     if (e.error !== 'not-allowed' && e.error !== 'service-not-allowed') return;
     wakeBlocked = true;
-    if (!wakeHinted) { wakeHinted = true; say('화면을 한 번만 눌러 주세요.\n그다음부터 "몽글아" 하고 부르면 대답할게요.', { ms: 5000, speak: false }); }
+    if (!wakeHinted) { wakeHinted = true; say('화면을 한 번만 눌러 주세요.\n그다음부터 "동치미야" 하고 부르면 대답할게요.', { ms: 5000, speak: false }); }
   };
   r.onend = () => {
     if (wakeRec === r) wakeRec = null;
@@ -429,13 +430,13 @@ function startWake() {
   };
   try { r.start(); } catch { wakeRec = null; }
 }
-// 한 마이크로 "몽글아" 기다리기와 명령 듣기를 같이 함
+// 한 마이크로 "동치미야" 기다리기와 명령 듣기를 같이 함
 let wakeRuns = 0, wakeHeard = false, wakeDeaf = false;
 let cmdMode = null, wakeLen = 0, wakeMuteUntil = 0, wakeErr = '', wakeLast = '';
 function enterCmdMode(base = wakeLen) {
   exitCmdMode();
   if (pending) clearPending();
-  cmdMode = { base, prev: wakeLast, quiet: setTimeout(() => { const r = wakeRec; exitCmdMode(); st.busy = false; micBtn.classList.remove('on'); voiceFallback(false, 'no-result'); if (r) { /* 계속 "몽글아"는 기다림 */ } }, 8000) };
+  cmdMode = { base, prev: wakeLast, quiet: setTimeout(() => { const r = wakeRec; exitCmdMode(); st.busy = false; micBtn.classList.remove('on'); voiceFallback(false, 'no-result'); if (r) { /* 계속 "동치미야"는 기다림 */ } }, 8000) };
   st.busy = true; micBtn.classList.add('on');
   setFace('listen'); say('듣고 있어요', { speak: false });
 }
@@ -453,7 +454,7 @@ function answerWake(base) {
 // 웹앱 마이크가 안 될 때: 확실한 두 가지 길
 function deafHelp() {
   setFace('sad', 2500);
-  say('이 폰의 홈 화면 몽글이는 마이크로 말을 받지 못하고 있어요.\n· 시리로 부르기: "시리야, 몽글아" (설정에 만드는 법)\n· 키보드 🎤로 말하기', {
+  say('이 폰의 홈 화면 동치미는 마이크로 말을 받지 못하고 있어요.\n· 시리로 부르기: "시리야, 동치미야" (설정에 만드는 법)\n· 키보드 🎤로 말하기', {
     speak: false,
     actions: [
       { label: '키보드로 말하기', primary: true, run: () => useKeyboardMic() },
@@ -607,7 +608,7 @@ function go(url, fallback = '') {
   }
 }
 let leftAt = 0;
-// 앱 바로 열기: 몽글이 화면이 가려지면(다른 앱이 열리면) 성공
+// 앱 바로 열기: 동치미 화면이 가려지면(다른 앱이 열리면) 성공
 function tryOpen(url) {
   return new Promise((resolve) => {
     let left = false;
@@ -638,7 +639,7 @@ function noUrlHelp(name) {
   clearPending(); cancelLearn();
   st.busy = true;
   setFace('think');
-  say(`${josa(name, '은', '는')} 몽글이가 바로 열 수 없는 앱이에요.\n실제 홈 화면에서 아이콘을 눌러 주시거나, 단축어를 하나 만들면 말로 바로 열 수 있어요.`, {
+  say(`${josa(name, '은', '는')} 동치미가 바로 열 수 없는 앱이에요.\n실제 홈 화면에서 아이콘을 눌러 주시거나, 단축어를 하나 만들면 말로 바로 열 수 있어요.`, {
     speak: false,
     actions: [
       { label: '단축어 만들기 안내', primary: true, run: () => shortcutHelp(name) },
@@ -717,7 +718,7 @@ function run(cmd, reply) {
     case 'memory_repeat': repeatLast(); break;
     default:
       setFace(cmd.face || 'happy', 2600);
-      say(reply || '몽글', { ms: Math.max(3500, (reply || '').length * 160) });
+      say(reply || '동치미', { ms: Math.max(3500, (reply || '').length * 160) });
       done();
   }
 }
@@ -1104,7 +1105,7 @@ async function sendKakao(recipient, message) {
 }
 
 // ---------- 입력 ----------
-// 몽글이를 짧게 누르면 듣기, 꾹 누르면(0.6초) 설정 열기. 길게 눌러도 아이폰 사진 저장·공유 메뉴는 안 나옴
+// 동치미를 짧게 누르면 듣기, 꾹 누르면(0.6초) 설정 열기. 길게 눌러도 아이폰 사진 저장·공유 메뉴는 안 나옴
 let pressTimer = null, pressFired = false;
 function tapPet() {
   wakeArmed = true; wakeBlocked = false;
@@ -1203,7 +1204,7 @@ function applyScreenMode() {
   document.body.classList.toggle('screen-mode', !!shot);
   fitShot();
   $('#shot').style.backgroundImage = shot ? `url("${shot}")` : '';
-  // 사진 모드에서는 몽글이를 아이콘 크기에 맞게 작게
+  // 사진 모드에서는 동치미를 아이콘 크기에 맞게 작게
   [W, H] = shot ? [64, 106] : [110, 182];
   pet.style.width = W + 'px'; pet.style.height = H + 'px';
   st.x = clamp(st.x, 4, innerWidth - W - 4); st.y = clamp(st.y, 40, innerHeight - H - 4);
@@ -1593,7 +1594,7 @@ document.addEventListener('pointerdown', (e) => {
     if (d < bd && d < (ic.r || 34)) { bd = d; best = ic; }
   }
   if (best) {
-    // 짧게 누르면 열기, 길게 누르면 몽글이가 기억한 이름을 알려 주고 고칠 수 있게
+    // 짧게 누르면 열기, 길게 누르면 동치미가 기억한 이름을 알려 주고 고칠 수 있게
     e.preventDefault();
     ripple(e.clientX, e.clientY);
     const ic = best, x0 = e.clientX, y0 = e.clientY;
@@ -1753,7 +1754,7 @@ if (startCmd) {
   setTimeout(() => { say(`“${startCmd}”`, { speak: false }); }, 300);
   setTimeout(() => handle(startCmd.slice(0, 200)), 1100);
 } else if (!restored) {
-  setTimeout(() => say(store.wake && Rec ? '"몽글아" 하고 불러 주세요.' : '몽글이를 누르고 말해 주세요', { ms: 3500, speak: false }), 600);
+  setTimeout(() => say(store.wake && Rec ? '"동치미야" 하고 불러 주세요.' : '동치미를 누르고 말해 주세요', { ms: 3500, speak: false }), 600);
 }
 // 키보드가 닫힌 뒤 화면이 밀려 있으면 제자리로
 document.addEventListener('focusout', () => setTimeout(() => { if (!document.activeElement || document.activeElement === document.body) window.scrollTo(0, 0); }, 80));
@@ -1789,7 +1790,7 @@ checkUpdate();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
 
 // ---------- 음성 점검 (설정) ----------
-// 어디서 막히는지 폰에서 직접 확인: ① 마이크 소리 ② 말을 글자로 ③ 몽글이 목소리
+// 어디서 막히는지 폰에서 직접 확인: ① 마이크 소리 ② 말을 글자로 ③ 동치미 목소리
 $('#diag-run').addEventListener('click', async () => {
   const list = $('#diag'), btn = $('#diag-run');
   const line = (t) => { const li = document.createElement('li'); li.textContent = t; list.appendChild(li); return li; };
@@ -1813,7 +1814,7 @@ $('#diag-run').addEventListener('click', async () => {
     l1.textContent = peak > 0.02 ? `① 마이크: 소리 들림 ✓ (크기 ${peak.toFixed(2)})` : `① 마이크: 소리가 거의 안 들려요 ✗ (크기 ${peak.toFixed(3)})`;
   } catch (e) { l1.textContent = `① 마이크: 열 수 없음 ✗ (${e.name || e})`; }
   // ② 말을 글자로
-  const l2 = line("② 말 알아듣기: '안녕 몽글아'라고 말해 주세요…");
+  const l2 = line("② 말 알아듣기: '안녕 동치미야'라고 말해 주세요…");
   if (!Rec) { l2.textContent = '② 말 알아듣기: 이 화면에는 기능이 없어요 ✗'; }
   else {
     await new Promise((resolve) => {
@@ -1831,12 +1832,12 @@ $('#diag-run').addEventListener('click', async () => {
       try { r.start(); } catch (e) { l2.textContent = `② 말 알아듣기: 시작 못 함 ✗ (${e.name || e})`; clearTimeout(stop); resolve(); }
     });
   }
-  // ③ 몽글이 목소리
-  const l3 = line('③ 목소리: 몽글이가 말해요. 들리는지 들어 보세요…');
+  // ③ 동치미 목소리
+  const l3 = line('③ 목소리: 동치미가 말해요. 들리는지 들어 보세요…');
   if (!('speechSynthesis' in window)) l3.textContent = '③ 목소리: 기능 없음 ✗';
   else {
     await new Promise((resolve) => {
-      const u = new SpeechSynthesisUtterance('안녕하세요, 몽글이예요');
+      const u = new SpeechSynthesisUtterance('안녕하세요, 동치미예요');
       u.lang = 'ko-KR';
       const to = setTimeout(() => { l3.textContent = '③ 목소리: 시작 안 됨 ✗ (무음 모드면 안 들려요)'; resolve(); }, 6000);
       u.onend = () => { clearTimeout(to); l3.textContent = '③ 목소리: 말하기 끝남 — 소리가 안 들렸으면 무음 스위치·볼륨 확인'; resolve(); };

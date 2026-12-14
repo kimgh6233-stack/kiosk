@@ -41,7 +41,7 @@ button { font: inherit; color: inherit; }
 
 #stage { position: relative; flex: 1; overflow: hidden; }
 
-/* 몽글이 */
+/* 동치미 */
 #pet {
   position: absolute; left: 0; top: 0;
   width: 110px; height: 182px;
@@ -259,7 +259,7 @@ body.picking #bubble-actions input { pointer-events: auto; }
 .bubble-img { display: block; width: 64px; height: 64px; border-radius: 14px; margin: 0 0 10px; background: #000; }
 .bubble-img[hidden] { display: none; }
 
-/* 아이콘을 눌러 달라고 할 때: 말풍선·몽글이가 아이콘을 가려도 사진까지 눌리게 (버튼만 누름) */
+/* 아이콘을 눌러 달라고 할 때: 말풍선·동치미가 아이콘을 가려도 사진까지 눌리게 (버튼만 누름) */
 body.wait-tap #bubble, body.wait-tap #pet { pointer-events: none; }
 body.wait-tap #bubble-actions button { pointer-events: auto; }
 
@@ -311,7 +311,7 @@ html, body, #pet, #hop img.mongle-img, #hop svg {
   -webkit-user-drag: none;
 }
 
-/* 설정 창: 몽글이 기억 목록 */
+/* 설정 창: 동치미 기억 목록 */
 .mem-list { list-style: none; padding: 0; margin: 10px 0 0; max-height: 200px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .mem-list li { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid rgba(29, 36, 32, 0.08); font-size: 15px; line-height: 1.4; }
 .mem-list li span { flex: 1; min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
