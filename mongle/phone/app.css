@@ -282,3 +282,8 @@ body.screen-mode { height: auto; min-height: calc(100% + env(safe-area-inset-top
 .row button, .row .file-btn { white-space: nowrap; }
 
 .ver { font-size: 13px; font-weight: 500; color: var(--sub); margin-left: 6px; }
+
+.diag:empty { display: none; }
+.diag li { word-break: keep-all; }
+.diag { list-style: none; padding: 0; margin: 8px 0 0; }
+.diag li { margin: 4px 0; }
