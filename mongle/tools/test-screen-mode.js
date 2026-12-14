@@ -67,7 +67,7 @@ async function makeHome(b, order, file) {
   const icons = await p.evaluate(() => JSON.parse(localStorage.getItem('mongle.icons')));
   console.log('remembered:', Object.values(icons).map((i) => i.name).join(', '));
   await p.waitForTimeout(1500);
-  const ask = async (t, ms = 700) => { await p.evaluate(() => document.body.classList.add('typing')); await p.fill('#ask-input', t); await p.press('#ask-input', 'Enter'); await p.waitForTimeout(ms); };
+  const ask = async (t, ms = 2600) => { await p.evaluate(() => document.body.classList.add('typing')); await p.fill('#ask-input', t); await p.press('#ask-input', 'Enter'); await p.waitForTimeout(ms); };
   await ask('갤러리');
   console.log('갤러리 →', await text());
   await p.mouse.click(boxes['사진'].x, boxes['사진'].y); await p.waitForTimeout(1600);
