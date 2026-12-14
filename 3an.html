@@ -941,7 +941,7 @@ function pickVoice(){try{const v=speechSynthesis.getVoices().filter(v=>/^ko/i.te
  voice=named||best(pool)||pool[0]||best(notOpp)||notOpp[0]||v[0]||null}catch(e){}}
 if('speechSynthesis' in window){pickVoice();speechSynthesis.onvoiceschanged=()=>{pickVoice();if(!mp3Played&&mp3Ko()>0)mp3Mode=1}}
 let sayTok=0;
-function stopSpeak(){sayTok++;try{ticketSrc&&ticketSrc.stop()}catch(e){};ticketSrc=null;try{speechSynthesis.cancel()}catch(e){};try{tts&&tts.stop()}catch(e){};mp3Stop();try{if(typeof bgmDuckOff==='function')bgmDuckOff()}catch(e){}}
+function stopSpeak(){sayTok++;try{ticketSrc&&ticketSrc.stop()}catch(e){};ticketSrc=null;try{voiceSrc&&voiceSrc.stop()}catch(e){};voiceSrc=null;try{speechSynthesis.cancel()}catch(e){};try{tts&&tts.stop()}catch(e){};mp3Stop();try{if(typeof bgmDuckOff==='function')bgmDuckOff()}catch(e){}}
 /* ── 안내음 MP3 보험 (v47) ───────────────────────────────────────────
    네이버 앱·카톡처럼 speechSynthesis가 없거나 한국어 음성이 0개인 인앱 브라우저에서만
    미리 만들어 둔 Edge TTS(ko-KR-SunHiNeural) 문장별 MP3(./tts/{hash}.mp3)를 재생해요.
@@ -1014,10 +1014,13 @@ let __spDeb=0;
    없으면 기기 음성 볼륨 12% (아이폰 Safari는 기기 음성 볼륨을 무시해서 최대 크기로 나옴) */
 const TICKET_TXT='종이 번호표를 뽑아주시기 바랍니다.',TICKET_VOL=0.12;
 let ticketSrc=null,ticketBuf=null,ticketMissAt=0;
+/* 전용 MP3가 아직 없으면, 이미 있는 '번호표를 뽑아 주세요.' 녹음으로 대신 재생 (볼륨 12%가 정확히 적용되도록) */
+const TICKET_FALLBACK='번호표를 뽑아 주세요.';
 async function ticketMp3(){
  if(ticketBuf)return ticketBuf;if(!actx||Date.now()-ticketMissAt<600000)return null;
- try{const r=await fetch('./tts/'+mp3H(TICKET_TXT)+'.mp3');if(!r.ok){ticketMissAt=Date.now();return null}
-  ticketBuf=await actx.decodeAudioData(await r.arrayBuffer());return ticketBuf}catch(e){ticketMissAt=Date.now();return null}}
+ const get=async h=>{try{const r=await fetch('./tts/'+h+'.mp3');return r.ok?await actx.decodeAudioData(await r.arrayBuffer()):null}catch(e){return null}};
+ ticketBuf=await get(mp3H(TICKET_TXT))||await get(mp3H(TICKET_FALLBACK));
+ if(!ticketBuf)ticketMissAt=Date.now();return ticketBuf}
 async function sayTicket(){
  if(S().engine==='off')return;
  stopSpeak();const my=sayTok;speaking++;try{if(typeof bgmDuckOn==='function')bgmDuckOn()}catch(e){}
@@ -1033,6 +1036,27 @@ async function sayTicket(){
   await new Promise(res=>{const u=new SpeechSynthesisUtterance(TICKET_TXT);u.lang='ko-KR';u.volume=TICKET_VOL;u.rate=0.92;u.pitch=1;try{if(voice)u.voice=voice}catch(e){}
    const tm=setTimeout(res,7000);u.onend=u.onerror=()=>{clearTimeout(tm);res()};speechSynthesis.speak(u)})
  }finally{speaking--;if(speaking<=0)try{if(typeof bgmDuckOff==='function')bgmDuckOff()}catch(e){}}}
+/* 2026-12-14 밤: 패드·아이폰 크롬은 기기 음성 볼륨(u.volume)을 무시해서 숫자를 낮춰도 소리가 줄지 않음.
+   녹음 MP3(./tts)가 있는 문장은 웹오디오로 VOICE_VOL 크기에 맞춰 재생하고, MP3가 없는 문장만 기기 음성으로 읽음 */
+const VOICE_VOL=0.03;
+let voiceSrc=null;const voiceBufs=new Map();
+async function voiceBuf(h){if(voiceBufs.has(h))return voiceBufs.get(h);try{const r=await fetch('./tts/'+h+'.mp3');if(!r.ok)return null;const b=await actx.decodeAudioData(await r.arrayBuffer());voiceBufs.set(h,b);return b}catch(e){return null}}
+async function gainSpeak(text){
+ if(!actx)return false;
+ const parts=String(text).split(/(?<=[.?!])\s+/).map(s=>s.trim()).filter(Boolean);
+ const hs=parts.map(p=>mp3H(MP3_ALIAS[p]||p));
+ if(!hs.some(h=>MP3_KEY.has(h)))return false;
+ const my=sayTok;
+ if(actx.state!=='running')try{await actx.resume()}catch(e){}
+ for(let i=0;i<parts.length;i++){
+  if(my!==sayTok)return true;
+  const buf=MP3_KEY.has(hs[i])?await voiceBuf(hs[i]):null;
+  if(my!==sayTok)return true;
+  if(buf){const s=actx.createBufferSource(),g=actx.createGain();g.gain.value=VOICE_VOL;s.buffer=buf;s.connect(g);g.connect(actx.destination);voiceSrc=s;
+   await new Promise(res=>{const tm=setTimeout(res,buf.duration*1000+800);s.onended=()=>{clearTimeout(tm);res()};s.start()});if(voiceSrc===s)voiceSrc=null}
+  else if('speechSynthesis' in window){try{speechSynthesis.cancel()}catch(e){};if(!voice)pickVoice();await sayOne(parts[i])}
+  if(i<parts.length-1&&my===sayTok)await new Promise(r=>setTimeout(r,120))}
+ return true}
 async function speak(text){
  stopSpeak();clearTimeout(__spDeb);
  const myTok=sayTok;
@@ -1046,6 +1070,7 @@ async function speak0(text){
  /* 기기 음성 한 가지로 통일: 같은 목소리만 써요 */
  if(!voice)pickVoice();
  /* 기기 음성이 아예 없는 인앱 브라우저에서만: 미리 만든 MP3로 읽어요 */
+ if(await gainSpeak(text))return;
  if(await mp3Only()){await mp3Play(text);return}
  if(await deviceSpeak(text))return;
  if(tts){try{await tts.speak(text,{language:'ko',voice:S().claudeVoice||'buttery'})}catch(e){}}}
