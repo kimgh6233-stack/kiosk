@@ -280,3 +280,5 @@ body.screen-mode { height: auto; min-height: calc(100% + env(safe-area-inset-top
 .steps li { margin: 3px 0; }
 .row { flex-wrap: wrap; }
 .row button, .row .file-btn { white-space: nowrap; }
+
+.ver { font-size: 13px; font-weight: 500; color: var(--sub); margin-left: 6px; }
