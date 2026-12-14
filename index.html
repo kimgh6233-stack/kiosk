@@ -1036,7 +1036,7 @@ async function sayTicket(){
  }finally{speaking--;if(speaking<=0)try{if(typeof bgmDuckOff==='function')bgmDuckOff()}catch(e){}}}
 /* 2026-12-14 밤: 패드·아이폰 크롬은 기기 음성 볼륨(u.volume)을 무시해서 숫자를 낮춰도 소리가 줄지 않음.
    녹음 MP3(./tts)가 있는 문장은 웹오디오로 VOICE_VOL 크기에 맞춰 재생하고, MP3가 없는 문장만 기기 음성으로 읽음 */
-const VOICE_VOL=0.03;
+const VOICE_VOL=0.35;/* 2026-12-14 밤: 3%는 너무 작아 안 들림 → 35% (녹음 평균 -18dB 기준 약 -27dB, 띵동 20%보다 약간 작게) */
 let voiceSrc=null;const voiceBufs=new Map();
 async function voiceBuf(h){if(voiceBufs.has(h))return voiceBufs.get(h);try{const r=await fetch('./tts/'+h+'.mp3');if(!r.ok)return null;const b=await actx.decodeAudioData(await r.arrayBuffer());voiceBufs.set(h,b);return b}catch(e){return null}}
 async function gainSpeak(text){
