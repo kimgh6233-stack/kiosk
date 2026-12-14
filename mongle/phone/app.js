@@ -284,8 +284,24 @@ function placeBubble() {
   bubble.classList.remove('fixed');
   const cx = st.x + W / 2;
   const left = clamp(cx - bw / 2, 12, r.width - bw - 12);
-  const below = st.y - bh - 8 < 12;          // 위쪽 자리가 모자라면 몽글이 아래로
-  const top = below ? st.y + H + 10 : st.y - bh - 8;
+  // 위쪽에 자리가 있으면 위에, 없으면 아래에. 어느 쪽도 모자라면 더 넓은 쪽에 붙이고 화면 안으로 밀어 넣음
+  const topLimit = safeTop() + 6;
+  const bottomLimit = r.height - 6;
+  const aboveTop = st.y - bh - 8;
+  const belowTop = st.y + H + 10;
+  const fitsAbove = aboveTop >= topLimit;
+  const fitsBelow = belowTop + bh <= bottomLimit;
+  let below = false;
+  let top = aboveTop;
+  if (fitsAbove) { below = false; top = aboveTop; }
+  else if (fitsBelow) { below = true; top = belowTop; }
+  else {
+    const spaceAbove = st.y - 8 - topLimit;
+    const spaceBelow = bottomLimit - belowTop;
+    below = spaceBelow > spaceAbove;
+    top = below ? Math.max(topLimit, Math.min(belowTop, bottomLimit - bh)) : Math.max(topLimit, aboveTop);
+  }
+  top = clamp(top, topLimit, Math.max(topLimit, bottomLimit - bh));
   bubble.classList.toggle('below', below);
   bubble.style.left = left + 'px';
   bubble.style.top = top + 'px';
