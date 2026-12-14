@@ -53,7 +53,9 @@ const bubble = () => doc().querySelector('#bubble-text').textContent;
 const buttons = () => [...doc().querySelectorAll('#bubble-actions button')].map((b) => b.textContent);
 const mem = () => JSON.parse(win().localStorage.getItem('mongle.mem') || '[]');
 
+const PLAIN = new URLSearchParams(location.search).has('plain');
 (async () => {
+  if (PLAIN) { await boot('./index.html?v=20'); document.title = '몽글이 미리보기'; out(''); return; }
   try {
     // ---------- 1. 기본 화면 ----------
     await boot('./index.html?v=20');
