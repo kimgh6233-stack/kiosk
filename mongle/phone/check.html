@@ -16,10 +16,17 @@ const f = document.getElementById('f');
 const doc = () => f.contentDocument;
 const win = () => f.contentWindow;
 
-function loadApp(src) {
+// 검사할 때는 index.html을 받아 스크립트 주소에 캐시 넘김 값을 붙여 넣어, 방금 올린 파일을 그대로 검사한다
+async function loadApp(src) {
+  const html = await (await fetch(src + '&t=' + Date.now(), { cache: 'no-store' })).text();
+  const trap = '<script>window.__errs=[];addEventListener("error",(e)=>window.__errs.push((e.message||"")+" @ "+(e.filename||"").split("/").pop()+":"+(e.lineno||"")));addEventListener("unhandledrejection",(e)=>window.__errs.push("rejection: "+((e.reason&&e.reason.message)||e.reason)));<\/script>';
+  const cb = Date.now();
+  const doc2 = html
+    .replace('<head>', '<head>' + trap)
+    .replace(/(app\.css|app\.js|mongle-hood\.js)\?v=(\d+)/g, `$1?v=$2&cb=${cb}`);
   return new Promise((resolve) => {
     f.onload = () => resolve();
-    f.src = src;
+    f.srcdoc = doc2;
   });
 }
 async function boot(src) {
