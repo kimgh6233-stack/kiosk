@@ -120,14 +120,15 @@ export function detectLayout(img, W, H, topCut) {
   }
   const items = [];
   // 폴더 안 3×3 작은 아이콘 자리. 폴더는 회색 바탕에 작은 아이콘이 2개 이상 (단색 앱 아이콘과 구분)
-  const gray = (c) => Math.max(...c) - Math.min(...c) < 40;
+  // 폴더 바탕: 채도 낮은 중간 회색 (몽글이 아이콘 같은 밝은 아이보리 앱 아이콘과 구분)
+  const gray = (c) => Math.max(...c) - Math.min(...c) < 40 && (c[0] + c[1] + c[2]) / 3 > 40 && (c[0] + c[1] + c[2]) / 3 < 180;
   for (let i = folders.length - 1; i >= 0; i--) {
     const f = folders[i], minis = [];
     for (const fy of [0.265, 0.506, 0.747]) for (const fx of [0.253, 0.494, 0.735]) {
       const cx = f.x0 + fx * f.w, cy = f.y0 + fy * f.h, st = boxStat(d, W, cx, cy, f.w * 0.06);
       if (cdist(st.m, f.color) > 25 || st.sd > 18) minis.push({ x: cx, y: cy, label: '', r: Math.max(8, f.w * 0.12), mini: true, size: f.w * 0.2 });
     }
-    if (minis.length >= 2 && gray(f.color)) items.push(...minis); else folders.splice(i, 1);
+    if (minis.length >= 1 && gray(f.color)) items.push(...minis); else folders.splice(i, 1);
   }
   if (folders.length < 2) return { folders, widgets: [], items: [], cells: [] };
   // 홈 화면 칸(가로 4줄): 폴더 가운데로 칸 간격을 알아냄 → 폴더도 위젯도 아닌 칸에 아이콘이 있는지
@@ -140,6 +141,32 @@ export function detectLayout(img, W, H, topCut) {
   // 칸 사이 바탕색
   const bgS = boxStat(d, W, (cols[0] + (cols[1] || cols[0] + px)) / 2, rows[rows.length - 1] || H * 0.7, 2);
   const cells = [];
+  // 덩어리 찾기에서 빠진 폴더 (바탕이 조금씩 달라 쪼개진 경우): 칸 안쪽 귀퉁이가 폴더 회색이면 폴더로
+  const fw = folders.map((f) => f.w).sort((a, b) => a - b)[folders.length >> 1];
+  const fc = [0, 1, 2].map((c) => folders.reduce((t, f) => t + f.color[c], 0) / folders.length);
+  const miniOf = (f) => {
+    const out = [];
+    for (const fy of [0.265, 0.506, 0.747]) for (const fx of [0.253, 0.494, 0.735]) {
+      const cx = f.x0 + fx * f.w, cy = f.y0 + fy * f.h, st = boxStat(d, W, cx, cy, f.w * 0.06);
+      if (cdist(st.m, f.color) > 25 || st.sd > 18) out.push({ x: cx, y: cy, label: '', r: Math.max(8, f.w * 0.12), mini: true, size: f.w * 0.2 });
+    }
+    return out;
+  };
+  // 폴더를 품은 큰 판(독 바탕)은 위젯이 아님
+  for (let i = widgets.length - 1; i >= 0; i--) if (folders.some((f) => inBox((f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2, widgets[i]))) widgets.splice(i, 1);
+  // 독(맨 아래 줄)에 폴더가 있으면 그 줄도 같이 살펴봄
+  const dockYs = cluster(folders.map((f) => (f.y0 + f.y1) / 2).filter((v) => v > H * 0.8), 0.1 * W);
+  const dockXs = [0.153, 0.382, 0.612, 0.842].map((v) => v * W);
+  const probeCells = [...rows.flatMap((y) => cols.map((x) => [x, y])), ...dockYs.flatMap((y) => dockXs.map((x) => [x, y]))];
+  for (const [x, y] of probeCells) {
+    if (folders.some((f) => inBox(x, y, f)) || widgets.some((w) => inBox(x, y, w, 4))) continue;
+    // 폴더 테두리 안쪽, 네 변의 가운데 (작은 아이콘·알림 숫자가 닿지 않는 곳)
+    const probes = [[-1, 0], [1, 0], [0, -1], [0, 1]].map(([sx, sy]) => boxStat(d, W, x + sx * 0.43 * fw, y + sy * 0.43 * fw, 1.5));
+    if (probes.filter((st) => cdist(st.m, fc) < 16 && st.sd < 8).length < 3) continue;
+    const f = { x0: x - fw / 2, y0: y - fw / 2, x1: x + fw / 2, y1: y + fw / 2, w: fw, h: fw, color: fc };
+    const minis = miniOf(f);
+    if (minis.length) { folders.push(f); items.push(...minis); }
+  }
   for (const y of rows) for (const x of cols) {
     cells.push({ x, y });
     if (folders.some((f) => inBox(x, y, f)) || widgets.some((w) => inBox(x, y, w, 4))) continue;
@@ -189,7 +216,9 @@ export async function scanIcons(src, W, H, topCut, onProgress) {
     try { it.guess = await readInside(wk, img, k, it); } catch { it.guess = ''; }
   }
   const all = [...layout.items];
+  const inFolder = (p) => layout.folders.some((f) => p.x >= f.x0 && p.x <= f.x1 && p.y >= f.y0 && p.y <= f.y1);
   for (const l of labeled) {
+    if (inFolder(l)) continue;   // 폴더 자리(독 폴더 포함)는 폴더 속 작은 아이콘으로만
     const same = all.find((it) => !it.mini && Math.hypot(it.x - l.x, it.y - l.y) < 0.07 * W);
     if (same) same.label = l.label; else all.push(l);
   }
