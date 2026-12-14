@@ -3866,7 +3866,7 @@ html.kpCanvas body{background:#0d3b8e!important}
    · 켜기/끄기: 상단 오른쪽 날짜/시간을 1.5초 안에 세 번 터치, 선택은 localStorage에 기억 */
 var BGM=(function(){
  var SRC='./bgm/lobby_bgm.mp3';
- var LV_ON=0.03,LV_DUCK=0.0015,IN_S=0.25,OUT_S=0.6,RESTORE_MS=300;   /* 2026-12-14 최종: 평상시 3%(0.03) · 안내 중 0.0015(평소의 약 5%) */
+ var LV_ON=0.02,LV_DUCK=0.001,IN_S=0.25,OUT_S=0.6,RESTORE_MS=300;   /* 2026-12-14 최종: 평상시 2%(0.02) · 안내 중 0.001(평소의 약 5%) */
  var on=true,started=false,duckN=0,blocked=0,btn=null;
  var el=null,gn=null,ac=null,mg=null,ok=false,acFail=0,why='init';
  var trc=0,trt=1,mv=LV_ON,mtv=LV_ON,tick=0;
