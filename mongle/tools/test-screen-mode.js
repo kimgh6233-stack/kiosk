@@ -36,17 +36,27 @@ const srv = http.createServer((q, r) => { const f = path.join(root, decodeURICom
   console.log('icons saved:', await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('mongle.icons')))));
   await p.waitForTimeout(600);
   await p.screenshot({ path: out + '/screen-2-ready.png' });
-  // 4) "카톡 열어줘" (입력칸으로 대신 말하기)
-  await p.evaluate(() => document.body.classList.add('typing'));
-  await p.fill('#ask-input', '카톡 열어줘'); await p.press('#ask-input', 'Enter');
-  await p.waitForTimeout(560);
+  // 4) "카톡 열어줘" → 아이콘 자리로 점프 → "카카오톡 눌러 주세요."
+  const ask = async (t, ms) => { await p.evaluate(() => document.body.classList.add('typing')); await p.fill('#ask-input', t); await p.press('#ask-input', 'Enter'); await p.waitForTimeout(ms); };
+  await ask('카톡 열어줘', 700);
   await p.screenshot({ path: out + '/screen-3-landed.png' });
   console.log('landed bubble:', await p.textContent('#bubble-text'));
   const pr = await p.locator('#pet').boundingBox();
-  console.log('pet center x,y:', Math.round(pr.x + pr.width/2), Math.round(pr.y + pr.height), '| kakao icon:', Math.round(boxes[0].x), Math.round(boxes[0].y));
-  await p.waitForTimeout(760);
+  console.log('pet center x, bottom y:', Math.round(pr.x + pr.width/2), Math.round(pr.y + pr.height), '| kakao icon:', Math.round(boxes[0].x), Math.round(boxes[0].y));
+  // 다른 곳 누르기 → 다시 안내
+  await p.mouse.click(boxes[9].x, boxes[9].y); await p.waitForTimeout(250);
+  console.log('wrong tap:', await p.textContent('#bubble-text'));
+  // 카톡 아이콘 누르기 → 열기 (바로가기 이동은 시험 브라우저에서 무시됨)
+  await p.mouse.click(boxes[0].x, boxes[0].y); await p.waitForTimeout(300);
+  console.log('after icon tap pending:', await p.evaluate(() => document.body.classList.contains('wait-tap')));
   await p.screenshot({ path: out + '/screen-4-bonk.png' });
-  console.log('final bubble:', await p.textContent('#bubble-text'), '| buttons:', await p.$$eval('#bubble-actions button', bs => bs.map(x => x.textContent)));
+  // 5) "네이버" 한 단어 → 네이버 아이콘으로
+  await p.waitForTimeout(1800);
+  await ask('네이버', 700);
+  console.log('naver bubble:', await p.textContent('#bubble-text'));
+  // 8초 뒤 확인 풀림
+  await p.waitForTimeout(8300);
+  console.log('expired:', await p.textContent('#bubble-text'), '| pending:', await p.evaluate(() => document.body.classList.contains('wait-tap')));
   console.log('h-scroll:', await p.evaluate(() => document.documentElement.scrollWidth > innerWidth));
   console.log('errors:', errs);
   await b.close(); srv.close();

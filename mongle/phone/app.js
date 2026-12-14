@@ -1,5 +1,5 @@
 // 몽글이 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { parseLocal, appUrl, searchUrl, kakaoShortcutUrl, APP_NAMES } from './commands.js';
+import { isWake, parseLocal, appUrl, appFallback, busUrl, searchUrl, kakaoShortcutUrl, APP_NAMES } from './commands.js';
 
 const $ = (s) => document.querySelector(s);
 const stage = $('#stage');
@@ -16,6 +16,23 @@ const sheet = $('#settings');
 
 hop.innerHTML = window.MONGLE_SVG;
 const svg = hop.querySelector('svg');
+
+// faces/ 폴더에 구름이 표정 그림(PNG 6개)이 있으면 그림으로 바꿔 씀. 없으면 위 SVG 그대로
+const FACES = ['idle', 'listen', 'think', 'happy', 'sad', 'surprised'];
+let faceImg = null;
+(() => {
+  const probe = new Image();
+  probe.onload = () => {
+    FACES.forEach((f) => { new Image().src = `faces/${f}.png`; });   // 미리 받아 두기
+    faceImg = document.createElement('img');
+    faceImg.className = 'mongle-img';
+    faceImg.alt = '';
+    faceImg.src = 'faces/idle.png';
+    svg.style.display = 'none';
+    hop.appendChild(faceImg);
+  };
+  probe.src = 'faces/idle.png';
+})();
 
 // ---------- 설정 (이 폰에만 저장) ----------
 const store = {
@@ -34,7 +51,8 @@ const store = {
 // ---------- 표정 ----------
 let faceTimer = null;
 function setFace(name, holdMs = 0) {
-  svg.setAttribute('class', 'mongle face-' + name);
+  svg.setAttribute('class', 'mongle hood face-' + name);
+  if (faceImg) faceImg.src = `faces/${name}.png`;
   clearTimeout(faceTimer);
   if (holdMs) faceTimer = setTimeout(() => setFace('idle'), holdMs);
 }
@@ -85,7 +103,7 @@ function talk(text) {
 }
 
 // ---------- 돌아다니기 ----------
-let W = 132, H = 122;
+let W = 110, H = 182;
 const st = { x: 0, y: 0, tx: 0, ty: 0, mode: 'rest', until: 0, phase: 0, busy: false, jump: null, bonk: 0 };
 function area() {
   const r = stage.getBoundingClientRect();
@@ -159,14 +177,15 @@ function startPet() {
 const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null;
 let listening = false;
-function listen() {
-  primeSpeech();
+function listen(auto = false) {
+  if (!auto) primeSpeech();
   if (!Rec) {
     say('이 화면에서는 바로 듣기가 안 돼요. 아래 입력칸의 키보드 마이크로 말해 주세요.', { ms: 4000 });
     input.focus();
     return;
   }
   if (listening) { rec.stop(); return; }
+  if (pending) clearPending();
   rec = new Rec();
   rec.lang = 'ko-KR';
   rec.interimResults = true;
@@ -176,12 +195,17 @@ function listen() {
     listening = true; st.busy = true; micBtn.classList.add('on');
     setFace('listen'); say('듣고 있어요', { speak: false });
   };
+  let wakeTimer = null;
   rec.onresult = (e) => {
     let t = '';
     for (const r of e.results) { t += r[0].transcript; if (r.isFinal) finalText = t; }
     bubbleText.textContent = t || '듣고 있어요';
+    // "몽글아"만 들리고 잠깐 조용하면 말이 끝나기를 기다리지 않고 바로 대답
+    clearTimeout(wakeTimer);
+    if (isWake(t)) wakeTimer = setTimeout(() => { finalText = t; rec.stop(); }, 700);
   };
   rec.onerror = (e) => {
+    if (auto) { say('몽글이를 누르고 말해 주세요', { ms: 3500, speak: false }); return; }
     if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
       say('마이크 권한이 꺼져 있어요. 설정에서 허용하거나 키보드 마이크를 써 주세요.', { ms: 4500 });
     }
@@ -192,7 +216,7 @@ function listen() {
     if (t && t !== '듣고 있어요') handle(t);
     else { st.busy = false; setFace('idle'); hideBubble(); }
   };
-  rec.start();
+  try { rec.start(); } catch { listening = false; st.busy = false; setFace('idle'); }
 }
 // iOS는 첫 소리를 손가락 터치 안에서 내야 이후에도 소리가 남
 let primed = false;
@@ -246,24 +270,52 @@ async function handle(text) {
   }
 }
 
-function go(url) { window.location.href = url; }
+// 앱을 열기 전 자리를 기억해 두고, 돌아오면 같은 자리에서 "여기 있어요"
+function go(url, fallback = '') {
+  try { sessionStorage.setItem('mongle.pos', JSON.stringify({ x: st.x, y: st.y, t: Date.now() })); } catch { /* 저장 실패 무시 */ }
+  leftAt = Date.now();
+  window.location.href = url;
+  // 앱이 깔려 있지 않아 바로가기 주소가 안 열리면 웹 주소로
+  if (fallback && !/^https?:/.test(url)) {
+    setTimeout(() => { if (!document.hidden) window.location.href = fallback; }, 1600);
+  }
+}
+let leftAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !leftAt || Date.now() - leftAt < 1500) return;
+  leftAt = 0;
+  setFace('happy', 1800);
+  say('여기 있어요.', { ms: 2500 });
+});
 
 function run(cmd, reply) {
   const done = () => { st.busy = false; };
   switch (cmd.action) {
     case 'open_app': {
       const name = APP_NAMES[cmd.app] || '앱';
-      if (reply) say(reply, { ms: 3000 });
-      openWithJump(cmd.app, appUrl(cmd.app), `${name} 열기`).then(done);
+      askTap({ app: cmd.app, url: appUrl(cmd.app), fallback: appFallback(cmd.app), label: `${name} 열기` });
       break;
     }
     case 'web_search': {
       const app = cmd.app || 'safari';
       const url = searchUrl(app, cmd.query);
-      say(reply || `'${cmd.query}' 검색할게요`, { ms: 3000 });
-      openWithJump(app, url, '검색 결과 열기').then(done);
+      askTap({ app, url, label: '검색 결과 열기', lead: `'${cmd.query}' 검색할게요.` });
       break;
     }
+    case 'wake':
+      // 이름만 부르면 대답하고 다시 듣기
+      setFace('listen');
+      say('네! 뭘 하고 싶으세요?');
+      st.busy = false;
+      setTimeout(() => { if (!listening && !pending) listen(true); }, 1700);
+      break;
+    case 'bus':
+      // 실시간 도착은 위치 허용 + 버스 정보 열쇠가 있어야 함. 지금은 네이버 지도에서 그 버스를 열어 줌
+      setFace('think', 1500);
+      askTap({ app: null, url: busUrl(cmd.no), label: '네이버 지도 열기',
+        lead: `${cmd.no}번 도착은 아직 바로 알 수 없어요.\n네이버 지도에서 찾아볼게요.`,
+        ask: '아래 버튼을 눌러 주세요.' });
+      break;
     case 'kakao_message':
       if (cmd.recipient && cmd.message) confirmKakao(cmd.recipient, cmd.message);
       else { setFace('think', 2500); say(reply || '누구에게 뭐라고 보낼지 다시 말해 주세요.', { ms: 5000 }); done(); }
@@ -289,7 +341,7 @@ function jumpTo(x, y, h = 70, dur = 520) {
 function iconPoint(app) {
   const p = screenMode() && store.icons[app];
   if (!p) return null;
-  return { x: p.x * innerWidth, y: p.y * innerHeight };
+  return { x: p.x * innerWidth, y: p.y * shotH() };
 }
 
 function ripple(x, y) {
@@ -300,28 +352,70 @@ function ripple(x, y) {
   setTimeout(() => r.remove(), 500);
 }
 
-// 앱 아이콘 위로 점프 → "이거?" → 툭 → 앱 열기
-async function openWithJump(app, url, label) {
+// 앱 이름을 말하면: 아이콘 자리로 점프 → "카카오톡 눌러 주세요." → 사용자가 직접 누르면 열기
+// 8초 안에 안 누르면 확인이 풀림 (한참 뒤에 화면을 눌러 갑자기 앱이 열리지 않게)
+const TAP_MS = 8000;
+let pending = null;   // { app, url, fallback, pt, name, timer }
+
+function clearPending() {
+  if (!pending) return;
+  clearTimeout(pending.timer);
+  pending = null;
+  document.body.classList.remove('wait-tap');
+}
+
+async function askTap({ app, url, fallback = '', label, lead = '', ask = '' }) {
+  clearPending();
   st.busy = true;
   pet.classList.remove('walking');
-  const pt = iconPoint(app);
+  const name = (app && APP_NAMES[app]) || '';
+  const pt = app ? iconPoint(app) : null;
+  const line = ask || (pt ? `${name} 눌러 주세요.` : `${name ? name + ' 열기 ' : ''}버튼을 눌러 주세요.`);
+  const text = lead ? `${lead}\n${line}` : line;
   if (pt) {
-    await jumpTo(pt.x - W / 2, Math.max(safeTop() + 2, pt.y - H - 22));
-    setFace('surprised');
-    say('이거?', { speak: false });
-    talk('이거?');
-    await wait(650);
-    st.bonk = performance.now() + 140;
-    ripple(pt.x, pt.y);
-    if (navigator.vibrate) navigator.vibrate(15);
-    await wait(160);
+    // 아이콘 위에 서고, 위쪽 자리가 모자라면(맨 윗줄 아이콘) 아이콘 옆에 서서 가리지 않게
+    let x = pt.x - W / 2, y = pt.y - H - 26;
+    if (y < safeTop() + 2) {
+      y = pt.y + 34 - H;
+      x = pt.x + 38 + W <= innerWidth - 4 ? pt.x + 38 : pt.x - 38 - W;
+    }
+    await jumpTo(x, y);
+    if (navigator.vibrate) navigator.vibrate(12);
   }
-  setFace('happy', 2000);
-  say(pt ? '열게요' : `${APP_NAMES[app] || '앱'}을 열게요`, { ms: 5000, speak: false,
-    actions: [{ label, primary: true, run: () => go(url) }] });
-  await wait(pt ? 150 : 700);
-  go(url);
+  setFace('happy');
+  pending = { app, url, fallback, pt, name, timer: setTimeout(expirePending, TAP_MS) };
+  document.body.classList.toggle('wait-tap', !!pt);
+  // 아이콘 자리가 없으면(사진 바탕을 안 쓰면) 말풍선 버튼으로 누름
+  // 아이콘 자리가 있으면 말만 (말풍선이 다른 아이콘을 덜 가리게), 없으면 버튼으로
+  say(text, { actions: pt ? [] : [{ label, primary: true, run: () => openPending() }, { label: '취소', run: () => cancelPending() }] });
 }
+
+function openPending() {
+  if (!pending) return;
+  const { url, fallback, pt } = pending;
+  clearPending();
+  if (pt) { st.bonk = performance.now() + 140; ripple(pt.x, pt.y); }
+  setFace('happy', 1800);
+  hideBubble();
+  st.busy = false;
+  go(url, fallback);
+}
+function cancelPending() {
+  clearPending();
+  setFace('idle');
+  say('알겠어요', { ms: 1800, speak: false });
+  st.busy = false;
+}
+function expirePending() {
+  if (!pending) return;
+  clearPending();
+  setFace('idle');
+  say('확인이 풀렸어요. 다시 불러 주세요.', { ms: 3000, speak: false });
+  st.busy = false;
+}
+
+// 사진 바탕이 깔린 화면 높이 (상태 표시줄·홈 막대 자리 포함)
+function shotH() { return screenMode() ? $('#shot').getBoundingClientRect().height || innerHeight : innerHeight; }
 
 // 전송 전 반드시 확인
 function confirmKakao(recipient, message) {
@@ -349,14 +443,11 @@ async function sendKakao(recipient, message) {
   const msg = copied
     ? `문장을 복사했어요. ${recipient} 대화방을 열고 붙여넣어 주세요.`
     : `${recipient} 대화방을 열고 입력해 주세요.`;
-  talk(msg);
-  await openWithJump('kakaotalk', 'kakaotalk://', '카카오톡 열기');
-  say(msg, { ms: 6000, speak: false });
-  st.busy = false;
+  askTap({ app: 'kakaotalk', url: 'kakaotalk://', label: '카카오톡 열기', lead: msg });
 }
 
 // ---------- 입력 ----------
-pet.addEventListener('click', () => { if (!listening) { setFace('surprised', 400); } listen(); });
+pet.addEventListener('click', () => { if (pending) return; if (!listening) { setFace('surprised', 400); } listen(); });
 micBtn.addEventListener('click', listen);
 form.addEventListener('submit', (e) => {
   e.preventDefault();
@@ -393,13 +484,22 @@ function screenMode() { return document.body.classList.contains('screen-mode'); 
 function applyScreenMode() {
   const shot = store.shot;
   document.body.classList.toggle('screen-mode', !!shot);
-  document.body.style.backgroundImage = shot ? `url("${shot}")` : '';
+  fitShot();
+  $('#shot').style.backgroundImage = shot ? `url("${shot}")` : '';
   // 사진 모드에서는 몽글이를 아이콘 크기에 맞게 작게
-  [W, H] = shot ? [88, 81] : [132, 122];
+  [W, H] = shot ? [64, 106] : [110, 182];
   pet.style.width = W + 'px'; pet.style.height = H + 'px';
   st.x = clamp(st.x, 4, innerWidth - W - 4); st.y = clamp(st.y, 40, innerHeight - H - 4);
   $('#shot-state').textContent = shot ? '사진 바탕 사용 중' : '';
 }
+
+// 사진을 폰 화면 전체 크기에 맞춤: 웹앱 화면이 홈 막대 자리를 빼고 계산돼도 독까지 다 보이게
+function fitShot() {
+  const el = $('#shot');
+  const full = Math.abs(screen.width - innerWidth) < 2 ? Math.max(innerHeight, screen.height) : innerHeight;
+  el.style.height = full + 'px';
+}
+addEventListener('resize', fitShot);
 
 function safeTop() {
   const probe = document.createElement('div');
@@ -417,7 +517,7 @@ async function importShot(file) {
   c.width = img.width; c.height = img.height;
   const g = c.getContext('2d');
   g.drawImage(img, 0, 0);
-  const cut = Math.round((safeTop() + 4) * (img.height / innerHeight));
+  const cut = Math.round((safeTop() + 4) * (img.height / shotH()));
   if (cut > 0 && cut < img.height) {
     const row = g.getImageData(0, cut, img.width, 1);
     for (let y = 0; y < cut; y++) g.putImageData(row, 0, y);
@@ -460,18 +560,25 @@ document.addEventListener('pointerdown', (e) => {
   if (picking) {
     if (e.target.closest('#bubble')) return;
     e.preventDefault();
-    picking.icons[ICON_ORDER[picking.i]] = { x: e.clientX / innerWidth, y: e.clientY / innerHeight };
+    picking.icons[ICON_ORDER[picking.i]] = { x: e.clientX / innerWidth, y: e.clientY / shotH() };
     ripple(e.clientX, e.clientY);
     picking.i += 1;
     askNextIcon();
     return;
   }
-  // 사진 속 아이콘을 직접 누르면 몽글이가 가서 열어 줌
-  if (!screenMode() || st.busy || e.target.closest('#pet, #bubble, button, input, #settings')) return;
+  if (e.target.closest('#bubble, #settings, #ask, .top')) return;
+  // "카카오톡 눌러 주세요" 뒤: 그 아이콘 자리를 누르면 열고, 다른 곳이면 다시 안내
+  if (pending && pending.pt) {
+    if (Math.hypot(pending.pt.x - e.clientX, pending.pt.y - e.clientY) < 40) { e.preventDefault(); openPending(); }
+    else if (!e.target.closest('#pet')) { e.preventDefault(); say(`${pending.name} 아이콘을 눌러 주세요.`); }
+    return;
+  }
+  // 그냥 사진 속 아이콘을 누르면 바로 열기
+  if (!screenMode() || st.busy || e.target.closest('#pet, button, input')) return;
   const icons = store.icons;
   for (const app of Object.keys(icons)) {
-    const dx = icons[app].x * innerWidth - e.clientX, dy = icons[app].y * innerHeight - e.clientY;
-    if (Math.hypot(dx, dy) < 34) { primeSpeech(); openWithJump(app, appUrl(app), `${APP_NAMES[app]} 열기`); return; }
+    const dx = icons[app].x * innerWidth - e.clientX, dy = icons[app].y * shotH() - e.clientY;
+    if (Math.hypot(dx, dy) < 34) { ripple(e.clientX, e.clientY); setFace('happy', 1500); go(appUrl(app), appFallback(app)); return; }
   }
 }, { capture: true });
 
@@ -494,6 +601,17 @@ input.addEventListener('blur', () => setTimeout(() => document.body.classList.re
 
 startPet();
 applyScreenMode();
+let restored = false;
+try {
+  const pos = JSON.parse(sessionStorage.getItem('mongle.pos') || 'null');
+  if (pos && Date.now() - pos.t < 30 * 60 * 1000) {
+    const a = area();
+    st.x = clamp(pos.x, a.minX, a.maxX); st.y = clamp(pos.y, 0, a.maxY);
+    sessionStorage.removeItem('mongle.pos');
+    restored = true;
+    setTimeout(() => say('여기 있어요.', { ms: 2500 }), 500);
+  }
+} catch { /* 무시 */ }
 
 // 시리 단축어가 주소에 붙여 보낸 명령 실행 (예: ?cmd=카톡 열어줘)
 const startCmd = new URLSearchParams(location.search).get('cmd');
@@ -501,6 +619,6 @@ if (startCmd) {
   window.history.replaceState(null, '', location.pathname);   // 새로고침해도 다시 실행되지 않게
   setTimeout(() => { say(`“${startCmd}”`, { speak: false }); }, 300);
   setTimeout(() => handle(startCmd.slice(0, 200)), 1100);
-} else {
+} else if (!restored) {
   setTimeout(() => say('몽글이를 누르고 말해 주세요', { ms: 3500, speak: false }), 600);
 }

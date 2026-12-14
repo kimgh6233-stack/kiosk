@@ -7,13 +7,14 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="몽글이">
-  <meta name="theme-color" content="#f3eee3">
+  <meta name="theme-color" content="#000000">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-180.png">
   <title>몽글이</title>
   <link rel="stylesheet" href="app.css">
 </head>
 <body>
+  <div id="shot" aria-hidden="true"></div>
   <header class="top">
     <span class="name">몽글이</span>
     <button id="open-settings" class="icon-btn" type="button" aria-label="설정">
@@ -72,7 +73,7 @@
     </div>
   </section>
 
-  <script src="../src/renderer/mongle-svg.js"></script>
+  <script src="mongle-hood.js"></script>
   <script type="module" src="app.js"></script>
 </body>
 </html>

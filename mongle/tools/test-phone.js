@@ -45,6 +45,17 @@ const srv = http.createServer((q, r) => { const f = path.join(root, decodeURICom
   console.log('claude reply:', await p.textContent('#bubble-text'));
   console.log('request model/effort/fallbacks:', apiBody && apiBody.model, apiBody && apiBody.output_config.effort, apiBody && apiBody.fallbacks);
   await p.screenshot({ path: out + '/phone-4-reply.png' });
+  // 이름만 부르기, 네이버, 버스
+  await ask('몽글아', 300);
+  console.log('wake:', await p.textContent('#bubble-text'));
+  await p.waitForTimeout(2200);
+  await ask('네이버', 400);
+  console.log('naver:', await p.textContent('#bubble-text'), '| buttons:', await p.$$eval('#bubble-actions button', bs => bs.map(b => b.textContent)));
+  await p.screenshot({ path: out + '/phone-5-naver.png' });
+  await p.click('#bubble-actions button:has-text("취소")'); await p.waitForTimeout(300);
+  await ask('5627 언제 도착해?', 400);
+  console.log('bus:', await p.textContent('#bubble-text'), '| buttons:', await p.$$eval('#bubble-actions button', bs => bs.map(b => b.textContent)));
+  await p.screenshot({ path: out + '/phone-6-bus.png' });
   // 가로 스크롤 여부
   console.log('h-scroll:', await p.evaluate(() => document.documentElement.scrollWidth > innerWidth));
   console.log('errors:', errs);
