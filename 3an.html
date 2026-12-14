@@ -816,7 +816,7 @@ async function postCall(title,heard,handoff){
 /* 로비매니저 호출: 패드 방송 + 휴대폰 호출판 + 확인 여부 표시 */
 let actx=null;
 document.addEventListener('pointerdown',()=>{try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state!=='running')actx.resume()}catch(e){}},{passive:true,capture:true});
-function chime(){if(!actx)return Promise.resolve();try{const t0=actx.currentTime;/* 2026-12-14 저녁: 패드에서 깨져서 높은 배음·압축기 제거, 부드러운 두 음 · 최대 18% · 음 한 칸 낮춤(솔·미 → 파·레) */[[698,0],[587,.38]].forEach(([f,d])=>{const o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.value=f;o.connect(g);g.connect(actx.destination);g.gain.setValueAtTime(.0001,t0+d);g.gain.exponentialRampToValueAtTime(.18,t0+d+.03);g.gain.exponentialRampToValueAtTime(.0001,t0+d+.7);o.start(t0+d);o.stop(t0+d+.75)})}catch(e){}return new Promise(r=>setTimeout(r,1150))}
+function chime(){if(!actx)return Promise.resolve();try{const t0=actx.currentTime;/* 2026-12-14 저녁: 패드에서 깨져서 높은 배음·압축기 제거, 부드러운 두 음 · 최대 18% · 두 음 미·도(659·523Hz) */[[659,0],[523,.38]].forEach(([f,d])=>{const o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.value=f;o.connect(g);g.connect(actx.destination);g.gain.setValueAtTime(.0001,t0+d);g.gain.exponentialRampToValueAtTime(.18,t0+d+.03);g.gain.exponentialRampToValueAtTime(.0001,t0+d+.7);o.start(t0+d);o.stop(t0+d+.75)})}catch(e){}return new Promise(r=>setTimeout(r,1150))}
 let annEnd=0,speaking=0;
 async function announce(title,call,mySeq){if(S().callAnnounce==='off')return;await chime();if(mySeq!=null&&mySeq!==seq)return;await speak(call||String(S().callPhrase||'').replace('{업무}',title||'방문'));annEnd=Date.now()}
 let callUnsub=null,callTimers=[];
