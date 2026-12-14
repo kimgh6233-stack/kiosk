@@ -287,3 +287,34 @@ body.screen-mode { height: auto; min-height: calc(100% + env(safe-area-inset-top
 .diag li { word-break: keep-all; }
 .diag { list-style: none; padding: 0; margin: 8px 0 0; }
 .diag li { margin: 4px 0; }
+
+/* 숨 쉬는 움직임: 가만히 있어도 살아 있는 것처럼 아주 조금 오르내림 */
+#hop img.mongle-img, #hop svg.mongle {
+  animation: breathe 4.4s ease-in-out infinite;
+  transform-origin: 50% 100%;
+  will-change: transform;
+}
+@keyframes breathe {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  42% { transform: translateY(-1.6%) scale(1.014, 0.986); }
+  68% { transform: translateY(0.4%) scale(0.996, 1.006); }
+}
+/* 걷는 동안은 숨쉬기를 조금 빠르게 */
+body:has(#pet.walking) #hop img.mongle-img { animation-duration: 1.5s; }
+@media (prefers-reduced-motion: reduce) {
+  #hop img.mongle-img, #hop svg.mongle { animation: none; }
+}
+
+/* 아이폰 길게 누르기(사진 저장·공유) 메뉴 막기 */
+html, body, #pet, #hop img.mongle-img, #hop svg {
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
+}
+
+/* 설정 창: 몽글이 기억 목록 */
+.mem-list { list-style: none; padding: 0; margin: 10px 0 0; max-height: 200px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.mem-list li { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid rgba(29, 36, 32, 0.08); font-size: 15px; line-height: 1.4; }
+.mem-list li span { flex: 1; min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
+.mem-list li button { flex: none; min-height: 34px; padding: 0 12px; border: 0; border-radius: 10px; background: rgba(29, 36, 32, 0.07); font-size: 14px; font-weight: 600; }
+.mem-list li button:active { transform: scale(0.96); }
+.mem-empty { color: var(--sub); font-size: 14px; border: 0 !important; }
