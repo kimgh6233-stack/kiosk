@@ -978,7 +978,7 @@ setTimeout(()=>{mp3Only()},0);
 function sayOne(t){return new Promise(res=>{
  const r=0.92;
  if(!voice)pickVoice();
- const u=new SpeechSynthesisUtterance(t);u.lang='ko-KR';u.volume=0.06;/* 2026-12-14 저녁 안내 기기 음성 6% */u.rate=r;u.pitch=1;try{if(voice)u.voice=voice}catch(e){}
+ const u=new SpeechSynthesisUtterance(t);u.lang='ko-KR';u.volume=0.03;/* 2026-12-14 저녁 안내 기기 음성 3% */u.rate=r;u.pitch=1;try{if(voice)u.voice=voice}catch(e){}
  let done=false;const fin=()=>{if(done)return;done=true;clearTimeout(tm);res()};
  const tm=setTimeout(fin,1500+t.length*260/r);u.onend=fin;u.onerror=fin;speechSynthesis.speak(u)})}
 async function deviceSpeak(text){
