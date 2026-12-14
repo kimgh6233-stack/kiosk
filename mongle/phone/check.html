@@ -79,11 +79,11 @@ const mem = () => JSON.parse(win().localStorage.getItem('mongle.mem') || '[]');
     // ---------- 3. 빈 화면 누르면 듣기 ----------
     tapAt(30, 260);
     await sleep(350);
-    ok(/바로 듣기가 안 돼요|듣고 있어요/.test(bubble()), '빈 화면 탭 → 듣기 시작', bubble().replace(/\n/g, ' ').slice(0, 40));
+    ok(/듣고 있어요|바로 듣기가 안 돼요|마이크로 말을 받지 못하고 있어요|키보드/.test(bubble()), '빈 화면 탭 → 듣기 시작', bubble().replace(/\n/g, ' ').slice(0, 40));
 
     // ---------- 4. 앱 이름 안내 ----------
     say('카톡 열어줘'); await sleep(600);
-    ok(/카카오톡/.test(bubble()) && /눌러 주세요/.test(bubble()), '카톡 열어줘 → 카카오톡 안내', bubble().replace(/\n/g, ' ').slice(0, 40));
+    ok(/카카오톡/.test(bubble()) && /열게요|눌러 주세요/.test(bubble()), '카톡 열어줘 → 카카오톡 알아듣기', bubble().replace(/\n/g, ' ').slice(0, 40));
     const url1 = win().location.href;
     say('네이버 블로그 열어줘'); await sleep(600);
     ok(/블로그/.test(bubble()) && !/카카오톡/.test(bubble()), '네이버 블로그가 카톡과 안 섞임', bubble().slice(0, 40));

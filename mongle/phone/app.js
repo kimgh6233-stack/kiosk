@@ -622,7 +622,7 @@ function noUrlHelp(name) {
   clearPending(); cancelLearn();
   st.busy = true;
   setFace('think');
-  say(`${name}${josa(name, '은', '는')} 몽글이가 바로 열 수 없는 앱이에요.\n실제 홈 화면에서 아이콘을 눌러 주시거나, 단축어를 하나 만들면 말로 바로 열 수 있어요.`, {
+  say(`${josa(name, '은', '는')} 몽글이가 바로 열 수 없는 앱이에요.\n실제 홈 화면에서 아이콘을 눌러 주시거나, 단축어를 하나 만들면 말로 바로 열 수 있어요.`, {
     speak: false,
     actions: [
       { label: '단축어 만들기 안내', primary: true, run: () => shortcutHelp(name) },
