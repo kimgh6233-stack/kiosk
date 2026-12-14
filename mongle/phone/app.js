@@ -1,7 +1,7 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, parseLocal, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl } from './commands.js?v=20';
+import { isWake, parseLocal, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl } from './commands.js?v=21';
 
-const VER = '20';             // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
+const VER = '21';             // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
 
 const $ = (s) => document.querySelector(s);
 const stage = $('#stage');
@@ -668,8 +668,14 @@ function run(cmd, reply) {
         if (!url && !screenMode()) { noUrlHelp(name); return; }
         askTap({ name, url, fallback, label: `${name} 열기` });
       };
-      // 사진 바탕: 아는 앱도 바로 열지 않고 그 아이콘 자리로 가서 "○○ 아이콘을 눌러 주세요"
-      if (screenMode()) { viaTap(); break; }
+      // 사진 바탕: 열 수 있는 앱(바로가기 주소·만들어 둔 단축어가 있는 앱)은 그 아이콘 자리로 가서
+      // 톡 누른 뒤 0.8초 뒤 스스로 열고, 주소가 없는 앱(주차등록 등)은 그 자리에서 눌러 달라거나 단축어를 만들라고 안내
+      if (screenMode()) {
+        const direct = url || (hasShortcut(name) ? shortcutRun(name) : '');
+        if (direct) { autoOpenAtIcon({ name, url: direct, fallback }); break; }
+        viaTap();
+        break;
+      }
       // 말하면 바로 열기: 앱 바로가기 주소(유튜브 등)나 만들어 둔 단축어(주차등록 등)로
       const direct = url && !/^https?:/.test(url) ? url : (hasShortcut(name) ? shortcutRun(name) : '');
       if (!direct) { viaTap(); break; }
@@ -1072,6 +1078,61 @@ function expirePending() {
   st.busy = false;
 }
 
+// 사진 바탕: 열 수 있는 앱은 그 아이콘 자리로 찾아가 톡 누른 표시를 준 뒤 0.8초 있으면 그대로 엶
+// (아이콘 자리를 아직 모르면 말풍선만 띄우고 엶. 0.8초 사이에 그 아이콘을 직접 누르면 곧바로 열림)
+const AUTO_OPEN_MS = 800;
+let failNoticeTimer = null;
+
+// 아이콘 테두리가 톡 눌렸다 풀리는 표시 (물결과 함께)
+function tapPulse(pt, r = 40) {
+  const d = Math.round(2 * r + 12);
+  const el = document.createElement('span');
+  el.className = 'icon-pulse';
+  el.style.width = el.style.height = d + 'px';
+  el.style.margin = `${-d / 2}px 0 0 ${-d / 2}px`;
+  el.style.left = pt.x + 'px'; el.style.top = pt.y + 'px';
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 900);
+}
+
+async function autoOpenAtIcon({ name = '', url, fallback = '' }) {
+  if (!url) { noUrlHelp(name); return; }
+  clearPending(); cancelLearn();
+  clearTimeout(failNoticeTimer); failNoticeTimer = null;
+  st.busy = true;
+  pet.classList.remove('walking');
+  const key = iconFor(name);
+  if (key) name = store.icons[key].name;
+  const pt = iconPoint(key), r = key ? (store.icons[key].r || 40) : 40;
+  setFace('happy');
+  if (pt) {
+    await standBy(pt);                    // 아이콘 위(자리가 모자라면 옆)로 이동
+    if (navigator.vibrate) navigator.vibrate(12);
+    ripple(pt.x, pt.y);                   // 톡 누르는 물결
+    tapPulse(pt, r);                      // 아이콘 테두리 톡 표시
+    st.bonk = performance.now() + 140;
+    showRing(pt, r);
+  }
+  const seq = cmdSeq;
+  pending = { key, url, fallback, pt, name, r, timer: null };
+  document.body.classList.toggle('wait-tap', !!pt);
+  say(pt ? `${name} 아이콘을 눌러 볼게요!` : `${name} 열게요!`, { ms: 0, speak: false });
+  pending.timer = setTimeout(() => {
+    if (!pending) return;
+    if (seq !== cmdSeq) { clearPending(); st.busy = false; return; }   // 그사이 새 명령이 오면 그대로 두기
+    openPending();
+    // 바로가기 주소가 안 열려 동치미 화면이 그대로면: 그 아이콘을 직접 눌러 보라고 안내
+    if (!fallback && !/^https?:/.test(url)) {
+      failNoticeTimer = setTimeout(() => {
+        failNoticeTimer = null;
+        if (document.hidden || seq !== cmdSeq) return;
+        setFace('sad', 2200);
+        say(`${name} 안 열리면 그 아이콘을 한 번 눌러 주세요.`, { ms: 3200, speak: false });
+      }, 1800);
+    }
+  }, AUTO_OPEN_MS);
+}
+
 // 사진 바탕이 깔린 화면 높이 (상태 표시줄·홈 막대 자리 포함)
 function shotH() { return screenMode() ? $('#shot').getBoundingClientRect().height || innerHeight : innerHeight; }
 
@@ -1397,7 +1458,7 @@ async function startPicking({ all = false, auto = false } = {}) {
   say('아이콘 이름을 읽고 있어요', { speak: false });
   let items = [];
   try {
-    const { scanIcons } = await import('./scan.js?v=20');
+    const { scanIcons } = await import('./scan.js?v=21');
     items = await scanIcons(store.shot, innerWidth, shotH(), safeTop() + 6, (status, p) => {
       const first = /load|initializ/i.test(status);
       bubbleText.textContent = first ? `글자 읽는 도구 준비 중 ${Math.round(p * 100)}%\n(처음 한 번만 조금 걸려요)` : `아이콘 이름을 읽고 있어요 ${Math.round(p * 100)}%`;
@@ -1471,7 +1532,7 @@ async function askName(it, n) {
   picking.mode = 'name';
   setFace('listen');
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=20'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=21'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
   if (!picking) return;
   say(`이 아이콘 이름이 뭐예요? ${n}`, {
     speak: false,
@@ -1603,7 +1664,7 @@ document.addEventListener('pointerdown', (e) => {
     const up = () => {
       off(); if (done) return; done = true; clearTimeout(t);
       setFace('happy', 1500);
-      const url = urlForName(ic.name);
+      const url = urlForName(ic.name) || (hasShortcut(ic.name) ? shortcutRun(ic.name) : '');
       if (url) go(url, fallbackForName(ic.name));
       else noUrlHelp(ic.name);
     };
@@ -1639,7 +1700,7 @@ async function showIconInfo(ic) {
   document.body.classList.add('naming');
   if (navigator.vibrate) navigator.vibrate(15);
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=20'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=21'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('think');
   say(`이 아이콘은 '${ic.name}' 이름으로 기억하고 있어요. 틀렸으면 고쳐 주세요.`, {
@@ -1678,7 +1739,7 @@ async function askSlotName(sl) {
   st.busy = true;
   document.body.classList.add('naming');
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=20'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=21'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('listen');
   say('이 아이콘 이름이 뭐예요? 한 번만 알려 주시면 기억할게요.', {
