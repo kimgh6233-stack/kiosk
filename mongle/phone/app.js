@@ -494,4 +494,13 @@ input.addEventListener('blur', () => setTimeout(() => document.body.classList.re
 
 startPet();
 applyScreenMode();
-setTimeout(() => say('몽글이를 누르고 말해 주세요', { ms: 3500, speak: false }), 600);
+
+// 시리 단축어가 주소에 붙여 보낸 명령 실행 (예: ?cmd=카톡 열어줘)
+const startCmd = new URLSearchParams(location.search).get('cmd');
+if (startCmd) {
+  window.history.replaceState(null, '', location.pathname);   // 새로고침해도 다시 실행되지 않게
+  setTimeout(() => { say(`“${startCmd}”`, { speak: false }); }, 300);
+  setTimeout(() => handle(startCmd.slice(0, 200)), 1100);
+} else {
+  setTimeout(() => say('몽글이를 누르고 말해 주세요', { ms: 3500, speak: false }), 600);
+}
