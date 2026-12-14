@@ -749,8 +749,10 @@ function openBusStop(no, dir) {
 function openSubway(station, line, dir) {
   st.busy = true;
   setFace('listen');
-  const q = [station, line, dir && `${dir} 방향`].filter(Boolean).join(' ');
-  say(`${q} 지하철을 네이버 지도에서 열게요.\n도착 시각은 지도 화면에서 바로 볼 수 있어요.`, {
+  // 네이버 지도 검색은 역 이름만 넘기면 역을 바로 찾아 줌 ("역 잠실 방향"처럼 붙이면 결과가 없음)
+  const q = [station, line].filter(Boolean).join(' ');
+  const where = dir ? `${dir} 방향` : '';
+  say(`${q} 지하철을 네이버 지도에서 열게요.${where ? ` ${where} 도착 시각은 지도 화면에서 볼 수 있어요.` : ''}`, {
     speak: false,
     actions: [
       { label: '네이버 지도 열기', primary: true, run: () => { hideBubble(); st.busy = false; go(subwayUrl(q)); } },
