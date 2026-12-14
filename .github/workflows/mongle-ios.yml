@@ -1,0 +1,35 @@
+# 몽글이 아이폰 앱 빌드 (서명 없는 IPA → Sideloadly 등으로 설치할 때 개인 Apple ID로 서명)
+name: mongle-ios
+on:
+  push:
+    paths: ['mongle/ios/**', '.github/workflows/mongle-ios.yml']
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate project
+        working-directory: mongle/ios
+        run: xcodegen generate
+      - name: Build (no signing)
+        working-directory: mongle/ios
+        run: |
+          set -o pipefail
+          xcodebuild -project Mongle.xcodeproj -scheme Mongle -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -n 80
+      - name: Package IPA
+        working-directory: mongle/ios
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/Mongle.app Payload/
+          ls Payload/Mongle.app/PlugIns
+          zip -qr Mongle-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mongle-unsigned-ipa
+          path: mongle/ios/Mongle-unsigned.ipa
