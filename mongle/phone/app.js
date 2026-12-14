@@ -1,5 +1,5 @@
 // 몽글이 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, parseLocal, appUrl, appFallback, busUrl, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp } from './commands.js?v=15';
+import { isWake, parseLocal, appUrl, appFallback, busUrl, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp } from './commands.js?v=16';
 
 const $ = (s) => document.querySelector(s);
 const stage = $('#stage');
@@ -225,22 +225,26 @@ function listen(auto = false) {
     return;
   }
   if (listening) { rec.stop(); return; }
-  if (wakeRec) { stopWake(); setTimeout(() => listen(true), 250); return; }   // 기다리던 듣기를 끄고 이어서
+  // 이미 "몽글아"를 기다리며 듣는 중이면 마이크를 새로 켜지 않고 그대로 이어서 들음 (둘이 마이크를 다투면 아무것도 안 들림)
+  if (wakeRec) { enterCmdMode(); return; }
   if (pending) clearPending();
   rec = new Rec();
   rec.lang = 'ko-KR';
   rec.interimResults = true;
   rec.maxAlternatives = 1;
-  let finalText = '', heard = '';
+  let finalText = '', heard = '', quiet = null;
   rec.onstart = () => {
     listening = true; st.busy = true; micBtn.classList.add('on');
     setFace('listen'); say('듣고 있어요', { speak: false });
+    // 한참 아무 말도 안 들리면 멈추고 다른 방법 안내 ("듣고 있어요"에서 멈춰 있지 않게)
+    quiet = setTimeout(() => { failed = failed || 'no-result'; try { rec.stop(); } catch { /* 무시 */ } }, 8000);
   };
   let wakeTimer = null;
   rec.onresult = (e) => {
     let t = '';
     for (const r of e.results) { t += r[0].transcript; if (r.isFinal) finalText = t; }
     heard = t;
+    clearTimeout(quiet);
     bubbleText.textContent = t || '듣고 있어요';
     // "몽글아"만 들리고 잠깐 조용하면 말이 끝나기를 기다리지 않고 바로 대답
     clearTimeout(wakeTimer);
@@ -249,6 +253,7 @@ function listen(auto = false) {
   let failed = '';
   rec.onerror = (e) => { failed = e.error || 'error'; };
   rec.onend = () => {
+    clearTimeout(quiet);
     listening = false; micBtn.classList.remove('on');
     // 실제로 들린 말만 (말풍선 글자를 들은 말로 착각하지 않게)
     const t = (finalText || heard).trim();
@@ -256,7 +261,7 @@ function listen(auto = false) {
     st.busy = false;
     if (failed === 'aborted' && !auto) { setFace('idle'); hideBubble(); return; }
     if (!auto) voiceFails += 1;
-    voiceFallback(failed === 'not-allowed' || failed === 'service-not-allowed');
+    voiceFallback(failed === 'not-allowed' || failed === 'service-not-allowed', failed);
   };
   try { rec.start(); } catch { listening = false; st.busy = false; voiceFails += 1; voiceFallback(false); }
 }
@@ -274,15 +279,37 @@ function startWake() {
   let fired = false, cmd = '', timer = null;
   const fire = (c) => { if (fired) return; fired = true; cmd = c; try { r.stop(); } catch { /* 이미 멈춤 */ } };
   r.onresult = (e) => {
-    const res = e.results[e.results.length - 1], t = res[0].transcript;
+    wakeLen = e.results.length;
+    const idx = e.results.length - 1, res = e.results[idx], t = res[0].transcript.trim();
+    if (!t) return;
+    const prevT = wakeLast; wakeLast = t;
+    if (performance.now() < wakeMuteUntil || /뭘 하고 싶|불러 주세요|듣고 있어요/.test(t)) return;   // 몽글이 자기 목소리는 무시
+    clearTimeout(timer);
+    if (cmdMode && (idx >= cmdMode.base || t !== cmdMode.prev)) {
+      // "듣고 있어요" 중: "몽글아" 없이 한 말 전체가 명령 (명령 듣기 전에 들린 말은 빼고)
+      let c = t;
+      if (cmdMode.prev && idx < cmdMode.base && c.startsWith(cmdMode.prev)) c = c.slice(cmdMode.prev.length);
+      c = c.replace(WAKE_RE, '').replace(/^[\s,.!?~]+/, '').trim();
+      if (!c) return;
+      clearTimeout(cmdMode.quiet);
+      bubbleText.textContent = c;
+      if (res.isFinal) fire(c); else timer = setTimeout(() => fire(c), 1400);
+      return;
+    }
     const m = t.match(WAKE_RE);
     if (!m) return;
     const rest = t.slice(m.index + m[0].length).replace(/^[\s,.!?~]+/, '').trim();
-    clearTimeout(timer);
+    if (!rest) {
+      // "몽글아"만: 마이크를 끄지 않고 그대로 명령 듣기로
+      if (res.isFinal) { answerWake(idx + 1); return; }
+      timer = setTimeout(() => answerWake(idx + 1), 800);
+      return;
+    }
     if (res.isFinal) fire(rest);
-    else timer = setTimeout(() => fire(rest), rest ? 1400 : 800);   // 잠깐 조용하면 말 끝난 걸로
+    else timer = setTimeout(() => fire(rest), 1400);   // 잠깐 조용하면 말 끝난 걸로
   };
   r.onerror = (e) => {
+    wakeErr = e.error || 'error';
     if (e.error !== 'not-allowed' && e.error !== 'service-not-allowed') return;
     wakeBlocked = true;
     if (!wakeHinted) { wakeHinted = true; say('화면을 한 번만 눌러 주세요.\n그다음부터 "몽글아" 하고 부르면 대답할게요.', { ms: 5000, speak: false }); }
@@ -290,9 +317,32 @@ function startWake() {
   r.onend = () => {
     if (wakeRec === r) wakeRec = null;
     clearTimeout(timer);
-    if (fired) onWake(cmd);
+    const wasCmd = !!cmdMode;
+    exitCmdMode();
+    if (fired) { onWake(cmd); return; }
+    if (wasCmd) { st.busy = false; voiceFallback(wakeBlocked, wakeErr || 'no-result'); }
   };
   try { r.start(); } catch { wakeRec = null; }
+}
+// 한 마이크로 "몽글아" 기다리기와 명령 듣기를 같이 함
+let cmdMode = null, wakeLen = 0, wakeMuteUntil = 0, wakeErr = '', wakeLast = '';
+function enterCmdMode(base = wakeLen) {
+  exitCmdMode();
+  if (pending) clearPending();
+  cmdMode = { base, prev: wakeLast, quiet: setTimeout(() => { const r = wakeRec; exitCmdMode(); st.busy = false; micBtn.classList.remove('on'); voiceFallback(false, 'no-result'); if (r) { /* 계속 "몽글아"는 기다림 */ } }, 8000) };
+  st.busy = true; micBtn.classList.add('on');
+  setFace('listen'); say('듣고 있어요', { speak: false });
+}
+function exitCmdMode() {
+  if (!cmdMode) return;
+  clearTimeout(cmdMode.quiet); cmdMode = null; micBtn.classList.remove('on');
+}
+function answerWake(base) {
+  if (navigator.vibrate) navigator.vibrate(10);
+  setFace('listen');
+  say('네! 뭘 하고 싶으세요?');
+  wakeMuteUntil = performance.now() + (store.voice ? 1800 : 300);   // 내 대답이 다시 들리지 않게
+  setTimeout(() => { enterCmdMode(Math.max(base, wakeLen)); bubbleText.textContent = '네! 뭘 하고 싶으세요?'; }, store.voice ? 1800 : 300);
 }
 function stopWake() {
   const r = wakeRec; wakeRec = null;
@@ -300,6 +350,7 @@ function stopWake() {
 }
 function onWake(cmd) {
   if (navigator.vibrate) navigator.vibrate(10);
+  st.busy = false;
   if (cmd && !isWake(cmd)) { say(`“${cmd}”`, { speak: false }); setTimeout(() => handle(cmd), 300); }
   else run({ action: 'wake' }, null);
 }
@@ -320,11 +371,12 @@ function useKeyboardMic() {
   input.focus();
   say('키보드 아래쪽 마이크(🎤)를 누르고 말해 주세요.', { ms: 5000, speak: false });
 }
-function voiceFallback(blocked) {
+function voiceFallback(blocked, code = '') {
   setFace('sad', 1800);
-  say(blocked
+  const why = code ? `\n(아이폰 응답: ${code})` : '';
+  say((blocked
     ? '이 화면에서는 마이크로 바로 듣기가 막혀 있어요.\n키보드 마이크로 말해 주시면 알아들어요.'
-    : '잘 못 들었어요.\n키보드 마이크로 말해 주시면 더 잘 알아들어요.', {
+    : '잘 못 들었어요.\n키보드 마이크로 말해 주시면 더 잘 알아들어요.') + why, {
     speak: false,
     actions: [
       { label: '키보드로 말하기', primary: true, run: () => useKeyboardMic() },
@@ -901,7 +953,7 @@ async function startPicking({ all = false, auto = false } = {}) {
   say('아이콘 이름을 읽고 있어요', { speak: false });
   let items = [];
   try {
-    const { scanIcons } = await import('./scan.js?v=15');
+    const { scanIcons } = await import('./scan.js?v=16');
     items = await scanIcons(store.shot, innerWidth, shotH(), safeTop() + 6, (status, p) => {
       const first = /load|initializ/i.test(status);
       bubbleText.textContent = first ? `글자 읽는 도구 준비 중 ${Math.round(p * 100)}%\n(처음 한 번만 조금 걸려요)` : `아이콘 이름을 읽고 있어요 ${Math.round(p * 100)}%`;
@@ -975,7 +1027,7 @@ async function askName(it, n) {
   picking.mode = 'name';
   setFace('listen');
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=15'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=16'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
   if (!picking) return;
   say(`이 아이콘 이름이 뭐예요? ${n}`, {
     speak: false,
@@ -1128,7 +1180,7 @@ async function showIconInfo(ic) {
   document.body.classList.add('naming');
   if (navigator.vibrate) navigator.vibrate(15);
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=15'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=16'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('think');
   say(`이 아이콘은 '${ic.name}' 이름으로 기억하고 있어요. 틀렸으면 고쳐 주세요.`, {
@@ -1167,7 +1219,7 @@ async function askSlotName(sl) {
   st.busy = true;
   document.body.classList.add('naming');
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=15'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=16'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('listen');
   say('이 아이콘 이름이 뭐예요? 한 번만 알려 주시면 기억할게요.', {
