@@ -1,5 +1,5 @@
 // 몽글이 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, parseLocal, appUrl, appFallback, busUrl, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp } from './commands.js?v=13';
+import { isWake, parseLocal, appUrl, appFallback, busUrl, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp } from './commands.js?v=14';
 
 const $ = (s) => document.querySelector(s);
 const stage = $('#stage');
@@ -49,6 +49,8 @@ const store = {
   get icons() { try { return JSON.parse(localStorage.getItem('mongle.icons') || '{}'); } catch { return {}; } },
   set icons(v) { localStorage.setItem('mongle.icons', JSON.stringify(v)); },
   get shot() { return localStorage.getItem('mongle.shot') || ''; },
+  get wake() { return localStorage.getItem('mongle.wake') !== 'off'; },
+  set wake(v) { localStorage.setItem('mongle.wake', v ? 'on' : 'off'); },
   // 사진에서 찾은 아이콘 자리들(이름 몰라도) · 건너뛴 자리들
   get slots() { try { return JSON.parse(localStorage.getItem('mongle.slots') || '[]'); } catch { return []; } },
   set slots(v) { localStorage.setItem('mongle.slots', JSON.stringify(v)); },
@@ -88,8 +90,7 @@ function say(text, { ms = 0, actions = [], speak = true, field = null, img = '' 
     inp.placeholder = field.placeholder || '이름';
     f.addEventListener('submit', (e) => { e.preventDefault(); const v = inp.value.trim(); if (v) { inp.blur(); field.onSubmit(v); } });
     bubbleActions.appendChild(f);
-    // 말풍선이 커지는 동작(0.97배)이 끝난 뒤 포커스 → 아이폰이 글자가 작다고 보고 확대하지 않게
-    setTimeout(() => inp.focus({ preventScroll: true }), 260);
+    // 자동으로 키보드를 띄우지 않음 (아이폰이 입력칸에 맞춰 화면을 확대하는 걸 막음). 칸을 누르면 입력
   }
   for (const a of actions) {
     const b = document.createElement('button');
@@ -99,6 +100,7 @@ function say(text, { ms = 0, actions = [], speak = true, field = null, img = '' 
     b.addEventListener('click', a.run);
     bubbleActions.appendChild(b);
   }
+  bubble.classList.toggle('has-field', !!field);
   bubble.classList.add('show');
   clearTimeout(bubbleTimer);
   if (ms) bubbleTimer = setTimeout(hideBubble, ms);
@@ -220,6 +222,7 @@ function listen(auto = false) {
     return;
   }
   if (listening) { rec.stop(); return; }
+  if (wakeRec) { stopWake(); setTimeout(() => listen(true), 250); return; }   // 기다리던 듣기를 끄고 이어서
   if (pending) clearPending();
   rec = new Rec();
   rec.lang = 'ko-KR';
@@ -246,7 +249,7 @@ function listen(auto = false) {
     listening = false; micBtn.classList.remove('on');
     // 실제로 들린 말만 (말풍선 글자를 들은 말로 착각하지 않게)
     const t = (finalText || heard).trim();
-    if (t) { voiceFails = 0; handle(t); return; }
+    if (t) { voiceFails = 0; wakeBlocked = false; handle(t); return; }
     st.busy = false;
     if (failed === 'aborted' && !auto) { setFace('idle'); hideBubble(); return; }
     if (!auto) voiceFails += 1;
@@ -254,6 +257,49 @@ function listen(auto = false) {
   };
   try { rec.start(); } catch { listening = false; st.busy = false; voiceFails += 1; voiceFallback(false); }
 }
+// ---------- "몽글아" 기다리기 (항상 듣기) ----------
+// 한 번 눌러 마이크를 허락받은 뒤부터 화면이 켜져 있는 동안 "몽글아"를 기다림.
+// "몽글아"만 부르면 "네!" 하고 듣기, "몽글아 인스타 열어줘"처럼 이어 말하면 바로 실행
+let wakeRec = null, wakeBlocked = false, wakeArmed = false;
+const WAKE_RE = /(?:헤이\s*)?몽글(?:아+|이야|이|아야)?/;
+function wakeWanted() { return store.wake && wakeArmed && !wakeBlocked && !!Rec; }
+function startWake() {
+  if (!wakeWanted() || wakeRec || listening || st.busy || pending || picking || learning || document.hidden) return;
+  const r = new Rec();
+  r.lang = 'ko-KR'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
+  wakeRec = r;
+  let fired = false, cmd = '', timer = null;
+  const fire = (c) => { if (fired) return; fired = true; cmd = c; try { r.stop(); } catch { /* 이미 멈춤 */ } };
+  r.onresult = (e) => {
+    const res = e.results[e.results.length - 1], t = res[0].transcript;
+    const m = t.match(WAKE_RE);
+    if (!m) return;
+    const rest = t.slice(m.index + m[0].length).replace(/^[\s,.!?~]+/, '').trim();
+    clearTimeout(timer);
+    if (res.isFinal) fire(rest);
+    else timer = setTimeout(() => fire(rest), rest ? 1400 : 800);   // 잠깐 조용하면 말 끝난 걸로
+  };
+  r.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') wakeBlocked = true; };
+  r.onend = () => {
+    if (wakeRec === r) wakeRec = null;
+    clearTimeout(timer);
+    if (fired) onWake(cmd);
+  };
+  try { r.start(); } catch { wakeRec = null; }
+}
+function stopWake() {
+  const r = wakeRec; wakeRec = null;
+  if (r) { r.onend = null; r.onresult = null; try { r.abort(); } catch { /* 무시 */ } }
+}
+function onWake(cmd) {
+  if (navigator.vibrate) navigator.vibrate(10);
+  if (cmd && !isWake(cmd)) { say(`“${cmd}”`, { speak: false }); setTimeout(() => handle(cmd), 300); }
+  else run({ action: 'wake' }, null);
+}
+// 쉬고 있을 때마다 다시 기다리기 시작 (끊겨도 저절로 이어짐)
+setInterval(startWake, 1500);
+document.addEventListener('visibilitychange', () => { if (document.hidden) stopWake(); });
+
 // 아이폰 홈 화면 웹앱은 바로 듣기가 자주 막힘 → 키보드 마이크(받아쓰기)로 이어 주기
 let voiceFails = 0;
 function useKeyboardMic() {
@@ -292,6 +338,25 @@ async function handle(text) {
     const r = editing.recipient; editing = null;
     confirmKakao(r, text);
     return;
+  }
+  // "인스탸를 인스타로 바꿔줘" → 기억한 이름만 고치기 (다시 누를 필요 없음)
+  const ren = screenMode() && text.match(/^(.+?)\s*(?:을|를|이름을|이름)\s*(.+?)\s*(?:으로|로)\s*(?:바꿔|고쳐|수정|변경|기억)/);
+  if (ren) {
+    const k = iconFor(ren[1].trim()) || (store.icons[normName(ren[1].trim())] ? normName(ren[1].trim()) : '');
+    const to = snapName(ren[2].trim());
+    if (k && to) {
+      const icons = { ...store.icons }, ic = icons[k];
+      delete icons[k];
+      icons[normName(to)] = { ...ic, name: to };
+      store.icons = icons;
+      setFace('happy', 2000);
+      say(`'${ic.name}' 아이콘을 '${to}' 이름으로 바꿨어요. 이제 ${josa(to, '이라고', '라고')} 하면 이 아이콘이에요.`, { ms: 4500 });
+      showRing({ x: ic.x * innerWidth, y: ic.y * shotH() }, ic.r || 34);
+      setTimeout(() => { if (!pending && !picking) showRing(null); }, 2500);
+      st.busy = false;
+      return;
+    }
+    if (!k) { say(`'${ren[1].trim()}' 이름으로 기억한 아이콘이 없어요. 그 아이콘을 길게 누르면 이름을 고칠 수 있어요.`, { ms: 4500 }); st.busy = false; return; }
   }
   // "네이버 다시 알려 줄게", "네이버 아이콘 고쳐" → 그 아이콘을 다시 눌러 달라고 함
   const fix = screenMode() && text.match(/^(.+?)\s*(?:앱|어플|아이콘)?\s*(?:다시\s*(?:알려|가르쳐|기억|정해)|고쳐|바꿔|잘못)/);
@@ -542,12 +607,13 @@ async function sendKakao(recipient, message) {
 
 // ---------- 입력 ----------
 pet.addEventListener('click', () => {
+  wakeArmed = true; wakeBlocked = false;
   if (pending || picking || learning) return;
   if (voiceFails >= 2 && !listening) { useKeyboardMic(); return; }   // 바로 듣기가 계속 안 되면 키보드 마이크로
   if (!listening) setFace('surprised', 400);
   listen();
 });
-micBtn.addEventListener('click', listen);
+micBtn.addEventListener('click', () => { wakeArmed = true; wakeBlocked = false; listen(); });
 form.addEventListener('submit', (e) => {
   e.preventDefault();
   primeSpeech();
@@ -563,6 +629,7 @@ const keyInput = $('#key');
 $('#open-settings').addEventListener('click', () => {
   keyInput.value = store.key ? '••••••••' + store.key.slice(-4) : '';
   $('#voice').checked = store.voice;
+  $('#wake').checked = store.wake;
   $('#shortcut').checked = store.shortcut;
   sheet.classList.add('open');
 });
@@ -575,6 +642,7 @@ $('#save-key').addEventListener('click', () => {
 });
 $('#clear-key').addEventListener('click', () => { store.key = ''; keyInput.value = ''; $('#key-state').textContent = '지웠어요'; });
 $('#voice').addEventListener('change', (e) => { store.voice = e.target.checked; });
+$('#wake').addEventListener('change', (e) => { store.wake = e.target.checked; if (!e.target.checked) stopWake(); });
 $('#shortcut').addEventListener('change', (e) => { store.shortcut = e.target.checked; });
 
 // ---------- 홈 화면 사진 바탕 (투명처럼 보이기) ----------
@@ -778,7 +846,7 @@ async function startPicking({ all = false, auto = false } = {}) {
   say('아이콘 이름을 읽고 있어요', { speak: false });
   let items = [];
   try {
-    const { scanIcons } = await import('./scan.js?v=13');
+    const { scanIcons } = await import('./scan.js?v=14');
     items = await scanIcons(store.shot, innerWidth, shotH(), safeTop() + 6, (status, p) => {
       const first = /load|initializ/i.test(status);
       bubbleText.textContent = first ? `글자 읽는 도구 준비 중 ${Math.round(p * 100)}%\n(처음 한 번만 조금 걸려요)` : `아이콘 이름을 읽고 있어요 ${Math.round(p * 100)}%`;
@@ -852,12 +920,12 @@ async function askName(it, n) {
   picking.mode = 'name';
   setFace('listen');
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=13'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=14'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
   if (!picking) return;
   say(`이 아이콘 이름이 뭐예요? ${n}`, {
     speak: false,
     img,
-    field: { value: it.label || it.guess || '', placeholder: '예: 카카오톡', onSubmit: (v) => { saveIcon(picking.icons, v, itemPt(it), it.r || 34); picking.count += 1; nextIcon(); } },
+    field: { value: it.label || it.guess || '', placeholder: '예: 카카오톡', onSubmit: (v) => { saveIcon(picking.icons, snapName(v), itemPt(it), it.r || 34); picking.count += 1; nextIcon(); } },
     actions: [
       { label: '건너뛰기', run: () => { store.skips = [...store.skips, { x: it.x, y: it.y }]; nextIcon(); } },
       { label: '그만', run: () => finishPicking() },
@@ -916,7 +984,7 @@ document.addEventListener('pointerdown', (e) => {
       picking.mode = 'name';
       say('이 아이콘 이름이 뭐예요?', {
         speak: false,
-        field: { placeholder: '예: 카카오톡', onSubmit: (v) => { saveIcon(picking.icons, v, pt, pt.r); askManual(); } },
+        field: { placeholder: '예: 카카오톡', onSubmit: (v) => { saveIcon(picking.icons, snapName(v), pt, pt.r); askManual(); } },
         actions: [{ label: '취소', run: () => askManual() }],
       });
       return;
@@ -1005,7 +1073,7 @@ async function showIconInfo(ic) {
   document.body.classList.add('naming');
   if (navigator.vibrate) navigator.vibrate(15);
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=13'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=14'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('think');
   say(`이 아이콘은 '${ic.name}' 이름으로 기억하고 있어요. 틀렸으면 고쳐 주세요.`, {
@@ -1044,7 +1112,7 @@ async function askSlotName(sl) {
   st.busy = true;
   document.body.classList.add('naming');
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=13'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=14'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('listen');
   say('이 아이콘 이름이 뭐예요? 한 번만 알려 주시면 기억할게요.', {
