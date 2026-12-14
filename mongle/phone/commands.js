@@ -106,7 +106,7 @@ function exactApp(text) {
 }
 
 function tidyMessage(m) {
-  let s = m.trim().replace(/^["'“‘]|["'”’]$/g, '').trim();
+  let s = m.trim().replace(/^[\"'“‘]|[\"'”’]$/g, '').trim();
   s = s.replace(/\s*(?:이?라고|하고)$/, '');      // "~라고" 떼기
   s = s.replace(/다고$/, '다');                      // "늦는다고" → "늦는다"
   return s.trim();
@@ -116,15 +116,27 @@ export function parseLocal(raw) {
   const text = raw.trim().replace(/[.!?]+$/, '');
   if (!text) return null;
   if (isWake(text)) return { action: 'wake' };
+  // 기억 명령은 앱 이름보다 먼저 ("카톡은 자주 써 기억해줘"가 앱 열기로 새지 않게)
+  const memo = parseMemory(text);
+  if (memo) return memo;
   const bus = parseBus(raw);
   if (bus) return bus;
+  const sub = parseSubway(text);
+  if (sub) return sub;
 
   // 1) 카카오톡 보내기: "카톡으로 엄마한테 오늘 늦는다고 보내줘", "엄마한테 카톡으로 ~ 보내줘"
   let m = text.match(/^(?:(?:카카오톡|카톡)\s*(?:으로|에서|로)?\s*)?(.+?)\s*(?:한테|에게|께)\s*(?:(?:카카오톡|카톡)\s*(?:으로|로)?\s*)?(.+?)\s*(?:라고\s*)?(?:보내|전해|전송|남겨)/);
   if (m && /(카카오톡|카톡)/.test(text)) {
     const recipient = m[1].replace(/(카카오톡|카톡)\s*(으로|로)?/g, '').trim();
     const message = tidyMessage(m[2]);
-    if (recipient && message) return { action: 'kakao_message', recipient, message };
+    if (recipient && message) {
+      // "카톡으로 나에게 송년인사 보내줘" → 문장을 지어서 먼저 보여 주고 확인받기
+      const self = /^(나|나에게|내게|본인|나한테|내|저|저에게)$/.test(recipient);
+      if (self && /(송년|연말|새해|신년|한\s*해|인사말|인사)/.test(message) && message.length <= 14) {
+        return { action: 'kakao_greeting', recipient: '나', kind: /새해|신년/.test(message) ? '새해인사' : '송년인사' };
+      }
+      return { action: 'kakao_message', recipient, message };
+    }
   }
 
   // 2) 검색: "유튜브에서 고양이 영상 검색해줘", "오늘 날씨 찾아줘"
@@ -164,7 +176,47 @@ export function parseBus(raw) {
   const m = text.match(/(?:^|[^0-9A-Za-z])((?:[A-Za-z])?[0-9]{2,4}(?:-[0-9]{1,2})?)(?![0-9]|\s*(?:년|월|일|시|원|개|살|층|호|분))\s*번?\s*(?:버스)?/);
   if (!m) return null;
   if (!/(버스|번)/.test(text) && !/(언제|몇\s*분|도착)/.test(text)) return null;
-  return { action: 'bus', no: m[1] };
+  // 방향을 말했으면 함께 기억 (구로디지털단지역 = 출근 방향)
+  const dir = /(구로디지털|구로|회사|출근)/.test(text) ? 'guro'
+    : /(노온사|독산|집|퇴근|반대)/.test(text) ? 'on' : '';
+  return { action: 'bus', no: m[1], dir };
+}
+
+// 지하철: "구로디지털단지역 잠실 방향 지하철", "구디역 2호선 잠실 가는 거"
+export function parseSubway(text) {
+  if (!/(지하철|전철|호선|지하철역)/.test(text)) return null;
+  let station = '';
+  if (/(구로디지털단지|구디역|구디)/.test(text)) station = '구로디지털단지역';
+  else {
+    const sm = text.match(/([가-힣0-9]{2,10}역)/);
+    if (sm) station = sm[1];
+  }
+  if (!station) return null;
+  const line = /(2호선|이호선)/.test(text) ? '2호선' : (/1호선/.test(text) ? '1호선' : (/7호선/.test(text) ? '7호선' : ''));
+  // 방향은 역 이름을 빼고 찾음 (구로디지털단지역의 '구로'가 방향으로 잘못 잡히지 않게)
+  const rest = text.replace(/구로디지털단지역?/g, ' ');
+  const dm = rest.match(/(잠실|성수|을지로|신도림|사당|강남|홍대|당산|까치산|외선|내선|시청|구로|신설동|온수)/);
+  return { action: 'subway', station, line, dir: dm ? dm[1] : '' };
+}
+
+// 기억: "기억해줘", "뭐 기억해?", "○○ 잊어줘", "아까 뭐라고 했어?", "그거 다시 해줘"
+export function parseMemory(text) {
+  const t = text.trim().replace(/[.!?]+$/, '');
+  if (!t) return null;
+  if (/(?:뭐|무엇|무슨|뭘)\s*(?:을|를)?\s*기억|기억(?:한|해\s*둔|하고\s*있는)?\s*(?:거|것|내용|목록)\s*(?:뭐|있|보여|알려)|기억\s*목록/.test(t)) return { action: 'memory_list' };
+  if (/(?:아까|방금|조금\s*전|전에)\s*(?:내가\s*)?(?:뭐라고|뭐라|무슨\s*말|뭐\s*했)/.test(t)) return { action: 'memory_last' };
+  if (/^(?:그거|그것|아까\s*거|방금\s*거|그\s*명령)?\s*(?:다시|한\s*번\s*더)\s*(?:해|해줘|보여줘|들려줘|실행해|열어|해\s*줘|보여\s*줘)$/.test(t)) return { action: 'memory_repeat' };
+  if (/기억\s*(?:을|을\s*)?(?:다|모두|전부)?\s*(?:지워|비워|삭제)/.test(t)) return { action: 'memory_clear' };
+
+  let m = t.match(/^기억해\s*(?:줘|둬|놔|둘래)?\s*[:,]?\s*(.+)$/);
+  if (m) return { action: 'memory_add', text: m[1].trim() };
+  m = t.match(/^(.+?)\s*(?:이?라고|라고|이란|란)?\s*기억해\s*(?:줘|둬|놔|둘래)?$/);
+  if (m) { const body = m[1].trim(); return body ? { action: 'memory_add', text: body } : { action: 'memory_add_ask' }; }
+  if (/^기억해\s*(?:줘|둬|놔)?$/.test(t)) return { action: 'memory_add_ask' };
+  m = t.match(/^(?:(?:내\s*)?기억에서\s*)?(.+?)\s*(?:을|를)?\s*(?:잊어|잊어버려|지워|삭제해)\s*(?:줘|버려)?$/);
+  if (m) return { action: 'memory_forget', text: m[1].trim() };
+  if (/^(?:잊어|지워)\s*(?:줘|버려)?$/.test(t)) return { action: 'memory_forget', text: '' };
+  return null;
 }
 
 // 앱 바로가기 주소 (아는 앱만)
@@ -175,7 +227,7 @@ export function searchUrl(app, q) {
   switch (app) {
     case 'youtube': return `https://www.youtube.com/results?search_query=${e}`;
     case 'naver': return `https://search.naver.com/search.naver?query=${e}`;
-    case 'chrome': return `googlechromes://www.google.com/search?q=${e}`;
+    case 'chrome': return `https://www.google.com/search?q=${e}`;
     default: return `https://www.google.com/search?q=${e}`;
   }
 }
@@ -183,9 +235,24 @@ export function searchUrl(app, q) {
 // 앱이 없어서 바로가기 주소가 안 열릴 때 대신 열 웹 주소
 export function appFallback(app) { return (BY_ID[app] && BY_ID[app].fallback) || ''; }
 
-// 버스 번호를 네이버 지도에서 열기 (실시간 도착은 버스 정보 열쇠가 생기면 직접 말해 줄 예정)
-export function busUrl(no) {
-  return `https://m.map.naver.com/search2/search.naver?query=${encodeURIComponent(no + '번 버스')}`;
+// ---------- 버스·지하철 (네이버 지도·네이버 버스, 열쇠 필요 없음) ----------
+// 5627: 금천평생학습관·독산초등학교(18186) 정류장, 노온사동·구로디지털단지역 방향
+// 정류장 번호는 네이버 버스에서 18186으로 찾은 정류장(102299)을 그대로 씀
+export const BUS_STOPS = {
+  '5627': { id: '102299', ars: '18186', name: '금천평생학습관.독산초등학교', guro: '노온사동·구로디지털단지역 방향', on: '금천구청·독산동 방향' },
+};
+export function busStopFor(no) { return BUS_STOPS[no] || null; }
+// 정류장 화면: 5627이 몇 분 뒤 오는지 네이버가 바로 보여 줌 (로그인·열쇠 없이 열림)
+export function busStationUrl(stationID) { return `https://m.map.naver.com/bus/station?stationID=${encodeURIComponent(stationID)}`; }
+// 모르는 버스 번호: 번호로 노선 찾기
+export function busRouteUrl(no) { return `https://m.map.naver.com/bus/search?query=${encodeURIComponent(no)}`; }
+// 정류장 위치를 지도에서 보기
+export function busStopMapUrl(name) { return `https://m.map.naver.com/search?query=${encodeURIComponent(name)}`; }
+export function busUrl(no) { return busRouteUrl(no); }
+
+// 지하철: 네이버 지도에서 역 열기 (실시간 도착 분은 지도 앱에서 봄)
+export function subwayUrl(station) {
+  return `https://m.map.naver.com/search?query=${encodeURIComponent(station)}`;
 }
 
 // 단축어 앱의 '몽글카톡' 단축어 실행 (입력: 첫 줄 받는 사람, 둘째 줄부터 메시지)
