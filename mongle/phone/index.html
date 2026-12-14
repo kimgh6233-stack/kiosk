@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="몽글이">
   <meta name="theme-color" content="#f3eee3">
   <link rel="manifest" href="manifest.webmanifest">
@@ -58,6 +58,17 @@
       <label class="switch"><input id="voice" type="checkbox"> 몽글이 목소리로 대답</label>
       <label class="switch"><input id="shortcut" type="checkbox"> 카톡 보내기에 '몽글카톡' 단축어 사용</label>
       <p class="hint">단축어를 만들기 전에는 꺼 두세요. 꺼져 있으면 문장을 복사한 뒤 카카오톡을 열어 줘요.</p>
+
+      <p class="field-label section-gap">홈 화면처럼 보이기</p>
+      <div class="row">
+        <label class="file-btn primary">홈 화면 사진 고르기<input id="shot-file" type="file" accept="image/*"></label>
+        <button id="pick-icons" type="button">아이콘 위치 다시 정하기</button>
+      </div>
+      <div class="row">
+        <button id="shot-off" type="button">사진 바탕 끄기</button>
+        <span id="shot-state" class="hint"></span>
+      </div>
+      <p class="hint">홈 화면을 캡처한 사진을 고르면 바탕에 깔려 투명한 것처럼 보여요. 아이콘 위치를 정해 두면 몽글이가 그 아이콘으로 점프해서 앱을 열어 줘요.</p>
     </div>
   </section>
 
