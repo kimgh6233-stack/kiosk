@@ -193,8 +193,10 @@ export function parseSubway(text) {
   }
   if (!station) return null;
   const line = /(2호선|이호선)/.test(text) ? '2호선' : (/1호선/.test(text) ? '1호선' : (/7호선/.test(text) ? '7호선' : ''));
-  const dm = text.match(/(잠실|성수|을지로|신도림|사당|강남|홍대|당산|까치산|외선|내선|신도림|시청|구로)/);
-  return { action: 'subway', station, line, dir: dm && dm[1] !== '구로' ? dm[1] : '' };
+  // 방향은 역 이름을 빼고 찾음 (구로디지털단지역의 '구로'가 방향으로 잘못 잡히지 않게)
+  const rest = text.replace(/구로디지털단지역?/g, ' ');
+  const dm = rest.match(/(잠실|성수|을지로|신도림|사당|강남|홍대|당산|까치산|외선|내선|시청|구로|신설동|온수)/);
+  return { action: 'subway', station, line, dir: dm ? dm[1] : '' };
 }
 
 // 기억: "기억해줘", "뭐 기억해?", "○○ 잊어줘", "아까 뭐라고 했어?", "그거 다시 해줘"
