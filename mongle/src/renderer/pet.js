@@ -3,8 +3,8 @@
   const bridge = window.mongleBridge || { setIgnoreMouse() {}, on() {} }; // 브라우저 미리보기용 대체
   const params = new URLSearchParams(location.search);
 
-  const PET_W = 120;
-  const PET_H = 111;
+  const PET_W = 100;
+  const PET_H = 166;
   const SPEED = 72;        // 초당 이동 거리(px)
   const STEP_MS = 460;     // 깡총 한 번 걸리는 시간
   const HOP_PX = 12;       // 깡총 높이
@@ -17,6 +17,21 @@
   const bubble = document.getElementById('bubble');
   hop.innerHTML = window.MONGLE_SVG;
   const svg = hop.querySelector('svg');
+  // 토끼 후드 표정 그림(폰과 같은 파일)이 있으면 그림으로, 없으면 SVG
+  let faceImg = null;
+  const FACE_DIR = '../../phone/faces/';
+  (() => {
+    const probe = new Image();
+    probe.onload = () => {
+      faceImg = document.createElement('img');
+      faceImg.className = 'mongle-img';
+      faceImg.alt = '';
+      faceImg.src = FACE_DIR + 'idle.png';
+      svg.style.display = 'none';
+      hop.appendChild(faceImg);
+    };
+    probe.src = FACE_DIR + 'idle.png';
+  })();
 
   const view = () => ({ w: window.innerWidth, h: window.innerHeight });
 
@@ -36,6 +51,7 @@
     state.faceUntil = holdMs ? performance.now() + holdMs : 0;
     svg.classList.remove('face-idle', 'face-listen', 'face-think', 'face-happy', 'face-sad', 'face-surprised');
     svg.classList.add('face-' + name);
+    if (faceImg) faceImg.src = FACE_DIR + name + '.png';
   }
 
   function scheduleBlink() {
