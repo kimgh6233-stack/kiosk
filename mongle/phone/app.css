@@ -257,3 +257,7 @@ body.picking #bubble-actions input { pointer-events: auto; }
 /* 말풍선 안 아이콘 확대 그림 */
 .bubble-img { display: block; width: 64px; height: 64px; border-radius: 14px; margin: 0 0 10px; background: #000; }
 .bubble-img[hidden] { display: none; }
+
+/* 아이콘을 눌러 달라고 할 때: 말풍선·몽글이가 아이콘을 가려도 사진까지 눌리게 (버튼만 누름) */
+body.wait-tap #bubble, body.wait-tap #pet { pointer-events: none; }
+body.wait-tap #bubble-actions button { pointer-events: auto; }

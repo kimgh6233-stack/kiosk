@@ -1,5 +1,5 @@
 // 몽글이 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, parseLocal, appUrl, appFallback, busUrl, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName } from './commands.js?v=5';
+import { isWake, parseLocal, appUrl, appFallback, busUrl, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName } from './commands.js?v=7';
 
 const $ = (s) => document.querySelector(s);
 const stage = $('#stage');
@@ -717,7 +717,7 @@ function snapSlot(x, y) {
 }
 
 let picking = null;   // { items, i, icons, mode: 'tap' | 'name' | 'manual', count }
-async function startPicking({ all = false } = {}) {
+async function startPicking({ all = false, auto = false } = {}) {
   sheet.classList.remove('open');
   if (!screenMode()) { say('먼저 설정에서 홈 화면 사진을 골라 주세요', { ms: 3500 }); return; }
   clearPending(); cancelLearn();
@@ -739,7 +739,7 @@ async function startPicking({ all = false } = {}) {
   say('아이콘 이름을 읽고 있어요', { speak: false });
   let items = [];
   try {
-    const { scanIcons } = await import('./scan.js?v=5');
+    const { scanIcons } = await import('./scan.js?v=7');
     items = await scanIcons(store.shot, innerWidth, shotH(), safeTop() + 6, (status, p) => {
       const first = /load|initializ/i.test(status);
       bubbleText.textContent = first ? `글자 읽는 도구 준비 중 ${Math.round(p * 100)}%\n(처음 한 번만 조금 걸려요)` : `아이콘 이름을 읽고 있어요 ${Math.round(p * 100)}%`;
@@ -747,6 +747,7 @@ async function startPicking({ all = false } = {}) {
   } catch { items = null; }
   picking = { items: [], i: 0, icons, mode: 'tap', count: 0 };
   document.body.classList.add('picking');
+  if (!items && auto) items = [];
   if (!items) {
     // 글자 읽기가 안 되면: 사용자가 아이콘을 하나씩 누르면 이름을 물어봄
     askManual();
@@ -760,10 +761,16 @@ async function startPicking({ all = false } = {}) {
   picking.items = items
     .filter((it) => !Object.values(icons).some((ic) => near(ic, it, Math.min(30, it.r || 30))) && !skips.some((sk) => near(sk, it, 6)))
     .map((it) => ({ ...it, label: it.label ? snapName(it.label) : '', guess: it.guess ? snapName(it.guess) : '' }));
+  if (auto) {
+    // 사진만 올리면 끝: 이름이 읽힌 아이콘은 바로 기억, 나머지는 앱 이름을 말할 때 한 번만 눌러 받음
+    for (const it of picking.items) if (it.label && !it.mini) saveIcon(picking.icons, it.label, itemPt(it), it.r || 34);
+    finishPicking({ auto: true });
+    return;
+  }
   if (!picking.items.length) { finishPicking(); return; }
   askNextIcon();
 }
-function finishPicking() {
+function finishPicking({ auto = false } = {}) {
   const n = picking ? Object.keys(picking.icons).length : 0;
   if (picking) store.icons = picking.icons;
   picking = null;
@@ -772,7 +779,11 @@ function finishPicking() {
   st.busy = false;
   setFace('happy', 2000);
   const left = store.slots.filter((sl) => !Object.values(store.icons).some((ic) => Math.hypot((ic.x - sl.x) * innerWidth, (ic.y - sl.y) * shotH()) < Math.min(30, sl.r || 30))).length;
-  say(`아이콘 ${n}개를 기억했어요. 이제 앱 이름만 말해 주세요.` + (left ? `\n남은 아이콘은 설정의 '이어서 묻기'나, 앱 이름을 말할 때 한 번 눌러 알려 주세요.` : ''), { ms: left ? 6000 : 4000 });
+  if (auto) {
+    say(`이 화면으로 맞췄어요.${n ? ` 아이콘 ${n}개는 이미 알아요.` : ''}\n앱 이름을 말하면, 처음 한 번만 그 아이콘을 눌러 달라고 할게요.`, { ms: 6000 });
+    return;
+  }
+  say(`아이콘 ${n}개를 기억했어요. 이제 앱 이름만 말해 주세요.` + (left ? `\n남은 아이콘은 앱 이름을 말할 때 한 번만 눌러 알려 주세요.` : ''), { ms: left ? 6000 : 4000 });
 }
 function itemPt(it) { return { x: it.x * innerWidth, y: it.y * shotH() }; }
 async function askNextIcon() {
@@ -802,7 +813,7 @@ async function askName(it, n) {
   picking.mode = 'name';
   setFace('listen');
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=5'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=7'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
   if (!picking) return;
   say(`이 아이콘 이름이 뭐예요? ${n}`, {
     speak: false,
@@ -938,7 +949,7 @@ $('#shot-file').addEventListener('change', async (e) => {
   const ok = await importShot(f).catch(() => false);
   applyScreenMode();
   if (!ok) { $('#shot-state').textContent = '사진이 너무 커서 저장하지 못했어요'; return; }
-  startPicking();
+  startPicking({ auto: true });
 });
 $('#pick-icons').addEventListener('click', () => startPicking({ all: true }));
 $('#pick-more').addEventListener('click', () => startPicking());

@@ -34,6 +34,13 @@ async function makeHome(b, order, file) {
   const text = () => p.textContent('#bubble-text');
   await p.click('#open-settings'); await p.waitForTimeout(300);
   await p.setInputFiles('#shot-file', out + '/fake-home.png');
+  // 사진만 올리면: 묻지 않고 이름 읽힌 아이콘은 바로 기억
+  for (let k = 0; k < 60 && !/맞췄어요/.test(await text()); k++) await p.waitForTimeout(500);
+  console.log('upload →', (await text()).replace(/\n/g, ' '));
+  console.log('auto-saved:', Object.values(await p.evaluate(() => JSON.parse(localStorage.getItem('mongle.icons') || '{}'))).map((i) => i.name).join(', '));
+  await p.waitForTimeout(500);
+  // 설정의 '처음부터'로 하나씩 묻기도 확인
+  await p.click('#open-settings'); await p.waitForTimeout(300); await p.click('#pick-icons');
   for (let k = 0; k < 60 && !/맞죠|이름이 뭐예요/.test(await text()); k++) await p.waitForTimeout(500);
   await p.screenshot({ path: out + '/screen-1-ask.png' });
   // 하나씩: 이름이 맞으면 동그라미 아이콘 누르기, 독은 이름 쓰기
@@ -85,7 +92,7 @@ async function makeHome(b, order, file) {
   const boxes2 = await makeHome(b, [...order].reverse(), out + '/fake-home2.png');
   await p.click('#open-settings'); await p.waitForTimeout(300);
   await p.setInputFiles('#shot-file', out + '/fake-home2.png');
-  for (let k = 0; k < 60 && !/기억했어요|맞죠|이름이 뭐예요/.test(await text()); k++) await p.waitForTimeout(500);
+  for (let k = 0; k < 60 && !/맞췄어요|기억했어요|맞죠|이름이 뭐예요/.test(await text()); k++) await p.waitForTimeout(500);
   console.log('new photo →', (await text()).replace(/\n/g, ' '));
   const ic2 = await p.evaluate(() => JSON.parse(localStorage.getItem('mongle.icons')));
   for (const n of ['카카오톡', '사진', 'mPOP', '주차등록']) {
