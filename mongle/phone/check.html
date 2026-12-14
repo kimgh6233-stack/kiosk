@@ -31,23 +31,23 @@ function tapAt(x, y) {
   const d = doc();
   const el = d.elementFromPoint(x, y) || d.body;
   const o = { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y, button: 0 };
-  el.dispatchEvent(new win().PointerEvent('pointerdown', o));
-  el.dispatchEvent(new win().PointerEvent('pointerup', o));
+  el.dispatchEvent(new (win().PointerEvent)('pointerdown', o));
+  el.dispatchEvent(new (win().PointerEvent)('pointerup', o));
   return el;
 }
 function pressPet(ms) {
   const d = doc(), pet = d.querySelector('#pet'), r = pet.getBoundingClientRect();
   const o = { bubbles: true, cancelable: true, pointerId: 2, pointerType: 'touch', isPrimary: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, button: 0 };
-  pet.dispatchEvent(new win().PointerEvent('pointerdown', o));
+  pet.dispatchEvent(new (win().PointerEvent)('pointerdown', o));
   return sleep(ms).then(() => {
-    pet.dispatchEvent(new win().PointerEvent('pointerup', o));
-    pet.dispatchEvent(new win().MouseEvent('click', { bubbles: true, cancelable: true }));
+    pet.dispatchEvent(new (win().PointerEvent)('pointerup', o));
+    pet.dispatchEvent(new (win().MouseEvent)('click', { bubbles: true, cancelable: true }));
   });
 }
 function say(text) {
   const d = doc(), form = d.querySelector('#ask'), input = d.querySelector('#ask-input');
   input.value = text;
-  if (form.requestSubmit) form.requestSubmit(); else form.dispatchEvent(new win().Event('submit', { bubbles: true, cancelable: true }));
+  if (form.requestSubmit) form.requestSubmit(); else form.dispatchEvent(new (win().Event)('submit', { bubbles: true, cancelable: true }));
 }
 const bubble = () => doc().querySelector('#bubble-text').textContent;
 const buttons = () => [...doc().querySelectorAll('#bubble-actions button')].map((b) => b.textContent);
@@ -65,7 +65,7 @@ const mem = () => JSON.parse(win().localStorage.getItem('mongle.mem') || '[]');
     ok(getComputedStyle(img).animationName === 'breathe', '숨쉬는 움직임(breathe)');
     const shotCount = d.querySelectorAll('#shot').length;
     ok(shotCount === 0 || getComputedStyle(d.querySelector('#shot')).display === 'none', '사진 바탕 없음 상태');
-    ok(vw = 390, '화면 폭 390 (아이폰 크기)', win().innerWidth + '×' + win().innerHeight);
+    ok(win().innerWidth === 390, '화면 폭 390 (아이폰 크기)', win().innerWidth + '×' + win().innerHeight);
 
     // ---------- 2. 꾹 누르면 설정 ----------
     await pressPet(760);
@@ -77,7 +77,7 @@ const mem = () => JSON.parse(win().localStorage.getItem('mongle.mem') || '[]');
     ok(!d.querySelector('#settings').classList.contains('open'), '설정 닫힘');
 
     // ---------- 3. 빈 화면 누르면 듣기 ----------
-    tapAt(120, 620);
+    tapAt(30, 260);
     await sleep(350);
     ok(/바로 듣기가 안 돼요|듣고 있어요/.test(bubble()), '빈 화면 탭 → 듣기 시작', bubble().replace(/\n/g, ' ').slice(0, 40));
 
