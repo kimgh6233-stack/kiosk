@@ -939,7 +939,7 @@ function pickVoice(){try{const v=speechSynthesis.getVoices().filter(v=>/^ko/i.te
  voice=named||best(pool)||pool[0]||best(notOpp)||notOpp[0]||v[0]||null}catch(e){}}
 if('speechSynthesis' in window){pickVoice();speechSynthesis.onvoiceschanged=()=>{pickVoice();if(!mp3Played&&mp3Ko()>0)mp3Mode=1}}
 let sayTok=0;
-function stopSpeak(){sayTok++;try{speechSynthesis.cancel()}catch(e){};try{tts&&tts.stop()}catch(e){};mp3Stop();try{if(typeof bgmDuckOff==='function')bgmDuckOff()}catch(e){}}
+function stopSpeak(){sayTok++;try{ticketSrc&&ticketSrc.stop()}catch(e){};ticketSrc=null;try{speechSynthesis.cancel()}catch(e){};try{tts&&tts.stop()}catch(e){};mp3Stop();try{if(typeof bgmDuckOff==='function')bgmDuckOff()}catch(e){}}
 /* ── 안내음 MP3 보험 (v47) ───────────────────────────────────────────
    네이버 앱·카톡처럼 speechSynthesis가 없거나 한국어 음성이 0개인 인앱 브라우저에서만
    미리 만들어 둔 Edge TTS(ko-KR-SunHiNeural) 문장별 MP3(./tts/{hash}.mp3)를 재생해요.
@@ -1007,6 +1007,30 @@ function sayTimes(s){return String(s)
  .replace(/(\d{1,2})\s*시(?!간)(\s*)(\d{1,2})\s*분/g,(_,a,sp,b)=>hm(a,b))
  .replace(/(\d{1,2})\s*시(?!간)/g,(_,a)=>sino(a)+'시')}
 let __spDeb=0;
+/* 2026-12-14: 대기 중 번호표 안내 — 소리 12% 고정.
+   전용 MP3(./tts/{hash}.mp3, Edge TTS ko-KR-SunHiNeural)가 있으면 웹오디오로 정확히 12%,
+   없으면 기기 음성 볼륨 12% (아이폰 Safari는 기기 음성 볼륨을 무시해서 최대 크기로 나옴) */
+const TICKET_TXT='종이 번호표를 뽑아주시기 바랍니다.',TICKET_VOL=0.12;
+let ticketSrc=null,ticketBuf=null,ticketMissAt=0;
+async function ticketMp3(){
+ if(ticketBuf)return ticketBuf;if(!actx||Date.now()-ticketMissAt<600000)return null;
+ try{const r=await fetch('./tts/'+mp3H(TICKET_TXT)+'.mp3');if(!r.ok){ticketMissAt=Date.now();return null}
+  ticketBuf=await actx.decodeAudioData(await r.arrayBuffer());return ticketBuf}catch(e){ticketMissAt=Date.now();return null}}
+async function sayTicket(){
+ if(S().engine==='off')return;
+ stopSpeak();const my=sayTok;speaking++;try{if(typeof bgmDuckOn==='function')bgmDuckOn()}catch(e){}
+ try{
+  const buf=await ticketMp3();
+  if(buf&&my===sayTok){
+   if(actx.state!=='running')try{await actx.resume()}catch(e){}
+   const s=actx.createBufferSource(),g=actx.createGain();g.gain.value=TICKET_VOL;s.buffer=buf;s.connect(g);g.connect(actx.destination);ticketSrc=s;
+   await new Promise(res=>{const tm=setTimeout(res,buf.duration*1000+800);s.onended=()=>{clearTimeout(tm);res()};s.start()});
+   if(ticketSrc===s)ticketSrc=null;return}
+  if(my!==sayTok||!('speechSynthesis' in window))return;
+  if(!voice)pickVoice();speechSynthesis.cancel();
+  await new Promise(res=>{const u=new SpeechSynthesisUtterance(TICKET_TXT);u.lang='ko-KR';u.volume=TICKET_VOL;u.rate=0.92;u.pitch=1;try{if(voice)u.voice=voice}catch(e){}
+   const tm=setTimeout(res,7000);u.onend=u.onerror=()=>{clearTimeout(tm);res()};speechSynthesis.speak(u)})
+ }finally{speaking--;if(speaking<=0)try{if(typeof bgmDuckOff==='function')bgmDuckOff()}catch(e){}}}
 async function speak(text){
  stopSpeak();clearTimeout(__spDeb);
  const myTok=sayTok;
@@ -1145,7 +1169,7 @@ function rotateHead(reset){const h=String(S().headlines||'').split('|').map(x=>x
 /* 대기 화면 음성 안내: 정해진 간격마다 큰 안내 문구를 읽어요 (영업시간에만) */
 let lastTouch=0,lastIdleVoice=Date.now();
 document.addEventListener('pointerdown',()=>{lastTouch=Date.now();$('voiceHint').classList.add('hide')},{passive:true,capture:true});
-setInterval(()=>{const sec=+S().idleVoiceSec||0;if(!sec||view!=='idle'||window.__closing)return;
+setInterval(()=>{const sec=(+S().idleVoiceSec||0)?30:0;/* 2026-12-14: 30초마다, 번호표 안내(12%)와 인사 안내를 번갈아 (관리자에서 간격 0이면 끔) */if(!sec||view!=='idle'||window.__closing)return;
  if(!$('admin').classList.contains('hide')||!$('board').classList.contains('hide')||!$('typeM').classList.contains('hide')||!$('pinM').classList.contains('hide')||!$('reqM').classList.contains('hide'))return;
  const now=Date.now(),n=new Date(),m=n.getHours()*60+n.getMinutes(),dl=deadlines(),last=dl.length?toMin(dl[dl.length-1].t):toMin('15:50');
  if(m<toMin(S().tStart)||m>last+10)return;
@@ -1157,7 +1181,8 @@ setInterval(()=>{const sec=+S().idleVoiceSec||0;if(!sec||view!=='idle'||window._
  (async()=>{ /* 여러 기기에서 열려 있어도 1분에 한 번만: 저장소에 마지막 방송 시각을 남겨 한 기기만 말해요 */
   if(db){try{const ref=db.doc('kiosk/voice'),s=await ref.get(),at=s.exists?+s.data().at||0:0;if(Date.now()-at<sec*1000-3000){voiceBusy=false;return}await ref.set({at:Date.now()})}catch(e){}}
   try{localStorage.setItem('lobbyAI.idleVoiceAt',String(Date.now()))}catch(e){}
-  const t=String(S().idleVoice||$('headline').textContent).trim();if(t&&view==='idle')await speak(t);voiceBusy=false})()},1000);
+  idleTurn++;if(view==='idle'){if(idleTurn%2===1)await sayTicket();else{const t=String(S().idleVoice||$('headline').textContent).trim();if(t)await speak(t)}}voiceBusy=false})()},1000);
+let idleTurn=0;
 let voiceBusy=false;
 /* 업무 마감 20분 전부터 3분마다 마감 안내 방송 (이 시간에는 기본 대기 음성을 쉬어요) */
 let closeSaid={};try{closeSaid=JSON.parse(localStorage.getItem('lobbyAI.closeSaid')||'{}')}catch(e){}
