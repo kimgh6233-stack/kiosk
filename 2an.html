@@ -979,7 +979,7 @@ setTimeout(()=>{mp3Only()},0);
 function sayOne(t){return new Promise(res=>{
  const r=0.92;
  if(!voice)pickVoice();
- const u=new SpeechSynthesisUtterance(t);u.lang='ko-KR';u.volume=0.35;/* 2026-12-14 안내 기기 음성 35% */u.rate=r;u.pitch=1;try{if(voice)u.voice=voice}catch(e){}
+ const u=new SpeechSynthesisUtterance(t);u.lang='ko-KR';u.volume=0.25;/* 2026-12-14 안내 기기 음성 25% */u.rate=r;u.pitch=1;try{if(voice)u.voice=voice}catch(e){}
  let done=false;const fin=()=>{if(done)return;done=true;clearTimeout(tm);res()};
  const tm=setTimeout(fin,1500+t.length*260/r);u.onend=fin;u.onerror=fin;speechSynthesis.speak(u)})}
 async function deviceSpeak(text){
@@ -3773,7 +3773,7 @@ html body #noticePop .nf,html body #noticePop .nf span{color:rgba(214,226,250,.6
    · 켜기/끄기: 상단 오른쪽 날짜/시간을 1.5초 안에 세 번 터치, 선택은 localStorage에 기억 */
 var BGM=(function(){
  var SRC='./bgm/lobby_bgm.mp3';
- var LV_ON=0.0095,LV_DUCK=0.000475,IN_S=0.25,OUT_S=0.6,RESTORE_MS=300;   /* 2026-12-14 최종: 평상시 0.95%(0.0095) · 안내 중 0.000475(평소의 약 5%) */
+ var LV_ON=0.014,LV_DUCK=0.0007,IN_S=0.25,OUT_S=0.6,RESTORE_MS=300;   /* 2026-12-14 최종: 평상시 1.4%(0.014) · 안내 중 0.0007(평소의 약 5%) */
  var on=true,started=false,duckN=0,blocked=0,btn=null;
  var el=null,gn=null,ac=null,mg=null,ok=false,acFail=0,why='init';
  var trc=0,trt=1,mv=LV_ON,mtv=LV_ON,tick=0;
