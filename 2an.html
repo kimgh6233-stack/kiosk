@@ -33,7 +33,30 @@ input,textarea,[contenteditable]{-webkit-user-select:text!important;user-select:
 <style id="stepCss">#rPath .chips{gap:8px 8px!important}#rPath .chips span{display:inline-flex;align-items:center;gap:.45em}
 #rPath .chips em.no{font-style:normal;display:inline-grid;place-items:center;min-width:1.5em;height:1.5em;border-radius:50%;background:var(--blue);color:#fff;font-size:.8em;font-weight:900;flex:none}
 #rPath .pn .tip{color:#1a2233;font-weight:600;font-size:20px!important}#rPath .pn .help{margin-top:8px;padding:8px 12px;border-radius:10px;background:#fff7e0;color:#7a5200;font-weight:700;word-break:keep-all;font-size:18px!important}#rPath .pn .help b{color:#0a3a92}
-@media (orientation:landscape) and (max-height:0px){#rPath .pn .tip{font-size:12px!important}#rPath .pn .help{font-size:11px!important;padding:5px 8px;margin-top:5px}}</style></head>
+@media (orientation:landscape) and (max-height:0px){#rPath .pn .tip{font-size:12px!important}#rPath .pn .help{font-size:11px!important;padding:5px 8px;margin-top:5px}}</style><style id="badgeFade20261215">
+/* ── 2026-12-15: '터치하세요' 알약 배지(노란 배경 + 흰 테두리 + 글자)를 한 덩어리로 서서히 사라지게 ──
+   이전에는 글자만 먼저 사라지고 빈 알약 잔상이 남았다(패드 실기기 사진 확인).
+   지금은 ① 배지 요소 전체의 opacity·visibility를 함께 움직이고
+            ② 사라진 뒤에는 display:none까지 적용해 어떤 기기에서도 잔상이 남지 않게 한다. */
+html body #kiosk #tiles.cats .tile.cat .k7Click{
+  animation:none!important;
+  opacity:0!important;
+  visibility:hidden!important;
+  transition:opacity .9s ease!important, visibility 0s linear .9s!important;
+}
+/* 안쪽 글자(.bt 등)는 따로 애니메이션하지 않고 배지 전체를 그대로 따른다 */
+html body #kiosk #tiles.cats .tile.cat .k7Click *{
+  animation:none!important;opacity:1!important;transition:none!important;visibility:inherit!important;
+}
+html.k7TouchHint body #kiosk #tiles.cats .tile.cat .k7Click{
+  opacity:1!important;
+  visibility:visible!important;
+  transition:opacity .55s ease!important, visibility 0s!important;
+}
+/* 사라진 뒤 완전히 숨김(잔상·재등장 방지) */
+html.k7NoHint body #kiosk #tiles.cats .tile.cat .k7Click{display:none!important}
+</style>
+</head>
 <body>
 <style>
 #kiosk{height:100%;display:grid;grid-template-rows:auto 1fr}
@@ -815,7 +838,7 @@ async function postCall(title,heard,handoff){
 /* 로비매니저 호출: 패드 방송 + 휴대폰 호출판 + 확인 여부 표시 */
 let actx=null;
 document.addEventListener('pointerdown',()=>{try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state!=='running')actx.resume()}catch(e){}},{passive:true,capture:true});
-async function chime(){if(!actx)return;/* 2026-12-14 밤: 안내 음성 직후 오디오가 잠시 멈춰(suspended) 띵동이 묻히는 기기 대비 — 먼저 깨우고 0.2초 쉰 뒤 울림 */try{if(actx.state!=='running')await actx.resume()}catch(e){}await new Promise(r=>setTimeout(r,200));try{const t0=actx.currentTime+.05;/* 2026-12-14 저녁: 패드에서 깨져서 높은 배음·압축기 제거, 부드러운 두 음 · 최대 15% · 두 음 솔·미(784·659Hz) */[[784,0],[659,.38]].forEach(([f,d])=>{const o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.value=f;o.connect(g);g.connect(actx.destination);g.gain.setValueAtTime(.0001,t0+d);g.gain.exponentialRampToValueAtTime(.15,t0+d+.03);g.gain.exponentialRampToValueAtTime(.0001,t0+d+.7);o.start(t0+d);o.stop(t0+d+.75)})}catch(e){}await new Promise(r=>setTimeout(r,1200))}
+async function chime(){if(!actx)return;/* 2026-12-14 밤: 안내 음성 직후 오디오가 잠시 멈춰(suspended) 띵동이 묻히는 기기 대비 — 먼저 깨우고 0.2초 쉰 뒤 울림 */try{if(actx.state!=='running')await actx.resume()}catch(e){}await new Promise(r=>setTimeout(r,200));try{const t0=actx.currentTime+.05;/* 2026-12-15: 패드에서 띵동이 작게 들려 최대 45%로 올림 · 깨지지 않게 부드러운 두 음 솔·미(784·659Hz) 사인파 유지 */[[784,0],[659,.38]].forEach(([f,d])=>{const o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.value=f;o.connect(g);g.connect(actx.destination);g.gain.setValueAtTime(.0001,t0+d);g.gain.exponentialRampToValueAtTime(.45,t0+d+.03);g.gain.exponentialRampToValueAtTime(.0001,t0+d+.7);o.start(t0+d);o.stop(t0+d+.75)})}catch(e){}await new Promise(r=>setTimeout(r,1200))}
 let annEnd=0,speaking=0;
 async function announce(title,call,mySeq){if(S().callAnnounce==='off')return;await chime();if(mySeq!=null&&mySeq!==seq)return;await speak(call||String(S().callPhrase||'').replace('{업무}',title||'방문'));annEnd=Date.now()}
 let callUnsub=null,callTimers=[];
@@ -860,7 +883,7 @@ function startCall(title,heard,handoff,my,call){
  postCall(title,heard,handoff).then(id=>{
   if(!id){if(my===seq)el.textContent='잠시만 기다려 주시면 로비매니저가 도와드리겠습니다.';if(view==='result')fitResult();return}
   curCallId=id;
-  callUnsub=db.doc('calls/'+id).onSnapshot(s=>{if(!s.exists)return;st=s.data();if(st.ack||st.done)ackDone('로비매니저가 확인했습니다. 곧 도와드리겠습니다.')},()=>{});
+  callUnsub=db.doc('calls/'+id).onSnapshot(s=>{if(!s.exists)return;st=s.data();if(st.ack||st.done)ackDone('로비매니저가 확인했습니다. 곧 도와드리겠습니다.',true)},()=>{});
  });
 }
 
@@ -973,7 +996,7 @@ function mp3Play(text){
    if(my!==sayTok||i>=parts.length){fin();return}
    const pt=parts[i++],h=mp3H(MP3_ALIAS[pt]||pt);
    if(!MP3_KEY.has(h)){next();return}
-   const a=mp3El||(mp3El=new Audio());a.preload='auto';a.onended=next;a.onerror=next;
+   const a=mp3El||(mp3El=new Audio());a.preload='auto';a.volume=0.3;/* 2026-12-15: MP3 안내음 30% */a.onended=next;a.onerror=next;
    a.src='./tts/'+h+'.mp3';mp3Played=1;
    const p=a.play();if(p&&p.catch)p.catch(()=>next());
   };
@@ -984,7 +1007,7 @@ setTimeout(()=>{mp3Only()},0);
 function sayOne(t){return new Promise(res=>{
  const r=0.92;
  if(!voice)pickVoice();
- const u=new SpeechSynthesisUtterance(t);u.lang='ko-KR';u.volume=0.15;/* 2026-12-14 밤 안내 기기 음성 15% (녹음 없는 문장용) */u.rate=r;u.pitch=1;try{if(voice)u.voice=voice}catch(e){}
+ const u=new SpeechSynthesisUtterance(t);u.lang='ko-KR';u.volume=0.04;/* 2026-12-15 안내 기기 음성 4% (녹음 없는 문장용) */u.rate=r;u.pitch=1;try{if(voice)u.voice=voice}catch(e){}
  let done=false;const fin=()=>{if(done)return;done=true;clearTimeout(tm);res()};
  const tm=setTimeout(fin,1500+t.length*260/r);u.onend=fin;u.onerror=fin;speechSynthesis.speak(u)})}
 async function deviceSpeak(text){
@@ -1013,12 +1036,12 @@ function sayTimes(s){return String(s)
  .replace(/(\d{1,2})\s*시(?!간)(\s*)(\d{1,2})\s*분/g,(_,a,sp,b)=>hm(a,b))
  .replace(/(\d{1,2})\s*시(?!간)/g,(_,a)=>sino(a)+'시')}
 let __spDeb=0;
-/* 2026-12-14: 대기 중 번호표 안내 — 소리 12% 고정.
-   전용 MP3(./tts/{hash}.mp3, Edge TTS ko-KR-SunHiNeural)가 있으면 웹오디오로 정확히 12%,
-   없으면 기기 음성 볼륨 12% (아이폰 Safari는 기기 음성 볼륨을 무시해서 최대 크기로 나옴) */
-const TICKET_TXT='종이 번호표를 뽑아주시기 바랍니다.',TICKET_VOL=0.12;
+/* 2026-12-15: 대기 중 번호표 안내 — 소리 4% 고정.
+   전용 MP3(./tts/{hash}.mp3, Edge TTS ko-KR-SunHiNeural)가 있으면 웹오디오로 정확히 4%,
+   없으면 기기 음성 볼륨 4% (아이폰 Safari는 기기 음성 볼륨을 무시해서 최대 크기로 나옴) */
+const TICKET_TXT='종이 번호표를 뽑아주시기 바랍니다.',TICKET_VOL=0.04;/* 2026-12-15: 12% → 4% */
 let ticketSrc=null,ticketBuf=null,ticketMissAt=0;
-/* 전용 MP3가 아직 없으면, 이미 있는 '번호표를 뽑아 주세요.' 녹음으로 대신 재생 (볼륨 12%가 정확히 적용되도록) */
+/* 전용 MP3가 아직 없으면, 이미 있는 '번호표를 뽑아 주세요.' 녹음으로 대신 재생 (볼륨 4%가 정확히 적용되도록) */
 const TICKET_FALLBACK='번호표를 뽑아 주세요.';
 async function ticketMp3(){
  if(ticketBuf)return ticketBuf;if(!actx||Date.now()-ticketMissAt<600000)return null;
@@ -1042,7 +1065,7 @@ async function sayTicket(){
  }finally{speaking--;if(speaking<=0)try{if(typeof bgmDuckOff==='function')bgmDuckOff()}catch(e){}}}
 /* 2026-12-14 밤: 패드·아이폰 크롬은 기기 음성 볼륨(u.volume)을 무시해서 숫자를 낮춰도 소리가 줄지 않음.
    녹음 MP3(./tts)가 있는 문장은 웹오디오로 VOICE_VOL 크기에 맞춰 재생하고, MP3가 없는 문장만 기기 음성으로 읽음 */
-const VOICE_VOL=0.15;/* 2026-12-14 밤: 안내 음성 15% (녹음 재생 볼륨) */
+const VOICE_VOL=0.05;/* 2026-12-15: 안내 음성 5% (녹음 재생 볼륨) — 패드 볼륨 100%에서 너무 크지 않게 */
 let voiceSrc=null;const voiceBufs=new Map();
 async function voiceBuf(h){if(voiceBufs.has(h))return voiceBufs.get(h);try{const r=await fetch('./tts/'+h+'.mp3');if(!r.ok)return null;const b=await actx.decodeAudioData(await r.arrayBuffer());voiceBufs.set(h,b);return b}catch(e){return null}}
 async function gainSpeak(text){
@@ -1132,7 +1155,6 @@ function applyBig(){document.body.classList.add('big');$('bigBtn').textContent=(
 $('bigBtn').onclick=()=>{if(ST.big&&!tempBig){ST.big=false}else{tempBig=!tempBig;if(tempBig)addLog({t:Date.now(),kind:'big'})}applyBig();renderTiles()};
 function catBar(){let b=$('catBar');if(!b){b=document.createElement('div');b.id='catBar';document.querySelector('.faq .pager').before(b);b.onclick=e=>{if(e.target.closest('button')){cat=null;pg=0;renderTiles();lastTouch=Date.now()}}}
  b.classList.toggle('hide',cat==null);if(cat!=null)b.innerHTML=`<button type="button">← 4가지 분류로</button><b>${cat}. ${CATS[cat-1].t}</b>`}
-setInterval(()=>{if(typeof view!=='undefined'&&view==='idle'&&cat!=null&&Date.now()-lastTouch>90000){cat=null;pg=0;renderTiles()}},15000);
 function renderTiles(){
  /* 순서: ① 4가지 분류마다 지금 시간대(±1시간)에 가장 많이 누른 업무 5개('자주 찾으시는 업무') ② 지점이 정한 자주 오는 업무 ③ 나머지 */
  const idx=n=>M.sc.findIndex(s=>s.name===n),hotTop=[1,2,3,4].flatMap(k=>M.sc.filter(s=>grpOf(s)===k&&(ST.hotN[s.name]||0)>=1).sort((a,b)=>((ST.hotN[b.name]||0)-(ST.hotN[a.name]||0))||((ST.totN[b.name]||0)-(ST.totN[a.name]||0))).slice(0,5).map(s=>s.name)),order=[];
@@ -1167,7 +1189,7 @@ $('pgPrev').onclick=goPrev;$('pgNext').onclick=()=>goPage(1);
  t.addEventListener('pointerup',e=>{if(sx==null)return;const dx=e.clientX-sx;sx=null;if(Math.abs(dx)>70){moved=true;if(dx<0&&!$('pgNext').disabled)goPage(1);else if(dx>0&&!$('pgPrev').disabled)goPrev()}});
  t.addEventListener('click',e=>{if(moved){e.stopPropagation();e.preventDefault();moved=false}},true);}
 setInterval(()=>{if(view==='idle'&&pg===0)adapt()},10*60000);
-/* 중메뉴(4가지 분류 안)에서 20초, 결과 안내 화면에서 30초 동안 터치가 없으면 첫 화면으로 */
+/* 중메뉴(4가지 분류 안)에서 30초, 결과 안내 화면에서 60초(호출) 동안 터치가 없으면 첫 화면으로 (자동 복귀 타이머는 아래 subArm·resGo 두 곳뿐) */
 var subIdleT=0,resSec=30;
 function subArm(){clearTimeout(subIdleT);subIdleT=0;
  if(view!=='idle'||cat==null)return;
@@ -1352,8 +1374,8 @@ async function showResult(r,heardText,noLog,src){
  if(r.callOnly)await speak('네 고객님, 바로 불러드리겠습니다.');/* 2026-12-14: 바로 뒤 호출 방송의 '로비매니저님'과 중복되지 않게 */else await speak(csSay(r,r.answer+(r.choices&&r.choices.length<=5?' '+r.choices.map((c,i)=>`${i+1}번, ${c.label}`).join('. ')+'.':'')));
  if(r.cat==='B'&&my===seq)await announce(r.title||'방문',r.call,my);
  if(my!==seq||view!=='result')return;
- /* 결과 안내 화면은 기본 30초 유지(서류·안내문을 읽을 시간). 프로그레스 바·'N초 뒤' 글자가 이 값 하나만 따른다 */
- resGo(Math.max(r.cat==='B'?90:r.choices?40:(+S().resultSec||30),30));
+ /* 결과 안내 화면: 로비매니저 호출 60초 · 선택지 40초 · 기본 30초(서류·안내문 읽을 시간). 프로그레스 바·'N초 뒤' 글자가 이 값 하나만 따른다(2026-12-15: 90초 → 60초) */
+ resGo(Math.max(r.cat==='B'?60:r.choices?40:(+S().resultSec||30),30));
 }
 /* 결과 화면을 스크롤 없이 한 화면에 맞춰요: 글자를 큰 크기부터 조금씩 줄여 가며 맞춤 */
 function fitResult(){const body=$('rBody'),t=$('rText'),side=$('rSide'),big=document.body.classList.contains('big');
@@ -1371,7 +1393,7 @@ $('fbOk').onclick=()=>{if(!cur)return;addLog({t:Date.now(),kind:'fb',v:'ok',sc:c
  document.querySelectorAll('.fbside').forEach(e=>e.classList.add('hide'));delete $('rText').dataset.raw;$('rText').textContent='도움이 되어 다행입니다. 감사합니다, 좋은 하루 보내세요.';resTimer=setTimeout(goIdle,4000)};
 $('fbEsc').onclick=()=>{if(!cur)return;const c=cur;addLog({t:Date.now(),kind:'fb',v:'esc',sc:c.title||'',from:c.cat});
  if(c.escC){stopCallWatch();$('ackFab').classList.add('hide');showResult({cat:'C',title:c.title||'창구 안내',answer:'로비매니저 도움이 어려운 부분은 창구에서 도와드립니다. 실물 신분증을 준비해 주시고, '+S().ticketPhrase,handoff:'',esc:true},c.heard,true);return}
- if(c.cat==='B'){$('rCall').textContent='로비매니저님, 고객님께서 도움을 필요로 하십니다. 잠시만 기다려 주세요.';$('rCall').classList.remove('hide');$('ackFab').classList.remove('hide');clearTimeout(resTimer);resTimer=setTimeout(goIdle,90000);
+ if(c.cat==='B'){$('rCall').textContent='로비매니저님, 고객님께서 도움을 필요로 하십니다. 잠시만 기다려 주세요.';$('rCall').classList.remove('hide');$('ackFab').classList.remove('hide');clearTimeout(resTimer);resTimer=setTimeout(goIdle,60000);
   (delete $('rText').dataset.raw,$('rText').textContent='현재 다른 고객님을 안내 중입니다. 1~2분 내로 이동하겠습니다.',speak('현재 다른 고객님을 안내 중입니다. 1~2분 내로 이동하겠습니다.')).then(()=>announce(c.title,'로비매니저님, 고객님께서 도움을 필요로 하십니다.'));return}
  else showResult({cat:'B',title:c.title||'추가 도움',answer:'불편을 드려 죄송합니다. 로비매니저님, 고객님께서 도움을 필요로 하십니다. 잠시만 기다려 주세요.',call:'로비매니저님, 고객님께서 도움을 필요로 하십니다.',callOnly:true,handoff:'AI 안내로 해결되지 않음: '+(c.title||'')+(c.heard&&!c.heard.startsWith('(')?` / 고객: "${c.heard}"`:''),esc:true},c.heard,true)};
 
@@ -3305,16 +3327,31 @@ html body #rDocs li,html body #rDocs ol{font-size:clamp(22px,2vw,28px)!important
 }
 </style>
 <script>
-/* 전체화면 + 대기/목록 화면에서 7초 동안 터치가 없으면 '터치하세요' 또는 '자주 찾으시는 업무'를 부드럽게 표시 */
+/* 전체화면 + 대기/목록 화면에서 3초 동안 터치가 없으면 '터치하세요' 배지를 부드럽게 표시 */
+/* 2026-12-15: 3초 터치가 없으면 '터치하세요' 배지를 띄우고, 10.5초 뒤 배지 전체(노란 알약 배경+테두리+글자)를
+   0.9초 동안 함께 서서히 지운 뒤 display로 완전히 숨긴다. 17.5초 박자로 반복.
+   (예전에는 글자만 먼저 사라지고 빈 알약이 남았음) */
 (function(){
-  var timer=null,root=document.documentElement;
+  var root=document.documentElement,timers={};
+  function stop(){Object.keys(timers).forEach(function(k){clearTimeout(timers[k]);delete timers[k]})}
+  function later(k,ms,fn){clearTimeout(timers[k]);timers[k]=setTimeout(fn,ms)}
   function isFs(){return !!(document.fullscreenElement||document.webkitFullscreenElement)}
   function isIdleScreen(){var idl=document.getElementById('idle');return !!(idl&&!idl.classList.contains('hide'))}
-  function hideHint(){root.classList.remove('k7TouchHint')}
+  function hide(){
+    root.classList.remove('k7TouchHint');
+    later('gone',1000,function(){if(!root.classList.contains('k7TouchHint'))root.classList.add('k7NoHint')});
+  }
+  function show(){
+    root.classList.remove('k7NoHint');void root.offsetWidth;root.classList.add('k7TouchHint');
+    later('hold',10500,function(){
+      hide();
+      later('cycle',6200,function(){if(isFs()&&isIdleScreen())show()});
+    });
+  }
   function arm(){
-    clearTimeout(timer);hideHint();
+    stop();hide();
     if(!isFs()||!isIdleScreen())return;
-    timer=setTimeout(function(){if(isFs()&&isIdleScreen())root.classList.add('k7TouchHint')},3000);
+    later('start',3000,function(){if(isFs()&&isIdleScreen())show()});
   }
   ['pointerdown','touchstart','keydown'].forEach(function(ev){document.addEventListener(ev,arm,{capture:true,passive:true})});
   ['fullscreenchange','webkitfullscreenchange'].forEach(function(ev){document.addEventListener(ev,arm)});
@@ -3821,14 +3858,14 @@ html body #noticePop .nf,html body #noticePop .nf span{color:rgba(214,226,250,.6
    다음 곡을 버퍼링하며 끊겨서, ffmpeg로 3곡을 4초 크로스페이드로 이어 붙인
    **한 파일(src: bgm/lobby_bgm.mp3, 8분 35초)** 을 <audio loop> 하나로 재생한다.
    · 곡 전환 타이머·두 번째 오디오 play() 없음 → 곡 경계 끊김 원천 제거
-   · 평상시 볼륨 0.077 / 안내 음성이 나오는 동안 0.004 (평소의 약 5%, 끄지 않고 속삭이듯)
+   · 평상시 볼륨 0.003(2026-12-15) / 안내 음성이 나오는 동안 0.0002 (평소의 약 7%, 끄지 않고 속삭이듯)
    · iOS는 <audio>.volume이 무시될 수 있어 AudioContext + GainNode로 제어하고,
      못 쓰는 브라우저에서만 <audio>.volume 으로 대체한다(무음 사고 방지)
    · 첫 터치(pointerdown/touchstart/click)에서 ctx.resume()를 동기로 호출 — iOS 자동재생 정책
    · 켜기/끄기: 상단 오른쪽 날짜/시간을 1.5초 안에 세 번 터치, 선택은 localStorage에 기억 */
 var BGM=(function(){
  var SRC='./bgm/lobby_bgm.mp3';
- var LV_ON=0.01,LV_DUCK=0.0005,IN_S=0.25,OUT_S=0.6,RESTORE_MS=300;   /* 2026-12-14 밤 최종: 평상시 1%(0.01) · 안내 중 0.0005(평소의 약 5%) */
+ var LV_ON=0.003,LV_DUCK=0.0002,IN_S=0.25,OUT_S=0.6,RESTORE_MS=300;   /* 2026-12-15: 평상시 0.3%(0.003) · 안내 중 0.02%(0.0002) — 패드 볼륨 100% 기준 */
  var on=true,started=false,duckN=0,blocked=0,btn=null;
  var el=null,gn=null,ac=null,mg=null,ok=false,acFail=0,why='init';
  var trc=0,trt=1,mv=LV_ON,mtv=LV_ON,tick=0;
@@ -4118,5 +4155,42 @@ html body .hero #micBtn #bellTip{
   text-shadow:0 1px 0 rgba(255,255,255,.35)!important;
 }
 </style>
+<style id="buildWatchCss">#kioskVer{position:fixed;left:6px;bottom:4px;font:600 11px/1 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;color:rgba(11,42,91,.28);pointer-events:none;z-index:3}</style>
+<script id="buildWatch20261215">
+/* 2026-12-15: 패드가 예전 화면(예전 코드)을 계속 보여 주는 일을 막는다.
+   첫 화면(대기)에서만 10분에 한 번 version.json을 확인하고, 새 빌드가 올라왔으면 스스로 새로 고침한다.
+   · 안내 음성 중 / 관리자·호출판·입력창이 열려 있을 때 / 1분 안에 터치가 있었을 때는 하지 않는다
+   · 새로 고침은 10분에 1번까지만(반복 방지) */
+(function(){
+  var BUILD=window.__kioskBuild||"20261215-a",boot=null,lastCheck=Date.now(),lastTouch=Date.now();
+  window.__kioskBuild=BUILD;
+  function tag(){try{var d=document.getElementById('kioskVer');if(!d){d=document.createElement('div');d.id='kioskVer';document.body.appendChild(d)}d.textContent=BUILD}catch(e){}}
+  function idleOk(){
+    var idl=document.getElementById('idle');
+    if(!idl||idl.classList.contains('hide'))return false;
+    if(document.hidden)return false;
+    if(document.documentElement.classList.contains('kpTalking'))return false;
+    var ids=['admin','board','pinM','reqM','typeM'];
+    for(var i=0;i<ids.length;i++){var e=document.getElementById(ids[i]);if(e&&!e.classList.contains('hide'))return false}
+    return Date.now()-lastTouch>60000;
+  }
+  function fetchBuild(){
+    return fetch('./version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).catch(function(){return null});
+  }
+  function check(){
+    if(Date.now()-lastCheck<600000)return;
+    lastCheck=Date.now();
+    fetchBuild().then(function(j){
+      if(!j||!j.build)return;
+      if(boot===null){boot=j.build;return}
+      if(j.build!==boot&&idleOk()){try{sessionStorage.setItem('kioskReloadAt',String(Date.now()))}catch(e){}location.reload()}
+    });
+  }
+  document.addEventListener('pointerdown',function(){lastTouch=Date.now()},{capture:true,passive:true});
+  tag();
+  fetchBuild().then(function(j){if(j&&j.build)window.__kioskBootBuild=boot=j.build});
+  setInterval(check,60000);
+})();
+</script>
 </body>
 </html>
