@@ -1,5 +1,5 @@
 // 몽글이 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, parseLocal, appUrl, appFallback, busUrl, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp } from './commands.js?v=12';
+import { isWake, parseLocal, appUrl, appFallback, busUrl, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp } from './commands.js?v=13';
 
 const $ = (s) => document.querySelector(s);
 const stage = $('#stage');
@@ -88,7 +88,8 @@ function say(text, { ms = 0, actions = [], speak = true, field = null, img = '' 
     inp.placeholder = field.placeholder || '이름';
     f.addEventListener('submit', (e) => { e.preventDefault(); const v = inp.value.trim(); if (v) { inp.blur(); field.onSubmit(v); } });
     bubbleActions.appendChild(f);
-    setTimeout(() => inp.focus(), 60);
+    // 말풍선이 커지는 동작(0.97배)이 끝난 뒤 포커스 → 아이폰이 글자가 작다고 보고 확대하지 않게
+    setTimeout(() => inp.focus({ preventScroll: true }), 260);
   }
   for (const a of actions) {
     const b = document.createElement('button');
@@ -777,7 +778,7 @@ async function startPicking({ all = false, auto = false } = {}) {
   say('아이콘 이름을 읽고 있어요', { speak: false });
   let items = [];
   try {
-    const { scanIcons } = await import('./scan.js?v=12');
+    const { scanIcons } = await import('./scan.js?v=13');
     items = await scanIcons(store.shot, innerWidth, shotH(), safeTop() + 6, (status, p) => {
       const first = /load|initializ/i.test(status);
       bubbleText.textContent = first ? `글자 읽는 도구 준비 중 ${Math.round(p * 100)}%\n(처음 한 번만 조금 걸려요)` : `아이콘 이름을 읽고 있어요 ${Math.round(p * 100)}%`;
@@ -851,7 +852,7 @@ async function askName(it, n) {
   picking.mode = 'name';
   setFace('listen');
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=12'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=13'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
   if (!picking) return;
   say(`이 아이콘 이름이 뭐예요? ${n}`, {
     speak: false,
@@ -1004,7 +1005,7 @@ async function showIconInfo(ic) {
   document.body.classList.add('naming');
   if (navigator.vibrate) navigator.vibrate(15);
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=12'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=13'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('think');
   say(`이 아이콘은 '${ic.name}' 이름으로 기억하고 있어요. 틀렸으면 고쳐 주세요.`, {
@@ -1043,7 +1044,7 @@ async function askSlotName(sl) {
   st.busy = true;
   document.body.classList.add('naming');
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=12'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=13'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('listen');
   say('이 아이콘 이름이 뭐예요? 한 번만 알려 주시면 기억할게요.', {
@@ -1123,3 +1124,16 @@ if (startCmd) {
 }
 // 키보드가 닫힌 뒤 화면이 밀려 있으면 제자리로
 document.addEventListener('focusout', () => setTimeout(() => { if (!document.activeElement || document.activeElement === document.body) window.scrollTo(0, 0); }, 80));
+
+// 아이폰이 그래도 확대했으면 바로 원래 크기로 (화면 설정을 다시 적용하면 확대가 풀림)
+const vpMeta = document.querySelector('meta[name=viewport]');
+const vpBase = vpMeta ? vpMeta.content : '';
+function resetZoom() {
+  if (!vpMeta || !window.visualViewport || visualViewport.scale <= 1.01) return;
+  vpMeta.content = vpBase + ', minimum-scale=1';
+  setTimeout(() => { vpMeta.content = vpBase; window.scrollTo(0, 0); }, 60);
+}
+if (window.visualViewport) visualViewport.addEventListener('resize', () => setTimeout(resetZoom, 120));
+document.addEventListener('focusout', () => setTimeout(resetZoom, 150));
+// 사진 모드에서 화면이 위아래로 밀리지 않게
+addEventListener('scroll', () => { if (screenMode() && !document.activeElement.matches('input') && scrollY) window.scrollTo(0, 0); });
