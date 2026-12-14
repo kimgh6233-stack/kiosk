@@ -275,3 +275,8 @@ body.screen-mode { height: auto; min-height: calc(100% + env(safe-area-inset-top
 
 /* 입력칸이 있는 말풍선은 커지는 동작 없이 바로 (글자가 잠깐이라도 작아 보여 확대되지 않게) */
 #bubble.has-field { transform: none; transition: opacity 160ms var(--ease); }
+
+.steps { padding-left: 20px; margin: 6px 0 0; }
+.steps li { margin: 3px 0; }
+.row { flex-wrap: wrap; }
+.row button, .row .file-btn { white-space: nowrap; }
