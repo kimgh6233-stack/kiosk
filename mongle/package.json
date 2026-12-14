@@ -1,0 +1,14 @@
+{
+  "name": "mongle-desktop-pet",
+  "version": "0.1.0",
+  "private": true,
+  "description": "바탕화면을 돌아다니는 AI 펫 몽글이",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "snapshot": "electron . --snapshot"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0"
+  }
+}
