@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <title>몽글이</title>
   <meta name="claude:search" content="휴대폰 화면을 돌아다니는 3등신 토끼 후드 캐릭터 몽글이 앱. 앱 이름을 말하거나 입력하면 그 아이콘 자리로 가서 눌러 달라고 안내하고, 표정이 여섯 가지로 바뀐다. 검은 바탕에 코랄 후드와 딥그린 부츠. 데스크 펫, 음성 비서와 비슷한 장난감.">
-  <link rel="stylesheet" href="app.css?v=18">
+  <link rel="stylesheet" href="app.css?v=19">
 </head>
 <body>
   <div id="shot" aria-hidden="true"></div>
@@ -60,6 +60,12 @@
       <label class="switch"><input id="voice" type="checkbox"> 몽글이 목소리로 대답</label>
       <label class="switch"><input id="wake" type="checkbox"> '몽글아' 부르면 대답 (항상 듣기)</label>
       <p class="hint">앱을 열면 바로, 화면이 켜져 있는 동안 "몽글아"를 기다려요. 위쪽 마이크 표시(주황 점)가 계속 켜져 있어요.</p>
+      <div class="row">
+        <button id="diag-run" type="button">음성 점검</button>
+        <span class="hint">마이크·말 알아듣기·몽글이 목소리를 하나씩 확인해요</span>
+      </div>
+      <ul id="diag" class="hint diag"></ul>
+
       <p id="siri" class="field-label section-gap">"시리야, 몽글아"로 부르기 (가장 확실한 방법)</p>
       <ol class="hint steps">
         <li>단축어 앱 → + → 동작 <b>텍스트 받아쓰기</b> 추가</li>
@@ -91,7 +97,7 @@
     </div>
   </section>
 
-  <script src="mongle-hood.js?v=18"></script>
-  <script type="module" src="app.js?v=18"></script>
+  <script src="mongle-hood.js?v=19"></script>
+  <script type="module" src="app.js?v=19"></script>
 </body>
 </html>

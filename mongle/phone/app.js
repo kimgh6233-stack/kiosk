@@ -1,5 +1,5 @@
 // 몽글이 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, parseLocal, appUrl, appFallback, busUrl, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp } from './commands.js?v=18';
+import { isWake, parseLocal, appUrl, appFallback, busUrl, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp } from './commands.js?v=19';
 
 const $ = (s) => document.querySelector(s);
 const stage = $('#stage');
@@ -978,7 +978,7 @@ async function startPicking({ all = false, auto = false } = {}) {
   say('아이콘 이름을 읽고 있어요', { speak: false });
   let items = [];
   try {
-    const { scanIcons } = await import('./scan.js?v=18');
+    const { scanIcons } = await import('./scan.js?v=19');
     items = await scanIcons(store.shot, innerWidth, shotH(), safeTop() + 6, (status, p) => {
       const first = /load|initializ/i.test(status);
       bubbleText.textContent = first ? `글자 읽는 도구 준비 중 ${Math.round(p * 100)}%\n(처음 한 번만 조금 걸려요)` : `아이콘 이름을 읽고 있어요 ${Math.round(p * 100)}%`;
@@ -1052,7 +1052,7 @@ async function askName(it, n) {
   picking.mode = 'name';
   setFace('listen');
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=18'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=19'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
   if (!picking) return;
   say(`이 아이콘 이름이 뭐예요? ${n}`, {
     speak: false,
@@ -1205,7 +1205,7 @@ async function showIconInfo(ic) {
   document.body.classList.add('naming');
   if (navigator.vibrate) navigator.vibrate(15);
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=18'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=19'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('think');
   say(`이 아이콘은 '${ic.name}' 이름으로 기억하고 있어요. 틀렸으면 고쳐 주세요.`, {
@@ -1244,7 +1244,7 @@ async function askSlotName(sl) {
   st.busy = true;
   document.body.classList.add('naming');
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=18'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=19'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('listen');
   say('이 아이콘 이름이 뭐예요? 한 번만 알려 주시면 기억할게요.', {
@@ -1354,3 +1354,63 @@ async function checkUpdate() {
 }
 checkUpdate();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
+
+// ---------- 음성 점검 (설정) ----------
+// 어디서 막히는지 폰에서 직접 확인: ① 마이크 소리 ② 말을 글자로 ③ 몽글이 목소리
+$('#diag-run').addEventListener('click', async () => {
+  const list = $('#diag'), btn = $('#diag-run');
+  const line = (t) => { const li = document.createElement('li'); li.textContent = t; list.appendChild(li); return li; };
+  list.innerHTML = ''; btn.disabled = true;
+  stopWake(); exitCmdMode();
+  line(`화면: ${navigator.standalone ? '홈 화면 앱' : '사파리'} · 말 알아듣기 기능: ${Rec ? '있음' : '없음'}`);
+  // ① 마이크 소리
+  const l1 = line('① 마이크: 3초 동안 아무 말이나 해 주세요…');
+  try {
+    const ms = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const ac = new (window.AudioContext || window.webkitAudioContext)();
+    const an = ac.createAnalyser(); ac.createMediaStreamSource(ms).connect(an);
+    const buf = new Float32Array(an.fftSize); let peak = 0;
+    const t0 = performance.now();
+    while (performance.now() - t0 < 3000) {
+      an.getFloatTimeDomainData(buf);
+      for (const v of buf) peak = Math.max(peak, Math.abs(v));
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    ms.getTracks().forEach((t) => t.stop()); ac.close();
+    l1.textContent = peak > 0.02 ? `① 마이크: 소리 들림 ✓ (크기 ${peak.toFixed(2)})` : `① 마이크: 소리가 거의 안 들려요 ✗ (크기 ${peak.toFixed(3)})`;
+  } catch (e) { l1.textContent = `① 마이크: 열 수 없음 ✗ (${e.name || e})`; }
+  // ② 말을 글자로
+  const l2 = line("② 말 알아듣기: '안녕 몽글아'라고 말해 주세요…");
+  if (!Rec) { l2.textContent = '② 말 알아듣기: 이 화면에는 기능이 없어요 ✗'; }
+  else {
+    await new Promise((resolve) => {
+      const r = new Rec(); r.lang = 'ko-KR'; r.interimResults = true;
+      let got = '', err = '', started = false;
+      const stop = setTimeout(() => { try { r.stop(); } catch { /* 무시 */ } }, 7000);
+      r.onstart = () => { started = true; };
+      r.onresult = (e) => { got = [...e.results].map((x) => x[0].transcript).join(''); l2.textContent = `② 말 알아듣기: "${got}"`; };
+      r.onerror = (e) => { err = e.error || 'error'; };
+      r.onend = () => {
+        clearTimeout(stop);
+        l2.textContent = got ? `② 말 알아듣기: "${got}" ✓` : `② 말 알아듣기: 글자가 안 왔어요 ✗ (${err || (started ? '시작은 됨, 결과 없음' : '시작 안 됨')})`;
+        resolve();
+      };
+      try { r.start(); } catch (e) { l2.textContent = `② 말 알아듣기: 시작 못 함 ✗ (${e.name || e})`; clearTimeout(stop); resolve(); }
+    });
+  }
+  // ③ 몽글이 목소리
+  const l3 = line('③ 목소리: 몽글이가 말해요. 들리는지 들어 보세요…');
+  if (!('speechSynthesis' in window)) l3.textContent = '③ 목소리: 기능 없음 ✗';
+  else {
+    await new Promise((resolve) => {
+      const u = new SpeechSynthesisUtterance('안녕하세요, 몽글이예요');
+      u.lang = 'ko-KR';
+      const to = setTimeout(() => { l3.textContent = '③ 목소리: 시작 안 됨 ✗ (무음 모드면 안 들려요)'; resolve(); }, 6000);
+      u.onend = () => { clearTimeout(to); l3.textContent = '③ 목소리: 말하기 끝남 — 소리가 안 들렸으면 무음 스위치·볼륨 확인'; resolve(); };
+      u.onerror = (e) => { clearTimeout(to); l3.textContent = `③ 목소리: 오류 ✗ (${e.error || 'error'})`; resolve(); };
+      speechSynthesis.cancel(); speechSynthesis.speak(u);
+    });
+  }
+  line('이 목록을 캡처해서 보내 주시면 원인을 알 수 있어요.');
+  btn.disabled = false;
+});
