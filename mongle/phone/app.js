@@ -1,5 +1,5 @@
 // 몽글이 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, parseLocal, appUrl, appFallback, busUrl, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp } from './commands.js?v=16';
+import { isWake, parseLocal, appUrl, appFallback, busUrl, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp } from './commands.js?v=17';
 
 const $ = (s) => document.querySelector(s);
 const stage = $('#stage');
@@ -270,7 +270,7 @@ function listen(auto = false) {
 // "몽글아"만 부르면 "네!" 하고 듣기, "몽글아 인스타 열어줘"처럼 이어 말하면 바로 실행
 let wakeRec = null, wakeBlocked = false, wakeArmed = false;
 const WAKE_RE = /(?:헤이\s*)?몽글(?:아+|이야|이|아야)?/;
-function wakeWanted() { return store.wake && wakeArmed && !wakeBlocked && !!Rec; }
+function wakeWanted() { return store.wake && wakeArmed && !wakeBlocked && !wakeDeaf && !!Rec; }
 function startWake() {
   if (!wakeWanted() || wakeRec || listening || st.busy || pending || picking || learning || document.hidden) return;
   const r = new Rec();
@@ -278,7 +278,9 @@ function startWake() {
   wakeRec = r;
   let fired = false, cmd = '', timer = null;
   const fire = (c) => { if (fired) return; fired = true; cmd = c; try { r.stop(); } catch { /* 이미 멈춤 */ } };
+  wakeRuns += 1;
   r.onresult = (e) => {
+    wakeHeard = true;
     wakeLen = e.results.length;
     const idx = e.results.length - 1, res = e.results[idx], t = res[0].transcript.trim();
     if (!t) return;
@@ -316,6 +318,8 @@ function startWake() {
   };
   r.onend = () => {
     if (wakeRec === r) wakeRec = null;
+    // 여러 번 켰는데 한 글자도 못 받으면: 이 폰(홈 화면 앱)에서는 마이크 듣기가 안 되는 것 → 멈추고 시리·키보드 마이크 안내
+    if (!wakeHeard && wakeRuns >= 3 && !wakeDeaf) { wakeDeaf = true; voiceFails = 2; exitCmdMode(); st.busy = false; deafHelp(); return; }
     clearTimeout(timer);
     const wasCmd = !!cmdMode;
     exitCmdMode();
@@ -325,6 +329,7 @@ function startWake() {
   try { r.start(); } catch { wakeRec = null; }
 }
 // 한 마이크로 "몽글아" 기다리기와 명령 듣기를 같이 함
+let wakeRuns = 0, wakeHeard = false, wakeDeaf = false;
 let cmdMode = null, wakeLen = 0, wakeMuteUntil = 0, wakeErr = '', wakeLast = '';
 function enterCmdMode(base = wakeLen) {
   exitCmdMode();
@@ -343,6 +348,17 @@ function answerWake(base) {
   say('네! 뭘 하고 싶으세요?');
   wakeMuteUntil = performance.now() + (store.voice ? 1800 : 300);   // 내 대답이 다시 들리지 않게
   setTimeout(() => { enterCmdMode(Math.max(base, wakeLen)); bubbleText.textContent = '네! 뭘 하고 싶으세요?'; }, store.voice ? 1800 : 300);
+}
+// 웹앱 마이크가 안 될 때: 확실한 두 가지 길
+function deafHelp() {
+  setFace('sad', 2500);
+  say('이 폰의 홈 화면 몽글이는 마이크로 말을 받지 못하고 있어요.\n· 시리로 부르기: "시리야, 몽글아" (설정에 만드는 법)\n· 키보드 🎤로 말하기', {
+    speak: false,
+    actions: [
+      { label: '키보드로 말하기', primary: true, run: () => useKeyboardMic() },
+      { label: '시리 만드는 법', run: () => { hideBubble(); openSettings('siri'); } },
+    ],
+  });
 }
 function stopWake() {
   const r = wakeRec; wakeRec = null;
@@ -716,7 +732,7 @@ async function sendKakao(recipient, message) {
 pet.addEventListener('click', () => {
   wakeArmed = true; wakeBlocked = false;
   if (pending || picking || learning) return;
-  if (voiceFails >= 2 && !listening) { useKeyboardMic(); return; }   // 바로 듣기가 계속 안 되면 키보드 마이크로
+  if ((voiceFails >= 2 || wakeDeaf) && !listening) { useKeyboardMic(); return; }   // 바로 듣기가 계속 안 되면 키보드 마이크로
   if (!listening) setFace('surprised', 400);
   listen();
 });
@@ -733,6 +749,15 @@ form.addEventListener('submit', (e) => {
 
 // ---------- 설정 ----------
 const keyInput = $('#key');
+function openSettings(part) {
+  $('#open-settings').click();
+  if (part) setTimeout(() => { const el = document.getElementById(part); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 120);
+}
+$('#siri-copy').addEventListener('click', async () => {
+  const url = location.origin + location.pathname + '?cmd=';
+  try { await navigator.clipboard.writeText(url); $('#siri-state').textContent = '복사했어요'; }
+  catch { $('#siri-state').textContent = url; }
+});
 $('#open-settings').addEventListener('click', () => {
   keyInput.value = store.key ? '••••••••' + store.key.slice(-4) : '';
   $('#voice').checked = store.voice;
@@ -953,7 +978,7 @@ async function startPicking({ all = false, auto = false } = {}) {
   say('아이콘 이름을 읽고 있어요', { speak: false });
   let items = [];
   try {
-    const { scanIcons } = await import('./scan.js?v=16');
+    const { scanIcons } = await import('./scan.js?v=17');
     items = await scanIcons(store.shot, innerWidth, shotH(), safeTop() + 6, (status, p) => {
       const first = /load|initializ/i.test(status);
       bubbleText.textContent = first ? `글자 읽는 도구 준비 중 ${Math.round(p * 100)}%\n(처음 한 번만 조금 걸려요)` : `아이콘 이름을 읽고 있어요 ${Math.round(p * 100)}%`;
@@ -1027,7 +1052,7 @@ async function askName(it, n) {
   picking.mode = 'name';
   setFace('listen');
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=16'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=17'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
   if (!picking) return;
   say(`이 아이콘 이름이 뭐예요? ${n}`, {
     speak: false,
@@ -1180,7 +1205,7 @@ async function showIconInfo(ic) {
   document.body.classList.add('naming');
   if (navigator.vibrate) navigator.vibrate(15);
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=16'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=17'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('think');
   say(`이 아이콘은 '${ic.name}' 이름으로 기억하고 있어요. 틀렸으면 고쳐 주세요.`, {
@@ -1219,7 +1244,7 @@ async function askSlotName(sl) {
   st.busy = true;
   document.body.classList.add('naming');
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=16'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=17'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('listen');
   say('이 아이콘 이름이 뭐예요? 한 번만 알려 주시면 기억할게요.', {
