@@ -821,9 +821,13 @@ async function announce(title,call,mySeq){if(S().callAnnounce==='off')return;awa
 let callUnsub=null,callTimers=[];
 function stopCallWatch(){if(callUnsub){callUnsub();callUnsub=null}callTimers.forEach(t=>{clearTimeout(t);clearInterval(t)});callTimers=[]}
 let curCallId=null;
-function ackDone(text){const my=seq;stopCallWatch();$('ackFab').classList.add('hide');
- if(view!=='result')return;clearTimeout(resTimer);stopSpeak();$('rCall').textContent=text;$('rCall').classList.remove('hide');fitResult();
- document.querySelectorAll('.fbside').forEach(e=>e.classList.add('hide'));setTimeout(()=>{if(my===seq&&view==='result')goIdle()},600)}
+/* 2026-12-14 밤: 결과 화면이 '90초 뒤 처음으로'인데 20초쯤에 돌아가던 문제 수정.
+   keep=true(호출 방송 2번 끝난 자동 처리): 화면은 그대로 두고 남은 시간대로 돌아감.
+   로비매니저가 직접 확인: 안내 문구를 읽을 수 있게 5초 뒤 처음 화면으로 */
+function ackDone(text,keep){const my=seq;stopCallWatch();$('ackFab').classList.add('hide');
+ if(view!=='result')return;if(!keep)clearTimeout(resTimer);stopSpeak();$('rCall').textContent=text;$('rCall').classList.remove('hide');fitResult();
+ if(keep)return;
+ document.querySelectorAll('.fbside').forEach(e=>e.classList.add('hide'));setTimeout(()=>{if(my===seq&&view==='result')goIdle()},5000)}
 $('ackFab').onclick=()=>{if(curCallId&&db)db.doc('calls/'+curCallId).update({ack:true,done:true,ackAt:Date.now()}).catch(()=>{});
  addLog({t:Date.now(),kind:'ack',sc:cur&&cur.title||''});ackDone('로비매니저가 확인했습니다. 곧 도와드리겠습니다.')};
 let ackAwayTimer=null;
@@ -851,7 +855,7 @@ function startCall(title,heard,handoff,my,call){
    st.ack=true;st.done=true;
    if(curCallId&&db)db.doc('calls/'+curCallId).update({ack:true,done:true,ackAt:Date.now()}).catch(()=>{});
    addLog({t:Date.now(),kind:'ack',sc:title||''});
-   ackDone('로비매니저가 확인했습니다. 곧 도와드리겠습니다.')}},1000));
+   ackDone('로비매니저에게 알렸습니다. 잠시만 기다려 주세요.',true)}},1000));
  postCall(title,heard,handoff).then(id=>{
   if(!id){if(my===seq)el.textContent='잠시만 기다려 주시면 로비매니저가 도와드리겠습니다.';if(view==='result')fitResult();return}
   curCallId=id;
