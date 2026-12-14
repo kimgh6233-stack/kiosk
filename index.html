@@ -976,7 +976,7 @@ setTimeout(()=>{mp3Only()},0);
 function sayOne(t){return new Promise(res=>{
  const r=0.92;
  if(!voice)pickVoice();
- const u=new SpeechSynthesisUtterance(t);u.lang='ko-KR';u.rate=r;u.pitch=1;try{if(voice)u.voice=voice}catch(e){}
+ const u=new SpeechSynthesisUtterance(t);u.lang='ko-KR';u.volume=0.45;/* 2026-12-14 안내 기기 음성 45% */u.rate=r;u.pitch=1;try{if(voice)u.voice=voice}catch(e){}
  let done=false;const fin=()=>{if(done)return;done=true;clearTimeout(tm);res()};
  const tm=setTimeout(fin,1500+t.length*260/r);u.onend=fin;u.onerror=fin;speechSynthesis.speak(u)})}
 async function deviceSpeak(text){
@@ -3356,7 +3356,7 @@ html.kpCanvas body #kiosk{
    · 켜기/끄기: 상단 오른쪽 날짜/시간을 1.5초 안에 세 번 터치, 선택은 localStorage에 기억 */
 var BGM=(function(){
  var SRC='./bgm/lobby_bgm.mp3';
- var LV_ON=0.0065,LV_DUCK=0.000325,IN_S=0.25,OUT_S=0.6,RESTORE_MS=300;   /* 2026-12-14 최종: 평상시 0.65%(0.0065) · 안내 중 0.000325(평소의 약 5%) */
+ var LV_ON=0.008,LV_DUCK=0.0004,IN_S=0.25,OUT_S=0.6,RESTORE_MS=300;   /* 2026-12-14 최종: 평상시 0.8%(0.008) · 안내 중 0.0004(평소의 약 5%) */
  var on=true,started=false,duckN=0,blocked=0,btn=null;
  var el=null,gn=null,ac=null,mg=null,ok=false,acFail=0,why='init';
  var trc=0,trt=1,mv=LV_ON,mtv=LV_ON,tick=0;
