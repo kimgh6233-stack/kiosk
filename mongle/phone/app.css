@@ -229,3 +229,8 @@ body.picking #pet { opacity: 0.35; transition: opacity 200ms var(--ease); }
 .mongle.face-listen .ear-r { transform: rotate(6deg); }
 /* 구름이 표정 그림(PNG)을 쓸 때 */
 #hop img.mongle-img { width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; display: block; }
+
+/* 아이콘 묻는 중 말풍선: 꼬리 없이, 글자 위를 눌러도 아래 아이콘이 눌리게 */
+#bubble.fixed::after { display: none; }
+body.picking #bubble { pointer-events: none; }
+body.picking #bubble-actions button { pointer-events: auto; }

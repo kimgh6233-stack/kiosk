@@ -1,5 +1,5 @@
 // 몽글이 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, parseLocal, appUrl, appFallback, busUrl, searchUrl, kakaoShortcutUrl, APP_NAMES } from './commands.js';
+import { isWake, parseLocal, appUrl, appFallback, busUrl, searchUrl, kakaoShortcutUrl, APP_NAMES, ICON_ORDER } from './commands.js?v=3';
 
 const $ = (s) => document.querySelector(s);
 const stage = $('#stage');
@@ -46,6 +46,8 @@ const store = {
   set icons(v) { localStorage.setItem('mongle.icons', JSON.stringify(v)); },
   get shot() { return localStorage.getItem('mongle.shot') || ''; },
   set shot(v) { v ? localStorage.setItem('mongle.shot', v) : localStorage.removeItem('mongle.shot'); },
+  get iconSkip() { try { return JSON.parse(localStorage.getItem('mongle.iconSkip') || '[]'); } catch { return []; } },
+  set iconSkip(v) { localStorage.setItem('mongle.iconSkip', JSON.stringify(v)); },
 };
 
 // ---------- 표정 ----------
@@ -157,6 +159,14 @@ function tick(now) {
 function placeBubble() {
   const r = stage.getBoundingClientRect();
   const bw = bubble.offsetWidth, bh = bubble.offsetHeight;
+  // 아이콘 묻는 중: 아래 독 바로 위 가운데에 두어 아이콘을 덜 가림 (말풍선 위를 눌러도 아래 아이콘이 눌림)
+  if (picking) {
+    bubble.classList.add('fixed');
+    bubble.style.left = Math.round((r.width - bw) / 2) + 'px';
+    bubble.style.top = Math.round(r.height - bh - 132) + 'px';
+    return;
+  }
+  bubble.classList.remove('fixed');
   const cx = st.x + W / 2;
   const left = clamp(cx - bw / 2, 12, r.width - bw - 12);
   const below = st.y - bh - 8 < 12;          // 위쪽 자리가 모자라면 몽글이 아래로
@@ -244,7 +254,7 @@ async function handle(text) {
 
   if (!store.key) {
     setFace('think', 2500);
-    say('대화는 설정에서 API 키를 넣으면 할 수 있어요. 앱 열기·검색·카톡은 지금도 돼요.', { ms: 5000 });
+    say('앱 이름을 말해 주세요. 아이콘을 눌러 달라고 할게요.', { ms: 4500 });
     st.busy = false;
     return;
   }
@@ -292,8 +302,8 @@ function run(cmd, reply) {
   const done = () => { st.busy = false; };
   switch (cmd.action) {
     case 'open_app': {
-      const name = APP_NAMES[cmd.app] || '앱';
-      askTap({ app: cmd.app, url: appUrl(cmd.app), fallback: appFallback(cmd.app), label: `${name} 열기` });
+      const name = APP_NAMES[cmd.app] || cmd.name || '앱';
+      askTap({ app: cmd.app, name, url: appUrl(cmd.app), fallback: appFallback(cmd.app), label: `${name} 열기` });
       break;
     }
     case 'web_search': {
@@ -364,17 +374,24 @@ function clearPending() {
   document.body.classList.remove('wait-tap');
 }
 
-async function askTap({ app, url, fallback = '', label, lead = '', ask = '' }) {
+async function askTap({ app, name = '', url, fallback = '', label, lead = '', ask = '' }) {
   clearPending();
   st.busy = true;
   pet.classList.remove('walking');
-  const name = (app && APP_NAMES[app]) || '';
+  name = name || (app && APP_NAMES[app]) || '';
   const pt = app ? iconPoint(app) : null;
+  // 아이콘 자리도 모르고 여는 방법도 없으면: 눌러 달라고만 함
+  if (!pt && !url) {
+    setFace('happy', 2500);
+    say(`${name} 아이콘을 눌러 주세요.`, { ms: 4000 });
+    st.busy = false;
+    return;
+  }
   const line = ask || (pt ? `${name} 눌러 주세요.` : `${name ? name + ' 열기 ' : ''}버튼을 눌러 주세요.`);
   const text = lead ? `${lead}\n${line}` : line;
   if (pt) {
     // 아이콘 위에 서고, 위쪽 자리가 모자라면(맨 윗줄 아이콘) 아이콘 옆에 서서 가리지 않게
-    let x = pt.x - W / 2, y = pt.y - H - 26;
+    let x = pt.x - W / 2, y = pt.y - H - 36;
     if (y < safeTop() + 2) {
       y = pt.y + 34 - H;
       x = pt.x + 38 + W <= innerWidth - 4 ? pt.x + 38 : pt.x - 38 - W;
@@ -398,7 +415,7 @@ function openPending() {
   setFace('happy', 1800);
   hideBubble();
   st.busy = false;
-  go(url, fallback);
+  if (url) go(url, fallback);
 }
 function cancelPending() {
   clearPending();
@@ -517,50 +534,151 @@ async function importShot(file) {
   c.width = img.width; c.height = img.height;
   const g = c.getContext('2d');
   g.drawImage(img, 0, 0);
-  const cut = Math.round((safeTop() + 4) * (img.height / shotH()));
-  if (cut > 0 && cut < img.height) {
-    const row = g.getImageData(0, cut, img.width, 1);
-    for (let y = 0; y < cut; y++) g.putImageData(row, 0, y);
-  }
+  // 맨 위 옛 시간·배터리 줄은 검게 지움 → 실제 시간·배터리가 검은 바탕 위에 보임
+  const cut = Math.round((safeTop() + 6) * (img.height / shotH()));
+  if (cut > 0 && cut < img.height) { g.fillStyle = '#000'; g.fillRect(0, 0, img.width, cut); }
   for (const q of [0.82, 0.65, 0.5]) {
     try { store.shot = c.toDataURL('image/jpeg', q); return true; } catch { /* 저장 공간 부족 → 더 압축 */ }
   }
   return false;
 }
 
-// 아이콘 위치 정하기: 안내에 따라 사진 속 아이콘을 차례로 누름
-const ICON_ORDER = ['kakaotalk', 'safari', 'chrome', 'youtube', 'naver'];
+// 아이콘 기억하기: 사진을 처음 고르면 바탕화면 앱을 한 번씩 물어봄 → 누른 아이콘 그림과 이름을 함께 기억
+// 사진을 바꾸면 기억한 아이콘 그림을 새 사진에서 찾아 자리를 옮기고, 못 찾은 것만 다시 물어봄
+const TPL = 12;        // 아이콘 그림을 12×12 흑백으로 줄여 기억
+const ICON_PX = 56;    // 화면에서 아이콘 한 칸 크기(대략)
+let shotPix = null;    // 현재 사진을 화면 크기로 줄인 흑백 { w, h, d }
+
+async function loadShotPix() {
+  shotPix = null;
+  if (!store.shot) return;
+  const img = new Image();
+  img.src = store.shot;
+  await img.decode().catch(() => {});
+  const draw = (w, h) => {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(img, 0, 0, w, h);
+    return g.getImageData(0, 0, w, h).data;
+  };
+  // 거칠게(아이콘 한 칸 = 12점, 흑백) + 화면 크기 그대로(색 포함) 두 벌
+  const w = Math.round(innerWidth / (ICON_PX / TPL)), h = Math.round(shotH() / (ICON_PX / TPL));
+  const rgba = draw(w, h), d = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) d[i] = rgba[i * 4] * 0.3 + rgba[i * 4 + 1] * 0.59 + rgba[i * 4 + 2] * 0.11;
+  const FW = Math.round(innerWidth), FH = Math.round(shotH());
+  shotPix = { w, h, d, FW, FH, full: draw(FW, FH) };
+}
+const unit = (arr) => {
+  let m = 0; for (const v of arr) m += v; m /= arr.length;
+  let n = 0; for (let i = 0; i < arr.length; i++) { arr[i] -= m; n += arr[i] * arr[i]; }
+  n = Math.sqrt(n) || 1;
+  return arr.map((v) => Math.round((v / n) * 1000) / 1000);
+};
+const dot = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; };
+// 아이콘 그림 기억: 거친 흑백 12×12 + 색 있는 16×16(3점 간격)
+function grabTpl(cx, cy) {
+  if (!shotPix) return null;
+  const k = ICON_PX / TPL;
+  const c = patch(Math.round(cx / k - TPL / 2), Math.round(cy / k - TPL / 2));
+  const f = finePatch(Math.round(cx), Math.round(cy));
+  return c && f ? { c, f } : null;
+}
+function patch(x0, y0) {
+  const { w, h, d } = shotPix, out = new Array(TPL * TPL);
+  if (x0 < 0 || y0 < 0 || x0 + TPL > w || y0 + TPL > h) return null;
+  for (let y = 0; y < TPL; y++) for (let x = 0; x < TPL; x++) out[y * TPL + x] = d[(y0 + y) * w + x0 + x];
+  return unit(out);
+}
+function finePatch(cx, cy) {
+  const { FW, FH, full } = shotPix, out = [];
+  for (let y = -22; y <= 23; y += 3) for (let x = -22; x <= 23; x += 3) {
+    const px = cx + x, py = cy + y;
+    if (px < 0 || py < 0 || px >= FW || py >= FH) return null;
+    const i = (py * FW + px) * 4;
+    out.push(full[i], full[i + 1], full[i + 2]);
+  }
+  return unit(out);
+}
+// 새 사진에서 같은 아이콘 찾기: 거칠게 후보 8곳 → 그 주변을 1점씩 색까지 비교, 닮은 정도 0.8 이상만
+function findTpl(tpl) {
+  if (!tpl || !tpl.c || !tpl.f) return null;
+  const { w, h } = shotPix, k = ICON_PX / TPL;
+  if (!shotPix.all) {   // 모든 자리 그림을 한 번만 만들어 둠
+    shotPix.all = [];
+    for (let y = 0; y + TPL <= h; y++) for (let x = 0; x + TPL <= w; x++) shotPix.all.push([x, y, patch(x, y)]);
+  }
+  const cands = shotPix.all.map(([x, y, p]) => [dot(p, tpl.c), x, y]).sort((a, b) => b[0] - a[0]);
+  const picked = [];
+  for (const c of cands) {
+    if (picked.length >= 8) break;
+    if (picked.every((q) => Math.abs(q[1] - c[1]) > 2 || Math.abs(q[2] - c[2]) > 2)) picked.push(c);
+  }
+  let best = -1, bx = 0, by = 0;
+  for (const [, x, y] of picked) {
+    const cx0 = Math.round((x + TPL / 2) * k), cy0 = Math.round((y + TPL / 2) * k);
+    for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) {
+      const f = finePatch(cx0 + dx, cy0 + dy); if (!f) continue;
+      const sc = dot(f, tpl.f);
+      if (sc > best) { best = sc; bx = cx0 + dx; by = cy0 + dy; }
+    }
+  }
+  if (best < 0.8) return null;
+  return { x: bx / innerWidth, y: by / shotH() };
+}
+
 let picking = null;
-function startPicking() {
+async function startPicking({ all = false } = {}) {
   sheet.classList.remove('open');
   if (!screenMode()) { say('먼저 설정에서 홈 화면 사진을 골라 주세요', { ms: 3500 }); return; }
-  picking = { i: 0, icons: {} };
+  await loadShotPix();
+  const icons = all ? {} : { ...store.icons };
+  // 기억한 아이콘 그림으로 새 사진에서 자리 다시 찾기
+  let moved = 0;
+  if (!all && shotPix) {
+    for (const id of Object.keys(icons)) {
+      const ic = icons[id];
+      if (!ic.tpl) continue;
+      const f = findTpl(ic.tpl);
+      if (f) { icons[id] = { ...ic, ...f, tpl: grabTpl(f.x * innerWidth, f.y * shotH()) || ic.tpl }; moved += 1; }
+      else delete icons[id];
+    }
+  }
+  const skipped = all ? [] : (store.iconSkip || []);
+  const queue = ICON_ORDER.filter((id) => !icons[id] && !skipped.includes(id));
+  picking = { queue, i: 0, icons, skipped: [...skipped] };
+  if (!queue.length) { finishPicking(); return; }
   st.busy = true;
   document.body.classList.add('picking');
-  askNextIcon();
+  if (moved) say(`아이콘 ${moved}개는 새 사진에서 찾았어요.`, { ms: 1500, speak: false });
+  setTimeout(askNextIcon, moved ? 1500 : 0);
+}
+function finishPicking() {
+  store.icons = picking.icons;
+  store.iconSkip = picking.skipped;
+  picking = null;
+  document.body.classList.remove('picking');
+  st.busy = false;
+  setFace('happy', 2000);
+  say('다 기억했어요. 이제 앱 이름만 말해 주세요.', { ms: 4000 });
 }
 function askNextIcon() {
-  if (picking.i >= ICON_ORDER.length) {
-    store.icons = picking.icons;
-    picking = null;
-    document.body.classList.remove('picking');
-    st.busy = false;
-    setFace('happy', 2000);
-    say('다 정했어요. 이제 "카톡 열어줘"라고 말해 보세요', { ms: 4000 });
-    return;
-  }
-  const app = ICON_ORDER[picking.i];
+  if (!picking) return;
+  if (picking.i >= picking.queue.length) { finishPicking(); return; }
+  const app = picking.queue[picking.i];
   setFace('listen');
-  say(`${APP_NAMES[app]} 아이콘을 눌러 주세요`, {
+  say(`${APP_NAMES[app]} 아이콘을 눌러 주세요\n(${picking.i + 1}/${picking.queue.length})`, {
     speak: false,
-    actions: [{ label: '없어요', run: () => { picking.i += 1; askNextIcon(); } }],
+    actions: [
+      { label: '없어요', run: () => { picking.skipped.push(app); picking.i += 1; askNextIcon(); } },
+      { label: '그만', run: () => finishPicking() },
+    ],
   });
 }
 document.addEventListener('pointerdown', (e) => {
   if (picking) {
-    if (e.target.closest('#bubble')) return;
+    if (e.target.closest('#bubble-actions button')) return;
     e.preventDefault();
-    picking.icons[ICON_ORDER[picking.i]] = { x: e.clientX / innerWidth, y: e.clientY / shotH() };
+    picking.icons[picking.queue[picking.i]] = { x: e.clientX / innerWidth, y: e.clientY / shotH(), tpl: grabTpl(e.clientX, e.clientY) };
     ripple(e.clientX, e.clientY);
     picking.i += 1;
     askNextIcon();
@@ -578,7 +696,7 @@ document.addEventListener('pointerdown', (e) => {
   const icons = store.icons;
   for (const app of Object.keys(icons)) {
     const dx = icons[app].x * innerWidth - e.clientX, dy = icons[app].y * shotH() - e.clientY;
-    if (Math.hypot(dx, dy) < 34) { ripple(e.clientX, e.clientY); setFace('happy', 1500); go(appUrl(app), appFallback(app)); return; }
+    if (Math.hypot(dx, dy) < 34) { ripple(e.clientX, e.clientY); setFace('happy', 1500); if (appUrl(app)) go(appUrl(app), appFallback(app)); return; }
   }
 }, { capture: true });
 
@@ -592,8 +710,8 @@ $('#shot-file').addEventListener('change', async (e) => {
   if (!ok) { $('#shot-state').textContent = '사진이 너무 커서 저장하지 못했어요'; return; }
   startPicking();
 });
-$('#pick-icons').addEventListener('click', startPicking);
-$('#shot-off').addEventListener('click', () => { store.shot = ''; store.icons = {}; applyScreenMode(); });
+$('#pick-icons').addEventListener('click', () => startPicking({ all: true }));
+$('#shot-off').addEventListener('click', () => { store.shot = ''; applyScreenMode(); });
 
 // 사진 모드에서 듣기가 안 되면 입력칸을 잠깐 꺼냄
 input.addEventListener('focus', () => document.body.classList.add('typing'));
