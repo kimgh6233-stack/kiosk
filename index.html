@@ -814,7 +814,7 @@ async function postCall(title,heard,handoff){
 /* 로비매니저 호출: 패드 방송 + 휴대폰 호출판 + 확인 여부 표시 */
 let actx=null;
 document.addEventListener('pointerdown',()=>{try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state!=='running')actx.resume()}catch(e){}},{passive:true,capture:true});
-function chime(){if(!actx)return Promise.resolve();try{const t0=actx.currentTime;/* 2026-12-14 저녁: 패드에서 깨져서 높은 배음·압축기 제거, 부드러운 두 음 · 최대 20% · 두 음 솔·미(784·659Hz) */[[784,0],[659,.38]].forEach(([f,d])=>{const o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.value=f;o.connect(g);g.connect(actx.destination);g.gain.setValueAtTime(.0001,t0+d);g.gain.exponentialRampToValueAtTime(.2,t0+d+.03);g.gain.exponentialRampToValueAtTime(.0001,t0+d+.7);o.start(t0+d);o.stop(t0+d+.75)})}catch(e){}return new Promise(r=>setTimeout(r,1150))}
+function chime(){if(!actx)return Promise.resolve();try{const t0=actx.currentTime;/* 2026-12-14 저녁: 패드에서 깨져서 높은 배음·압축기 제거, 부드러운 두 음 · 최대 15% · 두 음 솔·미(784·659Hz) */[[784,0],[659,.38]].forEach(([f,d])=>{const o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.value=f;o.connect(g);g.connect(actx.destination);g.gain.setValueAtTime(.0001,t0+d);g.gain.exponentialRampToValueAtTime(.15,t0+d+.03);g.gain.exponentialRampToValueAtTime(.0001,t0+d+.7);o.start(t0+d);o.stop(t0+d+.75)})}catch(e){}return new Promise(r=>setTimeout(r,1150))}
 let annEnd=0,speaking=0;
 async function announce(title,call,mySeq){if(S().callAnnounce==='off')return;await chime();if(mySeq!=null&&mySeq!==seq)return;await speak(call||String(S().callPhrase||'').replace('{업무}',title||'방문'));annEnd=Date.now()}
 let callUnsub=null,callTimers=[];
@@ -978,7 +978,7 @@ setTimeout(()=>{mp3Only()},0);
 function sayOne(t){return new Promise(res=>{
  const r=0.92;
  if(!voice)pickVoice();
- const u=new SpeechSynthesisUtterance(t);u.lang='ko-KR';u.volume=0.03;/* 2026-12-14 저녁 안내 기기 음성 3% */u.rate=r;u.pitch=1;try{if(voice)u.voice=voice}catch(e){}
+ const u=new SpeechSynthesisUtterance(t);u.lang='ko-KR';u.volume=0.15;/* 2026-12-14 밤 안내 기기 음성 15% (녹음 없는 문장용) */u.rate=r;u.pitch=1;try{if(voice)u.voice=voice}catch(e){}
  let done=false;const fin=()=>{if(done)return;done=true;clearTimeout(tm);res()};
  const tm=setTimeout(fin,1500+t.length*260/r);u.onend=fin;u.onerror=fin;speechSynthesis.speak(u)})}
 async function deviceSpeak(text){
@@ -1036,7 +1036,7 @@ async function sayTicket(){
  }finally{speaking--;if(speaking<=0)try{if(typeof bgmDuckOff==='function')bgmDuckOff()}catch(e){}}}
 /* 2026-12-14 밤: 패드·아이폰 크롬은 기기 음성 볼륨(u.volume)을 무시해서 숫자를 낮춰도 소리가 줄지 않음.
    녹음 MP3(./tts)가 있는 문장은 웹오디오로 VOICE_VOL 크기에 맞춰 재생하고, MP3가 없는 문장만 기기 음성으로 읽음 */
-const VOICE_VOL=0.35;/* 2026-12-14 밤: 3%는 너무 작아 안 들림 → 35% (녹음 평균 -18dB 기준 약 -27dB, 띵동 20%보다 약간 작게) */
+const VOICE_VOL=0.15;/* 2026-12-14 밤: 안내 음성 15% (녹음 재생 볼륨) */
 let voiceSrc=null;const voiceBufs=new Map();
 async function voiceBuf(h){if(voiceBufs.has(h))return voiceBufs.get(h);try{const r=await fetch('./tts/'+h+'.mp3');if(!r.ok)return null;const b=await actx.decodeAudioData(await r.arrayBuffer());voiceBufs.set(h,b);return b}catch(e){return null}}
 async function gainSpeak(text){
@@ -3408,7 +3408,7 @@ html.kpCanvas body #kiosk{
    · 켜기/끄기: 상단 오른쪽 날짜/시간을 1.5초 안에 세 번 터치, 선택은 localStorage에 기억 */
 var BGM=(function(){
  var SRC='./bgm/lobby_bgm.mp3';
- var LV_ON=0.008,LV_DUCK=0.0004,IN_S=0.25,OUT_S=0.6,RESTORE_MS=300;   /* 2026-12-14 저녁 최종: 평상시 0.8%(0.008) · 안내 중 0.0004(평소의 약 5%) */
+ var LV_ON=0.01,LV_DUCK=0.0005,IN_S=0.25,OUT_S=0.6,RESTORE_MS=300;   /* 2026-12-14 밤 최종: 평상시 1%(0.01) · 안내 중 0.0005(평소의 약 5%) */
  var on=true,started=false,duckN=0,blocked=0,btn=null;
  var el=null,gn=null,ac=null,mg=null,ok=false,acFail=0,why='init';
  var trc=0,trt=1,mv=LV_ON,mtv=LV_ON,tick=0;
