@@ -257,11 +257,11 @@ function tick(now) {
   }
   // 가만히 있을 때 가끔 혼잣말 (숨 쉬는 느낌 + 살아 있는 느낌)
   if (!st.busy && !listening && !pending && !picking && !learning && !document.hidden
-      && !bubble.classList.contains('show') && now - lastChatter > 9000 && Math.random() < 0.004) {
+      && !bubble.classList.contains('show') && now - lastChatter > 18000 && Math.random() < 0.0015) {
     const [line, face] = pickOne(CHATTER);
     lastChatter = now;
     setFace(face, 4200);
-    say(line, { ms: 3000, speak: false });
+    say(line, { ms: screenMode() ? 2200 : 3000, speak: false });
   }
   hop.style.transform = `translateY(${-lift}px) scale(${sx}, ${sy})`;
   pet.style.transform = `translate(${st.x}px, ${st.y}px)`;
