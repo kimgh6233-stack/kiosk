@@ -1,5 +1,5 @@
 // 몽글이 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, parseLocal, appUrl, appFallback, busUrl, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName } from './commands.js?v=4';
+import { isWake, parseLocal, appUrl, appFallback, busUrl, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName } from './commands.js?v=5';
 
 const $ = (s) => document.querySelector(s);
 const stage = $('#stage');
@@ -9,6 +9,10 @@ const flip = $('#flip');
 const bubble = $('#bubble');
 const bubbleText = $('#bubble-text');
 const bubbleActions = $('#bubble-actions');
+// 말풍선 안 아이콘 확대 그림 (작은 아이콘 이름 물을 때)
+const bubbleImg = document.createElement('img');
+bubbleImg.className = 'bubble-img'; bubbleImg.alt = ''; bubbleImg.hidden = true;
+bubbleText.before(bubbleImg);
 const form = $('#ask');
 const input = $('#ask-input');
 const micBtn = $('#mic');
@@ -45,6 +49,11 @@ const store = {
   get icons() { try { return JSON.parse(localStorage.getItem('mongle.icons') || '{}'); } catch { return {}; } },
   set icons(v) { localStorage.setItem('mongle.icons', JSON.stringify(v)); },
   get shot() { return localStorage.getItem('mongle.shot') || ''; },
+  // 사진에서 찾은 아이콘 자리들(이름 몰라도) · 건너뛴 자리들
+  get slots() { try { return JSON.parse(localStorage.getItem('mongle.slots') || '[]'); } catch { return []; } },
+  set slots(v) { localStorage.setItem('mongle.slots', JSON.stringify(v)); },
+  get skips() { try { return JSON.parse(localStorage.getItem('mongle.skips') || '[]'); } catch { return []; } },
+  set skips(v) { localStorage.setItem('mongle.skips', JSON.stringify(v)); },
   set shot(v) { v ? localStorage.setItem('mongle.shot', v) : localStorage.removeItem('mongle.shot'); },
 };
 
@@ -64,9 +73,11 @@ setInterval(() => {
 
 // ---------- 말풍선 ----------
 let bubbleTimer = null;
-function say(text, { ms = 0, actions = [], speak = true, field = null } = {}) {
+function say(text, { ms = 0, actions = [], speak = true, field = null, img = '' } = {}) {
   bubbleText.textContent = text;
   bubbleActions.innerHTML = '';
+  bubbleImg.hidden = !img;
+  if (img) bubbleImg.src = img;
   if (field) {
     // 말풍선 안 입력칸 (아이콘 이름 묻기)
     const f = document.createElement('form');
@@ -409,6 +420,7 @@ let pending = null;   // { app, url, fallback, pt, name, timer }
 
 function clearPending() {
   if (!pending) return;
+  if (!picking) showRing(null);
   clearTimeout(pending.timer);
   pending = null;
   document.body.classList.remove('wait-tap');
@@ -435,7 +447,8 @@ async function askTap({ name = '', noIcon = false, url, fallback = '', label, le
     if (navigator.vibrate) navigator.vibrate(12);
   }
   setFace('happy');
-  pending = { key, url, fallback, pt, name, timer: setTimeout(expirePending, TAP_MS) };
+  pending = { key, url, fallback, pt, name, r: key ? (store.icons[key].r || 40) : 40, timer: setTimeout(expirePending, TAP_MS) };
+  if (pt) showRing(pt, pending.r);
   document.body.classList.toggle('wait-tap', !!pt);
   // 아이콘 자리가 없으면(사진 바탕을 안 쓰면) 말풍선 버튼으로 누름
   // 아이콘 자리가 있으면 말만 (말풍선이 다른 아이콘을 덜 가리게), 없으면 버튼으로
@@ -674,20 +687,33 @@ function josa(word, withFinal, noFinal) {
 const ring = document.createElement('div');
 ring.className = 'focus-ring';
 document.body.appendChild(ring);
-function showRing(pt) {
+function showRing(pt, r = 32) {
   if (!pt) { ring.classList.remove('show'); return; }
+  const s = Math.round(2 * r + 12);
+  ring.style.width = ring.style.height = s + 'px';
+  ring.style.margin = `${-s / 2}px 0 0 ${-s / 2}px`;
+  ring.style.borderRadius = Math.round(s * 0.28) + 'px';
   ring.style.left = pt.x + 'px'; ring.style.top = pt.y + 'px';
   ring.classList.add('show');
 }
 
-function saveIcon(icons, name, pt) {
+function saveIcon(icons, name, pt, r = 34) {
   const key = normName(name);
   if (!key) return;
   // 같은 자리에 다른 이름으로 기억된 게 있으면 지움 (자리 하나에 이름 하나)
   for (const [k, ic] of Object.entries(icons)) {
-    if (k !== key && Math.hypot(ic.x * innerWidth - pt.x, ic.y * shotH() - pt.y) < 30) delete icons[k];
+    if (k !== key && Math.hypot(ic.x * innerWidth - pt.x, ic.y * shotH() - pt.y) < Math.min(30, r)) delete icons[k];
   }
-  icons[key] = { name, x: pt.x / innerWidth, y: pt.y / shotH(), tpl: grabTpl(pt.x, pt.y) };
+  icons[key] = { name, x: pt.x / innerWidth, y: pt.y / shotH(), r, tpl: grabTpl(pt.x, pt.y) };
+}
+// 누른 곳에서 가장 가까운 아이콘 자리 (사진에서 찾은 자리). 없으면 누른 곳 그대로
+function snapSlot(x, y) {
+  let best = null, bd = Infinity;
+  for (const sl of store.slots) {
+    const d = Math.hypot(sl.x * innerWidth - x, sl.y * shotH() - y);
+    if (d < bd && d < (sl.r || 34) * 1.4) { bd = d; best = sl; }
+  }
+  return best ? { x: best.x * innerWidth, y: best.y * shotH(), r: best.r || 34 } : { x, y, r: 34 };
 }
 
 let picking = null;   // { items, i, icons, mode: 'tap' | 'name' | 'manual', count }
@@ -713,7 +739,7 @@ async function startPicking({ all = false } = {}) {
   say('아이콘 이름을 읽고 있어요', { speak: false });
   let items = [];
   try {
-    const { scanIcons } = await import('./scan.js?v=4');
+    const { scanIcons } = await import('./scan.js?v=5');
     items = await scanIcons(store.shot, innerWidth, shotH(), safeTop() + 6, (status, p) => {
       const first = /load|initializ/i.test(status);
       bubbleText.textContent = first ? `글자 읽는 도구 준비 중 ${Math.round(p * 100)}%\n(처음 한 번만 조금 걸려요)` : `아이콘 이름을 읽고 있어요 ${Math.round(p * 100)}%`;
@@ -726,10 +752,14 @@ async function startPicking({ all = false } = {}) {
     askManual();
     return;
   }
-  // 이미 기억한 자리는 다시 묻지 않음
+  store.slots = items.map((it) => ({ x: it.x, y: it.y, r: it.r || 34, size: it.size || 64 }));
+  if (all) store.skips = [];
+  const skips = store.skips;
+  const near = (a, b, r) => Math.hypot((a.x - b.x) * innerWidth, (a.y - b.y) * shotH()) < r;
+  // 이미 기억했거나 건너뛴 자리는 다시 묻지 않음
   picking.items = items
-    .filter((it) => !Object.values(icons).some((ic) => Math.hypot((ic.x - it.x) * innerWidth, (ic.y - it.y) * shotH()) < 30))
-    .map((it) => ({ ...it, label: it.label ? snapName(it.label) : '' }));
+    .filter((it) => !Object.values(icons).some((ic) => near(ic, it, Math.min(30, it.r || 30))) && !skips.some((sk) => near(sk, it, 6)))
+    .map((it) => ({ ...it, label: it.label ? snapName(it.label) : '', guess: it.guess ? snapName(it.guess) : '' }));
   if (!picking.items.length) { finishPicking(); return; }
   askNextIcon();
 }
@@ -741,16 +771,17 @@ function finishPicking() {
   document.body.classList.remove('picking');
   st.busy = false;
   setFace('happy', 2000);
-  say(`아이콘 ${n}개를 기억했어요. 이제 앱 이름만 말해 주세요.`, { ms: 4000 });
+  const left = store.slots.filter((sl) => !Object.values(store.icons).some((ic) => Math.hypot((ic.x - sl.x) * innerWidth, (ic.y - sl.y) * shotH()) < Math.min(30, sl.r || 30))).length;
+  say(`아이콘 ${n}개를 기억했어요. 이제 앱 이름만 말해 주세요.` + (left ? `\n남은 아이콘은 설정의 '이어서 묻기'나, 앱 이름을 말할 때 한 번 눌러 알려 주세요.` : ''), { ms: left ? 6000 : 4000 });
 }
 function itemPt(it) { return { x: it.x * innerWidth, y: it.y * shotH() }; }
 async function askNextIcon() {
   if (!picking) return;
   if (picking.i >= picking.items.length) { finishPicking(); return; }
   const it = picking.items[picking.i], pt = itemPt(it), n = `(${picking.i + 1}/${picking.items.length})`;
-  showRing(pt);
+  showRing(pt, it.r || 32);
   hideBubble();
-  await standBy(pt);
+  if (!it.mini) await standBy(pt);
   if (!picking) return;
   if (it.label) {
     picking.mode = 'tap';
@@ -767,14 +798,18 @@ async function askNextIcon() {
     askName(it, n);
   }
 }
-function askName(it, n) {
+async function askName(it, n) {
   picking.mode = 'name';
   setFace('listen');
+  let img = '';
+  try { const { iconPreview } = await import('./scan.js?v=5'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
+  if (!picking) return;
   say(`이 아이콘 이름이 뭐예요? ${n}`, {
     speak: false,
-    field: { value: it.label || '', placeholder: '예: 카카오톡', onSubmit: (v) => { saveIcon(picking.icons, v, itemPt(it)); picking.count += 1; nextIcon(); } },
+    img,
+    field: { value: it.label || it.guess || '', placeholder: '예: 카카오톡', onSubmit: (v) => { saveIcon(picking.icons, v, itemPt(it), it.r || 34); picking.count += 1; nextIcon(); } },
     actions: [
-      { label: '건너뛰기', run: () => nextIcon() },
+      { label: '건너뛰기', run: () => { store.skips = [...store.skips, { x: it.x, y: it.y }]; nextIcon(); } },
       { label: '그만', run: () => finishPicking() },
     ],
   });
@@ -825,13 +860,13 @@ document.addEventListener('pointerdown', (e) => {
     if (e.target.closest('#bubble-actions, #settings')) return;
     e.preventDefault();
     if (picking.mode === 'manual') {
-      const pt = { x: e.clientX, y: e.clientY };
+      const pt = snapSlot(e.clientX, e.clientY);
       ripple(pt.x, pt.y);
-      showRing(pt);
+      showRing(pt, pt.r);
       picking.mode = 'name';
       say('이 아이콘 이름이 뭐예요?', {
         speak: false,
-        field: { placeholder: '예: 카카오톡', onSubmit: (v) => { saveIcon(picking.icons, v, pt); askManual(); } },
+        field: { placeholder: '예: 카카오톡', onSubmit: (v) => { saveIcon(picking.icons, v, pt, pt.r); askManual(); } },
         actions: [{ label: '취소', run: () => askManual() }],
       });
       return;
@@ -841,9 +876,9 @@ document.addEventListener('pointerdown', (e) => {
     if (!it) return;
     const pt = itemPt(it);
     // 물어본 그 아이콘을 눌렀을 때만 기억 (다른 아이콘에 이름이 잘못 붙지 않게)
-    if (Math.hypot(pt.x - e.clientX, pt.y - e.clientY) < 40) {
+    if (Math.hypot(pt.x - e.clientX, pt.y - e.clientY) < Math.max(it.r || 40, 12)) {
       ripple(pt.x, pt.y);
-      saveIcon(picking.icons, it.label, pt);
+      saveIcon(picking.icons, it.label, pt, it.r || 34);
       picking.count += 1;
       nextIcon();
     } else {
@@ -865,9 +900,10 @@ document.addEventListener('pointerdown', (e) => {
     const { name, url, fallback } = learning;
     cancelLearn();
     const icons = { ...store.icons };
-    saveIcon(icons, name, { x: e.clientX, y: e.clientY });
+    const pt = snapSlot(e.clientX, e.clientY);
+    saveIcon(icons, name, pt, pt.r);
     store.icons = icons;
-    ripple(e.clientX, e.clientY);
+    ripple(pt.x, pt.y);
     setFace('happy', 2000);
     say(`기억했어요. 이제 ${josa(name, '이라고', '라고')} 하면 알려 드릴게요.`, { ms: 3500 });
     if (url) go(url, fallback);
@@ -875,16 +911,16 @@ document.addEventListener('pointerdown', (e) => {
   }
   // "카카오톡 눌러 주세요" 뒤: 그 아이콘 자리를 누를 때만 열고, 다른 곳이면 다시 안내 (다른 앱이 열리지 않게)
   if (pending && pending.pt) {
-    if (Math.hypot(pending.pt.x - e.clientX, pending.pt.y - e.clientY) < 40) { e.preventDefault(); openPending(); }
+    if (Math.hypot(pending.pt.x - e.clientX, pending.pt.y - e.clientY) < Math.max(pending.r || 40, 12)) { e.preventDefault(); openPending(); }
     else if (!e.target.closest('#pet')) { e.preventDefault(); say(`${pending.name} 아이콘을 눌러 주세요.`); }
     return;
   }
   // 그냥 사진 속 아이콘을 누르면: 가장 가까운 아이콘 하나만, 열 수 있는 앱일 때만 열기
   if (!screenMode() || st.busy || e.target.closest('#pet, button, input')) return;
-  let best = null, bd = 34;
+  let best = null, bd = Infinity;
   for (const ic of Object.values(store.icons)) {
     const d = Math.hypot(ic.x * innerWidth - e.clientX, ic.y * shotH() - e.clientY);
-    if (d < bd) { bd = d; best = ic; }
+    if (d < bd && d < (ic.r || 34)) { bd = d; best = ic; }
   }
   if (best) {
     ripple(e.clientX, e.clientY);
@@ -905,6 +941,7 @@ $('#shot-file').addEventListener('change', async (e) => {
   startPicking();
 });
 $('#pick-icons').addEventListener('click', () => startPicking({ all: true }));
+$('#pick-more').addEventListener('click', () => startPicking());
 $('#shot-off').addEventListener('click', () => { store.shot = ''; applyScreenMode(); });
 
 // 사진 모드에서 듣기가 안 되면 입력칸을 잠깐 꺼냄

@@ -58,13 +58,149 @@ function wordsOf(data) {
 
 const clean = (t) => t.replace(/[^0-9A-Za-z가-힣\s.+&-]/g, '').replace(/\s+/g, ' ').trim();
 
+// ---------- 모양으로 찾기: 폴더·폴더 안 작은 아이콘·위젯 (이름표가 없는 홈 화면용) ----------
+// 사진을 화면 크기(CSS 1점 = 1픽셀)로 줄여, 같은 색이 이어진 덩어리를 찾음
+function pixelsAt(img, W, H) {
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(img, 0, 0, W, H);
+  return g.getImageData(0, 0, W, H).data;
+}
+function regions(d, W, H, y0) {
+  const seen = new Uint8Array(W * H), out = [];
+  const q = new Int32Array(W * H);
+  for (let start = y0 * W; start < W * H; start++) {
+    if (seen[start]) continue;
+    const sr = d[start * 4], sg = d[start * 4 + 1], sb = d[start * 4 + 2];
+    let qh = 0, qt = 0, n = 0, x0 = W, y1 = 0, x1 = 0, ys = H;
+    q[qt++] = start; seen[start] = 1;
+    while (qh < qt) {
+      const i = q[qh++], x = i % W, y = (i / W) | 0;
+      n++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < ys) ys = y; if (y > y1) y1 = y;
+      for (const j of [i - 1, i + 1, i - W, i + W]) {
+        if (j < y0 * W || j >= W * H || seen[j]) continue;
+        if ((j === i - 1 && x === 0) || (j === i + 1 && x === W - 1)) continue;
+        if (Math.abs(d[j * 4] - sr) + Math.abs(d[j * 4 + 1] - sg) + Math.abs(d[j * 4 + 2] - sb) > 18) continue;
+        seen[j] = 1; q[qt++] = j;
+      }
+    }
+    if (n > 400) out.push({ x0, y0: ys, x1, y1, n, color: [sr, sg, sb] });
+  }
+  return out;
+}
+function boxStat(d, W, cx, cy, r) {
+  let s = [0, 0, 0], s2 = 0, n = 0;
+  for (let y = Math.round(cy - r); y <= cy + r; y++) for (let x = Math.round(cx - r); x <= cx + r; x++) {
+    const i = (y * W + x) * 4; if (i < 0 || i >= d.length) continue;
+    s[0] += d[i]; s[1] += d[i + 1]; s[2] += d[i + 2]; s2 += (d[i] + d[i + 1] + d[i + 2]) ** 2 / 9; n++;
+  }
+  const m = s.map((v) => v / n), lum = (m[0] + m[1] + m[2]) / 3;
+  return { m, sd: Math.sqrt(Math.max(0, s2 / n - lum * lum)) };
+}
+const cdist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+function cluster(vals, gap) {
+  const out = [];
+  for (const v of [...vals].sort((a, b) => a - b)) {
+    const c = out.find((q) => Math.abs(q.v - v) < gap);
+    if (c) { c.v = (c.v * c.n + v) / (c.n + 1); c.n++; } else out.push({ v, n: 1 });
+  }
+  return out.map((c) => c.v);
+}
+
+export function detectLayout(img, W, H, topCut) {
+  const d = pixelsAt(img, W, H);
+  const regs = regions(d, W, H, Math.round(topCut));
+  const fMin = 0.14 * W, fMax = 0.23 * W;
+  const folders = [], widgets = [];
+  for (const r of regs) {
+    const w = r.x1 - r.x0 + 1, h = r.y1 - r.y0 + 1;
+    if (w > 0.9 * W) continue;                                   // 바탕
+    if (w >= fMin && w <= fMax && h >= fMin && h <= fMax && Math.abs(w - h) < 0.15 * w && r.n / (w * h) > 0.45) folders.push({ ...r, w, h });
+    else if (w >= 0.33 * W && h >= 0.15 * W && w < 0.9 * W) widgets.push(r);
+  }
+  const items = [];
+  // 폴더 안 3×3 작은 아이콘 자리. 폴더는 회색 바탕에 작은 아이콘이 2개 이상 (단색 앱 아이콘과 구분)
+  const gray = (c) => Math.max(...c) - Math.min(...c) < 40;
+  for (let i = folders.length - 1; i >= 0; i--) {
+    const f = folders[i], minis = [];
+    for (const fy of [0.265, 0.506, 0.747]) for (const fx of [0.253, 0.494, 0.735]) {
+      const cx = f.x0 + fx * f.w, cy = f.y0 + fy * f.h, st = boxStat(d, W, cx, cy, f.w * 0.06);
+      if (cdist(st.m, f.color) > 25 || st.sd > 18) minis.push({ x: cx, y: cy, label: '', r: Math.max(8, f.w * 0.12), mini: true, size: f.w * 0.2 });
+    }
+    if (minis.length >= 2 && gray(f.color)) items.push(...minis); else folders.splice(i, 1);
+  }
+  if (folders.length < 2) return { folders, widgets: [], items: [], cells: [] };
+  // 홈 화면 칸(가로 4줄): 폴더 가운데로 칸 간격을 알아냄 → 폴더도 위젯도 아닌 칸에 아이콘이 있는지
+  const cxs = cluster(folders.map((f) => (f.x0 + f.x1) / 2), 0.1 * W), cys = cluster(folders.map((f) => (f.y0 + f.y1) / 2), 0.1 * W);
+  const steps = (vs) => { const ds = vs.slice(1).map((v, i) => v - vs[i]).filter((v) => v > 0.15 * W); return ds.length ? Math.min(...ds) : 0; };
+  const px = steps(cxs) || 0.236 * W, py = steps(cys) || px;
+  const cols = []; for (let x = cxs[0] % px; x < W; x += px) if (x > 0.05 * W && x < 0.95 * W) cols.push(x);
+  const rows = []; for (let y = cys[0] - Math.floor((cys[0] - topCut) / py) * py; y < H * 0.82; y += py) if (y > topCut + 0.08 * W) rows.push(y);
+  const inBox = (x, y, b, pad = 0) => x >= b.x0 - pad && x <= b.x1 + pad && y >= b.y0 - pad && y <= b.y1 + pad;
+  // 칸 사이 바탕색
+  const bgS = boxStat(d, W, (cols[0] + (cols[1] || cols[0] + px)) / 2, rows[rows.length - 1] || H * 0.7, 2);
+  const cells = [];
+  for (const y of rows) for (const x of cols) {
+    cells.push({ x, y });
+    if (folders.some((f) => inBox(x, y, f)) || widgets.some((w) => inBox(x, y, w, 4))) continue;
+    const st = boxStat(d, W, x, y, 0.06 * W);
+    if (cdist(st.m, bgS.m) > 30 || st.sd > 25) items.push({ x, y, label: '', r: 0.09 * W, size: 0.17 * W });
+  }
+  items.sort((a, b) => (Math.abs(a.y - b.y) < 0.05 * W ? a.x - b.x : a.y - b.y));
+  return { folders, widgets, items, cells };
+}
+
+// 작은 아이콘 안 글자 읽기 (mPOP, NPS, zoom 같은 이름이 그려진 아이콘)
+async function readInside(wk, img, k, it) {
+  const sz = it.size * k, c = document.createElement('canvas');
+  c.width = Math.round(sz * 4) + 40; c.height = Math.round(sz * 4) + 40;
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(img, (it.x - it.size / 2) * k, (it.y - it.size / 2) * k, sz, sz, 20, 20, sz * 4, sz * 4);
+  const { data } = await wk.recognize(c, {}, { text: true });
+  const t = clean(data.text || '').replace(/([가-힣]) (?=[가-힣])/g, '$1');
+  const letters = t.replace(/[^0-9A-Za-z가-힣]/g, '');
+  return data.confidence >= 70 && letters.length >= 3 ? t : '';
+}
+
+// 아이콘 확대 그림 (말풍선에 보여 주기). it.x·it.y는 화면 비율, it.size는 CSS 점
+export async function iconPreview(src, W, it) {
+  const img = await loadImage(src);
+  const k = img.width / W, sz = Math.max(it.size || 0.17 * W, 14) * 1.35 * k;
+  const c = document.createElement('canvas'); c.width = c.height = 120;
+  const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+  g.drawImage(img, it.x * img.width - sz / 2, it.y * img.height - sz / 2, sz, sz, 0, 0, 120, 120);
+  return c.toDataURL('image/png');
+}
+
 // W·H: 사진을 깔 화면 크기(CSS 픽셀), topCut: 위쪽 상태 표시줄 높이(CSS 픽셀)
 export async function scanIcons(src, W, H, topCut, onProgress) {
   const img = await loadImage(src);
+  const layout = detectLayout(img, W, H, topCut);
+  let wk = null;
+  try { wk = await getWorker(onProgress); } catch { wk = null; }
+  if (!wk) return layout.items.map((f) => ({ ...f, x: f.x / W, y: f.y / H }));
+  const labeled = await scanLabels(wk, img, W, H, topCut, layout);
+  // 폴더 안 작은 아이콘은 그림 속 글자로 이름 짐작
+  await wk.setParameters({ tessedit_pageseg_mode: '7' });
+  const k = img.width / W;
+  for (const it of layout.items) {
+    if (it.label) continue;
+    try { it.guess = await readInside(wk, img, k, it); } catch { it.guess = ''; }
+  }
+  const all = [...layout.items];
+  for (const l of labeled) {
+    const same = all.find((it) => !it.mini && Math.hypot(it.x - l.x, it.y - l.y) < 0.07 * W);
+    if (same) same.label = l.label; else all.push(l);
+  }
+  return all.map((f) => ({ ...f, x: f.x / W, y: f.y / H }));
+}
+
+async function scanLabels(wk, img, W, H, topCut, layout) {
   const k = img.width / W;                       // CSS 1점당 사진 픽셀
+  const layoutKnown = layout.folders.length >= 2;
   const scale = Math.min(1, (3 * W) / img.width); // 글자 인식은 CSS 3배 크기로
   const { canvas } = labelMask(img, scale);
-  const wk = await getWorker(onProgress);
   const px = (v) => v / scale / k;                // 인식 그림 좌표 → CSS 좌표
   const toWord = (wd) => ({ t: clean(wd.text || ''), c: wd.confidence || 0, x0: px(wd.bbox.x0), x1: px(wd.bbox.x1), y0: px(wd.bbox.y0), y1: px(wd.bbox.y1) });
   // 1) 글자가 있는 자리 찾기: 두 가지 방식으로 읽어 합침
@@ -113,12 +249,19 @@ export async function scanIcons(src, W, H, topCut, onProgress) {
     if (/[가-힣]/.test(core) && core.replace(/[^가-힣]/g, '').length < 2 && core.length < 3) continue;
     const x = (l.x0 + l.x1) / 2, y = l.y0 - iconGap;
     if (y < topCut + 10) continue;
+    // 폴더·위젯 안 글자(아이콘 그림 속 글자, 달력 숫자)나 칸에서 벗어난 글자(바탕화면 글귀)는 이름표가 아님
+    if (layoutKnown) {
+      const inB = (b, px, py) => px >= b.x0 && px <= b.x1 && py >= b.y0 && py <= b.y1;
+      const inside = [...layout.folders, ...layout.widgets].some((b) => inB(b, x, (l.y0 + l.y1) / 2) || inB(b, x, y));
+      if (inside) continue;
+      if (!layout.cells.some((c) => Math.hypot(c.x - x, c.y - y) < 0.06 * W)) continue;
+    }
     if (found.some((f) => Math.hypot(f.x - x, f.y - y) < 30)) continue;
-    found.push({ x, y, label: core });
+    found.push({ x, y, label: core, r: 0.09 * W, size: 0.15 * W });
   }
 
   // 아래 독: 이름이 없으니 자리만 찾고 이름은 물어봄
-  const cols = clusterCols(found.map((f) => f.x), W);
+  const cols = layoutKnown ? [...new Set(layout.cells.map((c) => Math.round(c.x)))] : clusterCols(found.map((f) => f.x), W);
   const dockY = H - 0.065 * H;
   const g = document.createElement('canvas'); g.width = img.width; g.height = img.height;
   const gc = g.getContext('2d', { willReadFrequently: true }); gc.drawImage(img, 0, 0);
@@ -133,9 +276,9 @@ export async function scanIcons(src, W, H, topCut, onProgress) {
   for (const x of cols) {
     const c = box(x, dockY, 14);
     const diff = Math.hypot(c[0] - bg[0], c[1] - bg[1], c[2] - bg[2]);
-    if (diff > 28) found.push({ x, y: dockY, label: '', dock: true });
+    if (diff > 28) found.push({ x, y: dockY, label: '', dock: true, r: 0.09 * W, size: 0.15 * W });
   }
-  return found.map((f) => ({ ...f, x: f.x / W, y: f.y / H }));
+  return found;
 }
 
 // 아이콘 세로줄 위치 (보통 4줄). 못 찾으면 화면을 4등분
