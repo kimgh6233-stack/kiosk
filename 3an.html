@@ -42,7 +42,7 @@ html body #kiosk #tiles.cats .tile.cat .k7Click{
   animation:none!important;
   opacity:0!important;
   visibility:hidden!important;
-  transition:opacity .9s ease!important, visibility 0s linear .9s!important;
+  transition:opacity .9s ease, visibility 0s linear .9s !important;
 }
 /* 안쪽 글자(.bt 등)는 따로 애니메이션하지 않고 배지 전체를 그대로 따른다 */
 html body #kiosk #tiles.cats .tile.cat .k7Click *{
@@ -51,7 +51,7 @@ html body #kiosk #tiles.cats .tile.cat .k7Click *{
 html.k7TouchHint body #kiosk #tiles.cats .tile.cat .k7Click{
   opacity:1!important;
   visibility:visible!important;
-  transition:opacity .55s ease!important, visibility 0s!important;
+  transition:opacity .55s ease, visibility 0s !important;
 }
 /* 사라진 뒤 완전히 숨김(잔상·재등장 방지) */
 html.k7NoHint body #kiosk #tiles.cats .tile.cat .k7Click{display:none!important}
