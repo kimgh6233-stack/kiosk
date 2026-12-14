@@ -1,65 +1,20 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><title>몽글이 v20 검사</title>
-<style>body{font:14px/1.5 -apple-system,"Apple SD Gothic Neo",sans-serif;background:#111;color:#eee;padding:16px}pre{white-space:pre-wrap}</style>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>몽글이 검사용</title>
+<style>html,body{margin:0;background:#2a2a2a}iframe{width:390px;height:844px;border:0;display:block;margin:0 auto;background:#000}</style>
 </head><body>
-<pre id="log">검사 시작…</pre>
-<script type="module">
-const BRANCH = 'mongle-v20';
-const BASE = `https://raw.githubusercontent.com/kimgh6233-stack/kiosk/${BRANCH}/mongle/phone/`;
-const el = document.getElementById('log');
-const out = [];
-const say = (t) => { out.push(t); el.textContent = out.join('\n'); };
-const ok = (c, name, extra = '') => say(`${c ? 'PASS' : 'FAIL'} ${name}${extra ? ' :: ' + extra : ''}`);
-async function text(f) {
-  const r = await fetch(BASE + f + '?t=' + Date.now(), { cache: 'no-store' });
-  return { t: await r.text(), status: r.status };
-}
-let C = null;
-try {
-  const { t, status } = await text('commands.js');
-  C = await import(URL.createObjectURL(new Blob([t], { type: 'text/javascript' })));
-  ok(true, 'commands.js 파싱·실행', `HTTP ${status}, ${t.length}자`);
-} catch (e) { ok(false, 'commands.js', e.name + ': ' + e.message); }
-
-if (C) {
-  const P = C.parseLocal;
-  const eq = (name, got, want) => {
-    const g = JSON.stringify(got), w = JSON.stringify(want);
-    ok(g === w, name, g === w ? g : `got ${g} / want ${w}`);
-  };
-  eq('카톡 열어줘 → 카카오톡', P('카톡 열어줘'), { action: 'open_app', app: 'kakaotalk' });
-  eq('네이버 블로그 열어줘 → 블로그(네이버 아님)', P('네이버 블로그 열어줘'), { action: 'open_app', app: 'naverblog' });
-  eq('주차등록 열어줘 → 주차등록', P('주차등록 열어줘'), { action: 'open_app', app: 'parking' });
-  eq('5627 언제 도착해? → 방향 없음', P('5627 언제 도착해?'), { action: 'bus', no: '5627', dir: '' });
-  eq('5627 구로디지털단지역 방향 → guro', P('5627 구로디지털단지역 방향 언제 도착해'), { action: 'bus', no: '5627', dir: 'guro' });
-  eq('구로디지털단지역 잠실 방향 지하철', P('구로디지털단지역 잠실 방향 지하철 알려줘'), { action: 'subway', station: '구로디지털단지역', line: '', dir: '잠실' });
-  eq('카톡으로 나에게 송년인사 보내줘', P('카톡으로 나에게 송년인사 보내줘'), { action: 'kakao_greeting', recipient: '나', kind: '송년인사' });
-  eq('카톡으로 엄마한테 늦는다고 보내줘', P('카톡으로 엄마한테 늦는다고 보내줘'), { action: 'kakao_message', recipient: '엄마', message: '늦는다' });
-  eq('점심은 김밥 기억해줘', P('점심은 김밥 기억해줘'), { action: 'memory_add', text: '점심은 김밥' });
-  eq('기억해줘: 택배는 경비실', P('기억해줘 택배는 경비실'), { action: 'memory_add', text: '택배는 경비실' });
-  eq('뭐 기억해?', P('뭐 기억해?'), { action: 'memory_list' });
-  eq('김밥 잊어줘', P('김밥 잊어줘'), { action: 'memory_forget', text: '김밥' });
-  eq('아까 뭐라고 했어?', P('아까 뭐라고 했어?'), { action: 'memory_last' });
-  eq('그거 다시 해줘', P('그거 다시 해줘'), { action: 'memory_repeat' });
-  eq('몽글아 → wake', P('몽글아'), { action: 'wake' });
-  eq('유튜브에서 고양이 검색해줘', P('유튜브에서 고양이 영상 검색해줘'), { action: 'web_search', app: 'youtube', query: '고양이 영상' });
-  eq('버스 정류장 주소', C.busStationUrl('102299'), 'https://m.map.naver.com/bus/station?stationID=102299');
-  ok(C.busStopFor('5627') && C.busStopFor('5627').ars === '18186', '5627 정류장 18186', JSON.stringify(C.busStopFor('5627')));
-}
-// app.js: 구문 검사 (blob 모듈이라 상대 import는 해석 못 함 — SyntaxError만 문제)
-try {
-  const { t } = await text('app.js');
-  await import(URL.createObjectURL(new Blob([t], { type: 'text/javascript' })));
-  ok(true, 'app.js 파싱(의외로 끝까지 실행됨)');
-} catch (e) {
-  ok(!/SyntaxError/.test(e.name), 'app.js 구문', e.name + ': ' + String(e.message).slice(0, 200));
-}
-// index.html 버전·표정 파일
-try {
-  const { t } = await fetch('index.html?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()).then((t) => ({ t }));
-} catch {}
-const fails = out.filter((l) => l.startsWith('FAIL')).length;
-say(`\n결과: ${out.filter((l) => l.startsWith('PASS')).length} 통과 / ${fails} 실패`);
-document.title = fails ? 'FAIL ' + fails : 'ALL PASS';
+<iframe id="f"></iframe>
+<script>
+// 같은 주소 안에서 몽글이를 390×844로 띄우고, 페이지 안 오류를 모아 둠 (검사용 임시 파일)
+window.__errs = [];
+const q = new URLSearchParams(location.search);
+const src = q.get('src') || './index.html';
+(async () => {
+  const html = await (await fetch(src + (src.includes('?') ? '&' : '?') + 't=' + Date.now(), { cache: 'no-store' })).text();
+  const trap = '<script>window.__errs=[];window.__ready=false;addEventListener("error",e=>window.__errs.push((e.message||"")+" @ "+(e.filename||"").split("/").pop()+":"+(e.lineno||"")));addEventListener("unhandledrejection",e=>window.__errs.push("rejection: "+((e.reason&&e.reason.message)||e.reason)));setTimeout(()=>window.__ready=true,1200);<\/script>';
+  const doc = html.replace('<head>', '<head>' + trap);
+  const f = document.getElementById('f');
+  f.srcdoc = doc;
+})();
 </script>
 </body></html>
