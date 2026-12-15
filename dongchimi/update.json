@@ -1,7 +1,7 @@
 {
-  "versionCode": 29,
-  "versionName": "2.9",
-  "notes": "이름을 부르면 네 하고 들어요. 엄마한테 전화, 알람, 타이머, 버스 네이버, 질문 제미나이가 돼요.",
+  "versionCode": 30,
+  "versionName": "3.0",
+  "notes": "이름을 부르면 네 하고 들어요. 전화 확인, 알람, 타이머, 기분 노래, 버스 네이버, 질문 제미나이가 돼요.",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": ""
+  "sha256": "93078b4fdc1615413b29832a294e8b7b08f53f38f5584c98e63ac67a2a0840bd"
 }
