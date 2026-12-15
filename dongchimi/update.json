@@ -1,7 +1,7 @@
 {
-  "versionCode": 49,
-  "versionName": "4.9",
-  "notes": "말풍선으로 해 줄까, 음성으로 말해 줄까 선택지가 실제로 나오게 고쳤어요. 몸통 양옆 잘림과 흔들릴 때 잘림을 줄이고, 스스로 움직이며 표정이 바뀌게 했어요. 업데이트 뒤에도 설정이 유지되고, 음성 인식과 카카오톡 검색 창 문제를 고쳤어요.",
+  "versionCode": 50,
+  "versionName": "4.10",
+  "notes": "두 번 터치 듣기와 동치야 부르기 듣기를 둘 다 되게 고쳤어요. 음성을 못 알아들으면 큰 창 없이 자주 묻는 질문 선택지와 텍스트 입력으로 넘어가요.",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "b565efd4ea7eb6eb47d99931e96db61b5d5d773e240fdc8cd1dcedfafb11b433"
+  "sha256": "3e67aac9e9d1f7d6092615fbb50a115fd6fa89f98952c73b777d26cbc4cee368"
 }
