@@ -2,7 +2,7 @@
 
 // 바탕화면 앱 목록 (공유판 2026-12-14 순서). 사진 바탕을 고르면 이 순서로 한 번만 물어봄
 // words: 말로 부르는 이름들 (띄어쓰기·대소문자 무시)
-// url: 열 수 있는 앱만. 없으면 동치미는 아이콘으로 가서 "눌러 주세요"라고만 함
+// url: 열 수 있는 앱만. 없으면 몽글이는 아이콘으로 가서 "눌러 주세요"라고만 함
 export const APPS = [
   { id: 'explore', name: '탐색', words: ['탐색'] },
   { id: 'entertain', name: '엔터테인먼트', words: ['엔터테인먼트', '엔터'] },
@@ -14,13 +14,13 @@ export const APPS = [
   { id: 'univai', name: '유니브 AI', words: ['유니브ai', '유니브에이아이', '유니브'] },
   { id: 'ytstudio', name: 'YouTube 스튜디오', words: ['youtube스튜디오', '유튜브스튜디오', '유튜브studio'] },
   { id: 'naverblog', name: '네이버 블로그', words: ['네이버블로그', '블로그'], url: 'naverblog://' },
-  { id: 'parking', name: '주차등록', words: ['주차등록', '주차'] },
+  { id: 'parking', name: '주차등록', words: ['주차등록', '주차 등록', '주자등록', '주차등 록', '주차'] },
   { id: 'muse', name: 'Muse', words: ['muse', '뮤즈'] },
   { id: 'metaai', name: 'Meta AI', words: ['metaai', '메타ai', '메타에이아이', '메타'] },
   { id: 'kling', name: 'KLINGAI', words: ['klingai', '클링ai', '클링에이아이', '클링'] },
   { id: 'chrome', name: 'Chrome', words: ['chrome', '크롬'], url: 'googlechrome://', fallback: 'https://www.google.com/' },
   { id: 'heyzyla', name: 'HeyZyla', words: ['heyzyla', '헤이질라', '질라'] },
-  { id: 'mongle', name: '동치미', words: ['동치미앱', '몽글이앱'] },
+  { id: 'mongle', name: '몽글이', words: ['몽글이앱', '몽글이앱'] },
   { id: 'finance', name: '금융', words: ['금융'] },
   { id: 'nextstop', name: '이번정거장', words: ['이번정거장', '정거장'] },
   { id: 'productivity', name: '생산성', words: ['생산성'] },
@@ -112,10 +112,10 @@ function tidyMessage(m) {
   return s.trim();
 }
 
-export function parseLocal(raw) {
+export function parseLocal(raw, opts = {}) {
   const text = raw.trim().replace(/[.!?]+$/, '');
   if (!text) return null;
-  if (isWake(text)) return { action: 'wake' };
+  if (isWake(text, opts.petName)) return { action: 'wake' };
   // 기억 명령은 앱 이름보다 먼저 ("카톡은 자주 써 기억해줘"가 앱 열기로 새지 않게)
   const memo = parseMemory(text);
   if (memo) return memo;
@@ -124,8 +124,18 @@ export function parseLocal(raw) {
   const sub = parseSubway(text);
   if (sub) return sub;
 
+  // 0-1) 전화: "엄마에게 전화해줘", "엄마한테 전화 걸어줘"
+  let pm = text.match(/^(.+?)\s*(?:에게|한테|께)\s*(?:전화|통화)\s*(?:를\s*)?(?:걸어|해|연결해)/);
+  if (pm && pm[1].trim()) return { action: 'phone_call', recipient: pm[1].trim() };
+
+  // 0-2) 단축어: "주차등록 단축어 있어", "주차등록 단축어 실행해줘"
+  let sm = text.match(/^(.+?)\s*단축어\s*(?:가\s*)?(?:있어|만들었어|등록했어|기억해)/);
+  if (sm && sm[1].trim()) return { action: 'register_shortcut', name: sm[1].trim() };
+  sm = text.match(/^(.+?)\s*단축어\s*(?:를\s*)?(?:실행|눌러|열어|켜)/);
+  if (sm && sm[1].trim()) return { action: 'shortcut_run', name: sm[1].trim() };
+
   // 1) 카카오톡 보내기: "카톡으로 엄마한테 오늘 늦는다고 보내줘", "엄마한테 카톡으로 ~ 보내줘"
-  let m = text.match(/^(?:(?:카카오톡|카톡)\s*(?:으로|에서|로)?\s*)?(.+?)\s*(?:한테|에게|께)\s*(?:(?:카카오톡|카톡)\s*(?:으로|로)?\s*)?(.+?)\s*(?:라고\s*)?(?:보내|전해|전송|남겨)/);
+  let m = text.match(/^(?:(?:카카오톡|카톡)\s*(?:열어서|열고|들어가서|으로|에서|로)?\s*)?(.+?)\s*(?:한테|에게|께)\s*(?:(?:카카오톡|카톡)\s*(?:으로|로)?\s*)?(.+?)\s*(?:(?:카카오톡|카톡)\s*)?(?:라고\s*)?(?:보내|전해|전송|남겨)/);
   if (m && /(카카오톡|카톡)/.test(text)) {
     const recipient = m[1].replace(/(카카오톡|카톡)\s*(으로|로)?/g, '').trim();
     const message = tidyMessage(m[2]);
@@ -148,11 +158,11 @@ export function parseLocal(raw) {
     if (query) return { action: 'web_search', app: ok.includes(app) ? app : 'safari', query };
   }
 
-  // 3-0) 자기 이름으로 앱 열기: "동치미 열어줘" (이름이 흔한 낱말이라 따로 처리)
-  if (/^(?:동치미|몽글이)\s*(?:앱)?\s*(?:좀\s*)?(?:열어|켜|실행|틀어|보여)/.test(text)) return { action: 'open_app', app: 'mongle' };
+  // 3-0) 자기 이름으로 앱 열기: "몽글이 열어줘" (이름이 흔한 낱말이라 따로 처리)
+  if (/^(?:몽글이|동치미)\s*(?:앱)?\s*(?:좀\s*)?(?:열어|켜|실행|틀어|보여)/.test(text)) return { action: 'open_app', app: 'mongle' };
 
   // 3) 앱 열기: "크롬 열어줘", "넷플릭스 켜줘", "주차등록 눌러줘"
-  m = text.match(/^(.+?)\s*(?:앱|어플)?\s*(?:좀\s*)?(?:열어|켜|실행|틀어|눌러|들어가)/);
+  m = text.match(/^(.+?)\s*(?:앱|어플)?\s*(?:좀\s*)?(?:열어|켜|실행|틀어|눌러|들어가|보여|해)(?:줘|주세요|요)?$/);
   if (m) {
     const app = findApp(m[1]);
     if (app) return { action: 'open_app', app };
@@ -167,10 +177,46 @@ export function parseLocal(raw) {
   return null;
 }
 
-// 이름만 부르기: "동치미야", "동치미야아", "동치미야", "동치미"
-export function isWake(raw) {
-  // 새 이름(동치미)과 예전 이름(몽글) 둘 다 알아들음
-  return /^(?:헤이\s*)?(?:동치미|몽글)(?:아+|이야|이|아야|야)?[\s.!?~]*$/.test(raw.trim());
+// 이름만 부르기: "몽글아", "동치미야", "몽글이"
+// 부르는 말 만들기: 몽글이 → 몽글아, 코코 → 코코야
+export function callName(name) {
+  const n = (name || '몽글이').trim() || '몽글이';
+  if (n.endsWith('이') && n.length > 1) return n.slice(0, -1) + '아';
+  const last = n.charCodeAt(n.length - 1);
+  const hasFinal = last >= 0xac00 && last <= 0xd7a3 && (last - 0xac00) % 28 !== 0;
+  return n + (hasFinal ? '아' : '야');
+}
+export function wakeForms(name) {
+  const n = (name || '몽글이').trim() || '몽글이';
+  const stem = n.endsWith('이') && n.length > 1 ? n.slice(0, -1) : n;
+  return [...new Set([n, stem, callName(n), stem + '야', stem + '이야', '몽글이', '몽글아', '몽글', '동치미', '동치미야'])];
+}
+export function isWake(raw, petName = '몽글이') {
+  // 동치미는 앱 이름, 캐릭터 이름은 사용자가 지어 준다. "몽글아"와 "동치미야"도 계속 알아들음
+  const t = raw.trim().replace(/^헤이\s*/, '').replace(/[\s.!?~]+$/, '');
+  return wakeForms(petName).includes(t);
+}
+
+// ---------- 캐릭터 배정 (재미용 성향 표현만, 운세 보장 아님) ----------
+export const CHARACTERS = [
+  { id: 'rabbit', name: '토끼 후드', trait: '빠르게 달려가 먼저 살펴보는 성향', color: '#ee8a72' },
+  { id: 'bear', name: '곰 후드', trait: '천천히 곁에서 챙기는 성향', color: '#b08968' },
+  { id: 'fox', name: '여우 후드', trait: '눈치 빠르게 길을 찾는 성향', color: '#e07a3f' },
+  { id: 'owl', name: '부엉이 후드', trait: '차분히 보고 기억하는 성향', color: '#5b7a99' },
+  { id: 'deer', name: '사슴 후드', trait: '조용히 다가와 듣는 성향', color: '#7a9e6e' },
+  { id: 'cat', name: '고양이 후드', trait: '호기심 많고 재빠른 성향', color: '#8a7ca8' },
+];
+// 생년월일 숫자 합으로 배정한다. 같은 생년월일이면 같은 캐릭터가 나온다.
+export function assignCharacter(birth, salt = 0) {
+  const digits = String(birth || '').replace(/[^0-9]/g, '');
+  if (digits.length < 8) return null;
+  let sum = salt * 7;
+  for (let i = 0; i < digits.length; i++) sum += Number(digits[i]) * (i + 3);
+  return CHARACTERS[sum % CHARACTERS.length];
+}
+export function nextCharacter(id) {
+  const i = CHARACTERS.findIndex((c) => c.id === id);
+  return CHARACTERS[(i + 1 + CHARACTERS.length) % CHARACTERS.length];
 }
 
 // 버스 도착: "5627 언제 도착해?", "5627번 버스 몇 분 남았어", "143번 언제 와"
