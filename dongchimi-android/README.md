@@ -1,0 +1,13 @@
+# 동치미 갤럭시 앱
+
+| 항목 | 내용 |
+|---|---|
+| 현재 버전 | `version.properties` (1.7, code 17) |
+| 빌드 | `DONGCHIMI_KEY_PASS=… ./build.sh` → `release/dongchimi.apk`, `release/version.json` |
+| 고정 주소 | `https://github.com/kimgh6233-stack/kiosk/releases/download/dongchimi-app/version.json` (예비: 이 브랜치의 `release/version.json`) |
+| 새 버전 내기 | ① `version.properties` 숫자 올리기 ② `NOTES.md` 고치기 ③ 빌드 ④ 고정 주소의 두 파일만 교체 |
+| 서명 키 | `signing/dongchimi.p12` (저장소에 올리지 않음). 키가 바뀌면 폰에서 한 번 지우고 다시 깔아야 함 |
+
+- `app/` : apktool 로 푼 자원·매니페스트 (1.6 에서 가져옴)
+- `src/` : 자바 코드 (1.6 을 풀어서 다시 씀)
+- `tools/make_faces.py` : 캐릭터 옷 정리 + 딸기 얼굴 맞춤 자료(`app/assets/`) 만들기
