@@ -11,7 +11,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 from scipy import ndimage
 sys.path.insert(0, os.path.dirname(__file__))
-from facemask import face_hull, clean_alpha
+from facemask import face_hull, clean_alpha, unclip
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RES = os.path.join(ROOT, 'app/res/drawable-nodpi')
@@ -37,7 +37,7 @@ rgba.save(os.path.join(ASSETS, 'face_mask.png'), optimize=True)
 table = {}
 for f in sorted(glob.glob(os.path.join(ORIG, 'char_*.png'))):
     cid = os.path.basename(f)[5:-4]
-    im = clean_alpha(Image.open(f).convert('RGBA'))
+    im = clean_alpha(unclip(Image.open(f).convert("RGBA")))
     im.save(os.path.join(RES, os.path.basename(f)), optimize=True)
     ch = face_hull(im)
     ys, xs = np.nonzero(ch)

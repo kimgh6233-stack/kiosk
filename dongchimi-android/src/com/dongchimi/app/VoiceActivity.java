@@ -109,7 +109,7 @@ public class VoiceActivity extends Activity {
             }
         });
         CharacterStore.Character ch = CharacterStore.saved(this);
-        pet.setContentDescription(ch == null ? "딸기" : "딸기 · " + ch.name);
+        pet.setContentDescription(ch == null ? Names.get(this) : Names.get(this) + " · " + ch.name);
         root.addView(pet, new FrameLayout.LayoutParams(dp(96), dp(166)));
 
         panel = new LinearLayout(this);
@@ -399,7 +399,7 @@ public class VoiceActivity extends Activity {
         String what = r.appName == null ? "" : r.appName + "만 열어 드릴 수 있어요. ";
         AlertDialog.Builder b = new AlertDialog.Builder(this)
                 .setTitle("확인해 주세요")
-                .setMessage("“" + r.heard + "”\n\n보내기, 결제, 삭제, 송금은 딸기가 대신 누르지 않아요. "
+                .setMessage("“" + r.heard + "”\n\n보내기, 결제, 삭제, 송금은 " + Names.ga(this) + " 대신 누르지 않아요. "
                         + what + "내용을 보고 직접 눌러 주세요.")
                 .setOnCancelListener(new DialogInterface.OnCancelListener() {
                     @Override

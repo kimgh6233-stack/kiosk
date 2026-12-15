@@ -130,8 +130,10 @@ public class OverlayService extends Service {
         s.bubble.setBackground(s.bubbleBackground());
         CharacterStore.Character ch = CharacterStore.saved(s);
         s.setPetImage(R.drawable.happy);
-        if (ch != null) {
-            s.pet.setContentDescription("딸기 · " + ch.name);
+        s.pet.setContentDescription(ch == null ? Names.get(s) : Names.get(s) + " · " + ch.name);
+        try {
+            s.startForegroundWithNotification();      // 알림 글자에도 바뀐 이름을 쓴다
+        } catch (Exception ignored) {
         }
     }
 
@@ -178,7 +180,7 @@ public class OverlayService extends Service {
             scheduleMutter();
             handler.postDelayed(updateTick, 20000);      // 켜진 뒤 20초, 그 뒤로는 한 시간마다 확인
             CharacterStore.Character ch = CharacterStore.saved(this);
-            say(ch == null ? "딸기가 왔어요. 두 번 누르면 들을게요." : "딸기 · " + ch.name + "가 왔어요. 두 번 누르면 들을게요.", false);
+            say(Names.ga(this) + " 왔어요. 두 번 누르면 들을게요.", false);
         } catch (Exception e) {
             stopSelf();
         }
@@ -206,10 +208,10 @@ public class OverlayService extends Service {
         Intent stop = new Intent(this, OverlayService.class).setAction(ACTION_STOP);
         Notification n = new Notification.Builder(this, "dongchimi")
                 .setContentTitle("동치미")
-                .setContentText("딸기가 화면 위에 있어요. 누르면 설정이 열려요.")
+                .setContentText(Names.ga(this) + " 화면 위에 있어요. 누르면 설정이 열려요.")
                 .setSmallIcon(R.drawable.ic_stat)
                 .setContentIntent(open)
-                .addAction(new Notification.Action.Builder(null, "딸기 숨기기",
+                .addAction(new Notification.Action.Builder(null, Names.get(this) + " 숨기기",
                         PendingIntent.getService(this, 1, stop, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE)).build())
                 .setOngoing(true)
                 .build();
@@ -291,7 +293,7 @@ public class OverlayService extends Service {
         pet.setPivotX(dp(PET_W_DP / 2f));
         pet.setPivotY(dp(PET_H_DP - 6));
         CharacterStore.Character ch = CharacterStore.saved(this);
-        pet.setContentDescription(ch == null ? "딸기" : "딸기 · " + ch.name);
+        pet.setContentDescription(ch == null ? Names.get(this) : Names.get(this) + " · " + ch.name);
         setPetImage(R.drawable.idle);
         root.addView(pet, new LinearLayout.LayoutParams(dp(PET_W_DP), dp(PET_H_DP)));
 

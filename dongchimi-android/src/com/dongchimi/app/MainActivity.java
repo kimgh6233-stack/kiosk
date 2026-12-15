@@ -16,6 +16,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
 import android.widget.DatePicker;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.GridLayout;
 import android.widget.ImageView;
@@ -40,6 +41,8 @@ public class MainActivity extends Activity {
 
     private TextView status, characterLine, characterTrait, characterState, updateLine;
     private ImageView petPreview, characterPreview;
+    private TextView sub, startHelp;
+    private Button talkButton, nameButton;
     private Button hideButton, clearBirthButton, updateButton;
     private String selectedBirth = "";
     private boolean pendingStart = false;
@@ -73,7 +76,7 @@ public class MainActivity extends Activity {
         title.setGravity(Gravity.CENTER);
         title.setPadding(0, dp(8), 0, 0);
         col.addView(title);
-        TextView sub = text("딸기가 바탕화면 위에 살아요. 갤럭시 폰과 패드에서 쓸 수 있어요.", 17, SUB, false);
+        sub = text("", 17, SUB, false);
         sub.setGravity(Gravity.CENTER);
         sub.setPadding(0, dp(6), 0, dp(18));
         col.addView(sub);
@@ -88,13 +91,14 @@ public class MainActivity extends Activity {
                 startPet();
             }
         }));
-        col.addView(button("딸기에게 말하기", 1, new View.OnClickListener() {
+        talkButton = button("", 1, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 startActivity(new Intent(MainActivity.this, VoiceActivity.class));
             }
-        }));
-        hideButton = button("딸기 숨기기", 1, new View.OnClickListener() {
+        });
+        col.addView(talkButton);
+        hideButton = button("", 1, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit().putBoolean("pet_hidden", true).apply();
@@ -105,11 +109,12 @@ public class MainActivity extends Activity {
                         refreshStatus();
                     }
                 }, 300);
-                Toast.makeText(MainActivity.this, "딸기를 숨겼어요.", Toast.LENGTH_SHORT).show();
+                Toast.makeText(MainActivity.this, Names.reul(MainActivity.this) + " 숨겼어요.", Toast.LENGTH_SHORT).show();
             }
         });
         col.addView(hideButton);
-        col.addView(body("처음 한 번만 “다른 앱 위에 표시”를 허용해 주세요. 허용하고 돌아오면 딸기가 바로 뜨고 이 화면은 자동으로 내려가요."));
+        startHelp = body("");
+        col.addView(startHelp);
 
         // 내 캐릭터
         col.addView(heading("내 캐릭터"));
@@ -125,6 +130,13 @@ public class MainActivity extends Activity {
         cp.gravity = Gravity.CENTER_HORIZONTAL;
         cp.topMargin = dp(6);
         col.addView(characterPreview, cp);
+        nameButton = button("", 0, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                editName();
+            }
+        });
+        col.addView(nameButton);
         col.addView(button("생년월일 고르기", 1, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -160,18 +172,18 @@ public class MainActivity extends Activity {
 
         // 앱 아이콘 놀이터
         col.addView(heading("앱 아이콘 위에서 놀기"));
-        col.addView(body("“딸기 놀이터”를 켜면 딸기가 홈 화면 아이콘의 실제 자리를 알고, 아이콘 위에 올라앉거나 옆 아이콘으로 건너뛰고, 밀어 보거나 기대어 쉬어요. 끄면 흔한 아이콘 배치를 짐작해서 놀아요."));
+        col.addView(body("“아이콘 놀이터”를 켜면 캐릭터가 홈 화면 아이콘의 실제 자리를 알고, 아이콘 위에 올라앉거나 옆 아이콘으로 건너뛰고, 밀어 보거나 기대어 쉬어요. 끄면 흔한 아이콘 배치를 짐작해서 놀아요."));
         blockLine = text("", 16, GREEN, true);
         blockLine.setPadding(0, dp(10), 0, 0);
         col.addView(blockLine);
-        blockButton = button("딸기 놀이터 켜기", 1, new View.OnClickListener() {
+        blockButton = button("아이콘 놀이터 켜기", 1, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 openAccessibility();
             }
         });
         col.addView(blockButton);
-        col.addView(body("· 켜는 곳: 설정 → 접근성 → 설치된 앱 → 동치미 딸기 놀이터\n"
+        col.addView(body("· 켜는 곳: 설정 → 접근성 → 설치된 앱 → 동치미 아이콘 놀이터\n"
                 + "· 회색으로 눌리지 않으면: 설정 → 애플리케이션 → 동치미 → 오른쪽 위 ⋮ → “제한된 설정 허용”을 누른 뒤 다시 켜 주세요.\n"
                 + "· 홈 화면 아이콘의 자리만 읽어요. 다른 앱 화면의 내용은 읽지 않고, 아무것도 대신 누르지 않아요."));
 
@@ -187,18 +199,18 @@ public class MainActivity extends Activity {
 
         // 개인정보
         col.addView(heading("개인정보와 권한"));
-        col.addView(body("· 다른 앱 위에 표시: 딸기를 화면 위에 띄우는 데만 써요.\n"
+        col.addView(body("· 다른 앱 위에 표시: 캐릭터를 화면 위에 띄우는 데만 써요.\n"
                 + "· 마이크: 두 번 눌렀을 때만 들어요. 음성은 기기의 음성 인식으로 처리될 수 있고, 동치미는 목소리를 저장하지 않아요.\n"
                 + "· 생년월일: 선택 입력이에요. 캐릭터 배정에만 쓰고 이 기기 안에만 저장해요.\n"
                 + "· 인터넷과 앱 설치: 새 버전 확인과 업데이트에만 써요. 업데이트 파일은 정해진 한 주소에서만 받아요.\n"
-                + "· 딸기 놀이터(접근성): 켰을 때만 홈 화면 아이콘의 자리를 읽어요. 저장하거나 밖으로 보내지 않아요."));
+                + "· 아이콘 놀이터(접근성): 켰을 때만 홈 화면 아이콘의 자리를 읽어요. 저장하거나 밖으로 보내지 않아요."));
 
         // 업데이트
         col.addView(heading("업데이트"));
         updateLine = text("동치미 " + Updater.currentName(this) + " · 새 버전을 확인하는 중이에요.", 16, SUB, false);
         col.addView(updateLine);
-        col.addView(body("· 새 버전이 나오면 딸기가 떠 있는 동안 알아서 받아 바꿔요. 링크를 다시 받을 필요가 없어요.\n"
-                + "· 처음 한 번만 “이 출처 허용”을 켜 주세요. 바뀐 뒤에는 딸기가 다시 나타나요."));
+        col.addView(body("· 새 버전이 나오면 캐릭터가 떠 있는 동안 알아서 받아 바꿔요. 링크를 다시 받을 필요가 없어요.\n"
+                + "· 처음 한 번만 “이 출처 허용”을 켜 주세요. 바뀐 뒤에는 캐릭터가 다시 나타나요."));
         updateButton = button("새 버전 확인", 1, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -213,6 +225,7 @@ public class MainActivity extends Activity {
 
         setContentView(scroll);
         selectedBirth = CharacterStore.birth(this);
+        refreshName();
         refreshStatus();
         refreshCharacter();
         checkUpdate(false);
@@ -229,14 +242,14 @@ public class MainActivity extends Activity {
     private void refreshBlocks() {
         if (blockLine == null) return;
         boolean on = IconScanner.isEnabled(this);
-        blockLine.setText(on ? "딸기 놀이터가 켜져 있어요." : "딸기 놀이터가 꺼져 있어요. 지금은 아이콘 자리를 짐작해서 놀아요.");
-        blockButton.setText(on ? "딸기 놀이터 설정 보기" : "딸기 놀이터 켜기");
+        blockLine.setText(on ? "아이콘 놀이터가 켜져 있어요." : "아이콘 놀이터가 꺼져 있어요. 지금은 아이콘 자리를 짐작해서 놀아요.");
+        blockButton.setText(on ? "아이콘 놀이터 설정 보기" : "아이콘 놀이터 켜기");
     }
 
     private void openAccessibility() {
         new AlertDialog.Builder(this)
-                .setTitle("딸기 놀이터 켜기")
-                .setMessage("다음 화면에서 “설치된 앱 → 동치미 딸기 놀이터”를 켜 주세요.\n\n홈 화면 아이콘의 자리만 읽고, 다른 앱 화면의 내용은 읽지 않아요. 아무것도 대신 누르지 않아요.")
+                .setTitle("아이콘 놀이터 켜기")
+                .setMessage("다음 화면에서 “설치된 앱 → 동치미 아이콘 놀이터”를 켜 주세요.\n\n홈 화면 아이콘의 자리만 읽고, 다른 앱 화면의 내용은 읽지 않아요. 아무것도 대신 누르지 않아요.")
                 .setPositiveButton("켜러 가기", new android.content.DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(android.content.DialogInterface d, int w) {
@@ -377,7 +390,7 @@ public class MainActivity extends Activity {
         iv.setMaxHeight(dp(260));
         new AlertDialog.Builder(this)
                 .setTitle("배정받았어요")
-                .setMessage("딸기 · " + ch.name + "\n" + ch.trait + "이에요. 얼굴은 딸기 그대로, 옷만 바뀌어요.")
+                .setMessage(Names.get(this) + " · " + ch.name + "\n" + ch.trait + "이에요. 얼굴은 그대로, 옷만 바뀌어요.")
                 .setView(iv)
                 .setPositiveButton("확인", null)
                 .show();
@@ -439,20 +452,85 @@ public class MainActivity extends Activity {
                 .show();
     }
 
+    // ───────── 이름 짓기 ─────────
+
+    private void refreshName() {
+        String n = Names.get(this);
+        sub.setText(Names.ga(this) + " 바탕화면 위에 살아요. 갤럭시 폰과 패드에서 쓸 수 있어요.");
+        talkButton.setText(n + "에게 말하기");
+        hideButton.setText(n + " 숨기기");
+        nameButton.setText("이름 짓기 (지금: " + n + ")");
+        startHelp.setText("처음 한 번만 “다른 앱 위에 표시”를 허용해 주세요. 허용하고 돌아오면 " + Names.ga(this)
+                + " 바로 뜨고 이 화면은 자동으로 내려가요.");
+    }
+
+    private void editName() {
+        final EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setTextSize(20);
+        input.setHint("예: 콩이");
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(Names.MAX_LEN)});
+        String now = Names.get(this);
+        if (!Names.DEFAULT.equals(now)) {
+            input.setText(now);
+            input.setSelection(now.length());
+        }
+        LinearLayout box = new LinearLayout(this);
+        box.setPadding(dp(24), dp(8), dp(24), 0);
+        box.addView(input, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        final AlertDialog dlg = new AlertDialog.Builder(this)
+                .setTitle("이름 짓기")
+                .setMessage("화면과 말풍선에서 이 이름으로 불러요. 말로 부를 때도 이 이름을 알아들어요. (" + Names.MAX_LEN + "글자까지)")
+                .setView(box)
+                .setPositiveButton("저장", null)
+                .setNeutralButton("딸기로 되돌리기", new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface d, int w) {
+                        applyName(Names.DEFAULT);
+                    }
+                })
+                .setNegativeButton("취소", null)
+                .show();
+        // 저장은 이름이 비었으면 창을 닫지 않고 알려 준다
+        dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                String n = Names.clean(input.getText().toString());
+                if (n == null) {
+                    input.setError("글자나 숫자로 지어 주세요.");
+                    return;
+                }
+                applyName(n);
+                dlg.dismiss();
+            }
+        });
+    }
+
+    private void applyName(String n) {
+        Names.set(this, n);
+        refreshName();
+        refreshCharacter();
+        refreshStatus();
+        OverlayService.refreshCharacter();
+        String nm = Names.get(this);
+        characterState.setText("이제 " + nm + (Names.batchim(nm) ? "이라고" : "라고") + " 불러요.");
+        OverlayService.sayLater("이제 제 이름은 " + Names.copula(Names.get(this)) + ".", true);
+    }
+
     private void refreshCharacter() {
         CharacterStore.Character ch = CharacterStore.saved(this);
         if (ch == null) {
             characterLine.setText("아직 배정받지 않았어요.");
             characterLine.setTextColor(INK);
-            characterTrait.setText("넣지 않아도 딸기 그대로 쓸 수 있어요.");
+            characterTrait.setText("생년월일을 넣지 않아도 지금 모습 그대로 쓸 수 있어요.");
         } else {
-            characterLine.setText("딸기 · " + ch.name);
+            characterLine.setText(Names.get(this) + " · " + ch.name);
             characterLine.setTextColor(ch.color);
             characterTrait.setText((ch.stem != null ? "일간 " + ch.stem + " · " : "VIP 전용 · ") + ch.trait + "이에요.");
         }
         CharacterStore.applyCharacter(petPreview, ch, R.drawable.idle);
         CharacterStore.applyCharacter(characterPreview, ch, R.drawable.happy);
-        characterPreview.setContentDescription(ch == null ? "딸기" : "딸기 · " + ch.name);
+        characterPreview.setContentDescription(ch == null ? Names.get(this) : Names.get(this) + " · " + ch.name);
         boolean has = CharacterStore.birth(this).length() > 0;
         clearBirthButton.setEnabled(has);
         clearBirthButton.setAlpha(has ? 1f : 0.45f);
@@ -471,7 +549,7 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED
                 && !getSharedPreferences("dongchimi_pet", MODE_PRIVATE).getBoolean("notification_asked", false)) {
             getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit().putBoolean("notification_asked", true).apply();
-            status.setText("알림 허용을 물어볼게요. 허용하지 않아도 딸기는 떠요.");
+            status.setText("알림 허용을 물어볼게요. 허용하지 않아도 " + Names.neun(this) + " 떠요.");
             askingPerm = true;
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, REQ_NOTI);
             return;
@@ -479,7 +557,7 @@ public class MainActivity extends Activity {
         try {
             startForegroundService(new Intent(this, OverlayService.class));
             pendingStart = false;
-            status.setText("딸기가 화면 위에 떴어요.");
+            status.setText(Names.ga(this) + " 화면 위에 떴어요.");
             status.postDelayed(new Runnable() {
                 @Override
                 public void run() {
@@ -487,7 +565,7 @@ public class MainActivity extends Activity {
                 }
             }, 350);
         } catch (Exception e) {
-            status.setText("딸기를 띄우지 못했어요. 잠시 뒤에 다시 눌러 주세요.");
+            status.setText(Names.reul(this) + " 띄우지 못했어요. 잠시 뒤에 다시 눌러 주세요.");
         }
     }
 
@@ -495,8 +573,8 @@ public class MainActivity extends Activity {
         boolean can = Settings.canDrawOverlays(this);
         boolean on = OverlayService.isRunning();
         if (!can) status.setText("아직 허용이 필요해요. 시작하기를 눌러 주세요.");
-        else if (on) status.setText("딸기가 화면 위에 떠 있어요. 이 화면에서는 잠시 숨어 있어요.");
-        else status.setText("허용은 되어 있어요. 시작하기를 누르면 딸기가 떠요.");
+        else if (on) status.setText(Names.ga(this) + " 화면 위에 떠 있어요. 이 화면에서는 잠시 숨어 있어요.");
+        else status.setText("허용은 되어 있어요. 시작하기를 누르면 " + Names.ga(this) + " 떠요.");
         hideButton.setEnabled(on);
         hideButton.setAlpha(on ? 1f : 0.45f);
     }
@@ -533,7 +611,7 @@ public class MainActivity extends Activity {
             } else {
                 pendingStart = false;
                 refreshStatus();
-                Toast.makeText(this, "허용 화면에서 동치미를 켜야 딸기가 떠요.", Toast.LENGTH_LONG).show();
+                Toast.makeText(this, "허용 화면에서 동치미를 켜야 " + Names.ga(this) + " 떠요.", Toast.LENGTH_LONG).show();
             }
         }
     }

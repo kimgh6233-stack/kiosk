@@ -80,7 +80,8 @@ public final class CommandParser {
             p.reply = "알겠어요. 열지 않을게요.";
             return p;
         }
-        if (t.contains("숨어") || t.contains("숨겨") || t.contains("사라져") || t.equals("들어가") || t.equals("들어가줘") || t.equals("딸기들어가")) {
+        if (t.contains("숨어") || t.contains("숨겨") || t.contains("사라져") || t.equals("들어가") || t.equals("들어가줘")
+                || t.endsWith("들어가") && callWordOnly(t.substring(0, t.length() - 3))) {
             p.kind = Kind.HIDE;
             p.reply = "알겠어요. 설정에서 다시 띄울 수 있어요.";
             return p;
@@ -171,9 +172,43 @@ public final class CommandParser {
         return t;
     }
 
+    // ───────── 캐릭터 이름 (기본 "딸기", 사용자가 바꿀 수 있음) ─────────
+    private static String petName = "딸기";
+
+    public static void setPetName(String n) {
+        if (n != null && !n.trim().isEmpty()) petName = n.trim();
+    }
+
+    private static boolean hasBatchim(String w) {
+        char c = w.charAt(w.length() - 1);
+        if (c >= 0xAC00 && c <= 0xD7A3) return (c - 0xAC00) % 28 != 0;
+        if (c >= '0' && c <= '9') return "013678".indexOf(c) >= 0;
+        char l = Character.toLowerCase(c);
+        return l == 'l' || l == 'm' || l == 'n' || l == 'r';
+    }
+
+    /** 부를 때 쓰는 말: 지은 이름 + 아/야, 지은 이름, 그리고 원래 이름 딸기. 긴 것부터. */
+    private static String[] callWords() {
+        String n = compact(petName);
+        String call = n + (hasBatchim(n) ? "아" : "야");
+        String bare = n.length() >= 2 ? n : call;          // 한 글자 이름은 다른 낱말 속 글자를 지우지 않게 부르는 말만
+        return new String[]{call, n + "야", n + "아", "딸기야", "동치미야", "몽글아", bare, "딸기", "동치미"};
+    }
+
+    private static boolean callWordOnly(String w) {
+        for (String c : callWords()) if (c.equals(w)) return true;
+        return false;
+    }
+
+    private static String nameIs() {
+        return petName + (hasBatchim(petName) ? "이에요" : "예요");
+    }
+
     /** 부르는 말·네이버·검색 같은 말을 빼고 검색어만 남긴다. 띄어쓰기는 들은 그대로 둔다. */
     static String cleanQuery(String raw) {
         String s = " " + raw.replace("?", " ").replace("!", " ").replace(".", " ") + " ";
+        String[] calls = callWords();
+        for (int i = 0; i < 6; i++) s = s.replace(" " + calls[i] + " ", " ").replace(" " + calls[i], " ");
         String[] drop = {"딸기야", "동치미야", "네이버에서", "네이버에", "네이버로", "검색해 줘", "검색해줘", "검색해 주세요",
                 "검색해", "검색", "찾아 줘", "찾아줘", "알려 줘", "알려줘", "보여 줘", "보여줘", "어때요", "어때"};
         for (String d : drop) s = s.replace(d, " ");
@@ -191,19 +226,18 @@ public final class CommandParser {
 
     private static String stripCallWords(String t) {
         String s = stripOpenWords(t);
-        String[] drop = {"딸기야", "동치미야", "딸기", "동치미", "몽글아"};
-        for (String d : drop) s = s.replace(d, "");
+        for (String d : callWords()) s = s.replace(d, "");
         return s;
     }
 
     private static boolean isGreeting(String t) {
         return t.contains("안녕") || t.contains("이름") || t.contains("고마워") || t.contains("감사")
-                || t.equals("딸기야") || t.equals("동치미야") || t.equals("몽글아") || t.equals("딸기") || t.equals("동치미");
+                || java.util.Arrays.asList(callWords()).contains(t);
     }
 
     private static String chatReply(String t) {
-        if (t.contains("안녕")) return "안녕하세요. 저는 딸기예요.";
-        if (t.contains("이름")) return "제 이름은 딸기예요. 동치미 앱에 살아요.";
+        if (t.contains("안녕")) return "안녕하세요. 저는 " + nameIs() + ".";
+        if (t.contains("이름")) return "제 이름은 " + nameIs() + ". 동치미 앱에 살아요.";
         if (t.contains("고마워") || t.contains("감사")) return "천만에요. 또 불러 주세요.";
         return "네, 여기 있어요. 무엇을 열어 드릴까요?";
     }

@@ -1,12 +1,12 @@
 {
- "versionCode": 19,
- "versionName": "1.9",
+ "versionCode": 20,
+ "versionName": "2.0",
  "apk": "https://raw.githubusercontent.com/kimgh6233-stack/kiosk/claude/clever-johnson-vmiiew/dongchimi-android/release/dongchimi.apk",
- "sha256": "4c1e8b364b74ffca73995bc6dbcf10846ab2801ee5e4e49615f70df6b1a0009e",
+ "sha256": "e68ce925685125aef667d702adc9372add1827187ed9b0d3befd571dc42c668d",
  "notes": [
-  "새 버전이 나오면 딸기가 떠 있는 동안 알아서 받아 바꿔요. 링크를 다시 받을 필요가 없어요.",
-  "바뀐 뒤에는 딸기가 다시 나타나요. 기기가 막으면 알림을 눌러 다시 부를 수 있어요.",
-  "받은 파일이 정해진 파일과 다르면 설치하지 않아요.",
-  "업데이트 중에 딸기를 숨기다 업데이트가 멈출 수 있던 문제를 고쳤어요."
+  "캐릭터에게 이름을 지어 줄 수 있어요. 설정 화면 “내 캐릭터”의 “이름 짓기”에서 바꿔요.",
+  "지은 이름으로 말풍선·알림·버튼에 나오고, 말로 부를 때도 그 이름을 알아들어요.",
+  "그림 틀에 잘려 있던 귀와 후드 끝을 되살렸어요. 강아지·사슴·양·쥐 귀가 이제 잘리지 않아요.",
+  "“딸기 놀이터”는 “아이콘 놀이터”로 이름을 바꿨어요."
  ]
 }

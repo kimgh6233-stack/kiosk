@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="icon_scanner_label">동치미 딸기 놀이터</string>
-    <string name="icon_scanner_summary">딸기가 홈 화면 앱 아이콘 위에 앉고 톡톡 치며 놀게 해요.</string>
-    <string name="icon_scanner_desc">홈 화면에 보이는 앱 아이콘의 자리(위치와 크기)만 읽어서, 딸기가 아이콘 위에 앉거나 옆에서 톡톡 치는 놀이에 써요. 다른 앱 화면의 내용은 읽지 않고, 아무것도 대신 누르지 않아요. 읽은 자리는 저장하거나 밖으로 보내지 않아요.</string>
+    <string name="icon_scanner_label">동치미 아이콘 놀이터</string>
+    <string name="icon_scanner_summary">캐릭터가 홈 화면 앱 아이콘 위에 앉고 톡톡 치며 놀게 해요.</string>
+    <string name="icon_scanner_desc">홈 화면에 보이는 앱 아이콘의 자리(위치와 크기)만 읽어서, 캐릭터가 아이콘 위에 앉거나 옆에서 톡톡 치는 놀이에 써요. 다른 앱 화면의 내용은 읽지 않고, 아무것도 대신 누르지 않아요. 읽은 자리는 저장하거나 밖으로 보내지 않아요.</string>
 </resources>

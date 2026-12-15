@@ -40,7 +40,7 @@ public class PackageReplacedReceiver extends BroadcastReceiver {
             up.edit().putBoolean("restart_pet", false).apply();
         } catch (Exception e) {
             if (leaveNotice) {
-                UpdateReceiver.notify(c, 4, "동치미가 새 버전으로 바뀌었어요", "눌러서 딸기를 다시 불러 주세요.",
+                UpdateReceiver.notify(c, 4, "동치미가 새 버전으로 바뀌었어요", "눌러서 " + Names.reul(c) + " 다시 불러 주세요.",
                         PendingIntent.getForegroundService(c, 4, svc,
                                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
             }
