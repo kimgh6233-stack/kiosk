@@ -960,3 +960,42 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px
 .library-hidden-slot { display: block; aspect-ratio: 1; border-radius: 24%; background: rgba(255,255,255,.07); }
 .library-hidden-bundle { display: grid; grid-template-columns: 1fr 1fr; gap: 8%; padding: 8%; box-sizing: border-box; background: transparent; }
 .library-hidden-bundle span { display: block; border-radius: 28%; background: rgba(255,255,255,.07); }
+
+
+/* v41: 살아 있는 느낌과 안정성. 딸기는 투명하게 보이고, 귀와 새싹이 부드럽게 움직인다. */
+#pet { will-change: transform; }
+#flip { transition: transform 220ms ease-out; }
+.mongle .ear { animation: earSway 3.6s ease-in-out infinite; }
+.mongle .ear-r { animation-delay: -1.8s; }
+@keyframes earSway {
+  0%, 100% { rotate: 0deg; }
+  50% { rotate: 1.6deg; }
+}
+body.folder-open .mongle .ear, body.page-open .mongle .ear { animation-duration: 4.8s; }
+@media (prefers-reduced-motion: reduce) {
+  .mongle .ear, .mongle .sprout { animation: none; }
+  #flip { transition: none; }
+}
+
+/* v41: 이름 겹침 수정. 배경 사진 이름 위에 앱 이름이 또 보이지 않게 이름 자리만 덮고 한 번만 쓴다. */
+.layout-label {
+  position: relative; z-index: 2;
+  width: 19.5vw; max-width: 19.5vw; height: 31px;
+  margin-top: -1px; padding: 7px 2px 3px; box-sizing: border-box;
+  background: #000; color: #fff;
+  font-size: 12px; line-height: 1.25; text-shadow: none;
+}
+.folder-thumb { box-shadow: none; }
+.live-clock { border: 0 !important; outline: 0 !important; }
+.live-clock::after { display: none !important; content: none !important; }
+/* 배경 사진 속 옛 시간·표시가 실제 상태 표시와 겹치지 않게 맨 위만 가린다. */
+#shot::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 4.9%;
+  background: #000; pointer-events: none;
+}
+/* 듣기 표시는 작고 조용하게. 막혔을 때만 큰 안내를 보인다. */
+body.screen-mode #listen-state:not(.blocked) {
+  width: 6px; height: 6px; right: 10px;
+  top: calc(env(safe-area-inset-top) + 6px);
+  opacity: 0.55; box-shadow: none;
+}
