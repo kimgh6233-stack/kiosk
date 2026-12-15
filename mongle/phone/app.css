@@ -867,3 +867,39 @@ body.settings-open #folder-thumbs { display: none !important; }
   box-shadow: 0 10px 30px rgba(0,0,0,0.45);
 }
 #error-toast[hidden] { display: none; }
+
+/* v37 출시 수준: 첫 안내, 빠른 설정, 여러 화면 크기 */
+.guide-steps { display: grid; gap: 8px; list-style: none; padding: 0 !important; }
+.guide-steps li { display: grid; grid-template-columns: 104px 1fr; gap: 10px; align-items: start; padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,0.07); }
+.guide-steps b { color: #ffb59d; font-size: 14px; }
+.guide-steps span { color: rgba(255,255,255,0.88); }
+.onboarding-card { max-height: calc(100dvh - 36px); overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.onboarding-card .row button { flex: 1 1 180px; }
+.quick-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 14px 0 8px; }
+.quick-actions button { min-height: 48px; white-space: normal; }
+.privacy-short { margin-top: 4px; }
+.sheet { width: min(100%, 560px); margin-inline: auto; box-sizing: border-box; }
+.folder-panel { max-width: min(92vw, 430px); max-height: calc(100dvh - 96px); overflow-y: auto; box-sizing: border-box; }
+#page-content { max-width: 560px; margin-inline: auto; box-sizing: border-box; }
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid #ffb59d; outline-offset: 2px; }
+@media (max-width: 360px) {
+  .onboarding-card { padding: 18px 16px; border-radius: 20px; }
+  .onboarding-card h2 { font-size: 20px; }
+  .guide-steps li { grid-template-columns: 1fr; gap: 2px; padding: 9px 11px; }
+  .quick-actions { grid-template-columns: 1fr; }
+  .row { flex-wrap: wrap; }
+  .row button, .row .file-btn { white-space: normal; }
+  .layout-label { font-size: 11px; }
+}
+@media (min-width: 700px) {
+  .folder-thumb, .home-single { width: 72px; }
+  .layout-cell { width: 92px; }
+  .layout-label { max-width: 92px; }
+  #bubble { max-width: 430px; }
+}
+@media (max-height: 700px) {
+  .onboarding-card { padding: 18px; }
+  .guide-steps { gap: 6px; }
+  .guide-steps li { padding: 8px 10px; }
+  .folder-panel { max-height: calc(100dvh - 72px); }
+}
