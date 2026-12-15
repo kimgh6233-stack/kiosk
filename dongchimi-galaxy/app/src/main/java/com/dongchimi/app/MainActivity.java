@@ -130,7 +130,7 @@ public class MainActivity extends Activity {
                     .putBoolean("wake_listening", now).apply();
             wakeButton[0].setText(wakeLabel());
             status.setText(now
-                    ? "“동치미”, “동치아!”, 지은 이름에 아·야를 붙여 부르면 “네!” 대답하고 들을게요. 앱을 끄면 마이크도 꺼져요."
+                    ? "“동치미”, “동치아!”, 지은 이름에 아·야를 붙여 부르면 “네!” 대답하고 들을게요. 기기 안에서만 듣고 서버로 보내지 않아요. 듣는 중에는 딸기 옆에 표시가 떠요. 앱을 끄면 마이크도 꺼져요."
                     : "이름 부르기 듣기를 껐어요. 딸기를 두 번 누르면 들을게요.");
         });
         root.addView(wakeButton[0]);

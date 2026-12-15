@@ -81,6 +81,8 @@ public class OverlayService extends Service {
     private TextView bubble;
     private LinearLayout choiceBox;
     private WindowManager.LayoutParams choiceParams;
+    private TextView listenBadge;
+    private WindowManager.LayoutParams badgeParams;
     private boolean ownTtsSpeaking = false;
     private WindowManager.LayoutParams params;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -156,6 +158,9 @@ public class OverlayService extends Service {
             }
             if (service.choiceBox != null && effectiveHidden) {
                 service.choiceBox.setVisibility(View.GONE);
+            }
+            if (service.listenBadge != null && effectiveHidden) {
+                service.listenBadge.setVisibility(View.GONE);
             }
             // 설정·음성 화면을 닫고 돌아오면 이름 부르기 듣기를 다시 시작합니다.
             // 이게 없으면 두 번 터치해야만 음성이 켜집니다.
@@ -369,6 +374,27 @@ public class OverlayService extends Service {
         return b;
     }
 
+    /** 듣는 중 표시를 딸기 창 오른쪽 위에 붙입니다. */
+    private void refreshListenBadge() {
+        if (listenBadge == null || badgeParams == null || wm == null) return;
+        boolean listening = (wakeListening || inlineListening || inlinePending)
+                && !foregroundHidden && !destroyed;
+        listenBadge.setVisibility(listening ? View.VISIBLE : View.GONE);
+        if (!listening || params == null) return;
+        listenBadge.measure(
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        int bw = listenBadge.getMeasuredWidth();
+        badgeParams.x = Math.max(0, Math.min(params.x + params.width - bw - dp(4),
+                Math.max(0, dm.widthPixels - bw)));
+        badgeParams.y = Math.max(0, params.y + dp(2));
+        try {
+            wm.updateViewLayout(listenBadge, badgeParams);
+        } catch (Exception ignored) {
+        }
+    }
+
     private void positionChoice() {
         if (choiceBox == null || choiceParams == null || wm == null) return;
         choiceBox.measure(
@@ -377,10 +403,10 @@ public class OverlayService extends Service {
         int cw = choiceBox.getMeasuredWidth();
         int ch = choiceBox.getMeasuredHeight();
         DisplayMetrics dm = getResources().getDisplayMetrics();
-        int x = params.x + dp(WIN_W_DP) / 2 - cw / 2;
+        int x = params.x + params.width / 2 - cw / 2;
         choiceParams.x = Math.max(dp(8), Math.min(x, Math.max(dp(8), dm.widthPixels - cw - dp(8))));
         int y = params.y - ch - dp(8);
-        if (y < dp(8)) y = params.y + dp(WIN_H_DP) + dp(8);
+        if (y < dp(8)) y = params.y + params.height + dp(8);
         if (y + ch > dm.heightPixels - dp(8)) {
             y = Math.max(dp(8), dm.heightPixels - ch - dp(8));
         }
@@ -499,6 +525,27 @@ public class OverlayService extends Service {
                 PixelFormat.TRANSLUCENT);
         choiceParams.gravity = Gravity.TOP | Gravity.START;
         choiceParams.dimAmount = 0f;
+        // 듣는 중이라는 것을 눈에 보이게 알립니다. 몰래 듣는 것처럼 보이지 않게요.
+        listenBadge = new TextView(this);
+        listenBadge.setText("● 듣는 중");
+        listenBadge.setTextSize(11);
+        listenBadge.setTextColor(Color.WHITE);
+        listenBadge.setPadding(dp(8), dp(3), dp(8), dp(3));
+        GradientDrawable badgeBg = new GradientDrawable();
+        badgeBg.setColor(Color.argb(200, 220, 90, 80));
+        badgeBg.setCornerRadius(dp(12));
+        listenBadge.setBackground(badgeBg);
+        listenBadge.setVisibility(View.GONE);
+        badgeParams = new WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                type,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                PixelFormat.TRANSLUCENT);
+        badgeParams.gravity = Gravity.TOP | Gravity.START;
+        badgeParams.dimAmount = 0f;
         DisplayMetrics dm = getResources().getDisplayMetrics();
         // 아주 작은 화면·분할 화면에서도 창이 화면을 넘지 않게 합니다.
         params.width = Math.min(dp(WIN_W_DP), Math.max(dp(160), dm.widthPixels - dp(16)));
@@ -544,6 +591,7 @@ public class OverlayService extends Service {
         wm.addView(root, params);
         wm.addView(bubble, bubbleParams);
         wm.addView(choiceBox, choiceParams);
+        wm.addView(listenBadge, badgeParams);
 
         // 빈 공간을 터치하면 딸기가 옆모습으로 그 자리로 달려옵니다.
         // 창 밖 터치는 막지 않고 자리만 받아 옵니다.
@@ -563,6 +611,7 @@ public class OverlayService extends Service {
             private float downRawX, downRawY;
             private boolean moved;
             private boolean longPressed;
+            private boolean secondTap;
             private final Runnable longPressHint = () -> {
                 if (!destroyed && !moved && !longPressed) {
                     say("조금만 더 꾹 눌러 주세요.", false, 1600);
@@ -586,6 +635,10 @@ public class OverlayService extends Service {
                 switch (e.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
                         touching = true;
+                        // 첫 번째 터치 뒤 0.9초 안에 다시 누르면 두 번째 터치입니다.
+                        // 대기 중인 한 번 터치 동작만 취소하고, 두 번 터치인지는 기억합니다.
+                        secondTap = lastTapUpAt > 0
+                                && System.currentTimeMillis() - lastTapUpAt <= DOUBLE_TAP_MS;
                         if (pendingSingleTap != null) {
                             handler.removeCallbacks(pendingSingleTap);
                             pendingSingleTap = null;
@@ -619,6 +672,7 @@ public class OverlayService extends Service {
                         if (Math.abs(dx) > dp(26) || Math.abs(dy) > dp(26)) {
                             if (!moved) {
                                 moved = true;
+                                secondTap = false;
                                 handler.removeCallbacks(longPress); handler.removeCallbacks(longPressHint);
                             }
                         }
@@ -638,9 +692,8 @@ public class OverlayService extends Service {
                             savePosition();
                         } else if (!longPressed) {
                             long now = System.currentTimeMillis();
-                            if (pendingSingleTap != null && now - lastTapUpAt <= DOUBLE_TAP_MS) {
-                                handler.removeCallbacks(pendingSingleTap);
-                                pendingSingleTap = null;
+                            if (secondTap) {
+                                secondTap = false;
                                 lastTapUpAt = 0;
                                 // 두 번 누르면 큰 창 없이 그 자리에서 바로 듣습니다.
                                 // 4초 이상 꾹 누를 때만 설정 창이 나옵니다.
@@ -667,6 +720,7 @@ public class OverlayService extends Service {
                     case MotionEvent.ACTION_CANCEL:
                         // 시스템이 터치를 가져간 경우입니다. 누른 것으로 치지 않습니다.
                         touching = false;
+                        secondTap = false;
                         handler.removeCallbacks(longPress); handler.removeCallbacks(longPressHint);
                         setPetImage(R.drawable.idle);
                         if (moved) {
@@ -757,14 +811,16 @@ public class OverlayService extends Service {
         // 창 전체가 화면 안에 남게 합니다. 창 일부라도 화면 밖으로 나가면
         // 흔들릴 때 몸통 양옆과 귀가 잘려 보이기 때문입니다.
         int min = dp(8);
-        int max = w - dp(WIN_W_DP) - dp(8);
+        int winW = params != null && params.width > 0 ? params.width : dp(WIN_W_DP);
+        int max = w - winW - dp(8);
         return Math.max(min, Math.min(x, Math.max(min, max)));
     }
 
     private int clampY(int y) {
         int h = getResources().getDisplayMetrics().heightPixels;
         int min = dp(8);
-        int max = h - dp(WIN_H_DP) - dp(8);
+        int winH = params != null && params.height > 0 ? params.height : dp(WIN_H_DP);
+        int max = h - winH - dp(8);
         return Math.max(min, Math.min(y, Math.max(min, max)));
     }
 
@@ -780,6 +836,7 @@ public class OverlayService extends Service {
         if (choiceBox != null && choiceBox.getVisibility() == View.VISIBLE) {
             positionChoice();
         }
+        refreshListenBadge();
     }
 
     private void positionBubble() {
@@ -790,10 +847,10 @@ public class OverlayService extends Service {
         int bw = bubble.getMeasuredWidth();
         int bh = bubble.getMeasuredHeight();
         DisplayMetrics dm = getResources().getDisplayMetrics();
-        int x = params.x + dp(WIN_W_DP) / 2 - bw / 2;
+        int x = params.x + params.width / 2 - bw / 2;
         bubbleParams.x = Math.max(0, Math.min(x, Math.max(0, dm.widthPixels - bw)));
         int y = params.y - bh - dp(4);
-        if (y < 0) y = params.y + dp(WIN_H_DP) + dp(4);
+        if (y < 0) y = params.y + params.height + dp(4);
         if (y + bh > dm.heightPixels) y = Math.max(0, dm.heightPixels - bh);
         bubbleParams.y = y;
         try {
@@ -807,6 +864,9 @@ public class OverlayService extends Service {
         super.onConfigurationChanged(newConfig);
         // 화면을 돌리거나 접었다 펴도 딸기가 화면 밖에 남지 않게 합니다.
         if (params != null) {
+            DisplayMetrics dm = getResources().getDisplayMetrics();
+            params.width = Math.min(dp(WIN_W_DP), Math.max(dp(160), dm.widthPixels - dp(16)));
+            params.height = Math.min(dp(WIN_H_DP), Math.max(dp(200), dm.heightPixels - dp(16)));
             params.x = clampX(params.x);
             params.y = clampY(params.y);
             safeUpdate();
@@ -1711,12 +1771,13 @@ public class OverlayService extends Service {
         i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5);
         i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
         i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
-        i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false);
+        i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
         i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2500);
         i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2500);
         i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 1200);
         try {
             inlineListening = true;
+            refreshListenBadge();
             inlineRecognizer.startListening(i);
         } catch (Exception e) {
             say("음성 인식을 열지 못했어요. 다시 두 번 눌러 주세요.", true, 4000);
@@ -1771,15 +1832,16 @@ public class OverlayService extends Service {
             try { wakeRecognizer.destroy(); } catch (Exception ignored) { }
             wakeRecognizer = null;
         }
-        // 기기 안 인식이 되면 그걸 써서 가볍게 듣습니다.
-        // 기기 안 인식이 계속 실패하면 일반 인식기로 바꿔 듣습니다.
+        // 이름 부르기 상시 듣기는 기기 안에서만 합니다.
+        // 주변 대화가 서버로 가지 않게, 일반 인식기로는 바꾸지 않습니다.
+        // 기기 안 인식이 안 되는 기기에서는 두 번 누르기 듣기만 씁니다.
+        if (Build.VERSION.SDK_INT < 31
+                || !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
+            handler.postDelayed(this::startWakeListening, 60000);
+            return;
+        }
         try {
-            if (wakeFailCount < 3 && Build.VERSION.SDK_INT >= 31
-                    && SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
-                wakeRecognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this);
-            } else {
-                wakeRecognizer = SpeechRecognizer.createSpeechRecognizer(this);
-            }
+            wakeRecognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this);
         } catch (Exception e) {
             wakeFailCount++;
             handler.postDelayed(this::startWakeListening, 10000);
@@ -1804,7 +1866,8 @@ public class OverlayService extends Service {
                     wakeFailCount++;
                 }
                 long delay = error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ? 2500
-                        : Math.min(15000L, 700L << Math.min(4, wakeFailCount));
+                        : Math.max(1200L, Math.min(15000L,
+                                700L << Math.min(4, wakeFailCount)));
                 handler.postDelayed(() -> {
                     if (generation == wakeGeneration) startWakeListening();
                 }, delay);
@@ -1836,12 +1899,13 @@ public class OverlayService extends Service {
         i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
         i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
         i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
-        i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, wakeFailCount < 3);
+        i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
         i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 4000);
         i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 4000);
         i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 800);
         try {
             wakeListening = true;
+            refreshListenBadge();
             wakeRecognizer.startListening(i);
         } catch (Exception e) {
             wakeListening = false;
@@ -1945,6 +2009,7 @@ public class OverlayService extends Service {
     private void stopWakeListening() {
         wakeGeneration++;
         wakeListening = false;
+        refreshListenBadge();
         if (wakeRecognizer != null) {
             try { wakeRecognizer.cancel(); } catch (Exception ignored) { }
             try { wakeRecognizer.destroy(); } catch (Exception ignored) { }
@@ -2044,6 +2109,7 @@ public class OverlayService extends Service {
     private void finishInlineListening() {
         inlineListening = false;
         inlinePending = false;
+        refreshListenBadge();
         acting = false;
         moving = false;
         dancing = false;
@@ -2112,16 +2178,8 @@ public class OverlayService extends Service {
                 }
             }, 700);
             // 검색 화면이 뜨면 도착 예정 분을 읽어 음성으로 안내합니다.
-            handler.postDelayed(() -> {
-                ChatTapService svc = ChatTapService.running();
-                String arrival = svc == null ? null : svc.readBusArrivalText();
-                if (arrival != null) {
-                    say(bus + " 버스 도착 예정이에요. " + arrival, true, 6000);
-                } else {
-                    say(bus + " 버스 도착 예정은 화면에서 확인해 주세요. "
-                            + "가까운 정류장 시간이 보여요.", true, 6000);
-                }
-            }, 4200);
+            // 화면이 늦게 뜨면 한 번 더 읽어 보고, 그래도 없으면 솔직히 안내합니다.
+            handler.postDelayed(() -> readBusArrival(bus, 0), 4200);
             return;
         }
         if (r.needsConfirm) {
@@ -2181,6 +2239,20 @@ public class OverlayService extends Service {
         }
     }
 
+
+    private void readBusArrival(String bus, int attempt) {
+        if (destroyed) return;
+        ChatTapService svc = ChatTapService.running();
+        String arrival = svc == null ? null : svc.readBusArrivalText();
+        if (arrival != null) {
+            say(bus + " 버스 도착 예정이에요. " + arrival, true, 6000);
+        } else if (attempt < 1) {
+            handler.postDelayed(() -> readBusArrival(bus, attempt + 1), 3000);
+        } else {
+            say(bus + " 버스 도착 예정은 화면에서 확인해 주세요. "
+                    + "가까운 정류장 시간이 보여요.", true, 6000);
+        }
+    }
 
     /** 기쁠 때 통통 뛰는 동작입니다. 아파하는 반응과 섞지 않습니다. */
     private void happyBounce() {
@@ -2355,6 +2427,12 @@ public class OverlayService extends Service {
         if (choiceBox != null && wm != null) {
             try {
                 wm.removeView(choiceBox);
+            } catch (Exception ignored) {
+            }
+        }
+        if (listenBadge != null && wm != null) {
+            try {
+                wm.removeView(listenBadge);
             } catch (Exception ignored) {
             }
         }

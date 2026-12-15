@@ -466,10 +466,9 @@ public class Commands {
             int idx = Math.abs((int) (System.currentTimeMillis() / 86400000L)) % cards.length;
             r.appName = "타로";
             r.launchIntent = new Intent(Intent.ACTION_VIEW,
-                    Uri.parse("https://kmong.com/gig/906411"));
+                    Uri.parse("https://www.instagram.com/tonight.animaltarot"));
             r.reply = "오늘의 맛보기 카드는 " + cards[idx] + "예요. 재미로 보는 카드예요. "
-                    + "자세한 리딩은 동물 타로 웹사이트와 크몽에서 1장 5,000원, 3장 8,000원, 5장 12,000원이에요. "
-                    + "인스타그램 @tonight.animaltarot에서도 볼 수 있어요.";
+                    + "자세한 리딩은 인스타그램 @tonight.animaltarot에서 볼 수 있어요.";
             return r;
         }
         if (flat.contains("인스타") && flat.contains("타로")) {

@@ -1,7 +1,7 @@
 {
-  "versionCode": 53,
-  "versionName": "4.13",
-  "notes": "꾹 눌렀을 때만 설정 창이 뜨고, 두 번·세 번 눌러도 창이 열리지 않아요. 두 번 누르면 음성 인식이 켜지고, 앱을 켜면 두 번 터치 없이도 듣고 있어요. 애교 부려, 기분 꿀꿀하다, 노래 찾아줘, 버스 번호 언제 와도 바로 알아들어요.",
+  "versionCode": 54,
+  "versionName": "4.14",
+  "notes": "두 번 누르면 바로 듣는 것을 고쳤어요. 이름 부르기 상시 듣기는 기기 안에서만 하고, 듣는 중에는 딸기 옆에 표시가 떠요. 화면을 돌려도 몸통과 귀가 잘리지 않게 했고, 버스 도착 안내는 한 번 더 읽어 봐요.",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "0b373604884ef019b05f9267b4a5a3ba04d0bd4a418c2e6021dafd37d92256c5"
+  "sha256": "ff62b1da874731cb31762d9a06e512b12e75d0649150c9f50fd3b4867bc531ec"
 }
