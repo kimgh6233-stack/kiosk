@@ -488,7 +488,7 @@ body.folder-open #pet {
   position: relative; z-index: 4; pointer-events: none;
 }
 body.folder-open #hop {
-  transform: scale(0.5);
+  transform: scale(0.72);
   transform-origin: 50% 100%;
   transition: transform 200ms var(--ease);
 }
@@ -769,4 +769,17 @@ body.settings-open #stage { pointer-events: none; }
 .file-input {
   position: absolute; width: 1px; height: 1px;
   opacity: 0; pointer-events: none;
+}
+
+/* v35: 딸기가 아이콘을 들고 이동한다 */
+.drag-folder {
+  width: 56px; height: 56px; border-radius: 14px;
+  background: #5b5b5d;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+}
+body.carrying #pet { z-index: 29; }
+body.carrying .drag-ghost { animation: carryBob 420ms ease-in-out infinite alternate; }
+@keyframes carryBob {
+  from { margin-top: 0; }
+  to { margin-top: -5px; }
 }
