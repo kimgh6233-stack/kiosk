@@ -112,6 +112,7 @@ public class OverlayService extends Service {
     private boolean foregroundHidden = false;
     private SpeechRecognizer inlineRecognizer;
     private boolean inlineListening = false;
+    private boolean inlinePending = false;
     private boolean inlineHandled = false;
     private int inlineMissCount = 0;
     private int inlineRetryCount = 0;
@@ -650,7 +651,10 @@ public class OverlayService extends Service {
                                 pendingSingleTap = () -> {
                                     pendingSingleTap = null;
                                     lastTapUpAt = 0;
-                                    if (!destroyed && !touching) danceAndMutter();
+                                    // 두 번·세 번 눌러도 창은 열리지 않고,
+                                    // 듣는 중이면 춤이 끼어들지 않습니다.
+                                    if (!destroyed && !touching && !inlineListening
+                                            && !inlinePending) danceAndMutter();
                                 };
                                 handler.postDelayed(pendingSingleTap, DOUBLE_TAP_MS);
                             }
@@ -1452,7 +1456,7 @@ public class OverlayService extends Service {
 
     /** 한 번 누르면 춤추듯 움직이고 혼잣말을 합니다. */
     private void danceAndMutter() {
-        if (destroyed || pet == null) return;
+        if (destroyed || pet == null || inlineListening || inlinePending) return;
         dancing = true;
         moving = false;
         acting = false;
@@ -1596,6 +1600,7 @@ public class OverlayService extends Service {
             return;
         }
         stopWakeListening();
+        inlinePending = true;
         inlineHandled = false;
         inlineMissCount = 0;
         inlineRetryCount = 0;
@@ -1867,6 +1872,22 @@ public class OverlayService extends Service {
                 || flat.equals(name);
     }
 
+    /** 두 번 터치나 이름 부르기 없이도 바로 알아듣는 명령인지 봅니다. */
+    private boolean isDirectCommand(String flat) {
+        if (flat.contains("애교") || flat.contains("꿀꿀")) return true;
+        if ((flat.contains("노래") || flat.contains("음악"))
+                && (flat.contains("찾아") || flat.contains("틀어")
+                || flat.contains("추천") || flat.contains("들려"))) return true;
+        String norm = Commands.normalizeNumbers(flat);
+        if (norm.matches(".*\\d{3,5}.*")
+                && (norm.contains("언제") || norm.contains("도착")
+                || norm.contains("어디까지") || norm.contains("몇분"))) return true;
+        if ((flat.contains("카카오톡") || flat.contains("카톡")
+                || flat.contains("유튜브") || flat.contains("네이버"))
+                && flat.contains("열어")) return true;
+        return false;
+    }
+
     private boolean wakeHeard(ArrayList<String> heard, boolean isFinal) {
         String name = NameStore.name(this).replace(" ", "");
         String[] wakes = {"동치미야", "동치아", "동치야", "동치미", "몽글이야",
@@ -1874,7 +1895,21 @@ public class OverlayService extends Service {
         for (String text : heard) {
             if (text == null) continue;
             String flat = text.replace(" ", "");
-            if (!isWakeWord(flat, name)) continue;
+            if (!isWakeWord(flat, name)) {
+                // "애교 부려", "기분 꿀꿀해"처럼 이름 없이 말해도 듣고 해 줍니다.
+                if (isFinal && isDirectCommand(flat)) {
+                    stopWakeListening();
+                    ArrayList<String> command = new ArrayList<>();
+                    command.add(text);
+                    handler.postDelayed(() -> {
+                        inlineHandled = false;
+                        inlineMissCount = 0;
+                        handleInlineHeard(command);
+                    }, 300);
+                    return true;
+                }
+                continue;
+            }
             // 호출 뒤에 명령이 붙어 있으면 버리지 않고 바로 실행합니다.
             String rest = flat;
             for (String wake : wakes) {
@@ -2008,6 +2043,7 @@ public class OverlayService extends Service {
 
     private void finishInlineListening() {
         inlineListening = false;
+        inlinePending = false;
         acting = false;
         moving = false;
         dancing = false;

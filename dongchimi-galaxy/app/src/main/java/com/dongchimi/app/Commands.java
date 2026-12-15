@@ -426,6 +426,23 @@ public class Commands {
 
 
 
+        // 애교 부려 달라고 하면 딸기가 애교를 부립니다.
+        if (flat.contains("애교")) {
+            r.action = "play";
+            r.reply = "헤헤, 여기 있어요. 저랑 같이 놀아요. 사랑해요!";
+            return r;
+        }
+        // 기분이 꿀꿀하면 위로하고 유튜브에서 듣기 좋은 노래를 찾아 줍니다.
+        if (flat.contains("꿀꿀")) {
+            r.appName = "유튜브";
+            r.launchIntent = new Intent(Intent.ACTION_VIEW,
+                    Uri.parse("https://www.youtube.com/results?search_query="
+                            + Uri.encode("기분 꿀꿀할 때 듣기 좋은 위로 노래")));
+            r.reply = "기분이 꿀꿀하셨죠. 옆에 있을게요. "
+                    + "유튜브에서 듣기 좋은 위로 노래를 찾아 드릴게요.";
+            return r;
+        }
+
         // 버스 번호만 말해도 네이버 검색을 열어 주고 음성으로 안내합니다.
         Result bus = busResult(ctx, flat, text);
         if (bus != null) return bus;
@@ -705,7 +722,8 @@ public class Commands {
 
         // 기분 노래: 위로하고 음악 앱/웹 검색으로 열어 줍니다. 음원을 몰래 재생하지 않습니다.
         if ((flat.contains("노래") || flat.contains("음악"))
-                && (flat.contains("틀어") || flat.contains("추천") || flat.contains("기분"))) {
+                && (flat.contains("틀어") || flat.contains("추천") || flat.contains("기분")
+                || flat.contains("찾아") || flat.contains("들려"))) {
             String mood = flat.contains("기분안좋") || flat.contains("슬프") || flat.contains("우울")
                     ? "위로되는 잔잔한 노래" : flat.contains("신나") ? "신나는 노래" : "추천 노래";
             String comfort = mood.startsWith("위로") ? "오늘 힘드셨죠. 옆에 있을게요. " : "";
