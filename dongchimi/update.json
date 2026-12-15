@@ -1,7 +1,7 @@
 {
   "versionCode": 24,
   "versionName": "2.4",
-  "notes": "이름 짓기가 생겼어요. 처음 정하기는 무료예요. 캐릭터 옆과 귀가 잘리지 않게 여백을 넓혔고, 아이콘 위에 앉거나 비켜 가고 부딪히면 아파해요.",
+  "notes": "이름 짓기가 생겼어요. 처음 정하기는 무료예요. 캐릭터 옆과 귀가 잘리지 않게 여백을 넓혔고, 아이콘 위에 앉거나 글자 줄을 계단처럼 밟고 오르내리며 부딪히면 아파해요.",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "3940c1e4f8246acdc5dbce9f3cbb98cef61417463097c0a846cae4aa669e7e47"
+  "sha256": "5e38c6429330050320ce69297455ac444b0134883bc3021a35224a01e68a92d6"
 }
