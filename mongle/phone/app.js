@@ -1,7 +1,7 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, callName, wakeForms, CHARACTERS, assignCharacter, nextCharacter, parseLocal, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl } from './commands.js?v=26';
+import { isWake, callName, wakeForms, CHARACTERS, assignCharacter, nextCharacter, parseLocal, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl } from './commands.js?v=27';
 
-const VER = '26';             // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
+const VER = '27';             // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
 
 const $ = (s) => document.querySelector(s);
 const stage = $('#stage');
@@ -1556,7 +1556,7 @@ async function askFolderItemName(folder, item, btn) {
   await standBy(pt);
   ripple(pt.x, pt.y);
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=26'); img = await iconPreview(store.shot, innerWidth, item.source); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=27'); img = await iconPreview(store.shot, innerWidth, item.source, { tight: true }); } catch { img = ''; }
   say(item.name ? `이 아이콘 이름이 '${item.name}' 맞나요? 틀리면 고쳐 주세요.` : '이 아이콘 이름이 뭐예요? 한 번만 알려 주시면 기억할게요.', {
     speak: false,
     img,
@@ -1644,21 +1644,20 @@ async function openFolder(folder, tapPt = null) {
       tapFolderItem(folder, item, btn);
     });
     folderGrid.appendChild(btn);
-    import('./scan.js?v=26')
-      .then(({ iconPreview }) => iconPreview(store.shot, innerWidth, item.source))
+    import('./scan.js?v=27')
+      .then(({ iconPreview }) => iconPreview(store.shot, innerWidth, item.source, { tight: true }))
       .then((src) => { if (src) { img.src = src; btn.classList.add('has-img'); } })
       .catch(() => {});
   }
   folderOverlay.hidden = false;
   document.body.classList.add('folder-open');
-  say(`${name} 폴더예요. 원하는 아이콘을 눌러 주세요.`, { ms: 3500, speak: false });
+  hideBubble();
 }
 folderOverlay.addEventListener('pointerdown', (e) => e.stopPropagation(), true);
 folderOverlay.addEventListener('click', (e) => {
   e.stopPropagation();
   if (e.target.closest('[data-folder-close]')) closeFolder();
 });
-$('#folder-close').addEventListener('click', (e) => { e.stopPropagation(); closeFolder(); });
 
 // 폴더 칸을 눌렀을 때: 실제 아이폰처럼 크게 펼쳐서 안의 아이콘을 누를 수 있게 한다.
 async function folderNotice(pt, r = 52, folder = null) {
@@ -2179,7 +2178,7 @@ async function startPicking({ all = false, auto = false } = {}) {
   say('아이콘 이름을 읽고 있어요', { speak: false });
   let items = [];
   try {
-    const { scanIcons } = await import('./scan.js?v=26');
+    const { scanIcons } = await import('./scan.js?v=27');
     items = await scanIcons(store.shot, innerWidth, shotH(), safeTop() + 6, (status, p) => {
       const first = /load|initializ/i.test(status);
       bubbleText.textContent = first ? `글자 읽는 도구 준비 중 ${Math.round(p * 100)}%\n(처음 한 번만 조금 걸려요)` : `아이콘 이름을 읽고 있어요 ${Math.round(p * 100)}%`;
@@ -2257,7 +2256,7 @@ async function askName(it, n) {
   picking.mode = 'name';
   setFace('listen');
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=26'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=27'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
   if (!picking) return;
   say(`이 아이콘 이름이 뭐예요? ${n}`, {
     speak: false,
@@ -2461,7 +2460,7 @@ async function showIconInfo(ic) {
   document.body.classList.add('naming');
   if (navigator.vibrate) navigator.vibrate(15);
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=26'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=27'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('think');
   say(`이 아이콘은 '${ic.name}' 이름으로 기억하고 있어요. 틀렸으면 고쳐 주세요.`, {
@@ -2534,7 +2533,7 @@ async function askSlotName(sl, tapPt = null) {
   if (seq !== iconTapSeq) return;
   document.body.classList.add('naming');
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=26'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=27'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('listen');
   say('이 아이콘 이름이 뭐예요? 한 번만 알려 주시면 기억할게요.', {

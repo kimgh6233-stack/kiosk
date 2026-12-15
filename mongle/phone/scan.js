@@ -191,9 +191,12 @@ async function readInside(wk, img, k, it) {
 }
 
 // 아이콘 확대 그림 (말풍선에 보여 주기). it.x·it.y는 화면 비율, it.size는 CSS 점
-export async function iconPreview(src, W, it) {
+export async function iconPreview(src, W, it, opts = {}) {
   const img = await loadImage(src);
-  const k = img.width / W, sz = Math.max(it.size || 0.17 * W, 14) * 1.35 * k;
+  const k = img.width / W;
+  // 폴더 안 작은 아이콘은 옆 아이콘과 폴더 배경이 섞이지 않게 아이콘 크기만큼만 자른다.
+  const baseSize = Math.max(it.size || 0.17 * W, 14);
+  const sz = (opts.tight ? Math.min(baseSize, 15) * 0.94 : baseSize * 1.35) * k;
   const c = document.createElement('canvas'); c.width = c.height = 120;
   const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
   g.drawImage(img, it.x * img.width - sz / 2, it.y * img.height - sz / 2, sz, sz, 0, 0, 120, 120);
