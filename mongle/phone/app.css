@@ -936,3 +936,9 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px
 @media (prefers-reduced-motion: reduce) {
   #pet.block-tap #hop, .block-hit, body.carrying .drag-ghost { animation: none; }
 }
+
+/* v39: 검은 얼룩 수정. 칸 배경을 투명하게 해 이웃 폴더와 위젯 이름을 가리지 않는다. */
+.layout-cell { background: transparent; width: 17.5vw; height: auto; }
+.layout-cell.dock-cell { background: transparent; width: 17.5vw; height: auto; }
+.folder-thumb { -webkit-mask-image: none; mask-image: none; }
+.layout-label { max-width: 17.5vw; }
