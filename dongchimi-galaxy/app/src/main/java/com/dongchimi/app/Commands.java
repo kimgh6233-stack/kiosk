@@ -391,11 +391,15 @@ public class Commands {
 
         // "딸기야 친누나 채팅 눌러": 카카오톡 채팅 목록에서 그 이름을 찾아 눌러 줍니다.
         // 보내기·결제·삭제·송금 글자는 여기서도 누르지 않습니다.
-        if ((flat.contains("채팅") || flat.contains("카카오톡에서") || flat.contains("카톡에서"))
+        boolean kakaoForeground = ChatTapService.foregroundPackage()
+                .contains("kakao");
+        if (((flat.contains("채팅") || flat.contains("카카오톡") || flat.contains("카톡"))
+                || (kakaoForeground && flat.contains("검색")))
                 && (flat.contains("눌러") || flat.contains("열어") || flat.contains("들어가")
                 || flat.contains("검색"))) {
             String who = flat.replace("딸기야", "").replace("동치미야", "").replace("동치야", "").replace("동치미", "").replace("동치아", "").replace("몽글아", "").replace("몽글이야", "").replace("몽글이", "").replace("몽글아", "")
                     .replace("카카오톡에서", "").replace("카톡에서", "")
+                    .replace("카카오톡", "").replace("카톡", "")
                     .replace("채팅방", "").replace("채팅창", "").replace("채팅", "")
                     .replace("눌러줘", "").replace("눌러", "")
                     .replace("열어줘", "").replace("열어", "")
@@ -407,6 +411,11 @@ public class Commands {
                 return r;
             }
         }
+
+        // 생활형 보안 비서: 수상한 문자·링크·보이스피싱 경고와 공식 보안 앱 연결.
+        // 백신인 척하지 않고, 실제 검사는 디바이스 케어·V3로 넘깁니다.
+        Result security = SecurityAssistant.handle(ctx, flat, text);
+        if (security != null) return security;
 
         // "토스증권 눌러줘", "친누나 톡 쳐줘": 화면에서 그 이름을 찾아 톡 치고 열어 줍니다.
         // 학습시키는 거라, 자주 누르는 이름과 자리는 기기 안에만 기억합니다.
@@ -433,11 +442,6 @@ public class Commands {
                 }
             }
         }
-
-        // 생활형 보안 비서: 수상한 문자·링크·보이스피싱 경고와 공식 보안 앱 연결.
-        // 백신인 척하지 않고, 실제 검사는 디바이스 케어·V3로 넘깁니다.
-        Result security = SecurityAssistant.handle(ctx, flat, text);
-        if (security != null) return security;
 
         // 보내기·결제·삭제·송금·매수·매도·주문은 말만으로 실행하지 않습니다.
         if (flat.contains("보내") || flat.contains("전송") || flat.contains("결제")
@@ -1075,7 +1079,12 @@ public class Commands {
         Result r = new Result();
         r.appName = "__bus__:" + bus;
         r.mode = FeatureCatalog.VOICE;
-        String query = "버스".equals(bus) ? text : bus + " 버스";
+        String query = "버스".equals(bus) ? text
+                : ("5627".equals(bus) || "5621".equals(bus))
+                        ? bus + " 버스 금천평생학습관 독산초등학교 구로디지털단지역 방향"
+                        : "금천08".equals(bus)
+                                ? "금천08 버스 금천평생학습관 독산초등학교 금천구청역 방향"
+                                : bus + " 버스";
         r.launchIntent = new Intent(Intent.ACTION_VIEW,
                 Uri.parse("https://search.naver.com/search.naver?query="
                         + Uri.encode(query)));

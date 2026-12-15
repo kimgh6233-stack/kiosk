@@ -371,8 +371,9 @@ public class OverlayService extends Service {
 
     private void dismissPlaceChoice() {
         if (choiceBox != null) choiceBox.setVisibility(View.GONE);
-        SpeechGate.clearPlaceChoiceAsked(this);
-        placeChoiceSnoozeUntil = System.currentTimeMillis() + 600000L;
+        // "나중에"나 자동 닫힘도 물어본 것으로 기록해 하루 뒤에 다시 묻습니다.
+        SpeechGate.markPlaceChoiceAsked(this);
+        placeChoiceSnoozeUntil = System.currentTimeMillis() + 86400000L;
     }
 
     private void choosePlace(String mode) {
@@ -698,10 +699,10 @@ public class OverlayService extends Service {
                         moved = false;
                         longPressed = false;
                         setPetImage(R.drawable.listen);
-                        if (!secondTap) {
-                            handler.postDelayed(longPressHint, 2500);
-                            handler.postDelayed(longPress, LONG_PRESS_MS);
-                        }
+                        // 한 번 누른 직후 다시 눌러 꾹 눌러도 4초면 설정이 열립니다.
+                        // 짧게 떼면 두 번 터치 듣기로 동작합니다.
+                        handler.postDelayed(longPressHint, 2500);
+                        handler.postDelayed(longPress, LONG_PRESS_MS);
                         return true;
                     case MotionEvent.ACTION_MOVE:
                         int dx = Math.round(e.getRawX() - downRawX);
@@ -1577,7 +1578,8 @@ public class OverlayService extends Service {
         acting = false;
         if (!destroyed && !touching && !dancing && !moving) {
             setPetImage(R.drawable.idle);
-            pet.setScaleX(facingLeft ? -1f : 1f);
+            // 앞모습이 좌우 반전된 채 남지 않게 합니다.
+            pet.setScaleX(1f);
             pet.setScaleY(1f);
             pet.setRotation(0f);
             pet.setTranslationX(0f);
@@ -1691,7 +1693,12 @@ public class OverlayService extends Service {
             public void run() {
                 if (destroyed || generation != moveGeneration || touching) return;
                 long elapsed = System.currentTimeMillis() - start;
-                float t = Math.min(1f, elapsed / (float) Math.max(1, durationMs));
+                // 방향 차이가 크면 먼저 돌고 이동합니다. 뒤로 걷는 것처럼 보이지 않게 합니다.
+                double turnDiff = Math.abs(targetAngle - facingAngleDeg);
+                while (turnDiff >= 180) turnDiff = Math.abs(turnDiff - 360);
+                long turnMs = Math.min(350L, Math.round(turnDiff / 540.0 * 1000.0));
+                float t = Math.min(1f, Math.max(0L, elapsed - turnMs)
+                        / (float) Math.max(1, durationMs));
                 // 천천히 출발해 천천히 멈추는 부드러운 가속·감속입니다.
                 float eased = t * t * (3f - 2f * t);
                 // 몸은 한 번에 휙 돌지 않고, 가까운 쪽으로 45도씩 자연스럽게 돌아갑니다.
@@ -1873,7 +1880,8 @@ public class OverlayService extends Service {
         i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5);
         i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
         i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
-        i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
+        // 일반 명령 듣기는 오프라인을 강제하지 않습니다.
+        i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false);
         i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2500);
         i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2500);
         i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 1200);
@@ -2374,8 +2382,8 @@ public class OverlayService extends Service {
         String arrival = svc == null ? null : svc.readBusArrivalText(bus);
         if (arrival != null) {
             say(bus + " 버스 도착 예정이에요. " + arrival, true, 6000);
-        } else if (attempt < 1) {
-            handler.postDelayed(() -> readBusArrival(bus, attempt + 1), 3000);
+        } else if (attempt < 4) {
+            handler.postDelayed(() -> readBusArrival(bus, attempt + 1), 2500);
         } else {
             say(bus + " 버스 도착 예정은 화면에서 확인해 주세요. "
                     + "가까운 정류장 시간이 보여요.", true, 6000);

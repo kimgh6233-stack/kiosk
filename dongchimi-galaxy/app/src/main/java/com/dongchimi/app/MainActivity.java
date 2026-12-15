@@ -914,11 +914,9 @@ public class MainActivity extends Activity {
         if (requestCode == 3) {
             launchPet();
         } else if (requestCode == REQ_MIC_GUIDE) {
-            if (grantResults.length > 0
-                    && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit()
-                        .putBoolean("mic_guide_done", true).apply();
-            }
+            // 거부해도 안내를 반복하지 않습니다. 설정에서 직접 다시 켤 수 있습니다.
+            getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit()
+                    .putBoolean("mic_guide_done", true).apply();
             startPet();
         }
     }

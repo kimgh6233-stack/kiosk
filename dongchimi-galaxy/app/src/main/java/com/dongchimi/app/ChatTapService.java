@@ -371,7 +371,9 @@ public class ChatTapService extends AccessibilityService {
     public boolean tapBounds(Rect bounds, String expectedName) {
         if (bounds == null) return false;
         AccessibilityNodeInfo root = getRootInActiveWindow();
-        if (root != null) {
+        // 현재 화면을 확인하지 못하면 누르지 않습니다.
+        if (root == null) return false;
+        {
             try {
                 CharSequence pkgCs = root.getPackageName();
                 String pkg = pkgCs == null ? "" : pkgCs.toString();
@@ -398,7 +400,8 @@ public class ChatTapService extends AccessibilityService {
                     }
                 }
                 if (!sameName) return false;
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                return false;
             } finally {
                 try { root.recycle(); } catch (Exception ignored) { }
             }
