@@ -1,0 +1,638 @@
+package com.dongchimi.app;
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
+import android.speech.tts.TextToSpeech;
+import android.provider.Settings;
+import android.net.Uri;
+import java.util.Locale;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import java.util.ArrayList;
+
+/** 딸기를 두 번 누르면 바로 듣습니다. 앱 열기는 확인 없이 바로 실행합니다. */
+public class VoiceActivity extends Activity {
+
+    private TextView status;
+    private ImageView pet;
+    private Button retryButton;
+    private Button closeButton;
+    private Button micSettingsButton;
+    private EditText textInput;
+    private Button textSubmitButton;
+    private TextView heardView;
+    private TextToSpeech tts;
+    private boolean ttsReady = false;
+    private String pendingSpeech = null;
+    private boolean aliveAnimating = false;
+    private int aliveStep = 0;
+    private SpeechRecognizer recognizer;
+    private boolean listening = false;
+    private boolean handled = false;
+    private int missCount = 0;
+    private boolean retryShown = false;
+    private static final int REQ_MIC = 21;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+
+    private int dp(float v) {
+        return Math.round(v * getResources().getDisplayMetrics().density);
+    }
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        // 음성 창이 떠 있는 동안 오버레이 딸기와 말풍선은 숨깁니다. 겹쳐 보이지 않게요.
+        OverlayService.setForegroundHidden(true);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        root.setPadding(dp(16), dp(16), dp(16), dp(28));
+        root.setBackground(null);
+        root.setOnClickListener(v -> finish());
+
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setPadding(dp(12), dp(8), dp(14), dp(8));
+        CharacterStore.Character character = CharacterStore.saved(this);
+        // 뒤 글자와 겹쳐 보이지 않게 카드 배경을 또렷하게 깝니다.
+        GradientDrawable cardBg = new GradientDrawable();
+        cardBg.setColor(Color.rgb(255, 250, 244));
+        cardBg.setCornerRadius(dp(24));
+        cardBg.setStroke(dp(2), Color.rgb(238, 180, 165));
+        card.setBackground(cardBg);
+        card.setElevation(0f);
+        card.setOutlineProvider(null);
+        card.setOnClickListener(v -> { });
+
+        pet = new ImageView(this);
+        CharacterStore.applyCharacter(pet, character, R.drawable.listen);
+        pet.setContentDescription(character == null
+                ? "딸기" : "딸기 · " + character.name);
+        card.addView(pet, new LinearLayout.LayoutParams(dp(54), dp(94)));
+
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        texts.setPadding(dp(14), 0, 0, 0);
+        status = new TextView(this);
+        status.setText("듣고 있어요. 말해 주세요.");
+        status.setTextSize(18);
+        status.setTextColor(Color.rgb(60, 40, 35));
+        status.setBackground(null);
+        texts.addView(status);
+        heardView = new TextView(this);
+        heardView.setTextSize(18);
+        heardView.setTextColor(Color.rgb(200, 90, 80));
+        heardView.setPadding(0, dp(6), 0, 0);
+        heardView.setVisibility(View.GONE);
+        texts.addView(heardView);
+        retryButton = bigButton("다시 말하기", v -> {
+            missCount = 0;
+            startListening();
+        });
+        closeButton = bigButton("닫기", v -> finish());
+        retryButton.setVisibility(View.GONE);
+        closeButton.setVisibility(View.GONE);
+        micSettingsButton = bigButton("마이크 켜는 화면으로 가기", v -> {
+            try {
+                Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:" + getPackageName()));
+                startActivity(i);
+            } catch (Exception ignored) { }
+        });
+        micSettingsButton.setVisibility(View.GONE);
+        textInput = new EditText(this);
+        textInput.setHint("여기에 써 주세요");
+        textInput.setTextSize(18);
+        textInput.setSingleLine(true);
+        textInput.setVisibility(View.GONE);
+        texts.addView(textInput);
+        textSubmitButton = bigButton("이대로 해 줘", v -> {
+            String typed = textInput.getText().toString().trim();
+            if (typed.isEmpty()) return;
+            java.util.ArrayList<String> list = new java.util.ArrayList<>();
+            list.add(typed);
+            handled = false;
+            retryShown = false;
+            textInput.setVisibility(View.GONE);
+            textSubmitButton.setVisibility(View.GONE);
+            handleHeard(list);
+        });
+        textSubmitButton.setVisibility(View.GONE);
+        texts.addView(textSubmitButton);
+        texts.addView(retryButton);
+        texts.addView(micSettingsButton);
+        texts.addView(closeButton);
+        card.addView(texts, new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        int screenW = getResources().getDisplayMetrics().widthPixels;
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                Math.min(screenW - dp(32), dp(380)),
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        root.addView(card, lp);
+        setContentView(root);
+
+        tts = new TextToSpeech(this, st -> {
+            if (st == TextToSpeech.SUCCESS && tts != null) {
+                tts.setLanguage(Locale.KOREAN);
+                tts.setPitch(1.35f);
+                tts.setSpeechRate(1.05f);
+                ttsReady = true;
+                if (pendingSpeech != null && SpeechGate.shouldSpeak(this, false)) {
+                    tts.speak(pendingSpeech, TextToSpeech.QUEUE_FLUSH, null, "voice");
+                    pendingSpeech = null;
+                }
+            }
+        });
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) {
+            showMicGuide();
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
+        } else {
+            startListening();
+        }
+    }
+
+    /** 듣는 동안에도 표정을 바꾸고 고개를 기울이며 살아 있게 움직입니다. */
+    private void startAliveWhileListening() {
+        if (aliveAnimating) return;
+        aliveAnimating = true;
+        Runnable step = new Runnable() {
+            @Override public void run() {
+                if (!aliveAnimating || handled || isFinishing()) return;
+                aliveStep++;
+                int[] faces = {R.drawable.listen, R.drawable.think,
+                        R.drawable.happy, R.drawable.listen, R.drawable.surprised};
+                CharacterStore.applyCharacter(pet, CharacterStore.saved(VoiceActivity.this),
+                        faces[aliveStep % faces.length]);
+                float tilt = (aliveStep % 2 == 0) ? -6f : 6f;
+                pet.animate().rotation(tilt).translationY(aliveStep % 3 == 0 ? -dp(5) : 0f)
+                        .scaleX(1.03f).scaleY(0.97f).setDuration(420)
+                        .withEndAction(() -> pet.animate().rotation(0f).translationY(0f)
+                                .scaleX(1f).scaleY(1f).setDuration(420).start())
+                        .start();
+                handler.postDelayed(this, 950);
+            }
+        };
+        handler.post(step);
+    }
+
+    private void stopAlive() {
+        aliveAnimating = false;
+        if (pet != null) pet.animate().cancel();
+    }
+
+    private void speak(String text) {
+        // 공공장소이거나 소리가 꺼져 있으면 음성으로 말하지 않고 글자로만 보여 줍니다.
+        // 유튜브·넷플릭스·인스타 같은 영상 앱에서 온 경우도 말풍선(글자)으로만 말합니다.
+        if (!SpeechGate.shouldSpeak(this, false)
+                || SpeechGate.needsPlaceChoice(this)) {
+            // 아직 말하기 방식을 안 골랐으면 공공장소일 수 있어 글자로만 보여 주고,
+            // 돌아가면 딸기가 말풍선으로 할지 음성으로 할지 물어봅니다.
+            pendingSpeech = null;
+            return;
+        }
+        if (tts != null && ttsReady) {
+            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "voice");
+        } else {
+            pendingSpeech = text;
+        }
+    }
+
+    /** 마이크가 꺼져 있으면 말풍선과 음성으로 알려 주고 켜는 화면으로 데려갑니다. */
+    private void showMicGuide() {
+        retryShown = true;
+        listening = false;
+        status.setText("이거 켜 주세요. 마이크예요.");
+        heardView.setText("마이크를 허용해야 말을 들을 수 있어요.\n아래 버튼을 누르면 켜는 화면으로 가요. 권한 → 마이크 → 허용을 눌러 주세요.");
+        heardView.setTextSize(20);
+        heardView.setVisibility(View.VISIBLE);
+        CharacterStore.applyCharacter(pet, CharacterStore.saved(this), R.drawable.listen);
+        retryButton.setVisibility(View.GONE);
+        micSettingsButton.setVisibility(View.VISIBLE);
+        closeButton.setVisibility(View.VISIBLE);
+        speak("이거 켜 주세요. 마이크예요. 아래 버튼을 누르면 켜는 화면으로 가요.");
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // 마이크 켜는 화면에서 돌아오면 바로 듣기 시작합니다.
+        if (!handled && !listening
+                && checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                        == PackageManager.PERMISSION_GRANTED
+                && micSettingsButton != null
+                && micSettingsButton.getVisibility() == View.VISIBLE) {
+            micSettingsButton.setVisibility(View.GONE);
+            heardView.setVisibility(View.GONE);
+            retryShown = false;
+            startListening();
+        }
+    }
+
+    private Button bigButton(String text, View.OnClickListener click) {
+        Button b = new Button(this);
+        b.setText(text);
+        b.setTextSize(20);
+        b.setAllCaps(false);
+        b.setMinHeight(dp(60));
+        b.setTextColor(Color.WHITE);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(Color.rgb(238, 110, 95));
+        bg.setCornerRadius(dp(16));
+        b.setBackground(bg);
+        b.setOnClickListener(click);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(10);
+        b.setLayoutParams(lp);
+        return b;
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions,
+                                           int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_MIC
+                && grantResults.length > 0
+                && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            startListening();
+        } else if (requestCode == REQ_MIC) {
+            showMicGuide();
+        }
+    }
+
+    /** 두 번 이상 못 들으면 텍스트로 써 달라고 창을 띄웁니다. */
+    private void showTextFallback() {
+        if (handled || isFinishing()) return;
+        retryShown = true;
+        listening = false;
+        stopAlive();
+        if (recognizer != null) {
+            try { recognizer.cancel(); } catch (Exception ignored) { }
+        }
+        status.setText("텍스트로 써 주실래요?");
+        heardView.setTextSize(16);
+        heardView.setText("말을 잘 못 들었어요. 아래에 써 주시면 바로 해 드릴게요.");
+        heardView.setVisibility(View.VISIBLE);
+        CharacterStore.applyCharacter(pet, CharacterStore.saved(this), R.drawable.think);
+        textInput.setVisibility(View.VISIBLE);
+        textSubmitButton.setVisibility(View.VISIBLE);
+        retryButton.setVisibility(View.VISIBLE);
+        retryButton.setText("다시 말하기");
+        closeButton.setVisibility(View.VISIBLE);
+        speak("텍스트로 써 주실래요?");
+        textInput.requestFocus();
+    }
+
+    private void showRetry(String message) {
+        if (handled || retryShown || isFinishing()) return;
+        retryShown = true;
+        stopAlive();
+        listening = false;
+        if (recognizer != null) {
+            try { recognizer.cancel(); } catch (Exception ignored) { }
+        }
+        status.setText(message);
+        if (heardView != null) heardView.setVisibility(View.GONE);
+        if (micSettingsButton != null) micSettingsButton.setVisibility(View.GONE);
+        CharacterStore.applyCharacter(pet, CharacterStore.saved(this), R.drawable.sad);
+        retryButton.setVisibility(View.VISIBLE);
+        closeButton.setVisibility(View.VISIBLE);
+    }
+
+    /** 못 들었을 때 창을 겹쳐 띄우지 않고, 한 번은 바로 다시 듣습니다. */
+    private void onMissed() {
+        if (handled || retryShown || isFinishing()) return;
+        listening = false;
+        missCount++;
+        if (missCount == 1) {
+            status.setText("못 들었어요. 다시 말해 주세요.");
+            CharacterStore.applyCharacter(pet, CharacterStore.saved(this), R.drawable.listen);
+            if (recognizer != null) {
+                try { recognizer.cancel(); } catch (Exception ignored) { }
+            }
+            handler.postDelayed(() -> {
+                if (!handled && !isFinishing()) startListening();
+            }, 450);
+        } else {
+            showTextFallback();
+        }
+    }
+
+    private void startListening() {
+        if (listening || handled) return;
+        retryShown = false;
+        retryButton.setVisibility(View.GONE);
+        closeButton.setVisibility(View.GONE);
+        if (micSettingsButton != null) micSettingsButton.setVisibility(View.GONE);
+        if (heardView != null) heardView.setVisibility(View.GONE);
+        if (textInput != null) textInput.setVisibility(View.GONE);
+        if (textSubmitButton != null) textSubmitButton.setVisibility(View.GONE);
+        CharacterStore.applyCharacter(pet, CharacterStore.saved(this), R.drawable.listen);
+        status.setText("듣고 있어요. 말해 주세요.");
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            showRetry("이 기기에서는 음성 인식을 열지 못했어요.");
+            return;
+        }
+        {
+            // 구글 음성 화면을 띄우지 않고 동치미 안에서 바로 듣습니다.
+            // 두 번 누를 때마다 인식기를 새로 만들어, 앞 인식기가 남아 막히는 일을 없앱니다.
+            if (recognizer != null) {
+                try { recognizer.cancel(); } catch (Exception ignored) { }
+                try { recognizer.destroy(); } catch (Exception ignored) { }
+                recognizer = null;
+            }
+            recognizer = SpeechRecognizer.createSpeechRecognizer(this);
+            recognizer.setRecognitionListener(new RecognitionListener() {
+                @Override public void onReadyForSpeech(Bundle params) { }
+                @Override public void onBeginningOfSpeech() {
+                    status.setText("듣고 있어요…");
+                }
+                @Override public void onRmsChanged(float rmsdB) { }
+                @Override public void onBufferReceived(byte[] buffer) { }
+                @Override public void onEndOfSpeech() { }
+                @Override public void onError(int error) {
+                    if (handled) return;
+                    listening = false;
+                    if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
+                        showMicGuide();
+                    } else if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) {
+                        handler.postDelayed(() -> {
+                            if (!handled && !isFinishing()) startListening();
+                        }, 900);
+                    } else {
+                        onMissed();
+                    }
+                }
+                @Override public void onResults(Bundle results) {
+                    ArrayList<String> heard = results.getStringArrayList(
+                            SpeechRecognizer.RESULTS_RECOGNITION);
+                    if (heard == null || heard.isEmpty()) {
+                        onMissed();
+                        return;
+                    }
+                    handleHeard(heard);
+                }
+                @Override public void onPartialResults(Bundle partial) {
+                    ArrayList<String> heard = partial.getStringArrayList(
+                            SpeechRecognizer.RESULTS_RECOGNITION);
+                    if (heard != null && !heard.isEmpty()
+                            && heard.get(0) != null && !heard.get(0).trim().isEmpty()) {
+                        String partialText = heard.get(0).trim();
+                        String wakeName = NameStore.name(VoiceActivity.this);
+                        if (OverlayService.isWakeWord(
+                                partialText.replace(" ", ""),
+                                wakeName.replace(" ", ""))) {
+                            status.setText("네! 말해 주세요.");
+                        } else {
+                            status.setText("듣고 있어요…");
+                            heardView.setTextSize(18);
+                            heardView.setText("“" + partialText + "”");
+                            heardView.setVisibility(View.VISIBLE);
+                        }
+                        // 버스 번호가 들리면 끝까지 기다리지 않고 바로 연결합니다.
+                        String flatPartial = Commands.normalizeNumbers(partialText.replace(" ", ""));
+                        boolean appWords = flatPartial.contains("카카오톡") || flatPartial.contains("카톡")
+                                || flatPartial.contains("열어") || flatPartial.contains("전화")
+                                || flatPartial.contains("유튜브") || flatPartial.contains("네이버");
+                        if (!handled && !appWords && flatPartial.matches(".*\\d{3,5}.*")
+                                && ((flatPartial.contains("버스") && flatPartial.contains("언제"))
+                                || flatPartial.matches("\\d{3,5}"))) {
+                            handleHeard(heard);
+                        }
+                    }
+                }
+                @Override public void onEvent(int eventType, Bundle params) { }
+            });
+        }
+        Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ko-KR");
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ko-KR");
+        i.putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false);
+        i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5);
+        i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+        i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
+        i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false);
+        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2500);
+        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2500);
+        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 1200);
+        try {
+            listening = true;
+            startAliveWhileListening();
+            recognizer.startListening(i);
+        } catch (Exception e) {
+            showRetry("음성 인식을 열지 못했어요.");
+        }
+    }
+
+    private int scoreHeard(String text, Commands.Result r) {
+        String flat = text == null ? "" : text.replace(" ", "");
+        int score = 0;
+        if (r.launchIntent != null) score += 50;
+        if (r.needsConfirm) score += 30;
+        if (r.appName != null && !r.appName.isEmpty()) score += 20;
+        String[] keys = {"카카오톡", "카톡", "열어", "전화", "유튜브", "네이버",
+                "날씨", "알람", "노래", "눌러", "스크린", "버스"};
+        for (String k : keys) if (flat.contains(k)) score += 10;
+        return score;
+    }
+
+    private void handleHeard(ArrayList<String> heard) {
+        if (handled) return;
+        listening = false;
+        stopAlive();
+        // 들린 후보 중 명령으로 맞는 것을 고릅니다. 앱 이름이 있는 후보를 먼저 봅니다.
+        String text = heard.get(0);
+        Commands.Result r = Commands.handle(this, text);
+        int bestScore = scoreHeard(text, r);
+        for (int i = 1; i < heard.size(); i++) {
+            Commands.Result alt = Commands.handle(this, heard.get(i));
+            int score = scoreHeard(heard.get(i), alt);
+            if (score > bestScore) {
+                bestScore = score;
+                text = heard.get(i);
+                r = alt;
+            }
+        }
+        handled = true;
+        status.setText(r.reply);
+        speak(r.reply);
+        pet.animate().translationY(-dp(10)).scaleX(1.06f).scaleY(0.94f).setDuration(180)
+                .withEndAction(() -> pet.animate().translationY(0f).scaleX(1f).scaleY(1f)
+                        .setDuration(220).start()).start();
+        heardView.setTextSize(18);
+        heardView.setText("“" + text + "”");
+        heardView.setVisibility(View.VISIBLE);
+        CharacterStore.applyCharacter(pet, CharacterStore.saved(this), R.drawable.happy);
+
+        if (r.needsConfirm) {
+            // 보내기·결제·삭제·송금만 확인합니다. 확인해도 자동 실행하지 않습니다.
+            boolean isCall = r.appName != null && r.appName.startsWith("__call__:");
+            String[] callParts = isCall ? r.appName.split(":", 3) : new String[0];
+            new AlertDialog.Builder(this)
+                    .setTitle("확인이 필요해요")
+                    .setMessage(isCall ? r.reply : "“" + text + "”\n보내기, 결제, 삭제, 송금은 딸기가 혼자 실행하지 않아요. 내용을 직접 확인해 주세요.")
+                    .setPositiveButton(isCall ? "전화 앱 열기" : "알겠어요", (d, w) -> {
+                        if (isCall && callParts.length == 3 && !callParts[2].isEmpty()) {
+                            Intent dial = new Intent(Intent.ACTION_DIAL,
+                                    android.net.Uri.parse("tel:" + callParts[2]));
+                            dial.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                            try { startActivity(dial); } catch (Exception ignored) { }
+                        } else if (isCall) {
+                            // 연락처 허용을 왜 필요한지 설명하고 동의를 받습니다.
+                            if (checkSelfPermission(Manifest.permission.READ_CONTACTS)
+                                    != PackageManager.PERMISSION_GRANTED) {
+                                requestPermissions(new String[]{Manifest.permission.READ_CONTACTS}, 22);
+                            }
+                        }
+                        finish();
+                    })
+                    .setNegativeButton("취소", (d, w) -> finish())
+                    .setOnCancelListener(d -> finish())
+                    .show();
+            return;
+        }
+        if (r.appName != null && (r.appName.startsWith("__chat_tap__:")
+                || r.appName.startsWith("__scroll__:"))) {
+            boolean isScroll = r.appName.startsWith("__scroll__:");
+            String who = isScroll ? "스크린"
+                    : r.appName.substring("__chat_tap__:".length());
+            if (!ChatTapService.isEnabled(this)) {
+                // 접근성이 왜 필요한지 설명하고 동의를 받은 뒤 설정으로 보냅니다.
+                new AlertDialog.Builder(this)
+                        .setTitle("화면 눌러 주기를 켜 주세요")
+                        .setMessage("딸기가 화면에서 “" + who + "” 글자나 아이콘을 찾아 "
+                                + "그 자리로 가서 눌러 주려면 접근성 허용이 필요해요.\n\n"
+                                + "자주 누르는 이름과 자리만 이 기기 안에 기억하고 밖으로 보내지 않아요. "
+                                + "보내기, 결제, 삭제, 매수, 매도는 누르지 않아요.\n\n"
+                                + "처음 한 번만 순서대로 해 주세요.\n"
+                                + "1. 설정 → 애플리케이션 → 동치미\n"
+                                + "2. 오른쪽 위 점 세 개 ⋮ 누르기\n"
+                                + "3. 제한된 설정 허용 누르기\n"
+                                + "4. 접근성 → 설치된 앱\n"
+                                + "5. 동치미 채팅 눌러 주기 → 켜기\n\n"
+                                + "처음 한 번만 하면 업데이트해도 그대로 유지돼요.")
+                        .setPositiveButton("접근성 설정 열기", (d, w) -> {
+                            try {
+                                startActivity(new Intent(
+                                        android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));
+                            } catch (Exception ignored) { }
+                            finish();
+                        })
+                        .setNegativeButton("취소", (d, w) -> finish())
+                        .setOnCancelListener(d -> finish())
+                        .show();
+                return;
+            }
+            // 음성 창을 닫아 카카오톡이 보이게 한 뒤, 딸기가 가서 눌러 줍니다.
+            if (OverlayService.isRunning()) {
+                Intent svc = new Intent(this, OverlayService.class);
+                svc.setAction(isScroll ? OverlayService.ACTION_SCROLL
+                        : OverlayService.ACTION_TAP_CHAT);
+                svc.putExtra(OverlayService.EXTRA_TEXT,
+                        isScroll ? r.appName.substring("__scroll__:".length()) : who);
+                try { startService(svc); } catch (Exception ignored) { }
+            } else {
+                ChatTapService tapper = ChatTapService.running();
+                if (tapper != null) {
+                    if (isScroll) tapper.scrollScreen(r.appName.endsWith("down"));
+                    else tapper.findAndTap(who);
+                }
+            }
+            handler.postDelayed(this::finish, 350);
+            return;
+        }
+        if ("__hide__".equals(r.appName)) {
+            getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit()
+                    .putBoolean("pet_hidden", true).apply();
+            stopService(new Intent(this, OverlayService.class));
+            handler.postDelayed(this::finish, 700);
+            return;
+        }
+        if (r.launchIntent != null) {
+            // 앱 열기는 묻지 않고 바로 실행합니다.
+            if (OverlayService.isRunning()) {
+                Intent svc = new Intent(this, OverlayService.class);
+                svc.setAction(OverlayService.ACTION_OPEN);
+                svc.putExtra(OverlayService.EXTRA_TEXT, r.appName);
+                try { startService(svc); } catch (Exception ignored) { }
+            }
+            final Commands.Result launchResult = r;
+            handler.postDelayed(() -> {
+                if (!isFinishing() && openDirectly(launchResult)) finish();
+            }, 250);
+            return;
+        }
+        if (OverlayService.isRunning()) {
+            Intent svc = new Intent(this, OverlayService.class);
+            svc.setAction(OverlayService.ACTION_SAY);
+            svc.putExtra(OverlayService.EXTRA_TEXT, r.reply);
+            try { startService(svc); } catch (Exception ignored) { }
+        }
+        handler.postDelayed(this::finish, 1600);
+    }
+
+    private boolean openDirectly(Commands.Result r) {
+        r.launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            startActivity(r.launchIntent);
+            return true;
+        } catch (Exception e) {
+            // 네이버 앱이 없으면 같은 검색 주소를 브라우저로 엽니다.
+            if (r.launchIntent.getPackage() != null
+                    && r.launchIntent.getData() != null) {
+                try {
+                    Intent web = new Intent(Intent.ACTION_VIEW, r.launchIntent.getData());
+                    web.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(web);
+                    return true;
+                } catch (Exception ignored) { }
+            }
+            handled = false;
+            showRetry("그 앱을 열지 못했어요. 다시 말해 주세요.");
+            return false;
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        stopAlive();
+        // 음성 창이 닫히면 딸기가 다시 바탕화면 위에 나타납니다.
+        OverlayService.setForegroundHidden(false);
+        handler.removeCallbacksAndMessages(null);
+        if (recognizer != null) {
+            try { recognizer.cancel(); } catch (Exception ignored) { }
+            try { recognizer.destroy(); } catch (Exception ignored) { }
+            recognizer = null;
+        }
+        if (tts != null) {
+            tts.stop();
+            tts.shutdown();
+            tts = null;
+        }
+        super.onDestroy();
+    }
+}

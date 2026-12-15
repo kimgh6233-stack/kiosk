@@ -1,0 +1,788 @@
+package com.dongchimi.app;
+
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.provider.AlarmClock;
+import android.provider.ContactsContract;
+import android.provider.MediaStore;
+import android.provider.Settings;
+import android.net.Uri;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/** 말로 시킨 내용을 알아듣고, 열 앱을 찾습니다. */
+public class Commands {
+
+    public static class Result {
+        public String reply;
+        public Intent launchIntent;   // 열 앱이 있으면 들어갑니다.
+        public String appName;
+        public boolean needsConfirm;
+    }
+
+    // 긴 이름을 먼저 둡니다. "네이버지도"가 "네이버"에 먼저 걸리면 안 됩니다.
+    private static final Map<String, String> KNOWN = new LinkedHashMap<>();
+    static {
+        KNOWN.put("네이버지도", "com.nhn.android.nmap");
+        KNOWN.put("배달의민족", "com.sampleapp");
+        KNOWN.put("인스타그램", "com.instagram.android");
+        KNOWN.put("카카오톡", "com.kakao.talk");
+        KNOWN.put("넷플릭스", "com.netflix.mediaclient");
+        KNOWN.put("유튜브", "com.google.android.youtube");
+        KNOWN.put("유투브", "com.google.android.youtube");
+        KNOWN.put("네이버", "com.nhn.android.search");
+        KNOWN.put("인스타", "com.instagram.android");
+        KNOWN.put("카톡", "com.kakao.talk");
+        KNOWN.put("크롬", "com.android.chrome");
+        KNOWN.put("토스", "viva.republica.toss");
+        KNOWN.put("배민", "com.sampleapp");
+        KNOWN.put("당근", "com.towneers.www");
+        KNOWN.put("지도", "com.google.android.apps.maps");
+    }
+
+    public static Result handle(Context ctx, String raw) {
+        Result r = new Result();
+        String text = raw == null ? "" : raw.trim();
+        String flat = normalizeNumbers(text.replace(" ", ""));
+        // 부르는 말이 앞에 붙어 있으면 떼고 명령만 봅니다.
+        // 사용자가 지은 이름 뒤에 아·야를 붙인 형태도 포함합니다.
+        String givenName = NameStore.name(ctx).replace(" ", "");
+        for (String wake : new String[]{"동치미야", "동치미", "동치아", "몽글아",
+                "몽글이야", "몽글이", "딸기야", givenName + "야", givenName + "아"}) {
+            if (flat.startsWith(wake) && flat.length() > wake.length()) {
+                flat = flat.substring(wake.length());
+                break;
+            }
+        }
+
+        if (flat.isEmpty()) {
+            r.reply = "못 들었어요. 다시 말해 주세요.";
+            return r;
+        }
+        // "열지 마"처럼 하지 말라는 말이면 열지 않습니다.
+        if (flat.contains("열지마") || flat.contains("켜지마") || flat.contains("하지마")) {
+            r.reply = "알겠어요. 열지 않을게요.";
+            return r;
+        }
+        if (flat.contains("숨겨") || flat.contains("들어가줘") || flat.contains("사라져")) {
+            r.reply = "알겠어요. 설정에서 다시 띄울 수 있어요.";
+            r.appName = "__hide__";
+            return r;
+        }
+
+
+        // "엄마한테 전화 걸어줘": 연락처에서 찾아 전화 앱으로 연결하되, 걸기 전 확인합니다.
+        if (flat.contains("전화") && (flat.contains("걸어") || flat.contains("전화해"))) {
+            String who = flat.replace("한테전화걸어줘", "").replace("에게전화걸어줘", "")
+                    .replace("전화걸어줘", "").replace("전화해줘", "")
+                    .replace("딸기야", "").replace("동치미야", "").replace("동치미", "").replace("동치아", "").replace("몽글아", "").replace("몽글이야", "").replace("몽글이", "").trim();
+            if (who.isEmpty()) who = "엄마";
+            String number = findContactNumber(ctx, who);
+            r.needsConfirm = true;
+            r.appName = "__call__:" + who + ":" + (number == null ? "" : number);
+            r.reply = number == null
+                    ? who + " 연락처를 찾지 못했어요. 연락처 허용이 필요할 수 있어요."
+                    : who + "에게 전화 걸까요? 확인하면 전화 앱이 열려요.";
+            return r;
+        }
+        // 알람·타이머
+        if (flat.contains("알람") || flat.contains("타이머")) {
+            java.util.regex.Matcher hm = java.util.regex.Pattern
+                    .compile("(\\d{1,2})시(\\d{1,2})?분?").matcher(flat);
+            if (flat.contains("알람") && hm.find()) {
+                int hour = Integer.parseInt(hm.group(1));
+                int minute = hm.group(2) == null ? 0 : Integer.parseInt(hm.group(2));
+                if (flat.contains("오후") && hour < 12) hour += 12;
+                r.appName = "알람";
+                r.launchIntent = new Intent(AlarmClock.ACTION_SET_ALARM)
+                        .putExtra(AlarmClock.EXTRA_HOUR, hour)
+                        .putExtra(AlarmClock.EXTRA_MINUTES, minute)
+                        .putExtra(AlarmClock.EXTRA_SKIP_UI, false);
+                r.reply = hour + "시 " + minute + "분 알람을 열게요.";
+                return r;
+            }
+            java.util.regex.Matcher tm = java.util.regex.Pattern
+                    .compile("(\\d{1,3})분").matcher(flat);
+            if (tm.find()) {
+                int minutes = Integer.parseInt(tm.group(1));
+                r.appName = "타이머";
+                r.launchIntent = new Intent(AlarmClock.ACTION_SET_TIMER)
+                        .putExtra(AlarmClock.EXTRA_LENGTH, minutes * 60)
+                        .putExtra(AlarmClock.EXTRA_SKIP_UI, false);
+                r.reply = minutes + "분 타이머를 열게요.";
+                return r;
+            }
+            r.appName = "알람";
+            r.launchIntent = new Intent(AlarmClock.ACTION_SHOW_ALARMS);
+            r.reply = "알람을 열어 드릴게요.";
+            return r;
+        }
+
+        // "스크린 내려줘" / "스크린 올려줘": 딸기가 점프할 때마다 화면이 한 칸씩 움직입니다.
+        if ((flat.contains("스크린") || flat.contains("화면") || flat.contains("스크롤"))
+                && (flat.contains("내려") || flat.contains("올려"))) {
+            boolean down = flat.contains("내려");
+            r.appName = "__scroll__:" + (down ? "down" : "up");
+            r.reply = down ? "점프점프 하면서 스크린을 내려 드릴게요."
+                    : "점프점프 하면서 스크린을 올려 드릴게요.";
+            return r;
+        }
+
+        // "딸기야 친누나 채팅 눌러": 카카오톡 채팅 목록에서 그 이름을 찾아 눌러 줍니다.
+        // 보내기·결제·삭제·송금 글자는 여기서도 누르지 않습니다.
+        if ((flat.contains("채팅") || flat.contains("카카오톡에서") || flat.contains("카톡에서"))
+                && (flat.contains("눌러") || flat.contains("열어") || flat.contains("들어가"))) {
+            String who = flat.replace("딸기야", "").replace("동치미야", "").replace("동치미", "").replace("동치아", "").replace("몽글아", "").replace("몽글이야", "").replace("몽글이", "").replace("몽글아", "")
+                    .replace("카카오톡에서", "").replace("카톡에서", "")
+                    .replace("채팅방", "").replace("채팅창", "").replace("채팅", "")
+                    .replace("눌러줘", "").replace("눌러", "")
+                    .replace("열어줘", "").replace("열어", "")
+                    .replace("들어가줘", "").replace("들어가", "").trim();
+            if (!who.isEmpty() && !who.equals("카카오톡") && !who.equals("카톡")) {
+                r.appName = "__chat_tap__:" + who;
+                r.reply = who + " 채팅을 찾아서 눌러 드릴게요.";
+                return r;
+            }
+        }
+
+        // "토스증권 눌러줘", "친누나 톡 쳐줘": 화면에서 그 이름을 찾아 톡 치고 열어 줍니다.
+        // 학습시키는 거라, 자주 누르는 이름과 자리는 기기 안에만 기억합니다.
+        {
+            String tapFlat = flat.replace("딸기야", "").replace("동치미야", "").replace("동치미", "").replace("동치아", "").replace("몽글아", "").replace("몽글이야", "").replace("몽글이", "").replace("몽글아", "");
+            String tapName = null;
+            for (String suffix : new String[]{"톡쳐줘", "톡쳐", "눌러줘", "눌러", "쳐줘"}) {
+                if (tapFlat.endsWith(suffix) && tapFlat.length() > suffix.length()) {
+                    tapName = tapFlat.substring(0, tapFlat.length() - suffix.length());
+                    break;
+                }
+            }
+            if (tapName != null) {
+                tapName = tapName.replace("채팅방", "").replace("채팅창", "").replace("채팅", "").trim();
+                boolean dangerous = tapName.contains("보내기") || tapName.contains("결제")
+                        || tapName.contains("삭제") || tapName.contains("송금")
+                        || tapName.contains("이체") || tapName.contains("매수")
+                        || tapName.contains("매도") || tapName.contains("주문");
+                if (tapName.length() >= 2 && !dangerous && !KNOWN.containsKey(tapName)) {
+                    r.appName = "__chat_tap__:" + tapName;
+                    r.reply = tapName + " 찾아서 톡 눌러 드릴게요.";
+                    return r;
+                }
+            }
+        }
+
+        // 보내기·결제·삭제·송금은 말만으로 실행하지 않습니다.
+        if (flat.contains("보내") || flat.contains("전송") || flat.contains("결제")
+                || flat.contains("삭제") || flat.contains("송금") || flat.contains("이체")) {
+            r.needsConfirm = true;
+            r.reply = "보내기, 결제, 삭제, 송금은 확인이 필요해요. 실행하지 않았어요.";
+            return r;
+        }
+
+
+
+        // 211~500번 생활 기능 (가벼운 연결 방식, 불법·법적 위험 항목 제외)
+        Result more = MoreFeatures.handle(flat, text);
+        if (more != null) return more;
+
+        // 151~210번 생활 기능 (운세는 재미용, 금융·법률은 정보 연결만)
+        Result daily = DailyFeatures.handle(flat, text);
+        if (daily != null) return daily;
+
+        // 오늘 운세·타로 한 장 맛보기. 자세한 리딩은 웹사이트·크몽·인스타로 연결합니다.
+        if (flat.contains("타로") || flat.contains("운세")) {
+            String[] cards = {"하얀 늑대", "붉은 판다", "하얀 백조", "황금 올빼미", "은여우",
+                    "황금 사슴", "검은 표범", "하얀 토끼", "플라밍고", "공작"};
+            int idx = Math.abs((int) (System.currentTimeMillis() / 86400000L)) % cards.length;
+            r.appName = "타로";
+            r.launchIntent = new Intent(Intent.ACTION_VIEW,
+                    Uri.parse("https://kmong.com/gig/906411"));
+            r.reply = "오늘의 맛보기 카드는 " + cards[idx] + "예요. 재미로 보는 카드예요. "
+                    + "자세한 리딩은 동물 타로 웹사이트와 크몽에서 1장 5,000원, 3장 8,000원, 5장 12,000원이에요. "
+                    + "인스타그램 @tonight.animaltarot에서도 볼 수 있어요.";
+            return r;
+        }
+        if (flat.contains("인스타") && flat.contains("타로")) {
+            r.appName = "인스타그램";
+            r.launchIntent = new Intent(Intent.ACTION_VIEW,
+                    Uri.parse("https://www.instagram.com/tonight.animaltarot"));
+            r.reply = "kingcarrot타로 인스타그램을 열어 드릴게요.";
+            return r;
+        }
+        // 약·물 알림은 알람으로 연결합니다.
+        if (flat.contains("약") && (flat.contains("알림") || flat.contains("먹"))) {
+            r.appName = "알람";
+            r.launchIntent = new Intent(AlarmClock.ACTION_SHOW_ALARMS);
+            r.reply = "약 알람을 알람 앱에서 맞춰 드릴게요.";
+            return r;
+        }
+        if (flat.contains("물") && (flat.contains("알림") || flat.contains("마시"))) {
+            r.appName = "타이머";
+            r.launchIntent = new Intent(AlarmClock.ACTION_SET_TIMER)
+                    .putExtra(AlarmClock.EXTRA_LENGTH, 3600)
+                    .putExtra(AlarmClock.EXTRA_SKIP_UI, false);
+            r.reply = "한 시간 뒤 물 마시기 타이머를 열게요.";
+            return r;
+        }
+        // 주차 위치 기억
+        if (flat.contains("주차")) {
+            android.content.SharedPreferences prefs =
+                    ctx.getSharedPreferences("dongchimi_pet", Context.MODE_PRIVATE);
+            if (flat.contains("어디") || flat.contains("찾")) {
+                String saved = prefs.getString("parking", "");
+                r.reply = saved == null || saved.isEmpty()
+                        ? "아직 주차 위치를 기억하지 못했어요. 주차했다고 말해 주세요."
+                        : "주차 위치는 " + saved + "예요.";
+            } else {
+                String place = text.replace("주차했어", "").replace("주차", "").trim();
+                if (place.isEmpty()) place = "지금 자리";
+                prefs.edit().putString("parking", place).apply();
+                r.reply = "주차 위치를 기억했어요: " + place;
+            }
+            return r;
+        }
+        // 장보기 목록
+        if (flat.contains("장보기") || flat.contains("사야")) {
+            android.content.SharedPreferences prefs =
+                    ctx.getSharedPreferences("dongchimi_pet", Context.MODE_PRIVATE);
+            if (flat.contains("뭐") || flat.contains("목록")) {
+                String list = prefs.getString("shopping", "");
+                r.reply = list == null || list.isEmpty() ? "장보기 목록이 비어 있어요."
+                        : "장보기 목록이에요: " + list;
+            } else {
+                String item = text.replace("장보기에", "").replace("장보기", "")
+                        .replace("사야 해", "").replace("추가해줘", "").trim();
+                String old = prefs.getString("shopping", "");
+                String next = old == null || old.isEmpty() ? item : old + ", " + item;
+                prefs.edit().putString("shopping", next).apply();
+                r.reply = "장보기 목록에 넣었어요: " + item;
+            }
+            return r;
+        }
+        // 녹음·QR·와이파이·블루투스·배터리
+        if (flat.contains("녹음")) {
+            r.appName = "녹음";
+            r.launchIntent = new Intent(MediaStore.Audio.Media.RECORD_SOUND_ACTION);
+            r.reply = "녹음 앱을 열어 드릴게요. 시작은 직접 눌러 주세요.";
+            return r;
+        }
+        if (flat.contains("qr") || flat.contains("큐알")) {
+            r.appName = "카메라";
+            r.launchIntent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+            r.reply = "QR을 찍을 수 있게 카메라를 열어 드릴게요.";
+            return r;
+        }
+        if (flat.contains("와이파이")) {
+            r.appName = "와이파이 설정";
+            r.launchIntent = new Intent(Settings.ACTION_WIFI_SETTINGS);
+            r.reply = "와이파이 설정을 열어 드릴게요.";
+            return r;
+        }
+        if (flat.contains("블루투스")) {
+            r.appName = "블루투스 설정";
+            r.launchIntent = new Intent(Settings.ACTION_BLUETOOTH_SETTINGS);
+            r.reply = "블루투스 설정을 열어 드릴게요.";
+            return r;
+        }
+        if (flat.contains("배터리")) {
+            android.content.IntentFilter f =
+                    new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED);
+            Intent battery = ctx.registerReceiver(null, f);
+            int level = battery == null ? -1 : battery.getIntExtra("level", -1);
+            int scale = battery == null ? 100 : battery.getIntExtra("scale", 100);
+            int pct = level < 0 ? -1 : Math.round(level * 100f / scale);
+            r.reply = pct < 0 ? "배터리를 확인하지 못했어요." : "배터리는 " + pct + "퍼센트예요.";
+            return r;
+        }
+        // 오늘 일정 브리핑·잠자기 전
+        if (flat.contains("브리핑") || flat.contains("잠자기전") || flat.contains("내일")) {
+            r.appName = "캘린더";
+            r.launchIntent = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR);
+            r.reply = "일정을 열어 드릴게요. 내일 날씨는 네이버에서 확인해 드릴게요.";
+            return r;
+        }
+        // 기분 기록·위로
+        if (flat.contains("기분") && (flat.contains("기록") || flat.contains("안좋") || flat.contains("슬프"))) {
+            android.content.SharedPreferences prefs =
+                    ctx.getSharedPreferences("dongchimi_pet", Context.MODE_PRIVATE);
+            prefs.edit().putString("mood_" + (System.currentTimeMillis() / 86400000L), text).apply();
+            r.reply = "오늘 기분을 기록했어요. 힘든 날엔 쉬어도 돼요. 옆에 있을게요.";
+            return r;
+        }
+        // 생일·기념일
+        if (flat.contains("생일") || flat.contains("기념일")) {
+            r.appName = "캘린더";
+            r.launchIntent = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR);
+            r.reply = "생일과 기념일은 캘린더에서 챙길 수 있게 열어 드릴게요.";
+            return r;
+        }
+
+
+
+        // 놀이·생활 알림 (퀴즈, 꿈 해몽, 이름 궁합, 영상 편집, 게임 추천, 보드게임 규칙,
+        // 일본어·중국어 인사, 오늘의 단어, 달 모양, 낚시 물때는 넣지 않았습니다)
+        if (flat.contains("명언")) {
+            String[] quotes = {"오늘도 한 걸음이면 돼요.", "쉬는 것도 일이에요.", "작게 시작하면 오래 가요."};
+            r.reply = quotes[Math.abs((int)(System.currentTimeMillis()/86400000L)) % quotes.length];
+            return r;
+        }
+        if (flat.contains("끝말잇기")) { r.reply = "끝말잇기 시작해요. 사과! 다음은 과로 시작해요."; return r; }
+        if (flat.contains("가위바위보")) {
+            String[] hands = {"가위", "바위", "보"};
+            r.reply = "가위바위보! 저는 " + hands[new java.util.Random().nextInt(3)] + "예요.";
+            return r;
+        }
+        if (flat.contains("주사위")) { r.reply = "주사위는 " + (1 + new java.util.Random().nextInt(6)) + "이 나왔어요."; return r; }
+        if (flat.contains("동전")) { r.reply = "동전은 " + (new java.util.Random().nextBoolean() ? "앞면" : "뒷면") + "이에요."; return r; }
+        if (flat.contains("로또")) {
+            java.util.TreeSet<Integer> nums = new java.util.TreeSet<>();
+            java.util.Random rnd = new java.util.Random();
+            while (nums.size() < 6) nums.add(1 + rnd.nextInt(45));
+            r.reply = "재미로 무작위 뽑은 번호예요: " + nums + ". 예측이나 보장이 아니에요.";
+            return r;
+        }
+        if (flat.contains("행운") || flat.contains("오늘의색")) {
+            String[] colors = {"노랑", "초록", "파랑", "분홍", "주황"};
+            r.reply = "오늘의 색깔은 " + colors[Math.abs((int)(System.currentTimeMillis()/86400000L)) % colors.length] + "이에요. 재미로 봐 주세요.";
+            return r;
+        }
+        String[][] reminders = {
+            {"반려동물", "반려동물 돌봄"}, {"식물", "식물 물 주기"}, {"청소", "청소"},
+            {"빨래", "빨래"}, {"쓰레기", "쓰레기 버리는 날"}, {"공과금", "공과금 내는 날"},
+            {"병원예약", "병원 예약"}
+        };
+        for (String[] rem : reminders) {
+            if (flat.contains(rem[0])) {
+                r.appName = "알람";
+                r.launchIntent = new Intent(AlarmClock.ACTION_SHOW_ALARMS);
+                r.reply = rem[1] + " 알림을 알람 앱에서 맞춰 드릴게요.";
+                return r;
+            }
+        }
+        if (flat.contains("약국") || flat.contains("병원찾")) {
+            r.appName = "네이버 검색";
+            r.launchIntent = new Intent(Intent.ACTION_VIEW,
+                    Uri.parse("https://search.naver.com/search.naver?query=" + Uri.encode(text)));
+            r.reply = "가까운 약국과 병원을 네이버에서 찾아 드릴게요.";
+            return r;
+        }
+
+        // 생활 연결 모음: 뉴스·주식·환율·맛집·택배·건강·공부·추천 등
+        String[][] routes = {
+            {"뉴스", "오늘 뉴스", "https://news.naver.com"},
+            {"주식", "주식 가격", "https://search.naver.com/search.naver?query="},
+            {"코인", "코인 가격", "https://search.naver.com/search.naver?query="},
+            {"환율", "환율", "https://search.naver.com/search.naver?query=환율"},
+            {"미세먼지", "미세먼지", "https://search.naver.com/search.naver?query=미세먼지"},
+            {"맛집", "맛집", "https://search.naver.com/search.naver?query=맛집"},
+            {"카페", "카페", "https://search.naver.com/search.naver?query=카페"},
+            {"택배", "택배 조회", "https://search.naver.com/search.naver?query=택배조회"},
+            {"걸음수", "걸음수", "https://search.naver.com/search.naver?query=걸음수"},
+            {"수면", "수면", "https://search.naver.com/search.naver?query=수면"},
+            {"숙제", "숙제 질문", "https://gemini.google.com/app"},
+            {"할일", "오늘 할 일", "https://calendar.google.com"},
+            {"사진글자", "사진 글자", "https://lens.google.com"},
+            {"회화", "외국어 회화", "https://gemini.google.com/app"},
+            {"운동루틴", "운동 루틴", "https://search.naver.com/search.naver?query=운동루틴"},
+            {"레시피", "요리 레시피", "https://search.naver.com/search.naver?query=레시피"},
+            {"영화추천", "영화 추천", "https://search.naver.com/search.naver?query=영화추천"},
+            {"드라마추천", "드라마 추천", "https://search.naver.com/search.naver?query=드라마추천"},
+            {"책추천", "책 추천", "https://search.naver.com/search.naver?query=책추천"},
+            {"게임공략", "게임 공략", "https://search.naver.com/search.naver?query=게임공략"},
+            {"중고가격", "중고 가격", "https://search.naver.com/search.naver?query=중고가격"},
+            {"옷추천", "날씨 옷 추천", "https://search.naver.com/search.naver?query=오늘날씨옷추천"},
+            {"우산", "우산 알림", "https://search.naver.com/search.naver?query=오늘비"},
+            {"선물추천", "생일 선물 추천", "https://search.naver.com/search.naver?query=생일선물추천"},
+            {"명상", "명상 호흡", "https://www.youtube.com/results?search_query=명상호흡"},
+            {"호흡", "호흡", "https://www.youtube.com/results?search_query=호흡명상"},
+        };
+        for (String[] route : routes) {
+            if (flat.contains(route[0])) {
+                String url = route[2];
+                if (url.endsWith("query=")) url += Uri.encode(text);
+                r.appName = route[1];
+                r.launchIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                r.reply = route[1] + "을 열어 드릴게요.";
+                return r;
+            }
+        }
+        if (flat.contains("은행")) {
+            r.reply = "은행 앱은 직접 열어 주세요. 잔고와 거래 정보는 제가 읽거나 말하지 않아요.";
+            return r;
+        }
+        if (flat.contains("공부") || flat.contains("집중")) {
+            r.appName = "타이머";
+            r.launchIntent = new Intent(AlarmClock.ACTION_SET_TIMER)
+                    .putExtra(AlarmClock.EXTRA_LENGTH, 25 * 60)
+                    .putExtra(AlarmClock.EXTRA_SKIP_UI, false);
+            r.reply = "25분 공부 타이머를 열게요.";
+            return r;
+        }
+        if (flat.contains("스트레칭") || flat.contains("눈쉬") || flat.contains("습관")) {
+            r.appName = "타이머";
+            r.launchIntent = new Intent(AlarmClock.ACTION_SET_TIMER)
+                    .putExtra(AlarmClock.EXTRA_LENGTH, 3600)
+                    .putExtra(AlarmClock.EXTRA_SKIP_UI, false);
+            r.reply = "한 시간 뒤 알림 타이머를 열게요. 물, 약, 운동도 챙겨요.";
+            return r;
+        }
+        if (flat.contains("감정일기") || flat.contains("오늘잘한")) {
+            android.content.SharedPreferences prefs =
+                    ctx.getSharedPreferences("dongchimi_pet", Context.MODE_PRIVATE);
+            prefs.edit().putString("diary_" + (System.currentTimeMillis() / 86400000L), text).apply();
+            r.reply = "기록했어요. 오늘도 잘하셨어요. 제가 칭찬해 드릴게요.";
+            return r;
+        }
+        if (flat.contains("아침인사") || flat.contains("좋은아침")) {
+            r.reply = "좋은 아침이에요. 오늘 일정은 캘린더에서 확인해 드릴게요.";
+            r.appName = "캘린더";
+            r.launchIntent = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR);
+            return r;
+        }
+        if (flat.contains("큰글자") || flat.contains("어르신")) {
+            r.appName = "설정";
+            r.launchIntent = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
+            r.reply = "큰 글자 모드는 접근성 설정에서 켤 수 있어요.";
+            return r;
+        }
+        if (flat.contains("운전")) {
+            r.reply = "운전 중에는 화면을 보지 마세요. 말로만 도와드릴게요.";
+            return r;
+        }
+
+        // 기분 노래: 위로하고 음악 앱/웹 검색으로 열어 줍니다. 음원을 몰래 재생하지 않습니다.
+        if ((flat.contains("노래") || flat.contains("음악"))
+                && (flat.contains("틀어") || flat.contains("추천") || flat.contains("기분"))) {
+            String mood = flat.contains("기분안좋") || flat.contains("슬프") || flat.contains("우울")
+                    ? "위로되는 잔잔한 노래" : flat.contains("신나") ? "신나는 노래" : "추천 노래";
+            String comfort = mood.startsWith("위로") ? "오늘 힘드셨죠. 옆에 있을게요. " : "";
+            r.appName = "유튜브뮤직";
+            r.launchIntent = new Intent(Intent.ACTION_VIEW,
+                    Uri.parse("https://music.youtube.com/search?q=" + Uri.encode(mood)));
+            r.reply = comfort + mood + "를 음악 앱에서 열어 드릴게요.";
+            return r;
+        }
+        // 날짜·시간
+        if (flat.contains("오늘날짜") || flat.contains("며칠") || flat.contains("몇시")
+                || flat.contains("지금시간")) {
+            java.text.SimpleDateFormat f = new java.text.SimpleDateFormat(
+                    "yyyy년 M월 d일 E요일 a h시 m분", java.util.Locale.KOREA);
+            r.reply = "지금은 " + f.format(new java.util.Date()) + "이에요.";
+            return r;
+        }
+        // 계산: "3 더하기 5" / "3+5"
+        java.util.regex.Matcher cm = java.util.regex.Pattern
+                .compile("(\\d+(?:\\.\\d+)?)(더하기|빼기|곱하기|나누기|\\+|-|x|\\*)(\\d+(?:\\.\\d+)?)")
+                .matcher(flat);
+        if (cm.find()) {
+            double a = Double.parseDouble(cm.group(1));
+            double b = Double.parseDouble(cm.group(3));
+            String op = cm.group(2);
+            double v = op.equals("더하기") || op.equals("+") ? a + b
+                    : op.equals("빼기") || op.equals("-") ? a - b
+                    : op.equals("나누기") ? (b == 0 ? Double.NaN : a / b) : a * b;
+            r.reply = Double.isNaN(v) ? "0으로는 나눌 수 없어요."
+                    : "계산하면 " + (v == Math.floor(v) ? String.valueOf((long) v) : String.valueOf(v)) + "이에요.";
+            return r;
+        }
+        // 번역은 파파고/구글 번역 웹으로 연결합니다.
+        if (flat.contains("번역")) {
+            String q = text.replace("번역해줘", "").replace("번역", "").trim();
+            r.appName = "번역";
+            r.launchIntent = new Intent(Intent.ACTION_VIEW,
+                    Uri.parse("https://papago.naver.com/?sk=auto&tk=en&st=" + Uri.encode(q)));
+            r.reply = "번역 화면을 열어 드릴게요.";
+            return r;
+        }
+        // 손전등·볼륨·밝기는 설정/기기 기능 화면으로 연결합니다.
+        if (flat.contains("손전등")) {
+            r.appName = "손전등";
+            r.launchIntent = new Intent(Settings.ACTION_SETTINGS);
+            r.reply = "손전등은 빠른 설정창에서 켤 수 있어요. 설정 화면을 열어 드릴게요.";
+            return r;
+        }
+        if (flat.contains("메모")) {
+            r.appName = "메모";
+            r.launchIntent = new Intent(Intent.ACTION_MAIN).addCategory("android.intent.category.APP_NOTES");
+            r.reply = "메모를 열어 드릴게요.";
+            return r;
+        }
+        if (flat.contains("일정") || flat.contains("캘린더")) {
+            r.appName = "캘린더";
+            r.launchIntent = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR);
+            r.reply = "일정을 열어 드릴게요.";
+            return r;
+        }
+
+        // "카카오톡 검색해 줘"처럼 앱 이름에 검색이 붙으면 네이버 검색 창을 띄우지 않고
+        // 그 앱을 바로 엽니다. 불필요한 창이 뜨지 않게 하기 위해서입니다.
+        if (flat.contains("검색")) {
+            for (Map.Entry<String, String> e : KNOWN.entrySet()) {
+                if (flat.contains(e.getKey())) {
+                    return openPackage(ctx, displayName(e.getKey()), e.getValue());
+                }
+            }
+        }
+
+        // 버스·위치·검색은 네이버, 일반 질문·대화는 제미나이, 구글/크롬 검색은 구글로 연결합니다.
+        if (isSearchCommand(flat) || isQuestion(flat)) {
+            String query = searchQuery(text, flat);
+            boolean busOrPlace = flat.matches(".*\\d{3,5}.*") || flat.contains("버스")
+                    || flat.contains("위치") || flat.contains("어디") || flat.contains("길")
+                    || flat.contains("날씨") || flat.contains("네이버");
+            boolean google = flat.contains("구글") || flat.contains("크롬");
+            boolean gemini = flat.contains("제미나이") || flat.contains("제미니")
+                    || flat.contains("ai한테") || flat.contains("ai에게")
+                    || (!busOrPlace && !google && isQuestion(flat));
+            if (gemini && !busOrPlace) {
+                r.appName = "제미나이";
+                // 제미나이 앱이 있으면 앱으로, 없으면 웹으로 엽니다. API 키는 쓰지 않습니다.
+                Intent app = null;
+                try {
+                    app = ctx.getPackageManager()
+                            .getLaunchIntentForPackage("com.google.android.apps.bard");
+                } catch (Exception ignored) { }
+                if (app != null) {
+                    r.launchIntent = app;
+                } else {
+                    r.launchIntent = new Intent(Intent.ACTION_VIEW,
+                            Uri.parse("https://gemini.google.com/app"));
+                }
+                r.reply = "제미나이에게 물어볼게요. 질문을 붙여 넣어 주세요: “" + query + "”";
+                return r;
+            }
+            if (google) {
+                r.appName = "구글 검색";
+                r.launchIntent = new Intent(Intent.ACTION_VIEW,
+                        Uri.parse("https://www.google.com/search?q=" + Uri.encode(query)));
+                r.reply = "구글에서 “" + query + "” 검색해 드릴게요.";
+                return r;
+            }
+            r.appName = "네이버 검색";
+            r.launchIntent = new Intent(Intent.ACTION_VIEW,
+                    Uri.parse("https://search.naver.com/search.naver?query="
+                            + Uri.encode(query)));
+            r.launchIntent.setPackage("com.nhn.android.search");
+            r.reply = "네이버에서 “" + query + "” 검색해 드릴게요.";
+            return r;
+        }
+
+        boolean wantsOpen = flat.contains("열어") || flat.contains("켜") || flat.contains("실행")
+                || flat.contains("가줘") || flat.contains("보여줘") || flat.contains("틀어");
+
+        // 자주 쓰는 앱 먼저 찾기.
+        // 앱 이름만 말해도 열고, "카카오톡에서 메시지 왔어"처럼 이야기만 하면 열지 않습니다.
+        for (Map.Entry<String, String> e : KNOWN.entrySet()) {
+            if (flat.contains(e.getKey())
+                    && (wantsOpen || flat.length() <= e.getKey().length() + 4)) {
+                return openPackage(ctx, displayName(e.getKey()), e.getValue());
+            }
+        }
+        if (flat.contains("설정") && (wantsOpen || flat.length() <= 6)) {
+            r.appName = "설정";
+            r.launchIntent = new Intent(Settings.ACTION_SETTINGS);
+            r.reply = "설정을 열어 드릴게요.";
+            return r;
+        }
+        if (flat.contains("카메라") && (wantsOpen || flat.contains("찍") || flat.length() <= 7)) {
+            r.appName = "카메라";
+            r.launchIntent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+            r.reply = "카메라를 열어 드릴게요.";
+            return r;
+        }
+        if ((flat.contains("갤러리") || flat.contains("사진"))
+                && (wantsOpen || flat.length() <= 7)) {
+            r.appName = "갤러리";
+            r.launchIntent = new Intent(Intent.ACTION_VIEW);
+            r.launchIntent.setType("image/*");
+            r.reply = "사진을 열어 드릴게요.";
+            return r;
+        }
+        // "전화번호"라는 말만으로는 전화 앱을 열지 않습니다.
+        if (flat.contains("전화") && !flat.contains("전화번호")
+                && (wantsOpen || flat.contains("걸어") || flat.length() <= 6)) {
+            r.appName = "전화";
+            r.launchIntent = new Intent(Intent.ACTION_DIAL);
+            r.reply = "전화를 열어 드릴게요. 거는 건 확인하고 눌러 주세요.";
+            return r;
+        }
+
+        // 설치된 앱 이름으로 찾기. 이름이 똑같은 앱을 먼저 찾습니다.
+        String wanted = flat.replace("열어줘", "").replace("열어", "").replace("켜줘", "")
+                .replace("켜", "").replace("실행해줘", "").replace("보여줘", "")
+                .replace("가줘", "").replace("좀", "").replace("딸기야", "")
+                .replace("동치미야", "").replace("딸기", "");
+        if (!wanted.isEmpty()) {
+            PackageManager pm = ctx.getPackageManager();
+            Intent main = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+            List<ResolveInfo> apps;
+            try {
+                apps = pm.queryIntentActivities(main, 0);
+            } catch (Exception e) {
+                apps = null;
+            }
+            if (apps != null) {
+                for (ResolveInfo info : apps) {
+                    if (ctx.getPackageName().equals(info.activityInfo.packageName)) continue;
+                    String label = info.loadLabel(pm).toString().replace(" ", "");
+                    if (label.equals(wanted)) {
+                        return openPackage(ctx, info.loadLabel(pm).toString(),
+                                info.activityInfo.packageName);
+                    }
+                }
+                if (wantsOpen) {
+                    for (ResolveInfo info : apps) {
+                        if (ctx.getPackageName().equals(info.activityInfo.packageName)) continue;
+                        String label = info.loadLabel(pm).toString().replace(" ", "");
+                        if (label.length() >= 2
+                                && (label.contains(wanted) || wanted.contains(label))) {
+                            return openPackage(ctx, info.loadLabel(pm).toString(),
+                                    info.activityInfo.packageName);
+                        }
+                    }
+                }
+            }
+            if (wantsOpen) {
+                r.reply = "그 앱을 찾지 못했어요. 앱 이름을 다시 말해 주세요.";
+                return r;
+            }
+        }
+
+        if (flat.equals("딸기야") || flat.equals("동치미야") || flat.equals("동치미")
+                || flat.equals("동치아") || flat.equals("몽글아") || flat.equals("몽글이야")
+                || flat.equals("몽글이") || flat.equals("몽글") || flat.equals("딸기")
+                || flat.equals(NameStore.name(ctx).replace(" ", "") + "야")
+                || flat.equals(NameStore.name(ctx).replace(" ", "") + "아")) {
+            r.reply = "네, 여기 있어요. 무엇을 열어 드릴까요?";
+            return r;
+        }
+        if (flat.contains("안녕")) {
+            r.reply = "안녕하세요. 저는 " + NameStore.name(ctx) + "예요.";
+            return r;
+        }
+        if (flat.contains("이름")) {
+            r.reply = "제 이름은 " + NameStore.name(ctx) + "예요. 동치미 앱에 살아요.";
+            return r;
+        }
+        if (flat.contains("고마워") || flat.contains("감사")) {
+            r.reply = "천만에요. 또 불러 주세요.";
+            return r;
+        }
+
+        r.reply = "들었어요. “카카오톡 열어줘”처럼 말해 주세요.";
+        return r;
+    }
+
+
+    /** "오육이칠", "5 6 2 7", "오천육백이십칠" 같은 발음을 숫자로 바꿉니다. */
+    public static String normalizeNumbers(String flat) {
+        String[][] words = {
+            {"오천육백이십칠", "5627"}, {"오육이칠", "5627"},
+            {"영", "0"}, {"공", "0"}, {"일", "1"}, {"이", "2"}, {"삼", "3"},
+            {"사", "4"}, {"오", "5"}, {"육", "6"}, {"칠", "7"}, {"팔", "8"}, {"구", "9"}
+        };
+        // 긴 버스 번호 표현을 먼저 바꿉니다.
+        String out = flat.replace("오천육백이십칠", "5627").replace("오육이칠", "5627");
+        // 숫자 낱말이 세 개 이상 이어질 때만 숫자로 바꿉니다. 일반 말을 망치지 않게요.
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("[영공일이삼사오육칠팔구]{3,5}").matcher(out);
+        StringBuffer sb = new StringBuffer();
+        while (m.find()) {
+            StringBuilder digits = new StringBuilder();
+            for (char c : m.group().toCharArray()) {
+                for (String[] w : words) {
+                    if (w[0].length() == 1 && w[0].charAt(0) == c) digits.append(w[1]);
+                }
+            }
+            m.appendReplacement(sb, digits.toString());
+        }
+        m.appendTail(sb);
+        return sb.toString();
+    }
+
+
+    private static String findContactNumber(Context ctx, String who) {
+        try {
+            android.database.Cursor c = ctx.getContentResolver().query(
+                    ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                    new String[]{ContactsContract.CommonDataKinds.Phone.NUMBER},
+                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " LIKE ?",
+                    new String[]{"%" + who + "%"}, null);
+            if (c == null) return null;
+            String number = null;
+            if (c.moveToFirst()) number = c.getString(0);
+            c.close();
+            return number;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static boolean isQuestion(String flat) {
+        return flat.contains("왜") || flat.contains("어떻게") || flat.contains("뭐야")
+                || flat.contains("무엇") || flat.contains("알려줘") || flat.contains("설명")
+                || flat.contains("제미나이") || flat.contains("제미니")
+                || flat.contains("ai한테") || flat.contains("ai에게")
+                || flat.endsWith("?") || flat.contains("궁금");
+    }
+
+    private static boolean isSearchCommand(String flat) {
+        if (flat.contains("검색")) return true;
+        if (flat.contains("버스") && (flat.contains("언제") || flat.contains("도착")
+                || flat.contains("몇분") || flat.contains("위치"))) return true;
+        // "5627 언제 와"처럼 버스 번호와 도착 질문이 함께 있으면 검색합니다.
+        if (flat.matches(".*\\d{3,5}.*")
+                && (flat.contains("언제와") || flat.contains("언제와요")
+                || flat.contains("도착") || flat.contains("몇분"))) return true;
+        if (flat.contains("날씨") && (flat.contains("어때") || flat.contains("알려")
+                || flat.contains("검색") || flat.length() <= 10)) return true;
+        return false;
+    }
+
+    private static String searchQuery(String text, String flat) {
+        java.util.regex.Matcher m =
+                java.util.regex.Pattern.compile("(\\d{3,5})").matcher(flat);
+        if (m.find()) {
+            return m.group(1) + " 버스 도착정보";
+        }
+        String q = text.replace("네이버에", "").replace("네이버에서", "")
+                .replace("네이버로", "").replace("검색해줘", "")
+                .replace("검색해", "").replace("검색", "")
+                .replace("알려줘", "").replace("제미나이한테", "").replace("제미나이에게", "")
+                .replace("제미나이", "").replace("구글에서", "").replace("구글로", "")
+                .replace("크롬에서", "").replace("크롬으로", "").replace("딸기야", "")
+                .replace("동치미야", "").trim();
+        if (q.isEmpty()) q = text.trim();
+        if (q.contains("날씨") && !q.contains("오늘")) q = "오늘 " + q;
+        return q;
+    }
+
+    private static String displayName(String key) {
+        if ("유투브".equals(key)) return "유튜브";
+        if ("카톡".equals(key)) return "카카오톡";
+        if ("인스타".equals(key)) return "인스타그램";
+        if ("배민".equals(key)) return "배달의민족";
+        return key;
+    }
+
+    private static Result openPackage(Context ctx, String name, String pkg) {
+        Result r = new Result();
+        Intent launch;
+        try {
+            launch = ctx.getPackageManager().getLaunchIntentForPackage(pkg);
+        } catch (Exception e) {
+            launch = null;
+        }
+        if (launch == null) {
+            r.reply = name + " 앱이 이 기기에 없어요.";
+            return r;
+        }
+        r.appName = name;
+        r.launchIntent = launch;
+        r.reply = name + " 열어 드릴게요.";
+        return r;
+    }
+}

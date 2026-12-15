@@ -1,0 +1,1926 @@
+package com.dongchimi.app;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Intent;
+import android.Manifest;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.os.Bundle;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
+import android.content.res.Configuration;
+import android.graphics.Color;
+import android.graphics.PixelFormat;
+import android.graphics.drawable.GradientDrawable;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
+import android.os.Build;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.os.PowerManager;
+import android.provider.Settings;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
+import android.util.DisplayMetrics;
+import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import java.util.ArrayList;
+import java.util.Locale;
+import java.util.Random;
+
+/** 원래 바탕화면과 다른 앱 위에 딸기를 띄웁니다. */
+public class OverlayService extends Service {
+
+    public static final String ACTION_SAY = "com.dongchimi.app.SAY";
+    public static final String ACTION_OPEN = "com.dongchimi.app.OPEN";
+    public static final String ACTION_STOP = "com.dongchimi.app.STOP";
+    public static final String ACTION_TAP_CHAT = "com.dongchimi.app.TAP_CHAT";
+    public static final String ACTION_SCROLL = "com.dongchimi.app.SCROLL";
+    public static final String EXTRA_TEXT = "text";
+    public static final String EXTRA_PACKAGE = "package";
+
+    // 그림 자체에 투명 여백을 넉넉히 넣고 칸도 그만큼 키웠습니다.
+    // 보이는 캐릭터 크기는 거의 그대로이고, 옆과 귀가 창 경계에서 멀리 떨어집니다.
+    private static final int PET_W_DP = 176;
+    private static final int PET_H_DP = 244;
+    // 창 여백까지 더하면 몸 옆에서 창 경계까지 130dp 넘게 남아,
+    // 어떤 움직임에서도 옆과 귀가 창 밖으로 나가지 않습니다.
+    private static final int PAD_X_DP = 36;
+    private static final int PAD_TOP_DP = 40;
+    private static final int PAD_BOTTOM_DP = 32;
+    // 그림 투명 여백이 칸 안에서 차지하는 크기입니다. 실제 몸 위치 계산에 씁니다.
+    private static final int VIS_INSET_X_DP = 48;
+    private static final int VIS_INSET_BOTTOM_DP = 52;
+    private static final int WIN_W_DP = PET_W_DP + PAD_X_DP * 2;
+    private static final int WIN_H_DP = PET_H_DP + PAD_TOP_DP + PAD_BOTTOM_DP;
+    // 꾹 누르기는 4초 이상 눌렀을 때만입니다. 두 번 누르면 앱 화면이 나오지 않고 바로 듣습니다.
+    private static final long LONG_PRESS_MS = 4000;
+    // 사용자가 옮긴 자리에서는 한동안 돌아다니지 않습니다.
+    private static final long REST_AFTER_DRAG_MS = 15000;
+    private static final long DOUBLE_TAP_MS = 900;
+
+    private WindowManager wm;
+    private LinearLayout root;
+    private ImageView pet;
+    private TextView bubble;
+    private LinearLayout choiceBox;
+    private WindowManager.LayoutParams choiceParams;
+    private boolean ownTtsSpeaking = false;
+    private WindowManager.LayoutParams params;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private SensorManager sensorManager;
+    private SensorEventListener tiltListener;
+    private float tiltX = 0f;
+    private float tiltY = 0f;
+    private long lastSlideAt = 0;
+    private final Random random = new Random();
+    private TextToSpeech tts;
+    private boolean ttsReady = false;
+    private boolean destroyed = false;
+    private boolean touching = false;
+    private long restUntil = 0;
+    private WindowManager.LayoutParams bubbleParams;
+    private int lookGeneration = 0;
+    private int danceGeneration = 0;
+    private int sayGeneration = 0;
+    private int moveGeneration = 0;
+    private long lastTapUpAt = 0;
+    private Runnable pendingSingleTap;
+    private boolean dancing = false;
+    private boolean moving = false;
+    private boolean acting = false;
+    private int actionGeneration = 0;
+    private boolean facingLeft = false;
+    private boolean forceSideView = false;
+    private int breatheGeneration = 0;
+    private boolean foregroundHidden = false;
+    private SpeechRecognizer inlineRecognizer;
+    private boolean inlineListening = false;
+    private boolean inlineHandled = false;
+    private int inlineMissCount = 0;
+    private int inlineRetryCount = 0;
+    private int listenGeneration = 0;
+    private SpeechRecognizer wakeRecognizer;
+    private boolean wakeListening = false;
+    private int wakeGeneration = 0;
+    private static OverlayService running;
+
+    /**
+     * 동치미 설정·음성 화면이 앞에 있을 때는 오버레이 딸기와 말풍선을 숨깁니다.
+     * 화면 위 창과 겹쳐 보이지 않게 하기 위해서입니다.
+     */
+    public static void setForegroundHidden(boolean hidden) {
+        OverlayService service = running;
+        if (service == null || service.destroyed) return;
+        service.foregroundHidden = hidden;
+        service.handler.post(() -> {
+            if (service.destroyed) return;
+            if (service.root != null) {
+                service.root.setVisibility(hidden ? View.GONE : View.VISIBLE);
+            }
+            if (service.bubble != null && hidden) {
+                service.bubble.setVisibility(View.GONE);
+            }
+            if (service.choiceBox != null && hidden) {
+                service.choiceBox.setVisibility(View.GONE);
+            }
+        });
+    }
+
+    private final String[] mutters = {
+            "여기 있어요.", "무엇을 열어 드릴까요?", "두 번 누르면 들을게요.",
+            "오늘도 같이 있어요.", "앱 이름을 말해 주세요.", "살랑살랑 다닐게요."
+    };
+    private final String[] tapMutters = {
+            "헤헤, 신나요.", "살랑살랑 춤춰요.", "여기 있어요.",
+            "두 번 누르면 들을게요.", "같이 놀아요."
+    };
+
+    private int dp(float v) {
+        return Math.round(v * getResources().getDisplayMetrics().density);
+    }
+
+    public static boolean isRunning() {
+        OverlayService service = running;
+        return service != null && !service.destroyed && service.root != null;
+    }
+
+    @Override
+    public IBinder onBind(Intent intent) {
+        return null;
+    }
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        // 포그라운드 서비스로 시작된 경우, 알림을 먼저 띄워야 앱이 멈추지 않습니다.
+        try {
+            startForegroundWithNotification();
+        } catch (Exception ignored) {
+        }
+        if (!Settings.canDrawOverlays(this)) {
+            stopSelf();
+            return;
+        }
+        try {
+            tts = new TextToSpeech(this, status -> {
+                if (status == TextToSpeech.SUCCESS && tts != null) {
+                    tts.setLanguage(Locale.KOREAN);
+                tts.setPitch(1.35f);
+                tts.setSpeechRate(1.05f);
+                    ttsReady = true;
+                    try {
+                        tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                            @Override public void onStart(String id) { ownTtsSpeaking = true; }
+                            @Override public void onDone(String id) { ownTtsSpeaking = false; }
+                            @Override public void onError(String id) { ownTtsSpeaking = false; }
+                        });
+                    } catch (Exception ignored) { }
+                }
+            });
+        } catch (Exception ignored) {
+            tts = null;
+        }
+        running = this;
+        try {
+            buildOverlay();
+        } catch (Exception e) {
+            // 다른 앱 위에 띄우지 못하면 조용히 멈춥니다. 설정 화면에서 다시 켤 수 있어요.
+            stopSelf();
+            return;
+        }
+        startTiltSensor();
+        scheduleWander();
+        scheduleMutter();
+        scheduleLookAround();
+        handler.postDelayed(this::startWakeListening, 2500);
+        CharacterStore.Character character = CharacterStore.saved(this);
+        say(character == null
+                ? NameStore.name(this) + "가 왔어요. 두 번 누르면 들을게요."
+                : NameStore.name(this) + " · " + character.name + "가 왔어요. 두 번 누르면 들을게요.", false);
+        // 소리 안 나는 앱을 쓰는 중이면 공공장소일 확률이 높으니
+        // 말풍선으로 할지 음성으로 할지 물어봅니다. 앱이 바뀌는 것도 봅니다.
+        handler.postDelayed(this::checkPlaceChoice, 1600);
+    }
+
+    /**
+     * "뭐 하고 계세요? 지하철이나 공공장소이면 말풍선으로 말할게요!"라고 묻고
+     * 텍스트 선택지 두 개를 띄웁니다. 고른 대로 딸기가 응대합니다.
+     * 묻는 말 자체는 소리 내지 않고 글자로만 보여 줍니다.
+     */
+    /** 앱이 바뀔 때마다, 소리 안 나는 앱이면 말하기 방식을 물어봅니다. */
+    private void checkPlaceChoice() {
+        if (destroyed) return;
+        if (!foregroundHidden && !inlineListening
+                && SpeechGate.needsPlaceChoice(this)) {
+            showPlaceChoice();
+        }
+        if (SpeechGate.placeMode(this).isEmpty()) {
+            handler.postDelayed(this::checkPlaceChoice, 15000);
+        }
+    }
+
+    public void showPlaceChoice() {
+        if (destroyed || choiceBox == null || foregroundHidden) return;
+        if (SpeechGate.placeChoiceAsked(this)) return;
+        SpeechGate.markPlaceChoiceAsked(this);
+        if (choiceBox.getVisibility() == View.VISIBLE) return;
+        bubble.setVisibility(View.GONE);
+        choiceBox.removeAllViews();
+
+        // 공공장소인지 묻는 선택지입니다. 글자로만 묻고, 두 개 중 하나를 고르면
+        // 그에 따라 음성으로 말할지 말풍선으로 말할지 정합니다.
+        choiceBox.setPadding(dp(16), dp(14), dp(16), dp(16));
+        GradientDrawable choiceBg = new GradientDrawable();
+        choiceBg.setColor(Color.rgb(255, 250, 244));
+        choiceBg.setCornerRadius(dp(24));
+        choiceBg.setStroke(dp(2), Color.rgb(238, 180, 165));
+        choiceBox.setBackground(choiceBg);
+        choiceBox.setElevation(0f);
+        choiceBox.setOutlineProvider(null);
+        TextView choiceQuestion = new TextView(this);
+        choiceQuestion.setText("뭐 하고 계세요?\n지하철이나 공공장소이면 말풍선으로 말할게요!");
+        choiceQuestion.setTextSize(19);
+        choiceQuestion.setTextColor(Color.rgb(60, 40, 35));
+        choiceQuestion.setGravity(Gravity.CENTER);
+        choiceQuestion.setLineSpacing(dp(4), 1f);
+        choiceBox.addView(choiceQuestion);
+        choiceBox.addView(choiceButton("말풍선으로 해 줄까?", "public"));
+        choiceBox.addView(choiceButton("음성으로 말해 줄까?", "voice"));
+        choiceBox.setVisibility(View.GONE);
+        choiceBox.setVisibility(View.VISIBLE);
+        positionChoice();
+        setPetImage(R.drawable.listen);
+    }
+
+    private void choosePlace(String mode) {
+        SpeechGate.setPlaceMode(this, mode);
+        if (choiceBox != null) choiceBox.setVisibility(View.GONE);
+        if ("public".equals(mode)) {
+            // 공공장소에서는 말풍선으로만 말합니다.
+            say("알겠어요. 말풍선으로 해 줄게요. 기억할게요.", false, 4200);
+        } else {
+            // 음성으로 말해도 되는 곳이어도, 영상 앱을 쓰거나 소리가 꺼져 있으면
+            // 말풍선으로만 말합니다. 그 판단은 say()가 매번 합니다.
+            say("알겠어요. 음성으로 말해 줄게요. 기억할게요.", true, 4200);
+        }
+    }
+
+    private Button choiceButton(String text, String mode) {
+        Button b = new Button(this);
+        b.setText(text);
+        b.setTextSize(19);
+        b.setTextColor(Color.WHITE);
+        b.setAllCaps(false);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(Color.rgb(240, 110, 95));
+        bg.setCornerRadius(dp(20));
+        b.setBackground(bg);
+        b.setMinHeight(dp(56));
+        b.setOnClickListener(v -> choosePlace(mode));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(10);
+        b.setLayoutParams(lp);
+        return b;
+    }
+
+    private void positionChoice() {
+        if (choiceBox == null || choiceParams == null || wm == null) return;
+        choiceBox.measure(
+                View.MeasureSpec.makeMeasureSpec(dp(300), View.MeasureSpec.AT_MOST),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        int cw = choiceBox.getMeasuredWidth();
+        int ch = choiceBox.getMeasuredHeight();
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        int x = params.x + dp(WIN_W_DP) / 2 - cw / 2;
+        choiceParams.x = Math.max(dp(8), Math.min(x, Math.max(dp(8), dm.widthPixels - cw - dp(8))));
+        int y = params.y - ch - dp(8);
+        if (y < dp(8)) y = params.y + dp(WIN_H_DP) + dp(8);
+        if (y + ch > dm.heightPixels - dp(8)) {
+            y = Math.max(dp(8), dm.heightPixels - ch - dp(8));
+        }
+        choiceParams.y = y;
+        try {
+            wm.updateViewLayout(choiceBox, choiceParams);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void startForegroundWithNotification() {
+        String channelId = "dongchimi";
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        if (Build.VERSION.SDK_INT >= 26 && nm != null) {
+            nm.createNotificationChannel(new NotificationChannel(
+                    channelId, "동치미", NotificationManager.IMPORTANCE_LOW));
+        }
+        Intent open = new Intent(this, MainActivity.class);
+        PendingIntent pi = PendingIntent.getActivity(this, 0, open,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Intent stop = new Intent(this, OverlayService.class);
+        stop.setAction(ACTION_STOP);
+        PendingIntent stopPi = PendingIntent.getService(this, 1, stop,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Notification.Builder b = Build.VERSION.SDK_INT >= 26
+                ? new Notification.Builder(this, channelId)
+                : new Notification.Builder(this);
+        Notification n = b.setContentTitle("동치미")
+                .setContentText("딸기가 화면 위에 있어요. 누르면 설정이 열려요.")
+                .setSmallIcon(R.drawable.ic_launcher)
+                .setContentIntent(pi)
+                .addAction(R.drawable.ic_launcher, "딸기 숨기기", stopPi)
+                .setOngoing(true)
+                .build();
+        startForeground(1, n);
+    }
+
+    private void buildOverlay() {
+        wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+
+        root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setGravity(Gravity.CENTER_HORIZONTAL);
+        root.setBackground(null);
+        root.setPadding(dp(PAD_X_DP), dp(PAD_TOP_DP), dp(PAD_X_DP), dp(PAD_BOTTOM_DP));
+        root.setClipChildren(false);
+        root.setClipToPadding(false);
+        root.setElevation(0f);
+        root.setOutlineProvider(null);
+
+        // 말풍선은 딸기와 따로 띄웁니다. 나타나도 딸기 자리가 밀리지 않고,
+        // 말풍선이 아래 앱의 터치를 막지도 않습니다.
+        bubble = new TextView(this);
+        bubble.setTextColor(Color.rgb(60, 40, 35));
+        bubble.setTextSize(16);
+        bubble.setMaxWidth(dp(200));
+        bubble.setPadding(dp(12), dp(8), dp(12), dp(8));
+        bubble.setBackground(bubbleBackground());
+        bubble.setElevation(0f);
+        bubble.setOutlineProvider(null);
+        bubble.setVisibility(View.GONE);
+
+        // 말하기 방식 선택지는 처음부터 창에 붙여 둡니다.
+        // 붙이지 않으면 선택지가 화면에 나오지 않습니다.
+        choiceBox = new LinearLayout(this);
+        choiceBox.setOrientation(LinearLayout.VERTICAL);
+        choiceBox.setVisibility(View.GONE);
+
+        pet = new ImageView(this);
+        pet.setBackground(null);
+        pet.setClipToOutline(false);
+        pet.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        pet.setElevation(0f);
+        pet.setOutlineProvider(null);
+        setPetImage(R.drawable.idle);
+        pet.setPivotX(dp(PET_W_DP / 2));
+        pet.setPivotY(dp(PET_H_DP - 52));
+        pet.setCameraDistance(dp(900));
+        CharacterStore.Character savedCharacter = CharacterStore.saved(this);
+        pet.setContentDescription(savedCharacter == null
+                ? "딸기" : "딸기 · " + savedCharacter.name);
+        CharacterStore.applyCharacter(pet, savedCharacter, R.drawable.idle);
+        root.addView(pet, new LinearLayout.LayoutParams(dp(PET_W_DP), dp(PET_H_DP)));
+
+        int type = Build.VERSION.SDK_INT >= 26
+                ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                : WindowManager.LayoutParams.TYPE_PHONE;
+        params = new WindowManager.LayoutParams(
+                dp(WIN_W_DP),
+                dp(WIN_H_DP),
+                type,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                        | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                PixelFormat.TRANSLUCENT);
+        params.gravity = Gravity.TOP | Gravity.START;
+        params.dimAmount = 0f;
+        bubbleParams = new WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                type,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                PixelFormat.TRANSLUCENT);
+        bubbleParams.gravity = Gravity.TOP | Gravity.START;
+        bubbleParams.dimAmount = 0f;
+        choiceParams = new WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                type,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                PixelFormat.TRANSLUCENT);
+        choiceParams.gravity = Gravity.TOP | Gravity.START;
+        choiceParams.dimAmount = 0f;
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        SharedPreferences prefs = getSharedPreferences("dongchimi_pet", MODE_PRIVATE);
+        int savedX = prefs.getInt("pet_x", -1);
+        int savedY = prefs.getInt("pet_y", -1);
+        params.x = clampX(savedX >= 0 ? savedX : dm.widthPixels - dp(WIN_W_DP) - dp(64));
+        params.y = clampY(savedY >= 0 ? savedY : dm.heightPixels - dp(WIN_H_DP) - dp(96));
+        wm.addView(root, params);
+        wm.addView(bubble, bubbleParams);
+        wm.addView(choiceBox, choiceParams);
+
+        // 빈 공간을 터치하면 딸기가 옆모습으로 그 자리로 달려옵니다.
+        // 창 밖 터치는 막지 않고 자리만 받아 옵니다.
+        root.setOnTouchListener((v, e) -> {
+            if (e.getActionMasked() == MotionEvent.ACTION_OUTSIDE
+                    || e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                float rawX = e.getRawX();
+                float rawY = e.getRawY();
+                if (rawX > 0 && rawY > 0) runToTouch(rawX, rawY);
+                return e.getActionMasked() == MotionEvent.ACTION_DOWN;
+            }
+            return false;
+        });
+
+        pet.setOnTouchListener(new View.OnTouchListener() {
+            private int startX, startY;
+            private float downRawX, downRawY;
+            private boolean moved;
+            private boolean longPressed;
+            private final Runnable longPressHint = () -> {
+                if (!destroyed && !moved && !longPressed) {
+                    say("조금만 더 꾹 눌러 주세요.", false, 1600);
+                }
+            };
+            private final Runnable longPress = () -> {
+                if (destroyed || moved) return;
+                longPressed = true;
+                pet.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                say("설정 화면을 열게요.", false);
+                Intent i = new Intent(OverlayService.this, MainActivity.class);
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                try {
+                    startActivity(i);
+                } catch (Exception ignored) {
+                }
+            };
+
+            @Override
+            public boolean onTouch(View v, MotionEvent e) {
+                switch (e.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        touching = true;
+                        moving = false;
+                        dancing = false;
+                        acting = false;
+                        actionGeneration++;
+                        moveGeneration++;   // 돌아다니던 움직임을 멈춥니다.
+                        lookGeneration++;
+                        danceGeneration++;
+                        stopBreathing();
+                        pet.setRotation(0f);
+                        pet.setTranslationX(0f);
+                        pet.setTranslationY(0f);
+                        pet.setScaleX(facingLeft ? -1f : 1f);
+                        pet.setScaleY(1f);
+                        startX = params.x;
+                        startY = params.y;
+                        downRawX = e.getRawX();
+                        downRawY = e.getRawY();
+                        moved = false;
+                        longPressed = false;
+                        setPetImage(R.drawable.listen);
+                        handler.postDelayed(longPressHint, 2500);
+                        handler.postDelayed(longPress, LONG_PRESS_MS);
+                        return true;
+                    case MotionEvent.ACTION_MOVE:
+                        int dx = Math.round(e.getRawX() - downRawX);
+                        int dy = Math.round(e.getRawY() - downRawY);
+                        if (Math.abs(dx) > dp(18) || Math.abs(dy) > dp(18)) {
+                            if (!moved) {
+                                moved = true;
+                                handler.removeCallbacks(longPress); handler.removeCallbacks(longPressHint);
+                            }
+                        }
+                        if (moved && !longPressed) {
+                            params.x = clampX(startX + dx);
+                            params.y = clampY(startY + dy);
+                            safeUpdate();
+                        }
+                        return true;
+                    case MotionEvent.ACTION_UP:
+                        touching = false;
+                        handler.removeCallbacks(longPress); handler.removeCallbacks(longPressHint);
+                        setPetImage(R.drawable.idle);
+                        if (moved) {
+                            // 옮긴 자리에서 한동안 쉬고, 자리도 기억합니다.
+                            restUntil = System.currentTimeMillis() + REST_AFTER_DRAG_MS;
+                            savePosition();
+                        } else if (!longPressed) {
+                            long now = System.currentTimeMillis();
+                            if (pendingSingleTap != null && now - lastTapUpAt <= DOUBLE_TAP_MS) {
+                                handler.removeCallbacks(pendingSingleTap);
+                                pendingSingleTap = null;
+                                lastTapUpAt = 0;
+                                // 두 번 누르면 큰 창 없이 그 자리에서 바로 듣습니다.
+                                // 4초 이상 꾹 누를 때만 설정 창이 나옵니다.
+                                startInlineListening();
+                            } else {
+                                lastTapUpAt = now;
+                                restUntil = now + DOUBLE_TAP_MS + 400;
+                                pendingSingleTap = () -> {
+                                    pendingSingleTap = null;
+                                    lastTapUpAt = 0;
+                                    if (!destroyed && !touching) danceAndMutter();
+                                };
+                                handler.postDelayed(pendingSingleTap, DOUBLE_TAP_MS);
+                            }
+                        }
+                        return true;
+                    case MotionEvent.ACTION_CANCEL:
+                        // 시스템이 터치를 가져간 경우입니다. 누른 것으로 치지 않습니다.
+                        touching = false;
+                        handler.removeCallbacks(longPress); handler.removeCallbacks(longPressHint);
+                        setPetImage(R.drawable.idle);
+                        if (moved) {
+                            restUntil = System.currentTimeMillis() + REST_AFTER_DRAG_MS;
+                            savePosition();
+                        }
+                        return true;
+                    default:
+                        return false;
+                }
+            }
+        });
+
+        breathe();
+    }
+
+    /** 빈 공간을 터치한 자리로 옆모습으로 달려갑니다. */
+    private void runToTouch(float rawX, float rawY) {
+        if (destroyed || pet == null || params == null || touching) return;
+        int targetX = clampX(Math.round(rawX) - dp(WIN_W_DP) / 2);
+        int targetY = clampY(Math.round(rawY) - dp(PAD_TOP_DP + PET_H_DP / 2));
+        if (Math.abs(targetX - params.x) < dp(24)
+                && Math.abs(targetY - params.y) < dp(24)) return;
+        dancing = false;
+        acting = false;
+        actionGeneration++;
+        lookGeneration++;
+        restUntil = System.currentTimeMillis() + 12000;
+        int distanceDp = Math.round((float) Math.hypot(targetX - params.x, targetY - params.y)
+                / getResources().getDisplayMetrics().density);
+        long duration = Math.max(500, Math.min(1600, 350 + distanceDp * 2L));
+        forceSideView = true;
+        animateTo(targetX, targetY, duration, dp(30), () -> {
+            forceSideView = false;
+            savePosition();
+        });
+    }
+
+    private void setPetImage(int fallbackRes) {
+        CharacterStore.applyCharacter(pet, CharacterStore.saved(this), fallbackRes);
+    }
+
+    private void savePosition() {
+        if (params == null) return;
+        getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit()
+                .putInt("pet_x", params.x)
+                .putInt("pet_y", params.y)
+                .apply();
+    }
+
+    private GradientDrawable bubbleBackground() {
+        CharacterStore.Character character = CharacterStore.saved(this);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(Color.WHITE);
+        bg.setCornerRadius(dp(16));
+        bg.setStroke(dp(2), character == null
+                ? Color.rgb(240, 200, 190) : character.color);
+        return bg;
+    }
+
+    /** 설정에서 캐릭터를 바꾸면 떠 있는 딸기의 말풍선 색도 바로 바꿉니다. */
+    public static void refreshCharacter() {
+        OverlayService service = running;
+        if (service != null && !service.destroyed && service.bubble != null) {
+            service.bubble.setBackground(service.bubbleBackground());
+            CharacterStore.Character character = CharacterStore.saved(service);
+            CharacterStore.applyCharacter(service.pet, character, R.drawable.happy);
+            if (character != null) {
+                service.pet.setContentDescription("딸기 · " + character.name);
+                service.say("딸기 · " + character.name + "예요. "
+                        + character.trait + "이에요.", false);
+            }
+        }
+    }
+
+    private int clampX(int x) {
+        int w = getResources().getDisplayMetrics().widthPixels;
+        // 창 전체가 화면 안에 남게 합니다. 창 일부라도 화면 밖으로 나가면
+        // 흔들릴 때 몸통 양옆과 귀가 잘려 보이기 때문입니다.
+        int min = dp(8);
+        int max = w - dp(WIN_W_DP) - dp(8);
+        return Math.max(min, Math.min(x, Math.max(min, max)));
+    }
+
+    private int clampY(int y) {
+        int h = getResources().getDisplayMetrics().heightPixels;
+        int min = dp(8);
+        int max = h - dp(WIN_H_DP) - dp(8);
+        return Math.max(min, Math.min(y, Math.max(min, max)));
+    }
+
+    private void safeUpdate() {
+        if (destroyed || root == null || wm == null) return;
+        try {
+            wm.updateViewLayout(root, params);
+        } catch (Exception ignored) {
+        }
+        if (bubble != null && bubble.getVisibility() == View.VISIBLE) {
+            positionBubble();
+        }
+        if (choiceBox != null && choiceBox.getVisibility() == View.VISIBLE) {
+            positionChoice();
+        }
+    }
+
+    private void positionBubble() {
+        if (bubble == null || bubbleParams == null || wm == null) return;
+        bubble.measure(
+                View.MeasureSpec.makeMeasureSpec(dp(200), View.MeasureSpec.AT_MOST),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        int bw = bubble.getMeasuredWidth();
+        int bh = bubble.getMeasuredHeight();
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        int x = params.x + dp(WIN_W_DP) / 2 - bw / 2;
+        bubbleParams.x = Math.max(0, Math.min(x, Math.max(0, dm.widthPixels - bw)));
+        int y = params.y - bh - dp(4);
+        if (y < 0) y = params.y + dp(WIN_H_DP) + dp(4);
+        bubbleParams.y = y;
+        try {
+            wm.updateViewLayout(bubble, bubbleParams);
+        } catch (Exception ignored) {
+        }
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        // 화면을 돌리거나 접었다 펴도 딸기가 화면 밖에 남지 않게 합니다.
+        if (params != null) {
+            params.x = clampX(params.x);
+            params.y = clampY(params.y);
+            safeUpdate();
+        }
+    }
+
+    private void stopBreathing() {
+        breatheGeneration++;
+        if (pet != null) pet.animate().cancel();
+    }
+
+    private void breathe() {
+        if (destroyed || pet == null || dancing || moving || acting || touching) return;
+        final int generation = ++breatheGeneration;
+        float face = facingLeft ? -1f : 1f;
+        pet.animate().scaleX(face * 1.025f).scaleY(0.982f)
+                .translationY(-dp(1)).rotation(0.4f).setDuration(1500)
+                .withEndAction(() -> {
+                    if (destroyed || generation != breatheGeneration || dancing || moving) return;
+                    pet.animate().scaleX(face).scaleY(1f)
+                            .translationY(0f).rotation(-0.4f).setDuration(1500)
+                            .withEndAction(() -> {
+                                if (generation == breatheGeneration) breathe();
+                            }).start();
+                }).start();
+    }
+
+    /** 멈춰 있을 때 가끔 둘러보고 눈을 깜빡이는 것처럼 몸을 살짝 움직입니다. */
+    private void scheduleLookAround() {
+        handler.postDelayed(() -> {
+            if (!destroyed && pet != null && !touching && !dancing && !moving && !acting
+                    && !inlineListening) {
+                float face = facingLeft ? -1f : 1f;
+                float dir = random.nextBoolean() ? 1f : -1f;
+                final int generation = ++lookGeneration;
+                stopBreathing();
+                int[] faces = {R.drawable.happy, R.drawable.think, R.drawable.listen, R.drawable.surprised};
+                setPetImage(faces[random.nextInt(faces.length)]);
+                pet.animate().rotation(dir * 2.5f).translationX(dir * dp(3))
+                        .scaleX(face * 0.99f).scaleY(0.965f).setDuration(260)
+                        .withEndAction(() -> pet.animate().rotation(0f).translationX(0f)
+                                .scaleX(face).scaleY(1f).setDuration(340)
+                                .withEndAction(() -> {
+                                    if (destroyed || generation != lookGeneration
+                                            || moving || dancing || touching) return;
+                                    setPetImage(R.drawable.idle);
+                                    breathe();
+                                }).start()).start();
+            }
+            scheduleLookAround();
+        }, 5000 + random.nextInt(4500));
+    }
+
+    private void scheduleWander() {
+        handler.postDelayed(() -> {
+            if (destroyed) return;
+            if (!touching && !dancing && !moving && !acting
+                    && System.currentTimeMillis() >= restUntil) {
+                chooseFreeAction();
+            }
+            scheduleWander();
+        }, 4000 + random.nextInt(3500));
+    }
+
+    /** 바탕화면을 자유롭게 돌아다니며 걷기·뛰기·앉기·돌아보기·앱 톡 때리기를 합니다. */
+    private void chooseFreeAction() {
+        // 행동 뒤에는 한동안 가만히 쉬게 합니다. 액션을 계속하지 않습니다.
+        restUntil = System.currentTimeMillis() + 3000 + random.nextInt(4500);
+        int roll = random.nextInt(100);
+        if (roll < 18) {
+            sitForAWhile();               // 앉아서 쉬기
+        } else if (roll < 34) {
+            lookAroundNow();              // 가만히 서서 돌아보기
+        } else if (roll < 62) {
+            wanderFreely(false);          // 천천히 걷기
+        } else if (roll < 68) {
+            wanderFreely(true);           // 뛰기
+        } else if (roll < 76) {
+            goSitOnObject();              // 아이콘·글자 덩어리 위에 앉기
+        } else if (roll < 82) {
+            goDodgeObject();              // 앱 앞에서 멈추거나 비켜 가기
+        } else if (roll < 88) {
+            goTapAppIcon();               // 아이콘 앞에서 톡톡
+        } else if (roll < 93) {
+            goStairs();                   // 계단처럼 밟고 오르내리기
+        } else if (roll < 97) {
+            goJumpOverBlock();            // 블록을 점프해 넘기
+        } else {
+            goPushPullBlock();            // 블록을 밀고 당기기
+        }
+    }
+
+    /**
+     * 화면 내용을 직접 읽을 수는 없어서, 앱 아이콘과 글자가 있을 법한 격자 칸을
+     * 하나의 물체로 가정합니다. 반환값은 {중심X, 위쪽Y, 중심Y}입니다.
+     */
+    private int[] objectCell() {
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        int w = dm.widthPixels;
+        int h = dm.heightPixels;
+        boolean tablet = w > dp(700);
+        int cols = tablet ? 6 : 4;
+        int rows = tablet ? 5 : 6;
+        int col = random.nextInt(cols);
+        int row = random.nextInt(rows);
+        int cellW = w / cols;
+        int gridTop = Math.round(h * 0.14f);
+        int gridBottom = Math.round(h * 0.84f);
+        int cellH = Math.max(dp(72), (gridBottom - gridTop) / rows);
+        int centerX = col * cellW + cellW / 2;
+        int topY = gridTop + row * cellH + dp(10);
+        int centerY = gridTop + row * cellH + cellH / 2;
+        return new int[]{centerX, topY, centerY};
+    }
+
+    /** 격자 물체의 위쪽 가장자리에 올라앉아 잠시 쉬었다 내려옵니다. */
+    private void goSitOnObject() {
+        int[] cell = objectCell();
+        // 창 여백을 빼고 캐릭터 발이 물체 위쪽에 닿는 자리입니다.
+        int targetX = clampX(cell[0] - dp(WIN_W_DP) / 2);
+        int targetY = clampY(cell[1] - dp(PAD_TOP_DP + PET_H_DP - VIS_INSET_BOTTOM_DP) + dp(14));
+        long duration = 1100 + random.nextInt(900);
+        animateTo(targetX, targetY, duration, dp(24), () -> {
+            if (random.nextInt(100) < 35) say("여기 앉을게요.", false, 1400);
+            sitForAWhile();
+        });
+    }
+
+
+    /**
+     * 글자 줄과 앱 덩어리를 계단으로 보고 한 칸씩 밟고 내려오거나 올라갑니다.
+     * 격자 행마다 멈추며 발을 디디는 단계적 움직임입니다.
+     */
+    private void goStairs() {
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        int w = dm.widthPixels;
+        int h = dm.heightPixels;
+        boolean tablet = w > dp(700);
+        int cols = tablet ? 6 : 4;
+        int rows = tablet ? 5 : 6;
+        int col = random.nextInt(cols);
+        int cellW = w / cols;
+        int gridTop = Math.round(h * 0.14f);
+        int gridBottom = Math.round(h * 0.84f);
+        int cellH = Math.max(dp(72), (gridBottom - gridTop) / rows);
+        boolean down = random.nextBoolean();
+        int steps = 3 + random.nextInt(3);
+        int startRow = down ? random.nextInt(Math.max(1, rows - steps)) : steps + random.nextInt(Math.max(1, rows - steps));
+        int baseX = clampX(col * cellW + cellW / 2 - dp(WIN_W_DP) / 2);
+        stairStep(baseX, gridTop, cellH, startRow, down ? 1 : -1, steps, 0);
+    }
+
+    private void stairStep(int baseX, int gridTop, int cellH, int row, int dir, int steps, int done) {
+        if (destroyed || touching) return;
+        int topY = gridTop + row * cellH + dp(10);
+        int targetY = clampY(topY - dp(PAD_TOP_DP + PET_H_DP - VIS_INSET_BOTTOM_DP) + dp(14));
+        // 계단 한 칸 옆으로 살짝 옮겨 디디는 느낌을 줍니다.
+        int targetX = clampX(baseX + (done % 2 == 0 ? 0 : dp(18)));
+        animateTo(targetX, targetY, 420, dp(16), () -> {
+            // 디딘 칸에서 잠깐 눌렸다가 다음 칸으로 갑니다.
+            float face = facingLeft ? -1f : 1f;
+            pet.animate().scaleX(face * 1.06f).scaleY(0.92f).translationY(dp(5))
+                    .setDuration(130)
+                    .withEndAction(() -> pet.animate().scaleX(face).scaleY(1f).translationY(0f)
+                            .setDuration(150)
+                            .withEndAction(() -> {
+                                if (done + 1 >= steps) {
+                                    if (random.nextInt(100) < 30) say(dir > 0 ? "한 칸씩 내려왔어요." : "한 칸씩 올라왔어요.", false, 1400);
+                                    return;
+                                }
+                                handler.postDelayed(() -> stairStep(baseX, gridTop, cellH,
+                                        row + dir, dir, steps, done + 1), 180);
+                            }).start()).start();
+        });
+    }
+
+
+    /**
+     * 기기 기울기를 읽어 화면을 눕힌 각도대로 중력이 바뀌는 것처럼 반응합니다.
+     * 0도에서는 버티고, 45도쯤에서는 기울며 미끄러지고, 90도쯤에서는 크게 기울어집니다.
+     */
+    private void startTiltSensor() {
+        // 기기 기울기 미끄러짐은 끕니다. 패드를 45도로 들어도 딸기는
+        // 평면 화면 위를 다니는 것처럼 움직입니다. "미끄러졌어요" 말풍선도 없습니다.
+        if (pet != null) pet.setRotation(0f);
+    }
+
+    private void stopTiltSensor() {
+        try {
+            if (sensorManager != null && tiltListener != null) {
+                sensorManager.unregisterListener(tiltListener);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** 블록 격자 칸을 점프해 넘습니다. */
+    private void goJumpOverBlock() {
+        int[] cell = objectCell();
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        boolean toRight = cell[0] < dm.widthPixels / 2;
+        int startX = clampX(cell[0] + (toRight ? -dp(WIN_W_DP) - dp(10) : dp(10)));
+        int startY = clampY(cell[2] - dp(WIN_H_DP) / 2);
+        animateTo(startX, startY, 800 + random.nextInt(500), dp(18), () -> {
+            int landX = clampX(cell[0] + (toRight ? dp(10) : -dp(WIN_W_DP) - dp(10)));
+            if (random.nextInt(100) < 35) say("폴짝!", false, 900);
+            // 높이 뛰었다가 반대편에 착지합니다.
+            animateTo(landX, startY, 650, dp(72), () -> {
+                float face = facingLeft ? -1f : 1f;
+                pet.animate().scaleX(face * 1.08f).scaleY(0.9f).translationY(dp(6))
+                        .setDuration(130)
+                        .withEndAction(() -> pet.animate().scaleX(face).scaleY(1f).translationY(0f)
+                                .setDuration(180).start()).start();
+            });
+        });
+    }
+
+    /** 블록을 밀었다가 당기는 흉내를 냅니다. 실제 아이콘은 움직이지 않습니다. */
+    private void goPushPullBlock() {
+        int[] cell = objectCell();
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        boolean pushRight = cell[0] < dm.widthPixels / 2;
+        int nearX = clampX(cell[0] + (pushRight ? -dp(WIN_W_DP) + dp(16) : -dp(16)));
+        int nearY = clampY(cell[2] - dp(WIN_H_DP) / 2);
+        animateTo(nearX, nearY, 900 + random.nextInt(600), dp(18), () -> {
+            if (destroyed || pet == null || touching) return;
+            acting = true;
+            final int generation = ++actionGeneration;
+            stopBreathing();
+            float face = facingLeft ? -1f : 1f;
+            float dir = pushRight ? 1f : -1f;
+            if (random.nextInt(100) < 40) say(random.nextBoolean() ? "밀어요, 끙!" : "당겨요, 끙!", false, 1200);
+            setPetImage(R.drawable.think);
+            // 몸을 기울여 밀고, 반대쪽으로 당기는 동작을 번갈아 합니다.
+            pet.animate().rotation(dir * 7f).translationX(dir * dp(6)).scaleX(face * 0.96f).scaleY(1.04f)
+                    .setDuration(360)
+                    .withEndAction(() -> {
+                        if (generation != actionGeneration) return;
+                        pet.animate().rotation(dir * -6f).translationX(dir * -dp(5)).scaleX(face * 1.04f).scaleY(0.96f)
+                                .setDuration(360)
+                                .withEndAction(() -> {
+                                    if (generation != actionGeneration) return;
+                                    pet.animate().rotation(dir * 7f).translationX(dir * dp(6))
+                                            .setDuration(320)
+                                            .withEndAction(() -> {
+                                                if (generation != actionGeneration) return;
+                                                setPetImage(R.drawable.idle);
+                                                pet.animate().rotation(0f).translationX(0f).translationY(0f)
+                                                        .scaleX(face).scaleY(1f).setDuration(280)
+                                                        .withEndAction(() -> finishFreeAction(generation)).start();
+                                            }).start();
+                                }).start();
+                    }).start();
+        });
+    }
+
+    /** 격자 물체 앞까지 갔다가 옆으로 비켜 지나갑니다. */
+    private void goDodgeObject() {
+        int[] cell = objectCell();
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        boolean passLeft = cell[0] > dm.widthPixels / 2;
+        int nearX = clampX(cell[0] + (passLeft ? -dp(WIN_W_DP) - dp(30) : dp(30)));
+        int nearY = clampY(cell[2] - dp(WIN_H_DP) / 2);
+        animateTo(nearX, nearY, 900 + random.nextInt(700), dp(18), () -> {
+            // 물체에 스치듯 몸을 기울이며 비켜 갑니다. 가끔 부딪혀 아파해요.
+            if (random.nextInt(100) < 5) bumpPain(passLeft);
+            int awayX = clampX(nearX + (passLeft ? -dp(90) : dp(90)));
+            int awayY = clampY(nearY - dp(70) + random.nextInt(Math.max(1, dp(140))));
+            animateTo(awayX, awayY, 700 + random.nextInt(500), dp(26), null);
+        });
+    }
+
+    private void wanderFreely(boolean run) {
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        int w = dm.widthPixels;
+        int h = dm.heightPixels;
+        int petW = dp(WIN_W_DP);
+        int petH = dp(WIN_H_DP);
+        int margin = dp(42);
+        // 가장자리만이 아니라 바탕화면 전체를 자유롭게 다닙니다.
+        int spanX = Math.max(1, w - petW - margin * 2);
+        int top = dp(54);
+        int bottom = Math.max(top + 1, h - petH - dp(36));
+        int targetX = margin + random.nextInt(spanX);
+        int targetY = top + random.nextInt(Math.max(1, bottom - top));
+        // 너무 가까운 곳이면 반대쪽으로 크게 이동합니다.
+        if (Math.abs(targetX - params.x) < dp(110) && Math.abs(targetY - params.y) < dp(90)) {
+            targetX = clampX(w - petW - params.x);
+            targetY = clampY(top + random.nextInt(Math.max(1, bottom - top)));
+        }
+        int distanceDp = Math.round((float) Math.hypot(targetX - params.x, targetY - params.y)
+                / getResources().getDisplayMetrics().density);
+        long duration = run
+                ? Math.max(650, Math.min(1500, 520 + distanceDp * 2L))
+                : Math.max(1400, Math.min(3200, 1100 + distanceDp * 5L));
+        final boolean hitsEdge = targetX <= margin + dp(4) || targetX >= w - petW - margin - dp(4)
+                || targetY <= top + dp(4);
+        animateTo(targetX, targetY, duration, run ? dp(30) : dp(15), () -> {
+            if (hitsEdge && random.nextInt(100) < 5) bumpPain(params.x > w / 2);
+        });
+    }
+
+    /**
+     * 앱 아이콘이 있을 법한 격자 자리 근처로 가서 톡톡 때리는 흉내를 냅니다.
+     * 실제 터치를 보내지 않으므로 앱이 실행되거나 방해받지 않습니다.
+     */
+    private void goTapAppIcon() {
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        int w = dm.widthPixels;
+        int h = dm.heightPixels;
+        boolean tablet = w > dp(700);
+        int cols = tablet ? 6 : 4;
+        int rows = tablet ? 5 : 6;
+        int col = random.nextInt(cols);
+        int row = random.nextInt(rows);
+        int cellW = w / cols;
+        int gridTop = Math.round(h * 0.14f);
+        int gridBottom = Math.round(h * 0.84f);
+        int cellH = Math.max(dp(72), (gridBottom - gridTop) / rows);
+        int iconCenterX = col * cellW + cellW / 2;
+        int iconCenterY = gridTop + row * cellH + cellH / 2;
+        // 허공이 아니라 아이콘·큰 글자 블록 가장자리에 손이 닿아 부딪히는 자리에 섭니다.
+        boolean fromLeft = iconCenterX > w / 2;
+        int blockHalf = Math.min(cellW, dp(64)) / 2;
+        int petVisualRight = dp(PAD_X_DP + PET_W_DP - VIS_INSET_X_DP);
+        int petVisualLeft = dp(PAD_X_DP + VIS_INSET_X_DP);
+        int targetX = clampX(fromLeft
+                ? iconCenterX - blockHalf - petVisualRight - dp(14)
+                : iconCenterX + blockHalf - petVisualLeft + dp(14));
+        int targetY = clampY(iconCenterY - dp(PAD_TOP_DP) - dp(PET_H_DP) / 2);
+        int distanceDp = Math.round((float) Math.hypot(targetX - params.x, targetY - params.y)
+                / getResources().getDisplayMetrics().density);
+        long duration = Math.max(900, Math.min(2400, 800 + distanceDp * 4L));
+        animateTo(targetX, targetY, duration, dp(20), () -> tapAppIconPlay(fromLeft));
+    }
+
+    private void tapAppIconPlay(boolean towardRight) {
+        if (destroyed || pet == null || touching) return;
+        acting = true;
+        final int generation = ++actionGeneration;
+        stopBreathing();
+        setPetImage(R.drawable.happy);
+        if (random.nextInt(100) < 45) say("톡톡!", false, 850);
+        float face = facingLeft ? -1f : 1f;
+        float reach = towardRight ? dp(6) : -dp(6);
+        float lean = towardRight ? 6f : -6f;
+        // 손을 뻗어 두세 번 톡톡 때리는 몸짓입니다. 실제 앱 터치는 보내지 않습니다.
+        pet.animate().rotation(lean).translationX(reach).translationY(-dp(7))
+                .scaleX(face * 1.05f).scaleY(0.95f).setDuration(150)
+                .withEndAction(() -> {
+                    if (generation != actionGeneration) return;
+                    pet.animate().rotation(lean * 0.35f).translationX(reach * 0.35f).translationY(0f)
+                            .scaleX(face).scaleY(1f).setDuration(130)
+                            .withEndAction(() -> {
+                                if (generation != actionGeneration) return;
+                                pet.animate().rotation(lean).translationX(reach).translationY(-dp(9))
+                                        .scaleX(face * 1.06f).scaleY(0.94f).setDuration(150)
+                                        .withEndAction(() -> {
+                                            if (generation != actionGeneration) return;
+                                            pet.animate().rotation(0f).translationX(0f).translationY(0f)
+                                                    .scaleX(face).scaleY(1f).setDuration(260)
+                                                    .withEndAction(() -> finishFreeAction(generation)).start();
+                                        }).start();
+                            }).start();
+                }).start();
+    }
+
+
+    /**
+     * 카카오톡 채팅 목록에서 말한 이름을 찾아, 딸기가 그 자리로 가서
+     * "이거?" 하고 손으로 톡 누른 뒤 실제로 그 채팅창을 눌러 엽니다.
+     */
+    private void goTapChat(String name) {
+        if (destroyed || pet == null || name == null || name.trim().isEmpty()) return;
+        ChatTapService tapper = ChatTapService.running();
+        if (tapper == null) {
+            say("화면 눌러 주기를 먼저 켜 주세요. 설정에서 접근성을 켜면 돼요.", true, 4200);
+            return;
+        }
+        android.graphics.Rect bounds = tapper.findChatBounds(name.trim());
+        if (bounds == null) {
+            say(name.trim() + " 찾지 못했어요. 그 이름이 보이는 화면을 열어 주세요.", true, 4200);
+            return;
+        }
+        // 딸기 손이 채팅 줄 가운데에 닿는 자리에 섭니다.
+        int targetX = clampX(bounds.centerX() - dp(WIN_W_DP) / 2);
+        int targetY = clampY(bounds.centerY() - dp(PAD_TOP_DP) - dp(PET_H_DP) / 2);
+        int distanceDp = Math.round((float) Math.hypot(targetX - params.x, targetY - params.y)
+                / getResources().getDisplayMetrics().density);
+        long duration = Math.max(700, Math.min(2200, 650 + distanceDp * 4L));
+        say(name.trim() + ", 찾았어요!", true, duration + 400);
+        animateTo(targetX, targetY, duration, dp(22), () -> tapChatPlay(name.trim(), bounds));
+    }
+
+    private void tapChatPlay(String name, android.graphics.Rect bounds) {
+        if (destroyed || pet == null) return;
+        acting = true;
+        final int generation = ++actionGeneration;
+        stopBreathing();
+        setPetImage(R.drawable.happy);
+        say("이거?", true, 1400);
+        float face = facingLeft ? -1f : 1f;
+        // 팔을 높이 들어 올렸다가, 톡 치는 바로 그 순간 실제로 채팅창을 누릅니다.
+        handler.postDelayed(() -> {
+            if (destroyed || generation != actionGeneration) return;
+            // 1) 팔 들어 올리기: 몸을 쭉 펴고 위로 솟으며 한쪽으로 기울입니다.
+            pet.animate().rotation(-8f).translationY(-dp(10))
+                    .scaleX(face * 0.94f).scaleY(1.09f).setDuration(340)
+                    .withEndAction(() -> {
+                        if (generation != actionGeneration) return;
+                        // 2) 잠깐 멈춰 들어 올린 팔을 보여 줍니다.
+                        handler.postDelayed(() -> {
+                            if (destroyed || generation != actionGeneration) return;
+                            // 3) 톡 치기: 빠르게 내려치며 눌리는 순간 채팅창을 엽니다.
+                            pet.animate().rotation(7f).translationY(dp(7))
+                                    .scaleX(face * 1.08f).scaleY(0.91f).setDuration(130)
+                                    .withEndAction(() -> {
+                                        if (generation != actionGeneration) return;
+                                        ChatTapService tapper = ChatTapService.running();
+                                        boolean tapped = tapper != null
+                                                && tapper.tapBounds(bounds);
+                                        say(tapped ? "톡! 열었어요."
+                                                        : "누르지 못했어요. 다시 말해 주세요.",
+                                                true, 2200);
+                                        if (tapped) schedulePlayTap();
+                                        pet.animate().rotation(0f).translationY(0f)
+                                                .scaleX(face).scaleY(1f).setDuration(300)
+                                                .withEndAction(() -> finishFreeAction(generation))
+                                                .start();
+                                    }).start();
+                        }, 260);
+                    }).start();
+        }, 750);
+    }
+
+    /** 유튜브 영상을 연 뒤, 재생 버튼이 보이면 딸기가 톡 쳐서 재생합니다. */
+    private void schedulePlayTap() {
+        handler.postDelayed(() -> {
+            if (destroyed || pet == null) return;
+            ChatTapService tapper = ChatTapService.running();
+            if (tapper == null) return;
+            if (!"com.google.android.youtube".equals(tapper.currentPackage())) return;
+            android.graphics.Rect play = tapper.findPlayBounds();
+            if (play == null) {
+                say("재생하고 있어요.", false, 1800);
+                return;
+            }
+            int targetX = clampX(play.centerX() - dp(WIN_W_DP) / 2);
+            int targetY = clampY(play.centerY() - dp(PAD_TOP_DP) - dp(PET_H_DP) / 2);
+            animateTo(targetX, targetY, 800, dp(22), () -> {
+                if (destroyed || pet == null) return;
+                float face = facingLeft ? -1f : 1f;
+                pet.animate().rotation(-8f).translationY(-dp(10))
+                        .scaleX(face * 0.94f).scaleY(1.09f).setDuration(300)
+                        .withEndAction(() -> pet.animate().rotation(7f).translationY(dp(7))
+                                .scaleX(face * 1.08f).scaleY(0.91f).setDuration(130)
+                                .withEndAction(() -> {
+                                    ChatTapService t2 = ChatTapService.running();
+                                    boolean ok = t2 != null && t2.tapBounds(play);
+                                    say(ok ? "톡! 재생해요." : "재생 버튼을 누르지 못했어요.",
+                                            true, 2200);
+                                    pet.animate().rotation(0f).translationY(0f)
+                                            .scaleX(face).scaleY(1f).setDuration(300).start();
+                                }).start()).start();
+            });
+        }, 1900);
+    }
+
+    /**
+     * "스크린 내려줘": 딸기가 화면 아래쪽으로 가서 점프점프 하고,
+     * 착지할 때마다 화면이 한 칸씩 내려갑니다. 올려줘는 반대입니다.
+     */
+    private void goScroll(boolean down) {
+        if (destroyed || pet == null) return;
+        if (ChatTapService.running() == null) {
+            say("화면 눌러 주기를 먼저 켜 주세요. 설정에서 접근성을 켜면 돼요.", true, 4200);
+            return;
+        }
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        int targetX = clampX(dm.widthPixels / 2 - dp(WIN_W_DP) / 2);
+        int targetY = clampY(down
+                ? dm.heightPixels - dp(WIN_H_DP) - dp(30)
+                : dp(30));
+        say(down ? "아래로 가서 점프점프 할게요!" : "위로 가서 점프점프 할게요!", true, 2600);
+        animateTo(targetX, targetY, 900, dp(26), () -> jumpScroll(down, 4));
+    }
+
+    private void jumpScroll(boolean down, int jumpsLeft) {
+        if (destroyed || pet == null || jumpsLeft <= 0) {
+            if (!destroyed && pet != null) {
+                setPetImage(R.drawable.idle);
+                breathe();
+            }
+            return;
+        }
+        acting = true;
+        final int generation = ++actionGeneration;
+        stopBreathing();
+        setPetImage(R.drawable.happy);
+        float face = facingLeft ? -1f : 1f;
+        // 웅크렸다가 점프하고, 착지하는 순간 화면이 한 칸 움직입니다.
+        pet.animate().scaleX(face * 1.1f).scaleY(0.86f).translationY(dp(8))
+                .setDuration(160)
+                .withEndAction(() -> {
+                    if (generation != actionGeneration) return;
+                    pet.animate().scaleX(face * 0.94f).scaleY(1.1f).translationY(-dp(46))
+                            .setDuration(240)
+                            .withEndAction(() -> {
+                                if (generation != actionGeneration) return;
+                                pet.animate().scaleX(face * 1.08f).scaleY(0.9f)
+                                        .translationY(0f).setDuration(190)
+                                        .withEndAction(() -> {
+                                            if (generation != actionGeneration) return;
+                                            ChatTapService tapper = ChatTapService.running();
+                                            if (tapper != null) tapper.scrollScreen(down);
+                                            say(down ? "점프! 내려가요." : "점프! 올라가요.",
+                                                    false, 900);
+                                            pet.animate().scaleX(face).scaleY(1f)
+                                                    .setDuration(170)
+                                                    .withEndAction(() -> handler.postDelayed(
+                                                            () -> jumpScroll(down, jumpsLeft - 1),
+                                                            260))
+                                                    .start();
+                                        }).start();
+                            }).start();
+                }).start();
+    }
+
+    /** 물체나 화면 가장자리에 부딪히면 잠깐 아파하는 반응입니다. */
+    private void bumpPain(boolean bumpedRight) {
+        if (destroyed || pet == null || touching) return;
+        acting = true;
+        final int generation = ++actionGeneration;
+        stopBreathing();
+        float face = facingLeft ? -1f : 1f;
+        float recoil = bumpedRight ? -dp(6) : dp(6);
+        float tilt = bumpedRight ? -7f : 7f;
+        setPetImage(R.drawable.sad);
+        say(random.nextBoolean() ? "아야!" : "앗, 부딪혔어요.", false, 1100);
+        pet.animate().rotation(tilt).translationX(recoil).translationY(-dp(6))
+                .scaleX(face * 0.94f).scaleY(1.05f).setDuration(140)
+                .withEndAction(() -> {
+                    if (generation != actionGeneration) return;
+                    pet.animate().rotation(tilt * 0.4f).translationX(recoil * 0.4f).translationY(0f)
+                            .scaleX(face * 1.03f).scaleY(0.97f).setDuration(180)
+                            .withEndAction(() -> {
+                                if (generation != actionGeneration) return;
+                                handler.postDelayed(() -> {
+                                    if (generation != actionGeneration) return;
+                                    setPetImage(R.drawable.idle);
+                                    pet.animate().rotation(0f).translationX(0f).translationY(0f)
+                                            .scaleX(face).scaleY(1f).setDuration(260)
+                                            .withEndAction(() -> finishFreeAction(generation)).start();
+                                }, 650);
+                            }).start();
+                }).start();
+    }
+
+    private void sitForAWhile() {
+        if (destroyed || pet == null || touching) return;
+        acting = true;
+        final int generation = ++actionGeneration;
+        stopBreathing();
+        float face = facingLeft ? -1f : 1f;
+        setPetImage(R.drawable.idle);
+        // 천천히 눌리며 앉았다가 잠시 쉬고 일어납니다.
+        pet.animate().scaleX(face * 1.05f).scaleY(0.9f).translationY(dp(7)).rotation(0f)
+                .setDuration(420)
+                .withEndAction(() -> handler.postDelayed(() -> {
+                    if (destroyed || generation != actionGeneration || touching) return;
+                    pet.animate().scaleX(face * 0.96f).scaleY(1.06f).translationY(-dp(8))
+                            .setDuration(300)
+                            .withEndAction(() -> pet.animate().scaleX(face).scaleY(1f).translationY(0f)
+                                    .setDuration(220)
+                                    .withEndAction(() -> finishFreeAction(generation)).start()).start();
+                }, 2500 + random.nextInt(3000))).start();
+    }
+
+    private void lookAroundNow() {
+        if (destroyed || pet == null || touching) return;
+        acting = true;
+        final int generation = ++actionGeneration;
+        stopBreathing();
+        float face = facingLeft ? -1f : 1f;
+        setPetImage(R.drawable.listen);
+        // 왼쪽, 오른쪽을 차례로 돌아봅니다.
+        pet.animate().rotation(-3.5f).translationX(-dp(4)).scaleX(face * 0.98f).scaleY(0.97f)
+                .setDuration(300)
+                .withEndAction(() -> {
+                    if (generation != actionGeneration) return;
+                    pet.animate().rotation(3.5f).translationX(dp(4)).scaleX(face * 0.98f).scaleY(0.97f)
+                            .setDuration(420)
+                            .withEndAction(() -> {
+                                if (generation != actionGeneration) return;
+                                pet.animate().rotation(0f).translationX(0f).scaleX(face).scaleY(1f)
+                                        .setDuration(300)
+                                        .withEndAction(() -> finishFreeAction(generation)).start();
+                            }).start();
+                }).start();
+    }
+
+    private void finishFreeAction(int generation) {
+        if (generation != actionGeneration) return;
+        acting = false;
+        if (!destroyed && !touching && !dancing && !moving) {
+            setPetImage(R.drawable.idle);
+            pet.setScaleX(facingLeft ? -1f : 1f);
+            pet.setScaleY(1f);
+            pet.setRotation(0f);
+            pet.setTranslationX(0f);
+            pet.setTranslationY(0f);
+            breathe();
+        }
+    }
+
+    /** 한 번 누르면 춤추듯 움직이고 혼잣말을 합니다. */
+    private void danceAndMutter() {
+        if (destroyed || pet == null) return;
+        dancing = true;
+        moving = false;
+        acting = false;
+        actionGeneration++;
+        moveGeneration++;
+        lookGeneration++;
+        final int generation = ++danceGeneration;
+        stopBreathing();
+        float face = facingLeft ? -1f : 1f;
+        setPetImage(R.drawable.happy);
+        say(tapMutters[random.nextInt(tapMutters.length)], false, 2600);
+        pet.animate().rotation(-3f).translationY(-dp(8)).translationX(-dp(2))
+                .scaleX(face * 1.07f).scaleY(0.94f).setDuration(170)
+                .withEndAction(() -> pet.animate().rotation(3f).translationY(0f).translationX(dp(2))
+                        .scaleX(face * 0.95f).scaleY(1.07f).setDuration(190)
+                        .withEndAction(() -> pet.animate().rotation(-2.5f).translationY(-dp(7)).translationX(-dp(2))
+                                .scaleX(face * 1.06f).scaleY(0.95f).setDuration(170)
+                                .withEndAction(() -> pet.animate().rotation(2f).translationY(0f).translationX(dp(1))
+                                        .scaleX(face * 0.97f).scaleY(1.05f).setDuration(180)
+                                        .withEndAction(() -> pet.animate().rotation(0f).translationY(0f).translationX(0f)
+                                                .scaleX(face).scaleY(1f).setDuration(240)
+                                                .withEndAction(() -> {
+                                                    if (generation != danceGeneration) return;
+                                                    dancing = false;
+                                                    if (!destroyed && !touching) {
+                                                        setPetImage(R.drawable.idle);
+                                                        breathe();
+                                                    }
+                                                }).start()).start()).start()).start()).start();
+    }
+
+    private void scheduleMutter() {
+        handler.postDelayed(() -> {
+            if (destroyed) return;
+            if (!touching && !dancing && bubble.getVisibility() != View.VISIBLE) {
+                say(mutters[random.nextInt(mutters.length)], false, 2600);
+            }
+            scheduleMutter();
+        }, 70000 + random.nextInt(50000));
+    }
+
+    private void animateTo(int targetX, int targetY, long durationMs) {
+        animateTo(targetX, targetY, durationMs, dp(16), null);
+    }
+
+    private void animateTo(int targetX, int targetY, long durationMs, int hopHeightPx, Runnable onDone) {
+        final int fromX = params.x;
+        final int fromY = params.y;
+        final long start = System.currentTimeMillis();
+        final int generation = ++moveGeneration;
+        final boolean turnLeft = targetX < fromX - dp(6);
+        final boolean turnRight = targetX > fromX + dp(6);
+        final float fromFace = facingLeft ? -1f : 1f;
+        final float toFace = turnLeft ? -1f : (turnRight ? 1f : fromFace);
+        facingLeft = toFace < 0;
+        moving = true;
+        lookGeneration++;
+        stopBreathing();
+        // 걷는 방향에 맞는 몸을 보여 줍니다. 옆모습 그림은 뒤집지 않습니다.
+        final boolean sideView = forceSideView
+                || Math.abs(targetX - fromX) > Math.abs(targetY - fromY) * 0.55f;
+        final boolean backView = !sideView && targetY < fromY - dp(24);
+        if (pet != null) {
+            setPetImage(sideView
+                    ? (targetX < fromX || (targetX == fromX && facingLeft)
+                            ? R.drawable.side_left : R.drawable.side_right)
+                    : (backView ? R.drawable.back : R.drawable.idle));
+        }
+        Runnable step = new Runnable() {
+            @Override
+            public void run() {
+                if (destroyed || generation != moveGeneration || touching) return;
+                long elapsed = System.currentTimeMillis() - start;
+                float t = Math.min(1f, elapsed / (float) durationMs);
+                float eased = t < 0.5f ? 2f * t * t : 1f - (float) Math.pow(-2f * t + 2f, 2) / 2f;
+                int hops = Math.max(2, Math.min(7, Math.abs(targetX - fromX) / Math.max(1, dp(62))));
+                float phase = (t * hops) % 1f;
+                double hopWave = Math.sin(Math.PI * phase);
+                params.x = Math.round(fromX + (targetX - fromX) * eased);
+                params.y = Math.round(fromY + (targetY - fromY) * eased
+                        - (float) Math.pow(hopWave, 0.82) * hopHeightPx);
+                if (pet != null && !dancing) {
+                    // 방향을 바꿀 때 종이처럼 얇아지지 않게 어깨를 돌리듯 몸통만 좁힙니다.
+                    float turnP = Math.min(1f, elapsed / 390f);
+                    float turnWidth = fromFace == toFace ? 1f
+                            : 0.6f + 0.4f * (float) Math.abs(Math.cos(Math.PI * turnP));
+                    float face = (sideView || backView) ? 1f : (turnP < 0.5f ? fromFace : toFace);
+                    double squash = Math.cos(2 * Math.PI * phase);
+                    pet.setScaleX(face * turnWidth * (1f + (float) squash * 0.032f));
+                    pet.setScaleY(1f - (float) squash * 0.04f);
+                    float lean = Math.max(-1.5f, Math.min(1.5f, (targetX - fromX) / (float) dp(90)));
+                    pet.setRotation((float) Math.sin(2 * Math.PI * phase) * 1.1f + lean * 0.5f);
+                    pet.setTranslationX((float) Math.sin(2 * Math.PI * phase) * dp(1));
+                    pet.setTranslationY(0f);
+                }
+                params.x = clampX(params.x);
+                params.y = clampY(params.y);
+                safeUpdate();
+                if (t < 1f) {
+                    handler.postDelayed(this, 16);
+                } else if (pet != null) {
+                    moving = false;
+                    // 착지할 때 한 번 눌렸다가 숨 쉬는 움직임으로 돌아갑니다.
+                    pet.animate().rotation(0f).translationX(0f).translationY(0f)
+                            .scaleX((sideView || backView ? 1f : toFace) * 1.08f).scaleY(0.9f).setDuration(110)
+                            .withEndAction(() -> pet.animate()
+                                    .scaleX(sideView || backView ? 1f : toFace).scaleY(1f).setDuration(190)
+                                    .withEndAction(() -> {
+                                        if (!destroyed && !dancing && !touching) {
+                                            if (onDone != null) {
+                                                onDone.run();
+                                            } else {
+                                                setPetImage(R.drawable.idle);
+                                                pet.setScaleX(facingLeft ? -1f : 1f);
+                                                breathe();
+                                            }
+                                        }
+                                    }).start()).start();
+                    savePosition();
+                }
+            }
+        };
+        handler.post(step);
+    }
+
+    /** 두 번 누르면 큰 창 없이 딸기 자리 말풍선으로 바로 듣습니다. */
+    private void startInlineListening() {
+        if (destroyed || pet == null) return;
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) {
+            say("이거 켜 주세요. 마이크예요. 꾹 눌러 설정에서 켜 주세요.", true, 5000);
+            return;
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            say("이 기기에서는 음성 인식을 열지 못했어요.", true, 4000);
+            return;
+        }
+        stopWakeListening();
+        inlineHandled = false;
+        inlineMissCount = 0;
+        inlineRetryCount = 0;
+        // 이름 부르기 인식기가 완전히 멈춘 뒤에 듣기 시작해야
+        // 인식기가 바쁘다는 오류로 음성 인식이 실패하지 않습니다.
+        handler.postDelayed(this::listenInlineOnce, 450);
+    }
+
+    private void listenInlineOnce() {
+        if (destroyed || inlineHandled) return;
+        final int generation = ++listenGeneration;
+        acting = true;
+        actionGeneration++;
+        moveGeneration++;
+        restUntil = System.currentTimeMillis() + 30000;
+        setPetImage(R.drawable.listen);
+        say("듣고 있어요. 말해 주세요.", false, 12000);
+        if (inlineRecognizer != null) {
+            try { inlineRecognizer.cancel(); } catch (Exception ignored) { }
+            try { inlineRecognizer.destroy(); } catch (Exception ignored) { }
+            inlineRecognizer = null;
+        }
+        inlineRecognizer = SpeechRecognizer.createSpeechRecognizer(this);
+        inlineRecognizer.setRecognitionListener(new RecognitionListener() {
+            @Override public void onReadyForSpeech(Bundle params) { }
+            @Override public void onBeginningOfSpeech() {
+                if (generation == listenGeneration) say("듣고 있어요…", false, 12000);
+            }
+            @Override public void onRmsChanged(float rmsdB) { }
+            @Override public void onBufferReceived(byte[] buffer) { }
+            @Override public void onEndOfSpeech() { }
+            @Override public void onError(int error) {
+                if (generation != listenGeneration || inlineHandled) return;
+                inlineListening = false;
+                if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
+                    say("이거 켜 주세요. 마이크예요. 꾹 눌러 설정에서 켜 주세요.", true, 5000);
+                    finishInlineListening();
+                } else if ((error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY
+                        || error == SpeechRecognizer.ERROR_CLIENT
+                        || error == SpeechRecognizer.ERROR_AUDIO
+                        || error == SpeechRecognizer.ERROR_NETWORK
+                        || error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT
+                        || error == SpeechRecognizer.ERROR_SERVER)
+                        && inlineRetryCount < 2) {
+                    // 기기 쪽 일시 오류는 못 들은 것으로 세지 않고 새 인식기로 다시 듣습니다.
+                    inlineRetryCount++;
+                    handler.postDelayed(() -> {
+                        if (generation == listenGeneration && !inlineHandled) {
+                            listenInlineOnce();
+                        }
+                    }, 700);
+                } else {
+                    inlineMissed();
+                }
+            }
+            @Override public void onResults(Bundle results) {
+                if (generation != listenGeneration || inlineHandled) return;
+                ArrayList<String> heard = results.getStringArrayList(
+                        SpeechRecognizer.RESULTS_RECOGNITION);
+                if (heard == null || heard.isEmpty()) inlineMissed();
+                else handleInlineHeard(heard);
+            }
+            @Override public void onPartialResults(Bundle partial) {
+                if (generation != listenGeneration || inlineHandled) return;
+                ArrayList<String> heard = partial.getStringArrayList(
+                        SpeechRecognizer.RESULTS_RECOGNITION);
+                if (heard != null && !heard.isEmpty() && heard.get(0) != null
+                        && !heard.get(0).trim().isEmpty()) {
+                    String text = heard.get(0).trim();
+                    String flat = text.replace(" ", "");
+                    if (isWakeWord(flat,
+                            NameStore.name(OverlayService.this).replace(" ", ""))) {
+                        say("네! 말해 주세요.", false, 12000);
+                    } else {
+                        say("“" + text + "”", false, 12000);
+                    }
+                    String norm = Commands.normalizeNumbers(flat);
+                    boolean appWords = norm.contains("카카오톡") || norm.contains("카톡")
+                            || norm.contains("열어") || norm.contains("전화")
+                            || norm.contains("유튜브") || norm.contains("네이버");
+                    if (!appWords && norm.matches(".*\\d{3,5}.*")
+                            && ((norm.contains("버스") && norm.contains("언제"))
+                            || norm.matches("\\d{3,5}"))) {
+                        handleInlineHeard(heard);
+                    }
+                }
+            }
+            @Override public void onEvent(int eventType, Bundle params) { }
+        });
+        Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ko-KR");
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ko-KR");
+        i.putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false);
+        i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5);
+        i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+        i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
+        i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false);
+        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2500);
+        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2500);
+        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 1200);
+        try {
+            inlineListening = true;
+            inlineRecognizer.startListening(i);
+        } catch (Exception e) {
+            say("음성 인식을 열지 못했어요. 다시 두 번 눌러 주세요.", true, 4000);
+            finishInlineListening();
+        }
+    }
+
+    /**
+     * "동치미", "동치아!", 지은 이름에 아·야를 붙여 부르면 "네!" 대답하고 듣습니다.
+     * 기기 안 음성 인식을 먼저 쓰고, 화면이 꺼져 있거나 앱을 끄면 마이크도 꺼집니다.
+     * 계속 듣는 방식이라 배터리를 쓸 수 있어, 설정에서 끌 수 있게 했습니다.
+     */
+    private boolean wakeEnabled() {
+        return getSharedPreferences("dongchimi_pet", MODE_PRIVATE)
+                .getBoolean("wake_listening", true);
+    }
+
+    private void startWakeListening() {
+        if (destroyed || wakeListening || inlineListening || foregroundHidden) return;
+        if (!wakeEnabled()) return;
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) return;
+        PowerManager pm = getSystemService(PowerManager.class);
+        if (pm != null && !pm.isInteractive()) {
+            handler.postDelayed(this::startWakeListening, 30000);
+            return;
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) return;
+        final int generation = ++wakeGeneration;
+        if (wakeRecognizer != null) {
+            try { wakeRecognizer.cancel(); } catch (Exception ignored) { }
+            try { wakeRecognizer.destroy(); } catch (Exception ignored) { }
+            wakeRecognizer = null;
+        }
+        // 기기 안 인식이 되면 그걸 써서 가볍게 듣습니다.
+        if (Build.VERSION.SDK_INT >= 31
+                && SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
+            wakeRecognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this);
+        } else {
+            wakeRecognizer = SpeechRecognizer.createSpeechRecognizer(this);
+        }
+        wakeRecognizer.setRecognitionListener(new RecognitionListener() {
+            @Override public void onReadyForSpeech(Bundle params) { }
+            @Override public void onBeginningOfSpeech() { }
+            @Override public void onRmsChanged(float rmsdB) { }
+            @Override public void onBufferReceived(byte[] buffer) { }
+            @Override public void onEndOfSpeech() { }
+            @Override public void onError(int error) {
+                if (generation != wakeGeneration) return;
+                wakeListening = false;
+                if (destroyed || !wakeEnabled()) return;
+                long delay = error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ? 2500 : 1200;
+                handler.postDelayed(() -> {
+                    if (generation == wakeGeneration) startWakeListening();
+                }, delay);
+            }
+            @Override public void onResults(Bundle results) {
+                if (generation != wakeGeneration) return;
+                wakeListening = false;
+                ArrayList<String> heard = results.getStringArrayList(
+                        SpeechRecognizer.RESULTS_RECOGNITION);
+                if (heard != null && wakeHeard(heard)) return;
+                handler.postDelayed(() -> {
+                    if (generation == wakeGeneration) startWakeListening();
+                }, 800);
+            }
+            @Override public void onPartialResults(Bundle partial) {
+                if (generation != wakeGeneration) return;
+                ArrayList<String> heard = partial.getStringArrayList(
+                        SpeechRecognizer.RESULTS_RECOGNITION);
+                if (heard != null) wakeHeard(heard);
+            }
+            @Override public void onEvent(int eventType, Bundle params) { }
+        });
+        Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ko-KR");
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ko-KR");
+        i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
+        i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+        i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
+        i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
+        try {
+            wakeListening = true;
+            wakeRecognizer.startListening(i);
+        } catch (Exception e) {
+            wakeListening = false;
+            handler.postDelayed(this::startWakeListening, 5000);
+        }
+    }
+
+    /**
+     * 부르는 말입니다. 동치미, 동치아, 몽글아와
+     * 사용자가 지은 이름 뒤에 아·야를 붙인 형태(예: 딸기야, OO아)까지 알아듣습니다.
+     * 이름을 시리라고 지으면 시리야라고 불러도 대답합니다.
+     */
+    static boolean isWakeWord(String flat, String name) {
+        if (flat == null || flat.isEmpty()) return false;
+        return flat.contains("딸기야")
+                || flat.contains("동치미야")
+                || flat.contains("동치미")
+                || flat.contains("동치아")
+                || flat.contains("동치야")
+                || flat.contains("동치미아")
+                || flat.contains("몽글아")
+                || flat.contains("몽글이야")
+                || flat.contains("몽글이")
+                || flat.equals("딸기")
+                || flat.equals("몽글")
+                || flat.contains(name + "야")
+                || flat.contains(name + "아")
+                || flat.equals(name);
+    }
+
+    private boolean wakeHeard(ArrayList<String> heard) {
+        String name = NameStore.name(this).replace(" ", "");
+        for (String text : heard) {
+            if (text == null) continue;
+            String flat = text.replace(" ", "");
+            if (isWakeWord(flat, name)) {
+                stopWakeListening();
+                say("네!", true, 1800);
+                setPetImage(R.drawable.listen);
+                handler.postDelayed(this::startInlineListening, 700);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void stopWakeListening() {
+        wakeGeneration++;
+        wakeListening = false;
+        if (wakeRecognizer != null) {
+            try { wakeRecognizer.cancel(); } catch (Exception ignored) { }
+            try { wakeRecognizer.destroy(); } catch (Exception ignored) { }
+            wakeRecognizer = null;
+        }
+    }
+
+
+    private void inlineMissed() {
+        if (inlineHandled) return;
+        inlineListening = false;
+        inlineMissCount++;
+        if (inlineMissCount == 1) {
+            say("못 들었어요. 다시 말해 주세요.", false, 6000);
+            handler.postDelayed(() -> { if (!inlineHandled) listenInlineOnce(); }, 450);
+        } else {
+            // 두 번 이상 못 들을 때만 텍스트 창을 띄웁니다.
+            inlineHandled = true;
+            say("텍스트로 써 주실래요?", true, 3000);
+            finishInlineListening();
+            Intent i = new Intent(this, VoiceActivity.class);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try { startActivity(i); } catch (Exception ignored) { }
+        }
+    }
+
+    private void finishInlineListening() {
+        inlineListening = false;
+        acting = false;
+        restUntil = System.currentTimeMillis() + 8000;
+        if (inlineRecognizer != null) {
+            try { inlineRecognizer.cancel(); } catch (Exception ignored) { }
+            try { inlineRecognizer.destroy(); } catch (Exception ignored) { }
+            inlineRecognizer = null;
+        }
+        if (!destroyed && !touching) {
+            setPetImage(R.drawable.idle);
+            breathe();
+        }
+        handler.postDelayed(this::startWakeListening, 3500);
+    }
+
+    private int scoreInlineHeard(String text, Commands.Result r) {
+        String flat = text == null ? "" : text.replace(" ", "");
+        int score = 0;
+        if (r.launchIntent != null) score += 50;
+        if (r.needsConfirm) score += 30;
+        if (r.appName != null && !r.appName.isEmpty()) score += 20;
+        String[] keys = {"카카오톡", "카톡", "열어", "전화", "유튜브", "네이버",
+                "날씨", "알람", "노래", "눌러", "스크린", "버스"};
+        for (String k : keys) if (flat.contains(k)) score += 10;
+        return score;
+    }
+
+    private void handleInlineHeard(ArrayList<String> heard) {
+        if (inlineHandled) return;
+        inlineHandled = true;
+        listenGeneration++;
+        String text = heard.get(0);
+        Commands.Result r = Commands.handle(this, text);
+        int best = scoreInlineHeard(text, r);
+        for (int i = 1; i < heard.size(); i++) {
+            Commands.Result alt = Commands.handle(this, heard.get(i));
+            int score = scoreInlineHeard(heard.get(i), alt);
+            if (score > best) { best = score; text = heard.get(i); r = alt; }
+        }
+        say(r.reply, true, 4200);
+        finishInlineListening();
+        if (r.needsConfirm) {
+            boolean isCall = r.appName != null && r.appName.startsWith("__call__:");
+            String[] parts = isCall ? r.appName.split(":", 3) : new String[0];
+            if (isCall && parts.length == 3 && !parts[2].isEmpty()) {
+                // 전화는 걸지 않고 전화 앱만 열어, 마지막 누르기는 사용자가 합니다.
+                Intent dial = new Intent(Intent.ACTION_DIAL,
+                        android.net.Uri.parse("tel:" + parts[2]));
+                dial.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                handler.postDelayed(() -> {
+                    try { startActivity(dial); } catch (Exception ignored) { }
+                }, 900);
+            }
+            return;
+        }
+        if (r.appName != null && r.appName.startsWith("__chat_tap__:")) {
+            if (!ChatTapService.isEnabled(this)) {
+                say("화면 눌러 주기를 먼저 켜 주세요. 꾹 눌러 설정에서 안내를 봐 주세요.", true, 6000);
+                return;
+            }
+            final String who = r.appName.substring("__chat_tap__:".length());
+            handler.postDelayed(() -> goTapChat(who), 500);
+            return;
+        }
+        if (r.appName != null && r.appName.startsWith("__scroll__:")) {
+            final boolean down = r.appName.endsWith("down");
+            handler.postDelayed(() -> goScroll(down), 500);
+            return;
+        }
+        if ("__hide__".equals(r.appName)) {
+            getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit()
+                    .putBoolean("pet_hidden", true).apply();
+            handler.postDelayed(this::stopSelf, 900);
+            return;
+        }
+        if (r.launchIntent != null) {
+            final Commands.Result launch = r;
+            handler.postDelayed(() -> {
+                launch.launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                try {
+                    startActivity(launch.launchIntent);
+                } catch (Exception e) {
+                    if (launch.launchIntent.getPackage() != null
+                            && launch.launchIntent.getData() != null) {
+                        try {
+                            Intent web = new Intent(Intent.ACTION_VIEW,
+                                    launch.launchIntent.getData());
+                            web.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                            startActivity(web);
+                        } catch (Exception ignored) { }
+                    } else {
+                        say("그 앱을 열지 못했어요. 다시 말해 주세요.", true, 4000);
+                    }
+                }
+            }, 700);
+        }
+    }
+
+
+    public void say(String text, boolean speak) {
+        say(text, speak, 3600);
+    }
+
+    public void say(String text, boolean speak, long durationMs) {
+        if (foregroundHidden) return;
+        if (bubble == null || pet == null || text == null || text.isEmpty()) return;
+        final int generation = ++sayGeneration;
+        bubble.setText(text);
+        bubble.setVisibility(View.VISIBLE);
+        positionBubble();
+        if (!moving && !dancing && !touching && !inlineListening) {
+            setPetImage(R.drawable.happy);
+        }
+        handler.postDelayed(() -> {
+            if (destroyed || generation != sayGeneration) return;
+            bubble.setVisibility(View.GONE);
+            if (!moving && !dancing && !touching && !inlineListening) {
+                setPetImage(R.drawable.idle);
+            }
+        }, durationMs);
+        // 말하기 방식 선택지는 명령을 실행할 때마다 띄우지 않습니다.
+        // 처음 한 번만, 시작할 때 checkPlaceChoice가 물어봅니다.
+        // 유튜브·넷플릭스·인스타 같은 소리 나는 앱을 쓰거나, 소리가 꺼져 있거나,
+        // 말풍선으로 골랐으면 음성으로 말하지 않고 말풍선으로만 말합니다.
+        if (speak && ttsReady && tts != null
+                && SpeechGate.shouldSpeak(this, ownTtsSpeaking)
+                && !SpeechGate.needsPlaceChoice(this)) {
+            try {
+                tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "dongchimi");
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null) {
+            String action = intent.getAction();
+            if (ACTION_STOP.equals(action)) {
+                getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit()
+                        .putBoolean("pet_hidden", true).apply();
+                stopSelf();
+                return START_NOT_STICKY;
+            }
+            if (root == null || pet == null) {
+                // 딸기를 띄우지 못한 상태에서는 명령을 받지 않습니다.
+                return START_NOT_STICKY;
+            }
+            if (ACTION_SCROLL.equals(action)) {
+                goScroll("down".equals(intent.getStringExtra(EXTRA_TEXT)));
+            } else if (ACTION_TAP_CHAT.equals(action)) {
+                goTapChat(intent.getStringExtra(EXTRA_TEXT));
+            } else if (ACTION_SAY.equals(action)) {
+                say(intent.getStringExtra(EXTRA_TEXT), true);
+            } else if (ACTION_OPEN.equals(action)) {
+                String pkg = intent.getStringExtra(EXTRA_PACKAGE);
+                String name = intent.getStringExtra(EXTRA_TEXT);
+                setPetImage(R.drawable.think);
+                say((name == null ? "앱" : name) + " 열어 드릴게요.", true);
+                // 딸기가 통통 뛰며 가운데로 가서 앱을 엽니다.
+                int w = getResources().getDisplayMetrics().widthPixels;
+                int h = getResources().getDisplayMetrics().heightPixels;
+                animateTo(clampX(w / 2 - dp(52)), clampY(h / 2 - dp(90)), 650);
+                // 실제 앱 열기는 앞에 있는 음성 화면이 합니다.
+                // 뒤에서 앱을 여는 제한에 걸리지 않게 하기 위해서입니다.
+            }
+        }
+        return START_NOT_STICKY;
+    }
+
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        // 최근 앱 목록에서 동치미를 지워 끄면 오버레이도 함께 꺼집니다.
+        // 마이크는 음성 화면이 열려 있을 때만 시스템 인식기가 쓰므로,
+        // 앱을 끄면 오버레이와 마이크가 같이 종료됩니다.
+        stopSelf();
+        super.onTaskRemoved(rootIntent);
+    }
+
+    @Override
+    public void onDestroy() {
+        destroyed = true;
+        stopTiltSensor();
+        stopWakeListening();
+        if (inlineRecognizer != null) {
+            try { inlineRecognizer.cancel(); } catch (Exception ignored) { }
+            try { inlineRecognizer.destroy(); } catch (Exception ignored) { }
+            inlineRecognizer = null;
+        }
+        if (running == this) running = null;
+        handler.removeCallbacksAndMessages(null);
+        savePosition();
+        if (pet != null) { pet.animate().cancel(); pet.setRotation(0f); pet.setTranslationX(0f); pet.setTranslationY(0f); pet.setScaleX(1f); pet.setScaleY(1f); }
+        if (bubble != null && wm != null) {
+            try {
+                wm.removeView(bubble);
+            } catch (Exception ignored) {
+            }
+        }
+        if (choiceBox != null && wm != null) {
+            try {
+                wm.removeView(choiceBox);
+            } catch (Exception ignored) {
+            }
+        }
+        if (root != null && wm != null) {
+            try {
+                wm.removeView(root);
+            } catch (Exception ignored) {
+            }
+        }
+        if (tts != null) {
+            try {
+                tts.stop();
+                tts.shutdown();
+            } catch (Exception ignored) {
+            }
+        }
+        super.onDestroy();
+    }
+}
