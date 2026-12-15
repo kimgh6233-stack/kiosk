@@ -903,3 +903,36 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px
   .guide-steps li { padding: 8px 10px; }
   .folder-panel { max-height: calc(100dvh - 72px); }
 }
+
+.library-empty { margin: 28px 16px; color: rgba(255,255,255,.72); text-align: center; font-size: 15px; }
+
+/* v38: 앱과 폴더를 하나의 블록처럼 보이게 한다. 과하지 않게 아래 모서리와 그림자만 준다. */
+.folder-thumb, .home-single img, .home-single-fallback,
+.folder-item img, .folder-item-fallback,
+.library-large-icon, .library-expanded-icon {
+  box-shadow: inset 0 -3px 0 rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.16), 0 3px 8px rgba(0,0,0,.28);
+}
+.drag-ghost img, .drag-folder {
+  border-radius: 14px;
+  box-shadow: inset 0 -4px 0 rgba(0,0,0,.24), inset 0 1px 0 rgba(255,255,255,.18), 0 14px 26px rgba(0,0,0,.48);
+  transform: rotate(-2deg) translateY(-2px);
+}
+#pet.block-tap #hop { animation: blockTap 220ms ease-out; }
+@keyframes blockTap {
+  0% { transform: translateY(0) scale(1); }
+  45% { transform: translateY(-7px) scale(1.03); }
+  100% { transform: translateY(0) scale(1); }
+}
+.block-hit {
+  position: fixed; z-index: 31; width: 58px; height: 58px;
+  margin: -29px 0 0 -29px; border: 2px solid rgba(255,255,255,.85);
+  border-radius: 15px; pointer-events: none;
+  animation: blockHit 300ms ease-out forwards;
+}
+@keyframes blockHit {
+  from { opacity: .9; transform: scale(.82); }
+  to { opacity: 0; transform: scale(1.18); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #pet.block-tap #hop, .block-hit, body.carrying .drag-ghost { animation: none; }
+}
