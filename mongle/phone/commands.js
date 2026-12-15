@@ -56,6 +56,8 @@ export const APPS = [
   { id: 'translate', name: '번역', words: ['번역', '번역기'], extra: true },
   { id: 'findmy', name: '나의 찾기', words: ['나의찾기', '내아이폰찾기', '찾기앱'], extra: true },
   { id: 'youtube', name: '유튜브', words: ['유튜브', 'youtube'], url: 'youtube://', fallback: 'https://m.youtube.com/', extra: true },
+  { id: 'kbbank', name: 'KB국민은행', words: ['kb국민은행', '국민은행', 'kb은행'], extra: true },
+  { id: 'kbpay', name: 'KB Pay', words: ['kbpay', 'kb페이', '국민페이'], extra: true },
   { id: 'safari', name: 'Safari', words: ['사파리', 'safari'], url: 'https://www.google.com/', extra: true },
 ];
 export const ICON_ORDER = APPS.filter((a) => !a.extra).map((a) => a.id);

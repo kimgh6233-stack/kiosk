@@ -1,7 +1,7 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, callName, wakeForms, CHARACTERS, assignCharacter, nextCharacter, parseLocal, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl } from './commands.js?v=27';
+import { isWake, callName, wakeForms, CHARACTERS, assignCharacter, nextCharacter, parseLocal, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl } from './commands.js?v=28';
 
-const VER = '27';             // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
+const VER = '28';             // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
 
 const $ = (s) => document.querySelector(s);
 const stage = $('#stage');
@@ -341,7 +341,8 @@ function tick(now) {
     if (now > nextBlinkAt) { blinkUntil = now + 130; nextBlinkAt = now + 2600 + Math.random() * 2400; }
     if (now < blinkUntil) sy *= 0.965;
   }
-  hop.style.transform = `translateY(${-lift}px) scale(${sx}, ${sy})`;
+  const folderScale = document.body.classList.contains('folder-open') ? 0.5 : 1;
+  hop.style.transform = `translateY(${-lift * folderScale}px) scale(${sx * folderScale}, ${sy * folderScale})`;
   pet.style.transform = `translate(${st.x}px, ${st.y}px)`;
   placeBubble();
   requestAnimationFrame(tick);
@@ -1493,7 +1494,7 @@ function folderName(folder) {
   const near = Object.values(store.icons).find((ic) => !ic.away
     && Math.hypot(ic.x * innerWidth - folder.center.x, ic.y * shotH() - folder.center.y) < 18
     && !urlForName(ic.name));
-  return near ? near.name : '폴더';
+  return near ? near.name : '';
 }
 function folderItems(folder) {
   const items = [];
@@ -1523,9 +1524,9 @@ function folderItems(folder) {
     items.push({
       index, row, col, name, label,
       source: {
-        x: (mini ? mini.x * innerWidth : sourcePt.x) / innerWidth,
-        y: (mini ? mini.y * shotH() : sourcePt.y) / shotH(),
-        size: mini?.size || 16,
+        x: sourcePt.x / innerWidth,
+        y: sourcePt.y / shotH(),
+        size: 16,
       },
       sourcePt,
     });
@@ -1553,10 +1554,10 @@ function closeFolder() {
 async function askFolderItemName(folder, item, btn) {
   const rect = btn.getBoundingClientRect();
   const pt = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-  await standBy(pt);
+  placePetBelowFolder(true);
   ripple(pt.x, pt.y);
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=27'); img = await iconPreview(store.shot, innerWidth, item.source, { tight: true }); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=28'); img = await iconPreview(store.shot, innerWidth, item.source, { tight: true }); } catch { img = ''; }
   say(item.name ? `이 아이콘 이름이 '${item.name}' 맞나요? 틀리면 고쳐 주세요.` : '이 아이콘 이름이 뭐예요? 한 번만 알려 주시면 기억할게요.', {
     speak: false,
     img,
@@ -1582,7 +1583,8 @@ async function tapFolderItem(folder, item, btn) {
   const rect = btn.getBoundingClientRect();
   const pt = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
   setFace('happy');
-  await standBy(pt);
+  placePetBelowFolder();
+  await wait(120);
   if (seq !== iconTapSeq || !openFolderState) return;
   if (navigator.vibrate) navigator.vibrate(12);
   ripple(pt.x, pt.y);
@@ -1594,6 +1596,17 @@ async function tapFolderItem(folder, item, btn) {
   const ic = saveFolderItem(folder, item, item.name);
   closeFolder();
   fastOpenIcon(ic, pt);
+}
+function placePetBelowFolder(above = false) {
+  const panel = folderOverlay.querySelector('.folder-panel');
+  if (!panel || folderOverlay.hidden) return;
+  const rect = panel.getBoundingClientRect();
+  const visualH = H * 0.5;
+  st.jump = null;
+  st.x = clamp((innerWidth - W) / 2, 4, Math.max(4, innerWidth - W - 4));
+  const wantedY = above ? rect.top - visualH - 6 - (H - visualH) : rect.bottom + 6 - (H - visualH);
+  st.y = clamp(wantedY, safeTop() + 2, Math.max(safeTop() + 2, innerHeight - visualH - 4));
+  pet.style.transform = `translate(${st.x}px, ${st.y}px)`;
 }
 async function openFolder(folder, tapPt = null) {
   const seq = ++iconTapSeq;
@@ -1612,6 +1625,8 @@ async function openFolder(folder, tapPt = null) {
   const name = folderName(folder);
   openFolderState = { folder, name };
   folderTitle.textContent = name;
+  folderTitle.closest('.folder-head').hidden = !name;
+  folderOverlay.querySelector('.folder-panel').classList.toggle('no-title', !name);
   folderGrid.innerHTML = '';
   const items = folderItems(folder);
   for (const item of items) {
@@ -1629,7 +1644,8 @@ async function openFolder(folder, tapPt = null) {
     fallback.textContent = item.label ? item.label.slice(0, 1) : '?';
     const label = document.createElement('span');
     label.className = 'folder-item-label';
-    label.textContent = item.label || item.name || '이름 알려 주세요';
+    label.textContent = item.label || item.name || '?';
+    label.classList.toggle('unknown', !(item.label || item.name));
     btn.append(img, fallback, label);
     let longTimer = null, longFired = false;
     btn.addEventListener('pointerdown', () => {
@@ -1644,14 +1660,25 @@ async function openFolder(folder, tapPt = null) {
       tapFolderItem(folder, item, btn);
     });
     folderGrid.appendChild(btn);
-    import('./scan.js?v=27')
-      .then(({ iconPreview }) => iconPreview(store.shot, innerWidth, item.source, { tight: true }))
-      .then((src) => { if (src) { img.src = src; btn.classList.add('has-img'); } })
+    import('./scan.js?v=28')
+      .then(({ identifyFolderIcon }) => identifyFolderIcon(store.shot, innerWidth, item.source))
+      .then(({ src, name: foundName }) => {
+        if (src) { img.src = src; btn.classList.add('has-img'); }
+        if (!item.name && foundName) {
+          item.name = foundName;
+          item.label = foundName;
+          label.textContent = foundName;
+          label.classList.remove('unknown');
+          btn.setAttribute('aria-label', foundName);
+          saveFolderItem(folder, item, foundName);
+        }
+      })
       .catch(() => {});
   }
   folderOverlay.hidden = false;
   document.body.classList.add('folder-open');
   hideBubble();
+  requestAnimationFrame(placePetBelowFolder);
 }
 folderOverlay.addEventListener('pointerdown', (e) => e.stopPropagation(), true);
 folderOverlay.addEventListener('click', (e) => {
@@ -2178,7 +2205,7 @@ async function startPicking({ all = false, auto = false } = {}) {
   say('아이콘 이름을 읽고 있어요', { speak: false });
   let items = [];
   try {
-    const { scanIcons } = await import('./scan.js?v=27');
+    const { scanIcons } = await import('./scan.js?v=28');
     items = await scanIcons(store.shot, innerWidth, shotH(), safeTop() + 6, (status, p) => {
       const first = /load|initializ/i.test(status);
       bubbleText.textContent = first ? `글자 읽는 도구 준비 중 ${Math.round(p * 100)}%\n(처음 한 번만 조금 걸려요)` : `아이콘 이름을 읽고 있어요 ${Math.round(p * 100)}%`;
@@ -2256,7 +2283,7 @@ async function askName(it, n) {
   picking.mode = 'name';
   setFace('listen');
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=27'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=28'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
   if (!picking) return;
   say(`이 아이콘 이름이 뭐예요? ${n}`, {
     speak: false,
@@ -2460,7 +2487,7 @@ async function showIconInfo(ic) {
   document.body.classList.add('naming');
   if (navigator.vibrate) navigator.vibrate(15);
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=27'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=28'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('think');
   say(`이 아이콘은 '${ic.name}' 이름으로 기억하고 있어요. 틀렸으면 고쳐 주세요.`, {
@@ -2533,7 +2560,7 @@ async function askSlotName(sl, tapPt = null) {
   if (seq !== iconTapSeq) return;
   document.body.classList.add('naming');
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=27'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=28'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('listen');
   say('이 아이콘 이름이 뭐예요? 한 번만 알려 주시면 기억할게요.', {

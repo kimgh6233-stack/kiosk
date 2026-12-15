@@ -412,16 +412,14 @@ button:disabled { opacity: 0.45; }
 #listen-state { pointer-events: none !important; }
 
 
-/* v27: 폴더는 실제 아이폰처럼 깨끗하게. 닫기 버튼·긴 말풍선·듣기 표시는 폴더를 가리지 않는다. */
+/* v28: 폴더는 실제 아이폰처럼 깨끗하게. 뒤 배경은 균일하게 어둡게 하고 몽글이는 폴더 아래에 선다. */
 #folder-overlay {
   position: fixed; inset: 0; z-index: 3;
 }
 #folder-overlay[hidden] { display: none !important; }
 .folder-backdrop {
   position: absolute; inset: 0;
-  background: rgba(0, 0, 0, 0.62);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: rgba(0, 0, 0, 0.82);
 }
 .folder-panel {
   position: absolute; left: 50%; top: 50%;
@@ -438,6 +436,8 @@ button:disabled { opacity: 0.45; }
   from { opacity: 0; transform: translate(-50%, -50%) scale(0.94); }
   to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 }
+.folder-panel.no-title { padding-top: 28px; }
+.folder-head[hidden] { display: none; }
 .folder-head { margin: 0 2px 24px; }
 .folder-head h2 {
   margin: 0; font-size: 27px; line-height: 1.2; font-weight: 700; letter-spacing: -0.02em;
@@ -471,10 +471,11 @@ button:disabled { opacity: 0.45; }
   font-size: 24px; font-weight: 700;
 }
 .folder-item-label {
-  max-width: 100%;
+  max-width: 100%; min-height: 17px;
   font-size: 13px; line-height: 1.25; font-weight: 500;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+.folder-item-label.unknown { color: rgba(255, 255, 255, 0.55); font-size: 12px; }
 body.folder-open #listen-state,
 body.folder-open .top {
   opacity: 0 !important; visibility: hidden !important; pointer-events: none !important;
@@ -486,7 +487,7 @@ body.folder-open #pet {
   position: relative; z-index: 4; pointer-events: none;
 }
 body.folder-open #hop {
-  transform: scale(0.56);
+  transform: scale(0.5);
   transform-origin: 50% 100%;
   transition: transform 200ms var(--ease);
 }
