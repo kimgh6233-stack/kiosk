@@ -36,7 +36,7 @@ public final class CharacterStore {
             this.id = id;
             this.name = name;
             this.trait = trait;
-            this.color = Color.parseColor(color);
+            this.color = readable(Color.parseColor(color));
             this.imageRes = imageRes;
             this.stem = stem;
         }
@@ -194,6 +194,28 @@ public final class CharacterStore {
             return R.drawable.idle;
         }
         return res;
+    }
+
+    /** 아이보리 바탕(#FBF7F0)에서 글자로 읽히도록(명암비 4.5:1 이상) 색을 어둡게 맞춘다. */
+    static int readable(int c) {
+        double bg = lum(0xFB, 0xF7, 0xF0);
+        int r = Color.red(c), g = Color.green(c), b = Color.blue(c);
+        for (int i = 0; i < 40; i++) {
+            if ((bg + 0.05) / (lum(r, g, b) + 0.05) >= 4.5) break;
+            r = r * 92 / 100;
+            g = g * 92 / 100;
+            b = b * 92 / 100;
+        }
+        return Color.rgb(r, g, b);
+    }
+
+    private static double lum(int r, int g, int b) {
+        return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+    }
+
+    private static double lin(int v) {
+        double c = v / 255.0;
+        return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
     }
 
     public static synchronized Bitmap picture(Context ctx, Character ch, int res) {

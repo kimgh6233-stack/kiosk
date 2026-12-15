@@ -42,7 +42,7 @@ public class OverlayService extends Service {
     public static final String ACTION_STOP = "com.dongchimi.app.STOP";
     public static final String EXTRA_TEXT = "text";
 
-    private static final long DOUBLE_TAP_MS = 320;
+    private static final long DOUBLE_TAP_MS = 380;   // 천천히 두 번 눌러도 알아듣게
     private static final long LONG_PRESS_MS = 550;
     private static final int PET_W_DP = 96;
     private static final int PET_H_DP = 166;
@@ -446,7 +446,11 @@ public class OverlayService extends Service {
                             public void run() {
                                 pendingSingleTap = null;
                                 lastTapUpAt = 0;
-                                if (!destroyed && !touching) danceAndMutter();
+                                if (destroyed || touching) return;
+                                // 아이콘을 가리고 있을 때 한 번 누르면 아이콘을 누를 수 있게 옆으로 비켜 준다
+                                if (perch == null && coversIcon(params.x, params.y, null) && stepAside(true)) return;
+                                if (IconScanner.blocks().isEmpty() && hopSideways()) return;   // 아이콘 자리를 모를 때는 옆으로 한 칸
+                                danceAndMutter();
                             }
                         };
                         handler.postDelayed(pendingSingleTap, DOUBLE_TAP_MS);
@@ -618,6 +622,9 @@ public class OverlayService extends Service {
     private long chooseFreeAction() {
         List<Rect> bl = blocks();
         int r = random.nextInt(100);
+        if (perch == null && coversIcon(params.x, params.y, null) && stepAside(false)) {   // 아이콘 위에 서 있으면 먼저 비킨다
+            return 1600 + random.nextInt(1600);
+        }
         if (perch != null) {                          // 아이콘 위에 올라가 있을 때
             if (r < 38) hopToNeighbor(bl);
             else if (r < 58) sitForAWhile(true);
@@ -708,8 +715,93 @@ public class OverlayService extends Service {
     }
 
     private boolean canPerch(Rect b) {
+        if (b == null) return false;
         int[] p = perchSpot(b);
-        return b != null && p[1] >= 0 && p[0] >= 0 && p[0] + dp(PET_W_DP) <= getResources().getDisplayMetrics().widthPixels;
+        if (p[1] < dp(24) || p[0] < 0 || p[0] + dp(PET_W_DP) > getResources().getDisplayMetrics().widthPixels) return false;
+        return !coversIcon(p[0], p[1], b);           // 위 칸 아이콘이나 이름을 가리면 올라가지 않는다
+    }
+
+    // ───────── 아이콘 가리지 않기 ─────────
+
+    /** 캐릭터가 실제로 보이는 부분(투명한 가장자리는 뺌). */
+    private Rect petRect(int x, int y) {
+        return new Rect(x + dp(14), y + dp(24), x + dp(PET_W_DP) - dp(14), y + dp(PET_H_DP) - dp(6));
+    }
+
+    /** 아이콘과 그 아래 이름 글자까지. */
+    private Rect withLabel(Rect b) {
+        return new Rect(b.left, b.top, b.right, b.bottom + dp(22));
+    }
+
+    /** (x, y)에 서면 아이콘이나 이름을 가리는지. except 아이콘(올라앉은 아이콘)은 빼고 본다. */
+    private boolean coversIcon(int x, int y, Rect except) {
+        Rect me = petRect(x, y);
+        for (Rect b : IconScanner.blocks()) {          // 짐작한 자리가 아니라 실제로 읽은 아이콘만 본다
+            if (except != null && b.equals(except)) continue;
+            Rect c = withLabel(b);
+            Rect hit = new Rect();
+            // 옆에서 기대거나 미는 정도(가장자리 살짝)는 가린 것으로 보지 않는다
+            if (hit.setIntersect(me, c) && hit.width() > dp(12) && hit.height() > dp(12)) return true;
+        }
+        return false;
+    }
+
+    /** 지금 자리에서 가장 가까운, 아무 아이콘도 가리지 않는 자리. 없으면 null. */
+    private int[] freeSpotNear() {
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        int step = dp(24);
+        int best = Integer.MAX_VALUE;
+        int[] out = null;
+        int maxX = Math.max(0, dm.widthPixels - dp(PET_W_DP));
+        int maxY = Math.max(0, dm.heightPixels - dp(PET_H_DP));
+        for (int y = dp(24); y <= maxY; y += step) {
+            for (int x = 0; x <= maxX; x += step) {
+                int d = Math.abs(x - params.x) + Math.abs(y - params.y);
+                if (d >= best || coversIcon(x, y, null)) continue;
+                best = d;
+                out = new int[]{x, y};
+            }
+        }
+        return out;
+    }
+
+    /** 아이콘 자리를 모를 때: 넓은 쪽으로 한 칸(캐릭터 폭 + 여유) 비킨다. */
+    private boolean hopSideways() {
+        int w = getResources().getDisplayMetrics().widthPixels;
+        int shift = dp(PET_W_DP + 24);
+        boolean toLeft = params.x + dp(PET_W_DP) / 2 > w / 2;
+        int tx = clampX(params.x + (toLeft ? -shift : shift));
+        if (Math.abs(tx - params.x) < dp(40)) return false;
+        perch = null;
+        stopAll();
+        say("비켜 드릴게요.", false, 1000);
+        facingLeft = toLeft;
+        animateTo(tx, params.y, 0, dp(30), 1, new Runnable() {
+            @Override
+            public void run() {
+                savePosition();
+                breathe();
+            }
+        });
+        return true;
+    }
+
+    /** 아이콘을 가리지 않는 가까운 자리로 폴짝 비킨다. 비킬 자리가 없으면 false. */
+    private boolean stepAside(final boolean tellUser) {
+        final int[] to = freeSpotNear();
+        if (to == null) return false;
+        perch = null;
+        stopAll();
+        if (tellUser) say("비켜 드릴게요.", false, 1000);
+        facingLeft = to[0] < params.x;
+        animateTo(to[0], to[1], 0, dp(30), 1, new Runnable() {
+            @Override
+            public void run() {
+                savePosition();
+                breathe();
+            }
+        });
+        return true;
     }
 
     private Rect pickBlock(List<Rect> bl, boolean forPerch) {
