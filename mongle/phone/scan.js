@@ -243,7 +243,8 @@ function fixedFolderCrop(img, W, it) {
   const k = img.width / W;
   // 경계 찾기는 이웃 아이콘까지 묶을 수 있어 쓰지 않는다.
   // 폴더 썸네일 안 3×3 고정 격자 중심에서 아이콘 크기만큼만 자른다.
-  const size = Math.max(12, Math.min(it.size || 15, 17)) * k;
+  // 안쪽으로 좁게 잘라 폴더 회색 바탕이 왼쪽 띠로 남지 않게 한다.
+  const size = Math.max(10, Math.min(it.size || 15, 17) * 0.86) * k;
   const c = document.createElement('canvas'); c.width = c.height = 120;
   const g = c.getContext('2d', { willReadFrequently: true });
   g.imageSmoothingQuality = 'high';
@@ -410,4 +411,54 @@ export async function readFrameLabels(src, W, H, onProgress) {
 }
 export function layoutOfFrame(src, W, H) {
   return loadImage(src).then((img) => detectLayout(img, W, H, 30));
+}
+
+// 폴더가 열린 큰 화면 프레임에서 큰 아이콘을 정확히 자른다.
+// 작은 폴더 썸네일을 늘리지 않으므로 흐릿하지 않고, 아이콘 경계 안쪽만 잘라 회색 띠가 없다.
+// apps는 화면에 보이는 순서(왼쪽 위부터)다. 결과는 { 앱 이름: 그림 } 이고 기기 밖으로 보내지 않는다.
+export async function cropLargeFolderIcons(src, apps) {
+  const img = await loadImage(src);
+  const W = img.width, H = img.height;
+  // 폴더 판(회색 바탕)의 자리를 찾는다. 제목 글자는 판 밖에 있어 섞이지 않는다.
+  const probe = document.createElement('canvas');
+  const pw = 180, ph = Math.round(180 * H / W);
+  probe.width = pw; probe.height = ph;
+  const pg = probe.getContext('2d', { willReadFrequently: true });
+  pg.drawImage(img, 0, 0, pw, ph);
+  const d = pg.getImageData(0, 0, pw, ph).data;
+  let x0 = pw, x1 = 0, y0 = ph, y1 = 0, n = 0;
+  for (let y = Math.round(ph * 0.28); y < ph * 0.78; y++) {
+    for (let x = Math.round(pw * 0.05); x < pw * 0.95; x++) {
+      const i = (y * pw + x) * 4;
+      const r = d[i], g = d[i + 1], b = d[i + 2];
+      const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+      if (mx - mn < 16 && mx > 14 && mx < 62) {
+        if (x < x0) x0 = x; if (x > x1) x1 = x;
+        if (y < y0) y0 = y; if (y > y1) y1 = y;
+        n++;
+      }
+    }
+  }
+  let panel;
+  if (n > pw * ph * 0.08 && x1 - x0 > pw * 0.55 && y1 - y0 > ph * 0.18) {
+    panel = { x: x0 / pw * W, y: y0 / ph * H, w: (x1 - x0) / pw * W, h: (y1 - y0) / ph * H };
+  } else {
+    // 판을 못 찾으면 아이폰 폴더 화면의 보통 비율로 자른다.
+    panel = { x: W * 0.119, y: H * 0.324, w: W * 0.758, h: H * 0.379 };
+  }
+  const centersX = [0.198, 0.502, 0.802].map((v) => panel.x + v * panel.w);
+  const centersY = [0.097, 0.356, 0.613].map((v) => panel.y + v * W);
+  const size = W * 0.156;
+  const out = {};
+  (apps || []).slice(0, 9).forEach((name, index) => {
+    if (!name) return;
+    const cx = centersX[index % 3], cy = centersY[Math.floor(index / 3)];
+    const c = document.createElement('canvas');
+    c.width = c.height = 180;
+    const g = c.getContext('2d');
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(img, cx - size / 2, cy - size / 2, size, size, 0, 0, 180, 180);
+    out[name] = c.toDataURL('image/webp', 0.9);
+  });
+  return out;
 }
