@@ -84,7 +84,16 @@ public class OverlayService extends Service {
     }
 
     /** 설정 화면·듣기 창이 떠 있는 동안 딸기를 숨겨 창을 가리지 않게 한다. */
-    public static void setCovered(String who, boolean on) {
+    public static void setCovered(final String who, final boolean on) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {      // 창은 화면 스레드에서만 바꿀 수 있다
+            new Handler(Looper.getMainLooper()).post(new Runnable() {
+                @Override
+                public void run() {
+                    setCovered(who, on);
+                }
+            });
+            return;
+        }
         if (on) COVERS.add(who);
         else COVERS.remove(who);
         if (isRunning()) running.applyCover();
@@ -96,8 +105,17 @@ public class OverlayService extends Service {
     }
 
     /** 딸기가 말풍선으로 말한다. 지금 숨어 있으면 다시 나타날 때 말한다. */
-    public static void sayLater(String text, boolean speak) {
+    public static void sayLater(final String text, final boolean speak) {
         if (text == null || text.isEmpty()) return;
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            new Handler(Looper.getMainLooper()).post(new Runnable() {
+                @Override
+                public void run() {
+                    sayLater(text, speak);
+                }
+            });
+            return;
+        }
         if (isRunning() && COVERS.isEmpty()) {
             running.say(text, speak);
         } else {
@@ -158,12 +176,25 @@ public class OverlayService extends Service {
             applyCover();
             scheduleWander(1800);
             scheduleMutter();
+            handler.postDelayed(updateTick, 20000);      // 켜진 뒤 20초, 그 뒤로는 한 시간마다 확인
             CharacterStore.Character ch = CharacterStore.saved(this);
             say(ch == null ? "딸기가 왔어요. 두 번 누르면 들을게요." : "딸기 · " + ch.name + "가 왔어요. 두 번 누르면 들을게요.", false);
         } catch (Exception e) {
             stopSelf();
         }
     }
+
+    /** 마지막 확인이 3시간 넘었으면 새 버전을 확인하고, 있으면 알아서 바꾼다. */
+    private final Runnable updateTick = new Runnable() {
+        @Override
+        public void run() {
+            if (destroyed) return;
+            if (!Updater.checkedRecently(OverlayService.this, 3L * 60 * 60 * 1000)) {
+                Updater.autoUpdate(OverlayService.this);
+            }
+            handler.postDelayed(this, 60L * 60 * 1000);
+        }
+    };
 
     private void startForegroundWithNotification() {
         NotificationManager nm = getSystemService(NotificationManager.class);

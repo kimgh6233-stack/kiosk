@@ -22,12 +22,14 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.security.MessageDigest;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
  * 앱이 켜질 때 고정 주소의 version.json 을 읽어 새 버전이 있으면 앱 안에서 바로 업데이트한다.
  * 새 버전을 낼 때는 고정 주소의 dongchimi.apk 와 version.json 두 파일만 바꾸면 된다.
+ * 딸기가 떠 있는 동안에도 몇 시간마다 스스로 확인해, "이 출처 허용"이 켜져 있으면 묻지 않고 바꾼다.
  */
 public final class Updater {
 
@@ -42,6 +44,7 @@ public final class Updater {
         public String versionName = "";
         public String apkUrl;
         public String notes = "";
+        public String sha256 = "";
     }
 
     public interface Listener {
@@ -80,26 +83,8 @@ public final class Updater {
         new Thread(new Runnable() {
             @Override
             public void run() {
-                Info found = null;
+                Info found = fetch();
                 String msg = "업데이트 정보를 받지 못했어요. 인터넷 연결을 확인해 주세요.";
-                for (String u : VERSION_URLS) {
-                    try {
-                        JSONObject j = new JSONObject(new String(get(u + "?t=" + System.currentTimeMillis()), "UTF-8"));
-                        Info info = new Info();
-                        info.versionCode = j.getInt("versionCode");
-                        info.versionName = j.optString("versionName", "");
-                        info.apkUrl = j.getString("apk");
-                        JSONArray notes = j.optJSONArray("notes");
-                        StringBuilder sb = new StringBuilder();
-                        if (notes != null) {
-                            for (int i = 0; i < notes.length(); i++) sb.append("· ").append(notes.getString(i)).append('\n');
-                        }
-                        info.notes = sb.toString().trim();
-                        found = info;
-                        break;
-                    } catch (Exception ignored) {
-                    }
-                }
                 final Info result;
                 final String message;
                 if (found == null) {
@@ -121,6 +106,79 @@ public final class Updater {
                 });
             }
         }).start();
+    }
+
+    /** 고정 주소의 version.json 을 읽는다. 못 읽으면 null. (화면 스레드에서 부르지 말 것) */
+    static Info fetch() {
+        for (String u : VERSION_URLS) {
+            try {
+                JSONObject j = new JSONObject(new String(get(u + "?t=" + System.currentTimeMillis()), "UTF-8"));
+                Info info = new Info();
+                info.versionCode = j.getInt("versionCode");
+                info.versionName = j.optString("versionName", "");
+                info.apkUrl = j.getString("apk");
+                info.sha256 = j.optString("sha256", "").toLowerCase(java.util.Locale.ROOT);
+                JSONArray notes = j.optJSONArray("notes");
+                StringBuilder sb = new StringBuilder();
+                if (notes != null) {
+                    for (int i = 0; i < notes.length(); i++) sb.append("· ").append(notes.getString(i)).append('\n');
+                }
+                info.notes = sb.toString().trim();
+                return info;
+            } catch (Exception ignored) {
+            }
+        }
+        return null;
+    }
+
+    /** 이 기기에서 묻지 않고 설치할 수 있는지 ("이 출처 허용"이 켜져 있는지). */
+    public static boolean canInstall(Context c) {
+        return Build.VERSION.SDK_INT < 26 || c.getPackageManager().canRequestPackageInstalls();
+    }
+
+    /**
+     * 딸기가 떠 있는 동안 몇 시간마다 부른다. 새 버전이 있으면 창 없이 내려받아 바로 바꾼다.
+     * 같은 버전에서 두 번 실패하면 그 버전은 더 자동으로 시도하지 않는다(설정 화면의 버튼으로는 가능).
+     */
+    public static void autoUpdate(Context ctx) {
+        final Context app = ctx.getApplicationContext();
+        if (busy || !canInstall(app)) return;
+        busy = true;
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    Info info = fetch();
+                    SharedPreferences p = app.getSharedPreferences("dongchimi_update", 0);
+                    p.edit().putLong("checked_at", System.currentTimeMillis()).apply();
+                    if (info == null || info.versionCode <= currentCode(app)) return;
+                    if (p.getInt("fail_" + info.versionCode, 0) >= 2) return;
+                    MAIN.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            OverlayService.sayLater("새 버전으로 바꿀게요. 잠깐 사라졌다 돌아와요.", false);
+                        }
+                    });
+                    installFromUrl(app, info, null);
+                } catch (Exception e) {
+                    // 인터넷이 없거나 파일이 맞지 않으면 다음 확인 때 다시 한다
+                } finally {
+                    MAIN.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            busy = false;
+                        }
+                    });
+                }
+            }
+        }).start();
+    }
+
+    /** 실패한 버전을 기억한다. UpdateReceiver 가 부른다. */
+    static void noteFailure(Context c) {
+        SharedPreferences p = c.getSharedPreferences("dongchimi_update", 0);
+        int code = p.getInt("installing", 0);
+        if (code > 0) p.edit().putInt("fail_" + code, p.getInt("fail_" + code, 0) + 1).apply();
     }
 
     /** 새 버전 안내창. "지금 업데이트"를 누르면 내려받아 설치 화면을 띄운다. */
@@ -151,7 +209,7 @@ public final class Updater {
             pendingInfo = info;
             new AlertDialog.Builder(a)
                     .setTitle("처음 한 번만 허용해 주세요")
-                    .setMessage("다음 화면에서 “이 출처 허용”을 켜고 돌아오면 업데이트가 바로 이어져요.")
+                    .setMessage("다음 화면에서 “이 출처 허용”을 켜고 돌아오면 업데이트가 바로 이어져요.\n켜 두면 다음부터는 새 버전이 나와도 묻지 않고 알아서 바뀌어요.")
                     .setPositiveButton("허용하러 가기", new DialogInterface.OnClickListener() {
                         @Override
                         public void onClick(DialogInterface d, int w) {
@@ -182,6 +240,7 @@ public final class Updater {
     }
 
     private static void download(final Activity a, final Info info) {
+        if (busy) return;
         busy = true;
         LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -257,13 +316,15 @@ public final class Updater {
             long total = con.getContentLengthLong();
             InputStream in = con.getInputStream();
             OutputStream out = session.openWrite("dongchimi.apk", 0, total > 0 ? total : -1);
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
             byte[] buf = new byte[64 * 1024];
             long done = 0;
             int n, last = -1;
             while ((n = in.read(buf)) > 0) {
                 out.write(buf, 0, n);
+                md.update(buf, 0, n);
                 done += n;
-                if (total > 0) {
+                if (total > 0 && progress != null) {
                     int pct = (int) (done * 100 / total);
                     if (pct != last) {
                         last = pct;
@@ -274,6 +335,13 @@ public final class Updater {
             session.fsync(out);
             out.close();
             in.close();
+            if (!info.sha256.isEmpty() && !info.sha256.equals(hex(md.digest()))) {
+                throw new Exception("sha256 mismatch");   // 중간에 깨졌거나 다른 파일이면 설치하지 않는다
+            }
+            app.getSharedPreferences("dongchimi_update", 0).edit()
+                    .putInt("installing", info.versionCode)
+                    .putBoolean("restart_pet", OverlayService.isRunning())   // 바뀐 뒤 딸기를 다시 띄울지
+                    .apply();
             Intent done2 = new Intent(app, UpdateReceiver.class);
             int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
             PendingIntent pending = PendingIntent.getBroadcast(app, id, done2, flags);
@@ -292,6 +360,12 @@ public final class Updater {
             session.close();
             if (con != null) con.disconnect();
         }
+    }
+
+    private static String hex(byte[] b) {
+        StringBuilder sb = new StringBuilder();
+        for (byte x : b) sb.append(String.format(java.util.Locale.ROOT, "%02x", x & 0xff));
+        return sb.toString();
     }
 
     private static HttpURLConnection open(String url) throws Exception {

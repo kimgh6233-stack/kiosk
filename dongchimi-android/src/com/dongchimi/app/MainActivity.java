@@ -197,6 +197,8 @@ public class MainActivity extends Activity {
         col.addView(heading("업데이트"));
         updateLine = text("동치미 " + Updater.currentName(this) + " · 새 버전을 확인하는 중이에요.", 16, SUB, false);
         col.addView(updateLine);
+        col.addView(body("· 새 버전이 나오면 딸기가 떠 있는 동안 알아서 받아 바꿔요. 링크를 다시 받을 필요가 없어요.\n"
+                + "· 처음 한 번만 “이 출처 허용”을 켜 주세요. 바뀐 뒤에는 딸기가 다시 나타나요."));
         updateButton = button("새 버전 확인", 1, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -316,7 +318,8 @@ public class MainActivity extends Activity {
                 updateLine.setText("동치미 " + Updater.currentName(MainActivity.this) + " · " + message);
                 updateButton.setText(info != null ? "지금 업데이트 (" + info.versionName + ")" : "새 버전 확인");
                 if (info != null) {
-                    Updater.offer(MainActivity.this, info);
+                    // 묻지 않고 바로 받는다. "이 출처 허용"이 꺼져 있을 때만 처음 한 번 허용 화면으로 안내한다.
+                    Updater.start(MainActivity.this, info);
                 } else if (manual) {
                     Toast.makeText(MainActivity.this, message, Toast.LENGTH_SHORT).show();
                 }

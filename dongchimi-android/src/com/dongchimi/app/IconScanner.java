@@ -67,6 +67,7 @@ public class IconScanner extends AccessibilityService {
         instance = this;
         launchers = findLaunchers();
         queueScan();
+        PackageReplacedReceiver.restartPet(this, false);   // 업데이트 뒤 다시 연결될 때 딸기도 다시 띄운다
     }
 
     private Set<String> findLaunchers() {

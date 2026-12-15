@@ -47,6 +47,11 @@
         </activity>
         <activity android:configChanges="keyboardHidden|orientation|screenSize" android:excludeFromRecents="true" android:exported="false" android:launchMode="singleInstance" android:taskAffinity="com.dongchimi.app.voice" android:name=".VoiceActivity" android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
         <receiver android:exported="false" android:name=".UpdateReceiver"/>
+        <receiver android:exported="false" android:name=".PackageReplacedReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+            </intent-filter>
+        </receiver>
         <service android:exported="true" android:label="@string/icon_scanner_label" android:name=".IconScanner" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService"/>
