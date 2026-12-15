@@ -1,7 +1,7 @@
 {
-  "versionCode": 32,
-  "versionName": "3.2",
-  "notes": "뉴스, 주식, 환율, 맛집, 택배, 공부 타이머, 추천, 명상, 감정 일기가 생겼어요.",
+  "versionCode": 33,
+  "versionName": "3.3",
+  "notes": "명언, 끝말잇기, 가위바위보, 주사위, 로또 재미 뽑기, 생활 알림이 생겼어요.",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "dcedf7d3ab548f670180cadae8060643658bfd3d9f6348ba4039e5152acd9d22"
+  "sha256": "639400813f504f35edc830fc4a8248644059f5e6c9c1dcd9b6d21c00c08edec4"
 }
