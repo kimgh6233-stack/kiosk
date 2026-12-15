@@ -1,7 +1,24 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, callName, wakeForms, CHARACTERS, assignCharacter, nextCharacter, parseLocal, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl } from './commands.js?v=35';
+import { isWake, callName, wakeForms, CHARACTERS, assignCharacter, nextCharacter, parseLocal, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl } from './commands.js?v=36';
 
-const VER = '35';             // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
+const VER = '36';             // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
+let lastErrorToastAt = 0;
+function recoverFromError() {
+  try {
+    layoutDragging = false;
+    if (typeof hideDragGhost === 'function') hideDragGhost(true);
+    if (typeof showRing === 'function') showRing(null);
+    const toast = document.querySelector('#error-toast');
+    if (toast && Date.now() - lastErrorToastAt > 4000) {
+      lastErrorToastAt = Date.now();
+      toast.textContent = '잠깐 문제가 생겼지만 계속 쓸 수 있어요. 안 되면 앱을 닫았다가 다시 열어 주세요.';
+      toast.hidden = false;
+      setTimeout(() => { toast.hidden = true; }, 4200);
+    }
+  } catch { /* 오류 안내가 또 오류를 만들지 않게 한다 */ }
+}
+addEventListener('error', recoverFromError);
+addEventListener('unhandledrejection', recoverFromError);
 
 const $ = (s) => document.querySelector(s);
 const stage = $('#stage');
@@ -910,6 +927,7 @@ function run(cmd, reply) {
         closeKeyboard();
         const key = iconFor(name);
         const ic = key ? store.icons[key] : null;
+        if (ic && !ic.away && ic.single) { autoOpenAtIcon({ name, url, fallback }); break; }
         if (openSeedFolderApp(name)) break;
         if (ic && !ic.away && !ic.folder) { autoOpenAtIcon({ name, url, fallback }); break; }
         if (ic && !ic.away && ic.folder) { openRememberedFolderApp(name, ic); break; }
@@ -1487,7 +1505,7 @@ function carryPetTo(x, y) {
   st.y = clamp(y + 30 - (H - visualH), safeTop() + 2 - (H - visualH),
     Math.max(safeTop() + 2 - (H - visualH), innerHeight - visualH - 4));
 }
-function showDragGhost(label, imgSrc, x, y) {
+function showDragGhost(label, imgSrc, x, y, folderApps = null) {
   hideDragGhost(true);
   carryWasBusy = st.busy;
   st.busy = true;
@@ -1500,6 +1518,18 @@ function showDragGhost(label, imgSrc, x, y) {
     img.alt = '';
     img.src = imgSrc;
     dragGhost.appendChild(img);
+  } else if (folderApps && folderApps.length) {
+    const folderShape = document.createElement('span');
+    folderShape.className = 'drag-folder drag-folder-grid';
+    folderApps.slice(0, 9).forEach((app, index) => {
+      const cell = document.createElement('span');
+      cell.style.gridRow = String(Math.floor(index / 3) + 1);
+      cell.style.gridColumn = String((index % 3) + 1);
+      const src = iconSrcFor(app);
+      if (src) { const mini = document.createElement('img'); mini.alt = ''; mini.src = src; cell.appendChild(mini); }
+      folderShape.appendChild(cell);
+    });
+    dragGhost.appendChild(folderShape);
   } else {
     const folderShape = document.createElement('span');
     folderShape.className = 'drag-folder';
@@ -1516,7 +1546,16 @@ function moveDragGhost(x, y) {
   if (dragGhost) dragGhost.style.transform = `translate(${x - 32}px, ${y - 40}px) scale(1.08)`;
   carryPetTo(x, y);
 }
+function markDragSource(key, name = '') {
+  document.querySelectorAll('.layout-cell').forEach((el) => {
+    el.classList.toggle('drag-source', !!key && el.dataset.key === key);
+  });
+  document.querySelectorAll('.home-single').forEach((el) => {
+    el.classList.toggle('drag-source', !!name && el.dataset.name === name);
+  });
+}
 function hideDragGhost(silent = false) {
+  markDragSource('');
   if (dragGhost) {
     dragGhost.remove();
     if (!silent && carryLast) {
@@ -1614,14 +1653,122 @@ function saveFolderApps(key, name, apps) {
   return folders[key];
 }
 function swapFolderCells(fromKey, toKey) {
+  return moveFolderToCell(fromKey, toKey);
+}
+function cellForKey(key) {
+  if (!key) return null;
+  if (key.startsWith('dock-')) {
+    const col = Number(key.slice(5));
+    return { kind: 'dock', col, row: -1, x: HOME_COLS[col], y: DOCK_Y, key };
+  }
+  const [, colS, rowS] = key.split('-');
+  const col = Number(colS), row = Number(rowS);
+  if (!Number.isInteger(col) || !Number.isInteger(row) || !HOME_COLS[col] || HOME_ROWS[row] === undefined) return null;
+  return { kind: 'cell', col, row, x: HOME_COLS[col], y: HOME_ROWS[row], key };
+}
+function allHomeCells() {
+  const cells = [];
+  HOME_ROWS.forEach((y, row) => HOME_COLS.forEach((x, col) => cells.push({ kind: 'cell', col, row, x, y, key: `cell-${col}-${row}` })));
+  HOME_COLS.forEach((x, col) => cells.push({ kind: 'dock', col, row: -1, x, y: DOCK_Y, key: `dock-${col}` }));
+  return cells;
+}
+function singleIconEntries() {
+  return Object.values(store.icons).filter((ic) => ic && !ic.away && ic.single && ic.homeKey && cellForKey(ic.homeKey));
+}
+function singleAtKey(key, exceptName = '') {
+  return singleIconEntries().find((ic) => ic.homeKey === key && normName(ic.name) !== normName(exceptName)) || null;
+}
+function folderAppsAt(key) {
+  const folder = currentFolders()[key];
+  return folder && Array.isArray(folder.apps) ? folder.apps.filter(Boolean) : [];
+}
+function nearestHomeCell(x, y, filter = null) {
+  const cells = allHomeCells().filter((cell) => !filter || filter(cell));
+  if (!cells.length) return null;
+  return cells.reduce((best, cell) => {
+    const d = Math.hypot(cell.x * innerWidth - x, cell.y * shotH() - y);
+    return !best || d < best.d ? { cell, d } : best;
+  }, null).cell;
+}
+function emptyHomeCellNear(x, y, exceptName = '') {
+  return nearestHomeCell(x, y, (cell) => !folderAppsAt(cell.key).length && !singleAtKey(cell.key, exceptName));
+}
+function setSingleIcon(name, cell) {
+  const icons = { ...store.icons };
+  const key = normName(name);
+  const before = icons[key] || {};
+  icons[key] = {
+    ...before, name, x: cell.x, y: cell.y, r: 34, away: false,
+    single: true, homeKey: cell.key, folder: undefined, cell: undefined,
+  };
+  store.icons = icons;
+  return icons[key];
+}
+function removeAppFromFolder(name, fromKey) {
+  if (!fromKey) return;
+  const folders = currentFolders();
+  const folder = folders[fromKey];
+  if (!folder) return;
+  const index = folder.apps.indexOf(name);
+  if (index < 0) return;
+  folders[fromKey] = { name: folder.name || '', apps: folder.apps.filter((_, i) => i !== index) };
+  store.videoFolders = folders;
+}
+function moveAppToSingle(name, fromKey, targetCell) {
+  if (!name || !targetCell) return false;
+  removeAppFromFolder(name, fromKey);
+  setSingleIcon(name, targetCell);
+  renderFolderThumbs();
+  return true;
+}
+function moveSingleToFolder(name, targetKey) {
+  const folders = currentFolders();
+  const folder = folders[targetKey];
+  if (!name || !folder || !folder.apps.filter(Boolean).length) return false;
+  const apps = folder.apps.filter(Boolean);
+  if (!apps.includes(name)) {
+    if (apps.length >= 9) return false;
+    apps.push(name);
+  }
+  folders[targetKey] = { name: folder.name || '', apps };
+  store.videoFolders = folders;
+  syncFolderIcons(folders, [targetKey], null);
+  renderFolderThumbs();
+  return true;
+}
+function moveSingleToCell(name, targetCell) {
+  if (!name || !targetCell) return false;
+  const icons = { ...store.icons };
+  const key = normName(name);
+  const before = icons[key];
+  if (!before || !before.single) return false;
+  if (folderAppsAt(targetCell.key).length) return moveSingleToFolder(name, targetCell.key);
+  const other = singleAtKey(targetCell.key, name);
+  if (other) {
+    const fromCell = cellForKey(before.homeKey);
+    if (fromCell) icons[normName(other.name)] = { ...other, x: fromCell.x, y: fromCell.y, homeKey: fromCell.key, single: true, folder: undefined, cell: undefined };
+  }
+  icons[key] = { ...before, x: targetCell.x, y: targetCell.y, r: 34, away: false, single: true, homeKey: targetCell.key, folder: undefined, cell: undefined };
+  store.icons = icons;
+  renderFolderThumbs();
+  return true;
+}
+function moveFolderToCell(fromKey, toKey) {
   if (!fromKey || !toKey || fromKey === toKey) return false;
   const folders = currentFolders();
   const from = folders[fromKey] || seedFolderFor(fromKey);
-  if (!from) return false;
+  if (!from || !from.apps.filter(Boolean).length) return false;
   const to = folders[toKey] || null;
-  folders[toKey] = { name: from.name, apps: [...from.apps] };
-  folders[fromKey] = to ? { name: to.name, apps: [...to.apps] } : { name: '', apps: [] };
+  const single = singleAtKey(toKey);
+  folders[toKey] = { name: from.name || '', apps: [...from.apps.filter(Boolean)] };
+  folders[fromKey] = to && to.apps.filter(Boolean).length
+    ? { name: to.name || '', apps: [...to.apps.filter(Boolean)] }
+    : { name: '', apps: [] };
   store.videoFolders = folders;
+  if (single) {
+    const fromCell = cellForKey(fromKey);
+    if (fromCell && !(to && to.apps.filter(Boolean).length)) setSingleIcon(single.name, fromCell);
+  }
   syncFolderIcons(folders, [fromKey, toKey], null);
   renderFolderThumbs();
   return true;
@@ -1694,6 +1841,29 @@ function migrateLayoutV33() {
   } catch { /* 마이그레이션이 안 돼도 기본 기억으로 쓴다 */ }
 }
 
+function migrateLayoutV36() {
+  try {
+    if (localStorage.getItem('dongchimi.layoutV36')) return;
+    const folders = currentFolders();
+    const tossIcon = store.icons[normName('토스')];
+    const dock = folders['dock-1'] || { name: '', apps: [] };
+    const dockApps = dock.apps.filter(Boolean);
+    const tossElsewhere = Object.entries(folders).some(([key, f]) => key !== 'dock-1' && key !== 'cell-1-0' && f.apps.includes('토스'));
+    if (!(tossIcon && tossIcon.single) && !dockApps.includes('토스') && !tossElsewhere && dockApps.length < 9) {
+      const photo = folders['cell-1-0'];
+      if (photo && photo.apps.includes('토스')) {
+        folders['cell-1-0'] = { ...photo, apps: photo.apps.filter((a) => a !== '토스') };
+      }
+      const apps = [...dockApps];
+      while (apps.length < 8) apps.push('');
+      apps[8] = '토스';
+      folders['dock-1'] = { name: dock.name === '생산성' ? '' : (dock.name || ''), apps };
+      store.videoFolders = folders;
+      syncFolderIcons(folders, ['dock-1'], null);
+    }
+    localStorage.setItem('dongchimi.layoutV36', '1');
+  } catch { /* 마이그레이션이 안 돼도 기본 기억으로 쓴다 */ }
+}
 function migrateLayoutV35() {
   try {
     if (localStorage.getItem('dongchimi.layoutV35')) return;
@@ -1741,6 +1911,11 @@ function iconSignature(src) {
 async function knownIconSignatures() {
   if (iconSigCache) return iconSigCache;
   const sharp = await loadVideoIcons();
+  const all = { ...sharp, ...store.videoIcons };
+  const entries = await Promise.all(Object.entries(all).map(async ([name, src]) => [name, await iconSignature(src)]));
+  iconSigCache = entries.filter(([, sig]) => sig);
+  return iconSigCache;
+}
 // 바탕 사진이 예전 배치여도, 기억한 폴더 순서대로 작은 아이콘을 다시 그려
 // 옮긴 앱(토스 등)이 제자리에 실제 아이콘 그림으로 보이게 한다.
 // 오른쪽 위 모서리는 비워 바탕 사진의 알림 숫자 배지가 그대로 보이게 한다.
@@ -1751,37 +1926,73 @@ async function renderFolderThumbs() {
   const sharp = await loadVideoIcons();
   const all = { ...sharp, ...(store.videoIcons || {}) };
   const folders = currentFolders();
+  const singles = new Map(singleIconEntries().map((ic) => [ic.homeKey, ic]));
+  const keys = new Set([...Object.keys(folders), ...singles.keys()]);
   wrap.innerHTML = '';
-  for (const [key, folder] of Object.entries(folders)) {
-    const f = folderForSeedKey(key);
-    if (!f || !folder.apps.length) continue;
+  for (const key of keys) {
+    const cell = cellForKey(key);
+    if (!cell) continue;
+    const folder = folders[key] || { name: '', apps: [] };
+    const apps = (folder.apps || []).filter(Boolean);
+    const single = singles.get(key);
     const panel = document.createElement('div');
-    panel.className = 'folder-thumb';
-    panel.style.left = (f.x * 100) + '%';
-    panel.style.top = (f.y * 100) + '%';
-    folder.apps.slice(0, 9).forEach((name, index) => {
-      const cell = document.createElement('span');
-      cell.style.gridRow = String(Math.floor(index / 3) + 1);
-      cell.style.gridColumn = String((index % 3) + 1);
-      const src = all[name];
+    panel.className = 'layout-cell' + (cell.kind === 'dock' ? ' dock-cell' : '');
+    panel.dataset.key = key;
+    panel.style.left = (cell.x * 100) + '%';
+    panel.style.top = (cell.y * 100) + '%';
+    if (apps.length) {
+      const thumb = document.createElement('div');
+      thumb.className = 'folder-thumb';
+      thumb.dataset.key = key;
+      apps.slice(0, 9).forEach((name, index) => {
+        const mini = document.createElement('span');
+        mini.style.gridRow = String(Math.floor(index / 3) + 1);
+        mini.style.gridColumn = String((index % 3) + 1);
+        const src = all[name];
+        if (src) {
+          const img = document.createElement('img');
+          img.src = src; img.alt = '';
+          mini.appendChild(img);
+        }
+        thumb.appendChild(mini);
+      });
+      panel.appendChild(thumb);
+      if (cell.kind !== 'dock' && folder.name) {
+        const label = document.createElement('div');
+        label.className = 'layout-label';
+        label.textContent = folder.name;
+        panel.appendChild(label);
+      }
+    } else if (single) {
+      const box = document.createElement('div');
+      box.className = 'home-single';
+      box.dataset.name = single.name;
+      const src = all[single.name];
       if (src) {
         const img = document.createElement('img');
         img.src = src; img.alt = '';
-        cell.appendChild(img);
+        box.appendChild(img);
+      } else {
+        const fallback = document.createElement('span');
+        fallback.className = 'home-single-fallback';
+        fallback.textContent = single.name.slice(0, 1);
+        box.appendChild(fallback);
       }
-      panel.appendChild(cell);
-    });
+      panel.appendChild(box);
+      if (cell.kind !== 'dock') {
+        const label = document.createElement('div');
+        label.className = 'layout-label';
+        label.textContent = single.name;
+        panel.appendChild(label);
+      }
+    }
     wrap.appendChild(panel);
   }
 }
-  const all = { ...sharp, ...store.videoIcons };
-  const entries = await Promise.all(Object.entries(all).map(async ([name, src]) => [name, await iconSignature(src)]));
-  iconSigCache = entries.filter(([, sig]) => sig);
-  return iconSigCache;
-}
 function currentFolders() {
   const out = {};
-  for (const key of Object.keys(VIDEO_HOME_FOLDERS)) {
+  const keys = new Set([...Object.keys(VIDEO_HOME_FOLDERS), ...Object.keys(store.videoFolders || {})]);
+  for (const key of keys) {
     const seed = seedFolderFor(key);
     if (seed) out[key] = { name: seed.name || '', apps: [...(seed.apps || [])] };
   }
@@ -1799,6 +2010,7 @@ function syncFolderIcons(folders, rebuiltKeys, miniPts) {
       const before = icons[normName(name)] || {};
       icons[normName(name)] = {
         ...before, name, folder: key, cell: index, away: false, r: before.r || 9,
+        single: false, homeKey: undefined,
         x: pt ? pt.x : (before.x ?? HOME_COLS[0]),
         y: pt ? pt.y : (before.y ?? DOCK_Y),
       };
@@ -1828,7 +2040,7 @@ async function autoMatchLayout(items) {
   if (!miniGroups.length) return null;
   const known = await knownIconSignatures();
   if (!known.length) return null;
-  const { identifyFolderIcon } = await import('./scan.js?v=35');
+  const { identifyFolderIcon } = await import('./scan.js?v=36');
   const slots = [];
   for (const group of miniGroups) {
     for (const [index, it] of group.minis) {
@@ -1983,6 +2195,8 @@ function folderAt(x, y) {
   const large = store.slots.some((sl) => ((sl.size || 0) >= 96 || (sl.r || 0) >= 52)
     && Math.hypot(sl.x * innerWidth - center.x, sl.y * shotH() - center.y) < 52);
   const seed = seedFolderFor(cell.key);
+  if (seed && !(seed.apps || []).filter(Boolean).length) return null;
+  if (singleAtKey(cell.key) && !(seed && (seed.apps || []).filter(Boolean).length)) return null;
   const knownDock = cell.kind === 'dock' && cell.col === 0 && (minis.length >= 2 || !!seed);
   if (minis.length < 2 && !skipped && !large && !knownDock && !seed) return null;
   return { ...cell, center, minis, knownDock, seed };
@@ -2064,7 +2278,7 @@ function saveFolderItem(folder, item, name) {
   const before = icons[key] || {};
   icons[key] = {
     ...before, name, x: item.source.x, y: item.source.y, r: 9, away: false,
-    folder: folder.key, cell: item.index, tpl: before.tpl || null,
+    folder: folder.key, cell: item.index, single: false, homeKey: undefined, tpl: before.tpl || null,
   };
   store.icons = icons;
   return icons[key];
@@ -2089,7 +2303,7 @@ async function askFolderItemName(folder, item, btn) {
   placePetBelowFolder();
   ripple(pt.x, pt.y);
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=35'); img = await iconPreview(store.shot, innerWidth, item.source, { tight: true }); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=36'); img = await iconPreview(store.shot, innerWidth, item.source, { tight: true }); } catch { img = ''; }
   say(item.name ? `이 아이콘 이름이 '${item.name}' 맞나요? 틀리면 고쳐 주세요.` : '이 아이콘 이름이 뭐예요? 한 번만 알려 주시면 기억할게요.', {
     speak: false,
     img,
@@ -2144,7 +2358,7 @@ function placePetBelowFolder() {
 let videoIconsCache = null;
 async function loadVideoIcons() {
   if (videoIconsCache) return videoIconsCache;
-  try { videoIconsCache = (await import('./icons.js?v=35')).VIDEO_ICONS || {}; }
+  try { videoIconsCache = (await import('./icons.js?v=36')).VIDEO_ICONS || {}; }
   catch { videoIconsCache = {}; }
   return videoIconsCache;
 }
@@ -2171,7 +2385,7 @@ async function openFolderAppByIndex(folder, index) {
 }
 function openSeedFolderApp(name) {
   if (!screenMode()) return false;
-  for (const key of Object.keys(VIDEO_HOME_FOLDERS)) {
+  for (const key of Object.keys(currentFolders())) {
     const seed = seedFolderFor(key);
     const index = seed && Array.isArray(seed.apps) ? seed.apps.findIndex((app) => normName(app) === normName(name)) : -1;
     if (index >= 0) { openFolderAppByIndex(folderForSeedKey(key), index); return true; }
@@ -2231,17 +2445,22 @@ async function openFolder(folder, tapPt = null) {
       longFired = false;
       clearTimeout(longTimer);
       const x0 = e.clientX, y0 = e.clientY;
-      let ready = false, dragging = false, targetBtn = null;
+      let ready = false, dragging = false, extracted = false, targetBtn = null, lastX = x0, lastY = y0;
+      const panel = folderOverlay.querySelector('.folder-panel');
+      const panelRect = panel ? panel.getBoundingClientRect() : null;
       longTimer = setTimeout(() => {
         ready = true;
         longFired = true;
+        layoutDragging = true;
         btn.classList.add('drag-ready');
         if (navigator.vibrate) navigator.vibrate(15);
         const r = btn.getBoundingClientRect();
         carryPetTo(r.left + r.width / 2, r.top + r.height / 2);
         setFace('happy');
-      }, 450);
+        if (Math.hypot(lastX - x0, lastY - y0) >= 10) move({ clientX: lastX, clientY: lastY, preventDefault() {} });
+      }, 360);
       const move = (ev) => {
+        lastX = ev.clientX; lastY = ev.clientY;
         if (!ready) return;
         if (!dragging && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 10) return;
         if (!dragging) {
@@ -2251,8 +2470,25 @@ async function openFolder(folder, tapPt = null) {
           const imgEl = btn.querySelector('img');
           showDragGhost(item.label || item.name, (imgEl && imgEl.src) || iconSrcFor(item.name), ev.clientX, ev.clientY);
         }
-        ev.preventDefault();
+        if (ev.preventDefault) ev.preventDefault();
         moveDragGhost(ev.clientX, ev.clientY);
+        const outside = panelRect && (ev.clientX < panelRect.left - 6 || ev.clientX > panelRect.right + 6
+          || ev.clientY < panelRect.top - 6 || ev.clientY > panelRect.bottom + 6);
+        if (outside && item.name && !extracted) {
+          extracted = true;
+          if (targetBtn) targetBtn.classList.remove('drop-target');
+          targetBtn = null;
+          folderReturn = null;
+          closeFolder();
+          st.busy = true;
+          moveDragGhost(ev.clientX, ev.clientY);
+        }
+        if (extracted) {
+          const cell = homeCellAt(ev.clientX, ev.clientY, innerWidth, shotH())
+            || emptyHomeCellNear(ev.clientX, ev.clientY, item.name);
+          if (cell) showRing({ x: cell.x * innerWidth, y: cell.y * shotH() }, 40);
+          return;
+        }
         const over = document.elementFromPoint(ev.clientX, ev.clientY);
         const next = over && over.closest ? over.closest('.folder-item') : null;
         if (targetBtn && targetBtn !== next) targetBtn.classList.remove('drop-target');
@@ -2266,9 +2502,29 @@ async function openFolder(folder, tapPt = null) {
         removeEventListener('pointercancel', up, true);
         btn.classList.remove('drag-ready', 'dragging');
         if (targetBtn) targetBtn.classList.remove('drop-target');
+        showRing(null);
         hideDragGhost();
         layoutDragging = false;
-        suppressPageClickUntil = Date.now() + 500;
+        suppressPageClickUntil = Date.now() + 700;
+        suppressPetClickUntil = Date.now() + 700;
+        if (dragging && extracted && item.name) {
+          const cell = homeCellAt(ev.clientX, ev.clientY, innerWidth, shotH());
+          let done = false;
+          if (cell && cell.key !== folder.key && folderAppsAt(cell.key).length) {
+            removeAppFromFolder(item.name, folder.key);
+            done = moveSingleToFolder(item.name, cell.key);
+            if (!done) {
+              const back = emptyHomeCellNear(ev.clientX, ev.clientY, item.name);
+              if (back) done = moveAppToSingle(item.name, null, back);
+            }
+          } else {
+            const target = cell && !singleAtKey(cell.key, item.name) && !folderAppsAt(cell.key).length
+              ? cell : emptyHomeCellNear(ev.clientX, ev.clientY, item.name);
+            if (target) done = moveAppToSingle(item.name, folder.key, target);
+          }
+          if (done) say(`${item.name} 아이콘을 홈 화면에 내려놓고 기억했어요.`, { ms: 2800, speak: false });
+          return;
+        }
         if (dragging) {
           const targetIndex = targetBtn ? Number(targetBtn.dataset.index) : item.index;
           if (Number.isInteger(targetIndex) && targetIndex !== item.index) {
@@ -2301,12 +2557,12 @@ async function openFolder(folder, tapPt = null) {
     const sharpSrc = (item.name && (store.videoIcons[item.name] || sharpIcons[item.name])) || '';
     if (sharpSrc) { img.src = sharpSrc; btn.classList.add('has-img'); }
     else if (item.name) {
-      import('./scan.js?v=35')
+      import('./scan.js?v=36')
         .then(({ identifyFolderIcon }) => identifyFolderIcon(store.shot, innerWidth, item.source))
         .then(({ src }) => { if (src) { img.src = src; btn.classList.add('has-img'); } })
         .catch(() => {});
     } else {
-      import('./scan.js?v=35')
+      import('./scan.js?v=36')
         .then(({ identifyFolderIcon }) => identifyFolderIcon(store.shot, innerWidth, item.source))
         .then(({ src, name: foundName }) => {
           if (src) { img.src = src; btn.classList.add('has-img'); }
@@ -2331,7 +2587,7 @@ async function openFolder(folder, tapPt = null) {
   hideBubble();
   requestAnimationFrame(() => placePetBelowFolder());
 }
-folderOverlay.addEventListener('pointerdown', (e) => e.stopPropagation(), true);
+folderOverlay.addEventListener('pointerdown', (e) => { if (!e.target.closest('.folder-item')) e.stopPropagation(); }, true);
 folderOverlay.addEventListener('click', (e) => {
   e.stopPropagation();
   if (e.target.closest('[data-folder-close]')) closeFolder();
@@ -2342,10 +2598,11 @@ async function folderNotice(pt, r = 52, folder = null) {
   const found = folder || folderAt(pt.x, pt.y);
   if (found) { openFolder(found, pt); return; }
   const cell = homeCellAt(pt.x, pt.y, innerWidth, shotH());
-  if (cell) {
-    openFolder({ ...cell, center: { x: cell.x * innerWidth, y: cell.y * shotH() }, minis: [], knownDock: false }, pt);
+  if (cell && folderAppsAt(cell.key).length) {
+    openFolder({ ...cell, center: { x: cell.x * innerWidth, y: cell.y * shotH() }, minis: [], knownDock: false, seed: seedFolderFor(cell.key) }, pt);
     return;
   }
+  if (cell) return;
   const seq = ++iconTapSeq;
   closeKeyboard();
   st.busy = true;
@@ -2860,7 +3117,7 @@ async function startPicking({ all = false, auto = false } = {}) {
   say('아이콘 이름을 읽고 있어요', { speak: false });
   let items = [];
   try {
-    const { scanIcons } = await import('./scan.js?v=35');
+    const { scanIcons } = await import('./scan.js?v=36');
     items = await scanIcons(store.shot, innerWidth, shotH(), safeTop() + 6, (status, p) => {
       const first = /load|initializ/i.test(status);
       bubbleText.textContent = first ? `글자 읽는 도구 준비 중 ${Math.round(p * 100)}%\n(처음 한 번만 조금 걸려요)` : `아이콘 이름을 읽고 있어요 ${Math.round(p * 100)}%`;
@@ -2952,7 +3209,7 @@ async function askName(it, n) {
   picking.mode = 'name';
   setFace('listen');
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=35'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=36'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
   if (!picking) return;
   say(`이 아이콘 이름이 뭐예요? ${n}`, {
     speak: false,
@@ -3092,9 +3349,12 @@ document.addEventListener('pointerdown', (e) => {
   }
   let sl = folder || cls.kind === 'widget' ? null : nearSlot(e.clientX, e.clientY);
   if (best && sl) {
-    const sd = Math.hypot(sl.x * innerWidth - e.clientX, sl.y * shotH() - e.clientY);
-    if (sd + 4 < bd) best = null;
-    else sl = null;
+    if (best.single) sl = null;
+    else {
+      const sd = Math.hypot(sl.x * innerWidth - e.clientX, sl.y * shotH() - e.clientY);
+      if (sd + 4 < bd) best = null;
+      else sl = null;
+    }
   }
   const onPet = !!e.target.closest('#pet');
   // 아이콘·폴더·위젯·독 자리가 아니면 몽글이 몸 터치(듣기·입력창·설정)를 그대로 둔다.
@@ -3112,23 +3372,30 @@ document.addEventListener('pointerdown', (e) => {
   if (best && !onPet) {
     // 짧게 누르면 열기, 꾹 눌러 끌면 자리 옮기기, 꾹 누르고 안 움직이면 이름 고치기
     const ic = best, x0 = e.clientX, y0 = e.clientY;
-    let ready = false, dragging = false, done = false;
-    const t = setTimeout(() => { ready = true; if (navigator.vibrate) navigator.vibrate(15); showRing({ x: x0, y: y0 }, ic.r || 34); carryPetTo(x0, y0); setFace('happy'); }, 480);
+    let ready = false, dragging = false, done = false, lastX = x0, lastY = y0;
+    const t = setTimeout(() => {
+      ready = true; layoutDragging = true;
+      if (navigator.vibrate) navigator.vibrate(15);
+      showRing({ x: x0, y: y0 }, ic.r || 34); carryPetTo(x0, y0); setFace('happy');
+      if (Math.hypot(lastX - x0, lastY - y0) >= 10) move({ clientX: lastX, clientY: lastY, preventDefault() {} });
+    }, 360);
     const off = () => { removeEventListener('pointerup', up, true); removeEventListener('pointermove', move, true); removeEventListener('pointercancel', cancel, true); };
     const move = (ev) => {
+      lastX = ev.clientX; lastY = ev.clientY;
       if (!ready) {
-        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 12) { done = true; clearTimeout(t); off(); }
+        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 42) { done = true; clearTimeout(t); off(); }
         return;
       }
       if (!dragging && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 10) return;
       if (!dragging) {
         dragging = true;
         layoutDragging = true;
+        if (ic.single) markDragSource(ic.homeKey, ic.name);
         showDragGhost(ic.name, iconSrcFor(ic.name), ev.clientX, ev.clientY);
       }
-      ev.preventDefault();
+      if (ev.preventDefault) ev.preventDefault();
       moveDragGhost(ev.clientX, ev.clientY);
-      const cell = homeCellAt(ev.clientX, ev.clientY, innerWidth, shotH());
+      const cell = homeCellAt(ev.clientX, ev.clientY, innerWidth, shotH()) || nearestHomeCell(ev.clientX, ev.clientY);
       if (cell) showRing({ x: cell.x * innerWidth, y: cell.y * shotH() }, 40);
     };
     const up = (ev) => {
@@ -3138,16 +3405,20 @@ document.addEventListener('pointerdown', (e) => {
       suppressPetClickUntil = Date.now() + 700;
       suppressPageClickUntil = Date.now() + 700;
       if (dragging) {
-        const cell = homeCellAt(ev.clientX, ev.clientY, innerWidth, shotH());
-        if (cell) {
+        const cell = homeCellAt(ev.clientX, ev.clientY, innerWidth, shotH()) || nearestHomeCell(ev.clientX, ev.clientY);
+        if (cell && ic.single) {
+          const intoFolder = folderAppsAt(cell.key).length && cell.key !== ic.homeKey;
+          if (moveSingleToCell(ic.name, cell)) {
+            say(intoFolder ? `${ic.name} 아이콘을 폴더에 넣고 기억했어요.` : `${ic.name} 자리를 옮겨 기억했어요.`, { ms: 2800, speak: false });
+          } else if (intoFolder) {
+            say('폴더가 가득 차서 넣지 못했어요.', { ms: 2800, speak: false });
+          }
+        } else if (cell) {
           const icons = { ...store.icons };
           const key = normName(ic.name);
-          const target = { x: cell.x, y: cell.y };
-          const otherKey = Object.keys(icons).find((k) => k !== key && !icons[k].away
-            && Math.hypot(icons[k].x - target.x, icons[k].y - target.y) < 0.03);
-          if (otherKey) icons[otherKey] = { ...icons[otherKey], x: ic.x, y: ic.y };
-          icons[key] = { ...icons[key], ...target, r: 34, away: false, folder: undefined, cell: undefined };
+          icons[key] = { ...icons[key], x: cell.x, y: cell.y, r: 34, away: false, single: true, homeKey: cell.key, folder: undefined, cell: undefined };
           store.icons = icons;
+          renderFolderThumbs();
           say(`${ic.name} 자리를 옮겨 기억했어요.`, { ms: 2600, speak: false });
         }
         return;
@@ -3164,23 +3435,30 @@ document.addEventListener('pointerdown', (e) => {
   if (folder && !onPet) {
     // 짧게 누르면 폴더 열기, 꾹 눌러 끌면 폴더 자리 옮기기
     const x0 = e.clientX, y0 = e.clientY;
-    let ready = false, dragging = false, done = false;
-    const t = setTimeout(() => { ready = true; if (navigator.vibrate) navigator.vibrate(15); showRing(folder.center, 40); carryPetTo(folder.center.x, folder.center.y); setFace('happy'); }, 480);
+    let ready = false, dragging = false, done = false, lastX = x0, lastY = y0;
+    const t = setTimeout(() => {
+      ready = true; layoutDragging = true;
+      if (navigator.vibrate) navigator.vibrate(15);
+      showRing(folder.center, 40); carryPetTo(folder.center.x, folder.center.y); setFace('happy');
+      if (Math.hypot(lastX - x0, lastY - y0) >= 10) move({ clientX: lastX, clientY: lastY, preventDefault() {} });
+    }, 360);
     const off = () => { removeEventListener('pointerup', up, true); removeEventListener('pointermove', move, true); removeEventListener('pointercancel', cancel, true); };
     const move = (ev) => {
+      lastX = ev.clientX; lastY = ev.clientY;
       if (!ready) {
-        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 18) { done = true; clearTimeout(t); off(); suppressPageClickUntil = Date.now() + 700; }
+        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 42) { done = true; clearTimeout(t); off(); suppressPageClickUntil = Date.now() + 700; }
         return;
       }
       if (!dragging && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 10) return;
       if (!dragging) {
         dragging = true;
         layoutDragging = true;
-        showDragGhost(folderName(folder) || '폴더', '', ev.clientX, ev.clientY);
+        markDragSource(folder.key);
+        showDragGhost(folderName(folder), '', ev.clientX, ev.clientY, folderAppsAt(folder.key));
       }
-      ev.preventDefault();
+      if (ev.preventDefault) ev.preventDefault();
       moveDragGhost(ev.clientX, ev.clientY);
-      const cell = homeCellAt(ev.clientX, ev.clientY, innerWidth, shotH());
+      const cell = homeCellAt(ev.clientX, ev.clientY, innerWidth, shotH()) || nearestHomeCell(ev.clientX, ev.clientY);
       if (cell) showRing({ x: cell.x * innerWidth, y: cell.y * shotH() }, 40);
     };
     const up = (ev) => {
@@ -3190,9 +3468,9 @@ document.addEventListener('pointerdown', (e) => {
       suppressPetClickUntil = Date.now() + 700;
       suppressPageClickUntil = Date.now() + 700;
       if (dragging) {
-        const cell = homeCellAt(ev.clientX, ev.clientY, innerWidth, shotH());
-        if (cell && swapFolderCells(folder.key, cell.key)) {
-          say(`${folderName(folder) || '폴더'} 폴더 자리를 옮겨 기억했어요.`, { ms: 2600, speak: false });
+        const cell = homeCellAt(ev.clientX, ev.clientY, innerWidth, shotH()) || nearestHomeCell(ev.clientX, ev.clientY);
+        if (cell && moveFolderToCell(folder.key, cell.key)) {
+          say(`${folderName(folder) || '폴더'} 폴더 자리를 옮겨 기억했어요.`, { ms: 2800, speak: false });
         }
         return;
       }
@@ -3210,7 +3488,11 @@ document.addEventListener('pointerdown', (e) => {
     });
     return;
   }
-  // 앱·폴더 칸과 독 칸: 모르는 자리면 한 번만 이름을 확인해 기억하고, 폴더면 그 자리에서 고를 수 있다.
+  // 빈 칸을 눌러도 빈 폴더를 만들지 않는다. 모르는 아이콘이 사진에서 읽힌 자리만 이름을 확인한다.
+  if (cls.cell && !folderAppsAt(cls.cell.key).length && !singleAtKey(cls.cell.key)) {
+    deferTap(e, () => tapToListen(e.clientX, e.clientY));
+    return;
+  }
   deferTap(e, () => askSlotName(cls.slot, tapPt));
 }, { capture: true });
 
@@ -3234,7 +3516,7 @@ async function showIconInfo(ic) {
   document.body.classList.add('naming');
   if (navigator.vibrate) navigator.vibrate(15);
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=35'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=36'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('think');
   say(`이 아이콘은 '${ic.name}' 이름으로 기억하고 있어요. 틀렸으면 고쳐 주세요.`, {
@@ -3307,7 +3589,7 @@ async function askSlotName(sl, tapPt = null) {
   if (seq !== iconTapSeq) return;
   document.body.classList.add('naming');
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=35'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=36'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('listen');
   say('이 아이콘 이름이 뭐예요? 한 번만 알려 주시면 기억할게요.', {
@@ -3355,6 +3637,8 @@ $('#shot-file').addEventListener('change', async (e) => {
   const f = e.target.files && e.target.files[0];
   e.target.value = '';
   if (!f) return;
+  if (!f.type.startsWith('image/')) { $('#shot-state').textContent = '사진 파일을 골라 주세요.'; return; }
+  if (f.size > 25 * 1024 * 1024) { $('#shot-state').textContent = '사진이 너무 커요. 화면 캡처 사진으로 다시 골라 주세요.'; return; }
   $('#shot-state').textContent = '불러오는 중';
   const ok = await importShot(f).catch(() => false);
   applyScreenMode();
@@ -3370,6 +3654,8 @@ $('#video-file').addEventListener('change', async (e) => {
   const f = e.target.files && e.target.files[0];
   e.target.value = '';
   if (!f) return;
+  if (!f.type.startsWith('video/')) { $('#video-state').textContent = '영상 파일을 골라 주세요.'; return; }
+  if (f.size > 200 * 1024 * 1024) { $('#video-state').textContent = '영상이 너무 커요. 짧게 찍은 영상으로 다시 골라 주세요.'; return; }
   try { await importHomeVideo(f); }
   catch { $('#video-state').textContent = '영상을 읽지 못했어요. 아래 내용을 직접 확인해 주세요.'; }
 });
@@ -3431,8 +3717,8 @@ function deferTap(e, run) {
 }
 function libraryFolders() {
   const byName = new Map();
-  for (const [key, folder] of Object.entries(VIDEO_HOME_FOLDERS)) {
-    const seed = seedFolderFor(key) || folder;
+  for (const [key, folder] of Object.entries(currentFolders())) {
+    const seed = folder;
     if (!byName.has(seed.name)) byName.set(seed.name, []);
     for (const app of seed.apps || []) if (!byName.get(seed.name).includes(app)) byName.get(seed.name).push(app);
   }
@@ -3458,9 +3744,10 @@ function libraryCategories() {
 function allLibraryApps() {
   const apps = [];
   for (const [, list] of libraryCategories()) for (const app of list) if (!apps.includes(app)) apps.push(app);
-  for (const folder of Object.values(VIDEO_HOME_FOLDERS)) {
-    for (const app of folder.apps || []) if (!apps.includes(app)) apps.push(app);
+  for (const folder of Object.values(currentFolders())) {
+    for (const app of folder.apps || []) if (app && !apps.includes(app)) apps.push(app);
   }
+  for (const ic of singleIconEntries()) if (!apps.includes(ic.name)) apps.push(ic.name);
   return apps;
 }
 function libraryIcon(app, className) {
@@ -3472,7 +3759,7 @@ function libraryIcon(app, className) {
   return img;
 }
 function fillLibraryIcons(root) {
-  import('./icons.js?v=35').then(({ VIDEO_ICONS }) => {
+  import('./icons.js?v=36').then(({ VIDEO_ICONS }) => {
     for (const img of root.querySelectorAll('img[data-app]')) {
       if (!img.src && VIDEO_ICONS[img.dataset.app]) img.src = VIDEO_ICONS[img.dataset.app];
     }
@@ -3513,8 +3800,8 @@ function renderPage() {
     btn.setAttribute('aria-label', '동치미');
     const icon = document.createElement('img');
     icon.alt = '';
-    icon.src = 'icon-180.png?v=35';
-    icon.addEventListener('error', () => { icon.src = 'faces/idle.png?v=35'; }, { once: true });
+    icon.src = 'icon-180.png?v=36';
+    icon.addEventListener('error', () => { icon.src = 'faces/idle.png?v=36'; }, { once: true });
     const label = document.createElement('span');
     label.textContent = '동치미';
     btn.append(icon, label);
@@ -3540,8 +3827,17 @@ function renderPage() {
       const folderBtn = document.createElement('button');
       folderBtn.type = 'button';
       folderBtn.className = 'side-dock-folder';
-      folderBtn.setAttribute('aria-label', seed ? seed.name : '폴더');
-      for (const app of (seed ? seed.apps.slice(0, 9) : [])) {
+      const single = singleAtKey(key);
+      folderBtn.setAttribute('aria-label', single ? single.name : (seed && seed.name ? seed.name : '폴더'));
+      if (single) {
+        folderBtn.classList.add('side-single');
+        const mini = document.createElement('img');
+        mini.alt = '';
+        mini.dataset.app = single.name;
+        if (store.videoIcons[single.name]) mini.src = store.videoIcons[single.name];
+        folderBtn.appendChild(mini);
+      }
+      for (const app of (!single && seed ? seed.apps.filter(Boolean).slice(0, 9) : [])) {
         const mini = document.createElement('img');
         mini.alt = '';
         mini.dataset.app = app;
@@ -3550,6 +3846,9 @@ function renderPage() {
       }
       folderBtn.addEventListener('click', () => {
         if (Date.now() < suppressPageClickUntil) return;
+        const singleNow = singleAtKey(key);
+        if (singleNow) { openLibraryApp(singleNow.name, folderBtn); return; }
+        if (!seed || !seed.apps.filter(Boolean).length) return;
         const rect = folderBtn.getBoundingClientRect();
         const center = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
         openFolder({
@@ -3559,7 +3858,7 @@ function renderPage() {
       });
       dock.appendChild(folderBtn);
     }
-    import('./icons.js?v=35').then(({ VIDEO_ICONS }) => {
+    import('./icons.js?v=36').then(({ VIDEO_ICONS }) => {
       for (const mini of dock.querySelectorAll('img[data-app]')) {
         if (!mini.src && VIDEO_ICONS[mini.dataset.app]) mini.src = VIDEO_ICONS[mini.dataset.app];
       }
@@ -3825,7 +4124,7 @@ async function importHomeVideo(file) {
     review.value = videoReviewText(store.videoFolders || VIDEO_HOME_FOLDERS);
     return;
   }
-  const { readFrameLabels, layoutOfFrame, cropLargeFolderIcons } = await import('./scan.js?v=35');
+  const { readFrameLabels, layoutOfFrame, cropLargeFolderIcons } = await import('./scan.js?v=36');
   const beforeVideo = currentFolders();
   const found = currentFolders();
   let homeFrame = null;
@@ -3905,7 +4204,7 @@ async function importHomeVideo(file) {
   try {
     const entries = Object.entries(store.videoIcons);
     if (!entries.length) return;
-    const { removeBadgeFromIcon } = await import('./scan.js?v=35');
+    const { removeBadgeFromIcon } = await import('./scan.js?v=36');
     const out = {};
     let changed = false;
     for (const [name, src] of entries) {
@@ -3935,10 +4234,45 @@ function updateLiveWidgets() {
 }
 updateLiveWidgets();
 setInterval(updateLiveWidgets, 1000);
+function setupOnboarding() {
+  const box = $('#onboarding');
+  if (!box) return;
+  if (localStorage.getItem('dongchimi.onboarded') || store.shot) {
+    localStorage.setItem('dongchimi.onboarded', '1');
+    box.hidden = true;
+    return;
+  }
+  box.hidden = false;
+  const done = () => { localStorage.setItem('dongchimi.onboarded', '1'); box.hidden = true; };
+  $('#onboarding-skip').addEventListener('click', done);
+  $('#onboarding-photo').addEventListener('click', () => { done(); openSettings(); $('#shot-file').click(); });
+  $('#onboarding-video').addEventListener('click', () => { done(); openSettings(); $('#video-file').click(); });
+}
+let clearAllArmed = false;
+const clearAllBtn = $('#clear-all-data');
+if (clearAllBtn) clearAllBtn.addEventListener('click', () => {
+  const state = $('#clear-all-state');
+  if (!clearAllArmed) {
+    clearAllArmed = true;
+    clearAllBtn.textContent = '정말 모두 지울까요? 한 번 더 눌러 주세요';
+    if (state) state.textContent = '되돌릴 수 없어요.';
+    setTimeout(() => { clearAllArmed = false; clearAllBtn.textContent = '모든 기억과 설정 지우기'; }, 6000);
+    return;
+  }
+  try {
+    Object.keys(localStorage).filter((k) => k.startsWith('mongle.') || k.startsWith('dongchimi.'))
+      .forEach((k) => localStorage.removeItem(k));
+    sessionStorage.clear();
+  } catch { /* 지우기가 막혀도 화면은 새로 시작한다 */ }
+  location.reload();
+});
 startPet();
 applyScreenMode();
+setupOnboarding();
 migrateLayoutV33();
 migrateLayoutV35();
+migrateLayoutV36();
+renderFolderThumbs();
 repairKnownDockFolder();
 applyPetName();
 renderCharacter();

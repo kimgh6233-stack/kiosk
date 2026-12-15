@@ -9,10 +9,10 @@
   <meta name="apple-mobile-web-app-title" content="동치미">
   <meta name="theme-color" content="#000000">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="apple-touch-icon" href="icon-180.png?v=35">
+  <link rel="apple-touch-icon" href="icon-180.png?v=36">
   <title>동치미</title>
   <meta name="claude:search" content="휴대폰 화면을 돌아다니는 캐릭터가 있는 동치미 앱. 앱 이름을 말하거나 입력하면 그 아이콘 자리로 가서 눌러 달라고 안내하고, 표정이 여섯 가지로 바뀐다. 검은 바탕에 코랄 후드와 딥그린 부츠. 데스크 펫, 음성 비서와 비슷한 장난감.">
-  <link rel="stylesheet" href="app.css?v=35">
+  <link rel="stylesheet" href="app.css?v=36">
 </head>
 <body>
   <div id="shot" aria-hidden="true"></div>
@@ -56,6 +56,25 @@
     </button>
   </form>
 
+  <section id="onboarding" aria-label="처음 안내" hidden>
+    <div class="onboarding-card" role="dialog" aria-modal="true" aria-labelledby="onboarding-title">
+      <h2 id="onboarding-title">동치미에 오신 것을 환영해요</h2>
+      <p>딸기가 홈 화면을 함께 다니며 앱을 열어 줘요. 처음에는 홈 화면 사진이나 폴더를 여는 영상을 넣어 주세요.</p>
+      <ol>
+        <li>사진은 홈 화면 자리만 맞출 때 좋아요.</li>
+        <li>영상은 폴더 속 앱 순서까지 맞출 때 좋아요.</li>
+        <li>폴더와 아이콘은 꾹 눌러 끌어 옮길 수 있어요.</li>
+      </ol>
+      <p class="hint">사진과 영상은 이 기기 안에서만 처리해요. 마이크는 말로 부를 때만 쓰고, 권한을 허용하지 않아도 눌러서 쓸 수 있어요.</p>
+      <div class="row">
+        <button id="onboarding-photo" type="button" class="primary">홈 화면 사진 고르기</button>
+        <button id="onboarding-video" type="button">바탕화면 영상 고르기</button>
+      </div>
+      <button id="onboarding-skip" type="button" class="text-btn">나중에 하기</button>
+    </div>
+  </section>
+  <div id="error-toast" role="status" aria-live="polite" hidden></div>
+
   <section id="settings" aria-label="설정">
     <div class="sheet">
       <div class="sheet-head">
@@ -74,7 +93,7 @@
         <button id="shot-off" type="button">사진 바탕 끄기</button>
         <span id="shot-state" class="hint"></span>
       </div>
-      <p class="hint">홈 화면을 캡처해 고르면 그 화면 그대로 바탕이 돼요. 위치를 바꾼 뒤에는 사진 한 장이나 영상만 다시 넣어 주세요. 아이폰이 실제 바탕화면을 스스로 보여 주지 않아서예요. 기억한 아이콘 그림과 이름으로 알아보고 자리만 자동으로 맞추고, 이름을 다시 묻지 않아요. 동치미 안에서는 아이콘을 꾹 눌러 끌어 옮길 수도 있어요.</p>
+      <p class="hint">홈 화면을 캡처해 고르면 그 화면 그대로 바탕이 돼요. 위치를 바꾼 뒤에는 사진 한 장이나 영상만 다시 넣어 주세요. 아이폰이 실제 바탕화면을 스스로 보여 주지 않아서예요. 기억한 아이콘 그림과 이름으로 알아보고 자리만 자동으로 맞추고, 이름을 다시 묻지 않아요. 동치미 안에서는 폴더와 아이콘을 꾹 눌러 끌어 옮길 수 있어요. 폴더 속 아이콘을 밖으로 끌면 홈 화면에 단일 아이콘으로 놓고, 단일 아이콘을 폴더 위로 끌면 폴더에 넣어요.</p>
 
       <p class="field-label section-gap">바탕화면 영상 가져오기</p>
       <p class="hint">실제 바탕화면을 찍은 영상을 고르면, 폴더가 열린 큰 화면에서 아이콘을 선명하게 잘라 기억하고 폴더 이름과 앱 순서를 읽어 자동으로 맞춰요. 영상은 이 기기 안에서만 처리하고 밖으로 보내지 않아요. 읽은 내용은 아래에서 확인하고 고칠 수 있어요.</p>
@@ -163,6 +182,14 @@
       <label class="switch"><input id="shortcut" type="checkbox"> 카톡 보내기에 '몽글카톡' 단축어 사용</label>
       <p class="hint">단축어를 만들기 전에는 꺼 두세요. 꺼져 있으면 문장을 복사한 뒤 카카오톡을 열어 줘요.</p>
 
+      <p class="field-label section-gap">개인정보와 권한</p>
+      <p class="hint">홈 화면 사진과 영상, 앱 자리, 습관 기억, 생년월일은 이 기기 안에만 저장해요. 사진과 영상은 밖으로 보내지 않아요. 마이크 권한은 말로 부르고 명령할 때 필요하며, 허용하지 않아도 아이콘을 눌러 쓸 수 있어요. Claude API 키를 넣은 경우에만 대화 내용이 Claude 서버로 전송돼요.</p>
+      <div class="row">
+        <button id="clear-all-data" type="button">모든 기억과 설정 지우기</button>
+        <span id="clear-all-state" class="hint"></span>
+      </div>
+      <p class="hint">지우면 홈 화면 사진, 앱 자리, 폴더 순서, 습관과 대화 기억, 생년월일, API 키가 모두 사라져요. 이 동작은 되돌릴 수 없어요.</p>
+
       <p id="mem" class="field-label section-gap">캐릭터 기억</p>
       <p class="hint">"점심은 김밥 기억해줘"처럼 말하면 여기에 쌓여요. 필요 없으면 지울 수 있어요. 딸기가 "뭐 기억해?", "아까 뭐라고 했어?", "그거 다시 해줘"도 알아들어요.</p>
       <ul id="mem-list" class="mem-list"></ul>
@@ -174,7 +201,7 @@
     </div>
   </section>
 
-  <script src="mongle-hood.js?v=35"></script>
-  <script type="module" src="app.js?v=35"></script>
+  <script src="mongle-hood.js?v=36"></script>
+  <script type="module" src="app.js?v=36"></script>
 </body>
 </html>
