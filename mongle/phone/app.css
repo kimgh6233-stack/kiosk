@@ -487,11 +487,8 @@ body.folder-open #bubble:not(.has-field) {
 body.folder-open #pet {
   position: relative; z-index: 4; pointer-events: none;
 }
-body.folder-open #hop {
-  transform: scale(0.72);
-  transform-origin: 50% 100%;
-  transition: transform 200ms var(--ease);
-}
+/* 폴더 화면 딸기 크기는 코드가 정한다. 전환을 걸면 숨 쉬는 움직임이 늦게 따라온다. */
+body.folder-open #hop { transform-origin: 50% 100%; }
 .tap-ripple, .icon-pulse { z-index: 7 !important; }
 body.folder-open #bubble.has-field {
   left: 12px !important; right: 12px; top: auto !important;
@@ -512,10 +509,12 @@ body.folder-open #bubble.has-field::after { display: none; }
   scrollbar-width: none;
 }
 #page-overlay::-webkit-scrollbar { display: none; }
-/* 앱 보관함에서도 딸기가 작게 위에 보여 화면 이동과 함께 다닌다. 터치는 아래 앱과 스크롤로 통과시킨다. */
+/* 옆 페이지와 앱 보관함에서도 딸기가 살아 움직인다. 앱 보관함에서는 터치를 카드와 스크롤로 통과시키고,
+   옆 페이지에서는 딸기를 눌러 부를 수 있게 한다. */
 body.page-open #pet {
   position: relative; z-index: 6; pointer-events: none;
 }
+body.page-open[data-home-page="1"] #pet { pointer-events: auto; }
 body.page-open #bubble { z-index: 6; }
 #page-overlay[hidden] { display: none !important; }
 .page-title { margin: 0 2px 18px; font-size: 27px; line-height: 1.2; font-weight: 700; letter-spacing: -0.02em; }
