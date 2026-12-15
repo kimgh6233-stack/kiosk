@@ -94,23 +94,30 @@ public class ChatTapService extends AccessibilityService {
 
     private static boolean isDangerous(String name) {
         if (name == null) return true;
-        String lower = name.toLowerCase(java.util.Locale.US);
-        return name.contains("보내기") || name.contains("결제") || name.contains("삭제")
-                || name.contains("송금") || name.contains("이체") || name.contains("전송")
-                || name.contains("매수") || name.contains("매도") || name.contains("주문")
-                || name.contains("잔고") || name.contains("거래내역")
-                || name.contains("구매") || name.contains("출금") || name.contains("환전")
-                || name.contains("대출") || name.contains("비밀번호")
-                || name.contains("확인") || name.contains("승인") || name.contains("동의")
-                || lower.contains("send") || lower.contains("pay")
-                || lower.contains("delete") || lower.contains("transfer")
-                || lower.contains("buy") || lower.contains("sell")
-                || lower.contains("order") || lower.contains("confirm")
-                || lower.contains("approve");
+        // "결 제하기", "매 수"처럼 띄어 쓴 위험 단어도 잡습니다.
+        String flat = normalize(name).toLowerCase(java.util.Locale.US);
+        String[] danger = {"보내기", "결제", "삭제", "송금", "이체", "전송", "매수", "매도",
+                "주문", "잔고", "거래내역", "구매", "출금", "환전", "대출", "비밀번호",
+                "확인", "승인", "동의", "완료", "신청", "가입", "해지", "제거", "지우기",
+                "납부", "체결", "매매", "인출", "충전", "구독", "입금", "상환", "인증번호",
+                "send", "pay", "delete", "transfer", "buy", "sell", "order", "confirm",
+                "approve", "checkout", "purchase", "submit", "withdraw", "remove",
+                "trade", "cancel", "unsubscribe"};
+        for (String d : danger) if (flat.contains(d)) return true;
+        return false;
+    }
+
+    /** 글자와 설명을 모두 봅니다. 한쪽에만 위험 단어가 있어도 잡기 위해서입니다. */
+    private static String nodeText(AccessibilityNodeInfo node) {
+        if (node == null || node.isPassword()) return null;
+        CharSequence t = node.getText();
+        CharSequence d = node.getContentDescription();
+        if (t == null && d == null) return null;
+        return (t == null ? "" : t.toString()) + " " + (d == null ? "" : d.toString());
     }
 
     // 금융 앱 안에서는 열어만 주고, 안쪽 버튼은 누르지 않습니다.
-    private static boolean isFinancePackage(String pkg) {
+    private boolean isFinancePackage(String pkg) {
         if (pkg == null) return false;
         String p = pkg.toLowerCase(java.util.Locale.US);
         String[] keys = {"toss", "bank", "securities", "stock", "kbstar", "shinhan",
@@ -121,6 +128,15 @@ public class ChatTapService extends AccessibilityService {
                 "daishin", "eugene", "nhqv", "kbsec", "crypto", "coin",
                 "hanaw", "dbfi", "lssec", "sks"};
         for (String k : keys) if (p.contains(k)) return true;
+        // 패키지명으로 못 잡는 금융 앱은 앱 이름으로 한 번 더 봅니다.
+        try {
+            CharSequence label = getPackageManager().getApplicationLabel(
+                    getPackageManager().getApplicationInfo(pkg, 0));
+            String name = label == null ? "" : label.toString();
+            String[] labelKeys = {"은행", "증권", "카드", "보험", "캐피탈", "저축",
+                    "투자", "페이", "자산운용", "선물", "거래소"};
+            for (String k : labelKeys) if (name.contains(k)) return true;
+        } catch (Exception ignored) { }
         return false;
     }
 
@@ -188,10 +204,9 @@ public class ChatTapService extends AccessibilityService {
             AccessibilityNodeInfo best = null;
             int bestScore = -1;
             for (AccessibilityNodeInfo node : found) {
-                CharSequence text = node.getText();
-                if (text == null) text = node.getContentDescription();
+                String text = nodeText(node);
                 if (text == null) continue;
-                String t = text.toString().trim();
+                String t = text.trim();
                 if (isDangerous(t)) continue;
                 int score = t.equals(name.trim()) ? 2 : (t.contains(name.trim()) ? 1 : 0);
                 if (score == 0) continue;
@@ -236,8 +251,7 @@ public class ChatTapService extends AccessibilityService {
         collect(root, nodes, 0);
         boolean sameName = false;
         for (AccessibilityNodeInfo node : nodes) {
-            CharSequence cs = node.getText();
-            if (cs == null) cs = node.getContentDescription();
+            String cs = nodeText(node);
             if (cs == null) continue;
             Rect r = new Rect();
             node.getBoundsInScreen(r);
@@ -262,8 +276,7 @@ public class ChatTapService extends AccessibilityService {
         AccessibilityNodeInfo best = null;
         int bestScore = 0;
         for (AccessibilityNodeInfo node : nodes) {
-            CharSequence cs = node.getText();
-            if (cs == null) cs = node.getContentDescription();
+            String cs = nodeText(node);
             if (cs == null) continue;
             String text = normalize(cs.toString());
             if (text.length() < 2) continue;
@@ -378,7 +391,9 @@ public class ChatTapService extends AccessibilityService {
                     // 화면이 바뀌어 위험한 버튼이 그 자리에 왔으면 누르지 않습니다.
                     if (isDangerous(t)) return false;
                     if (expectedName != null
-                            && normalize(t).contains(normalize(expectedName))) {
+                            && (normalize(t).contains(normalize(expectedName))
+                            || ("재생".equals(expectedName)
+                                && t.trim().equalsIgnoreCase("Play")))) {
                         sameName = true;
                     }
                 }
@@ -415,7 +430,14 @@ public class ChatTapService extends AccessibilityService {
                 java.util.ArrayList<AccessibilityNodeInfo> nodes = new java.util.ArrayList<>();
                 collect(root, nodes, 0);
                 for (AccessibilityNodeInfo node : nodes) {
-                    if (node.isScrollable()) {
+                    CharSequence cls = node.getClassName();
+                    String clsName = cls == null ? "" : cls.toString();
+                    // 금액·날짜 휠 선택기는 굴리지 않습니다. 값이 바뀌면 안 됩니다.
+                    boolean listLike = clsName.contains("ScrollView")
+                            || clsName.contains("ListView")
+                            || clsName.contains("RecyclerView")
+                            || clsName.contains("WebView");
+                    if (node.isScrollable() && listLike) {
                         int action = down
                                 ? AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
                                 : AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD;
@@ -451,6 +473,11 @@ public class ChatTapService extends AccessibilityService {
      * 금융 앱에서는 읽지 않습니다.
      */
     public String readBusArrivalText() {
+        return readBusArrivalText(null);
+    }
+
+    /** 요청한 버스 번호가 같은 화면에 보일 때만 도착 분을 읽습니다. */
+    public String readBusArrivalText(String bus) {
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null) return null;
         try {
@@ -463,10 +490,23 @@ public class ChatTapService extends AccessibilityService {
             if (!naverOrMap) return null;
             java.util.ArrayList<AccessibilityNodeInfo> nodes = new java.util.ArrayList<>();
             collect(root, nodes, 0);
+            // 버스 번호가 화면에 안 보이면 다른 버스 시간을 읽을 수 있어 읽지 않습니다.
+            if (bus != null && !bus.isEmpty() && !"버스".equals(bus)) {
+                String digits = bus.replaceAll("[^0-9]", "");
+                boolean seen = false;
+                for (AccessibilityNodeInfo node : nodes) {
+                    String cs = nodeText(node);
+                    if (cs != null && (cs.contains(bus)
+                            || (!digits.isEmpty() && cs.contains(digits)))) {
+                        seen = true;
+                        break;
+                    }
+                }
+                if (!seen) return null;
+            }
             String best = null;
             for (AccessibilityNodeInfo node : nodes) {
-                CharSequence cs = node.getText();
-                if (cs == null) cs = node.getContentDescription();
+                String cs = nodeText(node);
                 if (cs == null) continue;
                 String t = cs.toString().trim();
                 if (t.length() > 80) continue;

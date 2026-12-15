@@ -688,7 +688,8 @@ public class OverlayService extends Service {
                         pet.setRotation(0f);
                         pet.setTranslationX(0f);
                         pet.setTranslationY(0f);
-                        pet.setScaleX(facingLeft ? -1f : 1f);
+                        // 방향 그림을 좌우로 뒤집으면 뒤로 걷는 것처럼 보입니다.
+                        pet.setScaleX(1f);
                         pet.setScaleY(1f);
                         startX = params.x;
                         startY = params.y;
@@ -1408,7 +1409,10 @@ public class OverlayService extends Service {
                                 .scaleX(face * 1.08f).scaleY(0.91f).setDuration(130)
                                 .withEndAction(() -> {
                                     ChatTapService t2 = ChatTapService.running();
-                                    boolean ok = t2 != null && t2.tapBounds(play);
+                                    android.graphics.Rect playNow = t2 == null ? null : t2.findPlayBounds();
+                                    boolean ok = playNow != null
+                                            && android.graphics.Rect.intersects(playNow, play)
+                                            && t2.tapBounds(playNow, "재생");
                                     say(ok ? "톡! 재생해요." : "재생 버튼을 누르지 못했어요.",
                                             true, 2200);
                                     pet.animate().rotation(0f).translationY(0f)
@@ -2026,20 +2030,28 @@ public class OverlayService extends Service {
      */
     static boolean isWakeWord(String flat, String name) {
         if (flat == null || flat.isEmpty()) return false;
-        return flat.contains("딸기야")
-                || flat.contains("동치미야")
-                || flat.contains("동치미")
-                || flat.contains("동치아")
-                || flat.contains("동치야")
-                || flat.contains("동치미아")
-                || flat.contains("몽글아")
-                || flat.contains("몽글이야")
-                || flat.contains("몽글이")
-                || flat.equals("딸기")
-                || flat.equals("몽글")
-                || flat.contains(name + "야")
-                || flat.contains(name + "아")
-                || flat.equals(name);
+        // 부르는 말은 문장 맨 앞에 있을 때만 인정합니다.
+        // "딸기아이스크림", "동치미 맛있어" 같은 주변 말에 반응하지 않게요.
+        String[] wakes = {"동치미야", "동치미아", "동치아", "동치야", "몽글이야",
+                "몽글아", "딸기야", name + "야", name + "아",
+                "동치미", "몽글이", "딸기", "몽글", name};
+        for (String wake : wakes) {
+            if (wake == null || wake.isEmpty() || !flat.startsWith(wake)) continue;
+            String rest = flat.substring(wake.length());
+            if (rest.isEmpty()) return true;
+            // 이름 뒤에 명령이 붙은 경우만 인정합니다.
+            String[] commands = {"열어", "해줘", "눌러", "언제", "애교", "노래", "검색",
+                    "보여", "틀어", "찾아", "알려", "켜줘", "꺼줘", "잘자", "안녕",
+                    "고마워", "버스", "카카오톡", "카톡", "유튜브", "네이버", "기분",
+                    "스크린", "전화", "알람", "손전등", "교통", "숨겨", "춤", "놀아"};
+            for (String c : commands) if (rest.contains(c)) return true;
+            // 아·야를 붙여 부른 뒤 짧은 말이 이어지면 부른 것으로 봅니다.
+            if ((wake.endsWith("야") || wake.endsWith("아")) && rest.length() <= 3) {
+                return true;
+            }
+            return false;
+        }
+        return false;
     }
 
     /** 두 번 터치나 이름 부르기 없이도 바로 알아듣는 명령인지 봅니다. */
@@ -2047,7 +2059,13 @@ public class OverlayService extends Service {
         if (flat.contains("애교") || flat.contains("꿀꿀")) return true;
         if ((flat.contains("노래") || flat.contains("음악"))
                 && (flat.contains("찾아") || flat.contains("틀어")
-                || flat.contains("추천") || flat.contains("들려"))) return true;
+                || flat.contains("추천") || flat.contains("들려")
+                || flat.contains("불러") || flat.contains("기분"))) return true;
+        if (flat.contains("손전등") || flat.contains("교통알림")) return true;
+        if ((flat.contains("금천08") || flat.contains("금천팔")
+                || flat.contains("08번") || flat.contains("공팔번"))
+                && (flat.contains("언제") || flat.contains("도착")
+                || flat.contains("버스"))) return true;
         String norm = Commands.normalizeNumbers(flat);
         if (norm.matches(".*\\d{3,5}.*")
                 && (norm.contains("언제") || norm.contains("도착")
@@ -2083,9 +2101,8 @@ public class OverlayService extends Service {
             // 호출 뒤에 명령이 붙어 있으면 버리지 않고 바로 실행합니다.
             String rest = flat;
             for (String wake : wakes) {
-                int at = rest.indexOf(wake);
-                if (at >= 0) {
-                    rest = rest.substring(at + wake.length());
+                if (rest.startsWith(wake)) {
+                    rest = rest.substring(wake.length());
                     break;
                 }
             }
@@ -2106,7 +2123,7 @@ public class OverlayService extends Service {
             stopWakeListening();
             say("네!", true, 1800);
             setPetImage(R.drawable.listen);
-            handler.postDelayed(this::startInlineListening, 700);
+            handler.postDelayed(this::startInlineListening, 300);
             return true;
         }
         return false;
@@ -2248,18 +2265,23 @@ public class OverlayService extends Service {
         if (inlineHandled || heard == null || heard.isEmpty()) return;
         inlineHandled = true;
         listenGeneration++;
+        // 후보를 모두 실행하면 기록이 중복 저장됩니다.
+        // 인식 순서대로 보다가 처음 맞는 후보 하나만 실행합니다.
         String text = heard.get(0);
-        Commands.Result r = Commands.handle(this, text);
+        Commands.Result r = null;
+        for (int i = 0; i < heard.size(); i++) {
+            Commands.Result alt = Commands.handle(this, heard.get(i));
+            if (alt == null) continue;
+            text = heard.get(i);
+            r = alt;
+            boolean understood = alt.action != null || alt.launchIntent != null
+                    || alt.needsConfirm
+                    || (alt.reply != null && !alt.reply.startsWith("들었어요."));
+            if (understood) break;
+        }
         if (r == null) {
             r = new Commands.Result();
             r.reply = "못 들었어요. 다시 말해 주세요.";
-        }
-        int best = scoreInlineHeard(text, r);
-        for (int i = 1; i < heard.size(); i++) {
-            Commands.Result alt = Commands.handle(this, heard.get(i));
-            if (alt == null) continue;
-            int score = scoreInlineHeard(heard.get(i), alt);
-            if (score > best) { best = score; text = heard.get(i); r = alt; }
         }
         say(r.reply, true, 4200);
         finishInlineListening();
@@ -2349,7 +2371,7 @@ public class OverlayService extends Service {
     private void readBusArrival(String bus, int attempt) {
         if (destroyed) return;
         ChatTapService svc = ChatTapService.running();
-        String arrival = svc == null ? null : svc.readBusArrivalText();
+        String arrival = svc == null ? null : svc.readBusArrivalText(bus);
         if (arrival != null) {
             say(bus + " 버스 도착 예정이에요. " + arrival, true, 6000);
         } else if (attempt < 1) {

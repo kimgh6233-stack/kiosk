@@ -95,6 +95,22 @@ public class Commands {
                 r.reply = actionReply(r.featureNo, item[1]);
             }
         } else if (r.mode == FeatureCatalog.VOICE) {
+            if (r.featureNo >= 484 && r.featureNo <= 497) {
+                // 기록 기능은 말한 내용을 기기 안에 실제로 적어 둡니다.
+                r.launchIntent = null;
+                if (flat.matches("\\d{1,3}번")) {
+                    r.reply = item[1] + copula(item[1])
+                            + ". 내용을 말해 주시면 이 기기 안에 기록할게요.";
+                } else {
+                    ctx.getSharedPreferences("dongchimi_pet", Context.MODE_PRIVATE)
+                            .edit().putString("record_" + r.featureNo + "_"
+                                    + ((System.currentTimeMillis() + 9L * 3600000L) / 86400000L),
+                                    raw == null ? "" : raw.trim()).apply();
+                    r.reply = "기록했어요. " + item[1] + copula(item[1])
+                            + ". 이 기기 안에만 적어 뒀어요.";
+                }
+                return r;
+            }
             // 버스 도착 안내는 네이버 검색을 열어 주고 음성으로도 안내합니다.
             // 사용자가 직접 "검색해 줘"라고 한 경우도 검색을 열어 줍니다.
             boolean bus = r.appName != null && r.appName.startsWith("__bus__:");
@@ -122,7 +138,7 @@ public class Commands {
                 } else {
                     ctx.getSharedPreferences("dongchimi_pet", Context.MODE_PRIVATE)
                             .edit().putString("record_" + r.featureNo + "_"
-                                    + (System.currentTimeMillis() / 86400000L),
+                                    + ((System.currentTimeMillis() + 9L * 3600000L) / 86400000L),
                                     raw == null ? "" : raw.trim()).apply();
                     r.reply = "기록했어요. " + item[1] + copula(item[1])
                             + ". 이 기기 안에만 적어 뒀어요.";
@@ -270,7 +286,7 @@ public class Commands {
         // 부르는 말이 앞에 붙어 있으면 떼고 명령만 봅니다.
         // 사용자가 지은 이름 뒤에 아·야를 붙인 형태도 포함합니다.
         String givenName = NameStore.name(ctx).replace(" ", "");
-        for (String wake : new String[]{"동치미야", "동치미", "동치아", "몽글아",
+        for (String wake : new String[]{"동치미야", "동치미아", "동치미", "동치야", "동치아", "몽글아",
                 "몽글이야", "몽글이", "딸기야", givenName + "야", givenName + "아"}) {
             if (flat.startsWith(wake) && flat.length() > wake.length()) {
                 flat = flat.substring(wake.length());
@@ -294,11 +310,33 @@ public class Commands {
         }
 
 
+        // 빼기로 한 기능은 타이머·눌러주기·검색으로도 실행하지 않습니다.
+        boolean excludedEarly = flat.contains("꿈해몽") || flat.contains("꿈풀이")
+                || flat.contains("궁합") || flat.contains("영상편집")
+                || flat.contains("보드게임") || flat.contains("오늘의단어")
+                || flat.contains("오늘단어") || flat.contains("달모양")
+                || flat.contains("달의모양") || flat.contains("물때")
+                || flat.contains("낮잠타이머") || flat.contains("방꾸미기")
+                || flat.contains("레벨업") || flat.contains("경험치")
+                || flat.contains("투명도") || flat.contains("기억지우")
+                || flat.contains("친구초대") || flat.contains("일본어인사")
+                || flat.contains("일본어로인사") || flat.contains("중국어인사")
+                || flat.contains("중국어로인사") || flat.contains("게임추천")
+                || flat.contains("잠들기전이야기") || flat.contains("감사한줄")
+                || (flat.contains("퀴즈") && !flat.contains("지리"))
+                || ((flat.contains("배경화면") || flat.contains("바탕화면"))
+                    && flat.contains("만들"))
+                || flat.matches(".*(?<!\\d)(33|47|48|63|68|69|76|78|86|89|115|117|129|134|138|149)번.*");
+        if (excludedEarly) {
+            r.reply = "그건 넣지 않기로 한 기능이에요. 다른 걸 도와드릴게요.";
+            return r;
+        }
+
         // "엄마한테 전화 걸어줘": 연락처에서 찾아 전화 앱으로 연결하되, 걸기 전 확인합니다.
         if (flat.contains("전화") && (flat.contains("걸어") || flat.contains("전화해"))) {
             String who = flat.replace("한테전화걸어줘", "").replace("에게전화걸어줘", "")
                     .replace("전화걸어줘", "").replace("전화해줘", "")
-                    .replace("딸기야", "").replace("동치미야", "").replace("동치미", "").replace("동치아", "").replace("몽글아", "").replace("몽글이야", "").replace("몽글이", "").trim();
+                    .replace("딸기야", "").replace("동치미야", "").replace("동치야", "").replace("동치미", "").replace("동치아", "").replace("몽글아", "").replace("몽글이야", "").replace("몽글이", "").trim();
             if (who.isEmpty()) who = "엄마";
             String number = findContactNumber(ctx, who);
             r.needsConfirm = true;
@@ -356,7 +394,7 @@ public class Commands {
         if ((flat.contains("채팅") || flat.contains("카카오톡에서") || flat.contains("카톡에서"))
                 && (flat.contains("눌러") || flat.contains("열어") || flat.contains("들어가")
                 || flat.contains("검색"))) {
-            String who = flat.replace("딸기야", "").replace("동치미야", "").replace("동치미", "").replace("동치아", "").replace("몽글아", "").replace("몽글이야", "").replace("몽글이", "").replace("몽글아", "")
+            String who = flat.replace("딸기야", "").replace("동치미야", "").replace("동치야", "").replace("동치미", "").replace("동치아", "").replace("몽글아", "").replace("몽글이야", "").replace("몽글이", "").replace("몽글아", "")
                     .replace("카카오톡에서", "").replace("카톡에서", "")
                     .replace("채팅방", "").replace("채팅창", "").replace("채팅", "")
                     .replace("눌러줘", "").replace("눌러", "")
@@ -373,7 +411,7 @@ public class Commands {
         // "토스증권 눌러줘", "친누나 톡 쳐줘": 화면에서 그 이름을 찾아 톡 치고 열어 줍니다.
         // 학습시키는 거라, 자주 누르는 이름과 자리는 기기 안에만 기억합니다.
         {
-            String tapFlat = flat.replace("딸기야", "").replace("동치미야", "").replace("동치미", "").replace("동치아", "").replace("몽글아", "").replace("몽글이야", "").replace("몽글이", "").replace("몽글아", "");
+            String tapFlat = flat.replace("딸기야", "").replace("동치미야", "").replace("동치야", "").replace("동치미", "").replace("동치아", "").replace("몽글아", "").replace("몽글이야", "").replace("몽글이", "").replace("몽글아", "");
             String tapName = null;
             for (String suffix : new String[]{"톡쳐줘", "톡쳐", "눌러줘", "눌러", "쳐줘"}) {
                 if (tapFlat.endsWith(suffix) && tapFlat.length() > suffix.length()) {
@@ -387,7 +425,8 @@ public class Commands {
                         || tapName.contains("삭제") || tapName.contains("송금")
                         || tapName.contains("이체") || tapName.contains("매수")
                         || tapName.contains("매도") || tapName.contains("주문");
-                if (tapName.length() >= 2 && !dangerous && !KNOWN.containsKey(tapName)) {
+                if (tapName.length() >= 2 && !dangerous && !KNOWN.containsKey(tapName)
+                        && !tapName.contains("애교") && !tapName.contains("꿀꿀")) {
                     r.appName = "__chat_tap__:" + tapName;
                     r.reply = tapName + " 찾아서 톡 눌러 드릴게요.";
                     return r;
@@ -432,6 +471,10 @@ public class Commands {
 
 
         // 애교 부려 달라고 하면 딸기가 애교를 부립니다.
+        if (flat.contains("애교") && (flat.contains("부리지마") || flat.contains("그만"))) {
+            r.reply = "알겠어요. 얌전히 있을게요.";
+            return r;
+        }
         if (flat.contains("애교")) {
             r.action = "play";
             r.reply = "헤헤, 여기 있어요. 저랑 같이 놀아요. 사랑해요!";
@@ -498,7 +541,16 @@ public class Commands {
             r.reply = "한 시간 뒤 물 마시기 타이머를 열게요.";
             return r;
         }
-        // 주차 위치 기억
+        // 주차 위치 기억. "주차장"만 말하면 근처 주차장 찾기로 봅니다.
+        if (flat.contains("주차장") && !flat.contains("주차했")
+                && !flat.contains("주차위치") && !flat.contains("주차한")) {
+            r.appName = "네이버 검색";
+            r.launchIntent = new Intent(Intent.ACTION_VIEW,
+                    Uri.parse("https://search.naver.com/search.naver?query="
+                            + Uri.encode("근처 주차장")));
+            r.reply = "근처 주차장을 네이버에서 찾아 드릴게요.";
+            return r;
+        }
         if (flat.contains("주차")) {
             android.content.SharedPreferences prefs =
                     ctx.getSharedPreferences("dongchimi_pet", Context.MODE_PRIVATE);
@@ -576,10 +628,11 @@ public class Commands {
             return r;
         }
         // 기분 기록·위로
-        if (flat.contains("기분") && (flat.contains("기록") || flat.contains("안좋") || flat.contains("슬프"))) {
+        if (flat.contains("기분") && (flat.contains("기록") || flat.contains("안좋") || flat.contains("슬프"))
+                && !flat.contains("노래") && !flat.contains("음악")) {
             android.content.SharedPreferences prefs =
                     ctx.getSharedPreferences("dongchimi_pet", Context.MODE_PRIVATE);
-            prefs.edit().putString("mood_" + (System.currentTimeMillis() / 86400000L), text).apply();
+            prefs.edit().putString("mood_" + ((System.currentTimeMillis() + 9L * 3600000L) / 86400000L), text).apply();
             r.reply = "오늘 기분을 기록했어요. 힘든 날엔 쉬어도 돼요. 옆에 있을게요.";
             return r;
         }
@@ -703,7 +756,7 @@ public class Commands {
         if (flat.contains("감정일기") || flat.contains("오늘잘한")) {
             android.content.SharedPreferences prefs =
                     ctx.getSharedPreferences("dongchimi_pet", Context.MODE_PRIVATE);
-            prefs.edit().putString("diary_" + (System.currentTimeMillis() / 86400000L), text).apply();
+            prefs.edit().putString("diary_" + ((System.currentTimeMillis() + 9L * 3600000L) / 86400000L), text).apply();
             r.reply = "기록했어요. 오늘도 잘하셨어요. 제가 칭찬해 드릴게요.";
             return r;
         }
@@ -724,6 +777,13 @@ public class Commands {
             return r;
         }
 
+        // "노래 불러줘"는 딸기가 직접 노래하는 행동입니다.
+        if (flat.contains("노래") && flat.contains("불러")
+                && !flat.contains("틀어") && !flat.contains("찾아")) {
+            r.action = "sing";
+            r.reply = "랄랄라, 노래 불러 드릴게요. 같이 흥얼거려요.";
+            return r;
+        }
         // 기분 노래: 위로하고 음악 앱/웹 검색으로 열어 줍니다. 음원을 몰래 재생하지 않습니다.
         if ((flat.contains("노래") || flat.contains("음악"))
                 && (flat.contains("틀어") || flat.contains("추천") || flat.contains("기분")
@@ -936,7 +996,7 @@ public class Commands {
         }
 
         if (flat.equals("딸기야") || flat.equals("동치미야") || flat.equals("동치미")
-                || flat.equals("동치아") || flat.equals("몽글아") || flat.equals("몽글이야")
+                || flat.equals("동치야") || flat.equals("동치미아") || flat.equals("동치아") || flat.equals("몽글아") || flat.equals("몽글이야")
                 || flat.equals("몽글이") || flat.equals("몽글") || flat.equals("딸기")
                 || flat.equals(NameStore.name(ctx).replace(" ", "") + "야")
                 || flat.equals(NameStore.name(ctx).replace(" ", "") + "아")) {
@@ -974,7 +1034,8 @@ public class Commands {
                 || flat.contains("도착") || flat.contains("어디까지")
                 || flat.contains("몇분") || flat.contains("정류장");
         if (flat.contains("금천08") || flat.contains("금천8번")
-                || flat.contains("금천공팔") || flat.equals("공팔번")
+                || flat.contains("금천공팔") || flat.contains("금천팔")
+                || (flat.contains("공팔번") && busContext) || flat.equals("공팔번")
                 || flat.equals("08번") || flat.equals("08")
                 || (flat.contains("08번") && busContext)
                 || (flat.contains("8번") && busContext)) {
@@ -1038,7 +1099,9 @@ public class Commands {
             {"사", "4"}, {"오", "5"}, {"육", "6"}, {"칠", "7"}, {"팔", "8"}, {"구", "9"}
         };
         // 긴 버스 번호 표현을 먼저 바꿉니다.
-        String out = flat.replace("오천육백이십칠", "5627").replace("오육이칠", "5627");
+        String out = flat.replace("오천육백이십칠", "5627").replace("오육이칠", "5627")
+                .replace("오천오백삼십오", "5535").replace("오오삼오", "5535")
+                .replace("오천육백이십일", "5621").replace("오육이일", "5621");
         // 숫자 낱말이 세 개 이상 이어질 때만 숫자로 바꿉니다. 일반 말을 망치지 않게요.
         java.util.regex.Matcher m = java.util.regex.Pattern
                 .compile("[영공일이삼사오육칠팔구]{3,5}").matcher(out);
@@ -1098,7 +1161,7 @@ public class Commands {
     private static String searchQuery(String text, String flat) {
         java.util.regex.Matcher m =
                 java.util.regex.Pattern.compile("(\\d{3,5})").matcher(flat);
-        if (m.find()) {
+        if (m.find() && !flat.contains("원") && !flat.contains("년")) {
             return m.group(1) + " 버스 도착정보";
         }
         String q = text.replace("네이버에", "").replace("네이버에서", "")

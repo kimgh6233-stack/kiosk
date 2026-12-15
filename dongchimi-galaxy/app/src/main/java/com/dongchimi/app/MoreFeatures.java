@@ -307,8 +307,11 @@ public class MoreFeatures {
         for (String[] item : ITEMS) {
             String name = item[1];
             String flatName = name.replace(" ", "");
-            if (flat.contains(item[0] + "번") || flat.contains(flatName)) {
+            boolean byNumber = java.util.regex.Pattern
+                    .compile("(?<!\\d)" + item[0] + "번").matcher(flat).find();
+            if (byNumber || flat.contains(flatName)) {
                 Commands.Result r = new Commands.Result();
+                r.featureNo = Integer.parseInt(item[0]);
                 r.appName = name;
                 if ("R".equals(item[2])) {
                     r.reply = name + "예요. 말로 적어 주시면 제가 들어 드릴게요. 천천히 해도 돼요.";

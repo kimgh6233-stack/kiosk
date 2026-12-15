@@ -11,7 +11,10 @@ import android.net.Uri;
  */
 public class DailyFeatures {
 
-    private static long day() { return System.currentTimeMillis() / 86400000L; }
+    private static long day() {
+        // 한국 날짜 기준으로 셉니다. 새벽에 전날로 밀리지 않게요.
+        return (System.currentTimeMillis() + 9L * 3600000L) / 86400000L;
+    }
 
     private static String pick(int seed, String... items) {
         return items[Math.abs((int) (day() + seed * 31L)) % items.length];

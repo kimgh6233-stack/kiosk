@@ -483,18 +483,19 @@ public class VoiceActivity extends Activity {
         listening = false;
         stopAlive();
         // 들린 후보 중 명령으로 맞는 것을 고릅니다. 앱 이름이 있는 후보를 먼저 봅니다.
+        // 후보를 모두 실행하면 기록이 중복 저장됩니다.
+        // 인식 순서대로 보다가 처음 맞는 후보 하나만 실행합니다.
         String text = heard.get(0);
-        Commands.Result r = Commands.handle(this, text);
-        int bestScore = scoreHeard(text, r);
-        for (int i = 1; i < heard.size(); i++) {
+        Commands.Result r = null;
+        for (int i = 0; i < heard.size(); i++) {
             Commands.Result alt = Commands.handle(this, heard.get(i));
             if (alt == null) continue;
-            int score = scoreHeard(heard.get(i), alt);
-            if (score > bestScore) {
-                bestScore = score;
-                text = heard.get(i);
-                r = alt;
-            }
+            text = heard.get(i);
+            r = alt;
+            boolean understood = alt.action != null || alt.launchIntent != null
+                    || alt.needsConfirm
+                    || (alt.reply != null && !alt.reply.startsWith("들었어요."));
+            if (understood) break;
         }
         if (r == null) {
             r = new Commands.Result();
@@ -624,7 +625,7 @@ public class VoiceActivity extends Activity {
                                 .postDelayed(() -> {
                                     ChatTapService svc = ChatTapService.running();
                                     String arrival = svc == null ? null
-                                            : svc.readBusArrivalText();
+                                            : svc.readBusArrivalText(bus);
                                     Intent say = new Intent(appCtx, OverlayService.class);
                                     say.setAction(OverlayService.ACTION_SAY);
                                     say.putExtra(OverlayService.EXTRA_TEXT, arrival != null

@@ -502,7 +502,7 @@ public class FeatureCatalog {
     /** 말한 내용에서 기능 번호를 찾습니다. 번호를 말하면 그 번호를 먼저 봅니다. */
     public static String[] find(String flat) {
         java.util.regex.Matcher m = java.util.regex.Pattern
-                .compile("(\\d{1,3})번").matcher(flat);
+                .compile("(?<!\\d)(\\d{1,3})번").matcher(flat);
         if (m.find()) {
             String no = m.group(1);
             for (String[] item : ITEMS) if (item[0].equals(no)) return item;
@@ -511,7 +511,7 @@ public class FeatureCatalog {
         String[] best = null;
         for (String[] item : ITEMS) {
             String flatName = item[1].replace(" ", "").replace("·", "");
-            if (flatName.length() >= 4 && flat.contains(flatName)) {
+            if (flatName.length() >= 3 && flat.contains(flatName)) {
                 if (best == null || flatName.length() > best[1].replace(" ", "").length()) {
                     best = item;
                 }

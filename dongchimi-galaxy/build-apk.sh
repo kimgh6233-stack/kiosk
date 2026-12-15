@@ -7,6 +7,7 @@ set -e
 # 한글 폴더 이름에서 자바가 파일을 못 찾는 경우가 있어 임시 폴더에서 만듭니다.
 SRC=$(cd "$(dirname "$0")" && pwd)
 WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
 cp -r "$SRC/app" "$WORK/"
 [ -f "$SRC/dongchimi-debug.keystore" ] && cp "$SRC/dongchimi-debug.keystore" "$WORK/"
 cd "$WORK"
@@ -23,7 +24,7 @@ mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex"
 "$BT/aapt2" link -o "$OUT/unsigned.apk" -I "$AJAR" \
   --manifest app/src/main/AndroidManifest.xml \
   --java "$OUT/gen" \
-  --min-sdk-version 26 --target-sdk-version 34 --version-code 57 --version-name 4.17 \
+  --min-sdk-version 26 --target-sdk-version 34 --version-code "${VERSION_CODE:-58}" --version-name "${VERSION_NAME:-4.18}" \
   "$OUT/res.zip"
 
 find app/src/main/java "$OUT/gen" -name "*.java" > "$OUT/sources.txt"
@@ -37,15 +38,12 @@ cd "$OUT/dex" && zip -q ../unsigned.apk classes.dex && cd ../..
 "$BT/zipalign" -f 4 "$OUT/unsigned.apk" "$OUT/aligned.apk"
 
 if [ ! -f dongchimi-debug.keystore ]; then
-  "$JAVA_HOME/bin/keytool" -genkeypair -keystore dongchimi-debug.keystore \
-    -storepass "$KS_PASS" -keypass "$KS_PASS" -alias dongchimi \
-    -keyalg RSA -keysize 2048 -validity 3650 \
-    -dname "CN=Dongchimi, O=Dongchimi, C=KR"
+  echo "서명 키가 없어요. 새 키를 만들면 기존 설치본이 업데이트를 거부해요. 중단합니다." >&2
+  exit 1
 fi
 "$BT/apksigner" sign --ks dongchimi-debug.keystore \
   --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS" \
   --out dongchimi-galaxy.apk "$OUT/aligned.apk"
 "$BT/apksigner" verify --verbose dongchimi-galaxy.apk
 cp dongchimi-galaxy.apk "$SRC/"
-cp dongchimi-debug.keystore "$SRC/"
 ls -la "$SRC/dongchimi-galaxy.apk"

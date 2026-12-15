@@ -36,6 +36,7 @@ public class UpdateManager {
 
     private final Activity activity;
     private boolean checking = false;
+    private boolean downloading = false;
     private boolean pendingInstallAfterPermission = false;
     private JSONObject pendingUpdate = null;
 
@@ -148,8 +149,17 @@ public class UpdateManager {
                         .putInt("update_snooze_code", info.optInt("versionCode", 0))
                         .putLong("update_snooze_at", System.currentTimeMillis())
                         .apply())
+                .setOnCancelListener(d -> snooze(info))
                 .setOnDismissListener(d -> dialogShowing = false)
                 .show();
+    }
+
+    private void snooze(JSONObject info) {
+        activity.getSharedPreferences("dongchimi_pet", Activity.MODE_PRIVATE)
+                .edit()
+                .putInt("update_snooze_code", info.optInt("versionCode", 0))
+                .putLong("update_snooze_at", System.currentTimeMillis())
+                .apply();
     }
 
     private void startDownload(JSONObject info) {
@@ -169,8 +179,10 @@ public class UpdateManager {
                                 Uri.parse("package:" + activity.getPackageName()));
                         activity.startActivity(i);
                     })
-                    .setNegativeButton("나중에", (d, w) ->
-                            pendingInstallAfterPermission = false)
+                    .setNegativeButton("나중에", (d, w) -> {
+                        pendingInstallAfterPermission = false;
+                        snooze(info);
+                    })
                     .show();
             return;
         }
@@ -182,30 +194,38 @@ public class UpdateManager {
 
     /** 허용 화면에서 돌아왔을 때 이어서 설치합니다. 앱으로 돌아올 때도 새 버전을 다시 확인합니다. */
     public void onResume() {
-        long now = System.currentTimeMillis();
-        if (!dialogShowing && now - lastCheckAt > 30000) {
-            lastCheckAt = now;
-            check(false);
-        }
-        if (pendingInstallAfterPermission && pendingUpdate != null
-                && (Build.VERSION.SDK_INT < 26
-                || activity.getPackageManager().canRequestPackageInstalls())) {
+        if (pendingInstallAfterPermission && pendingUpdate != null) {
             pendingInstallAfterPermission = false;
             JSONObject info = pendingUpdate;
             pendingUpdate = null;
-            downloadAndInstall(info);
+            if (Build.VERSION.SDK_INT < 26
+                    || activity.getPackageManager().canRequestPackageInstalls()) {
+                downloadAndInstall(info);
+            }
+            // 허용하지 않고 돌아오면 옛 업데이트를 나중에 갑자기 받지 않습니다.
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (!dialogShowing && !downloading && now - lastCheckAt > 30000) {
+            lastCheckAt = now;
+            check(false);
         }
     }
 
     private void downloadAndInstall(JSONObject info) {
+        if (downloading) return;
+        downloading = true;
         status("새 버전을 받고 있어요. 잠시만 기다려 주세요.");
         Toast.makeText(activity, "새 버전을 받고 있어요.", Toast.LENGTH_SHORT).show();
         new Thread(() -> {
             try {
                 String apkUrl = info.getString("apkBase64Url");
                 String expectedSha = info.optString("sha256", "");
-                String base64 = fetchText(apkUrl);
+                String base64 = fetchText(apkUrl, 12 * 1024 * 1024);
                 byte[] apk = Base64.decode(base64, Base64.DEFAULT);
+                if (apk.length > 9 * 1024 * 1024) {
+                    throw new IllegalStateException("파일이 너무 커요.");
+                }
                 if (expectedSha.length() == 0
                         || !expectedSha.equalsIgnoreCase(sha256Hex(apk))) {
                     throw new IllegalStateException("파일이 손상됐어요.");
@@ -216,8 +236,14 @@ public class UpdateManager {
                 try (FileOutputStream out = new FileOutputStream(file)) {
                     out.write(apk);
                 }
+                // 동치미 앱이고, 지금보다 새 버전이고, 서명이 같을 때만 설치 화면을 엽니다.
+                if (!verifyApk(file, info.optInt("versionCode", 0))) {
+                    throw new IllegalStateException("동치미 업데이트 파일이 아니에요.");
+                }
+                downloading = false;
                 activity.runOnUiThread(() -> launchInstaller(file));
             } catch (Exception e) {
+                downloading = false;
                 status("업데이트를 받지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.");
                 activity.runOnUiThread(() -> Toast.makeText(activity,
                         "업데이트를 받지 못했어요.", Toast.LENGTH_LONG).show());
@@ -240,24 +266,77 @@ public class UpdateManager {
         }
     }
 
-    private JSONObject fetchJson(String url) throws Exception {
-        return new JSONObject(fetchText(url));
+    private boolean verifyApk(File file, int expectedCode) {
+        try {
+            android.content.pm.PackageManager pm = activity.getPackageManager();
+            int flags = Build.VERSION.SDK_INT >= 28
+                    ? android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
+                    : android.content.pm.PackageManager.GET_SIGNATURES;
+            android.content.pm.PackageInfo archive =
+                    pm.getPackageArchiveInfo(file.getAbsolutePath(), flags);
+            if (archive == null
+                    || !activity.getPackageName().equals(archive.packageName)) {
+                return false;
+            }
+            long archiveCode = Build.VERSION.SDK_INT >= 28
+                    ? archive.getLongVersionCode() : archive.versionCode;
+            if (archiveCode <= currentVersionCode()
+                    || (expectedCode > 0 && archiveCode != expectedCode)) {
+                return false;
+            }
+            android.content.pm.PackageInfo current =
+                    pm.getPackageInfo(activity.getPackageName(), flags);
+            java.util.Set<String> mine = signatureDigests(current);
+            java.util.Set<String> theirs = signatureDigests(archive);
+            return !mine.isEmpty() && mine.equals(theirs);
+        } catch (Exception e) {
+            return false;
+        }
     }
 
-    private String fetchText(String url) throws Exception {
+    private java.util.Set<String> signatureDigests(
+            android.content.pm.PackageInfo info) throws Exception {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        android.content.pm.Signature[] sigs;
+        if (Build.VERSION.SDK_INT >= 28 && info.signingInfo != null) {
+            sigs = info.signingInfo.getApkContentsSigners();
+        } else {
+            sigs = info.signatures;
+        }
+        if (sigs == null) return out;
+        for (android.content.pm.Signature sig : sigs) {
+            out.add(sha256Hex(sig.toByteArray()));
+        }
+        return out;
+    }
+
+    private JSONObject fetchJson(String url) throws Exception {
+        return new JSONObject(fetchText(url, 1024 * 1024));
+    }
+
+    private String fetchText(String url, int maxChars) throws Exception {
         HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
         conn.setConnectTimeout(10000);
         conn.setReadTimeout(60000);
         // 고정 주소의 파일이 교체됐을 때 옛 복사본을 쓰지 않게 합니다.
         conn.setUseCaches(false);
         conn.setRequestProperty("Cache-Control", "no-cache");
+        if (conn.getResponseCode() != 200) {
+            conn.disconnect();
+            throw new IllegalStateException("받지 못했어요.");
+        }
         try (InputStream in = conn.getInputStream();
              BufferedReader reader = new BufferedReader(
                      new InputStreamReader(in, StandardCharsets.UTF_8))) {
             StringBuilder sb = new StringBuilder();
             char[] buf = new char[8192];
             int n;
-            while ((n = reader.read(buf)) > 0) sb.append(buf, 0, n);
+            while ((n = reader.read(buf)) > 0) {
+                sb.append(buf, 0, n);
+                if (sb.length() > maxChars) {
+                    throw new IllegalStateException("파일이 너무 커요.");
+                }
+            }
             return sb.toString();
         } finally {
             conn.disconnect();

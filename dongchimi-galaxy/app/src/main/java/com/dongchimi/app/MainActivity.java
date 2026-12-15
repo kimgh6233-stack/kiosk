@@ -280,6 +280,23 @@ public class MainActivity extends Activity {
             characterState.setText("생년월일을 지웠어요. 배정받은 캐릭터는 그대로예요.");
         });
         root.addView(clearBirthButton);
+        root.addView(bigButton("기록과 학습한 자리 지우기", false, v -> {
+            // 기분·일기·기록·장보기·주차와 자주 누르는 이름·자리를 이 기기에서 지웁니다.
+            android.content.SharedPreferences prefs =
+                    getSharedPreferences("dongchimi_pet", MODE_PRIVATE);
+            android.content.SharedPreferences.Editor editor = prefs.edit();
+            for (String key : prefs.getAll().keySet()) {
+                if (key.startsWith("record_") || key.startsWith("mood_")
+                        || key.startsWith("diary_") || key.equals("shopping")
+                        || key.equals("parking")) {
+                    editor.remove(key);
+                }
+            }
+            editor.apply();
+            getSharedPreferences("dongchimi_tap_learn", MODE_PRIVATE)
+                    .edit().clear().apply();
+            characterState.setText("기록과 학습한 자리를 지웠어요.");
+        }));
 
         characterState = new TextView(this);
         characterState.setTextSize(19);
@@ -333,7 +350,10 @@ public class MainActivity extends Activity {
                         + "· 마이크: 딸기를 두 번 누르면 바로 듣기 시작해요. 처음 한 번만 마이크 허용을 물어봐요. 음성은 기기 제공자의 음성 인식으로 처리될 수 있고, 동치미는 목소리를 저장하지 않아요. 앱을 끄면 오버레이와 음성 흐름도 함께 꺼져요.\n"
                         + "· 생년월일: 선택 입력이에요. 캐릭터 배정에만 쓰고 이 기기 안에만 저장해요. 위에서 지울 수 있어요.\n"
                         + "· 보내기, 결제, 삭제, 송금은 딸기가 혼자 하지 않아요. 내용을 먼저 보여 주고 확인받은 뒤에만 도와요.\n"
-                        + "· 인터넷: 새 버전이 있는지 고정 주소에서 확인하고, 업데이트를 누르면 앱 안에서 받아 설치해요. 개인정보를 보내지 않아요.");
+                        + "· 연락처: 이름으로 전화 걸어 달라고 할 때만 그 이름의 번호를 찾아 전화 앱을 열어요. 연락처를 밖으로 보내지 않아요.\n"
+                        + "· 접근성: 말한 글자나 아이콘을 화면에서 찾아 눌러 줄 때만 화면 글자를 봐요. 화면 글자를 밖으로 보내지 않고, 자주 누르는 이름과 자리만 이 기기 안에 기억해요. 위 버튼으로 지울 수 있어요.\n"
+                        + "· 기록: 기분·일기·장보기 같은 기록은 이 기기 안에만 적어요. 위 버튼으로 지울 수 있어요.\n"
+                        + "· 인터넷: 새 버전 확인과 업데이트 받기에 써요. 검색·번역·버스·노래를 부탁하면 그 검색어가 네이버·구글·유튜브·파파고로 전달돼요. 그 밖의 개인정보는 보내지 않아요.");
         privacy.setTextSize(19);
         privacy.setTextColor(Color.rgb(90, 60, 55));
         privacy.setLineSpacing(dp(4), 1f);
