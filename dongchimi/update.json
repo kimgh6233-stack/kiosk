@@ -1,7 +1,7 @@
 {
-  "versionCode": 28,
-  "versionName": "2.8",
-  "notes": "5627 같은 버스·위치는 네이버로, 일반 질문은 제미나이로, 구글 검색은 구글로 연결해요. 이름 짓기와 블록 움직임도 들어 있어요.",
+  "versionCode": 29,
+  "versionName": "2.9",
+  "notes": "이름을 부르면 네 하고 들어요. 엄마한테 전화, 알람, 타이머, 버스 네이버, 질문 제미나이가 돼요.",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "6f4492c50ce2465638ed79c145c03d5e8049d8f35f8461b443f5472b41b9ba48"
+  "sha256": ""
 }
