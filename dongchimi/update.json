@@ -1,7 +1,7 @@
 {
-  "versionCode": 18,
-  "versionName": "1.8",
-  "notes": "자동 업데이트와 음성 창 겹침을 고쳤어요.",
+  "versionCode": 22,
+  "versionName": "2.2",
+  "notes": "이름 짓기가 생겼어요. 처음 정하기는 무료예요. 캐릭터 옆과 귀가 잘리지 않게 여백을 넓혔어요.",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "36681d050e080522d58d4775499a4f1127c4f658919cfc0c77287fcb8b5aad36"
+  "sha256": "81697712d6a2c596c83850dd2dab01801c736528662bec5f3a08166398ebc5ad"
 }
