@@ -693,3 +693,26 @@ body.folder-open #live-widgets, body.page-open #live-widgets { display: none !im
 @keyframes pageEnterRight { from { opacity: 0; transform: translateX(22px); } to { opacity: 1; transform: none; } }
 @keyframes pageEnterLeft { from { opacity: 0; transform: translateX(-22px); } to { opacity: 1; transform: none; } }
 .folder-item-fallback { background: #242426; }
+
+/* 아이콘 끌어 옮기기 */
+.drag-ghost {
+  position: fixed; left: 0; top: 0; z-index: 30;
+  width: 64px; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  color: #fff; font-size: 12px; font-weight: 700;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+  will-change: transform;
+}
+.drag-ghost img {
+  width: 56px; height: 56px; border-radius: 13px; object-fit: cover;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+}
+.folder-item.drag-ready { animation: dragWiggle 180ms ease-in-out infinite alternate; }
+.folder-item.dragging { opacity: 0.35; }
+.folder-item.drop-target img, .folder-item.drop-target .folder-item-fallback {
+  outline: 3px solid #fff; outline-offset: 3px;
+}
+@keyframes dragWiggle {
+  from { transform: rotate(-1.6deg); }
+  to { transform: rotate(1.6deg); }
+}
