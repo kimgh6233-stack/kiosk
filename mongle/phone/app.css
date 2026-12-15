@@ -942,3 +942,21 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px
 .layout-cell.dock-cell { background: transparent; width: 17.5vw; height: auto; }
 .folder-thumb { -webkit-mask-image: none; mask-image: none; }
 .layout-label { max-width: 17.5vw; }
+
+/* v40: 실제 화면과 맞추기. 시계 위젯 점선 눈금, 옆 페이지 점, 앱 보관함 가려짐 카드 */
+.live-clock { position: absolute; }
+.live-clock::after {
+  content: ''; position: absolute; inset: 7px; border-radius: 20px;
+  border: 3px dashed rgba(20,20,20,.55); pointer-events: none;
+}
+.side-search {
+  left: 50%; right: auto; transform: translateX(-50%);
+  width: 54px; height: 30px; padding: 0; gap: 7px;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(28,28,30,.92); border-radius: 999px;
+}
+.page-dot { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.45); }
+.page-dot.on { background: #fff; }
+.library-hidden-slot { display: block; aspect-ratio: 1; border-radius: 24%; background: rgba(255,255,255,.07); }
+.library-hidden-bundle { display: grid; grid-template-columns: 1fr 1fr; gap: 8%; padding: 8%; box-sizing: border-box; background: transparent; }
+.library-hidden-bundle span { display: block; border-radius: 28%; background: rgba(255,255,255,.07); }
