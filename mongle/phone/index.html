@@ -9,13 +9,17 @@
   <meta name="apple-mobile-web-app-title" content="동치미">
   <meta name="theme-color" content="#000000">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="apple-touch-icon" href="icon-180.png?v=31">
+  <link rel="apple-touch-icon" href="icon-180.png?v=32">
   <title>동치미</title>
   <meta name="claude:search" content="휴대폰 화면을 돌아다니는 캐릭터가 있는 동치미 앱. 앱 이름을 말하거나 입력하면 그 아이콘 자리로 가서 눌러 달라고 안내하고, 표정이 여섯 가지로 바뀐다. 검은 바탕에 코랄 후드와 딥그린 부츠. 데스크 펫, 음성 비서와 비슷한 장난감.">
-  <link rel="stylesheet" href="app.css?v=31">
+  <link rel="stylesheet" href="app.css?v=32">
 </head>
 <body>
   <div id="shot" aria-hidden="true"></div>
+  <div id="live-widgets" aria-hidden="true">
+    <div class="live-widget live-calendar"><div id="live-month"></div><div id="live-days"></div></div>
+    <div class="live-widget live-clock"><span id="live-time"></span></div>
+  </div>
   <header class="top">
     <span class="name">동치미 <small id="pet-name-label" class="pet-name-label">딸기</small></span>
   </header>
@@ -168,7 +172,7 @@
     </div>
   </section>
 
-  <script src="mongle-hood.js?v=31"></script>
-  <script type="module" src="app.js?v=31"></script>
+  <script src="mongle-hood.js?v=32"></script>
+  <script type="module" src="app.js?v=32"></script>
 </body>
 </html>

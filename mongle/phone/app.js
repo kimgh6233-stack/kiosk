@@ -1,7 +1,7 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, callName, wakeForms, CHARACTERS, assignCharacter, nextCharacter, parseLocal, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl } from './commands.js?v=31';
+import { isWake, callName, wakeForms, CHARACTERS, assignCharacter, nextCharacter, parseLocal, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl } from './commands.js?v=32';
 
-const VER = '31';             // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
+const VER = '32';             // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
 
 const $ = (s) => document.querySelector(s);
 const stage = $('#stage');
@@ -23,7 +23,9 @@ const listenState = $('#listen-state');
 function setListenState(text, on = false) {
   if (!listenState) return;
   listenState.textContent = text;
+  listenState.title = text;
   listenState.classList.toggle('on', !!on);
+  listenState.classList.toggle('blocked', /막혔|안 돼요|꺼져/.test(text));
 }
 // 입력창은 평소에 숨겨 두고, 딸기를 두 번 눌렀을 때만 꺼낸다.
 // 앱을 안내할 때는 입력창과 키보드를 닫아 아래 독을 가리지 않는다.
@@ -235,7 +237,8 @@ function say(text, { ms = 0, actions = [], speak = true, field = null, img = '' 
   bubble.classList.toggle('has-field', !!field);
   bubble.classList.add('show');
   clearTimeout(bubbleTimer);
-  if (ms) bubbleTimer = setTimeout(hideBubble, ms);
+  const showMs = ms || (!actions.length && !field ? 2600 : 0);
+  if (showMs) bubbleTimer = setTimeout(hideBubble, showMs);
   if (speak) talk(text);
 }
 function hideBubble() { bubble.classList.remove('show'); }
@@ -269,11 +272,11 @@ function talk(text) {
 }
 
 // ---------- 돌아다니기 ----------
-let W = 110, H = 182;
+let W = 88, H = 146;
 const st = { x: 0, y: 0, tx: 0, ty: 0, mode: 'rest', until: 0, phase: 0, busy: false, jump: null, bonk: 0, pageOffsetX: 0, pageOffsetY: 0, tilt: 0 };
 function area() {
   const r = stage.getBoundingClientRect();
-  return { minX: 10, maxX: r.width - W - 10, minY: r.height * (screenMode() ? 0.12 : 0.42), maxY: r.height - H - 12 };
+  return { minX: 10, maxX: r.width - W - 10, minY: r.height * (screenMode() ? 0.665 : 0.42), maxY: screenMode() ? Math.max(r.height * 0.665, r.height * 0.845 - H) : r.height - H - 12 };
 }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function pickTarget() {
@@ -359,6 +362,11 @@ function tick(now) {
     : document.body.classList.contains('page-open') ? 0.55 : 1;
   st.pageOffsetY = (st.pageOffsetY || 0) * 0.88;
   if (Math.abs(st.pageOffsetY) < 0.1) st.pageOffsetY = 0;
+  const visualW = W * petScale, visualH = H * petScale;
+  const insetX = (W - visualW) / 2;
+  st.x = clamp(st.x, 4 - insetX, Math.max(4 - insetX, innerWidth - W + insetX - 4));
+  st.y = clamp(st.y, safeTop() + 4 - (H - visualH), Math.max(safeTop() + 4 - (H - visualH), innerHeight - H - 4));
+  st.pageOffsetX = clamp(st.pageOffsetX || 0, -28, 28);
   hop.style.transform = `translateY(${-lift * petScale}px) scale(${sx * petScale}, ${sy * petScale})`;
   pet.style.transform = `translate(${st.x + (st.pageOffsetX || 0)}px, ${st.y + (st.pageOffsetY || 0)}px) rotate(${st.tilt || 0}deg)`;
   placeBubble();
@@ -864,8 +872,12 @@ function confirmPhone(recipient) {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden || !leftAt || Date.now() - leftAt < 1500) return;
   leftAt = 0;
-  setFace('happy', 1800);
-  say('여기 있어요.', { ms: 2500 });
+  setFace('happy', 1200);
+  const lastHere = Number(sessionStorage.getItem('mongle.hereAt') || 0);
+  if (Date.now() - lastHere > 10 * 60 * 1000 && Math.random() < 0.25) {
+    sessionStorage.setItem('mongle.hereAt', String(Date.now()));
+    say('여기 있어요.', { ms: 1800, speak: false });
+  }
 });
 
 function run(cmd, reply) {
@@ -893,7 +905,9 @@ function run(cmd, reply) {
         closeKeyboard();
         const key = iconFor(name);
         const ic = key ? store.icons[key] : null;
-        if (ic && !ic.away) { askTap({ name, url, fallback, label: `${name} 열기` }); break; }
+        if (openSeedFolderApp(name)) break;
+        if (ic && !ic.away && !ic.folder) { autoOpenAtIcon({ name, url, fallback }); break; }
+        if (ic && !ic.away && ic.folder) { openRememberedFolderApp(name, ic); break; }
         if (ic && ic.away) {
           // 기억은 있지만 지금 사진에는 그 아이콘이 안 보이는 경우: 이름을 다시 묻지 않는다
           setFace('think', 2500);
@@ -1314,9 +1328,8 @@ async function askTap({ name = '', noIcon = false, url, fallback = '', label, le
   document.body.classList.toggle('wait-tap', !!pt);
   // 아이콘 자리가 없으면(사진 바탕을 안 쓰면) 말풍선 버튼으로 누름
   // 아이콘 자리가 있으면 말만 (말풍선이 다른 아이콘을 덜 가리게), 없으면 버튼으로
-  say(text, { actions: pt
+  say(text, { ms: 3500, actions: pt
     ? [
-      { label: '다른 아이콘이에요', run: () => { const p = pending; cancelPending(); learnIcon(p.name, p.url || urlForName(p.name), p.fallback || fallbackForName(p.name), { again: true }); } },
       ...(url ? [] : [{ label: '단축어로 바로 열기', run: () => { const p = pending; cancelPending(); shortcutHelp(p.name); } }]),
     ]
     : [{ label, primary: true, run: () => openPending() }, { label: '취소', run: () => cancelPending() }] });
@@ -1632,7 +1645,7 @@ async function askFolderItemName(folder, item, btn) {
   placePetBelowFolder();
   ripple(pt.x, pt.y);
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=31'); img = await iconPreview(store.shot, innerWidth, item.source, { tight: true }); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=32'); img = await iconPreview(store.shot, innerWidth, item.source, { tight: true }); } catch { img = ''; }
   say(item.name ? `이 아이콘 이름이 '${item.name}' 맞나요? 틀리면 고쳐 주세요.` : '이 아이콘 이름이 뭐예요? 한 번만 알려 주시면 기억할게요.', {
     speak: false,
     img,
@@ -1684,6 +1697,48 @@ function placePetBelowFolder() {
   st.y = clamp(wantedY, safeTop() + 2, Math.max(safeTop() + 2, innerHeight - visualH - 4));
   pet.style.transform = `translate(${st.x + (st.pageOffsetX || 0)}px, ${st.y}px) rotate(${st.tilt || 0}deg)`;
 }
+let videoIconsCache = null;
+async function loadVideoIcons() {
+  if (videoIconsCache) return videoIconsCache;
+  try { videoIconsCache = (await import('./icons.js?v=32')).VIDEO_ICONS || {}; }
+  catch { videoIconsCache = {}; }
+  return videoIconsCache;
+}
+loadVideoIcons();
+function folderForSeedKey(key) {
+  const seed = seedFolderFor(key);
+  if (!seed) return null;
+  if (key.startsWith('dock-')) {
+    const col = Number(key.slice(5));
+    return { kind: 'dock', col, row: -1, x: HOME_COLS[col], y: DOCK_Y, key,
+      center: { x: HOME_COLS[col] * innerWidth, y: DOCK_Y * shotH() }, minis: [], knownDock: col === 0, seed };
+  }
+  const [, colS, rowS] = key.split('-');
+  const col = Number(colS), row = Number(rowS);
+  return { kind: 'cell', col, row, x: HOME_COLS[col], y: HOME_ROWS[row], key,
+    center: { x: HOME_COLS[col] * innerWidth, y: HOME_ROWS[row] * shotH() }, minis: [], knownDock: false, seed };
+}
+async function openFolderAppByIndex(folder, index) {
+  await openFolder(folder, folder.center);
+  await wait(180);
+  const btn = [...folderGrid.children].find((el) => Number(el.style.gridRow) === Math.floor(index / 3) + 1 && Number(el.style.gridColumn) === (index % 3) + 1);
+  const item = folderItems(folder).find((v) => v.index === index);
+  if (btn && item) tapFolderItem(folder, item, btn);
+}
+function openSeedFolderApp(name) {
+  if (!screenMode()) return false;
+  for (const key of Object.keys(VIDEO_HOME_FOLDERS)) {
+    const seed = seedFolderFor(key);
+    const index = seed && Array.isArray(seed.apps) ? seed.apps.findIndex((app) => normName(app) === normName(name)) : -1;
+    if (index >= 0) { openFolderAppByIndex(folderForSeedKey(key), index); return true; }
+  }
+  return false;
+}
+function openRememberedFolderApp(name, ic) {
+  const folder = folderForSeedKey(ic.folder);
+  if (folder && Number.isInteger(ic.cell)) { openFolderAppByIndex(folder, ic.cell); return true; }
+  return false;
+}
 async function openFolder(folder, tapPt = null) {
   const seq = ++iconTapSeq;
   closeKeyboard();
@@ -1694,6 +1749,8 @@ async function openFolder(folder, tapPt = null) {
   const pt = tapPt || folder.center;
   setFace('happy');
   await standBy(pt);
+  if (seq !== iconTapSeq) return;
+  const sharpIcons = await loadVideoIcons();
   if (seq !== iconTapSeq) return;
   ripple(folder.center.x, folder.center.y);
   tapPulse(folder.center, 40);
@@ -1718,7 +1775,7 @@ async function openFolder(folder, tapPt = null) {
     img.draggable = false;
     const fallback = document.createElement('span');
     fallback.className = 'folder-item-fallback';
-    fallback.textContent = item.label ? item.label.slice(0, 1) : '?';
+    fallback.textContent = item.label ? '' : '?';
     const label = document.createElement('span');
     label.className = 'folder-item-label';
     label.textContent = item.label || item.name || '?';
@@ -1733,6 +1790,7 @@ async function openFolder(folder, tapPt = null) {
     for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) btn.addEventListener(ev, () => clearTimeout(longTimer));
     btn.addEventListener('click', (e) => {
       e.preventDefault(); e.stopPropagation();
+      if (Date.now() < suppressPageClickUntil) return;
       if (longFired) { longFired = false; return; }
       tapFolderItem(folder, item, btn);
     });
@@ -1740,21 +1798,15 @@ async function openFolder(folder, tapPt = null) {
     // 아이콘 그림은 작은 폴더 썸네일을 늘리지 않는다.
     // 영상에서 폴더가 열린 큰 화면으로 잘라 둔 선명한 그림을 이름으로 먼저 찾고,
     // 없을 때만 바탕 사진의 작은 아이콘을 안쪽으로 좁게 잘라 회색 띠 없이 보여 준다.
-    const sharpSrc = (item.name && store.videoIcons[item.name]) || '';
+    const sharpSrc = (item.name && (store.videoIcons[item.name] || sharpIcons[item.name])) || '';
     if (sharpSrc) { img.src = sharpSrc; btn.classList.add('has-img'); }
     else if (item.name) {
-      import('./icons.js?v=31')
-        .then(({ VIDEO_ICONS }) => {
-          const src = VIDEO_ICONS[item.name];
-          if (src) { img.src = src; btn.classList.add('has-img'); }
-          else throw new Error('no sharp icon');
-        })
-        .catch(() => import('./scan.js?v=31')
-          .then(({ identifyFolderIcon }) => identifyFolderIcon(store.shot, innerWidth, item.source))
-          .then(({ src }) => { if (src) { img.src = src; btn.classList.add('has-img'); } })
-          .catch(() => {}));
+      import('./scan.js?v=32')
+        .then(({ identifyFolderIcon }) => identifyFolderIcon(store.shot, innerWidth, item.source))
+        .then(({ src }) => { if (src) { img.src = src; btn.classList.add('has-img'); } })
+        .catch(() => {});
     } else {
-      import('./scan.js?v=31')
+      import('./scan.js?v=32')
         .then(({ identifyFolderIcon }) => identifyFolderIcon(store.shot, innerWidth, item.source))
         .then(({ src, name: foundName }) => {
           if (src) { img.src = src; btn.classList.add('has-img'); }
@@ -1765,7 +1817,7 @@ async function openFolder(folder, tapPt = null) {
             label.classList.remove('unknown');
             btn.setAttribute('aria-label', foundName);
             saveFolderItem(folder, item, foundName);
-            import('./icons.js?v=31').then(({ VIDEO_ICONS }) => {
+            loadVideoIcons().then((VIDEO_ICONS) => {
               const sharp = store.videoIcons[foundName] || VIDEO_ICONS[foundName];
               if (sharp) { img.src = sharp; btn.classList.add('has-img'); }
             }).catch(() => {});
@@ -2112,7 +2164,7 @@ function applyScreenMode() {
   fitShot();
   $('#shot').style.backgroundImage = shot ? `url("${shot}")` : '';
   // 사진 모드에서는 몽글이를 아이콘 크기에 맞게 작게
-  [W, H] = shot ? [64, 106] : [110, 182];
+  [W, H] = shot ? [48, 80] : [88, 146];
   pet.style.width = W + 'px'; pet.style.height = H + 'px';
   st.x = clamp(st.x, 4, innerWidth - W - 4); st.y = clamp(st.y, 40, innerHeight - H - 4);
   $('#shot-state').textContent = shot ? '사진 바탕 사용 중' : '';
@@ -2304,7 +2356,7 @@ async function startPicking({ all = false, auto = false } = {}) {
   say('아이콘 이름을 읽고 있어요', { speak: false });
   let items = [];
   try {
-    const { scanIcons } = await import('./scan.js?v=31');
+    const { scanIcons } = await import('./scan.js?v=32');
     items = await scanIcons(store.shot, innerWidth, shotH(), safeTop() + 6, (status, p) => {
       const first = /load|initializ/i.test(status);
       bubbleText.textContent = first ? `글자 읽는 도구 준비 중 ${Math.round(p * 100)}%\n(처음 한 번만 조금 걸려요)` : `아이콘 이름을 읽고 있어요 ${Math.round(p * 100)}%`;
@@ -2382,7 +2434,7 @@ async function askName(it, n) {
   picking.mode = 'name';
   setFace('listen');
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=31'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=32'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
   if (!picking) return;
   say(`이 아이콘 이름이 뭐예요? ${n}`, {
     speak: false,
@@ -2477,7 +2529,7 @@ document.addEventListener('pointerdown', (e) => {
     }
     return;
   }
-  if (e.target.closest('#settings, #ask, .top, #bubble-actions, #folder-overlay')) return;
+  if (e.target.closest('#settings, #ask, .top, #bubble-actions, #folder-overlay, #page-overlay')) return;
   // 입력창 밖을 누르면 입력창과 키보드를 닫는다 (몽글이 두 번 누르기는 아래에서 따로 처리)
   if (!e.target.closest('#pet') && (document.body.classList.contains('typing') || document.body.classList.contains('show-ask'))) closeKeyboard();
   // 처음 듣는 앱 배우기: 누른 아이콘을 그 이름으로 기억
@@ -2544,8 +2596,9 @@ document.addEventListener('pointerdown', (e) => {
     const ic = best, x0 = e.clientX, y0 = e.clientY;
     let done = false;
     const t = setTimeout(() => { done = true; off(); showIconInfo(ic); }, 550);
-    const up = () => {
+    const up = (ev) => {
       off(); if (done) return; done = true; clearTimeout(t);
+      if (ev && Math.hypot(ev.clientX - x0, ev.clientY - y0) > 18) return;
       // 아이콘을 누르면 몽글이가 빠르게 누른 자리로 점프해 톡 치고 바로 연다
       fastOpenIcon(ic, tapPt);
     };
@@ -2588,7 +2641,7 @@ async function showIconInfo(ic) {
   document.body.classList.add('naming');
   if (navigator.vibrate) navigator.vibrate(15);
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=31'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=32'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('think');
   say(`이 아이콘은 '${ic.name}' 이름으로 기억하고 있어요. 틀렸으면 고쳐 주세요.`, {
@@ -2661,7 +2714,7 @@ async function askSlotName(sl, tapPt = null) {
   if (seq !== iconTapSeq) return;
   document.body.classList.add('naming');
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=31'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=32'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('listen');
   say('이 아이콘 이름이 뭐예요? 한 번만 알려 주시면 기억할게요.', {
@@ -2755,10 +2808,24 @@ function deferTap(e, run) {
     removeEventListener('pointercancel', cancel, true);
   };
   const move = (ev) => {
-    if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 24) { done = true; off(); }
+    if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 18) {
+      done = true; off();
+      suppressPageClickUntil = Date.now() + 700;
+      suppressPetClickUntil = Date.now() + 700;
+    }
   };
   const cancel = () => { done = true; off(); };
-  const up = () => { off(); if (!done) run(); };
+  const up = (ev) => {
+    off();
+    if (done) return;
+    if (ev && Math.hypot(ev.clientX - x0, ev.clientY - y0) > 18) {
+      suppressPageClickUntil = Date.now() + 700;
+      suppressPetClickUntil = Date.now() + 700;
+      return;
+    }
+    if (Date.now() < suppressPageClickUntil) return;
+    run();
+  };
   addEventListener('pointerup', up, true);
   addEventListener('pointermove', move, true);
   addEventListener('pointercancel', cancel, true);
@@ -2778,15 +2845,15 @@ function libraryCategories() {
   return [
     ['제안', ['시계', '모두의카드', '날씨', '메모']],
     ['최근 추가된 항목', ['YouTube', 'KLINGAI', 'Meta AI', 'Muse', '네이버 블로그', 'YouTube 스튜디오', '유니브 AI']],
-    ['금융', ['토스', '모두의카드', '삼성증권 mPOP', 'KB스타뱅킹', 'KB Pay', '삼성증권', 'T 멤버십']],
-    ['소셜 미디어', ['Instagram', '카카오톡', '전화', '메시지', 'Threads', 'X', '네이버 블로그']],
-    ['생산성', ['피클', 'Claude', '메모', '사람인', 'Muse', 'Gemini', '주차등록']],
-    ['유틸리티', ['Safari', 'HeyZyla', 'App Store', '설정', 'Google', '시계', '날씨']],
-    ['사진 및 비디오', ['사진', '카메라', 'YouTube', 'Netflix', 'Instagram', 'VLLO', 'filmhwa']],
-    ['엔터테인먼트', ['Netflix', 'YouTube', 'CGV', '롯데시네마', 'Chrome', '음악', 'KREAM']],
-    ['탐색', ['NAVER', 'Google Maps', 'Safari', 'Chrome', 'Canva', 'Hcafeteria', 'Samsung CIC']],
-    ['의료', ['T 멤버십', '안전신문고', '내 곁에 국민연금', '모바일신분증', '정부24', '국민신문고', 'filmhwa']],
-    ['라이프스타일', ['우체국', "McDonald's", '컴포즈커피', '버거킹', '다방', '모바일티머니', '이번정거장']],
+    ['금융', ['토스', '업비트', '삼성증권 mPOP', 'KB스타뱅킹', 'KB Pay', '카카오뱅크', '홈택스']],
+    ['소셜 미디어', ['Instagram', '카카오톡', '전화', '메시지', 'Threads', 'X', '음악']],
+    ['생산성', ['피클', 'Claude', 'Gemini', '사람인', '주차등록', 'ChatGPT', 'OpenClaw']],
+    ['유틸리티', ['Safari', 'HeyZyla', 'App Store', '설정', 'Google', '계산기', '음성 메모']],
+    ['사진 및 비디오', ['사진', '카메라', 'VLLO', 'filmhwa', 'Netflix', 'KREAM', 'Chrome']],
+    ['엔터테인먼트', ['CGV', '롯데시네마', '모바일티머니', '러너포커', '러너러너', '한게임 로얄홀덤', 'TFT']],
+    ['탐색', ['NAVER', 'Google Maps', 'Canva', 'Hcafeteria', 'Samsung CIC', '다방', '이번정거장']],
+    ['의료', ['T 멤버십', '안전신문고', '내 곁에 국민연금', '모바일신분증', '정부24', '국민신문고', '고용24직업훈련출석']],
+    ['라이프스타일', ['우체국', "McDonald's", '컴포즈커피', '버거킹', '수한글', '성경', 'Codex Relay']],
   ];
 }
 function allLibraryApps() {
@@ -2806,7 +2873,7 @@ function libraryIcon(app, className) {
   return img;
 }
 function fillLibraryIcons(root) {
-  import('./icons.js?v=31').then(({ VIDEO_ICONS }) => {
+  import('./icons.js?v=32').then(({ VIDEO_ICONS }) => {
     for (const img of root.querySelectorAll('img[data-app]')) {
       if (!img.src && VIDEO_ICONS[img.dataset.app]) img.src = VIDEO_ICONS[img.dataset.app];
     }
@@ -2847,8 +2914,8 @@ function renderPage() {
     btn.setAttribute('aria-label', '동치미');
     const icon = document.createElement('img');
     icon.alt = '';
-    icon.src = 'icon-180.png?v=31';
-    icon.addEventListener('error', () => { icon.src = 'faces/idle.png?v=31'; }, { once: true });
+    icon.src = 'icon-180.png?v=32';
+    icon.addEventListener('error', () => { icon.src = 'faces/idle.png?v=32'; }, { once: true });
     const label = document.createElement('span');
     label.textContent = '동치미';
     btn.append(icon, label);
@@ -2893,7 +2960,7 @@ function renderPage() {
       });
       dock.appendChild(folderBtn);
     }
-    import('./icons.js?v=31').then(({ VIDEO_ICONS }) => {
+    import('./icons.js?v=32').then(({ VIDEO_ICONS }) => {
       for (const mini of dock.querySelectorAll('img[data-app]')) {
         if (!mini.src && VIDEO_ICONS[mini.dataset.app]) mini.src = VIDEO_ICONS[mini.dataset.app];
       }
@@ -3008,18 +3075,25 @@ function goHomePage(next, direction = 0) {
   if (homePage === 0 && next > 0 && !homeReturnPos) homeReturnPos = { x: st.x, y: st.y };
   homePage = next;
   if (homePage !== 2) { libraryExpanded = ''; libraryQuery = ''; }
+  const shotEl = $('#shot'); if (shotEl) shotEl.style.transform = '';
+  st.pageOffsetX = 0; st.tilt = 0;
   renderPage();
+  const overlay = $('#page-overlay');
+  if (overlay && homePage !== 0) {
+    overlay.classList.remove('page-enter-left', 'page-enter-right');
+    void overlay.offsetWidth;
+    overlay.classList.add(direction < 0 ? 'page-enter-right' : 'page-enter-left');
+    setTimeout(() => overlay.classList.remove('page-enter-left', 'page-enter-right'), 240);
+  }
   setFace('happy', 1200);
   if (homePage === 0 && homeReturnPos) {
     const back = homeReturnPos;
     homeReturnPos = null;
     jumpTo(back.x, back.y, 52, 380);
   } else {
-    const a = area();
-    const tx = direction < 0 ? a.maxX - 6 : a.minX + 6;
-    // 앱 보관함에서는 오른쪽 아래에, 옆 페이지에서는 독을 가리지 않게 가운데 오른쪽에 작게 선다.
-    const ty = homePage === 1 ? innerHeight * 0.52 : innerHeight - H - 24;
-    jumpTo(tx, clamp(ty, a.minY, a.maxY), 58, 380);
+    const tx = homePage === 1 ? innerWidth * 0.58 : innerWidth - W - 18;
+    const ty = homePage === 1 ? innerHeight * 0.50 : innerHeight - H - 28;
+    jumpTo(clamp(tx, 8, innerWidth - W - 8), clamp(ty, safeTop() + 70, innerHeight - H - 8), 48, 340);
   }
 }
 let swipeStart = null;
@@ -3030,17 +3104,24 @@ document.addEventListener('pointerdown', (e) => {
 document.addEventListener('pointermove', (e) => {
   if (!swipeStart || openFolderState) return;
   const dx = e.clientX - swipeStart.x, dy = e.clientY - swipeStart.y;
+  if (Math.hypot(dx, dy) > 18) {
+    suppressPageClickUntil = Date.now() + 700;
+    suppressPetClickUntil = Date.now() + 700;
+  }
   if (!swipeStart.active && Math.abs(dx) > 28 && Math.abs(dx) > Math.abs(dy) * 1.4) swipeStart.active = true;
   if (!swipeStart.active) return;
   e.preventDefault();
-  st.pageOffsetX = clamp(dx * 0.55, -innerWidth * 0.45, innerWidth * 0.45);
-  st.tilt = clamp(dx / 16, -10, 10);
-  const shot = $('#shot');
-  if (shot && homePage === 0) shot.style.transform = `translateX(${clamp(dx * 0.32, -90, 90)}px)`;
+  st.pageOffsetX = clamp(dx * 0.18, -28, 28);
+  st.tilt = clamp(dx / 28, -6, 6);
 }, { capture: true, passive: false });
 function endSwipe(e) {
   if (!swipeStart) return;
   const dx = e.clientX - swipeStart.x;
+  const dy = e.clientY - swipeStart.y;
+  if (Math.hypot(dx, dy) > 18) {
+    suppressPageClickUntil = Date.now() + 700;
+    suppressPetClickUntil = Date.now() + 700;
+  }
   const wasActive = swipeStart.active;
   swipeStart = null;
   const shot = $('#shot');
@@ -3144,7 +3225,7 @@ async function importHomeVideo(file) {
     review.value = videoReviewText(store.videoFolders || VIDEO_HOME_FOLDERS);
     return;
   }
-  const { readFrameLabels, layoutOfFrame, cropLargeFolderIcons } = await import('./scan.js?v=31');
+  const { readFrameLabels, layoutOfFrame, cropLargeFolderIcons } = await import('./scan.js?v=32');
   const found = { ...(store.videoFolders || {}) };
   let homeFrame = null;
   const picked = frames.filter((_, i) => i % Math.max(1, Math.floor(frames.length / 14)) === 0).slice(0, 14);
@@ -3197,7 +3278,7 @@ async function importHomeVideo(file) {
   try {
     const entries = Object.entries(store.videoIcons);
     if (!entries.length) return;
-    const { removeBadgeFromIcon } = await import('./scan.js?v=31');
+    const { removeBadgeFromIcon } = await import('./scan.js?v=32');
     const out = {};
     let changed = false;
     for (const [name, src] of entries) {
@@ -3212,6 +3293,21 @@ async function importHomeVideo(file) {
   } catch { /* 지우지 못해도 기본 아이콘은 그대로 쓴다 */ }
 })();
 
+function updateLiveWidgets() {
+  const now = new Date();
+  const monthEl = $('#live-month'), daysEl = $('#live-days'), timeEl = $('#live-time');
+  if (!monthEl || !daysEl || !timeEl) return;
+  monthEl.textContent = `${now.getMonth() + 1}월`;
+  const first = new Date(now.getFullYear(), now.getMonth(), 1).getDay();
+  const last = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  let html = '일 월 화 수 목 금 토'.split(' ').map((d) => `<span>${d}</span>`).join('');
+  for (let i = 0; i < first; i++) html += '<span></span>';
+  for (let d = 1; d <= last; d++) html += `<span class="${d === now.getDate() ? 'today' : ''}">${d}</span>`;
+  daysEl.innerHTML = html;
+  timeEl.textContent = `${now.getHours() % 12 || 12}:${String(now.getMinutes()).padStart(2, '0')}`;
+}
+updateLiveWidgets();
+setInterval(updateLiveWidgets, 1000);
 startPet();
 applyScreenMode();
 repairKnownDockFolder();
@@ -3228,7 +3324,7 @@ try {
     st.x = clamp(pos.x, a.minX, a.maxX); st.y = clamp(pos.y, 0, a.maxY);
     sessionStorage.removeItem('mongle.pos');
     restored = true;
-    setTimeout(() => say('여기 있어요.', { ms: 2500 }), 500);
+    setTimeout(() => setFace('happy', 1200), 500);
   }
 } catch { /* 무시 */ }
 
