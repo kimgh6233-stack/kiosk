@@ -20,8 +20,20 @@ public class ApkFileProvider extends ContentProvider {
     @Override
     public ParcelFileDescriptor openFile(Uri uri, String mode)
             throws FileNotFoundException {
-        File file = new File(getContext().getCacheDir(),
-                "update/" + uri.getLastPathSegment());
+        String name = uri.getLastPathSegment();
+        if (name == null || name.contains("/") || name.contains("\\")
+                || name.contains("..")) {
+            throw new FileNotFoundException(uri.toString());
+        }
+        File dir = new File(getContext().getCacheDir(), "update");
+        File file = new File(dir, name);
+        try {
+            if (!file.getCanonicalPath().startsWith(dir.getCanonicalPath())) {
+                throw new FileNotFoundException(uri.toString());
+            }
+        } catch (java.io.IOException e) {
+            throw new FileNotFoundException(uri.toString());
+        }
         if (!file.exists()) throw new FileNotFoundException(uri.toString());
         return ParcelFileDescriptor.open(file,
                 ParcelFileDescriptor.MODE_READ_ONLY);

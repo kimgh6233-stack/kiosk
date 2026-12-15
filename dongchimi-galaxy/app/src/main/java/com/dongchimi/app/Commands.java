@@ -70,6 +70,11 @@ public class Commands {
                 if (Integer.parseInt(it[0]) == r.featureNo) { item = it; break; }
             }
         }
+        if (r.appName != null && (r.appName.startsWith("__transit__")
+                || r.appName.startsWith("__bus__:") || r.appName.startsWith("__call__:"))) {
+            if (r.mode == 0) r.mode = FeatureCatalog.VOICE;
+            return r;
+        }
         if (item == null) {
             // 번호·이름으로 부른 기능이 아니면 지금 방식 그대로 둡니다.
             if (r.mode == 0) r.mode = r.launchIntent != null
@@ -189,6 +194,16 @@ public class Commands {
             case 479: return "joke";
             default: return "trick";
         }
+    }
+
+    /** 받침이 있으면 "을", 없으면 "를"을 붙입니다. */
+    static String objectParticle(String name) {
+        if (name == null || name.isEmpty()) return "를";
+        char last = name.charAt(name.length() - 1);
+        if (last >= 0xAC00 && last <= 0xD7A3) {
+            return (last - 0xAC00) % 28 != 0 ? "을" : "를";
+        }
+        return "를";
     }
 
     /** 받침이 있으면 "이에요", 없으면 "예요"를 붙입니다. */
@@ -382,6 +397,10 @@ public class Commands {
         // "스크린 내려줘" / "스크린 올려줘": 딸기가 점프할 때마다 화면이 한 칸씩 움직입니다.
         if ((flat.contains("스크린") || flat.contains("화면") || flat.contains("스크롤"))
                 && (flat.contains("내려") || flat.contains("올려"))) {
+            if (Flavor.PLAY) {
+                r.reply = "플레이판에서는 화면 스크롤을 대신 하지 않아요. 직접 내려 주세요.";
+                return r;
+            }
             boolean down = flat.contains("내려");
             r.appName = "__scroll__:" + (down ? "down" : "up");
             r.reply = down ? "점프점프 하면서 스크린을 내려 드릴게요."
@@ -492,6 +511,17 @@ public class Commands {
                             + Uri.encode("기분 꿀꿀할 때 듣기 좋은 위로 노래")));
             r.reply = "기분이 꿀꿀하셨죠. 옆에 있을게요. "
                     + "유튜브에서 듣기 좋은 위로 노래를 찾아 드릴게요.";
+            return r;
+        }
+
+        // 지하철 실시간 안내: TransitAlert에 실제로 연결합니다.
+        if (TransitAlert.isTransitCommand(flat)
+                && (flat.contains("지하철") || flat.contains("잠실")
+                    || flat.contains("구로디지털") || flat.contains("역전"))) {
+            r.appName = "__transit__";
+            r.launchIntent = TransitAlert.naverSubwayIntent();
+            r.reply = "구로디지털단지역에서 잠실 방향 지하철이에요. "
+                    + "실시간 도착을 확인해 드릴게요.";
             return r;
         }
 
@@ -733,7 +763,7 @@ public class Commands {
                 if (url.endsWith("query=")) url += Uri.encode(text);
                 r.appName = route[1];
                 r.launchIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
-                r.reply = route[1] + "을 열어 드릴게요.";
+                r.reply = route[1] + objectParticle(route[1]) + " 열어 드릴게요.";
                 return r;
             }
         }
@@ -1129,7 +1159,7 @@ public class Commands {
     }
 
 
-    private static String findContactNumber(Context ctx, String who) {
+    public static String findContactNumber(Context ctx, String who) {
         try {
             android.database.Cursor c = ctx.getContentResolver().query(
                     ContactsContract.CommonDataKinds.Phone.CONTENT_URI,

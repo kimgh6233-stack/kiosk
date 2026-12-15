@@ -1,6 +1,6 @@
 #!/bin/sh
 # 동치미 갤럭시 앱 설치 파일(APK)을 만듭니다.
-# 필요한 것: JDK 17, 안드로이드 SDK 빌드 도구와 플랫폼 34
+# 필요한 것: JDK 17, 안드로이드 SDK 빌드 도구와 플랫폼 34 (패드판)
 # 사용법: JAVA_HOME=... ANDROID_HOME=... KS_PASS=... sh build-apk.sh
 # 서명 비밀번호는 코드에 적지 않고 환경 변수로만 받습니다.
 set -e
@@ -16,6 +16,16 @@ ANDROID_HOME="${ANDROID_HOME:?ANDROID_HOME을 정해 주세요}"
 export PATH="$JAVA_HOME/bin:$PATH"
 BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
 AJAR="$ANDROID_HOME/platforms/android-34/android.jar"
+
+# 저장소 소스는 그림이 .b64.txt로 들어 있어 빌드 전에 원래 그림으로 되돌립니다.
+python3 - <<'PYEOF'
+import base64, pathlib
+for p in pathlib.Path("app/src/main/res").rglob("*.b64.txt"):
+    out = pathlib.Path(str(p)[:-len(".b64.txt")])
+    if not out.exists():
+        out.write_bytes(base64.b64decode(p.read_text()))
+PYEOF
+
 OUT=build
 rm -rf "$OUT"
 mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex"
@@ -24,7 +34,7 @@ mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex"
 "$BT/aapt2" link -o "$OUT/unsigned.apk" -I "$AJAR" \
   --manifest app/src/main/AndroidManifest.xml \
   --java "$OUT/gen" \
-  --min-sdk-version 26 --target-sdk-version 34 --version-code "${VERSION_CODE:-60}" --version-name "${VERSION_NAME:-4.20}" \
+  --min-sdk-version 26 --target-sdk-version 34 --version-code "${VERSION_CODE:-61}" --version-name "${VERSION_NAME:-4.21}" \
   "$OUT/res.zip"
 
 find app/src/main/java "$OUT/gen" -name "*.java" > "$OUT/sources.txt"

@@ -425,6 +425,8 @@ public class ChatTapService extends AccessibilityService {
      * 내리기 = 아래 내용이 보이게 위로 쓸어 올리기, 올리기 = 반대입니다.
      */
     public boolean scrollScreen(boolean down) {
+        // 플레이판은 접근성을 이미 열린 화면에서 한 번 눌러 주기로 축소합니다.
+        if (Flavor.PLAY) return false;
         String pkg = currentPackage();
         if (pkg.equals(getPackageName()) || isFinancePackage(pkg)) return false;
         AccessibilityNodeInfo root = getRootInActiveWindow();
@@ -532,6 +534,8 @@ public class ChatTapService extends AccessibilityService {
      * 보내기·결제 같은 버튼은 누르지 않고, 검색 입력만 합니다.
      */
     public boolean openSearchAndType(String name) {
+        // 플레이판에서는 검색·입력 연쇄를 하지 않습니다.
+        if (Flavor.PLAY) return false;
         if (name == null || name.trim().isEmpty() || isDangerous(name)) return false;
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null) return false;

@@ -22,10 +22,10 @@ public final class CharacterStore {
         public final float hueShift;
         public final float saturation;
         public final float brightness;
-        public final int imageRes;
+        // 후드 그림 파일은 쓰지 않습니다. 표정 그림에 색을 입혀 캐릭터를 구분합니다.
 
         Character(String id, String name, String trait, String color,
-                  float hueShift, float saturation, float brightness, int imageRes) {
+                  float hueShift, float saturation, float brightness, int unusedImageRes) {
             this.id = id;
             this.name = name;
             this.trait = trait;
@@ -33,26 +33,25 @@ public final class CharacterStore {
             this.hueShift = hueShift;
             this.saturation = saturation;
             this.brightness = brightness;
-            this.imageRes = imageRes;
         }
     }
 
     // 아이폰 동치미와 같은 캐릭터와 같은 배정 방식입니다.
     public static final Character[] CHARACTERS = {
             new Character("rabbit", "토끼 후드", "빠르게 달려가 먼저 살펴보는 성향", "#ee8a72", 0f, 1f, 1f, 0),
-            new Character("bear", "곰 후드", "천천히 곁에서 챙기는 성향", "#b08968", -14f, 0.48f, 0.72f, R.drawable.char_bear),
-            new Character("fox", "여우 후드", "눈치 빠르게 길을 찾는 성향", "#e07a3f", -4f, 1.18f, 0.94f, R.drawable.char_fox),
-            new Character("owl", "부엉이 후드", "차분히 보고 기억하는 성향", "#5b7a99", 185f, 0.72f, 0.96f, R.drawable.char_owl),
-            new Character("deer", "사슴 후드", "조용히 다가와 듣는 성향", "#7a9e6e", 92f, 0.62f, 0.9f, R.drawable.char_deer),
-            new Character("cat", "고양이 후드", "호기심 많고 재빠른 성향", "#8a7ca8", 252f, 0.78f, 0.96f, R.drawable.char_cat),
-            new Character("mouse", "쥐 후드", "작은 기회도 놓치지 않는 성향", "#8a8f98", 210f, 0.35f, 0.92f, R.drawable.char_mouse),
-            new Character("tiger", "호랑이 후드", "앞장서서 밀고 나가는 성향", "#e07a3f", -18f, 1.35f, 1.02f, R.drawable.char_tiger),
-            new Character("dragon", "용 후드", "크게 보고 도전하는 성향", "#2a9d8f", 150f, 0.85f, 0.98f, R.drawable.char_dragon),
-            new Character("snake", "뱀 후드", "조용히 깊이 생각하는 성향", "#7a9e6e", 105f, 0.75f, 0.94f, R.drawable.char_snake),
-            new Character("horse", "말 후드", "자유롭게 달리는 성향", "#b08968", -28f, 0.65f, 0.82f, R.drawable.char_horse),
-            new Character("sheep", "양 후드", "포근하게 감싸 주는 성향", "#d8c3a5", 28f, 0.45f, 1.08f, R.drawable.char_sheep),
-            new Character("monkey", "원숭이 후드", "재치 있게 풀어 가는 성향", "#a9714b", -38f, 0.72f, 0.78f, R.drawable.char_monkey),
-            new Character("dog", "강아지 후드", "곁에서 믿음직하게 지키는 성향", "#e9c46a", 42f, 1.05f, 1.04f, R.drawable.char_dog),
+            new Character("bear", "곰 후드", "천천히 곁에서 챙기는 성향", "#b08968", -14f, 0.48f, 0.72f, 0),
+            new Character("fox", "여우 후드", "눈치 빠르게 길을 찾는 성향", "#e07a3f", -4f, 1.18f, 0.94f, 0),
+            new Character("owl", "부엉이 후드", "차분히 보고 기억하는 성향", "#5b7a99", 185f, 0.72f, 0.96f, 0),
+            new Character("deer", "사슴 후드", "조용히 다가와 듣는 성향", "#7a9e6e", 92f, 0.62f, 0.9f, 0),
+            new Character("cat", "고양이 후드", "호기심 많고 재빠른 성향", "#8a7ca8", 252f, 0.78f, 0.96f, 0),
+            new Character("mouse", "쥐 후드", "작은 기회도 놓치지 않는 성향", "#8a8f98", 210f, 0.35f, 0.92f, 0),
+            new Character("tiger", "호랑이 후드", "앞장서서 밀고 나가는 성향", "#e07a3f", -18f, 1.35f, 1.02f, 0),
+            new Character("dragon", "용 후드", "크게 보고 도전하는 성향", "#2a9d8f", 150f, 0.85f, 0.98f, 0),
+            new Character("snake", "뱀 후드", "조용히 깊이 생각하는 성향", "#7a9e6e", 105f, 0.75f, 0.94f, 0),
+            new Character("horse", "말 후드", "자유롭게 달리는 성향", "#b08968", -28f, 0.65f, 0.82f, 0),
+            new Character("sheep", "양 후드", "포근하게 감싸 주는 성향", "#d8c3a5", 28f, 0.45f, 1.08f, 0),
+            new Character("monkey", "원숭이 후드", "재치 있게 풀어 가는 성향", "#a9714b", -38f, 0.72f, 0.78f, 0),
+            new Character("dog", "강아지 후드", "곁에서 믿음직하게 지키는 성향", "#e9c46a", 42f, 1.05f, 1.04f, 0),
     };
 
     private static final String PREFS = "dongchimi_character";

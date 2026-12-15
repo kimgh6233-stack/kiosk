@@ -160,6 +160,15 @@ public class TransitAlert {
         return intent;
     }
 
+    /** 열쇠가 없을 때 열어 줄 지하철 네이버 검색. */
+    public static Intent naverSubwayIntent() {
+        String query = "구로디지털단지역 잠실 방향 지하철 도착정보";
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(
+                "https://search.naver.com/search.naver?query=" + Uri.encode(query)));
+        intent.setPackage("com.nhn.android.search");
+        return intent;
+    }
+
     // ================= 실시간 조회 (열쇠 필요) =================
 
     /**

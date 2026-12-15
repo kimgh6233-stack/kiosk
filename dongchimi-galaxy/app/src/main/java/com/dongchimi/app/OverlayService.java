@@ -273,7 +273,7 @@ public class OverlayService extends Service {
     /** 앱이 바뀔 때마다, 소리 안 나는 앱이면 말하기 방식을 물어봅니다. */
     /** 하루에 한 번만 새 버전이 있는지 조용히 확인합니다. */
     private void checkUpdateDaily() {
-        if (destroyed) return;
+        if (destroyed || Flavor.PLAY) return;
         SharedPreferences prefs = getSharedPreferences("dongchimi_pet", MODE_PRIVATE);
         long last = prefs.getLong("update_checked_at", 0);
         if (System.currentTimeMillis() - last < 86400000L) return;
@@ -476,7 +476,13 @@ public class OverlayService extends Service {
                 .addAction(R.drawable.ic_launcher, "딸기 숨기기", stopPi)
                 .setOngoing(true)
                 .build();
-        startForeground(1, n);
+        if (Build.VERSION.SDK_INT >= 29) {
+            startForeground(1, n,
+                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                            | android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
+        } else {
+            startForeground(1, n);
+        }
     }
 
     private void buildOverlay() {
@@ -1902,7 +1908,7 @@ public class OverlayService extends Service {
      */
     private boolean wakeEnabled() {
         return getSharedPreferences("dongchimi_pet", MODE_PRIVATE)
-                .getBoolean("wake_listening", true);
+                .getBoolean("wake_listening", !Flavor.PLAY);
     }
 
     /** 이름 부르기 듣기가 멈춰 있으면 주기적으로 다시 켭니다. */
@@ -1915,10 +1921,10 @@ public class OverlayService extends Service {
                 if (!wakeListening && !inlineListening && !foregroundHidden) {
                     startWakeListening();
                 }
-                handler.postDelayed(this, 15000);
+                handler.postDelayed(this, 60000);
             }
         };
-        handler.postDelayed(tick, 15000);
+        handler.postDelayed(tick, 60000);
     }
 
     private void scheduleWakeRetry(long delayMs) {
@@ -1937,7 +1943,7 @@ public class OverlayService extends Service {
                 != PackageManager.PERMISSION_GRANTED) return;
         PowerManager pm = getSystemService(PowerManager.class);
         if (pm != null && !pm.isInteractive()) {
-            scheduleWakeRetry(30000);
+            scheduleWakeRetry(120000);
             return;
         }
         if (!SpeechRecognizer.isRecognitionAvailable(this)) return;
@@ -1981,9 +1987,10 @@ public class OverlayService extends Service {
                         && error != SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
                     wakeFailCount++;
                 }
-                long delay = error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ? 2500
-                        : Math.max(1200L, Math.min(15000L,
-                                700L << Math.min(4, wakeFailCount)));
+                // 실패가 이어지면 쉬는 시간을 늘려 마이크 점멸과 배터리를 아낍니다.
+                long delay = error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ? 8000
+                        : Math.max(4000L, Math.min(120000L,
+                                2000L << Math.min(6, wakeFailCount)));
                 handler.postDelayed(() -> {
                     if (generation == wakeGeneration) startWakeListening();
                 }, delay);
@@ -2296,6 +2303,25 @@ public class OverlayService extends Service {
         if (r.action != null) {
             final String act = r.action;
             handler.postDelayed(() -> performCharacterAction(act), 350);
+        }
+        if ("__transit__".equals(r.appName)) {
+            final Commands.Result launch = r;
+            TransitAlert.ask(this, message -> say(message, true, 8000));
+            if (!TransitAlert.hasSubwayKey(this) && launch.launchIntent != null) {
+                handler.postDelayed(() -> {
+                    launch.launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    try { startActivity(launch.launchIntent); }
+                    catch (Exception e) {
+                        try {
+                            Intent web = new Intent(Intent.ACTION_VIEW,
+                                    launch.launchIntent.getData());
+                            web.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                            startActivity(web);
+                        } catch (Exception ignored) { }
+                    }
+                }, 900);
+            }
+            return;
         }
         if (r.appName != null && r.appName.startsWith("__bus__:")) {
             final String bus = r.appName.substring("__bus__:".length());

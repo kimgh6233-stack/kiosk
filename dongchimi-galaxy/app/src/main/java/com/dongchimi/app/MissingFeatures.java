@@ -30,7 +30,7 @@ public class MissingFeatures {
     private static Commands.Result nearby(int no, String name, String place) {
         // 설치된 지도 앱이 있으면 지도 검색으로, 없으면 네이버 검색으로 엽니다.
         Commands.Result r = reply(no, name,
-                "가까운 " + place + "을 지도에서 찾아 드릴게요. 위치를 켜면 더 가까이 찾아요.");
+                "가까운 " + place + Commands.objectParticle(place) + " 지도에서 찾아 드릴게요. 위치를 켜면 더 가까이 찾아요.");
         r.launchIntent = new Intent(Intent.ACTION_VIEW,
                 Uri.parse("geo:0,0?q=" + Uri.encode(place)));
         return r;

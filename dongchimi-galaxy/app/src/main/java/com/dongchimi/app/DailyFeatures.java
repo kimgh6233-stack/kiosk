@@ -64,9 +64,9 @@ public class DailyFeatures {
                     "황금 사슴", "검은 표범", "하얀 토끼", "플라밍고", "공작"};
             Commands.Result r = search("타로", "kingcarrot타로",
                     "오늘의 맛보기 카드는 " + pick(6, cards) + "예요." + FUN
-                    + " 자세한 리딩은 동물 타로 웹사이트와 크몽에서 1장 5,000원, 3장 8,000원, 5장 12,000원이에요."
+                    + " 자세한 리딩은 동물 타로 채널에서 볼 수 있어요."
                     + " 인스타그램 @tonight.animaltarot에서도 볼 수 있어요.");
-            r.launchIntent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://kmong.com/gig/906411"));
+            r.launchIntent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.instagram.com/tonight.animaltarot"));
             return r;
         }
         if (flat.contains("사주"))

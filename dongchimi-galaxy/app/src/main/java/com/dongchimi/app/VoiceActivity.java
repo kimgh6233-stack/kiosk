@@ -52,6 +52,7 @@ public class VoiceActivity extends Activity {
     private int listenToken = 0;
     private boolean retryShown = false;
     private static final int REQ_MIC = 21;
+    private String pendingCallWho;
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     private int dp(float v) {
@@ -285,6 +286,26 @@ public class VoiceActivity extends Activity {
             startListening();
         } else if (requestCode == REQ_MIC) {
             showMicGuide();
+        } else if (requestCode == 22) {
+            // 연락처 허용 뒤 바로 다시 찾아 전화 앱을 엽니다.
+            String who = pendingCallWho == null ? "엄마" : pendingCallWho;
+            String number = grantResults.length > 0
+                    && grantResults[0] == PackageManager.PERMISSION_GRANTED
+                    ? Commands.findContactNumber(this, who) : null;
+            if (number != null && !number.isEmpty()) {
+                Intent dial = new Intent(Intent.ACTION_DIAL,
+                        android.net.Uri.parse("tel:" + number));
+                dial.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                try { startActivity(dial); } catch (Exception ignored) { }
+                finish();
+            } else {
+                // 못 찾으면 연락처에서 직접 고르게 합니다.
+                try {
+                    startActivity(new Intent(Intent.ACTION_PICK,
+                            android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI));
+                } catch (Exception ignored) { }
+                finish();
+            }
         }
     }
 
@@ -530,7 +551,22 @@ public class VoiceActivity extends Activity {
                             // 연락처 허용을 왜 필요한지 설명하고 동의를 받습니다.
                             if (checkSelfPermission(Manifest.permission.READ_CONTACTS)
                                     != PackageManager.PERMISSION_GRANTED) {
+                                pendingCallWho = callParts.length > 1 ? callParts[1] : "엄마";
                                 requestPermissions(new String[]{Manifest.permission.READ_CONTACTS}, 22);
+                                return;
+                            }
+                            String who2 = callParts.length > 1 ? callParts[1] : "엄마";
+                            String number2 = Commands.findContactNumber(this, who2);
+                            if (number2 != null && !number2.isEmpty()) {
+                                Intent dial2 = new Intent(Intent.ACTION_DIAL,
+                                        android.net.Uri.parse("tel:" + number2));
+                                dial2.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                                try { startActivity(dial2); } catch (Exception ignored) { }
+                            } else {
+                                try {
+                                    startActivity(new Intent(Intent.ACTION_PICK,
+                                            android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI));
+                                } catch (Exception ignored) { }
                             }
                         }
                         finish();
@@ -604,6 +640,19 @@ public class VoiceActivity extends Activity {
                     .putBoolean("pet_hidden", true).apply();
             stopService(new Intent(this, OverlayService.class));
             handler.postDelayed(this::finish, 700);
+            return;
+        }
+        if ("__transit__".equals(r.appName)) {
+            TransitAlert.ask(this, message -> {
+                status.setText(message);
+                speak(message);
+            });
+            if (!TransitAlert.hasSubwayKey(this) && r.launchIntent != null) {
+                final Commands.Result launch = r;
+                handler.postDelayed(() -> { openDirectly(launch); finish(); }, 900);
+            } else {
+                handler.postDelayed(this::finish, 2500);
+            }
             return;
         }
         if (r.launchIntent != null) {

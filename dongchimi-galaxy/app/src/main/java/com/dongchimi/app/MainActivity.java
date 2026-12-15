@@ -163,6 +163,32 @@ public class MainActivity extends Activity {
                     : "교통 알림을 껐어요.");
         });
         root.addView(transitButton[0]);
+        root.addView(bigButton("버스·지하철 실시간 열쇠 넣기", false, v -> {
+            android.widget.EditText input = new android.widget.EditText(this);
+            input.setHint("공공데이터 열쇠를 붙여 넣어 주세요");
+            new AlertDialog.Builder(this)
+                    .setTitle("실시간 도착 열쇠")
+                    .setMessage("무료 공공데이터 열쇠를 넣으면 버스·지하철 실시간 도착을 "
+                            + "바로 알려 드려요. 열쇠는 이 기기 안에만 저장하고 밖으로 보내지 않아요. "
+                            + "버스 열쇠와 지하철 열쇠 중 가진 것을 넣으면 돼요.")
+                    .setView(input)
+                    .setPositiveButton("버스 열쇠로 저장", (d, w) -> {
+                        TransitAlert.saveBusServiceKey(this, input.getText().toString());
+                        status.setText("버스 실시간 열쇠를 이 기기 안에 저장했어요.");
+                    })
+                    .setNeutralButton("지하철 열쇠로 저장", (d, w) -> {
+                        TransitAlert.saveSubwayKey(this, input.getText().toString());
+                        status.setText("지하철 실시간 열쇠를 이 기기 안에 저장했어요.");
+                    })
+                    .setNegativeButton("취소", null)
+                    .show();
+        }));
+        root.addView(bigButton("개인정보처리방침 보기", false, v -> {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW,
+                        android.net.Uri.parse(Flavor.PRIVACY_URL)));
+            } catch (Exception ignored) { }
+        }));
 
         TextView chatTapTitle = new TextView(this);
         chatTapTitle.setText("화면 눌러 주기 (학습)");
@@ -399,7 +425,7 @@ public class MainActivity extends Activity {
         updateManager.setStatusListener(text -> {
             if (updateStatus != null) updateStatus.setText(text);
         });
-        updateManager.checkOnStart();
+        if (!Flavor.PLAY) updateManager.checkOnStart();
     }
 
 

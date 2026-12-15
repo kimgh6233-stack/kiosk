@@ -503,7 +503,10 @@ public class FeatureCatalog {
     public static String[] find(String flat) {
         java.util.regex.Matcher m = java.util.regex.Pattern
                 .compile("(?<!\\d)(\\d{1,3})번").matcher(flat);
-        if (m.find()) {
+        // "3번 출구", "5627번 버스" 같은 번호는 기능 번호가 아닙니다.
+        if (m.find() && !flat.matches(".*\\d{1,3}번(출구|버스|정류장|노선|호선|칸|층|방|자리).*")
+                && (flat.matches("\\d{1,3}번.*") || flat.contains("기능")
+                    || flat.contains("번호"))) {
             String no = m.group(1);
             for (String[] item : ITEMS) if (item[0].equals(no)) return item;
             return null;
