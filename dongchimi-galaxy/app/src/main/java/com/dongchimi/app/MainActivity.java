@@ -325,7 +325,7 @@ public class MainActivity extends Activity {
         root.addView(privacy);
 
         TextView version = new TextView(this);
-        version.setText("동치미 4.9");
+        version.setText("동치미 4.10");
         version.setTextSize(16);
         version.setTextColor(Color.rgb(160, 130, 125));
         version.setGravity(Gravity.CENTER);

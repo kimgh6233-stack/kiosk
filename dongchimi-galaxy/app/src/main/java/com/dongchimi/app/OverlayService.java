@@ -119,6 +119,8 @@ public class OverlayService extends Service {
     private SpeechRecognizer wakeRecognizer;
     private boolean wakeListening = false;
     private int wakeGeneration = 0;
+    private int wakeFailCount = 0;
+    private boolean wakeWatchdogOn = false;
     private static OverlayService running;
 
     /**
@@ -139,6 +141,13 @@ public class OverlayService extends Service {
             }
             if (service.choiceBox != null && hidden) {
                 service.choiceBox.setVisibility(View.GONE);
+            }
+            // 설정·음성 화면을 닫고 돌아오면 이름 부르기 듣기를 다시 시작합니다.
+            // 이게 없으면 두 번 터치해야만 음성이 켜집니다.
+            if (hidden) {
+                service.stopWakeListening();
+            } else {
+                service.handler.postDelayed(service::startWakeListening, 800);
             }
         });
     }
@@ -209,7 +218,8 @@ public class OverlayService extends Service {
         scheduleWander();
         scheduleMutter();
         scheduleLookAround();
-        handler.postDelayed(this::startWakeListening, 2500);
+        handler.postDelayed(this::startWakeListening, 1200);
+        startWakeWatchdog();
         CharacterStore.Character character = CharacterStore.saved(this);
         say(character == null
                 ? NameStore.name(this) + "가 왔어요. 두 번 누르면 들을게요."
@@ -1559,6 +1569,22 @@ public class OverlayService extends Service {
                 .getBoolean("wake_listening", true);
     }
 
+    /** 이름 부르기 듣기가 멈춰 있으면 주기적으로 다시 켭니다. */
+    private void startWakeWatchdog() {
+        if (wakeWatchdogOn) return;
+        wakeWatchdogOn = true;
+        Runnable tick = new Runnable() {
+            @Override public void run() {
+                if (destroyed) { wakeWatchdogOn = false; return; }
+                if (!wakeListening && !inlineListening && !foregroundHidden) {
+                    startWakeListening();
+                }
+                handler.postDelayed(this, 15000);
+            }
+        };
+        handler.postDelayed(tick, 15000);
+    }
+
     private void startWakeListening() {
         if (destroyed || wakeListening || inlineListening || foregroundHidden) return;
         if (!wakeEnabled()) return;
@@ -1577,7 +1603,8 @@ public class OverlayService extends Service {
             wakeRecognizer = null;
         }
         // 기기 안 인식이 되면 그걸 써서 가볍게 듣습니다.
-        if (Build.VERSION.SDK_INT >= 31
+        // 기기 안 인식이 계속 실패하면 일반 인식기로 바꿔 듣습니다.
+        if (wakeFailCount < 3 && Build.VERSION.SDK_INT >= 31
                 && SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
             wakeRecognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this);
         } else {
@@ -1593,7 +1620,11 @@ public class OverlayService extends Service {
                 if (generation != wakeGeneration) return;
                 wakeListening = false;
                 if (destroyed || !wakeEnabled()) return;
-                long delay = error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ? 2500 : 1200;
+                if (error != SpeechRecognizer.ERROR_NO_MATCH
+                        && error != SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
+                    wakeFailCount++;
+                }
+                long delay = error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ? 2500 : 700;
                 handler.postDelayed(() -> {
                     if (generation == wakeGeneration) startWakeListening();
                 }, delay);
@@ -1603,10 +1634,11 @@ public class OverlayService extends Service {
                 wakeListening = false;
                 ArrayList<String> heard = results.getStringArrayList(
                         SpeechRecognizer.RESULTS_RECOGNITION);
+                wakeFailCount = 0;
                 if (heard != null && wakeHeard(heard)) return;
                 handler.postDelayed(() -> {
                     if (generation == wakeGeneration) startWakeListening();
-                }, 800);
+                }, 500);
             }
             @Override public void onPartialResults(Bundle partial) {
                 if (generation != wakeGeneration) return;
@@ -1624,7 +1656,10 @@ public class OverlayService extends Service {
         i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
         i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
         i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
-        i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
+        i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, wakeFailCount < 3);
+        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 4000);
+        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 4000);
+        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 800);
         try {
             wakeListening = true;
             wakeRecognizer.startListening(i);
@@ -1692,14 +1727,81 @@ public class OverlayService extends Service {
             say("못 들었어요. 다시 말해 주세요.", false, 6000);
             handler.postDelayed(() -> { if (!inlineHandled) listenInlineOnce(); }, 450);
         } else {
-            // 두 번 이상 못 들을 때만 텍스트 창을 띄웁니다.
+            // 두 번 이상 못 들으면 큰 글 창을 띄우지 않고
+            // 자주 묻는 질문 선택지와 텍스트 입력으로 넘어갑니다.
             inlineHandled = true;
-            say("텍스트로 써 주실래요?", true, 3000);
             finishInlineListening();
+            showVoiceFallbackChoice();
+        }
+    }
+
+    /** 음성을 못 알아들으면 자주 묻는 질문 버튼과 텍스트 입력을 보여 줍니다. */
+    private void showVoiceFallbackChoice() {
+        if (destroyed || choiceBox == null || foregroundHidden) return;
+        bubble.setVisibility(View.GONE);
+        choiceBox.removeAllViews();
+        choiceBox.setPadding(dp(16), dp(14), dp(16), dp(16));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(Color.rgb(255, 250, 244));
+        bg.setCornerRadius(dp(24));
+        bg.setStroke(dp(2), Color.rgb(238, 180, 165));
+        choiceBox.setBackground(bg);
+        choiceBox.setElevation(0f);
+        choiceBox.setOutlineProvider(null);
+        TextView q = new TextView(this);
+        q.setText("잘 못 들었어요.\n아래에서 골라 주시거나 글로 써 주세요.");
+        q.setTextSize(18);
+        q.setTextColor(Color.rgb(60, 40, 35));
+        q.setGravity(Gravity.CENTER);
+        choiceBox.addView(q);
+        choiceBox.addView(fallbackButton("카카오톡 열어 줘"));
+        choiceBox.addView(fallbackButton("네이버 검색해 줘"));
+        choiceBox.addView(fallbackButton("오늘 날씨 알려 줘"));
+        Button textBtn = fallbackButton("텍스트로 쓸게요");
+        textBtn.setOnClickListener(v -> {
+            choiceBox.setVisibility(View.GONE);
             Intent i = new Intent(this, VoiceActivity.class);
+            i.putExtra("text_fallback", true);
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             try { startActivity(i); } catch (Exception ignored) { }
-        }
+        });
+        choiceBox.addView(textBtn);
+        Button closeBtn = fallbackButton("닫기");
+        closeBtn.setOnClickListener(v -> choiceBox.setVisibility(View.GONE));
+        choiceBox.addView(closeBtn);
+        choiceBox.setVisibility(View.VISIBLE);
+        positionChoice();
+        setPetImage(R.drawable.think);
+        handler.postDelayed(() -> {
+            if (choiceBox != null) choiceBox.setVisibility(View.GONE);
+        }, 30000);
+    }
+
+    private Button fallbackButton(String text) {
+        Button b = new Button(this);
+        b.setText(text);
+        b.setTextSize(18);
+        b.setTextColor(Color.WHITE);
+        b.setAllCaps(false);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(Color.rgb(240, 110, 95));
+        bg.setCornerRadius(dp(20));
+        b.setBackground(bg);
+        b.setMinHeight(dp(52));
+        b.setOnClickListener(v -> {
+            choiceBox.setVisibility(View.GONE);
+            java.util.ArrayList<String> list = new java.util.ArrayList<>();
+            list.add(text);
+            inlineHandled = false;
+            inlineMissCount = 0;
+            handleInlineHeard(list);
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(8);
+        b.setLayoutParams(lp);
+        return b;
     }
 
     private void finishInlineListening() {
@@ -1715,7 +1817,7 @@ public class OverlayService extends Service {
             setPetImage(R.drawable.idle);
             breathe();
         }
-        handler.postDelayed(this::startWakeListening, 3500);
+        handler.postDelayed(this::startWakeListening, 1200);
     }
 
     private int scoreInlineHeard(String text, Commands.Result r) {
@@ -1870,6 +1972,7 @@ public class OverlayService extends Service {
                 // 뒤에서 앱을 여는 제한에 걸리지 않게 하기 위해서입니다.
             }
         }
+        handler.postDelayed(this::startWakeListening, 800);
         return START_NOT_STICKY;
     }
 

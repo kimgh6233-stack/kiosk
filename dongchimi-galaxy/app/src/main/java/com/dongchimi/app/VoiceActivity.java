@@ -163,7 +163,10 @@ public class VoiceActivity extends Activity {
                 }
             }
         });
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+        if (getIntent() != null && getIntent().getBooleanExtra("text_fallback", false)) {
+            // 음성을 못 알아들어 글로 쓰는 화면으로 바로 넘어온 경우입니다.
+            showTextFallback();
+        } else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
                 != PackageManager.PERMISSION_GRANTED) {
             showMicGuide();
             requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
