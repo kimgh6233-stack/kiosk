@@ -716,3 +716,45 @@ body.folder-open #live-widgets, body.page-open #live-widgets { display: none !im
   from { transform: rotate(-1.6deg); }
   to { transform: rotate(1.6deg); }
 }
+
+/* v34: 실제 아이폰 사진에서 본 문제 수정 */
+/* 딸기가 위젯 뒤에 숨지 않게 무대를 위젯보다 위에 둔다. */
+body.screen-mode #stage { z-index: 2; }
+/* 실시간 위젯이 바탕 사진 속 옛 위젯을 완전히 덮게 실제 크기로 맞춘다. */
+.live-widget {
+  top: 5.3%; width: 42.6%; height: 21.6%; z-index: 1;
+  border-radius: 26px;
+}
+.live-calendar { left: 5.2%; padding: 15px 16px; }
+.live-clock {
+  right: 5.2%;
+  border: 0; outline: 0;
+}
+#live-time { font-size: clamp(44px, 13.5vw, 56px); }
+#live-month { font-size: 15px; margin-bottom: 7px; }
+#live-days { font-size: 11.5px; line-height: 1.45; gap: 3px 1px; }
+/* 기억한 폴더 순서대로 작은 아이콘을 다시 그린다.
+   오른쪽 위 모서리는 비워 알림 숫자 배지가 그대로 보이게 한다. */
+#folder-thumbs { display: none; pointer-events: none; }
+body.screen-mode #folder-thumbs { display: block; }
+body.folder-open #folder-thumbs, body.page-open #folder-thumbs { display: none !important; }
+.folder-thumb {
+  position: fixed; z-index: 1;
+  width: 15.8vw; aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  gap: 5.5%;
+  padding: 13.5%;
+  box-sizing: border-box;
+  border-radius: 23%;
+  background: #5b5b5d;
+  -webkit-mask-image: radial-gradient(circle 17px at calc(100% - 1px) 1px, transparent 16px, #000 17px);
+  mask-image: radial-gradient(circle 17px at calc(100% - 1px) 1px, transparent 16px, #000 17px);
+}
+.folder-thumb span { display: block; min-width: 0; min-height: 0; }
+.folder-thumb img {
+  width: 100%; height: 100%; display: block;
+  object-fit: cover; border-radius: 24%;
+}
