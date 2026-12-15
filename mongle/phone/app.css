@@ -999,3 +999,17 @@ body.screen-mode #listen-state:not(.blocked) {
   top: calc(env(safe-area-inset-top) + 6px);
   opacity: 0.55; box-shadow: none;
 }
+
+/* v42: 접근성과 누르기 편하게 */
+button:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
+  outline: 3px solid var(--coral, #ee8a72); outline-offset: 2px;
+}
+#bubble-actions button { min-height: 44px; }
+.mem-list li button { min-height: 40px; }
+@media (max-width: 360px) {
+  .layout-label { font-size: 11px; }
+  #bubble { max-width: calc(100vw - 20px); }
+}
+
+/* v42: 이름이 있는 폴더와 단일 아이콘은 그림 중심이 실제 자리와 맞게 아래로 내린다. */
+.layout-cell.has-label { transform: translate(-50%, calc(-50% + 15px)); }

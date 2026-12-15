@@ -8,11 +8,12 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="동치미">
   <meta name="theme-color" content="#000000">
+  <meta name="description" content="동치미 앱 안 화면을 함께 다니는 캐릭터 딸기가 앱을 열어 주고, 폴더와 아이콘을 옮겨 주는 살아 있는 AI 펫">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="apple-touch-icon" href="icon-180.png?v=41">
+  <link rel="apple-touch-icon" href="icon-180.png?v=42">
   <title>동치미</title>
   <meta name="claude:search" content="휴대폰 화면을 돌아다니는 캐릭터가 있는 동치미 앱. 앱 이름을 말하거나 입력하면 딸기가 그 아이콘 자리로 가서 앱을 열어 주고, 표정이 여섯 가지로 바뀐다. 검은 바탕에 코랄 후드와 딥그린 부츠. 데스크 펫, 음성 비서와 비슷한 장난감.">
-  <link rel="stylesheet" href="app.css?v=41">
+  <link rel="stylesheet" href="app.css?v=42">
 </head>
 <body>
   <div id="shot" aria-hidden="true"></div>
@@ -69,7 +70,7 @@
         <li><b>두 번 눌러 입력</b><span>딸기를 두 번 누르면 입력창이 나와요.</span></li>
         <li><b>꾹 눌러 설정</b><span>딸기를 꾹 누르면 사진, 영상, 기억 지우기를 찾을 수 있어요.</span></li>
       </ol>
-      <p class="hint">사진과 영상은 이 기기 안에서만 처리하고 밖으로 보내지 않아요. 마이크는 말로 부를 때 필요하며, 허용하지 않아도 아이콘을 눌러 쓸 수 있어요.</p>
+      <p class="hint">사진과 영상은 이 기기 안에서만 처리하고 밖으로 보내지 않아요. 마이크는 말로 부를 때 필요하며, 음성 인식은 기기나 브라우저 제공자의 서버로 전송될 수 있어요. 허용하지 않아도 아이콘을 눌러 쓸 수 있어요.</p>
       <div class="row">
         <button id="onboarding-photo" type="button" class="primary">홈 화면 사진 고르기</button>
         <button id="onboarding-video" type="button">바탕화면 영상 고르기</button>
@@ -107,7 +108,7 @@
       <p class="hint">홈 화면을 캡처해 고르면 그 화면 그대로 바탕이 돼요. 위치를 바꾼 뒤에는 사진 한 장이나 영상만 다시 넣어 주세요. 아이폰이 실제 바탕화면을 스스로 보여 주지 않아서예요. 기억한 아이콘 그림과 이름으로 알아보고 자리만 자동으로 맞추고, 이름을 다시 묻지 않아요. 동치미 안에서는 폴더와 아이콘을 꾹 눌러 끌어 옮길 수 있어요. 폴더 속 아이콘을 밖으로 끌면 홈 화면에 단일 아이콘으로 놓고, 단일 아이콘을 폴더 위로 끌면 폴더에 넣어요.</p>
 
       <p class="field-label section-gap">바탕화면 영상 가져오기</p>
-      <p class="hint">실제 바탕화면을 찍은 영상을 고르면, 폴더가 열린 큰 화면에서 아이콘을 선명하게 잘라 기억하고 폴더 이름과 앱 순서를 읽어 자동으로 맞춰요. 영상은 이 기기 안에서만 처리하고 밖으로 보내지 않아요. 읽은 내용은 아래에서 확인하고 고칠 수 있어요.</p>
+      <p class="hint">동치미 앱 안 화면이 아니라 실제 바탕화면을 찍은 영상을 고르면, 폴더가 열린 큰 화면에서 아이콘을 선명하게 잘라 기억하고 폴더 이름과 앱 순서를 읽어 자동으로 맞춰요. 영상은 이 기기 안에서만 처리하고 밖으로 보내지 않아요. 읽은 내용은 아래에서 확인하고 고칠 수 있어요.</p>
       <div class="row">
         <button class="file-btn primary" type="button" data-file-target="video-file">바탕화면 영상 고르기</button><input id="video-file" class="file-input" type="file" accept="video/*">
         <span id="video-state" class="hint"></span>
@@ -176,7 +177,8 @@
       </div>
       <ul id="diag" class="hint diag"></ul>
 
-      <p id="siri" class="field-label section-gap">"시리야, 딸기야"로 부르기 (가장 확실한 방법)</p>
+      <p id="siri" class="field-label section-gap">"시리야, 딸기야"로 부르기</p>
+      <p class="hint">지금 웹앱에서는 단축어를 한 번 직접 만들어야 해요. 판매용 아이폰 앱에서는 시리 연결을 앱 안에 넣어, 사용자가 단축어를 만들지 않아도 바로 부를 수 있게 준비하고 있어요. 갤럭시 앱도 음성 연결을 앱 안에 넣는 방향이에요.</p>
       <ol class="hint steps">
         <li>단축어 앱 → + → 동작 <b>텍스트 받아쓰기</b> 추가</li>
         <li>동작 <b>URL 인코딩</b> 추가 (받아쓴 텍스트가 들어가요)</li>
@@ -188,13 +190,18 @@
         <button id="siri-copy" type="button">주소 복사</button>
         <span id="siri-state" class="hint"></span>
       </div>
-      <p class="hint">이제 "시리야, 딸기야" → 시리가 듣고 → 동치미가 열리며 바로 실행해요. 홈 화면 딸기의 마이크가 안 될 때도 시리는 잘 알아들어요.</p>
+      <p class="hint">이제 앱 밖에서 "시리야, 딸기야"라고 부르면 시리가 듣고, 이어서 "카카오톡 열어줘"라고 말하면 동치미가 열리고 딸기가 카카오톡을 열어 줘요. 홈 화면 딸기의 마이크가 안 될 때도 시리는 잘 알아들어요.</p>
+      <p class="hint">한 번에 열고 싶으면 단축어를 하나 더 만들어 이름을 <b>딸기 카톡</b>으로 저장하고, 동작은 <b>URL 열기</b> 하나만 넣어 아래 주소로 연결하세요. 그러면 "시리야, 딸기 카톡"이라고만 해도 동치미가 열리고 딸기가 카카오톡을 열어 줘요.</p>
+      <div class="row">
+        <button id="siri-kakao-copy" type="button">카카오톡 바로 열기 주소 복사</button>
+        <span id="siri-kakao-state" class="hint"></span>
+      </div>
 
       <label class="switch"><input id="shortcut" type="checkbox"> 카톡 보내기에 단축어 사용</label>
       <p class="hint">단축어를 만들기 전에는 꺼 두세요. 꺼져 있으면 문장을 복사한 뒤 카카오톡을 열어 줘요.</p>
 
       <p class="field-label section-gap">개인정보와 권한</p>
-      <p class="hint">홈 화면 사진과 영상, 앱 자리, 습관 기억, 생년월일은 이 기기 안에만 저장해요. 사진과 영상은 밖으로 보내지 않아요. 마이크 권한은 말로 부르고 명령할 때 필요하며, 허용하지 않아도 아이콘을 눌러 쓸 수 있어요. Claude API 키를 넣은 경우에만 대화 내용이 Claude 서버로 전송돼요.</p>
+      <p class="hint">홈 화면 사진과 영상, 앱 자리, 습관 기억, 생년월일은 이 기기 안에만 저장해요. 사진과 영상은 밖으로 보내지 않아요. 마이크 권한은 말로 부르고 명령할 때 필요하며, 허용하지 않아도 아이콘을 눌러 쓸 수 있어요. 음성 인식은 기기나 브라우저 제공자의 서버로 전송될 수 있어요. Claude API 키를 넣은 경우에는 대화 내용이 Claude 서버로도 전송돼요. API 키는 이 기기에 저장되니, 다른 사람과 함께 쓰는 기기에서는 넣지 마세요.</p>
       <div class="row">
         <button id="clear-all-data" type="button">모든 기억과 설정 지우기</button>
         <span id="clear-all-state" class="hint"></span>
@@ -212,7 +219,7 @@
     </div>
   </section>
 
-  <script src="mongle-hood.js?v=41"></script>
-  <script type="module" src="app.js?v=41"></script>
+  <script src="mongle-hood.js?v=42"></script>
+  <script type="module" src="app.js?v=42"></script>
 </body>
 </html>
