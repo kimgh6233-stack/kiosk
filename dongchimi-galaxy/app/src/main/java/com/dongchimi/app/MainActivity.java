@@ -128,6 +128,10 @@ public class MainActivity extends Activity {
                     .getBoolean("wake_listening", true);
             getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit()
                     .putBoolean("wake_listening", now).apply();
+            if (OverlayService.isRunning()) {
+                try { startService(new Intent(this, OverlayService.class)); }
+                catch (Exception ignored) { }
+            }
             wakeButton[0].setText(wakeLabel());
             status.setText(now
                     ? "“동치미”, “동치아!”, 지은 이름에 아·야를 붙여 부르면 “네!” 대답하고 들을게요. 기기 안에서만 듣고 서버로 보내지 않아요. 듣는 중에는 딸기 옆에 표시가 떠요. 앱을 끄면 마이크도 꺼져요."
@@ -140,7 +144,7 @@ public class MainActivity extends Activity {
         final Button[] placeButton = new Button[1];
         placeButton[0] = bigButton(placeLabel(), false, v -> {
             String now = SpeechGate.placeMode(this);
-            String next = "public".equals(now) ? "voice" : "public";
+            String next = "voice".equals(now) ? "public" : "voice";
             SpeechGate.setPlaceMode(this, next);
             placeButton[0].setText(placeLabel());
             status.setText("public".equals(next)
@@ -148,6 +152,17 @@ public class MainActivity extends Activity {
                     : "음성으로 말해 줄게요. 소리 나는 앱을 쓰거나 소리가 꺼져 있으면 말풍선으로만 말할게요.");
         });
         root.addView(placeButton[0]);
+        // 교통 알림: 기본은 꺼져 있고, 사용자가 켜야만 울립니다.
+        final Button[] transitButton = new Button[1];
+        transitButton[0] = bigButton(transitLabel(), false, v -> {
+            boolean now = !TransitAlert.isAlertOn(this);
+            TransitAlert.setAlertOn(this, now);
+            transitButton[0].setText(transitLabel());
+            status.setText(now
+                    ? "교통 알림을 켰어요. 평일 아침 6시 35분에 5627번 버스(금천평생학습관·독산초등학교에서 구로디지털단지역 방향), 6시 55분에 구로디지털단지역 잠실 방향 지하철, 일요일 낮 12시 20분에 버스를 알려 드릴게요. 토요일은 쉬어요."
+                    : "교통 알림을 껐어요.");
+        });
+        root.addView(transitButton[0]);
 
         TextView chatTapTitle = new TextView(this);
         chatTapTitle.setText("화면 눌러 주기 (학습)");
@@ -565,6 +580,12 @@ public class MainActivity extends Activity {
         if ("public".equals(mode)) return "말하기 방식: 말풍선으로 해 줄게요";
         if ("voice".equals(mode)) return "말하기 방식: 음성으로 말해 줄게요";
         return "말하기 방식 정하기 (말풍선 / 음성)";
+    }
+
+    private String transitLabel() {
+        return TransitAlert.isAlertOn(this)
+                ? "교통 알림 켜짐 (평일 06:35·06:55, 일요일 12:20) — 누르면 끄기"
+                : "교통 알림 꺼짐 — 누르면 켜기";
     }
 
     private String wakeLabel() {

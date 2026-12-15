@@ -124,6 +124,8 @@ public class OverlayService extends Service {
     private int wakeGeneration = 0;
     private int wakeFailCount = 0;
     private boolean wakeWatchdogOn = false;
+    private long placeChoiceSnoozeUntil = 0;
+    private final Runnable wakeRetry = () -> startWakeListening();
     private static OverlayService running;
 
     /**
@@ -213,12 +215,18 @@ public class OverlayService extends Service {
             tts = new TextToSpeech(this, status -> {
                 if (status == TextToSpeech.SUCCESS && tts != null) {
                     tts.setLanguage(Locale.KOREAN);
-                tts.setPitch(1.35f);
+                boolean voiceHigh = getSharedPreferences("dongchimi_pet", MODE_PRIVATE)
+                        .getBoolean("voice_high", false);
+                tts.setPitch(voiceHigh ? 1.65f : 1.35f);
                 tts.setSpeechRate(1.05f);
                     ttsReady = true;
                     try {
                         tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
-                            @Override public void onStart(String id) { ownTtsSpeaking = true; }
+                            @Override public void onStart(String id) {
+                                ownTtsSpeaking = true;
+                                // 종료 신호를 놓쳐도 이름 부르기가 영원히 막히지 않게 합니다.
+                                handler.postDelayed(() -> ownTtsSpeaking = false, 20000);
+                            }
                             @Override public void onDone(String id) { ownTtsSpeaking = false; }
                             @Override public void onError(String id) { ownTtsSpeaking = false; }
                         });
@@ -228,9 +236,13 @@ public class OverlayService extends Service {
         } catch (Exception ignored) {
             tts = null;
         }
+        synchronized (hiddenOwners) {
+            foregroundHidden = !hiddenOwners.isEmpty();
+        }
         running = this;
         try {
             buildOverlay();
+            if (foregroundHidden && root != null) root.setVisibility(View.GONE);
         } catch (Exception e) {
             // 다른 앱 위에 띄우지 못하면 조용히 멈춥니다. 설정 화면에서 다시 켤 수 있어요.
             stopSelf();
@@ -240,7 +252,7 @@ public class OverlayService extends Service {
         scheduleWander();
         scheduleMutter();
         scheduleLookAround();
-        handler.postDelayed(this::startWakeListening, 1200);
+        scheduleWakeRetry(1200);
         startWakeWatchdog();
         CharacterStore.Character character = CharacterStore.saved(this);
         say(character == null
@@ -299,6 +311,7 @@ public class OverlayService extends Service {
     private void checkPlaceChoice() {
         if (destroyed) return;
         if (!foregroundHidden && !inlineListening
+                && System.currentTimeMillis() >= placeChoiceSnoozeUntil
                 && SpeechGate.needsPlaceChoice(this)) {
             showPlaceChoice();
         }
@@ -334,11 +347,31 @@ public class OverlayService extends Service {
         choiceBox.addView(choiceQuestion);
         choiceBox.addView(choiceButton("말풍선으로 해 줄까?", "public"));
         choiceBox.addView(choiceButton("음성으로 말해 줄까?", "voice"));
+        Button later = new Button(this);
+        later.setText("나중에 정할게요");
+        later.setTextSize(17);
+        later.setAllCaps(false);
+        later.setOnClickListener(v -> dismissPlaceChoice());
+        choiceBox.addView(later);
         choiceBox.setVisibility(View.VISIBLE);
         positionChoice();
+        // 고르지 않아도 화면을 계속 막지 않게 45초 뒤 자동으로 닫습니다.
+        handler.postDelayed(() -> {
+            if (choiceBox != null
+                    && choiceBox.getVisibility() == View.VISIBLE
+                    && SpeechGate.placeMode(this).isEmpty()) {
+                dismissPlaceChoice();
+            }
+        }, 45000);
         // 실제로 보여 준 뒤에만 물어봤다고 기록합니다.
         SpeechGate.markPlaceChoiceAsked(this);
         setPetImage(R.drawable.listen);
+    }
+
+    private void dismissPlaceChoice() {
+        if (choiceBox != null) choiceBox.setVisibility(View.GONE);
+        SpeechGate.clearPlaceChoiceAsked(this);
+        placeChoiceSnoozeUntil = System.currentTimeMillis() + 600000L;
     }
 
     private void choosePlace(String mode) {
@@ -386,7 +419,7 @@ public class OverlayService extends Service {
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         DisplayMetrics dm = getResources().getDisplayMetrics();
         int bw = listenBadge.getMeasuredWidth();
-        badgeParams.x = Math.max(0, Math.min(params.x + params.width - bw - dp(4),
+        badgeParams.x = Math.max(0, Math.min(params.x + dp(164),
                 Math.max(0, dm.widthPixels - bw)));
         badgeParams.y = Math.max(0, params.y + dp(2));
         try {
@@ -577,9 +610,7 @@ public class OverlayService extends Service {
                                     .getField("touchableRegion").get(info);
                             region.getClass().getMethod("set", int.class, int.class,
                                             int.class, int.class)
-                                    .invoke(region, dp(PAD_X_DP + 40), dp(PAD_TOP_DP + 44),
-                                            dp(PAD_X_DP + PET_W_DP - 40),
-                                            dp(PAD_TOP_DP + PET_H_DP - 40));
+                                    .invoke(region, dp(80), dp(92), dp(168), dp(235));
                         }
                         return null;
                     });
@@ -644,6 +675,8 @@ public class OverlayService extends Service {
                             pendingSingleTap = null;
                         }
                         moving = false;
+                        forceSideView = false;
+                        if (pet != null) pet.animate().cancel();
                         dancing = false;
                         acting = false;
                         actionGeneration++;
@@ -663,8 +696,10 @@ public class OverlayService extends Service {
                         moved = false;
                         longPressed = false;
                         setPetImage(R.drawable.listen);
-                        handler.postDelayed(longPressHint, 2500);
-                        handler.postDelayed(longPress, LONG_PRESS_MS);
+                        if (!secondTap) {
+                            handler.postDelayed(longPressHint, 2500);
+                            handler.postDelayed(longPress, LONG_PRESS_MS);
+                        }
                         return true;
                     case MotionEvent.ACTION_MOVE:
                         int dx = Math.round(e.getRawX() - downRawX);
@@ -677,8 +712,10 @@ public class OverlayService extends Service {
                             }
                         }
                         if (moved && !longPressed) {
-                            params.x = clampX(startX + dx);
-                            params.y = clampY(startY + dy);
+                            int adjX = dx - (dx > 0 ? dp(26) : dx < 0 ? -dp(26) : 0);
+                            int adjY = dy - (dy > 0 ? dp(26) : dy < 0 ? -dp(26) : 0);
+                            params.x = clampX(startX + adjX);
+                            params.y = clampY(startY + adjY);
                             safeUpdate();
                         }
                         return true;
@@ -742,8 +779,8 @@ public class OverlayService extends Service {
         if (destroyed || pet == null || params == null || touching) return;
         // 다른 앱(카카오톡 검색·키보드 등) 사용 중에는 달려가 가리지 않습니다.
         String fg = ChatTapService.foregroundPackage();
-        boolean home = fg == null || fg.isEmpty() || fg.contains("launcher")
-                || fg.contains("home") || fg.equals(getPackageName());
+        boolean home = fg != null && !fg.isEmpty() && (fg.contains("launcher")
+                || fg.contains("home") || fg.equals(getPackageName()));
         if (!home) return;
         int targetX = clampX(Math.round(rawX) - dp(WIN_W_DP) / 2);
         int targetY = clampY(Math.round(rawY) - dp(PAD_TOP_DP + PET_H_DP / 2));
@@ -760,6 +797,8 @@ public class OverlayService extends Service {
         forceSideView = true;
         animateTo(targetX, targetY, duration, dp(30), () -> {
             forceSideView = false;
+            setPetImage(R.drawable.idle);
+            breathe();
             savePosition();
         });
     }
@@ -925,11 +964,18 @@ public class OverlayService extends Service {
         }, 5000 + random.nextInt(4500));
     }
 
+    private boolean isHomeOrUnknown() {
+        String fg = ChatTapService.foregroundPackage();
+        return fg == null || fg.isEmpty() || fg.contains("launcher")
+                || fg.contains("home") || fg.equals(getPackageName());
+    }
+
     private void scheduleWander() {
         handler.postDelayed(() -> {
             if (destroyed) return;
             if (!touching && !dancing && !moving && !acting && !foregroundHidden
-                    && screenOn() && System.currentTimeMillis() >= restUntil) {
+                    && screenOn() && System.currentTimeMillis() >= restUntil
+                    && isHomeOrUnknown()) {
                 chooseFreeAction();
             }
             scheduleWander();
@@ -1559,6 +1605,27 @@ public class OverlayService extends Service {
         }, 70000 + random.nextInt(50000));
     }
 
+    /**
+     * 이동 방향을 8방향 그림으로 바꿉니다.
+     * 화면 아래쪽으로 오면 앞모습, 위쪽으로 가면 뒷모습입니다.
+     * 빈 공간을 터치해 달려올 때는 옆모습을 유지합니다.
+     */
+    private int directionImage(int dx, int dy, boolean forceSide) {
+        if (forceSide) {
+            return dx < 0 || (dx == 0 && facingLeft)
+                    ? R.drawable.side_left : R.drawable.side_right;
+        }
+        double angle = Math.toDegrees(Math.atan2(dy, dx));
+        if (angle >= -22.5 && angle < 22.5) return R.drawable.side_right;
+        if (angle >= 22.5 && angle < 67.5) return R.drawable.diag_front_right;
+        if (angle >= 67.5 && angle < 112.5) return R.drawable.front;
+        if (angle >= 112.5 && angle < 157.5) return R.drawable.diag_front_left;
+        if (angle >= 157.5 || angle < -157.5) return R.drawable.side_left;
+        if (angle >= -157.5 && angle < -112.5) return R.drawable.diag_back_left;
+        if (angle >= -112.5 && angle < -67.5) return R.drawable.back;
+        return R.drawable.diag_back_right;
+    }
+
     private void animateTo(int targetX, int targetY, long durationMs) {
         animateTo(targetX, targetY, durationMs, dp(16), null);
     }
@@ -1576,15 +1643,14 @@ public class OverlayService extends Service {
         moving = true;
         lookGeneration++;
         stopBreathing();
-        // 걷는 방향에 맞는 몸을 보여 줍니다. 옆모습 그림은 뒤집지 않습니다.
-        final boolean sideView = forceSideView
-                || Math.abs(targetX - fromX) > Math.abs(targetY - fromY) * 0.55f;
-        final boolean backView = !sideView && targetY < fromY - dp(24);
-        if (pet != null) {
-            setPetImage(sideView
-                    ? (targetX < fromX || (targetX == fromX && facingLeft)
-                            ? R.drawable.side_left : R.drawable.side_right)
-                    : (backView ? R.drawable.back : R.drawable.idle));
+        // 걷는 방향에 맞는 몸을 보여 줍니다. 8방향 그림은 뒤집지 않습니다.
+        // 앞, 앞우45도, 우, 뒤우45도, 뒤, 뒤좌45도, 좌, 앞좌45도 순서입니다.
+        final int dx = targetX - fromX;
+        final int dy = targetY - fromY;
+        final boolean directionalView = forceSideView
+                || Math.hypot(dx, dy) > dp(24);
+        if (pet != null && directionalView) {
+            setPetImage(directionImage(dx, dy, forceSideView));
         }
         Runnable step = new Runnable() {
             @Override
@@ -1604,7 +1670,7 @@ public class OverlayService extends Service {
                     float turnP = Math.min(1f, elapsed / 390f);
                     float turnWidth = fromFace == toFace ? 1f
                             : 0.6f + 0.4f * (float) Math.abs(Math.cos(Math.PI * turnP));
-                    float face = (sideView || backView) ? 1f : (turnP < 0.5f ? fromFace : toFace);
+                    float face = directionalView ? 1f : (turnP < 0.5f ? fromFace : toFace);
                     double squash = Math.cos(2 * Math.PI * phase);
                     pet.setScaleX(face * turnWidth * (1f + (float) squash * 0.032f));
                     pet.setScaleY(1f - (float) squash * 0.04f);
@@ -1622,9 +1688,9 @@ public class OverlayService extends Service {
                     moving = false;
                     // 착지할 때 한 번 눌렸다가 숨 쉬는 움직임으로 돌아갑니다.
                     pet.animate().rotation(0f).translationX(0f).translationY(0f)
-                            .scaleX((sideView || backView ? 1f : toFace) * 1.08f).scaleY(0.9f).setDuration(110)
+                            .scaleX((directionalView ? 1f : toFace) * 1.08f).scaleY(0.9f).setDuration(110)
                             .withEndAction(() -> pet.animate()
-                                    .scaleX(sideView || backView ? 1f : toFace).scaleY(1f).setDuration(190)
+                                    .scaleX(directionalView ? 1f : toFace).scaleY(1f).setDuration(190)
                                     .withEndAction(() -> {
                                         if (!destroyed && !dancing && !touching) {
                                             if (onDone != null) {
@@ -1803,10 +1869,15 @@ public class OverlayService extends Service {
         handler.postDelayed(tick, 15000);
     }
 
+    private void scheduleWakeRetry(long delayMs) {
+        handler.removeCallbacks(wakeRetry);
+        handler.postDelayed(wakeRetry, delayMs);
+    }
+
     private void startWakeListening() {
         if (destroyed || wakeListening || inlineListening || foregroundHidden) return;
         if (ownTtsSpeaking) {
-            handler.postDelayed(this::startWakeListening, 1000);
+            scheduleWakeRetry(1000);
             return;
         }
         if (!wakeEnabled()) return;
@@ -1814,7 +1885,7 @@ public class OverlayService extends Service {
                 != PackageManager.PERMISSION_GRANTED) return;
         PowerManager pm = getSystemService(PowerManager.class);
         if (pm != null && !pm.isInteractive()) {
-            handler.postDelayed(this::startWakeListening, 30000);
+            scheduleWakeRetry(30000);
             return;
         }
         if (!SpeechRecognizer.isRecognitionAvailable(this)) return;
@@ -1829,18 +1900,18 @@ public class OverlayService extends Service {
         // 기기 안 인식이 안 되는 기기에서는 두 번 누르기 듣기만 씁니다.
         if (Build.VERSION.SDK_INT < 31
                 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
-            handler.postDelayed(this::startWakeListening, 60000);
+            scheduleWakeRetry(60000);
             return;
         }
         try {
             wakeRecognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this);
         } catch (Exception e) {
             wakeFailCount++;
-            handler.postDelayed(this::startWakeListening, 10000);
+            scheduleWakeRetry(10000);
             return;
         }
         if (wakeRecognizer == null) {
-            handler.postDelayed(this::startWakeListening, 10000);
+            scheduleWakeRetry(10000);
             return;
         }
         wakeRecognizer.setRecognitionListener(new RecognitionListener() {
@@ -1852,6 +1923,7 @@ public class OverlayService extends Service {
             @Override public void onError(int error) {
                 if (generation != wakeGeneration) return;
                 wakeListening = false;
+                refreshListenBadge();
                 if (destroyed || !wakeEnabled()) return;
                 if (error != SpeechRecognizer.ERROR_NO_MATCH
                         && error != SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
@@ -1867,6 +1939,7 @@ public class OverlayService extends Service {
             @Override public void onResults(Bundle results) {
                 if (generation != wakeGeneration) return;
                 wakeListening = false;
+                refreshListenBadge();
                 ArrayList<String> heard = results.getStringArrayList(
                         SpeechRecognizer.RESULTS_RECOGNITION);
                 wakeFailCount = 0;
@@ -1901,7 +1974,8 @@ public class OverlayService extends Service {
             wakeRecognizer.startListening(i);
         } catch (Exception e) {
             wakeListening = false;
-            handler.postDelayed(this::startWakeListening, 5000);
+            refreshListenBadge();
+            scheduleWakeRetry(5000);
         }
     }
 
@@ -2115,7 +2189,7 @@ public class OverlayService extends Service {
             setPetImage(R.drawable.idle);
             breathe();
         }
-        handler.postDelayed(this::startWakeListening, 1200);
+        scheduleWakeRetry(1200);
     }
 
     private int scoreInlineHeard(String text, Commands.Result r) {
@@ -2381,15 +2455,15 @@ public class OverlayService extends Service {
                 // 뒤에서 앱을 여는 제한에 걸리지 않게 하기 위해서입니다.
             }
         }
-        handler.postDelayed(this::startWakeListening, 800);
+        if (!wakeEnabled()) stopWakeListening();
+        else scheduleWakeRetry(800);
         return START_NOT_STICKY;
     }
 
     @Override
     public void onTaskRemoved(Intent rootIntent) {
-        getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit()
-                .putBoolean("pet_hidden", true).apply();
-        // 최근 앱 목록에서 동치미를 지워 끄면 오버레이도 함께 꺼집니다.
+        // 최근 앱 목록에서 지운 것은 숨김으로 기록하지 않습니다.
+        // 업데이트·재실행 뒤에도 딸기가 다시 뜰 수 있게 하기 위해서입니다.
         // 마이크는 음성 화면이 열려 있을 때만 시스템 인식기가 쓰므로,
         // 앱을 끄면 오버레이와 마이크가 같이 종료됩니다.
         stopSelf();

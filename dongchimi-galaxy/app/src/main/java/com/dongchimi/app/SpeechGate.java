@@ -48,6 +48,15 @@ final class SpeechGate {
         } catch (Exception ignored) { }
     }
 
+    static void clearPlaceChoiceAsked(Context ctx) {
+        try {
+            ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                    .remove("place_choice_asked")
+                    .remove("place_choice_asked_at")
+                    .apply();
+        } catch (Exception ignored) { }
+    }
+
     /** 물어본 지 하루가 지났으면 다시 물어볼 수 있습니다. */
     static boolean placeChoiceDueAgain(Context ctx) {
         try {

@@ -764,11 +764,23 @@ public class Commands {
             r.reply = "번역 화면을 열어 드릴게요.";
             return r;
         }
-        // 손전등·볼륨·밝기는 설정/기기 기능 화면으로 연결합니다.
+        // 교통 알림 켜기·끄기: 평일 06:35 버스, 평일 06:55 지하철, 일요일 12:20 버스.
+        // 토요일은 쉬고, 실시간 분은 지어내지 않습니다.
+        if (flat.contains("교통알림")) {
+            boolean off = flat.contains("꺼") || flat.contains("끄") || flat.contains("중지");
+            TransitAlert.setAlertOn(ctx, !off);
+            r.reply = off ? "교통 알림을 껐어요."
+                    : "교통 알림을 켰어요. 평일 아침 6시 35분에 5627번 버스, "
+                    + "6시 55분에 구로디지털단지역 잠실 방향 지하철, "
+                    + "일요일 낮 12시 20분에 버스를 알려 드릴게요. 토요일은 쉬어요.";
+            return r;
+        }
+        // 손전등은 설정으로 보내지 않고 실제로 켜고 끕니다.
         if (flat.contains("손전등")) {
-            r.appName = "손전등";
-            r.launchIntent = new Intent(Settings.ACTION_SETTINGS);
-            r.reply = "손전등은 빠른 설정창에서 켤 수 있어요. 설정 화면을 열어 드릴게요.";
+            boolean off = flat.contains("꺼") || flat.contains("끄");
+            boolean ok = setTorch(ctx, !off);
+            r.reply = ok ? (off ? "손전등을 껐어요." : "손전등을 켰어요.")
+                    : "이 기기에서는 손전등을 켜지 못했어요. 빠른 설정창에서 켜 주세요.";
             return r;
         }
         if (flat.contains("메모")) {
@@ -1120,5 +1132,28 @@ public class Commands {
         r.launchIntent = launch;
         r.reply = name + " 열어 드릴게요.";
         return r;
+    }
+
+    private static boolean torchOn = false;
+
+    private static boolean setTorch(Context ctx, boolean on) {
+        try {
+            android.hardware.camera2.CameraManager cm =
+                    (android.hardware.camera2.CameraManager)
+                            ctx.getSystemService(Context.CAMERA_SERVICE);
+            if (cm == null) return false;
+            for (String id : cm.getCameraIdList()) {
+                Boolean flash = cm.getCameraCharacteristics(id).get(
+                        android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE);
+                if (flash != null && flash) {
+                    cm.setTorchMode(id, on);
+                    torchOn = on;
+                    return true;
+                }
+            }
+            return false;
+        } catch (Exception e) {
+            return false;
+        }
     }
 }

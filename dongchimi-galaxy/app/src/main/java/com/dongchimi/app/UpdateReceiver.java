@@ -15,9 +15,12 @@ public class UpdateReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
         if (intent == null
-                || !Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction())) {
+                || !(Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction())
+                || Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction()))) {
             return;
         }
+        // 교통 알림을 켜 둔 경우에만 다시 걸어 둡니다.
+        TransitAlert.scheduleAll(context);
         boolean hidden = context.getSharedPreferences("dongchimi_pet",
                 Context.MODE_PRIVATE).getBoolean("pet_hidden", false);
         boolean startedOnce = context.getSharedPreferences("dongchimi_pet",

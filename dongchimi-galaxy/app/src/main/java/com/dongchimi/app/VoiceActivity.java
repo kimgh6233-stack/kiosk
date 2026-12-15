@@ -241,6 +241,7 @@ public class VoiceActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        OverlayService.setForegroundHidden(true, "voice");
         // 마이크 켜는 화면에서 돌아오면 바로 듣기 시작합니다.
         if (!handled && !listening
                 && checkSelfPermission(Manifest.permission.RECORD_AUDIO)
@@ -666,6 +667,13 @@ public class VoiceActivity extends Activity {
             showRetry("그 앱을 열지 못했어요. 다시 말해 주세요.");
             return false;
         }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        // 홈으로 나가도 딸기가 사라진 채 남지 않게 합니다.
+        OverlayService.setForegroundHidden(false, "voice");
     }
 
     @Override

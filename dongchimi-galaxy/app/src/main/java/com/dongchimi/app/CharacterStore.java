@@ -45,14 +45,14 @@ public final class CharacterStore {
             new Character("owl", "부엉이 후드", "차분히 보고 기억하는 성향", "#5b7a99", 185f, 0.72f, 0.96f, R.drawable.char_owl),
             new Character("deer", "사슴 후드", "조용히 다가와 듣는 성향", "#7a9e6e", 92f, 0.62f, 0.9f, R.drawable.char_deer),
             new Character("cat", "고양이 후드", "호기심 많고 재빠른 성향", "#8a7ca8", 252f, 0.78f, 0.96f, R.drawable.char_cat),
-            new Character("mouse", "쥐 후드", "작은 기회도 놓치지 않는 성향", "#8a8f98", 0f, 1f, 1f, R.drawable.char_mouse),
-            new Character("tiger", "호랑이 후드", "앞장서서 밀고 나가는 성향", "#e07a3f", 0f, 1f, 1f, R.drawable.char_tiger),
-            new Character("dragon", "용 후드", "크게 보고 도전하는 성향", "#2a9d8f", 0f, 1f, 1f, R.drawable.char_dragon),
-            new Character("snake", "뱀 후드", "조용히 깊이 생각하는 성향", "#7a9e6e", 0f, 1f, 1f, R.drawable.char_snake),
-            new Character("horse", "말 후드", "자유롭게 달리는 성향", "#b08968", 0f, 1f, 1f, R.drawable.char_horse),
-            new Character("sheep", "양 후드", "포근하게 감싸 주는 성향", "#d8c3a5", 0f, 1f, 1f, R.drawable.char_sheep),
-            new Character("monkey", "원숭이 후드", "재치 있게 풀어 가는 성향", "#a9714b", 0f, 1f, 1f, R.drawable.char_monkey),
-            new Character("dog", "강아지 후드", "곁에서 믿음직하게 지키는 성향", "#e9c46a", 0f, 1f, 1f, R.drawable.char_dog),
+            new Character("mouse", "쥐 후드", "작은 기회도 놓치지 않는 성향", "#8a8f98", 210f, 0.35f, 0.92f, R.drawable.char_mouse),
+            new Character("tiger", "호랑이 후드", "앞장서서 밀고 나가는 성향", "#e07a3f", -18f, 1.35f, 1.02f, R.drawable.char_tiger),
+            new Character("dragon", "용 후드", "크게 보고 도전하는 성향", "#2a9d8f", 150f, 0.85f, 0.98f, R.drawable.char_dragon),
+            new Character("snake", "뱀 후드", "조용히 깊이 생각하는 성향", "#7a9e6e", 105f, 0.75f, 0.94f, R.drawable.char_snake),
+            new Character("horse", "말 후드", "자유롭게 달리는 성향", "#b08968", -28f, 0.65f, 0.82f, R.drawable.char_horse),
+            new Character("sheep", "양 후드", "포근하게 감싸 주는 성향", "#d8c3a5", 28f, 0.45f, 1.08f, R.drawable.char_sheep),
+            new Character("monkey", "원숭이 후드", "재치 있게 풀어 가는 성향", "#a9714b", -38f, 0.72f, 0.78f, R.drawable.char_monkey),
+            new Character("dog", "강아지 후드", "곁에서 믿음직하게 지키는 성향", "#e9c46a", 42f, 1.05f, 1.04f, R.drawable.char_dog),
     };
 
     private static final String PREFS = "dongchimi_character";
