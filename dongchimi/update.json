@@ -1,7 +1,7 @@
 {
-  "versionCode": 34,
-  "versionName": "3.4",
-  "notes": "행운·운세 재미 안내와 건강·공부·생활·돈 공부 연결이 생겼어요.",
+  "versionCode": 35,
+  "versionName": "3.5",
+  "notes": "기능이 500개가 됐어요. 생활·공부·취미·기록 기능을 가볍게 연결했어요.",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "e856320d6c82ceda2446f9f273bc5543aa6d33b7f0f1e6cf35cc5164f40c407c"
+  "sha256": "98ee126c2488bbd3d7f96da3bca0861d69fdbde9c86d6d236dcb0fc499fc97f7"
 }
