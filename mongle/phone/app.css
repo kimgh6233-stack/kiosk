@@ -1046,3 +1046,59 @@ button { -webkit-appearance: none; appearance: none; }
 #folder-grid { gap: 18px 14px; }
 @media (max-width: 360px) { .layout-label { font-size: 10.5px; height: 20px; } }
 @media (min-width: 700px) { .layout-label { width: 84px; max-width: 84px; } }
+
+/* v46: 앱 보관함 검색 표시가 카드를 가리지 않게 하고, 글자 아이콘을 없앤다. */
+#page-overlay { padding-top: calc(env(safe-area-inset-top) + 14px); }
+.library-search {
+  position: sticky; top: calc(env(safe-area-inset-top) + 6px);
+  height: 46px; margin-bottom: 16px;
+  box-shadow: 0 0 0 10px #050506, 0 14px 18px rgba(0,0,0,0.65);
+}
+.library-search input { font-size: 18px; width: 118px; }
+#library-body { padding-top: 2px; }
+.mini-fallback, .home-single-fallback, .drag-single-fallback {
+  background: radial-gradient(circle at 50% 42%, #48484a 0 22%, transparent 23%), #2c2c2e;
+  color: transparent; font-size: 0;
+}
+/* 위젯 아래 옛 사진 점선이 보이지 않게 위젯을 조금 더 덮는다. */
+.live-widget { top: 5.1%; height: 22.2%; }
+
+/* v47: 폴더 복사, 빨간 알림 숫자, 말풍선 가림 수정.
+   옮겨 비운 자리는 사진 속 옛 폴더와 이름과 숫자가 비치지 않게 덮고,
+   폴더와 독 폴더와 단일 아이콘의 빨간 숫자는 지운다. */
+.layout-cover-cell { transform: translate(-50%, calc(-50% + 5px)); }
+.layout-cover {
+  width: 22vw; height: calc(15.8vw + 36px);
+  background: #000; border-radius: 16px;
+}
+.layout-cover-cell.dock-cover-cell { transform: translate(-50%, calc(-50% - 4px)); }
+.dock-cover-cell .layout-cover {
+  height: calc(15.8vw + 18px);
+  background: linear-gradient(to bottom, #000 0 10px, #242426 10px);
+  border-radius: 16px;
+}
+.badge-cover {
+  position: absolute; z-index: 3;
+  top: -14px; right: calc(0.85vw - 9px);
+  width: 24px; height: 24px; border-radius: 50%;
+  background: #000; pointer-events: none;
+}
+.layout-cell.dock-cell .badge-cover { background: #000; }
+@media (min-width: 700px) {
+  .layout-cover { width: 96px; height: 106px; }
+  .dock-cover-cell .layout-cover { height: 88px; }
+  .badge-cover { right: 6px; }
+}
+/* 말풍선은 작고 짧게. 폴더 이름과 아이콘을 덜 가린다. */
+#bubble { max-width: min(196px, calc(100vw - 28px)); padding: 7px 10px 8px; border-radius: 13px; }
+#bubble-text { font-size: 13px; line-height: 1.35; }
+#bubble.has-field { max-width: min(280px, calc(100vw - 24px)); }
+/* 빨간 숫자 덮개는 폴더 모서리를 파먹지 않게, 폴더 밖으로 삐져나온 부분만 덮는다. */
+.badge-cover {
+  width: 26px; height: 26px; border-radius: 0;
+  top: -13px; right: calc(0.85vw - 11px);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 58% 100%, 58% 50%, 0 50%);
+}
+.layout-cell.dock-cell .badge-cover {
+  background: linear-gradient(to bottom, #000 0 13px, #242426 13px);
+}
