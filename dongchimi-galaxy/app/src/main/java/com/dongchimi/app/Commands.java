@@ -78,36 +78,70 @@ public class Commands {
         }
         r.featureNo = Integer.parseInt(item[0]);
         r.mode = item[2].charAt(0);
+        boolean defaultReply = r.reply == null || r.reply.isEmpty()
+                || r.reply.startsWith("들었어요.");
         if (r.mode == FeatureCatalog.ACTION) {
             if (r.action == null) r.action = actionFor(r.featureNo);
             // 셀카·알람처럼 앱이 꼭 필요한 행동만 앱을 함께 엽니다.
+            if (r.featureNo == 128 && r.launchIntent == null) {
+                r.launchIntent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+            }
+            if (r.featureNo == 141 && r.launchIntent == null) {
+                r.launchIntent = new Intent(AlarmClock.ACTION_SHOW_ALARMS);
+            }
             if (r.featureNo != 128 && r.featureNo != 141) r.launchIntent = null;
-            if (r.reply == null || r.reply.contains("네이버에서")
+            if (defaultReply || r.reply.contains("네이버에서")
                     || r.reply.contains("제미나이를")) {
-                r.reply = item[1] + " 해 드릴게요. 저를 봐 주세요.";
+                r.reply = actionReply(r.featureNo, item[1]);
             }
         } else if (r.mode == FeatureCatalog.VOICE) {
             // 버스 도착 안내는 네이버 검색을 열어 주고 음성으로도 안내합니다.
+            // 사용자가 직접 "검색해 줘"라고 한 경우도 검색을 열어 줍니다.
             boolean bus = r.appName != null && r.appName.startsWith("__bus__:");
-            if (!bus && r.launchIntent != null
-                    && r.launchIntent.getData() != null
-                    && String.valueOf(r.launchIntent.getData()).contains("search.naver")) {
+            boolean explicitSearch = flat.contains("검색");
+            if (!bus && !explicitSearch && r.launchIntent != null) {
+                // 음성 답변형은 창을 띄우지 않고 말로 답합니다.
+                // 네이버·제미나이 등 외부 창은 모두 지웁니다.
                 r.launchIntent = null;
-                if (r.reply != null && r.reply.contains("네이버에서")) {
-                    r.reply = item[1] + " 알려 드릴게요. " + r.reply
-                            .replace("네이버에서 찾아 드릴게요.", "")
-                            .replace("네이버에서 검색해 드릴게요.", "").trim();
+                if (defaultReply || r.reply.contains("네이버에서")
+                        || r.reply.contains("제미나이를")
+                        || r.reply.contains("열어 드릴게요")) {
+                    r.reply = voiceAnswer(item[1]);
                 }
+            } else if (defaultReply) {
+                r.reply = voiceAnswer(item[1]);
             }
         } else if (r.mode == FeatureCatalog.CARD) {
-            if (r.launchIntent == null && r.action == null
+            if (r.featureNo >= 481 && r.featureNo <= 483) {
+                // 기록 기능은 검색을 열지 않고 기기 안에 적어 둡니다.
+                r.launchIntent = null;
+                boolean numberOnly = flat.matches("\\d{1,3}번");
+                if (numberOnly) {
+                    r.reply = item[1] + copula(item[1])
+                            + ". 내용을 말해 주시면 이 기기 안에 기록할게요.";
+                } else {
+                    ctx.getSharedPreferences("dongchimi_pet", Context.MODE_PRIVATE)
+                            .edit().putString("record_" + r.featureNo + "_"
+                                    + (System.currentTimeMillis() / 86400000L),
+                                    raw == null ? "" : raw.trim()).apply();
+                    r.reply = "기록했어요. " + item[1] + copula(item[1])
+                            + ". 이 기기 안에만 적어 뒀어요.";
+                }
+            } else if (r.featureNo == 6) {
+                // 은행 앱은 검색을 열지 않습니다. 잔고·거래는 읽지 않습니다.
+                r.launchIntent = null;
+                r.reply = "은행 앱은 직접 열어 주세요. 잔고와 거래 정보는 제가 읽거나 말하지 않아요.";
+            } else if (r.launchIntent == null && r.action == null
                     && (r.appName == null || !r.appName.startsWith("__"))) {
                 r.launchIntent = new Intent(Intent.ACTION_VIEW,
                         Uri.parse("https://search.naver.com/search.naver?query="
                                 + Uri.encode(item[1])));
-                if (r.reply == null || r.reply.isEmpty()) {
-                    r.reply = item[1] + " 카드를 열어 드릴게요.";
+                if (defaultReply) {
+                    r.reply = item[1] + copula(item[1])
+                            + ". 카드를 열어 드릴게요.";
                 }
+            } else if (defaultReply) {
+                r.reply = item[1] + copula(item[1]) + ". 열어 드릴게요.";
             }
         }
         return r;
@@ -115,19 +149,118 @@ public class Commands {
 
     private static String actionFor(int no) {
         switch (no) {
+            case 30: case 476: case 498: return "praise";
             case 116: return "clothes";
             case 118: case 123: return "feed";
             case 119: case 142: return "sleep";
             case 120: case 128: return "photo";
+            case 121: return "mission";
             case 122: case 474: return "walk";
             case 124: return "bath";
             case 125: case 475: return "trick";
             case 126: case 472: return "dance";
             case 127: case 473: return "sing";
+            case 132: return "voice";
+            case 133: return "size";
+            case 135: return "hide";
+            case 139: return "answer";
+            case 140: return "greet";
             case 141: return "wake";
             case 150: return "play";
+            case 471: case 480: return "greet";
+            case 477: return "cheer";
+            case 478: return "comfort";
+            case 479: return "joke";
             default: return "trick";
         }
+    }
+
+    /** 받침이 있으면 "이에요", 없으면 "예요"를 붙입니다. */
+    static String copula(String name) {
+        if (name == null || name.isEmpty()) return "예요";
+        char last = name.charAt(name.length() - 1);
+        if (last >= 0xAC00 && last <= 0xD7A3) {
+            return (last - 0xAC00) % 28 != 0 ? "이에요" : "예요";
+        }
+        return "예요";
+    }
+
+    private static String actionReply(int no, String name) {
+        switch (no) {
+            case 30: return "오늘도 잘하셨어요. 제가 칭찬해 드릴게요.";
+            case 121: return "오늘의 미션이에요. 물 한 잔 마시고 창밖을 한 번 봐 주세요.";
+            case 132: return "목소리를 바꿔 볼게요. 이 목소리 어때요?";
+            case 133: return "크기를 바꿔 볼게요. 저를 봐 주세요.";
+            case 135: return "잠깐 숨을게요. 설정에서 다시 띄울 수 있어요.";
+            case 139: return "네! 여기 있어요. 불러 주셔서 고마워요.";
+            case 140: case 471: case 480: return "안녕하세요! 제가 먼저 말 걸게요. 오늘 기분 어때요?";
+            case 476: return "정말 잘하고 계세요. 제가 칭찬해 드릴게요.";
+            case 477: return "힘내세요! 제가 옆에서 응원할게요.";
+            case 478: return "괜찮아요. 천천히 해도 돼요. 옆에 있을게요.";
+            case 479: return "농담 하나 할게요. 딸기가 웃으면 왜 반짝일까요? 기분이 좋아서요!";
+            case 498: return "작은 성취도 큰 기쁨이에요. 축하해요!";
+            default: return name + copula(name) + ". 저를 봐 주세요.";
+        }
+    }
+
+    /**
+     * 음성 답변형 기능의 말 답변입니다. 창을 띄우지 않고 한두 문장으로 답합니다.
+     * 확인하지 않은 사실을 지어내지 않고, 생활 요령 수준으로만 말합니다.
+     */
+    static String voiceAnswer(String name) {
+        String[][] tips = {
+            {"정리", "눈에 보이는 한 곳부터 치우면 쉬워요. 버릴 것과 둘 것을 나눠 보세요."},
+            {"기록", "말로 적어 주시면 제가 들어 드릴게요. 짧게 한 줄이면 돼요."},
+            {"추천", "좋아하는 분위기를 말해 주시면 골라 드릴게요. 취향을 알려 주세요."},
+            {"공부", "25분 집중하고 5분 쉬는 방법이 좋아요. 한 번에 하나씩 해 보세요."},
+            {"건강", "무리하지 말고 천천히 해 보세요. 몸이 아프면 전문가와 상담해 주세요."},
+            {"운동", "가볍게 몸을 풀고 시작해 보세요. 아픈 곳이 있으면 쉬어 주세요."},
+            {"요리", "재료를 먼저 꺼내 놓고 순서대로 해 보세요. 불 조심해 주세요."},
+            {"음식", "오늘 먹고 싶은 맛을 말해 주세요. 같이 골라 드릴게요."},
+            {"여행", "가고 싶은 곳과 날짜를 말해 주세요. 준비물을 같이 챙겨 드릴게요."},
+            {"절약", "자주 쓰는 지출부터 살펴보면 좋아요. 무리한 방법은 권하지 않아요."},
+            {"마음", "천천히 숨을 쉬어 보세요. 옆에 있을게요. 힘든 이야기도 들어 드릴게요."},
+            {"감정", "오늘 기분을 한 단어로 말해 보세요. 기록해 드릴게요."},
+            {"대화", "상대 이야기를 먼저 들어 주면 대화가 부드러워져요."},
+            {"청소", "한 곳만 정해서 10분만 해 보세요. 끝나면 쉬어도 돼요."},
+            {"아이", "아이 눈높이에서 천천히 말해 주세요. 칭찬을 먼저 해 주면 좋아요."},
+            {"반려", "물과 밥그릇을 먼저 확인해 주세요. 평소와 다르면 살펴봐 주세요."},
+            {"식물", "흙이 말랐는지 손으로 만져 보세요. 물을 너무 자주 주지 않아도 돼요."},
+            {"날씨", "나가기 전에 하늘을 한 번 봐 주세요. 우산을 챙기면 마음이 놓여요."},
+            {"사진", "빛을 얼굴 쪽에서 받으면 예쁘게 나와요. 배경도 살펴봐 주세요."},
+            {"음악", "듣고 싶은 분위기를 말해 주세요. 같이 골라 드릴게요."},
+            {"책", "오늘 기분에 맞는 책을 골라 드릴게요. 장르를 말해 주세요."},
+            {"영화", "보고 싶은 분위기를 말해 주세요. 같이 골라 드릴게요."},
+            {"게임", "천천히 즐기는 게 제일 좋아요. 쉬는 시간도 챙겨 주세요."},
+            {"교통", "출발 전에 도착 시간을 확인해 주세요. 여유 있게 나가면 좋아요."},
+            {"안전", "주변을 한 번 살펴봐 주세요. 위험한 곳에서는 천천히 움직여 주세요."},
+            {"습관", "작게 시작해서 매일 같은 시간에 해 보세요. 그게 오래 가요."},
+            {"목표", "목표를 작게 나눠 보세요. 오늘 할 한 가지만 정해도 돼요."},
+            {"칭찬", "오늘도 잘하셨어요. 작은 일도 칭찬받을 만해요."},
+            {"인사", "안녕하세요! 오늘도 같이 있어요. 기분 어때요?"},
+            {"약속", "약속 시간을 말해 주세요. 잊지 않게 챙겨 드릴게요."},
+            {"번역", "번역할 말을 천천히 말해 주세요. 도와드릴게요."},
+            {"외국어", "짧은 문장부터 소리 내어 연습해 보세요. 매일 조금씩이 좋아요."},
+            {"휴대폰", "화면에서 찾고 싶은 글자를 말해 주세요. 같이 찾아 드릴게요."},
+            {"쇼핑", "필요한 물건을 말해 주세요. 사기 전에 한 번 더 생각해 보세요."},
+            {"병원", "아픈 곳을 말해 주세요. 정확한 진단은 병원에서 받아 주세요."},
+            {"약", "약은 정해진 시간에 챙겨 주세요. 궁금한 점은 약사에게 물어봐 주세요."},
+            {"법률", "일반 정보만 알려 드릴 수 있어요. 중요한 일은 전문가와 상담해 주세요."},
+            {"세금", "일반 정보만 알려 드릴 수 있어요. 중요한 일은 전문가와 상담해 주세요."},
+            {"잠", "자기 전에 화면을 줄이고 방을 어둡게 해 보세요. 잘 자요."},
+            {"수면", "자기 전에 화면을 줄이고 방을 어둡게 해 보세요. 잘 자요."},
+            {"물", "물 한 잔 마셔 보세요. 조금씩 자주 마시면 좋아요."},
+            {"스트레칭", "목을 천천히 돌리고 어깨를 펴 보세요. 아프면 멈춰 주세요."},
+            {"명상", "눈을 감고 숨을 천천히 쉬어 보세요. 제가 옆에 있을게요."},
+            {"호흡", "코로 천천히 들이쉬고 입으로 내쉬어 보세요."},
+        };
+        for (String[] tip : tips) {
+            if (name.contains(tip[0])) {
+                return name + copula(name) + ". " + tip[1];
+            }
+        }
+        return name + copula(name)
+                + ". 궁금한 걸 한 가지씩 말해 주세요. 말로 도와드릴게요.";
     }
 
     private static Result handleInternal(Context ctx, String raw) {
@@ -221,13 +354,15 @@ public class Commands {
         // "딸기야 친누나 채팅 눌러": 카카오톡 채팅 목록에서 그 이름을 찾아 눌러 줍니다.
         // 보내기·결제·삭제·송금 글자는 여기서도 누르지 않습니다.
         if ((flat.contains("채팅") || flat.contains("카카오톡에서") || flat.contains("카톡에서"))
-                && (flat.contains("눌러") || flat.contains("열어") || flat.contains("들어가"))) {
+                && (flat.contains("눌러") || flat.contains("열어") || flat.contains("들어가")
+                || flat.contains("검색"))) {
             String who = flat.replace("딸기야", "").replace("동치미야", "").replace("동치미", "").replace("동치아", "").replace("몽글아", "").replace("몽글이야", "").replace("몽글이", "").replace("몽글아", "")
                     .replace("카카오톡에서", "").replace("카톡에서", "")
                     .replace("채팅방", "").replace("채팅창", "").replace("채팅", "")
                     .replace("눌러줘", "").replace("눌러", "")
                     .replace("열어줘", "").replace("열어", "")
-                    .replace("들어가줘", "").replace("들어가", "").trim();
+                    .replace("들어가줘", "").replace("들어가", "")
+                    .replace("검색해줘", "").replace("검색해", "").replace("검색", "").trim();
             if (!who.isEmpty() && !who.equals("카카오톡") && !who.equals("카톡")) {
                 r.appName = "__chat_tap__:" + who;
                 r.reply = who + " 채팅을 찾아서 눌러 드릴게요.";
@@ -260,11 +395,32 @@ public class Commands {
             }
         }
 
-        // 보내기·결제·삭제·송금은 말만으로 실행하지 않습니다.
+        // 보내기·결제·삭제·송금·매수·매도·주문은 말만으로 실행하지 않습니다.
         if (flat.contains("보내") || flat.contains("전송") || flat.contains("결제")
-                || flat.contains("삭제") || flat.contains("송금") || flat.contains("이체")) {
+                || flat.contains("삭제") || flat.contains("송금") || flat.contains("이체")
+                || flat.contains("매수") || flat.contains("매도") || flat.contains("주문해")) {
             r.needsConfirm = true;
-            r.reply = "보내기, 결제, 삭제, 송금은 확인이 필요해요. 실행하지 않았어요.";
+            r.reply = "보내기, 결제, 삭제, 송금, 매수, 매도, 주문은 제가 실행하지 않아요. 직접 확인해 주세요.";
+            return r;
+        }
+
+        // 빼기로 한 기능은 일반 검색으로도 실행하지 않습니다.
+        // 지리 퀴즈(82번)와 게임 공략(20번)처럼 넣기로 한 것은 예외입니다.
+        boolean excluded = flat.contains("꿈해몽") || flat.contains("이름궁합")
+                || flat.contains("궁합봐") || flat.contains("영상편집")
+                || flat.contains("보드게임") || flat.contains("오늘의단어")
+                || flat.contains("달모양") || flat.contains("물때")
+                || flat.contains("낮잠타이머") || flat.contains("방꾸미기")
+                || flat.contains("레벨업") || flat.contains("경험치")
+                || flat.contains("투명도") || flat.contains("기억지우")
+                || flat.contains("친구초대") || flat.contains("일본어인사")
+                || flat.contains("중국어인사") || flat.contains("게임추천")
+                || flat.contains("잠들기전이야기") || flat.contains("감사한줄")
+                || (flat.contains("퀴즈") && !flat.contains("지리"))
+                || (flat.contains("배경화면") && flat.contains("만들"))
+                || (flat.contains("바탕화면") && flat.contains("만들"));
+        if (excluded) {
+            r.reply = "그건 넣지 않기로 한 기능이에요. 다른 걸 도와드릴게요.";
             return r;
         }
 
@@ -780,9 +936,15 @@ public class Commands {
      */
     private static Result busResult(Context ctx, String flat, String text) {
         String bus = null;
+        boolean busContext = flat.contains("버스") || flat.contains("언제")
+                || flat.contains("도착") || flat.contains("어디까지")
+                || flat.contains("몇분") || flat.contains("정류장");
         if (flat.contains("금천08") || flat.contains("금천8번")
                 || flat.contains("금천공팔") || flat.equals("공팔번")
-                || flat.equals("08번") || flat.equals("08") || flat.equals("8번")) {
+                || flat.equals("08번") || flat.equals("08")
+                || (flat.contains("08번") && busContext)
+                || (flat.contains("8번") && busContext)) {
+            // 단독 "8번"은 기능 8번(수면 챙기기)으로 둡니다.
             bus = "금천08";
         } else {
             java.util.regex.Matcher m = java.util.regex.Pattern
@@ -809,9 +971,9 @@ public class Commands {
         if (bus == null) return null;
         String direction;
         if ("5627".equals(bus) || "5621".equals(bus)) {
-            direction = "구로디지털단지역 방향이에요. ";
+            direction = "구로디지털단지역 방향 기준으로 찾아 드릴게요. ";
         } else if ("금천08".equals(bus)) {
-            direction = "가까운 역인 금천구청역 방향이에요. ";
+            direction = "가까운 역인 금천구청역 방향 기준으로 찾아 드릴게요. ";
         } else {
             direction = "가까운 역 방향과 가까운 정류장을 네이버에서 확인해 드릴게요. ";
         }

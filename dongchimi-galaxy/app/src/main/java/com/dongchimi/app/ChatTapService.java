@@ -73,7 +73,9 @@ public class ChatTapService extends AccessibilityService {
                 && event.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             CharSequence pkg = event.getPackageName();
             if (pkg != null && pkg.length() > 0
-                    && !pkg.toString().equals(getPackageName())) {
+                    && !pkg.toString().equals(getPackageName())
+                    && !pkg.toString().contains("systemui")
+                    && !pkg.toString().contains("inputmethod")) {
                 foregroundPackage = pkg.toString();
             }
         }
@@ -93,16 +95,24 @@ public class ChatTapService extends AccessibilityService {
         return name.contains("보내기") || name.contains("결제") || name.contains("삭제")
                 || name.contains("송금") || name.contains("이체") || name.contains("전송")
                 || name.contains("매수") || name.contains("매도") || name.contains("주문")
-                || name.contains("잔고") || name.contains("거래내역");
+                || name.contains("잔고") || name.contains("거래내역")
+                || name.contains("구매") || name.contains("출금") || name.contains("환전")
+                || name.contains("대출") || name.contains("비밀번호");
     }
 
     // 금융 앱 안에서는 열어만 주고, 안쪽 버튼은 누르지 않습니다.
     private static boolean isFinancePackage(String pkg) {
-        return pkg != null && (pkg.contains("toss") || pkg.contains("bank")
-                || pkg.contains("securities") || pkg.contains("stock")
-                || pkg.contains("kbstar") || pkg.contains("shinhan")
-                || pkg.contains("wooribank") || pkg.contains("hanabank")
-                || pkg.contains("nhbank") || pkg.contains("ibk"));
+        if (pkg == null) return false;
+        String p = pkg.toLowerCase(java.util.Locale.US);
+        String[] keys = {"toss", "bank", "securities", "stock", "kbstar", "shinhan",
+                "woori", "hana", "nhbank", "ibk", "invest", "asset", "capital",
+                "insurance", "samsungpop", "miraeasset", "kiwoom", "truefriend",
+                "koreainvestment", "upbit", "dunamu", "bithumb", "coinone",
+                "kakaobank", "kakaopay", "naverpay", "payco", "meritz",
+                "daishin", "eugene", "nhqv", "kbsec", "crypto", "coin",
+                "hanaw", "dbfi", "lssec", "sks"};
+        for (String k : keys) if (p.contains(k)) return true;
+        return false;
     }
 
     /** 자주 누르는 이름과 자리를 이 기기 안에만 기억합니다. 밖으로 보내지 않습니다. */
@@ -160,8 +170,11 @@ public class ChatTapService extends AccessibilityService {
                     learn(name.trim(), pkg, fuzzy);
                     return fuzzy;
                 }
-                // 그래도 못 찾으면, 자주 눌러 기억한 자리로 갑니다.
-                return learnedBounds(name.trim(), pkg);
+                // 그래도 못 찾으면, 자주 눌러 기억한 자리를 쓰되
+                // 그 자리에 여전히 같은 이름이 있고 위험한 글자가 없을 때만 씁니다.
+                Rect learned = learnedBounds(name.trim(), pkg);
+                return learned != null && verifyLearned(root, name.trim(), learned)
+                        ? learned : null;
             }
             AccessibilityNodeInfo best = null;
             int bestScore = -1;
@@ -170,6 +183,7 @@ public class ChatTapService extends AccessibilityService {
                 if (text == null) text = node.getContentDescription();
                 if (text == null) continue;
                 String t = text.toString().trim();
+                if (isDangerous(t)) continue;
                 int score = t.equals(name.trim()) ? 2 : (t.contains(name.trim()) ? 1 : 0);
                 if (score == 0) continue;
                 Rect r = new Rect();
@@ -207,6 +221,25 @@ public class ChatTapService extends AccessibilityService {
         }
     }
 
+    /** 기억한 자리 안에 같은 이름이 보이고 위험한 글자가 없는지 확인합니다. */
+    private boolean verifyLearned(AccessibilityNodeInfo root, String name, Rect bounds) {
+        java.util.ArrayList<AccessibilityNodeInfo> nodes = new java.util.ArrayList<>();
+        collect(root, nodes, 0);
+        boolean sameName = false;
+        for (AccessibilityNodeInfo node : nodes) {
+            CharSequence cs = node.getText();
+            if (cs == null) cs = node.getContentDescription();
+            if (cs == null) continue;
+            Rect r = new Rect();
+            node.getBoundsInScreen(r);
+            if (!Rect.intersects(r, bounds)) continue;
+            String t = cs.toString();
+            if (isDangerous(t)) return false;
+            if (normalize(t).contains(normalize(name))) sameName = true;
+        }
+        return sameName;
+    }
+
     private static String normalize(String s) {
         return s == null ? "" : s.replaceAll("[\\s·|\\-–—_.,:;!?()\\[\\]{}'\"“”‘’]", "");
     }
@@ -229,13 +262,8 @@ public class ChatTapService extends AccessibilityService {
             if (text.equals(target)) score = 100;
             else if (text.contains(target)) score = 85;
             else if (target.contains(text) && text.length() >= 3) score = 70;
-            else {
-                // 앞부분이 겹치는 길이를 봅니다. 제목 일부만 보여도 찾습니다.
-                int common = 0;
-                int max = Math.min(text.length(), target.length());
-                while (common < max && text.charAt(common) == target.charAt(common)) common++;
-                if (common >= 3) score = 40 + common * 4;
-            }
+            // 앞부분만 같은 이름은 다른 사람일 수 있어 누르지 않습니다.
+            if (isDangerous(cs.toString())) continue;
             if (score <= bestScore) continue;
             Rect r = new Rect();
             node.getBoundsInScreen(r);
@@ -323,7 +351,11 @@ public class ChatTapService extends AccessibilityService {
         GestureDescription gesture = new GestureDescription.Builder()
                 .addStroke(new GestureDescription.StrokeDescription(path, 0, 90))
                 .build();
-        return dispatchGesture(gesture, null, null);
+        try {
+            return dispatchGesture(gesture, null, null);
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     /**
@@ -360,7 +392,11 @@ public class ChatTapService extends AccessibilityService {
         GestureDescription gesture = new GestureDescription.Builder()
                 .addStroke(new GestureDescription.StrokeDescription(path, 0, 320))
                 .build();
-        return dispatchGesture(gesture, null, null);
+        try {
+            return dispatchGesture(gesture, null, null);
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     /**
@@ -390,12 +426,69 @@ public class ChatTapService extends AccessibilityService {
                 if (t.length() > 80) continue;
                 boolean arrival = t.matches(".*\\d+분.*정류장.*")
                         || t.contains("곧 도착") || t.contains("곧도착")
-                        || t.matches(".*\\d+분 뒤 도착.*");
+                        || t.matches(".*\\d+분 ?(뒤|후) 도착.*")
+                        || t.matches(".*\\d+분 ?(뒤|후).*");
                 if (arrival && (best == null || t.length() < best.length())) best = t;
             }
             return best;
         } catch (Exception e) {
             return null;
+        } finally {
+            try { root.recycle(); } catch (Exception ignored) { }
+        }
+    }
+
+    /**
+     * 카카오톡에서 이름이 안 보이면 검색창을 열어 이름을 입력합니다.
+     * 보내기·결제 같은 버튼은 누르지 않고, 검색 입력만 합니다.
+     */
+    public boolean openSearchAndType(String name) {
+        if (name == null || name.trim().isEmpty() || isDangerous(name)) return false;
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null) return false;
+        try {
+            CharSequence pkgCs = root.getPackageName();
+            String pkg = pkgCs == null ? "" : pkgCs.toString();
+            if (!pkg.contains("kakao") || isFinancePackage(pkg)) return false;
+            java.util.ArrayList<AccessibilityNodeInfo> nodes = new java.util.ArrayList<>();
+            collect(root, nodes, 0);
+            // 이미 검색 입력칸이 열려 있으면 바로 입력합니다.
+            for (AccessibilityNodeInfo node : nodes) {
+                CharSequence cls = node.getClassName();
+                if (cls != null && cls.toString().contains("EditText")
+                        && node.isEditable()) {
+                    android.os.Bundle args = new android.os.Bundle();
+                    args.putCharSequence(
+                            AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
+                            name.trim());
+                    return node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
+                }
+            }
+            // 검색 버튼을 눌러 입력칸을 엽니다. 다음 시도에서 입력합니다.
+            for (AccessibilityNodeInfo node : nodes) {
+                CharSequence cs = node.getContentDescription();
+                if (cs == null) cs = node.getText();
+                if (cs == null) continue;
+                String t = cs.toString().trim();
+                if ((t.equals("검색") || t.equalsIgnoreCase("Search"))
+                        && !isDangerous(t)) {
+                    AccessibilityNodeInfo target = node;
+                    int depth = 0;
+                    while (target != null && !target.isClickable() && depth < 5) {
+                        target = target.getParent();
+                        depth++;
+                    }
+                    if (target != null && target.isClickable()) {
+                        return target.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                    }
+                    Rect r = new Rect();
+                    node.getBoundsInScreen(r);
+                    if (r.width() > 0 && r.height() > 0) return tapBounds(r);
+                }
+            }
+            return false;
+        } catch (Exception e) {
+            return false;
         } finally {
             try { root.recycle(); } catch (Exception ignored) { }
         }

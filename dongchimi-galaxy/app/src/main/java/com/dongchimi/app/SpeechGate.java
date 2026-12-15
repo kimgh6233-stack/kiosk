@@ -42,8 +42,21 @@ final class SpeechGate {
     static void markPlaceChoiceAsked(Context ctx) {
         try {
             ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                    .putBoolean("place_choice_asked", true).apply();
+                    .putBoolean("place_choice_asked", true)
+                    .putLong("place_choice_asked_at", System.currentTimeMillis())
+                    .apply();
         } catch (Exception ignored) { }
+    }
+
+    /** 물어본 지 하루가 지났으면 다시 물어볼 수 있습니다. */
+    static boolean placeChoiceDueAgain(Context ctx) {
+        try {
+            long at = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                    .getLong("place_choice_asked_at", 0);
+            return at > 0 && System.currentTimeMillis() - at > 86400000L;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     static void setPlaceMode(Context ctx, String mode) {
@@ -58,25 +71,12 @@ final class SpeechGate {
     static boolean isMediaPackage(String pkg) {
         if (pkg == null || pkg.isEmpty()) return false;
         String p = pkg.toLowerCase(java.util.Locale.US);
-        return p.contains("youtube")
-                || p.contains("netflix")
-                || p.contains("instagram")
-                || p.contains("tiktok")
-                || p.contains("musically")
-                || p.contains("twitch")
-                || p.contains("spotify")
-                || p.contains("melon")
-                || p.contains("genie")
-                || p.contains("bugs")
-                || p.contains("flo")
-                || p.contains("wavve")
-                || p.contains("tving")
-                || p.contains("disney")
-                || p.contains("coupang.play")
-                || p.contains("watcha")
-                || p.contains("primevideo")
-                || p.contains("hbomax")
-                || (p.contains("max") && p.contains("video"));
+        String[] keys = {"youtube", "netflix", "instagram", "tiktok", "musically",
+                "twitch", "spotify", "wavve", "tving", "disney", "watcha",
+                "primevideo", "hbomax", "iloen.melon", "geniemusic",
+                "neowiz.android.bugs", "musicmate", "coupang.play"};
+        for (String k : keys) if (p.contains(k)) return true;
+        return false;
     }
 
     /** 기기 소리가 꺼져 있는지 봅니다. 무음·진동이거나 미디어 소리가 0이면 꺼진 것입니다. */
@@ -101,6 +101,9 @@ final class SpeechGate {
      */
     static boolean needsPlaceChoice(Context ctx) {
         if (!placeMode(ctx).isEmpty()) return false;
+        // 이미 물어봤는데 고르지 않았으면 음성을 영원히 막지 않습니다.
+        // 하루 뒤에 다시 물어봅니다.
+        if (placeChoiceAsked(ctx) && !placeChoiceDueAgain(ctx)) return false;
         if (isSoundOff(ctx)) return false;
         String foreground = ChatTapService.foregroundPackage();
         if (isMediaPackage(foreground)) return false;

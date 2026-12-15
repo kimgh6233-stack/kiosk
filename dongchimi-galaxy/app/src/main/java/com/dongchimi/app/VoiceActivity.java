@@ -60,7 +60,7 @@ public class VoiceActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         // 음성 창이 떠 있는 동안 오버레이 딸기와 말풍선은 숨깁니다. 겹쳐 보이지 않게요.
-        OverlayService.setForegroundHidden(true);
+        OverlayService.setForegroundHidden(true, "voice");
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
@@ -306,6 +306,15 @@ public class VoiceActivity extends Activity {
         closeButton.setVisibility(View.VISIBLE);
         speak("텍스트로 써 주실래요?");
         textInput.requestFocus();
+        textInput.postDelayed(() -> {
+            android.view.inputmethod.InputMethodManager imm =
+                    (android.view.inputmethod.InputMethodManager)
+                            getSystemService(INPUT_METHOD_SERVICE);
+            if (imm != null) {
+                imm.showSoftInput(textInput,
+                        android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+            }
+        }, 250);
     }
 
     private void showRetry(String message) {
@@ -473,12 +482,17 @@ public class VoiceActivity extends Activity {
         int bestScore = scoreHeard(text, r);
         for (int i = 1; i < heard.size(); i++) {
             Commands.Result alt = Commands.handle(this, heard.get(i));
+            if (alt == null) continue;
             int score = scoreHeard(heard.get(i), alt);
             if (score > bestScore) {
                 bestScore = score;
                 text = heard.get(i);
                 r = alt;
             }
+        }
+        if (r == null) {
+            r = new Commands.Result();
+            r.reply = "못 들었어요. 다시 말해 주세요.";
         }
         handled = true;
         status.setText(r.reply);
@@ -557,7 +571,10 @@ public class VoiceActivity extends Activity {
                         : OverlayService.ACTION_TAP_CHAT);
                 svc.putExtra(OverlayService.EXTRA_TEXT,
                         isScroll ? r.appName.substring("__scroll__:".length()) : who);
-                try { startService(svc); } catch (Exception ignored) { }
+                // 음성 창이 먼저 닫힌 뒤에 찾도록 늦춰 보냅니다.
+                handler.postDelayed(() -> {
+                    try { startService(svc); } catch (Exception ignored) { }
+                }, 800);
             } else {
                 ChatTapService tapper = ChatTapService.running();
                 if (tapper != null) {
@@ -585,7 +602,27 @@ public class VoiceActivity extends Activity {
             }
             final Commands.Result launchResult = r;
             handler.postDelayed(() -> {
-                if (!isFinishing() && openDirectly(launchResult)) finish();
+                if (!isFinishing() && openDirectly(launchResult)) {
+                    // 버스 검색이면 화면이 뜬 뒤 도착 예정 분을 읽어 음성으로 안내합니다.
+                    if (launchResult.appName != null
+                            && launchResult.appName.startsWith("__bus__:")) {
+                        String bus = launchResult.appName.substring("__bus__:".length());
+                        android.content.Context appCtx = getApplicationContext();
+                        new android.os.Handler(android.os.Looper.getMainLooper())
+                                .postDelayed(() -> {
+                                    ChatTapService svc = ChatTapService.running();
+                                    String arrival = svc == null ? null
+                                            : svc.readBusArrivalText();
+                                    Intent say = new Intent(appCtx, OverlayService.class);
+                                    say.setAction(OverlayService.ACTION_SAY);
+                                    say.putExtra(OverlayService.EXTRA_TEXT, arrival != null
+                                            ? bus + " 버스 도착 예정이에요. " + arrival
+                                            : bus + " 버스 도착 예정은 화면에서 확인해 주세요. 가까운 정류장 시간이 보여요.");
+                                    try { appCtx.startService(say); } catch (Exception ignored) { }
+                                }, 4200);
+                    }
+                    finish();
+                }
             }, 250);
             return;
         }
@@ -624,7 +661,7 @@ public class VoiceActivity extends Activity {
     protected void onDestroy() {
         stopAlive();
         // 음성 창이 닫히면 딸기가 다시 바탕화면 위에 나타납니다.
-        OverlayService.setForegroundHidden(false);
+        OverlayService.setForegroundHidden(false, "voice");
         handler.removeCallbacksAndMessages(null);
         if (recognizer != null) {
             try { recognizer.cancel(); } catch (Exception ignored) { }

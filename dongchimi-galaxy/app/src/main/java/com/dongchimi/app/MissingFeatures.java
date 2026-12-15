@@ -86,17 +86,21 @@ public class MissingFeatures {
         }
         // 92. 근처 편의점·마트 찾기
         if ((flat.contains("편의점") || flat.contains("마트"))
-                && (flat.contains("근처") || flat.contains("가까운") || flat.contains("찾"))) {
-            return nearby(92, "근처 편의점·마트 찾기", "편의점");
+                && (flat.contains("근처") || flat.contains("가까운")
+                || flat.contains("찾") || flat.contains("어디"))) {
+            return nearby(92, "근처 편의점·마트 찾기",
+                    flat.contains("마트") && !flat.contains("편의점") ? "마트" : "편의점");
         }
         // 93. 근처 화장실 찾기
         if (flat.contains("화장실")
-                && (flat.contains("근처") || flat.contains("가까운") || flat.contains("찾"))) {
+                && (flat.contains("근처") || flat.contains("가까운")
+                || flat.contains("찾") || flat.contains("어디"))) {
             return nearby(93, "근처 화장실 찾기", "화장실");
         }
         // 94. 근처 주차장 찾기
         if (flat.contains("주차장")
-                && (flat.contains("근처") || flat.contains("가까운") || flat.contains("찾"))) {
+                && (flat.contains("근처") || flat.contains("가까운")
+                || flat.contains("찾") || flat.contains("어디"))) {
             return nearby(94, "근처 주차장 찾기", "주차장");
         }
         // 95. 전기차 충전소 찾기
@@ -104,12 +108,16 @@ public class MissingFeatures {
             return nearby(95, "전기차 충전소 찾기", "전기차 충전소");
         }
         // 99. 호텔·숙소 찾기 연결
-        if (flat.contains("호텔") || flat.contains("숙소찾") || flat.contains("숙소추천")) {
+        if ((flat.contains("호텔") || flat.contains("숙소"))
+                && (flat.contains("찾") || flat.contains("추천") || flat.contains("예약")
+                || flat.contains("어디") || flat.contains("가격"))) {
             return search(99, "호텔·숙소 찾기 연결", text,
                     "호텔과 숙소를 찾아 드릴게요. 예약과 결제는 직접 확인해 주세요.");
         }
         // 101. 렌터카 찾기 연결
-        if (flat.contains("렌터카") || flat.contains("렌트카")) {
+        if ((flat.contains("렌터카") || flat.contains("렌트카"))
+                && (flat.contains("찾") || flat.contains("추천") || flat.contains("예약")
+                || flat.contains("어디") || flat.contains("가격") || flat.contains("빌리"))) {
             return search(101, "렌터카 찾기 연결", text,
                     "렌터카를 찾아 드릴게요. 예약과 결제는 직접 확인해 주세요.");
         }
@@ -140,7 +148,8 @@ public class MissingFeatures {
         }
         // 128. 캐릭터와 셀카 찍기
         if (flat.contains("같이셀카") || flat.contains("캐릭터와셀카")
-                || flat.contains("딸기와셀카") || flat.contains("셀카찍자")) {
+                || flat.contains("딸기와셀카") || flat.contains("셀카찍자")
+                || flat.contains("셀카찍어")) {
             Commands.Result r = action(128, "캐릭터와 셀카 찍기", "photo",
                     "좋아요, 셀카 찍어요. 제가 포즈를 잡을게요. 카메라도 열어 드릴게요.");
             r.launchIntent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
@@ -150,22 +159,37 @@ public class MissingFeatures {
         if (flat.contains("아침에깨워") || flat.contains("깨워줘") || flat.contains("깨워주세요")) {
             Commands.Result r = action(141, "아침에 깨워 주기", "wake",
                     "아침에 깨워 드릴게요. 알람 앱에서 시간을 맞춰 주세요.");
-            r.launchIntent = new Intent(AlarmClock.ACTION_SHOW_ALARMS);
+            java.util.regex.Matcher hm = java.util.regex.Pattern
+                    .compile("(\\d{1,2})시(\\d{1,2})?분?").matcher(flat);
+            if (hm.find()) {
+                int hour = Integer.parseInt(hm.group(1));
+                int minute = hm.group(2) == null ? 0 : Integer.parseInt(hm.group(2));
+                if (flat.contains("오후") && hour < 12) hour += 12;
+                r.reply = hour + "시 " + minute + "분에 깨워 드릴게요. 알람을 열게요.";
+                r.launchIntent = new Intent(AlarmClock.ACTION_SET_ALARM)
+                        .putExtra(AlarmClock.EXTRA_HOUR, hour)
+                        .putExtra(AlarmClock.EXTRA_MINUTES, minute)
+                        .putExtra(AlarmClock.EXTRA_SKIP_UI, false);
+            } else {
+                r.launchIntent = new Intent(AlarmClock.ACTION_SHOW_ALARMS);
+            }
             return r;
         }
         // 142. 밤에 잘 자라고 하기
         if (flat.contains("잘자라고") || flat.contains("밤인사")
-                || flat.contains("잘자") && flat.contains("말해")) {
+                || flat.equals("잘자") || flat.equals("잘자요")
+                || (flat.contains("잘자") && flat.contains("말해"))) {
             return action(142, "밤에 잘 자라고 하기", "sleep",
                     "잘 자요. 오늘도 고생했어요. 내일 또 만나요.");
         }
         // 144. 추우면 따뜻하게 입으라고 하기
-        if (flat.contains("추워") || flat.contains("춥다") || flat.contains("따뜻하게입")) {
+        if (flat.contains("따뜻하게입") || flat.contains("옷입")
+                || flat.equals("추워") || flat.equals("춥다")) {
             return reply(144, "추우면 따뜻하게 입으라고 하기",
                     "추우면 따뜻하게 입으세요. 목도리와 장갑도 챙기면 좋아요.");
         }
         // 145. 더우면 물 마시라고 하기
-        if (flat.contains("더워") || flat.contains("덥다") || flat.contains("물마시라고")) {
+        if (flat.contains("물마시라고") || flat.equals("더워") || flat.equals("덥다")) {
             return reply(145, "더우면 물 마시라고 하기",
                     "더우면 물 마시세요. 그늘에서 잠깐 쉬는 것도 좋아요.");
         }

@@ -325,7 +325,12 @@ public class MainActivity extends Activity {
         root.addView(privacy);
 
         TextView version = new TextView(this);
-        version.setText("동치미 4.10");
+        try {
+            version.setText("동치미 " + getPackageManager()
+                    .getPackageInfo(getPackageName(), 0).versionName);
+        } catch (Exception e) {
+            version.setText("동치미");
+        }
         version.setTextSize(16);
         version.setTextColor(Color.rgb(160, 130, 125));
         version.setGravity(Gravity.CENTER);
@@ -760,6 +765,10 @@ public class MainActivity extends Activity {
     }
 
     private void launchPet() {
+        launchPet(true);
+    }
+
+    private void launchPet(boolean moveBack) {
         if (Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED
@@ -789,7 +798,7 @@ public class MainActivity extends Activity {
         status.setText("다 켜졌어요. 딸기가 화면 위에 떴어요.");
         speakGuide("다 켜졌어요. 저 왔어요.");
         Toast.makeText(this, "딸기가 화면 위에 떴어요.", Toast.LENGTH_SHORT).show();
-        status.postDelayed(() -> moveTaskToBack(true), 600);
+        if (moveBack) status.postDelayed(() -> moveTaskToBack(true), 600);
     }
 
     private void refreshStatus() {
@@ -813,7 +822,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         // 설정 화면에서는 오버레이 딸기가 창을 가리지 않게 숨깁니다.
-        OverlayService.setForegroundHidden(true);
+        OverlayService.setForegroundHidden(true, "main");
         refreshStatus();
         if (chatTapStatus != null) {
             chatTapStatus.setText(ChatTapService.isEnabled(this)
@@ -829,7 +838,8 @@ public class MainActivity extends Activity {
                 .getBoolean("pet_started_once", false);
         if (!hidden && setUpBefore && Settings.canDrawOverlays(this)
                 && !OverlayService.isRunning() && !pendingStart) {
-            status.postDelayed(this::launchPet, 400);
+            // 설정을 보러 연 경우까지 화면을 내려 버리지 않습니다.
+            status.postDelayed(() -> launchPet(false), 400);
         }
         // 허용 화면에서 돌아온 경우에만 기다리지 않고 바로 시작하고 화면을 내립니다.
         // 설정 화면을 열었을 때는 시작하기 버튼을 누를 때까지 그대로 둡니다.
@@ -854,7 +864,7 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         // 설정 화면을 벗어나면 딸기가 다시 바탕화면 위에 나타납니다.
-        OverlayService.setForegroundHidden(false);
+        OverlayService.setForegroundHidden(false, "main");
     }
 
     @Override

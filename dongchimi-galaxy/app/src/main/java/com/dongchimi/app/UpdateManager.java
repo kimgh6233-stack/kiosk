@@ -123,7 +123,7 @@ public class UpdateManager {
     }
 
     private void showUpdateDialog(JSONObject info, String latestName) {
-        if (activity.isFinishing()) return;
+        if (activity.isFinishing() || activity.isDestroyed()) return;
         String notes = info.optString("notes", "");
         String message = "동치미 " + latestName + " 새 버전이 나왔어요.\n"
                 + "지금 앱 안에서 바로 받아서 설치할 수 있어요. 링크를 복사할 필요 없어요."
@@ -194,8 +194,8 @@ public class UpdateManager {
                 String expectedSha = info.optString("sha256", "");
                 String base64 = fetchText(apkUrl);
                 byte[] apk = Base64.decode(base64, Base64.DEFAULT);
-                if (expectedSha.length() > 0
-                        && !expectedSha.equalsIgnoreCase(sha256Hex(apk))) {
+                if (expectedSha.length() == 0
+                        || !expectedSha.equalsIgnoreCase(sha256Hex(apk))) {
                     throw new IllegalStateException("파일이 손상됐어요.");
                 }
                 File dir = new File(activity.getCacheDir(), "update");
