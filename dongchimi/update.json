@@ -1,7 +1,7 @@
 {
-  "versionCode": 33,
-  "versionName": "3.3",
-  "notes": "명언, 끝말잇기, 가위바위보, 주사위, 로또 재미 뽑기, 생활 알림이 생겼어요.",
+  "versionCode": 34,
+  "versionName": "3.4",
+  "notes": "행운·운세 재미 안내와 건강·공부·생활·돈 공부 연결이 생겼어요.",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "639400813f504f35edc830fc4a8248644059f5e6c9c1dcd9b6d21c00c08edec4"
+  "sha256": "e856320d6c82ceda2446f9f273bc5543aa6d33b7f0f1e6cf35cc5164f40c407c"
 }
