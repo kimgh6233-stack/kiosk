@@ -395,6 +395,11 @@ public class Commands {
             }
         }
 
+        // 생활형 보안 비서: 수상한 문자·링크·보이스피싱 경고와 공식 보안 앱 연결.
+        // 백신인 척하지 않고, 실제 검사는 디바이스 케어·V3로 넘깁니다.
+        Result security = SecurityAssistant.handle(ctx, flat, text);
+        if (security != null) return security;
+
         // 보내기·결제·삭제·송금·매수·매도·주문은 말만으로 실행하지 않습니다.
         if (flat.contains("보내") || flat.contains("전송") || flat.contains("결제")
                 || flat.contains("삭제") || flat.contains("송금") || flat.contains("이체")

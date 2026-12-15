@@ -109,6 +109,7 @@ public class OverlayService extends Service {
     private boolean acting = false;
     private int actionGeneration = 0;
     private boolean facingLeft = false;
+    private double facingAngleDeg = 90.0; // 지금 바라보는 방향, 90도=앞(아래쪽)
     private boolean forceSideView = false;
     private int breatheGeneration = 0;
     private boolean foregroundHidden = false;
@@ -993,8 +994,10 @@ public class OverlayService extends Service {
             lookAroundNow();              // 가만히 서서 돌아보기
         } else if (roll < 62) {
             wanderFreely(false);          // 천천히 걷기
-        } else if (roll < 68) {
+        } else if (roll < 65) {
             wanderFreely(true);           // 뛰기
+        } else if (roll < 68) {
+            runToEdgeAndBump();           // 달려가다 화면 끝·모서리에 부딪히기
         } else if (roll < 76) {
             goSitOnObject();              // 아이콘·글자 덩어리 위에 앉기
         } else if (roll < 82) {
@@ -1127,6 +1130,8 @@ public class OverlayService extends Service {
         int startY = clampY(cell[2] - dp(WIN_H_DP) / 2);
         animateTo(startX, startY, 800 + random.nextInt(500), dp(18), () -> {
             int landX = clampX(cell[0] + (toRight ? dp(10) : -dp(WIN_W_DP) - dp(10)));
+            // 점프하며 놀 땐 방긋 웃는 표정입니다.
+            setPetImage(R.drawable.happy);
             if (random.nextInt(100) < 35) say("폴짝!", false, 900);
             // 높이 뛰었다가 반대편에 착지합니다.
             animateTo(landX, startY, 650, dp(72), () -> {
@@ -1473,6 +1478,22 @@ public class OverlayService extends Service {
                 }).start();
     }
 
+
+    /** 화면 끝이나 모서리로 달려가다 부딪히는 자율 행동입니다. */
+    private void runToEdgeAndBump() {
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        int w = dm.widthPixels;
+        int h = dm.heightPixels;
+        boolean toRight = random.nextBoolean();
+        boolean corner = random.nextInt(100) < 40;
+        int targetX = toRight ? clampX(w) : clampX(0);
+        int targetY = corner
+                ? clampY(random.nextBoolean() ? 0 : h)
+                : clampY(params.y + (random.nextBoolean() ? dp(60) : -dp(60)));
+        animateTo(targetX, targetY, 800 + random.nextInt(600), dp(28),
+                () -> bumpPain(toRight));
+    }
+
     /** 물체나 화면 가장자리에 부딪히면 잠깐 아파하는 반응입니다. */
     private void bumpPain(boolean bumpedRight) {
         if (destroyed || pet == null || touching) return;
@@ -1482,7 +1503,7 @@ public class OverlayService extends Service {
         float face = facingLeft ? -1f : 1f;
         float recoil = bumpedRight ? -dp(6) : dp(6);
         float tilt = bumpedRight ? -7f : 7f;
-        setPetImage(R.drawable.sad);
+        setPetImage(R.drawable.surprised);
         say(random.nextBoolean() ? "아야!" : "앗, 부딪혔어요.", false, 1100);
         pet.animate().rotation(tilt).translationX(recoil).translationY(-dp(6))
                 .scaleX(face * 0.94f).scaleY(1.05f).setDuration(140)
@@ -1509,7 +1530,8 @@ public class OverlayService extends Service {
         final int generation = ++actionGeneration;
         stopBreathing();
         float face = facingLeft ? -1f : 1f;
-        setPetImage(R.drawable.idle);
+        // 앉아 있을 땐 싱글벙글 웃는 표정입니다.
+        setPetImage(R.drawable.happy);
         // 천천히 눌리며 앉았다가 잠시 쉬고 일어납니다.
         pet.animate().scaleX(face * 1.05f).scaleY(0.9f).translationY(dp(7)).rotation(0f)
                 .setDuration(420)
@@ -1611,11 +1633,15 @@ public class OverlayService extends Service {
      * 빈 공간을 터치해 달려올 때는 옆모습을 유지합니다.
      */
     private int directionImage(int dx, int dy, boolean forceSide) {
-        if (forceSide) {
-            return dx < 0 || (dx == 0 && facingLeft)
-                    ? R.drawable.side_left : R.drawable.side_right;
-        }
-        double angle = Math.toDegrees(Math.atan2(dy, dx));
+        // 터치한 자리로 달려갈 때도 옆모습으로 고정하지 않습니다.
+        // 실제 이동 방향과 바라보는 방향이 항상 같아야 뒤로 걷지 않습니다.
+        return directionImageFromAngle(Math.toDegrees(Math.atan2(dy, dx)));
+    }
+
+    /** 각도를 8방향 그림으로 바꿉니다. 0도=오른쪽, 90도=앞(아래), -90도=뒤(위)입니다. */
+    private int directionImageFromAngle(double angle) {
+        while (angle >= 180) angle -= 360;
+        while (angle < -180) angle += 360;
         if (angle >= -22.5 && angle < 22.5) return R.drawable.side_right;
         if (angle >= 22.5 && angle < 67.5) return R.drawable.diag_front_right;
         if (angle >= 67.5 && angle < 112.5) return R.drawable.front;
@@ -1635,69 +1661,83 @@ public class OverlayService extends Service {
         final int fromY = params.y;
         final long start = System.currentTimeMillis();
         final int generation = ++moveGeneration;
-        final boolean turnLeft = targetX < fromX - dp(6);
-        final boolean turnRight = targetX > fromX + dp(6);
-        final float fromFace = facingLeft ? -1f : 1f;
-        final float toFace = turnLeft ? -1f : (turnRight ? 1f : fromFace);
-        facingLeft = toFace < 0;
         moving = true;
         lookGeneration++;
         stopBreathing();
-        // 걷는 방향에 맞는 몸을 보여 줍니다. 8방향 그림은 뒤집지 않습니다.
-        // 앞, 앞우45도, 우, 뒤우45도, 뒤, 뒤좌45도, 좌, 앞좌45도 순서입니다.
         final int dx = targetX - fromX;
         final int dy = targetY - fromY;
-        final boolean directionalView = forceSideView
-                || Math.hypot(dx, dy) > dp(24);
-        if (pet != null && directionalView) {
-            setPetImage(directionImage(dx, dy, forceSideView));
+        final double distance = Math.hypot(dx, dy);
+        // 이동 방향이 곧 바라보는 방향입니다. 짧은 이동도 예외 없이 맞춥니다.
+        final double targetAngle = distance > 1
+                ? Math.toDegrees(Math.atan2(dy, dx)) : facingAngleDeg;
+        facingLeft = Math.cos(Math.toRadians(targetAngle)) < 0;
+        if (pet != null) {
+            pet.animate().cancel();
+            // 이전 표정 그림의 좌우 뒤집기가 남아 있으면 방향 그림이 거꾸로 보입니다.
+            pet.setScaleX(1f);
+            pet.setScaleY(1f);
+            pet.setRotation(0f);
+            pet.setTranslationX(0f);
+            pet.setTranslationY(0f);
+            setPetImage(directionImageFromAngle(facingAngleDeg));
         }
+        final int[] lastImage = {directionImageFromAngle(facingAngleDeg)};
         Runnable step = new Runnable() {
             @Override
             public void run() {
                 if (destroyed || generation != moveGeneration || touching) return;
                 long elapsed = System.currentTimeMillis() - start;
-                float t = Math.min(1f, elapsed / (float) durationMs);
-                float eased = t < 0.5f ? 2f * t * t : 1f - (float) Math.pow(-2f * t + 2f, 2) / 2f;
-                int hops = Math.max(2, Math.min(7, Math.abs(targetX - fromX) / Math.max(1, dp(62))));
+                float t = Math.min(1f, elapsed / (float) Math.max(1, durationMs));
+                // 천천히 출발해 천천히 멈추는 부드러운 가속·감속입니다.
+                float eased = t * t * (3f - 2f * t);
+                // 몸은 한 번에 휙 돌지 않고, 가까운 쪽으로 45도씩 자연스럽게 돌아갑니다.
+                double diff = targetAngle - facingAngleDeg;
+                while (diff >= 180) diff -= 360;
+                while (diff < -180) diff += 360;
+                double maxTurn = 540.0 * 16.0 / 1000.0; // 한 프레임에 도는 최대 각도
+                if (Math.abs(diff) <= maxTurn) facingAngleDeg = targetAngle;
+                else facingAngleDeg += Math.signum(diff) * maxTurn;
+                int image = directionImageFromAngle(facingAngleDeg);
+                if (pet != null && image != lastImage[0]) {
+                    lastImage[0] = image;
+                    setPetImage(image);
+                }
+                int hops = Math.max(2, Math.min(7, (int) (distance / Math.max(1, dp(62)))));
                 float phase = (t * hops) % 1f;
                 double hopWave = Math.sin(Math.PI * phase);
-                params.x = Math.round(fromX + (targetX - fromX) * eased);
-                params.y = Math.round(fromY + (targetY - fromY) * eased
-                        - (float) Math.pow(hopWave, 0.82) * hopHeightPx);
+                params.x = clampX(Math.round(fromX + dx * eased));
+                params.y = clampY(Math.round(fromY + dy * eased
+                        - (float) Math.pow(hopWave, 0.82) * hopHeightPx));
                 if (pet != null && !dancing) {
-                    // 방향을 바꿀 때 종이처럼 얇아지지 않게 어깨를 돌리듯 몸통만 좁힙니다.
-                    float turnP = Math.min(1f, elapsed / 390f);
-                    float turnWidth = fromFace == toFace ? 1f
-                            : 0.6f + 0.4f * (float) Math.abs(Math.cos(Math.PI * turnP));
-                    float face = directionalView ? 1f : (turnP < 0.5f ? fromFace : toFace);
+                    // 걷는 박자에 맞춰 몸이 살짝 눌렸다 펴집니다. 좌우 뒤집기는 없습니다.
                     double squash = Math.cos(2 * Math.PI * phase);
-                    pet.setScaleX(face * turnWidth * (1f + (float) squash * 0.032f));
-                    pet.setScaleY(1f - (float) squash * 0.04f);
-                    float lean = Math.max(-1.5f, Math.min(1.5f, (targetX - fromX) / (float) dp(90)));
-                    pet.setRotation((float) Math.sin(2 * Math.PI * phase) * 1.1f + lean * 0.5f);
+                    pet.setScaleX(1f + (float) squash * 0.03f);
+                    pet.setScaleY(1f - (float) squash * 0.038f);
+                    double lean = Math.max(-1.5, Math.min(1.5, dx / (double) dp(90)));
+                    pet.setRotation((float) (Math.sin(2 * Math.PI * phase) * 1.0 + lean * 0.4));
                     pet.setTranslationX((float) Math.sin(2 * Math.PI * phase) * dp(1));
                     pet.setTranslationY(0f);
                 }
-                params.x = clampX(params.x);
-                params.y = clampY(params.y);
                 safeUpdate();
                 if (t < 1f) {
                     handler.postDelayed(this, 16);
                 } else if (pet != null) {
                     moving = false;
+                    facingAngleDeg = targetAngle;
                     // 착지할 때 한 번 눌렸다가 숨 쉬는 움직임으로 돌아갑니다.
                     pet.animate().rotation(0f).translationX(0f).translationY(0f)
-                            .scaleX((directionalView ? 1f : toFace) * 1.08f).scaleY(0.9f).setDuration(110)
+                            .scaleX(1.08f).scaleY(0.9f).setDuration(110)
                             .withEndAction(() -> pet.animate()
-                                    .scaleX(directionalView ? 1f : toFace).scaleY(1f).setDuration(190)
+                                    .scaleX(1f).scaleY(1f).setDuration(190)
                                     .withEndAction(() -> {
                                         if (!destroyed && !dancing && !touching) {
                                             if (onDone != null) {
                                                 onDone.run();
                                             } else {
+                                                // 멈추면 앞모습으로 천천히 돌아옵니다.
+                                                facingAngleDeg = 90.0;
                                                 setPetImage(R.drawable.idle);
-                                                pet.setScaleX(facingLeft ? -1f : 1f);
+                                                pet.setScaleX(1f);
                                                 breathe();
                                             }
                                         }
