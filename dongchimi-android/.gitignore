@@ -1,3 +1,4 @@
 .tools/
 build/
 signing/
+__pycache__/
