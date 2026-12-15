@@ -1,8 +1,8 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, callName, wakeForms, CHARACTERS, assignCharacter, nextCharacter, parseLocal, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl } from './commands.js?v=51';
-import { FACE_3D } from './faces3d.js?v=51';
+import { isWake, callName, wakeForms, CHARACTERS, assignCharacter, nextCharacter, parseLocal, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl } from './commands.js?v=52';
+import { FACE_3D } from './faces3d.js?v=52';
 
-const VER = '51';             // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
+const VER = '52';             // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
 let lastErrorToastAt = 0;
 function showToast(message, ms = 4200) {
   try {
@@ -1630,8 +1630,16 @@ function petScaleNow() {
   if (document.body.dataset.homePage === '2') return 0.74;
   return screenMode() ? 0.9 : 1;   // 홈과 옆 페이지는 같은 크기로 크게 보인다
 }
+// 저장된 아이콘 그림이 깨져 있으면 실제 아이콘 그림을 덮지 않게 한다.
+function validIconSrc(src) {
+  return typeof src === 'string' && src.length > 100 && /^data:image\/(png|jpeg|webp|gif);base64,/.test(src);
+}
+function storedIconSrc(name) {
+  const src = name && store.videoIcons ? store.videoIcons[name] : '';
+  return validIconSrc(src) ? src : '';
+}
 function iconSrcFor(name) {
-  return (name && (store.videoIcons[name] || (videoIconsCache && videoIconsCache[name]))) || '';
+  return (name && (storedIconSrc(name) || (videoIconsCache && videoIconsCache[name]))) || '';
 }
 // 딸기가 아이콘 옆으로 와서 머리 위에 들고 같이 이동한다.
 function carryPetTo(x, y) {
@@ -2066,7 +2074,7 @@ function iconSignature(src) {
 async function knownIconSignatures() {
   if (iconSigCache) return iconSigCache;
   const sharp = await loadVideoIcons();
-  const all = { ...sharp, ...store.videoIcons };
+  const all = { ...sharp, ...Object.fromEntries(Object.entries(store.videoIcons || {}).filter(([, src]) => validIconSrc(src))) };
   const entries = await Promise.all(Object.entries(all).map(async ([name, src]) => [name, await iconSignature(src)]));
   iconSigCache = entries.filter(([, sig]) => sig);
   return iconSigCache;
@@ -2265,6 +2273,7 @@ function isEmptyKnownCell(key) {
 }
 // 사진 속 빨간 알림 숫자는 멈춰 있어, 폴더·독 폴더·단일 아이콘 모두 지워서 보여 준다.
 let renderThumbsSeq = 0;
+let renderThumbsRetry = 0;
 async function renderFolderThumbs() {
   const seq = ++renderThumbsSeq;
   const wrap = document.querySelector('#folder-thumbs');
@@ -2272,7 +2281,12 @@ async function renderFolderThumbs() {
   if (!screenMode()) { wrap.innerHTML = ''; return; }
   const sharp = await loadVideoIcons();
   if (seq !== renderThumbsSeq) return;
-  const all = { ...sharp, ...(store.videoIcons || {}) };
+  const all = { ...sharp, ...Object.fromEntries(Object.entries(store.videoIcons || {}).filter(([, src]) => validIconSrc(src))) };
+  // 아이콘 그림을 아직 못 불러왔으면 회색 점으로 굳히지 않고 곧 다시 그린다.
+  if (!Object.keys(sharp).length && renderThumbsRetry < 8) {
+    renderThumbsRetry += 1;
+    setTimeout(() => { if (screenMode()) renderFolderThumbs(); }, 1200);
+  } else if (Object.keys(sharp).length) renderThumbsRetry = 0;
   const folders = currentFolders();
   const singles = new Map(singleIconEntries().map((ic) => [ic.homeKey, ic]));
   const keys = new Set([...Object.keys(folders), ...singles.keys()]);
@@ -2303,9 +2317,14 @@ async function renderFolderThumbs() {
         if (src) {
           const img = document.createElement('img');
           img.src = src; img.alt = '';
-          img.addEventListener('error', () => { mini.textContent = ''; mini.classList.add('mini-fallback'); }, { once: true });
+          img.addEventListener('error', () => {
+            // 저장된 그림이 깨졌으면 실제 아이콘 그림으로 바꿔 본다. 회색 점은 그리지 않는다.
+            if (sharp[name] && img.src !== sharp[name]) { img.src = sharp[name]; return; }
+            img.remove(); mini.classList.add('mini-empty');
+            if (renderThumbsRetry < 8) { renderThumbsRetry += 1; setTimeout(() => { if (screenMode()) renderFolderThumbs(); }, 1200); }
+          }, { once: false });
           mini.appendChild(img);
-        } else { mini.textContent = ''; mini.classList.add('mini-fallback'); }
+        } else { mini.classList.add('mini-empty'); }
         thumb.appendChild(mini);
       });
       panel.appendChild(thumb);
@@ -2326,7 +2345,7 @@ async function renderFolderThumbs() {
         box.appendChild(img);
       } else {
         const fallback = document.createElement('span');
-        fallback.className = 'home-single-fallback';
+        fallback.className = 'home-single-fallback mini-empty';
         fallback.textContent = '';
         box.appendChild(fallback);
       }
@@ -2439,7 +2458,7 @@ async function autoMatchLayout(items) {
   if (!miniGroups.length) return null;
   const known = await knownIconSignatures();
   if (!known.length) return null;
-  const { identifyFolderIcon } = await import('./scan.js?v=51');
+  const { identifyFolderIcon } = await import('./scan.js?v=52');
   const slots = [];
   for (const group of miniGroups) {
     for (const [index, it] of group.minis) {
@@ -2703,7 +2722,7 @@ async function askFolderItemName(folder, item, btn) {
   placePetBelowFolder();
   ripple(pt.x, pt.y);
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=51'); img = await iconPreview(store.shot, innerWidth, item.source, { tight: true }); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=52'); img = await iconPreview(store.shot, innerWidth, item.source, { tight: true }); } catch { img = ''; }
   say(item.name ? `이 아이콘 이름이 '${item.name}'이 맞나요? 틀리면 고쳐 주세요.` : '이 아이콘 이름이 뭐예요? 한 번만 알려 주시면 기억할게요.', {
     speak: false,
     img,
@@ -2756,13 +2775,27 @@ function placePetBelowFolder() {
   pet.style.transform = `translate(${st.x + (st.pageOffsetX || 0)}px, ${st.y}px) rotate(${st.tilt || 0}deg)`;
 }
 let videoIconsCache = null;
+let videoIconsPromise = null;
+// 아이콘 그림 불러오기가 한 번 실패해도 빈 상태로 굳히지 않는다.
+// 배포 직후나 오프라인 껍데기가 바뀌는 순간에 실패하면, 주소를 바꿔 다시 받아 온다.
 async function loadVideoIcons() {
-  if (videoIconsCache) return videoIconsCache;
-  try { videoIconsCache = (await import('./icons.js?v=51')).VIDEO_ICONS || {}; }
-  catch { videoIconsCache = {}; }
-  return videoIconsCache;
+  if (videoIconsCache && Object.keys(videoIconsCache).length) return videoIconsCache;
+  if (videoIconsPromise) return videoIconsPromise;
+  videoIconsPromise = (async () => {
+    const urls = ['./icons.js?v=52', './icons.js', `./icons.js?v=52&r=${Date.now()}`, `./icons.js?t=${Date.now()}`];
+    for (const url of urls) {
+      try {
+        const icons = (await import(url)).VIDEO_ICONS || {};
+        if (Object.keys(icons).length) { videoIconsCache = icons; return icons; }
+      } catch { /* 다음 주소로 다시 시도한다 */ }
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+    return {};
+  })();
+  try { return await videoIconsPromise; }
+  finally { videoIconsPromise = null; }
 }
-loadVideoIcons();
+loadVideoIcons().then((icons) => { if (Object.keys(icons).length) renderFolderThumbs(); });
 function folderForSeedKey(key) {
   const seed = seedFolderFor(key);
   if (!seed) return null;
@@ -2965,15 +2998,15 @@ async function openFolder(folder, tapPt = null) {
     // 아이콘 그림은 작은 폴더 썸네일을 늘리지 않는다.
     // 영상에서 폴더가 열린 큰 화면으로 잘라 둔 선명한 그림을 이름으로 먼저 찾고,
     // 없을 때만 바탕 사진의 작은 아이콘을 안쪽으로 좁게 잘라 회색 띠 없이 보여 준다.
-    const sharpSrc = (item.name && (store.videoIcons[item.name] || sharpIcons[item.name])) || '';
+    const sharpSrc = (item.name && (storedIconSrc(item.name) || sharpIcons[item.name])) || '';
     if (sharpSrc) { img.src = sharpSrc; btn.classList.add('has-img'); }
     else if (item.name) {
-      import('./scan.js?v=51')
+      import('./scan.js?v=52')
         .then(({ identifyFolderIcon }) => identifyFolderIcon(store.shot, innerWidth, item.source))
         .then(({ src }) => { if (src) { img.src = src; btn.classList.add('has-img'); } })
         .catch(() => {});
     } else {
-      import('./scan.js?v=51')
+      import('./scan.js?v=52')
         .then(({ identifyFolderIcon }) => identifyFolderIcon(store.shot, innerWidth, item.source))
         .then(({ src, name: foundName }) => {
           if (src) { img.src = src; btn.classList.add('has-img'); }
@@ -2985,7 +3018,7 @@ async function openFolder(folder, tapPt = null) {
             btn.setAttribute('aria-label', foundName);
             saveFolderItem(folder, item, foundName);
             loadVideoIcons().then((VIDEO_ICONS) => {
-              const sharp = store.videoIcons[foundName] || VIDEO_ICONS[foundName];
+              const sharp = storedIconSrc(foundName) || VIDEO_ICONS[foundName];
               if (sharp) { img.src = sharp; btn.classList.add('has-img'); }
             }).catch(() => {});
           }
@@ -3558,7 +3591,7 @@ async function startPicking({ all = false, auto = false } = {}) {
   say('아이콘 이름을 읽고 있어요', { speak: false });
   let items = [];
   try {
-    const { scanIcons } = await import('./scan.js?v=51');
+    const { scanIcons } = await import('./scan.js?v=52');
     items = await scanIcons(store.shot, innerWidth, shotH(), safeTop() + 6, (status, p) => {
       const first = /load|initializ/i.test(status);
       bubbleText.textContent = first ? `글자 읽는 도구 준비 중 ${Math.round(p * 100)}%\n(처음 한 번만 조금 걸려요)` : `아이콘 이름을 읽고 있어요 ${Math.round(p * 100)}%`;
@@ -3651,7 +3684,7 @@ async function askName(it, n) {
   picking.mode = 'name';
   setFace('listen');
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=51'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=52'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
   if (!picking) return;
   say(`이 아이콘 이름이 뭐예요? ${n}`, {
     speak: false,
@@ -3980,7 +4013,7 @@ async function showIconInfo(ic) {
   document.body.classList.add('naming');
   if (navigator.vibrate) navigator.vibrate(15);
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=51'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=52'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('think');
   say(`이 아이콘은 '${ic.name}' 이름으로 기억하고 있어요. 틀렸으면 고쳐 주세요.`, {
@@ -4053,7 +4086,7 @@ async function askSlotName(sl, tapPt = null) {
   if (seq !== iconTapSeq) return;
   document.body.classList.add('naming');
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=51'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=52'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('listen');
   say('이 아이콘 이름이 뭐예요? 한 번만 알려 주시면 기억할게요.', {
@@ -4233,15 +4266,19 @@ function libraryIcon(app, className) {
   img.alt = '';
   img.className = className;
   img.dataset.app = app;
-  if (store.videoIcons[app]) img.src = store.videoIcons[app];
-  else img.src = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="24" fill="#2c2c2e"/><circle cx="50" cy="42" r="14" fill="#48484a"/><rect x="30" y="64" width="40" height="8" rx="4" fill="#48484a"/></svg>');
+  const stored = storedIconSrc(app);
+  if (stored) img.src = stored;
+  else if (videoIconsCache && videoIconsCache[app]) img.src = videoIconsCache[app];
+  else img.classList.add('mini-empty');
   return img;
 }
 function fillLibraryIcons(root) {
-  import('./icons.js?v=51').then(({ VIDEO_ICONS }) => {
+  loadVideoIcons().then((VIDEO_ICONS) => {
     for (const img of root.querySelectorAll('img[data-app]')) {
-      if (img.src.startsWith('data:image/svg') && VIDEO_ICONS[img.dataset.app]) img.src = VIDEO_ICONS[img.dataset.app];
+      const src = storedIconSrc(img.dataset.app) || VIDEO_ICONS[img.dataset.app];
+      if (src && img.src !== src) { img.src = src; img.classList.remove('mini-empty'); }
     }
+    if (!Object.keys(VIDEO_ICONS).length) setTimeout(() => { if (root.isConnected) fillLibraryIcons(root); }, 1500);
   }).catch(() => {});
 }
 function openLibraryApp(app, el) {
@@ -4280,8 +4317,8 @@ function renderPage() {
     btn.setAttribute('aria-label', '동치미');
     const icon = document.createElement('img');
     icon.alt = '';
-    icon.src = 'icon-180.png?v=51';
-    icon.addEventListener('error', () => { icon.src = 'faces/idle.png?v=51'; }, { once: true });
+    icon.src = 'icon-180.png?v=52';
+    icon.addEventListener('error', () => { icon.src = 'faces/idle.png?v=52'; }, { once: true });
     const label = document.createElement('span');
     label.textContent = '동치미';
     btn.append(icon, label);
@@ -4314,14 +4351,16 @@ function renderPage() {
         const mini = document.createElement('img');
         mini.alt = '';
         mini.dataset.app = single.name;
-        mini.src = store.videoIcons[single.name] || 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="24" fill="#2c2c2e"/><circle cx="50" cy="42" r="14" fill="#48484a"/><rect x="30" y="64" width="40" height="8" rx="4" fill="#48484a"/></svg>');
+        const singleSrc = storedIconSrc(single.name) || (videoIconsCache && videoIconsCache[single.name]);
+        if (singleSrc) mini.src = singleSrc; else mini.classList.add('mini-empty');
         folderBtn.appendChild(mini);
       }
       for (const app of (!single && seed ? seed.apps.filter(Boolean).slice(0, 9) : [])) {
         const mini = document.createElement('img');
         mini.alt = '';
         mini.dataset.app = app;
-        if (store.videoIcons[app]) mini.src = store.videoIcons[app];
+        const miniSrc = storedIconSrc(app) || (videoIconsCache && videoIconsCache[app]);
+        if (miniSrc) mini.src = miniSrc; else mini.classList.add('mini-empty');
         folderBtn.appendChild(mini);
       }
       folderBtn.addEventListener('click', () => {
@@ -4338,11 +4377,7 @@ function renderPage() {
       });
       dock.appendChild(folderBtn);
     }
-    import('./icons.js?v=51').then(({ VIDEO_ICONS }) => {
-      for (const mini of dock.querySelectorAll('img[data-app]')) {
-        if ((!mini.src || mini.src.startsWith('data:image/svg')) && VIDEO_ICONS[mini.dataset.app]) mini.src = VIDEO_ICONS[mini.dataset.app];
-      }
-    }).catch(() => {});
+    fillLibraryIcons(dock);
     side.append(btn, search, dock);
     content.append(side);
     return;
@@ -4620,7 +4655,7 @@ async function importHomeVideo(file) {
     review.value = videoReviewText(store.videoFolders || VIDEO_HOME_FOLDERS);
     return false;
   }
-  const { readFrameLabels, layoutOfFrame, cropLargeFolderIcons } = await import('./scan.js?v=51');
+  const { readFrameLabels, layoutOfFrame, cropLargeFolderIcons } = await import('./scan.js?v=52');
   const beforeVideo = currentFolders();
   const found = currentFolders();
   let matchedFolders = 0;
@@ -4708,7 +4743,7 @@ async function importHomeVideo(file) {
   try {
     const entries = Object.entries(store.videoIcons);
     if (!entries.length) return;
-    const { removeBadgeFromIcon } = await import('./scan.js?v=51');
+    const { removeBadgeFromIcon } = await import('./scan.js?v=52');
     const out = {};
     let changed = false;
     for (const [name, src] of entries) {
@@ -4946,5 +4981,5 @@ document.addEventListener('keydown', (e) => {
 addEventListener('offline', () => showToast('인터넷이 끊겼어요. 저장된 화면으로 계속 쓸 수 있어요.'));
 addEventListener('online', () => showToast('인터넷이 다시 연결됐어요.'));
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  addEventListener('load', () => { navigator.serviceWorker.register('sw.js?v=51').catch(() => {}); });
+  addEventListener('load', () => { navigator.serviceWorker.register('sw.js?v=52').catch(() => {}); });
 }

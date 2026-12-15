@@ -1056,7 +1056,7 @@ button { -webkit-appearance: none; appearance: none; }
 .library-search input { font-size: 18px; width: 118px; }
 #library-body { padding-top: 2px; }
 .mini-fallback, .home-single-fallback, .drag-single-fallback {
-  background: radial-gradient(circle at 50% 42%, #48484a 0 22%, transparent 23%), #2c2c2e;
+  background: transparent;
   color: transparent; font-size: 0;
 }
 /* 위젯 아래 옛 사진 점선이 보이지 않게 위젯을 조금 더 덮는다. */
@@ -1070,3 +1070,13 @@ button { -webkit-appearance: none; appearance: none; }
 #bubble.has-field { max-width: min(280px, calc(100vw - 24px)); }
 /* 이름은 투명한 바탕 위에 한 번만 쓴다. 검은 띠가 보이지 않는다. */
 .layout-label { background: transparent; text-shadow: 0 1px 3px rgba(0,0,0,0.85); }
+
+/* v52: 아이콘 그림을 못 불러와도 회색 점으로 보여 주지 않는다.
+   그림이 올 때까지 투명하게 비워 두고, 실제 아이콘 그림이 오면 채운다. */
+.mini-fallback, .home-single-fallback, .drag-single-fallback, .mini-empty {
+  background: transparent !important;
+  color: transparent !important;
+  font-size: 0 !important;
+  box-shadow: none !important;
+}
+img.mini-empty { visibility: hidden; }
