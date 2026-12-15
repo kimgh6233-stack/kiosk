@@ -1111,3 +1111,29 @@ img.mini-empty { visibility: hidden; }
   #flip { transition: none; }
   #hop img.mongle-img { animation: none; }
 }
+
+
+/* v54: 옆모습·뒷모습 그림은 이미 방향이 정해져 있어 거울처럼 뒤집지 않는다. */
+#pet[data-view="sideLeft"] #flip,
+#pet[data-view="sideRight"] #flip,
+#pet[data-view="back"] #flip { transform: none !important; }
+
+/* v54: 폴더 화면 이름 겹침 방지.
+   긴 이름은 두 줄까지만 보이고, 다음 줄 아이콘 위로 넘치지 않는다. */
+.folder-panel { overflow-y: auto; }
+.folder-head h2 { overflow-wrap: anywhere; word-break: keep-all; }
+#folder-grid { grid-auto-rows: minmax(112px, auto); gap: 20px 14px; align-items: start; }
+.folder-item { align-self: start; }
+.folder-item-label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  height: 34px; min-height: 34px; max-height: 34px;
+  overflow: hidden;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+body.folder-open .layout-cell,
+body.folder-open .live-widget,
+body.page-open .layout-cell { visibility: hidden !important; }
