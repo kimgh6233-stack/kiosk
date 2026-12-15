@@ -1,7 +1,7 @@
 {
-  "versionCode": 54,
-  "versionName": "4.14",
-  "notes": "두 번 누르면 바로 듣는 것을 고쳤어요. 이름 부르기 상시 듣기는 기기 안에서만 하고, 듣는 중에는 딸기 옆에 표시가 떠요. 화면을 돌려도 몸통과 귀가 잘리지 않게 했고, 버스 도착 안내는 한 번 더 읽어 봐요.",
+  "versionCode": 55,
+  "versionName": "4.15",
+  "notes": "채팅 눌러 주기가 음성 창 종료로 취소되지 않게 했고, 누르기 직전에 화면을 다시 확인해 보내기·결제 같은 버튼은 누르지 않아요. 배정 캐릭터도 표정이 바뀌고, 말하기 방식을 고르기 전에는 말풍선으로만 말해요.",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "ff62b1da874731cb31762d9a06e512b12e75d0649150c9f50fd3b4867bc531ec"
+  "sha256": "acac89e6370654a26e7a1f7ad6d790f2fb036bdc20d26599e28afa83eacf7ef6"
 }

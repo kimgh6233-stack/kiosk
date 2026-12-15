@@ -63,16 +63,14 @@ public final class CharacterStore {
     private CharacterStore() {
     }
 
-    /** 배정 캐릭터 그림을 넣습니다. 토끼 후드는 표정 그림을 그대로 씁니다. */
+    /**
+     * 표정 그림을 넣고 배정 캐릭터의 후드 색을 입힙니다.
+     * 얼굴은 딸기와 같고 겉만 다르므로, 표정이 바뀌어도 캐릭터가 유지됩니다.
+     */
     public static void applyCharacter(ImageView view, Character character, int fallbackRes) {
         if (view == null) return;
-        if (character != null && character.imageRes != 0) {
-            view.clearColorFilter();
-            view.setImageResource(character.imageRes);
-        } else {
-            view.setImageResource(fallbackRes);
-            applyTint(view, character);
-        }
+        view.setImageResource(fallbackRes);
+        applyTint(view, character);
     }
 
     /** 배정 캐릭터마다 후드 색이 눈에 보이게 달라지도록 그림 색을 바꿉니다. */

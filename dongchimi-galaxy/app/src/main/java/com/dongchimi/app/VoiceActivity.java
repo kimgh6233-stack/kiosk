@@ -48,6 +48,8 @@ public class VoiceActivity extends Activity {
     private boolean listening = false;
     private boolean handled = false;
     private int missCount = 0;
+    private int busyRetryCount = 0;
+    private int listenToken = 0;
     private boolean retryShown = false;
     private static final int REQ_MIC = 21;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -389,7 +391,9 @@ public class VoiceActivity extends Activity {
                     listening = false;
                     if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
                         showMicGuide();
-                    } else if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) {
+                    } else if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY
+                            && busyRetryCount < 3) {
+                        busyRetryCount++;
                         handler.postDelayed(() -> {
                             if (!handled && !isFinishing()) startListening();
                         }, 900);
@@ -423,16 +427,8 @@ public class VoiceActivity extends Activity {
                             heardView.setText("“" + partialText + "”");
                             heardView.setVisibility(View.VISIBLE);
                         }
-                        // 버스 번호가 들리면 끝까지 기다리지 않고 바로 연결합니다.
-                        String flatPartial = Commands.normalizeNumbers(partialText.replace(" ", ""));
-                        boolean appWords = flatPartial.contains("카카오톡") || flatPartial.contains("카톡")
-                                || flatPartial.contains("열어") || flatPartial.contains("전화")
-                                || flatPartial.contains("유튜브") || flatPartial.contains("네이버");
-                        if (!handled && !appWords && flatPartial.matches(".*\\d{3,5}.*")
-                                && ((flatPartial.contains("버스") && flatPartial.contains("언제"))
-                                || flatPartial.matches("\\d{3,5}"))) {
-                            handleHeard(heard);
-                        }
+                        // 버스 번호도 최종 결과에서만 확정합니다.
+                        // 부분 인식이 숫자를 잘못 읽으면 엉뚱한 버스를 찾기 때문입니다.
                     }
                 }
                 @Override public void onEvent(int eventType, Bundle params) { }
@@ -447,7 +443,7 @@ public class VoiceActivity extends Activity {
         i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5);
         i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
         i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
-        i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false);
+        i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
         i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2500);
         i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2500);
         i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 1200);
@@ -455,6 +451,15 @@ public class VoiceActivity extends Activity {
             listening = true;
             startAliveWhileListening();
             recognizer.startListening(i);
+            // 인식기가 응답하지 않으면 닫기·텍스트 입력으로 넘어갑니다.
+            final int token = ++listenToken;
+            handler.postDelayed(() -> {
+                if (token == listenToken && listening && !handled
+                        && !isFinishing()) {
+                    listening = false;
+                    showTextFallback();
+                }
+            }, 15000);
         } catch (Exception e) {
             showRetry("음성 인식을 열지 못했어요.");
         }
@@ -565,22 +570,28 @@ public class VoiceActivity extends Activity {
                 return;
             }
             // 음성 창을 닫아 카카오톡이 보이게 한 뒤, 딸기가 가서 눌러 줍니다.
+            // 예약은 음성 창 핸들러에 묶지 않습니다. 창이 닫혀도 취소되지 않게요.
+            android.content.Context appCtx = getApplicationContext();
+            android.os.Handler mainHandler =
+                    new android.os.Handler(android.os.Looper.getMainLooper());
             if (OverlayService.isRunning()) {
-                Intent svc = new Intent(this, OverlayService.class);
+                Intent svc = new Intent(appCtx, OverlayService.class);
                 svc.setAction(isScroll ? OverlayService.ACTION_SCROLL
                         : OverlayService.ACTION_TAP_CHAT);
                 svc.putExtra(OverlayService.EXTRA_TEXT,
                         isScroll ? r.appName.substring("__scroll__:".length()) : who);
-                // 음성 창이 먼저 닫힌 뒤에 찾도록 늦춰 보냅니다.
-                handler.postDelayed(() -> {
-                    try { startService(svc); } catch (Exception ignored) { }
-                }, 800);
+                mainHandler.postDelayed(() -> {
+                    try { appCtx.startService(svc); } catch (Exception ignored) { }
+                }, 900);
             } else {
-                ChatTapService tapper = ChatTapService.running();
-                if (tapper != null) {
-                    if (isScroll) tapper.scrollScreen(r.appName.endsWith("down"));
-                    else tapper.findAndTap(who);
-                }
+                final boolean scrollDown = r.appName.endsWith("down");
+                mainHandler.postDelayed(() -> {
+                    ChatTapService tapper = ChatTapService.running();
+                    if (tapper != null) {
+                        if (isScroll) tapper.scrollScreen(scrollDown);
+                        else tapper.findAndTap(who);
+                    }
+                }, 900);
             }
             handler.postDelayed(this::finish, 350);
             return;

@@ -715,8 +715,7 @@ public class MainActivity extends Activity {
                     "마이크 허용하기",
                     () -> {
                         micAskedInGuide = true;
-                        getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit()
-                                .putBoolean("mic_guide_done", true).apply();
+                        // 허용 결과를 받은 뒤에만 안내 완료로 저장합니다.
                         requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},
                                 REQ_MIC_GUIDE);
                     },
@@ -874,6 +873,11 @@ public class MainActivity extends Activity {
         if (requestCode == 3) {
             launchPet();
         } else if (requestCode == REQ_MIC_GUIDE) {
+            if (grantResults.length > 0
+                    && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit()
+                        .putBoolean("mic_guide_done", true).apply();
+            }
             startPet();
         }
     }

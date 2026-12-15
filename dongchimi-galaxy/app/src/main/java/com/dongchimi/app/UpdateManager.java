@@ -103,7 +103,14 @@ public class UpdateManager {
                 int latestCode = info.optInt("versionCode", 0);
                 String latestName = info.optString("versionName", "");
                 checking = false;
-                if (latestCode > currentVersionCode()) {
+                int currentCode = currentVersionCode();
+                boolean snoozed = !manual && latestCode == activity
+                        .getSharedPreferences("dongchimi_pet", Activity.MODE_PRIVATE)
+                        .getInt("update_snooze_code", 0)
+                        && System.currentTimeMillis() - activity
+                        .getSharedPreferences("dongchimi_pet", Activity.MODE_PRIVATE)
+                        .getLong("update_snooze_at", 0) < 86400000L;
+                if (currentCode > 0 && latestCode > currentCode && !snoozed) {
                     pendingUpdate = info;
                     activity.runOnUiThread(() -> showUpdateDialog(info, latestName));
                 } else {
@@ -135,7 +142,12 @@ public class UpdateManager {
                 .setTitle("새 버전이 있어요")
                 .setMessage(message)
                 .setPositiveButton("지금 업데이트", (d, w) -> startDownload(info))
-                .setNegativeButton("나중에", null)
+                .setNegativeButton("나중에", (d, w) -> activity
+                        .getSharedPreferences("dongchimi_pet", Activity.MODE_PRIVATE)
+                        .edit()
+                        .putInt("update_snooze_code", info.optInt("versionCode", 0))
+                        .putLong("update_snooze_at", System.currentTimeMillis())
+                        .apply())
                 .setOnDismissListener(d -> dialogShowing = false)
                 .show();
     }

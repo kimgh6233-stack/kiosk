@@ -123,6 +123,8 @@ final class SpeechGate {
      * ownTtsSpeaking이 참이면 딸기 목소리 때문에 소리가 나는 것으로 보고 막지 않습니다.
      */
     static boolean shouldSpeak(Context ctx, boolean ownTtsSpeaking) {
+        // 말하기 방식을 고르기 전에는 공공장소일 수 있어 말풍선으로만 말합니다.
+        if (placeMode(ctx).isEmpty()) return false;
         if ("public".equals(placeMode(ctx))) return false;
         if (isSoundOff(ctx)) return false;
         String foreground = ChatTapService.foregroundPackage();

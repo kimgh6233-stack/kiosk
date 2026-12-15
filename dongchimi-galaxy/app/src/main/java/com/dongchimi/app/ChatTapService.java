@@ -88,16 +88,25 @@ public class ChatTapService extends AccessibilityService {
     @Override
     public boolean onUnbind(android.content.Intent intent) {
         if (running == this) running = null;
+        foregroundPackage = "";
         return super.onUnbind(intent);
     }
 
     private static boolean isDangerous(String name) {
+        if (name == null) return true;
+        String lower = name.toLowerCase(java.util.Locale.US);
         return name.contains("보내기") || name.contains("결제") || name.contains("삭제")
                 || name.contains("송금") || name.contains("이체") || name.contains("전송")
                 || name.contains("매수") || name.contains("매도") || name.contains("주문")
                 || name.contains("잔고") || name.contains("거래내역")
                 || name.contains("구매") || name.contains("출금") || name.contains("환전")
-                || name.contains("대출") || name.contains("비밀번호");
+                || name.contains("대출") || name.contains("비밀번호")
+                || name.contains("확인") || name.contains("승인") || name.contains("동의")
+                || lower.contains("send") || lower.contains("pay")
+                || lower.contains("delete") || lower.contains("transfer")
+                || lower.contains("buy") || lower.contains("sell")
+                || lower.contains("order") || lower.contains("confirm")
+                || lower.contains("approve");
     }
 
     // 금융 앱 안에서는 열어만 주고, 안쪽 버튼은 누르지 않습니다.
@@ -341,9 +350,44 @@ public class ChatTapService extends AccessibilityService {
         }
     }
 
-    /** 찾은 자리 가운데를 눌러 엽니다. */
+    /** 찾은 자리 가운데를 눌러 엽니다. 누르기 직전에 화면이 바뀌지 않았는지 다시 봅니다. */
     public boolean tapBounds(Rect bounds) {
+        return tapBounds(bounds, null);
+    }
+
+    public boolean tapBounds(Rect bounds, String expectedName) {
         if (bounds == null) return false;
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root != null) {
+            try {
+                CharSequence pkgCs = root.getPackageName();
+                String pkg = pkgCs == null ? "" : pkgCs.toString();
+                if (pkg.equals(getPackageName()) || isFinancePackage(pkg)) return false;
+                java.util.ArrayList<AccessibilityNodeInfo> nodes =
+                        new java.util.ArrayList<>();
+                collect(root, nodes, 0);
+                boolean sameName = expectedName == null;
+                for (AccessibilityNodeInfo node : nodes) {
+                    CharSequence cs = node.getText();
+                    if (cs == null) cs = node.getContentDescription();
+                    if (cs == null) continue;
+                    Rect r = new Rect();
+                    node.getBoundsInScreen(r);
+                    if (!Rect.intersects(r, bounds)) continue;
+                    String t = cs.toString();
+                    // 화면이 바뀌어 위험한 버튼이 그 자리에 왔으면 누르지 않습니다.
+                    if (isDangerous(t)) return false;
+                    if (expectedName != null
+                            && normalize(t).contains(normalize(expectedName))) {
+                        sameName = true;
+                    }
+                }
+                if (!sameName) return false;
+            } catch (Exception ignored) {
+            } finally {
+                try { root.recycle(); } catch (Exception ignored) { }
+            }
+        }
         float x = bounds.centerX();
         float y = bounds.centerY();
         Path path = new Path();
@@ -363,6 +407,8 @@ public class ChatTapService extends AccessibilityService {
      * 내리기 = 아래 내용이 보이게 위로 쓸어 올리기, 올리기 = 반대입니다.
      */
     public boolean scrollScreen(boolean down) {
+        String pkg = currentPackage();
+        if (pkg.equals(getPackageName()) || isFinancePackage(pkg)) return false;
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root != null) {
             try {
@@ -449,14 +495,22 @@ public class ChatTapService extends AccessibilityService {
         try {
             CharSequence pkgCs = root.getPackageName();
             String pkg = pkgCs == null ? "" : pkgCs.toString();
-            if (!pkg.contains("kakao") || isFinancePackage(pkg)) return false;
+            if (!"com.kakao.talk".equals(pkg)) return false;
             java.util.ArrayList<AccessibilityNodeInfo> nodes = new java.util.ArrayList<>();
             collect(root, nodes, 0);
-            // 이미 검색 입력칸이 열려 있으면 바로 입력합니다.
+            // 검색 입력칸임이 분명할 때만 입력합니다.
+            // 채팅방 메시지 입력칸의 초안을 덮어쓰지 않기 위해서입니다.
             for (AccessibilityNodeInfo node : nodes) {
                 CharSequence cls = node.getClassName();
+                CharSequence hint = node.getHintText();
+                CharSequence desc = node.getContentDescription();
+                boolean searchField = (hint != null
+                        && (hint.toString().contains("검색")
+                        || hint.toString().toLowerCase(java.util.Locale.US)
+                                .contains("search")))
+                        || (desc != null && desc.toString().contains("검색"));
                 if (cls != null && cls.toString().contains("EditText")
-                        && node.isEditable()) {
+                        && node.isEditable() && searchField) {
                     android.os.Bundle args = new android.os.Bundle();
                     args.putCharSequence(
                             AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
@@ -497,6 +551,6 @@ public class ChatTapService extends AccessibilityService {
     /** 이름으로 찾아 바로 누릅니다. 딸기가 먼저 그 자리로 가는 길은 오버레이가 맡습니다. */
     public boolean findAndTap(String name) {
         Rect bounds = findChatBounds(name);
-        return bounds != null && tapBounds(bounds);
+        return bounds != null && tapBounds(bounds, name);
     }
 }

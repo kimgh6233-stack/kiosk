@@ -1319,7 +1319,7 @@ public class OverlayService extends Service {
                                         if (generation != actionGeneration) return;
                                         ChatTapService tapper = ChatTapService.running();
                                         boolean tapped = tapper != null
-                                                && tapper.tapBounds(bounds);
+                                                && tapper.tapBounds(bounds, name.trim());
                                         say(tapped ? "톡! 열었어요."
                                                         : "누르지 못했어요. 다시 말해 주세요.",
                                                 true, 2200);
@@ -1749,15 +1749,7 @@ public class OverlayService extends Service {
                     } else {
                         say("“" + text + "”", false, 12000);
                     }
-                    String norm = Commands.normalizeNumbers(flat);
-                    boolean appWords = norm.contains("카카오톡") || norm.contains("카톡")
-                            || norm.contains("열어") || norm.contains("전화")
-                            || norm.contains("유튜브") || norm.contains("네이버");
-                    if (!appWords && norm.matches(".*\\d{3,5}.*")
-                            && ((norm.contains("버스") && norm.contains("언제"))
-                            || norm.matches("\\d{3,5}"))) {
-                        handleInlineHeard(heard);
-                    }
+                    // 버스 번호도 최종 결과에서만 확정합니다.
                 }
             }
             @Override public void onEvent(int eventType, Bundle params) { }
