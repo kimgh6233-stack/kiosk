@@ -410,3 +410,88 @@ button:disabled { opacity: 0.45; }
 #bubble.show { pointer-events: none !important; }
 #bubble-actions button, #bubble-actions input, #bubble-actions form { pointer-events: auto !important; }
 #listen-state { pointer-events: none !important; }
+
+
+/* v26: 폴더를 실제 아이폰처럼 크게 펼치고, 몽글이가 그 위에서 아이콘을 톡 친다. */
+#folder-overlay {
+  position: fixed; inset: 0; z-index: 3;
+}
+#folder-overlay[hidden] { display: none !important; }
+.folder-backdrop {
+  position: absolute; inset: 0;
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+.folder-panel {
+  position: absolute; left: 50%; top: 50%;
+  width: min(88vw, 360px);
+  transform: translate(-50%, -50%);
+  padding: 22px 22px 18px;
+  border-radius: 34px;
+  background: rgba(42, 42, 44, 0.96);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.42);
+  color: #fff;
+  animation: folderOpen 220ms var(--ease);
+}
+@keyframes folderOpen {
+  from { opacity: 0; transform: translate(-50%, -50%) scale(0.92); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+.folder-head {
+  display: flex; align-items: center; justify-content: space-between;
+  margin: -6px -4px 16px;
+}
+.folder-head h2 {
+  margin: 0; font-size: 25px; line-height: 1.2; letter-spacing: -0.02em;
+}
+#folder-close {
+  min-height: 40px; padding: 0 14px;
+  border: 0; border-radius: 20px;
+  background: rgba(255, 255, 255, 0.14); color: #fff;
+  font-size: 15px; font-weight: 700;
+}
+#folder-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px 14px;
+}
+.folder-item {
+  appearance: none; -webkit-appearance: none;
+  display: flex; flex-direction: column; align-items: center; gap: 7px;
+  min-width: 0; padding: 0;
+  border: 0; background: transparent; color: #fff;
+  transition: transform 150ms var(--ease);
+}
+.folder-item:active { transform: scale(0.94); }
+.folder-item img, .folder-item-fallback {
+  width: 62px; height: 62px;
+  border-radius: 15px;
+}
+.folder-item img {
+  display: none; object-fit: cover;
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.28);
+}
+.folder-item.has-img img { display: block; }
+.folder-item.has-img .folder-item-fallback { display: none; }
+.folder-item-fallback {
+  display: grid; place-items: center;
+  background: rgba(255, 255, 255, 0.16);
+  font-size: 25px; font-weight: 800;
+}
+.folder-item-label {
+  max-width: 100%;
+  font-size: 13.5px; line-height: 1.25; font-weight: 600;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.folder-hint {
+  margin: 18px 2px 0;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 13px; line-height: 1.5;
+}
+body.folder-open #pet {
+  position: relative; z-index: 4; pointer-events: none;
+}
+body.folder-open #bubble { z-index: 6; }
+body.folder-open #listen-state { z-index: 2; }
+.tap-ripple, .icon-pulse { z-index: 7 !important; }

@@ -9,10 +9,10 @@
   <meta name="apple-mobile-web-app-title" content="동치미">
   <meta name="theme-color" content="#000000">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="apple-touch-icon" href="icon-180.png?v=25">
+  <link rel="apple-touch-icon" href="icon-180.png?v=26">
   <title>동치미</title>
   <meta name="claude:search" content="휴대폰 화면을 돌아다니는 캐릭터가 있는 동치미 앱. 앱 이름을 말하거나 입력하면 그 아이콘 자리로 가서 눌러 달라고 안내하고, 표정이 여섯 가지로 바뀐다. 검은 바탕에 코랄 후드와 딥그린 부츠. 데스크 펫, 음성 비서와 비슷한 장난감.">
-  <link rel="stylesheet" href="app.css?v=25">
+  <link rel="stylesheet" href="app.css?v=26">
 </head>
 <body>
   <div id="shot" aria-hidden="true"></div>
@@ -22,6 +22,17 @@
 
   <div id="listen-state" role="status">계속 듣고 있어요 · "몽글아" 하고 불러 주세요</div>
   <main id="stage">
+    <section id="folder-overlay" aria-label="폴더" hidden>
+      <div class="folder-backdrop" data-folder-close></div>
+      <div class="folder-panel" role="dialog" aria-modal="true" aria-labelledby="folder-title">
+        <div class="folder-head">
+          <h2 id="folder-title">폴더</h2>
+          <button id="folder-close" type="button" aria-label="폴더 닫기">닫기</button>
+        </div>
+        <div id="folder-grid"></div>
+        <p class="folder-hint">아이콘을 누르면 몽글이가 가서 톡 치고 열어 줘요. 이름이 틀리면 아이콘을 꾹 눌러 고쳐 주세요.</p>
+      </div>
+    </section>
     <div id="bubble" role="status" aria-live="polite">
       <p id="bubble-text"></p>
       <div id="bubble-actions"></div>
@@ -45,7 +56,7 @@
         <h2>설정 <small id="ver" class="ver"></small></h2>
         <button id="close-settings" type="button" class="text-btn">닫기</button>
       </div>
-      <p class="hint">아이콘을 누르면 캐릭터가 빠르게 가서 열어 줘요. 빈 곳을 누르면 듣기 시작하고, 몽글이를 두 번 누르면 입력창이 나오고, 꾹 누르면 설정이 열려요. 앱에 들어가면 바로 계속 듣고 있어요.</p>
+      <p class="hint">아이콘을 누르면 캐릭터가 빠르게 가서 열어 줘요. 폴더를 누르면 크게 열리고, 날짜 위젯은 캘린더로, 시간 위젯은 시계로 연결해요. 빈 곳을 누르면 듣기 시작하고, 몽글이를 두 번 누르면 입력창이 나오고, 꾹 누르면 설정이 열려요. 앱에 들어가면 바로 계속 듣고 있어요.</p>
 
       <p class="field-label">내 캐릭터</p>
       <p class="hint">동치미는 앱 이름이에요. 캐릭터 이름은 직접 지어 주세요. 그 이름으로 부르면 대답해요. "몽글아"와 "동치미야"도 계속 알아들어요.</p>
@@ -144,7 +155,7 @@
     </div>
   </section>
 
-  <script src="mongle-hood.js?v=25"></script>
-  <script type="module" src="app.js?v=25"></script>
+  <script src="mongle-hood.js?v=26"></script>
+  <script type="module" src="app.js?v=26"></script>
 </body>
 </html>
