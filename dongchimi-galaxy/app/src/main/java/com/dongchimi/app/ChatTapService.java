@@ -363,6 +363,44 @@ public class ChatTapService extends AccessibilityService {
         return dispatchGesture(gesture, null, null);
     }
 
+    /**
+     * 네이버 버스 검색 화면에 뜬 도착 예정 글자만 읽습니다.
+     * 사용자가 버스 도착을 물었을 때만 부르고, 다른 앱 내용은 읽지 않습니다.
+     * 금융 앱에서는 읽지 않습니다.
+     */
+    public String readBusArrivalText() {
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null) return null;
+        try {
+            CharSequence pkgCs = root.getPackageName();
+            String pkg = pkgCs == null ? "" : pkgCs.toString();
+            if (isFinancePackage(pkg)) return null;
+            boolean naverOrMap = pkg.contains("nhn") || pkg.contains("naver")
+                    || pkg.contains("kakao") && pkg.contains("map")
+                    || pkg.contains("daum") || pkg.contains("chrome");
+            if (!naverOrMap) return null;
+            java.util.ArrayList<AccessibilityNodeInfo> nodes = new java.util.ArrayList<>();
+            collect(root, nodes, 0);
+            String best = null;
+            for (AccessibilityNodeInfo node : nodes) {
+                CharSequence cs = node.getText();
+                if (cs == null) cs = node.getContentDescription();
+                if (cs == null) continue;
+                String t = cs.toString().trim();
+                if (t.length() > 80) continue;
+                boolean arrival = t.matches(".*\\d+분.*정류장.*")
+                        || t.contains("곧 도착") || t.contains("곧도착")
+                        || t.matches(".*\\d+분 뒤 도착.*");
+                if (arrival && (best == null || t.length() < best.length())) best = t;
+            }
+            return best;
+        } catch (Exception e) {
+            return null;
+        } finally {
+            try { root.recycle(); } catch (Exception ignored) { }
+        }
+    }
+
     /** 이름으로 찾아 바로 누릅니다. 딸기가 먼저 그 자리로 가는 길은 오버레이가 맡습니다. */
     public boolean findAndTap(String name) {
         Rect bounds = findChatBounds(name);

@@ -1846,6 +1846,39 @@ public class OverlayService extends Service {
         }
         say(r.reply, true, 4200);
         finishInlineListening();
+        if (r.action != null) {
+            final String act = r.action;
+            handler.postDelayed(() -> performCharacterAction(act), 350);
+        }
+        if (r.appName != null && r.appName.startsWith("__bus__:")) {
+            final String bus = r.appName.substring("__bus__:".length());
+            final Commands.Result launch = r;
+            handler.postDelayed(() -> {
+                launch.launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                try {
+                    startActivity(launch.launchIntent);
+                } catch (Exception e) {
+                    try {
+                        Intent web = new Intent(Intent.ACTION_VIEW,
+                                launch.launchIntent.getData());
+                        web.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(web);
+                    } catch (Exception ignored) { }
+                }
+            }, 700);
+            // 검색 화면이 뜨면 도착 예정 분을 읽어 음성으로 안내합니다.
+            handler.postDelayed(() -> {
+                ChatTapService svc = ChatTapService.running();
+                String arrival = svc == null ? null : svc.readBusArrivalText();
+                if (arrival != null) {
+                    say(bus + " 버스 도착 예정이에요. " + arrival, true, 6000);
+                } else {
+                    say(bus + " 버스 도착 예정은 화면에서 확인해 주세요. "
+                            + "가까운 정류장 시간이 보여요.", true, 6000);
+                }
+            }, 4200);
+            return;
+        }
         if (r.needsConfirm) {
             boolean isCall = r.appName != null && r.appName.startsWith("__call__:");
             String[] parts = isCall ? r.appName.split(":", 3) : new String[0];
@@ -1903,6 +1936,38 @@ public class OverlayService extends Service {
         }
     }
 
+
+    /** 캐릭터 행동·움직임형 기능을 딸기가 직접 몸으로 보여 줍니다. */
+    private void performCharacterAction(String act) {
+        if (destroyed || pet == null) return;
+        if ("dance".equals(act) || "sing".equals(act) || "play".equals(act)) {
+            danceAndMutter();
+        } else if ("walk".equals(act)) {
+            setPetImage(R.drawable.happy);
+            wanderFreely(false);
+        } else if ("feed".equals(act)) {
+            setPetImage(R.drawable.happy);
+            bumpPain(false);
+        } else if ("sleep".equals(act)) {
+            setPetImage(R.drawable.idle);
+            restUntil = System.currentTimeMillis() + 60000;
+        } else if ("wake".equals(act)) {
+            setPetImage(R.drawable.surprised);
+            bumpPain(false);
+        } else if ("bath".equals(act)) {
+            setPetImage(R.drawable.happy);
+            lookAroundNow();
+        } else if ("photo".equals(act)) {
+            setPetImage(R.drawable.happy);
+            bumpPain(false);
+        } else if ("clothes".equals(act)) {
+            setPetImage(R.drawable.happy);
+            lookAroundNow();
+        } else {
+            setPetImage(R.drawable.happy);
+            bumpPain(false);
+        }
+    }
 
     public void say(String text, boolean speak) {
         say(text, speak, 3600);

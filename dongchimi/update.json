@@ -1,7 +1,7 @@
 {
-  "versionCode": 50,
-  "versionName": "4.10",
-  "notes": "두 번 터치 듣기와 동치야 부르기 듣기를 둘 다 되게 고쳤어요. 음성을 못 알아들으면 큰 창 없이 자주 묻는 질문 선택지와 텍스트 입력으로 넘어가요.",
+  "versionCode": 51,
+  "versionName": "4.11",
+  "notes": "말풍선으로 해 줄까, 음성으로 말해 줄까 선택지가 실제로 나오게 고쳤어요. 누락 기능 21개를 보완하고, 484개 기능을 음성 답변형 337개, 캐릭터 행동형 32개, 텍스트 카드·앱 실행형 115개로 나눠 동작하게 했어요. 버스 번호만 말하면 네이버 검색을 열어 주고 도착 예정 분을 음성으로 안내해요.",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "3e67aac9e9d1f7d6092615fbb50a115fd6fa89f98952c73b777d26cbc4cee368"
+  "sha256": "53a8f9056b2ef8115975975687c033e5d7ed352137e8cb5bd38952036a83b497"
 }

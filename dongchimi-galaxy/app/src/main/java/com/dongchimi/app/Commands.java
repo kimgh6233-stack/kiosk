@@ -22,6 +22,9 @@ public class Commands {
         public Intent launchIntent;   // 열 앱이 있으면 들어갑니다.
         public String appName;
         public boolean needsConfirm;
+        public int featureNo;         // 1~500번 기능 번호, 없으면 0
+        public char mode;             // V 음성, A 캐릭터 행동, C 텍스트 카드·앱 실행
+        public String action;         // 춤·산책·밥 주기 같은 캐릭터 행동
     }
 
     // 긴 이름을 먼저 둡니다. "네이버지도"가 "네이버"에 먼저 걸리면 안 됩니다.
@@ -42,9 +45,92 @@ public class Commands {
         KNOWN.put("배민", "com.sampleapp");
         KNOWN.put("당근", "com.towneers.www");
         KNOWN.put("지도", "com.google.android.apps.maps");
+        KNOWN.put("카카오맵", "net.daum.android.map");
+        KNOWN.put("티맵", "com.skt.tmap.ku");
+        KNOWN.put("카카오내비", "com.locnall.KimGiSa");
     }
 
     public static Result handle(Context ctx, String raw) {
+        Result r = handleInternal(ctx, raw);
+        return applyFeatureMode(ctx, raw, r);
+    }
+
+    /**
+     * 484개 기능을 실행 방식대로 나눕니다.
+     * 음성 답변형 337개는 불필요한 글 창을 띄우지 않고 말로 답하고,
+     * 캐릭터 행동형 32개는 딸기가 직접 움직이며,
+     * 텍스트 카드·앱 실행형 115개는 카드나 앱을 바로 엽니다.
+     */
+    private static Result applyFeatureMode(Context ctx, String raw, Result r) {
+        if (r == null) return r;
+        String flat = normalizeNumbers((raw == null ? "" : raw).replace(" ", ""));
+        String[] item = FeatureCatalog.find(flat);
+        if (item == null && r.featureNo > 0) {
+            for (String[] it : FeatureCatalog.ITEMS) {
+                if (Integer.parseInt(it[0]) == r.featureNo) { item = it; break; }
+            }
+        }
+        if (item == null) {
+            // 번호·이름으로 부른 기능이 아니면 지금 방식 그대로 둡니다.
+            if (r.mode == 0) r.mode = r.launchIntent != null
+                    ? FeatureCatalog.CARD : FeatureCatalog.VOICE;
+            return r;
+        }
+        r.featureNo = Integer.parseInt(item[0]);
+        r.mode = item[2].charAt(0);
+        if (r.mode == FeatureCatalog.ACTION) {
+            if (r.action == null) r.action = actionFor(r.featureNo);
+            // 셀카·알람처럼 앱이 꼭 필요한 행동만 앱을 함께 엽니다.
+            if (r.featureNo != 128 && r.featureNo != 141) r.launchIntent = null;
+            if (r.reply == null || r.reply.contains("네이버에서")
+                    || r.reply.contains("제미나이를")) {
+                r.reply = item[1] + " 해 드릴게요. 저를 봐 주세요.";
+            }
+        } else if (r.mode == FeatureCatalog.VOICE) {
+            // 버스 도착 안내는 네이버 검색을 열어 주고 음성으로도 안내합니다.
+            boolean bus = r.appName != null && r.appName.startsWith("__bus__:");
+            if (!bus && r.launchIntent != null
+                    && r.launchIntent.getData() != null
+                    && String.valueOf(r.launchIntent.getData()).contains("search.naver")) {
+                r.launchIntent = null;
+                if (r.reply != null && r.reply.contains("네이버에서")) {
+                    r.reply = item[1] + " 알려 드릴게요. " + r.reply
+                            .replace("네이버에서 찾아 드릴게요.", "")
+                            .replace("네이버에서 검색해 드릴게요.", "").trim();
+                }
+            }
+        } else if (r.mode == FeatureCatalog.CARD) {
+            if (r.launchIntent == null && r.action == null
+                    && (r.appName == null || !r.appName.startsWith("__"))) {
+                r.launchIntent = new Intent(Intent.ACTION_VIEW,
+                        Uri.parse("https://search.naver.com/search.naver?query="
+                                + Uri.encode(item[1])));
+                if (r.reply == null || r.reply.isEmpty()) {
+                    r.reply = item[1] + " 카드를 열어 드릴게요.";
+                }
+            }
+        }
+        return r;
+    }
+
+    private static String actionFor(int no) {
+        switch (no) {
+            case 116: return "clothes";
+            case 118: case 123: return "feed";
+            case 119: case 142: return "sleep";
+            case 120: case 128: return "photo";
+            case 122: case 474: return "walk";
+            case 124: return "bath";
+            case 125: case 475: return "trick";
+            case 126: case 472: return "dance";
+            case 127: case 473: return "sing";
+            case 141: return "wake";
+            case 150: return "play";
+            default: return "trick";
+        }
+    }
+
+    private static Result handleInternal(Context ctx, String raw) {
         Result r = new Result();
         String text = raw == null ? "" : raw.trim();
         String flat = normalizeNumbers(text.replace(" ", ""));
@@ -183,6 +269,14 @@ public class Commands {
         }
 
 
+
+        // 버스 번호만 말해도 네이버 검색을 열어 주고 음성으로 안내합니다.
+        Result bus = busResult(ctx, flat, text);
+        if (bus != null) return bus;
+
+        // 피클이 찾은 누락 기능 21개 보완
+        Result missing = MissingFeatures.handle(flat, text);
+        if (missing != null) return missing;
 
         // 211~500번 생활 기능 (가벼운 연결 방식, 불법·법적 위험 항목 제외)
         Result more = MoreFeatures.handle(flat, text);
@@ -672,10 +766,73 @@ public class Commands {
             return r;
         }
 
-        r.reply = "들었어요. “카카오톡 열어줘”처럼 말해 주세요.";
+        r.reply = "들었어요. “카카오톡 열어 줘”처럼 말해 주세요.";
         return r;
     }
 
+
+    /**
+     * 5627, 5621, 금천08번, 08번처럼 버스 이름만 말하거나
+     * "언제 도착해", "어디까지 왔어"라고 물으면 네이버 검색을 열어 주고,
+     * 가까운 역 방향과 가까운 정류장 도착 예정 분을 음성으로 안내합니다.
+     * 설치된 네이버 앱이 있으면 그 앱으로 열고, 없으면 웹으로 엽니다.
+     * 도착 분은 화면에 뜬 값을 접근성으로 읽어 말합니다. 시간을 지어내지 않습니다.
+     */
+    private static Result busResult(Context ctx, String flat, String text) {
+        String bus = null;
+        if (flat.contains("금천08") || flat.contains("금천8번")
+                || flat.contains("금천공팔") || flat.equals("공팔번")
+                || flat.equals("08번") || flat.equals("08") || flat.equals("8번")) {
+            bus = "금천08";
+        } else {
+            java.util.regex.Matcher m = java.util.regex.Pattern
+                    .compile("(\\d{3,5})(번)?").matcher(flat);
+            if (m.find()) {
+                String num = m.group(1);
+                boolean ask = flat.contains("버스") || flat.contains("언제")
+                        || flat.contains("도착") || flat.contains("어디까지")
+                        || flat.contains("몇분") || flat.contains("정류장")
+                        || flat.equals(num) || flat.equals(num + "번");
+                // 연도·가격 같은 숫자는 버스로 보지 않습니다.
+                // 211~500번 기능 번호를 말한 것도 버스로 보지 않습니다.
+                boolean featureNo = flat.matches("\\d{1,3}번")
+                        && Integer.parseInt(num) <= 500;
+                if (ask && !featureNo && !flat.contains("원")
+                        && !flat.contains("년")) bus = num;
+            }
+        }
+        if (bus == null && flat.contains("버스")
+                && (flat.contains("언제") || flat.contains("도착")
+                || flat.contains("어디까지") || flat.contains("몇분"))) {
+            bus = "버스";
+        }
+        if (bus == null) return null;
+        String direction;
+        if ("5627".equals(bus) || "5621".equals(bus)) {
+            direction = "구로디지털단지역 방향이에요. ";
+        } else if ("금천08".equals(bus)) {
+            direction = "가까운 역인 금천구청역 방향이에요. ";
+        } else {
+            direction = "가까운 역 방향과 가까운 정류장을 네이버에서 확인해 드릴게요. ";
+        }
+        Result r = new Result();
+        r.appName = "__bus__:" + bus;
+        r.mode = FeatureCatalog.VOICE;
+        String query = "버스".equals(bus) ? text : bus + " 버스";
+        r.launchIntent = new Intent(Intent.ACTION_VIEW,
+                Uri.parse("https://search.naver.com/search.naver?query="
+                        + Uri.encode(query)));
+        // 설치된 네이버 앱이 있으면 앱으로 열고, 없으면 오버레이가 웹으로 다시 엽니다.
+        try {
+            if (ctx.getPackageManager().getLaunchIntentForPackage(
+                    "com.nhn.android.search") != null) {
+                r.launchIntent.setPackage("com.nhn.android.search");
+            }
+        } catch (Exception ignored) { }
+        r.reply = bus + " 버스예요. " + direction
+                + "네이버 검색을 열어 드릴게요. 가까운 정류장 도착 예정 분을 읽어 드릴게요.";
+        return r;
+    }
 
     /** "오육이칠", "5 6 2 7", "오천육백이십칠" 같은 발음을 숫자로 바꿉니다. */
     public static String normalizeNumbers(String flat) {
