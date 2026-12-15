@@ -1,4 +1,7 @@
 .tools/
 build/
-signing/
+signing/*
+!signing/dongchimi.p12
+*.pass
+keypass*
 __pycache__/

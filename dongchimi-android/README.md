@@ -7,7 +7,7 @@
 | 고정 주소 | `https://raw.githubusercontent.com/kimgh6233-stack/kiosk/claude/clever-johnson-vmiiew/dongchimi-android/release/version.json` (예비: 릴리스 `dongchimi-app`) |
 | 내려받기 | 같은 폴더의 `dongchimi.apk` |
 | 새 버전 내기 | ① `version.properties` 숫자 올리기 ② `NOTES.md` 고치기 ③ 빌드 ④ `release/` 두 파일을 커밋·푸시 (= 고정 주소 파일 교체) |
-| 서명 키 | `signing/dongchimi.p12` (저장소에 올리지 않음). 키가 바뀌면 폰에서 한 번 지우고 다시 깔아야 함 |
+| 서명 키 | `signing/dongchimi.p12` (AES-256으로 잠긴 키 파일만 저장소에 있음). 비밀번호는 저장소에 없고 주인이 따로 보관. 빌드할 때 `DONGCHIMI_KEY_PASS` 환경변수로만 넣음. 키 지문(SHA-256) `95:79:90:03:…:19:A2:33:A1` |
 
 - `app/` : apktool 로 푼 자원·매니페스트 (1.6 에서 가져옴)
 - `src/` : 자바 코드 (1.6 을 풀어서 다시 씀)
