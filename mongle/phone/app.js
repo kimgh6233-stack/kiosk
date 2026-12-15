@@ -1,7 +1,7 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, callName, wakeForms, CHARACTERS, assignCharacter, nextCharacter, parseLocal, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl } from './commands.js?v=42';
+import { isWake, callName, wakeForms, CHARACTERS, assignCharacter, nextCharacter, parseLocal, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl } from './commands.js?v=43';
 
-const VER = '42';             // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
+const VER = '43';             // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
 let lastErrorToastAt = 0;
 function showToast(message, ms = 4200) {
   try {
@@ -18,7 +18,7 @@ function recoverFromError() {
     layoutDragging = false;
     document.body.classList.remove('carrying');
     if (typeof pet !== 'undefined' && pet) pet.classList.remove('walking', 'block-tap');
-    if (typeof st !== 'undefined' && st) { st.busy = false; st.jump = null; st.mode = 'rest'; st.until = performance.now() + 1200; }
+    if (typeof st !== 'undefined' && st) { st.busy = false; if (st.jump && st.jump.done) st.jump.done(); st.jump = null; st.mode = 'rest'; st.until = performance.now() + 1200; }
     if (typeof hideDragGhost === 'function') hideDragGhost(true);
     if (typeof showRing === 'function') showRing(null);
     if (Date.now() - lastErrorToastAt > 4000) {
@@ -343,7 +343,7 @@ let nextLookAt = performance.now() + 5200 + Math.random() * 5200;
 let lookUntil = 0, lookTilt = 0, doubleBlinkAt = 0;
 function canActAlive() {
   const onboarding = $('#onboarding');
-  return !document.hidden && !st.busy && !st.jump && !pending && !picking && !learning
+  return !document.hidden && !st.busy && !st.jump && !pending && !picking && !learning && !(bubbleActions && bubbleActions.children.length && bubble.classList.contains('show'))
     && !document.body.classList.contains('carrying')
     && !document.body.classList.contains('folder-open')
     && !document.body.classList.contains('page-open')
@@ -766,7 +766,7 @@ async function handle(text) {
   // 마지막으로 한 말 기억 ("아까 뭐라고 했어?"·"그거 다시 해줘"에 쓸)
   store.last = { text, at: Date.now() };
   // 주로 말하는 말 학습. 보내 달라고 한 문장은 기억하지 않는다.
-  if (!/(보내|전해|전송)/.test(text)) learnHabit('phrases', text);
+  if (!/(보내|전해|전송|남겨|카톡|카카오톡|전화)/.test(text)) learnHabit('phrases', text);
   // "인스탸를 인스타로 바꿔줘" → 기억한 이름만 고치기 (다시 누를 필요 없음)
   const ren = screenMode() && text.match(/^(.+?)\s*(?:을|를|이름을|이름)\s*(.+?)\s*(?:으로|로)\s*(?:바꿔|고쳐|수정|변경|기억)/);
   if (ren) {
@@ -876,7 +876,7 @@ function shortcutHelp(name) {
     actions: [
       { label: '만들었어요', primary: true, run: () => { store.sc = [...new Set([...store.sc, normName(name)])]; hideBubble(); tryOpen(shortcutRun(name)).then((ok) => { if (!ok) say(`단축어 이름이 '${name}'인지 확인해 주세요.`, { ms: 4000, speak: false }); }); } },
       { label: '단축어 앱 열기', run: () => go('shortcuts://') },
-      { label: '닫기', run: () => hideBubble() },
+      { label: '닫기', run: () => { st.busy = false; hideBubble(); } },
     ],
   });
 }
@@ -1315,9 +1315,13 @@ function renderMemList() {
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function jumpTo(x, y, h = 70, dur = 520) {
+  if (st.jump && st.jump.done) { const prev = st.jump.done; st.jump = null; prev(); }
   return new Promise((done) => {
     flip.classList.toggle('left', x < st.x);
-    st.jump = { fx: st.x, fy: st.y, tx: x, ty: y, h, dur, t0: performance.now(), done };
+    let finished = false;
+    const finish = () => { if (!finished) { finished = true; done(); } };
+    st.jump = { fx: st.x, fy: st.y, tx: x, ty: y, h, dur, t0: performance.now(), done: finish };
+    setTimeout(() => { if (st.jump && st.jump.done === finish) st.jump = null; finish(); }, dur + 900);
   });
 }
 
@@ -1595,9 +1599,10 @@ function showDragGhost(label, imgSrc, x, y, folderApps = null) {
     });
     dragGhost.appendChild(folderShape);
   } else {
-    const folderShape = document.createElement('span');
-    folderShape.className = 'drag-folder';
-    dragGhost.appendChild(folderShape);
+    const tile = document.createElement('span');
+    tile.className = 'drag-folder drag-single-fallback';
+    tile.textContent = (label || '?').slice(0, 1);
+    dragGhost.appendChild(tile);
   }
   const span = document.createElement('span');
   span.textContent = label || '';
@@ -1607,7 +1612,7 @@ function showDragGhost(label, imgSrc, x, y, folderApps = null) {
 }
 function moveDragGhost(x, y) {
   carryLast = { x, y };
-  if (dragGhost) dragGhost.style.transform = `translate(${x - 32}px, ${y - 40}px) scale(1.08)`;
+  if (dragGhost) dragGhost.style.transform = `translate(${clamp(x - 32, 4, Math.max(4, innerWidth - 68))}px, ${clamp(y - 40, 4, Math.max(4, innerHeight - 92))}px) scale(1.08)`;
   carryPetTo(x, y);
 }
 function markDragSource(key, name = '') {
@@ -1620,6 +1625,7 @@ function markDragSource(key, name = '') {
 }
 function hideDragGhost(silent = false) {
   markDragSource('');
+  const hadGhost = !!dragGhost;
   if (dragGhost) {
     dragGhost.remove();
     if (!silent && carryLast) {
@@ -1631,7 +1637,7 @@ function hideDragGhost(silent = false) {
   dragGhost = null;
   carryLast = null;
   document.body.classList.remove('carrying');
-  if (!silent) st.busy = carryWasBusy;
+  if (!silent && hadGhost) st.busy = document.body.classList.contains('folder-open') ? carryWasBusy : false;
 }
 // 폴더 속 앱 자리(화면 좌표): 독·홈 폴더의 작은 아이콘 자리
 function folderAppPoint(key, index) {
@@ -2017,8 +2023,9 @@ async function renderFolderThumbs() {
         if (src) {
           const img = document.createElement('img');
           img.src = src; img.alt = '';
+          img.addEventListener('error', () => { mini.textContent = name.slice(0, 1); mini.classList.add('mini-fallback'); }, { once: true });
           mini.appendChild(img);
-        }
+        } else { mini.textContent = name.slice(0, 1); mini.classList.add('mini-fallback'); }
         thumb.appendChild(mini);
       });
       panel.appendChild(thumb);
@@ -2105,7 +2112,7 @@ async function autoMatchLayout(items) {
   if (!miniGroups.length) return null;
   const known = await knownIconSignatures();
   if (!known.length) return null;
-  const { identifyFolderIcon } = await import('./scan.js?v=42');
+  const { identifyFolderIcon } = await import('./scan.js?v=43');
   const slots = [];
   for (const group of miniGroups) {
     for (const [index, it] of group.minis) {
@@ -2368,7 +2375,7 @@ async function askFolderItemName(folder, item, btn) {
   placePetBelowFolder();
   ripple(pt.x, pt.y);
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=42'); img = await iconPreview(store.shot, innerWidth, item.source, { tight: true }); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=43'); img = await iconPreview(store.shot, innerWidth, item.source, { tight: true }); } catch { img = ''; }
   say(item.name ? `이 아이콘 이름이 '${item.name}' 맞나요? 틀리면 고쳐 주세요.` : '이 아이콘 이름이 뭐예요? 한 번만 알려 주시면 기억할게요.', {
     speak: false,
     img,
@@ -2423,7 +2430,7 @@ function placePetBelowFolder() {
 let videoIconsCache = null;
 async function loadVideoIcons() {
   if (videoIconsCache) return videoIconsCache;
-  try { videoIconsCache = (await import('./icons.js?v=42')).VIDEO_ICONS || {}; }
+  try { videoIconsCache = (await import('./icons.js?v=43')).VIDEO_ICONS || {}; }
   catch { videoIconsCache = {}; }
   return videoIconsCache;
 }
@@ -2623,12 +2630,12 @@ async function openFolder(folder, tapPt = null) {
     const sharpSrc = (item.name && (store.videoIcons[item.name] || sharpIcons[item.name])) || '';
     if (sharpSrc) { img.src = sharpSrc; btn.classList.add('has-img'); }
     else if (item.name) {
-      import('./scan.js?v=42')
+      import('./scan.js?v=43')
         .then(({ identifyFolderIcon }) => identifyFolderIcon(store.shot, innerWidth, item.source))
         .then(({ src }) => { if (src) { img.src = src; btn.classList.add('has-img'); } })
         .catch(() => {});
     } else {
-      import('./scan.js?v=42')
+      import('./scan.js?v=43')
         .then(({ identifyFolderIcon }) => identifyFolderIcon(store.shot, innerWidth, item.source))
         .then(({ src, name: foundName }) => {
           if (src) { img.src = src; btn.classList.add('has-img'); }
@@ -3185,7 +3192,7 @@ async function startPicking({ all = false, auto = false } = {}) {
   say('아이콘 이름을 읽고 있어요', { speak: false });
   let items = [];
   try {
-    const { scanIcons } = await import('./scan.js?v=42');
+    const { scanIcons } = await import('./scan.js?v=43');
     items = await scanIcons(store.shot, innerWidth, shotH(), safeTop() + 6, (status, p) => {
       const first = /load|initializ/i.test(status);
       bubbleText.textContent = first ? `글자 읽는 도구 준비 중 ${Math.round(p * 100)}%\n(처음 한 번만 조금 걸려요)` : `아이콘 이름을 읽고 있어요 ${Math.round(p * 100)}%`;
@@ -3277,7 +3284,7 @@ async function askName(it, n) {
   picking.mode = 'name';
   setFace('listen');
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=42'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=43'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
   if (!picking) return;
   say(`이 아이콘 이름이 뭐예요? ${n}`, {
     speak: false,
@@ -3372,7 +3379,7 @@ document.addEventListener('pointerdown', (e) => {
     }
     return;
   }
-  if (e.target.closest('#settings, #ask, .top, #bubble-actions, #folder-overlay, #page-overlay')) return;
+  if (e.target.closest('#settings, #ask, .top, #bubble-actions, #folder-overlay, #page-overlay, #onboarding')) return;
   // 입력창 밖을 누르면 입력창과 키보드를 닫는다 (몽글이 두 번 누르기는 아래에서 따로 처리)
   if (!e.target.closest('#pet') && (document.body.classList.contains('typing') || document.body.classList.contains('show-ask'))) closeKeyboard();
   // 처음 듣는 앱 배우기: 누른 아이콘을 그 이름으로 기억
@@ -3603,7 +3610,7 @@ async function showIconInfo(ic) {
   document.body.classList.add('naming');
   if (navigator.vibrate) navigator.vibrate(15);
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=42'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=43'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('think');
   say(`이 아이콘은 '${ic.name}' 이름으로 기억하고 있어요. 틀렸으면 고쳐 주세요.`, {
@@ -3676,7 +3683,7 @@ async function askSlotName(sl, tapPt = null) {
   if (seq !== iconTapSeq) return;
   document.body.classList.add('naming');
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=42'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=43'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('listen');
   say('이 아이콘 이름이 뭐예요? 한 번만 알려 주시면 기억할게요.', {
@@ -3705,7 +3712,7 @@ async function askSlotName(sl, tapPt = null) {
 // 화면이 확대되거나 밀리지 않게 (두 번 탭 확대·두 손가락 확대·끌기 막기). 설정 창 안 스크롤만 허용
 for (const ev of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
 document.addEventListener('touchmove', (e) => {
-  if (e.touches.length > 1 || !e.target.closest('.sheet, #page-overlay')) e.preventDefault();
+  if (e.touches.length > 1 || !e.target.closest('.sheet, #page-overlay, .folder-panel, .onboarding-card')) e.preventDefault();
 }, { passive: false });
 let lastTouchEnd = 0;
 document.addEventListener('touchend', (e) => {
@@ -3724,7 +3731,7 @@ $('#shot-file').addEventListener('change', async (e) => {
   const f = e.target.files && e.target.files[0];
   e.target.value = '';
   if (!f) { showToast('사진을 고르지 않았어요. 다시 골라 주세요.'); return; }
-  if (!f.type.startsWith('image/')) { const msg = '사진이 아니에요. 홈 화면 캡처 사진을 골라 주세요.'; $('#shot-state').textContent = msg; showToast(msg); return; }
+  if (!f.type.startsWith('image/') && !/\.(png|jpe?g|heic|heif|webp|gif)$/i.test(f.name || '')) { const msg = '사진이 아니에요. 홈 화면 캡처 사진을 골라 주세요.'; $('#shot-state').textContent = msg; showToast(msg); return; }
   if (!f.size) { const msg = '사진 파일이 비어 있어요. 다른 사진을 골라 주세요.'; $('#shot-state').textContent = msg; showToast(msg); return; }
   if (f.size > 25 * 1024 * 1024) { const msg = '사진이 너무 커요. 화면 캡처 사진으로 다시 골라 주세요.'; $('#shot-state').textContent = msg; showToast(msg); return; }
   $('#shot-state').textContent = '사진을 읽고 있어요. 잠시만 기다려 주세요.';
@@ -3743,7 +3750,7 @@ $('#video-file').addEventListener('change', async (e) => {
   const f = e.target.files && e.target.files[0];
   e.target.value = '';
   if (!f) { showToast('영상을 고르지 않았어요. 다시 골라 주세요.'); return; }
-  if (!f.type.startsWith('video/')) { const msg = '영상이 아니에요. 바탕화면을 찍은 영상을 골라 주세요.'; $('#video-state').textContent = msg; showToast(msg); return; }
+  if (!f.type.startsWith('video/') && !/\.(mp4|mov|m4v|webm)$/i.test(f.name || '')) { const msg = '영상이 아니에요. 바탕화면을 찍은 영상을 골라 주세요.'; $('#video-state').textContent = msg; showToast(msg); return; }
   if (!f.size) { const msg = '영상 파일이 비어 있어요. 다른 영상을 골라 주세요.'; $('#video-state').textContent = msg; showToast(msg); return; }
   if (f.size > 200 * 1024 * 1024) { const msg = '영상이 너무 커요. 짧게 찍은 영상으로 다시 골라 주세요.'; $('#video-state').textContent = msg; showToast(msg); return; }
   $('#video-state').textContent = '영상을 읽고 있어요. 잠시만 기다려 주세요.';
@@ -3856,7 +3863,7 @@ function libraryIcon(app, className) {
   return img;
 }
 function fillLibraryIcons(root) {
-  import('./icons.js?v=42').then(({ VIDEO_ICONS }) => {
+  import('./icons.js?v=43').then(({ VIDEO_ICONS }) => {
     for (const img of root.querySelectorAll('img[data-app]')) {
       if (img.src.startsWith('data:image/svg') && VIDEO_ICONS[img.dataset.app]) img.src = VIDEO_ICONS[img.dataset.app];
     }
@@ -3897,8 +3904,8 @@ function renderPage() {
     btn.setAttribute('aria-label', '동치미');
     const icon = document.createElement('img');
     icon.alt = '';
-    icon.src = 'icon-180.png?v=42';
-    icon.addEventListener('error', () => { icon.src = 'faces/idle.png?v=42'; }, { once: true });
+    icon.src = 'icon-180.png?v=43';
+    icon.addEventListener('error', () => { icon.src = 'faces/idle.png?v=43'; }, { once: true });
     const label = document.createElement('span');
     label.textContent = '동치미';
     btn.append(icon, label);
@@ -3955,7 +3962,7 @@ function renderPage() {
       });
       dock.appendChild(folderBtn);
     }
-    import('./icons.js?v=42').then(({ VIDEO_ICONS }) => {
+    import('./icons.js?v=43').then(({ VIDEO_ICONS }) => {
       for (const mini of dock.querySelectorAll('img[data-app]')) {
         if ((!mini.src || mini.src.startsWith('data:image/svg')) && VIDEO_ICONS[mini.dataset.app]) mini.src = VIDEO_ICONS[mini.dataset.app];
       }
@@ -4231,7 +4238,7 @@ async function importHomeVideo(file) {
     review.value = videoReviewText(store.videoFolders || VIDEO_HOME_FOLDERS);
     return;
   }
-  const { readFrameLabels, layoutOfFrame, cropLargeFolderIcons } = await import('./scan.js?v=42');
+  const { readFrameLabels, layoutOfFrame, cropLargeFolderIcons } = await import('./scan.js?v=43');
   const beforeVideo = currentFolders();
   const found = currentFolders();
   let homeFrame = null;
@@ -4311,7 +4318,7 @@ async function importHomeVideo(file) {
   try {
     const entries = Object.entries(store.videoIcons);
     if (!entries.length) return;
-    const { removeBadgeFromIcon } = await import('./scan.js?v=42');
+    const { removeBadgeFromIcon } = await import('./scan.js?v=43');
     const out = {};
     let changed = false;
     for (const [name, src] of entries) {
@@ -4350,8 +4357,8 @@ function setupOnboarding() {
   if (!box) return;
   const done = () => { localStorage.setItem('dongchimi.onboarded', '1'); box.hidden = true; };
   $('#onboarding-skip').addEventListener('click', done);
-  $('#onboarding-photo').addEventListener('click', () => { done(); openSettings(); $('#shot-file').click(); });
-  $('#onboarding-video').addEventListener('click', () => { done(); openSettings(); $('#video-file').click(); });
+  $('#onboarding-photo').addEventListener('click', () => { box.hidden = true; openSettings(); $('#shot-file').click(); });
+  $('#onboarding-video').addEventListener('click', () => { box.hidden = true; openSettings(); $('#video-file').click(); });
   const guideBtn = $('#show-guide');
   if (guideBtn) guideBtn.addEventListener('click', () => { closeSettings(); box.hidden = false; });
   const jumpBtn = $('#jump-clear-data');
@@ -4546,5 +4553,5 @@ document.addEventListener('keydown', (e) => {
 addEventListener('offline', () => showToast('인터넷이 끊겼어요. 저장된 화면으로 계속 쓸 수 있어요.'));
 addEventListener('online', () => showToast('인터넷이 다시 연결됐어요.'));
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  addEventListener('load', () => { navigator.serviceWorker.register('sw.js?v=42').catch(() => {}); });
+  addEventListener('load', () => { navigator.serviceWorker.register('sw.js?v=43').catch(() => {}); });
 }
