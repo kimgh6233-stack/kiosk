@@ -99,7 +99,13 @@ function lev(a, b) {
 
 export function findApp(text) {
   const t = norm(text);
-  for (const [w, id] of WORDS) if (t.includes(w)) return id;
+  // "사진작가·메타버스·토스트·주차장"처럼 다른 낱말의 일부인 경우는 앱 이름으로 보지 않는다.
+  const suffixOk = /^(?:앱|어플|좀|을|를|은|는|이|가|으로|로|에서|에게|한테|도|만|의)?$/;
+  for (const [w, id] of WORDS) {
+    if (t === w) return id;
+    if (t.startsWith(w) && suffixOk.test(t.slice(w.length))) return id;
+    if (t.endsWith(w) && t.length - w.length <= 2) return id;
+  }
   return '';
 }
 function exactApp(text) {
@@ -292,7 +298,7 @@ export function appFallback(app) { return (BY_ID[app] && BY_ID[app].fallback) ||
 // 5627: 금천평생학습관·독산초등학교(18186) 정류장, 노온사동·구로디지털단지역 방향
 // 정류장 번호는 네이버 버스에서 18186으로 찾은 정류장(102299)을 그대로 씀
 export const BUS_STOPS = {
-  '5627': { id: '102299', ars: '18186', name: '금천평생학습관.독산초등학교', guro: '노온사동·구로디지털단지역 방향', on: '금천구청·독산동 방향' },
+  '5627': { id: '102299', ars: '18186', name: '금천평생학습관·독산초등학교', guro: '노온사동·구로디지털단지역 방향', on: '금천구청·독산동 방향' },
 };
 export function busStopFor(no) { return BUS_STOPS[no] || null; }
 // 정류장 화면: 5627이 몇 분 뒤 오는지 네이버가 바로 보여 줌 (로그인·열쇠 없이 열림)

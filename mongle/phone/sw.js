@@ -1,6 +1,6 @@
 // 동치미 오프라인 껍데기: 새 파일이 있으면 먼저 받고, 인터넷이 없을 때만 저장된 화면을 쓴다.
-const CACHE = 'dongchimi-v46';
-const SHELL = ['./', './index.html', './app.css?v=48', './app.js?v=48', './commands.js?v=48', './icons.js?v=48', './scan.js?v=48', './mongle-hood.js?v=48', './manifest.webmanifest'];
+const CACHE = 'dongchimi-v50';
+const SHELL = ['./', './index.html', './app.css?v=50', './app.js?v=50', './commands.js?v=50', './icons.js?v=50', './scan.js?v=50', './mongle-hood.js?v=50', './manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => Promise.allSettled(SHELL.map((path) => cache.add(path)))).then(() => self.skipWaiting()).catch(() => {}));
@@ -16,12 +16,23 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  const url = new URL(event.request.url);
   event.respondWith(
     fetch(event.request)
-      .then((response) => {
-        if (response && response.ok && new URL(event.request.url).origin === self.location.origin) {
+      .then(async (response) => {
+        if (response && response.ok && url.origin === self.location.origin && !url.searchParams.has('t')) {
           const copy = response.clone();
           caches.open(CACHE).then((cache) => cache.put(event.request, copy)).catch(() => {});
+          return response;
+        }
+        // 배포가 반쯤 된 상태(404)에서는 저장해 둔 화면으로 대신 연다.
+        if (response && !response.ok && url.origin === self.location.origin) {
+          const hit = await caches.match(event.request);
+          if (hit) return hit;
+          if (event.request.mode === 'navigate') {
+            const shell = await caches.match('./index.html');
+            if (shell) return shell;
+          }
         }
         return response;
       })

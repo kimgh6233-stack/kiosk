@@ -1062,42 +1062,11 @@ button { -webkit-appearance: none; appearance: none; }
 /* 위젯 아래 옛 사진 점선이 보이지 않게 위젯을 조금 더 덮는다. */
 .live-widget { top: 5.1%; height: 22.2%; }
 
-/* v47: 폴더 복사, 빨간 알림 숫자, 말풍선 가림 수정.
-   옮겨 비운 자리는 사진 속 옛 폴더와 이름과 숫자가 비치지 않게 덮고,
-   폴더와 독 폴더와 단일 아이콘의 빨간 숫자는 지운다. */
-.layout-cover-cell { transform: translate(-50%, calc(-50% + 5px)); }
-.layout-cover {
-  width: 22vw; height: calc(15.8vw + 36px);
-  background: #000; border-radius: 16px;
-}
-.layout-cover-cell.dock-cover-cell { transform: translate(-50%, calc(-50% - 4px)); }
-.dock-cover-cell .layout-cover {
-  height: calc(15.8vw + 18px);
-  background: linear-gradient(to bottom, #000 0 10px, #242426 10px);
-  border-radius: 16px;
-}
-.badge-cover {
-  position: absolute; z-index: 3;
-  top: -14px; right: calc(0.85vw - 9px);
-  width: 24px; height: 24px; border-radius: 50%;
-  background: #000; pointer-events: none;
-}
-.layout-cell.dock-cell .badge-cover { background: #000; }
-@media (min-width: 700px) {
-  .layout-cover { width: 96px; height: 106px; }
-  .dock-cover-cell .layout-cover { height: 88px; }
-  .badge-cover { right: 6px; }
-}
+/* v50: 빨간 알림 숫자와 옛 이름·옛 폴더는 덮개로 가리지 않고 바탕 사진 자체에서 지운다.
+   검은 네모 덮개와 빨간 조각이 남지 않게, 덮개 규칙을 모두 없앴다. */
 /* 말풍선은 작고 짧게. 폴더 이름과 아이콘을 덜 가린다. */
 #bubble { max-width: min(196px, calc(100vw - 28px)); padding: 7px 10px 8px; border-radius: 13px; }
 #bubble-text { font-size: 13px; line-height: 1.35; }
 #bubble.has-field { max-width: min(280px, calc(100vw - 24px)); }
-/* 빨간 숫자 덮개는 폴더 모서리를 파먹지 않게, 폴더 밖으로 삐져나온 부분만 덮는다. */
-.badge-cover {
-  width: 26px; height: 26px; border-radius: 0;
-  top: -13px; right: calc(0.85vw - 11px);
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 58% 100%, 58% 50%, 0 50%);
-}
-.layout-cell.dock-cell .badge-cover {
-  background: linear-gradient(to bottom, #000 0 13px, #242426 13px);
-}
+/* 이름은 투명한 바탕 위에 한 번만 쓴다. 검은 띠가 보이지 않는다. */
+.layout-label { background: transparent; text-shadow: 0 1px 3px rgba(0,0,0,0.85); }
