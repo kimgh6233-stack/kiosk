@@ -2375,6 +2375,7 @@ function openSettings(part) {
   renderCharacter();
   renderHabitList();
   sheet.classList.add('open');
+  document.body.classList.add('settings-open');
   renderMemList();
   if (part) setTimeout(() => { const el = document.getElementById(part); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 120);
 }
@@ -2383,7 +2384,9 @@ $('#siri-copy').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(url); $('#siri-state').textContent = '복사했어요'; }
   catch { $('#siri-state').textContent = url; }
 });
-$('#close-settings').addEventListener('click', () => sheet.classList.remove('open'));
+function closeSettings() { sheet.classList.remove('open'); document.body.classList.remove('settings-open'); }
+$('#close-settings').addEventListener('click', closeSettings);
+sheet.addEventListener('click', (e) => { if (e.target === sheet) closeSettings(); });
 $('#mem-clear').addEventListener('click', () => {
   const n = store.mem.length;
   if (!n) { $('#mem-state').textContent = '지울 기억이 없어요'; return; }
@@ -2689,7 +2692,7 @@ function snapSlot(x, y) {
 
 let picking = null;   // { items, i, icons, mode: 'tap' | 'name' | 'manual', count }
 async function startPicking({ all = false, auto = false } = {}) {
-  sheet.classList.remove('open');
+  closeSettings();
   if (!screenMode()) { say('먼저 설정에서 홈 화면 사진을 골라 주세요', { ms: 3500 }); return; }
   clearPending(); cancelLearn();
   st.busy = true;
@@ -2757,6 +2760,7 @@ function finishPicking({ auto = false } = {}) {
   picking = null;
   showRing(null);
   document.body.classList.remove('picking');
+  renderFolderThumbs();
   st.busy = false;
   setFace('happy', 2000);
   const left = store.slots.filter((sl) => !Object.values(store.icons).some((ic) => !ic.away && Math.hypot((ic.x - sl.x) * innerWidth, (ic.y - sl.y) * shotH()) < Math.min(30, sl.r || 30))).length;
@@ -3188,6 +3192,12 @@ document.addEventListener('touchend', (e) => {
   lastTouchEnd = now;
 }, { passive: false });
 
+document.querySelectorAll('[data-file-target]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const input = document.getElementById(btn.dataset.fileTarget);
+    if (input) input.click();
+  });
+});
 $('#shot-file').addEventListener('change', async (e) => {
   const f = e.target.files && e.target.files[0];
   e.target.value = '';
@@ -3716,6 +3726,7 @@ async function importHomeVideo(file) {
   // 확인 버튼을 누르지 않아도 바로 기억한다. 아래 글은 틀린 이름만 고칠 때 쓴다.
   store.videoFolders = merged;
   syncFolderIcons(merged, Object.keys(merged), null);
+  renderFolderThumbs();
   review.value = videoReviewText(merged);
   state.textContent = '영상 속 폴더와 앱 순서를 자동으로 맞췄어요. 영상은 기기 밖으로 보내지 않았어요.';
   if (homeFrame) {

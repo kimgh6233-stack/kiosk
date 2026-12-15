@@ -758,3 +758,15 @@ body.folder-open #folder-thumbs, body.page-open #folder-thumbs { display: none !
   width: 100%; height: 100%; display: block;
   object-fit: cover; border-radius: 24%;
 }
+
+/* v34 사진·영상 넣기: 설정이 맨 위 층에서 눌리고, 다른 층이 막지 않는다. */
+#settings { z-index: 40; }
+#settings.open .sheet { touch-action: pan-y; }
+body.settings-open #ask, body.settings-open #listen-state,
+body.settings-open #bubble, body.settings-open #folder-thumbs { display: none !important; }
+body.settings-open #stage { pointer-events: none; }
+.file-btn { border: 0; font: inherit; cursor: pointer; min-height: 48px; }
+.file-input {
+  position: absolute; width: 1px; height: 1px;
+  opacity: 0; pointer-events: none;
+}

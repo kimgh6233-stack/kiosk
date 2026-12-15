@@ -64,6 +64,30 @@
       </div>
       <p class="hint">아이콘을 누르면 캐릭터가 빠르게 가서 열어 줘요. 폴더를 누르면 크게 열리고, 날짜 위젯은 캘린더로, 시간 위젯은 시계로 연결해요. 빈 곳을 누르면 듣기 시작하고, 딸기를 두 번 누르면 입력창이 나오고, 꾹 누르면 설정이 열려요. 앱에 들어가면 바로 계속 듣고 있어요.</p>
 
+      <p class="field-label section-gap">홈 화면처럼 보이기</p>
+      <div class="row">
+        <button class="file-btn primary" type="button" data-file-target="shot-file">홈 화면 사진 고르기</button><input id="shot-file" class="file-input" type="file" accept="image/*">
+        <button id="pick-more" type="button">아이콘 미리 알려 주기</button>
+        <button id="pick-icons" type="button">처음부터</button>
+      </div>
+      <div class="row">
+        <button id="shot-off" type="button">사진 바탕 끄기</button>
+        <span id="shot-state" class="hint"></span>
+      </div>
+      <p class="hint">홈 화면을 캡처해 고르면 그 화면 그대로 바탕이 돼요. 위치를 바꾼 뒤에는 사진 한 장이나 영상만 다시 넣어 주세요. 아이폰이 실제 바탕화면을 스스로 보여 주지 않아서예요. 기억한 아이콘 그림과 이름으로 알아보고 자리만 자동으로 맞추고, 이름을 다시 묻지 않아요. 동치미 안에서는 아이콘을 꾹 눌러 끌어 옮길 수도 있어요.</p>
+
+      <p class="field-label section-gap">바탕화면 영상 가져오기</p>
+      <p class="hint">실제 바탕화면을 찍은 영상을 고르면, 폴더가 열린 큰 화면에서 아이콘을 선명하게 잘라 기억하고 폴더 이름과 앱 순서를 읽어 자동으로 맞춰요. 영상은 이 기기 안에서만 처리하고 밖으로 보내지 않아요. 읽은 내용은 아래에서 확인하고 고칠 수 있어요.</p>
+      <div class="row">
+        <button class="file-btn primary" type="button" data-file-target="video-file">바탕화면 영상 고르기</button><input id="video-file" class="file-input" type="file" accept="video/*">
+        <span id="video-state" class="hint"></span>
+      </div>
+      <textarea id="video-review" class="text-field video-review" rows="8" aria-label="영상에서 읽은 폴더와 앱 이름 확인" placeholder="폴더 이름: 앱 이름, 앱 이름"></textarea>
+      <div class="row">
+        <button id="video-save" type="button" class="primary">확인한 내용 기억하기</button>
+        <span id="video-save-state" class="hint"></span>
+      </div>
+
       <p class="field-label">내 캐릭터</p>
       <p class="hint">동치미는 앱 이름이에요. 캐릭터 이름 기본값은 딸기예요. "딸기야"라고 부르면 대답해요. "몽글아"와 "동치미야"도 계속 알아들어요.</p>
       <div class="row">
@@ -147,29 +171,6 @@
         <span id="mem-state" class="hint"></span>
       </div>
 
-      <p class="field-label section-gap">바탕화면 영상 가져오기</p>
-      <p class="hint">실제 바탕화면을 찍은 영상을 고르면, 폴더가 열린 큰 화면에서 아이콘을 선명하게 잘라 기억하고 폴더 이름과 앱 순서를 읽어 자동으로 맞춰요. 영상은 이 기기 안에서만 처리하고 밖으로 보내지 않아요. 읽은 내용은 아래에서 확인하고 고칠 수 있어요.</p>
-      <div class="row">
-        <label class="file-btn primary">바탕화면 영상 고르기<input id="video-file" type="file" accept="video/*"></label>
-        <span id="video-state" class="hint"></span>
-      </div>
-      <textarea id="video-review" class="text-field video-review" rows="8" aria-label="영상에서 읽은 폴더와 앱 이름 확인" placeholder="폴더 이름: 앱 이름, 앱 이름"></textarea>
-      <div class="row">
-        <button id="video-save" type="button" class="primary">확인한 내용 기억하기</button>
-        <span id="video-save-state" class="hint"></span>
-      </div>
-
-      <p class="field-label section-gap">홈 화면처럼 보이기</p>
-      <div class="row">
-        <label class="file-btn primary">홈 화면 사진 고르기<input id="shot-file" type="file" accept="image/*"></label>
-        <button id="pick-more" type="button">아이콘 미리 알려 주기</button>
-        <button id="pick-icons" type="button">처음부터</button>
-      </div>
-      <div class="row">
-        <button id="shot-off" type="button">사진 바탕 끄기</button>
-        <span id="shot-state" class="hint"></span>
-      </div>
-      <p class="hint">홈 화면을 캡처해 고르면 그 화면 그대로 바탕이 돼요. 위치를 바꾼 뒤에는 사진 한 장이나 영상만 다시 넣어 주세요. 아이폰이 실제 바탕화면을 스스로 보여 주지 않아서예요. 기억한 아이콘 그림과 이름으로 알아보고 자리만 자동으로 맞추고, 이름을 다시 묻지 않아요. 동치미 안에서는 아이콘을 꾹 눌러 끌어 옮길 수도 있어요.</p>
     </div>
   </section>
 
