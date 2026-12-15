@@ -1,7 +1,7 @@
 {
-  "versionCode": 36,
-  "versionName": "3.6",
-  "notes": "딸기가 화면에서 말한 이름을 찾아 팔을 들어 톡 눌러 줘요. 카카오톡 채팅, 토스증권, 유튜브 제목까지 찾고 재생 버튼도 눌러 줘요.",
+  "versionCode": 37,
+  "versionName": "3.7",
+  "notes": "딸기가 화면에서 말한 이름을 찾아 팔을 들어 톡 눌러 줘요. 스크린 내려줘 하면 점프점프 하며 화면이 내려가요.",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "eff707ce8e489b64e2bf643b1327dd3145fc153dfb3dd3fc89406eaea6890214"
+  "sha256": "3e1c5eae677a07b8ca4591a44565b56400d4e1eb0be4c5a506e1f86b4284b9e2"
 }
