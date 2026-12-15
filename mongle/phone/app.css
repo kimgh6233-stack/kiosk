@@ -96,7 +96,7 @@ button { font: inherit; color: inherit; }
 #bubble-actions button:active, .row button:active { transform: scale(0.96); }
 button.primary { background: var(--green) !important; color: #fff; }
 
-/* 입력줄: 평소에는 숨겨 두고, 몽글이를 두 번 눌렀을 때만 나온다.
+/* 입력줄: 평소에는 숨겨 두고, 딸기를 두 번 눌렀을 때만 나온다.
    숨긴 동안에는 보이지도 않고 터치도 받지 않아 아래 아이콘 자리를 가리지 않는다. */
 #ask {
   display: flex; gap: 10px; align-items: center;
@@ -338,7 +338,7 @@ body.wait-tap #ask, body.picking #ask {
 #pet { touch-action: none; -webkit-touch-callout: none; }
 #pet img, #pet svg { pointer-events: none; }
 
-/* 입력창은 평소에 숨겨 두고 몽글이를 두 번 눌렀을 때만 나온다.
+/* 입력창은 평소에 숨겨 두고 딸기를 두 번 눌렀을 때만 나온다.
    사진 모드에서는 입력창을 위쪽에 두어 아래 독·아이콘 자리를 가리지 않는다.
    나왔을 때는 입력칸을 바로 눌러 글자를 쓰거나 키보드 마이크를 누를 수 있다. */
 body.screen-mode #ask {
@@ -412,14 +412,14 @@ button:disabled { opacity: 0.45; }
 #listen-state { pointer-events: none !important; }
 
 
-/* v28: 폴더는 실제 아이폰처럼 깨끗하게. 뒤 배경은 균일하게 어둡게 하고 몽글이는 폴더 아래에 선다. */
+/* v29: 폴더는 실제 아이폰처럼 깨끗하게. 뒤 배경은 균일하게 어둡게 하고 몽글이는 폴더 아래에 선다. */
 #folder-overlay {
   position: fixed; inset: 0; z-index: 3;
 }
 #folder-overlay[hidden] { display: none !important; }
 .folder-backdrop {
   position: absolute; inset: 0;
-  background: rgba(0, 0, 0, 0.82);
+  background: #050506;
 }
 .folder-panel {
   position: absolute; left: 50%; top: 50%;
@@ -428,7 +428,7 @@ button:disabled { opacity: 0.45; }
   transform: translate(-50%, -50%);
   padding: 26px 24px 28px;
   border-radius: 38px;
-  background: #242426;
+  background: #242426; opacity: 1;
   color: #fff;
   animation: folderOpen 200ms var(--ease);
 }
@@ -498,3 +498,39 @@ body.folder-open #bubble.has-field {
   max-width: none; z-index: 8;
 }
 body.folder-open #bubble.has-field::after { display: none; }
+
+/* 옆 페이지와 앱 보관함: 딸기가 화면 이동과 함께 따라간다 */
+#page-overlay {
+  position: fixed; inset: 0; z-index: 2;
+  background: #050506; color: #fff;
+  padding: calc(env(safe-area-inset-top) + 54px) 20px calc(env(safe-area-inset-bottom) + 96px);
+  overflow-y: auto;
+}
+#page-overlay[hidden] { display: none !important; }
+.page-title { margin: 0 2px 18px; font-size: 27px; line-height: 1.2; font-weight: 700; letter-spacing: -0.02em; }
+.page-hint { margin: 0 2px 22px; color: rgba(255,255,255,0.62); font-size: 14px; line-height: 1.45; }
+.library-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.library-card { background: #1c1c1e; border-radius: 24px; padding: 16px; }
+.library-card h3 { margin: 0 0 12px; font-size: 16px; }
+.library-apps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 8px; }
+.library-app {
+  appearance: none; -webkit-appearance: none; border: 0; background: transparent; color: #fff;
+  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0; min-width: 0;
+  font-size: 12px; line-height: 1.25; transition: transform 150ms var(--ease);
+}
+.library-app:active { transform: scale(0.94); }
+.library-app .dot {
+  width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center;
+  background: #3a3a3c; font-size: 18px; font-weight: 700;
+}
+.library-app span:last-child { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.page-dongchimi {
+  appearance: none; -webkit-appearance: none; border: 0; background: transparent; color: #fff;
+  display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0; font-size: 13px;
+}
+.page-dongchimi .dot {
+  width: 64px; height: 64px; border-radius: 16px; display: grid; place-items: center;
+  background: #f3ead8; color: #c94f3d; font-size: 28px; font-weight: 800;
+}
+.video-review { width: 100%; box-sizing: border-box; margin-top: 10px; line-height: 1.5; resize: vertical; }
+body.page-open .top, body.page-open #listen-state { opacity: 0 !important; visibility: hidden !important; }

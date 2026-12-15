@@ -124,9 +124,9 @@ export function detectLayout(img, W, H, topCut) {
   const gray = (c) => Math.max(...c) - Math.min(...c) < 40 && (c[0] + c[1] + c[2]) / 3 > 40 && (c[0] + c[1] + c[2]) / 3 < 180;
   for (let i = folders.length - 1; i >= 0; i--) {
     const f = folders[i], minis = [];
-    for (const fy of [0.205, 0.500, 0.795]) for (const fx of [0.205, 0.500, 0.795]) {
+    for (const fy of [0.264, 0.500, 0.736]) for (const fx of [0.264, 0.500, 0.736]) {
       const cx = f.x0 + fx * f.w, cy = f.y0 + fy * f.h, st = boxStat(d, W, cx, cy, f.w * 0.06);
-      if (cdist(st.m, f.color) > 25 || st.sd > 18) minis.push({ x: cx, y: cy, label: '', r: Math.max(8, f.w * 0.12), mini: true, size: f.w * 0.2 });
+      if (cdist(st.m, f.color) > 25 || st.sd > 18) minis.push({ x: cx, y: cy, label: '', r: Math.max(8, f.w * 0.12), mini: true, size: f.w * 0.211 });
     }
     if (minis.length >= 1 && gray(f.color)) items.push(...minis); else folders.splice(i, 1);
   }
@@ -146,9 +146,9 @@ export function detectLayout(img, W, H, topCut) {
   const fc = [0, 1, 2].map((c) => folders.reduce((t, f) => t + f.color[c], 0) / folders.length);
   const miniOf = (f) => {
     const out = [];
-    for (const fy of [0.205, 0.500, 0.795]) for (const fx of [0.205, 0.500, 0.795]) {
+    for (const fy of [0.264, 0.500, 0.736]) for (const fx of [0.264, 0.500, 0.736]) {
       const cx = f.x0 + fx * f.w, cy = f.y0 + fy * f.h, st = boxStat(d, W, cx, cy, f.w * 0.06);
-      if (cdist(st.m, f.color) > 25 || st.sd > 18) out.push({ x: cx, y: cy, label: '', r: Math.max(8, f.w * 0.12), mini: true, size: f.w * 0.2 });
+      if (cdist(st.m, f.color) > 25 || st.sd > 18) out.push({ x: cx, y: cy, label: '', r: Math.max(8, f.w * 0.12), mini: true, size: f.w * 0.211 });
     }
     return out;
   };
@@ -191,37 +191,6 @@ async function readInside(wk, img, k, it) {
 }
 
 
-// 폴더 속 작은 아이콘의 실제 경계를 찾는다. 저장된 중심이 몇 점 어긋나도
-// 회색 폴더 바탕과 다른 그림 덩어리를 기준으로 중심과 크기를 다시 맞춘다.
-export function findIconBounds(data, w, h, cx, cy, radius) {
-  const px = (x, y) => {
-    const i = (y * w + x) * 4;
-    return [data[i], data[i + 1], data[i + 2]];
-  };
-  const corners = [
-    px(2, 2), px(w - 3, 2), px(2, h - 3), px(w - 3, h - 3),
-    px(Math.round(w / 2), 2), px(Math.round(w / 2), h - 3),
-  ].sort((a, b) => (a[0] + a[1] + a[2]) - (b[0] + b[1] + b[2]));
-  const bg = corners[Math.floor(corners.length / 2)];
-  const xs = [], ys = [];
-  const x0 = Math.max(0, Math.floor(cx - radius)), x1 = Math.min(w - 1, Math.ceil(cx + radius));
-  const y0 = Math.max(0, Math.floor(cy - radius)), y1 = Math.min(h - 1, Math.ceil(cy + radius));
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-    const c = px(x, y);
-    const diff = Math.abs(c[0] - bg[0]) + Math.abs(c[1] - bg[1]) + Math.abs(c[2] - bg[2]);
-    const sat = Math.max(...c) - Math.min(...c);
-    const bgSat = Math.max(...bg) - Math.min(...bg);
-    if (diff > 54 || sat - bgSat > 42) { xs.push(x); ys.push(y); }
-  }
-  if (xs.length < 80) return null;
-  const pick = (a, q) => a.slice().sort((m, n) => m - n)[Math.min(a.length - 1, Math.max(0, Math.floor(q * a.length)))];
-  const left = pick(xs, 0.004), right = pick(xs, 0.996);
-  const top = pick(ys, 0.004), bottom = pick(ys, 0.996);
-  const bw = right - left + 1, bh = bottom - top + 1;
-  if (bw < radius * 0.72 || bh < radius * 0.72 || bw > radius * 2.25 || bh > radius * 2.25) return null;
-  return { x: (left + right) / 2, y: (top + bottom) / 2, size: Math.max(bw, bh) };
-}
-
 // 그림만으로 분명한 앱은 이름을 자동으로 붙인다. 애매하면 빈 이름을 돌려준다.
 export function classifyIconPixels(data, w, h) {
   let n = 0, green = 0, yellow = 0, white = 0, lightGray = 0, dark = 0, red = 0, blue = 0, cyanBlue = 0;
@@ -236,7 +205,7 @@ export function classifyIconPixels(data, w, h) {
     const isWhite = r > 218 && g > 218 && b > 218 && sat < 42;
     const isGreen = g > 118 && g > r * 1.22 && g > b * 1.12;
     const isYellow = r > 205 && g > 158 && b < 118 && r > b * 1.75;
-    const isDark = mx < 92;
+    const isDark = mx < 70;
     if (isGreen) green++;
     if (isYellow) yellow++;
     if (isWhite) {
@@ -258,43 +227,33 @@ export function classifyIconPixels(data, w, h) {
     if (sat > 72 && (x < w * 0.12 || x > w * 0.88)) coloredSide++;
   }
   const f = (v) => v / Math.max(1, n);
-  if (f(white) > 0.3 && f(red) > 0.12 && f(red) < 0.44) return '유튜브';
-  if (f(yellow) > 0.5 && f(dark) > 0.035) {
-    return darkTop / Math.max(1, dark) > 0.52 || f(darkBottom) > 0.02 ? 'KB국민은행' : 'KB Pay';
+  if (f(white) > 0.2 && f(red) > 0.12 && f(red) < 0.44) return '유튜브';
+  if (f(yellow) > 0.42 && f(dark) > 0.008) {
+    return darkTop / Math.max(1, dark) > 0.05 ? 'KB국민은행' : 'KB Pay';
   }
-  if (f(green) > 0.44 && f(white) > 0.018 && f(white) < 0.42) {
+  if (f(green) > 0.34 && f(white) > 0.018 && f(white) < 0.42) {
     return f(white) > 0.12 || f(whiteTop) > 0.055 || f(whiteCenter) > 0.17 ? '메시지' : '전화';
   }
-  if (f(lightGray) > 0.52 && f(darkCenter) < 0.035 && f(green) < 0.08 && f(yellow) < 0.08 && f(red) < 0.08) return '연락처';
+  if (f(lightGray) > 0.4 && f(white) > 0.04 && f(white) < 0.16 && f(green) < 0.08 && f(yellow) < 0.08 && f(red) < 0.1) return '연락처';
   if (f(cyanBlue) > 0.5 && f(white) < 0.08) return 'mPOP';
   return '';
 }
 
-function correctedFolderCrop(img, W, it) {
+function fixedFolderCrop(img, W, it) {
   const k = img.width / W;
-  const winCss = 27;
-  const win = Math.max(48, Math.round(winCss * k));
-  const probe = document.createElement('canvas');
-  probe.width = probe.height = win;
-  const pg = probe.getContext('2d', { willReadFrequently: true });
-  pg.imageSmoothingQuality = 'high';
-  pg.drawImage(img, it.x * img.width - win / 2, it.y * img.height - win / 2, win, win, 0, 0, win, win);
-  const data = pg.getImageData(0, 0, win, win).data;
-  const bounds = findIconBounds(data, win, win, win / 2, win / 2, win * 0.36);
-  const centerX = bounds ? bounds.x : win / 2;
-  const centerY = bounds ? bounds.y : win / 2;
-  // 경계 안쪽으로 아주 조금만 줄여 회색 띠가 남지 않게 한다.
-  const size = bounds ? bounds.size * 0.985 : Math.min(Math.max(it.size || 16, 14), 16) * k;
+  // 경계 찾기는 이웃 아이콘까지 묶을 수 있어 쓰지 않는다.
+  // 폴더 썸네일 안 3×3 고정 격자 중심에서 아이콘 크기만큼만 자른다.
+  const size = Math.max(12, Math.min(it.size || 15, 17)) * k;
   const c = document.createElement('canvas'); c.width = c.height = 120;
   const g = c.getContext('2d', { willReadFrequently: true });
   g.imageSmoothingQuality = 'high';
-  g.drawImage(probe, centerX - size / 2, centerY - size / 2, size, size, 0, 0, 120, 120);
+  g.drawImage(img, it.x * img.width - size / 2, it.y * img.height - size / 2, size, size, 0, 0, 120, 120);
   return c;
 }
 
 export async function identifyFolderIcon(src, W, it) {
   const img = await loadImage(src);
-  const c = correctedFolderCrop(img, W, it);
+  const c = fixedFolderCrop(img, W, it);
   const data = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, 120, 120).data;
   return { src: c.toDataURL('image/png'), name: classifyIconPixels(data, 120, 120) };
 }
@@ -303,7 +262,7 @@ export async function identifyFolderIcon(src, W, it) {
 export async function iconPreview(src, W, it, opts = {}) {
   const img = await loadImage(src);
   const k = img.width / W;
-  if (opts.tight) return correctedFolderCrop(img, W, it).toDataURL('image/png');
+  if (opts.tight) return fixedFolderCrop(img, W, it).toDataURL('image/png');
   const baseSize = Math.max(it.size || 0.17 * W, 14);
   const sz = baseSize * 1.35 * k;
   const c = document.createElement('canvas'); c.width = c.height = 120;
@@ -431,4 +390,24 @@ function clusterCols(xs, W) {
   }
   const good = cols.filter((c) => c.n >= 2).map((c) => c.x);
   return good.length >= 3 ? good.slice(0, 4) : [0.155, 0.385, 0.615, 0.845].map((f) => f * W);
+}
+
+// 영상 프레임 한 장에서 글자 위치만 읽는다. 영상과 프레임은 기기 밖으로 보내지 않는다.
+export async function readFrameLabels(src, W, H, onProgress) {
+  const img = await loadImage(src);
+  const wk = await getWorker(onProgress);
+  const scale = Math.min(1.6, 1100 / img.width);
+  const mask = labelMask(img, scale);
+  const { data } = await wk.recognize(mask.canvas, {}, { text: true, blocks: true });
+  return wordsOf(data).map((w) => ({
+    text: clean(w.text || ''),
+    confidence: w.confidence || 0,
+    x: ((w.bbox.x0 + w.bbox.x1) / 2) / mask.w,
+    y: ((w.bbox.y0 + w.bbox.y1) / 2) / mask.h,
+    w: (w.bbox.x1 - w.bbox.x0) / mask.w,
+    h: (w.bbox.y1 - w.bbox.y0) / mask.h,
+  })).filter((w) => w.text && w.confidence >= 45);
+}
+export function layoutOfFrame(src, W, H) {
+  return loadImage(src).then((img) => detectLayout(img, W, H, 30));
 }

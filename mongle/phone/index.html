@@ -9,18 +9,18 @@
   <meta name="apple-mobile-web-app-title" content="동치미">
   <meta name="theme-color" content="#000000">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="apple-touch-icon" href="icon-180.png?v=28">
+  <link rel="apple-touch-icon" href="icon-180.png?v=29">
   <title>동치미</title>
   <meta name="claude:search" content="휴대폰 화면을 돌아다니는 캐릭터가 있는 동치미 앱. 앱 이름을 말하거나 입력하면 그 아이콘 자리로 가서 눌러 달라고 안내하고, 표정이 여섯 가지로 바뀐다. 검은 바탕에 코랄 후드와 딥그린 부츠. 데스크 펫, 음성 비서와 비슷한 장난감.">
-  <link rel="stylesheet" href="app.css?v=28">
+  <link rel="stylesheet" href="app.css?v=29">
 </head>
 <body>
   <div id="shot" aria-hidden="true"></div>
   <header class="top">
-    <span class="name">동치미 <small id="pet-name-label" class="pet-name-label">몽글이</small></span>
+    <span class="name">동치미 <small id="pet-name-label" class="pet-name-label">딸기</small></span>
   </header>
 
-  <div id="listen-state" role="status">계속 듣고 있어요 · "몽글아" 하고 불러 주세요</div>
+  <div id="listen-state" role="status">계속 듣고 있어요 · "딸기야" 하고 불러 주세요</div>
   <main id="stage">
     <section id="folder-overlay" aria-label="폴더" hidden>
       <div class="folder-backdrop" data-folder-close></div>
@@ -30,6 +30,9 @@
         </div>
         <div id="folder-grid"></div>
       </div>
+    </section>
+    <section id="page-overlay" aria-label="옆 화면" hidden>
+      <div id="page-content"></div>
     </section>
     <div id="bubble" role="status" aria-live="polite">
       <p id="bubble-text"></p>
@@ -42,7 +45,7 @@
   </main>
 
   <form id="ask" autocomplete="off">
-    <input id="ask-input" type="text" enterkeyhint="send" placeholder="몽글이에게 말하기" aria-label="캐릭터에게 말하기">
+    <input id="ask-input" type="text" enterkeyhint="send" placeholder="딸기에게 말하기" aria-label="캐릭터에게 말하기">
     <button id="mic" class="round" type="button" aria-label="말로 하기">
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>
     </button>
@@ -54,12 +57,12 @@
         <h2>설정 <small id="ver" class="ver"></small></h2>
         <button id="close-settings" type="button" class="text-btn">닫기</button>
       </div>
-      <p class="hint">아이콘을 누르면 캐릭터가 빠르게 가서 열어 줘요. 폴더를 누르면 크게 열리고, 날짜 위젯은 캘린더로, 시간 위젯은 시계로 연결해요. 빈 곳을 누르면 듣기 시작하고, 몽글이를 두 번 누르면 입력창이 나오고, 꾹 누르면 설정이 열려요. 앱에 들어가면 바로 계속 듣고 있어요.</p>
+      <p class="hint">아이콘을 누르면 캐릭터가 빠르게 가서 열어 줘요. 폴더를 누르면 크게 열리고, 날짜 위젯은 캘린더로, 시간 위젯은 시계로 연결해요. 빈 곳을 누르면 듣기 시작하고, 딸기를 두 번 누르면 입력창이 나오고, 꾹 누르면 설정이 열려요. 앱에 들어가면 바로 계속 듣고 있어요.</p>
 
       <p class="field-label">내 캐릭터</p>
-      <p class="hint">동치미는 앱 이름이에요. 캐릭터 이름은 직접 지어 주세요. 그 이름으로 부르면 대답해요. "몽글아"와 "동치미야"도 계속 알아들어요.</p>
+      <p class="hint">동치미는 앱 이름이에요. 캐릭터 이름 기본값은 딸기예요. "딸기야"라고 부르면 대답해요. "몽글아"와 "동치미야"도 계속 알아들어요.</p>
       <div class="row">
-        <input id="pet-name" class="text-field grow" type="text" maxlength="12" placeholder="캐릭터 이름 (기본: 몽글이)" autocomplete="off">
+        <input id="pet-name" class="text-field grow" type="text" maxlength="12" placeholder="캐릭터 이름 (기본: 딸기)" autocomplete="off">
         <button id="save-pet-name" type="button" class="primary">이름 저장</button>
       </div>
       <span id="pet-name-state" class="hint"></span>
@@ -110,7 +113,7 @@
       <p class="hint">앱에 들어가면 바로 계속 듣고, 끊기면 자동으로 다시 들어요. 아이폰이 마이크를 막으면 화면에 표시하니 한 번 눌러 주세요. 위쪽 마이크 표시(주황 점)가 계속 켜져 있어요.</p>
       <div class="row">
         <button id="diag-run" type="button">음성 점검</button>
-        <span class="hint">마이크·말 알아듣기·몽글이 목소리를 하나씩 확인해요</span>
+        <span class="hint">마이크·말 알아듣기·딸기 목소리를 하나씩 확인해요</span>
       </div>
       <ul id="diag" class="hint diag"></ul>
 
@@ -132,11 +135,23 @@
       <p class="hint">단축어를 만들기 전에는 꺼 두세요. 꺼져 있으면 문장을 복사한 뒤 카카오톡을 열어 줘요.</p>
 
       <p id="mem" class="field-label section-gap">캐릭터 기억</p>
-      <p class="hint">"점심은 김밥 기억해줘"처럼 말하면 여기에 쌓여요. 필요 없으면 지울 수 있어요. 몽글이가 "뭐 기억해?", "아까 뭐라고 했어?", "그거 다시 해줘"도 알아들어요.</p>
+      <p class="hint">"점심은 김밥 기억해줘"처럼 말하면 여기에 쌓여요. 필요 없으면 지울 수 있어요. 딸기가 "뭐 기억해?", "아까 뭐라고 했어?", "그거 다시 해줘"도 알아들어요.</p>
       <ul id="mem-list" class="mem-list"></ul>
       <div class="row">
         <button id="mem-clear" type="button">기억 모두 지우기</button>
         <span id="mem-state" class="hint"></span>
+      </div>
+
+      <p class="field-label section-gap">바탕화면 영상 가져오기</p>
+      <p class="hint">실제 바탕화면을 찍은 영상을 고르면, 안정된 화면을 뽑아 폴더 이름과 앱 이름을 읽어요. 영상은 이 기기 안에서만 처리하고 밖으로 보내지 않아요. 읽은 내용은 아래에서 확인하고 고칠 수 있어요.</p>
+      <div class="row">
+        <label class="file-btn primary">바탕화면 영상 고르기<input id="video-file" type="file" accept="video/*"></label>
+        <span id="video-state" class="hint"></span>
+      </div>
+      <textarea id="video-review" class="text-field video-review" rows="8" aria-label="영상에서 읽은 폴더와 앱 이름 확인" placeholder="폴더 이름: 앱 이름, 앱 이름"></textarea>
+      <div class="row">
+        <button id="video-save" type="button" class="primary">확인한 내용 기억하기</button>
+        <span id="video-save-state" class="hint"></span>
       </div>
 
       <p class="field-label section-gap">홈 화면처럼 보이기</p>
@@ -153,7 +168,7 @@
     </div>
   </section>
 
-  <script src="mongle-hood.js?v=28"></script>
-  <script type="module" src="app.js?v=28"></script>
+  <script src="mongle-hood.js?v=29"></script>
+  <script type="module" src="app.js?v=29"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, callName, wakeForms, CHARACTERS, assignCharacter, nextCharacter, parseLocal, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl } from './commands.js?v=28';
+import { isWake, callName, wakeForms, CHARACTERS, assignCharacter, nextCharacter, parseLocal, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl } from './commands.js?v=29';
 
-const VER = '28';             // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
+const VER = '29';             // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
 
 const $ = (s) => document.querySelector(s);
 const stage = $('#stage');
@@ -25,7 +25,7 @@ function setListenState(text, on = false) {
   listenState.textContent = text;
   listenState.classList.toggle('on', !!on);
 }
-// 입력창은 평소에 숨겨 두고, 몽글이를 두 번 눌렀을 때만 꺼낸다.
+// 입력창은 평소에 숨겨 두고, 딸기를 두 번 눌렀을 때만 꺼낸다.
 // 앱을 안내할 때는 입력창과 키보드를 닫아 아래 독을 가리지 않는다.
 function closeKeyboard() {
   document.body.classList.remove('typing', 'show-ask');
@@ -101,6 +101,9 @@ const store = {
   // 폴더 이름은 폴더 자리별로 기억한다. 폴더 안 앱 이름은 아이콘 기억에 함께 남긴다.
   get folders() { try { return JSON.parse(localStorage.getItem('dongchimi.folders') || '{}'); } catch { return {}; } },
   set folders(v) { localStorage.setItem('dongchimi.folders', JSON.stringify(v || {})); },
+  // 영상에서 읽어 사용자가 확인한 폴더 기억. 기기 안에만 저장한다.
+  get videoFolders() { try { return JSON.parse(localStorage.getItem('dongchimi.videoFolders') || 'null'); } catch { return null; } },
+  set videoFolders(v) { v ? localStorage.setItem('dongchimi.videoFolders', JSON.stringify(v)) : localStorage.removeItem('dongchimi.videoFolders'); },
   set shot(v) { v ? localStorage.setItem('mongle.shot', v) : localStorage.removeItem('mongle.shot'); },
   // 기억: [{ id, text, at }] · 마지막으로 한 말 { text, at }
   get mem() { try { return JSON.parse(localStorage.getItem('mongle.mem') || '[]'); } catch { return []; } },
@@ -108,8 +111,16 @@ const store = {
   get last() { try { return JSON.parse(localStorage.getItem('mongle.last') || 'null'); } catch { return null; } },
   set last(v) { v ? localStorage.setItem('mongle.last', JSON.stringify(v)) : localStorage.removeItem('mongle.last'); },
   // 지난번에 고른 버스 방향 (구로디지털단지역 방향이면 'guro')
-  // 캐릭터 이름 (기본 몽글이). 동치미는 앱 이름이다.
-  get petName() { return localStorage.getItem('dongchimi.petName') || '몽글이'; },
+  // 캐릭터 이름 기본값은 딸기다. 동치미는 앱 이름이다.
+  get petName() {
+    const saved = localStorage.getItem('dongchimi.petName');
+    if (saved === '몽글이' && !localStorage.getItem('dongchimi.petNameV29')) {
+      localStorage.setItem('dongchimi.petName', '딸기');
+      localStorage.setItem('dongchimi.petNameV29', '1');
+      return '딸기';
+    }
+    return saved || '딸기';
+  },
   set petName(v) { v ? localStorage.setItem('dongchimi.petName', v) : localStorage.removeItem('dongchimi.petName'); },
   // 생년월일은 이 기기 안에만 저장한다. 밖으로 보내지 않는다.
   get birth() { return localStorage.getItem('dongchimi.birth') || ''; },
@@ -256,7 +267,7 @@ function talk(text) {
 
 // ---------- 돌아다니기 ----------
 let W = 110, H = 182;
-const st = { x: 0, y: 0, tx: 0, ty: 0, mode: 'rest', until: 0, phase: 0, busy: false, jump: null, bonk: 0 };
+const st = { x: 0, y: 0, tx: 0, ty: 0, mode: 'rest', until: 0, phase: 0, busy: false, jump: null, bonk: 0, pageOffsetX: 0, tilt: 0 };
 function area() {
   const r = stage.getBoundingClientRect();
   return { minX: 10, maxX: r.width - W - 10, minY: r.height * (screenMode() ? 0.12 : 0.42), maxY: r.height - H - 12 };
@@ -343,7 +354,7 @@ function tick(now) {
   }
   const folderScale = document.body.classList.contains('folder-open') ? 0.5 : 1;
   hop.style.transform = `translateY(${-lift * folderScale}px) scale(${sx * folderScale}, ${sy * folderScale})`;
-  pet.style.transform = `translate(${st.x}px, ${st.y}px)`;
+  pet.style.transform = `translate(${st.x + (st.pageOffsetX || 0)}px, ${st.y}px) rotate(${st.tilt || 0}deg)`;
   placeBubble();
   requestAnimationFrame(tick);
 }
@@ -401,8 +412,8 @@ let tapInterrupt = false;   // 아이콘 터치가 듣기를 끊었을 때 안�
 function listen(auto = false) {
   if (!auto) primeSpeech();
   if (!Rec) {
-    setListenState('이 화면에서는 바로 듣기가 안 돼요 · 몽글이를 두 번 눌러 입력해 주세요');
-    say('이 화면에서는 바로 듣기가 안 돼요. 몽글이를 두 번 누르면 입력창이 나와요.', { ms: 4000, speak: false });
+    setListenState('이 화면에서는 바로 듣기가 안 돼요 · 딸기를 두 번 눌러 입력해 주세요');
+    say('이 화면에서는 바로 듣기가 안 돼요. 딸기를 두 번 누르면 입력창이 나와요.', { ms: 4000, speak: false });
     openAsk();
     return;
   }
@@ -467,7 +478,7 @@ function scheduleWake(ms = 250) {
 // 듣고 있는지, 막혔는지 화면 위쪽에 분명히 보여 준다
 function setWakeState() {
   if (listening || cmdMode) return;
-  if (!Rec) { setListenState('이 화면에서는 바로 듣기가 안 돼요 · 몽글이를 두 번 눌러 입력해 주세요'); return; }
+  if (!Rec) { setListenState('이 화면에서는 바로 듣기가 안 돼요 · 딸기를 두 번 눌러 입력해 주세요'); return; }
   if (!store.wake) { setListenState('음성 듣기가 꺼져 있어요 · 설정에서 켤 수 있어요'); return; }
   if (wakeBlocked || wakeDeaf) { setListenState('마이크가 막혔어요 · 화면을 한 번 눌러 주세요'); return; }
   if (wakeRec) setListenState(`계속 듣고 있어요 · "${petCall()}" 하고 불러 주세요`, true);
@@ -560,7 +571,7 @@ function answerWake(base) {
 function deafHelp() {
   setFace('sad', 2500);
   setListenState('마이크가 막혔어요 · 화면을 한 번 눌러 주세요');
-  say('이 폰의 홈 화면 몽글이는 마이크로 말을 받지 못하고 있어요.\n화면을 한 번 누르면 다시 듣기를 시도해요.\n· 시리로 부르기: "시리야, 몽글아" (설정에 만드는 법)\n· 몽글이를 두 번 눌러 키보드 마이크로 말하기', {
+  say('이 폰의 홈 화면 딸기는 마이크로 말을 받지 못하고 있어요.\n화면을 한 번 누르면 다시 듣기를 시도해요.\n· 시리로 부르기: "시리야, 몽글아" (설정에 만드는 법)\n· 딸기를 두 번 눌러 키보드 마이크로 말하기', {
     speak: false,
     actions: [
       { label: '키보드로 말하기', primary: true, run: () => useKeyboardMic() },
@@ -793,7 +804,7 @@ function noUrlHelp(name, { again = false } = {}) {
   // 여는 방법은 처음 한 번만 길게 안내하고, 다음부터는 짧게만 말한다
   say(again
     ? `${josa(name, '은', '는')} 아직 바로 여는 방법이 없어요.\n단축어를 만들면 다음부터 바로 열 수 있어요.`
-    : `${josa(name, '은', '는')} 몽글이가 바로 열 수 없는 앱이에요.\n실제 홈 화면에서 아이콘을 눌러 주시거나, 단축어를 하나 만들면 아이콘을 눌렀을 때 바로 열 수 있어요.`, {
+    : `${josa(name, '은', '는')} 딸기가 바로 열 수 없는 앱이에요.\n실제 홈 화면에서 아이콘을 눌러 주시거나, 단축어를 하나 만들면 아이콘을 눌렀을 때 바로 열 수 있어요.`, {
     speak: false,
     actions: [
       { label: '단축어 만들기 안내', primary: true, run: () => shortcutHelp(name) },
@@ -1374,7 +1385,7 @@ async function autoOpenAtIcon({ name = '', url, fallback = '' }) {
     if (!pending) return;
     if (seq !== cmdSeq) { clearPending(); st.busy = false; return; }   // 그사이 새 명령이 오면 그대로 두기
     openPending();
-    // 바로가기 주소가 안 열려 몽글이 화면이 그대로면: 그 아이콘을 직접 눌러 보라고 안내
+    // 바로가기 주소가 안 열려 딸기 화면이 그대로면: 그 아이콘을 직접 눌러 보라고 안내
     if (!fallback && !/^https?:/.test(url)) {
       failNoticeTimer = setTimeout(() => {
         failNoticeTimer = null;
@@ -1428,10 +1439,35 @@ async function fastOpenIcon(ic, tapPt = null) {
 // ---------- 폴더 크게 열기와 위젯 ----------
 // __TEST_GEOMETRY_START__
 const HOME_COLS = [0.156, 0.382, 0.612, 0.842];
-const HOME_ROWS = [0.358, 0.472, 0.586, 0.700, 0.814];
-const DOCK_Y = 0.935;
-const FOLDER_MINI_OFFSETS = [-18, 0, 18];
+const HOME_ROWS = [0.344, 0.459, 0.574, 0.689, 0.804];
+const DOCK_Y = 0.928;
+const FOLDER_MINI_FRACTIONS = [0.264, 0.500, 0.736];
 const KNOWN_DOCK_FOLDER = ['사진', '카메라', '메모', '시계', '카카오톡', 'Instagram', 'Chrome', 'Netflix', 'KREAM'];
+// 사용자가 보낸 실제 바탕화면 영상에서 확인한 기본 기억이다.
+// 영상에서 새로 읽어 확인한 내용이 있으면 그 내용이 이 기본값보다 먼저다.
+const VIDEO_HOME_FOLDERS = {
+  'cell-0-0': { name: '생산성', apps: ['ChatGPT', 'OpenClaw', 'Grok', '유니브 AI', 'Meta AI'] },
+  'cell-1-0': { name: '사진 및 비디오', apps: ['YouTube 스튜디오', '토스', '삼성증권', '사람인'] },
+  'cell-2-0': { name: '유틸리티', apps: ['성경', 'HTML Viewer', 'VLLO', '레드커넥트', 'Drive', 'X', '모두의카드', 'Wine Discovery', 'NextBlind'] },
+  'cell-3-0': { name: '라이프스타일', apps: ['우체국', "McDonald's", 'Google Maps'] },
+  'cell-0-1': { name: '엔터테인먼트', apps: ['CGV', '롯데시네마', '모바일티머니'] },
+  'cell-1-1': { name: '탐색', apps: ['Hcafeteria', 'Canva', 'Samsung CIC', '음성 메모'] },
+  'cell-2-1': { name: '라이프스타일', apps: ['정부24', '국민신문고', '고용24직업훈련출석', '네이버 블로그'] },
+  'cell-3-1': { name: '유틸리티', apps: ['ChatGPT', 'Google', '모바일드론자격증명', 'Manus', 'Zoom', 'Suno', 'Genspark'] },
+  'cell-0-2': { name: '의료', apps: ['T 멤버십', '안전신문고', 'filmhwa', '내 곁에 국민연금'] },
+  'cell-1-2': { name: '라이프스타일', apps: ['다방', '컴포즈커피', '수한글', '버거킹', '모바일신분증', 'Threads', 'Codex Relay'] },
+  'cell-2-2': { name: '라이프스타일', apps: ['러너포커', '러너러너', '한게임 로얄홀덤', 'TFT', '삼성증권 mPOP', 'HeyZyla'] },
+  'dock-0': { name: '생산성', apps: ['사진', '카메라', '메모', '시계', '카카오톡', 'Instagram', 'Chrome', 'Netflix', 'KREAM'] },
+  'dock-1': { name: '생산성', apps: ['전화', '메시지', '연락처', 'KB스타뱅킹', 'KB Pay', 'AliExpress', 'filmhwa', 'YouTube'] },
+  'dock-2': { name: '생산성', apps: ['Muse', 'Claude', 'Gemini', '피클', 'KLINGAI', '주차등록', '날씨', '이번정거장'] },
+  'dock-3': { name: '책갈피', apps: ['Wi-Fi 설정', '저전력 모드 설정', '핫스팟 끔', 'Watch', 'App Store', 'Safari', '음악', '설정', 'NAVER'] },
+};
+function seedFolderFor(key) {
+  const imported = store.videoFolders;
+  if (imported && imported[key]) return imported[key];
+  return VIDEO_HOME_FOLDERS[key] || null;
+}
+
 
 function homeCellAt(x, y, w, h) {
   const col = HOME_COLS.reduce((best, v, i) => Math.abs(v * w - x) < Math.abs(HOME_COLS[best] * w - x) ? i : best, 0);
@@ -1444,10 +1480,15 @@ function homeCellAt(x, y, w, h) {
   }
   return null;
 }
+function folderMiniOffsets(w = innerWidth) {
+  const folderSize = w * 0.158;
+  return FOLDER_MINI_FRACTIONS.map((v) => (v - 0.5) * folderSize);
+}
 function folderItemIndexAt(x, y, centerX, centerY) {
-  const col = FOLDER_MINI_OFFSETS.reduce((best, v, i) => Math.abs(centerX + v - x) < Math.abs(centerX + FOLDER_MINI_OFFSETS[best] - x) ? i : best, 0);
-  const row = FOLDER_MINI_OFFSETS.reduce((best, v, i) => Math.abs(centerY + v - y) < Math.abs(centerY + FOLDER_MINI_OFFSETS[best] - y) ? i : best, 0);
-  if (Math.abs(centerX + FOLDER_MINI_OFFSETS[col] - x) > 11 || Math.abs(centerY + FOLDER_MINI_OFFSETS[row] - y) > 11) return -1;
+  const offsets = folderMiniOffsets();
+  const col = offsets.reduce((best, v, i) => Math.abs(centerX + v - x) < Math.abs(centerX + offsets[best] - x) ? i : best, 0);
+  const row = offsets.reduce((best, v, i) => Math.abs(centerY + v - y) < Math.abs(centerY + offsets[best] - y) ? i : best, 0);
+  if (Math.abs(centerX + offsets[col] - x) > 11 || Math.abs(centerY + offsets[row] - y) > 11) return -1;
   return row * 3 + col;
 }
 function widgetNameAt(x, y, w, h, top) {
@@ -1483,13 +1524,15 @@ function folderAt(x, y) {
   });
   const large = store.slots.some((sl) => ((sl.size || 0) >= 96 || (sl.r || 0) >= 52)
     && Math.hypot(sl.x * innerWidth - center.x, sl.y * shotH() - center.y) < 52);
-  const knownDock = cell.kind === 'dock' && cell.col === 0 && minis.length >= 2;
-  if (minis.length < 2 && !skipped && !large && !knownDock) return null;
-  return { ...cell, center, minis, knownDock };
+  const seed = seedFolderFor(cell.key);
+  const knownDock = cell.kind === 'dock' && cell.col === 0 && (minis.length >= 2 || !!seed);
+  if (minis.length < 2 && !skipped && !large && !knownDock && !seed) return null;
+  return { ...cell, center, minis, knownDock, seed };
 }
 function folderName(folder) {
   const saved = store.folders[folder.key];
   if (saved && saved.name) return saved.name;
+  if (folder.seed && folder.seed.name) return folder.seed.name;
   if (folder.knownDock) return '생산성';
   const near = Object.values(store.icons).find((ic) => !ic.away
     && Math.hypot(ic.x * innerWidth - folder.center.x, ic.y * shotH() - folder.center.y) < 18
@@ -1498,35 +1541,54 @@ function folderName(folder) {
 }
 function folderItems(folder) {
   const items = [];
+  const offsets = folderMiniOffsets();
+  const sourcePts = Array.from({ length: 9 }, (_, index) => ({
+    x: folder.center.x + offsets[index % 3],
+    y: folder.center.y + offsets[Math.floor(index / 3)],
+  }));
+  // 예전 좌표로 저장된 작은 아이콘도 가장 가까운 고정 격자 칸에 한 번씩만 맞춘다.
+  const assignedMinis = new Map();
+  const pairs = folder.minis.flatMap((sl) => sourcePts.map((pt, index) => ({
+    sl, index, d: Math.hypot(sl.x * innerWidth - pt.x, sl.y * shotH() - pt.y),
+  }))).filter((v) => v.d < 30).sort((a, b) => a.d - b.d);
+  const usedMinis = new Set();
+  for (const pair of pairs) {
+    if (usedMinis.has(pair.sl) || assignedMinis.has(pair.index)) continue;
+    usedMinis.add(pair.sl);
+    assignedMinis.set(pair.index, pair.sl);
+  }
+  const assignedIcons = new Map();
+  const iconPairs = Object.values(store.icons).filter((ic) => !ic.away)
+    .flatMap((ic) => sourcePts.map((pt, index) => ({
+      ic, index, d: Math.hypot(ic.x * innerWidth - pt.x, ic.y * shotH() - pt.y),
+    }))).filter((v) => v.d < 30).sort((a, b) => a.d - b.d);
+  const usedIcons = new Set();
+  for (const pair of iconPairs) {
+    if (usedIcons.has(pair.ic) || assignedIcons.has(pair.index)) continue;
+    usedIcons.add(pair.ic);
+    assignedIcons.set(pair.index, pair.ic);
+  }
   for (let index = 0; index < 9; index++) {
     const row = Math.floor(index / 3), col = index % 3;
-    const sourcePt = {
-      x: folder.center.x + FOLDER_MINI_OFFSETS[col],
-      y: folder.center.y + FOLDER_MINI_OFFSETS[row],
-    };
-    const mini = folder.minis
-      .map((sl) => ({ sl, d: Math.hypot(sl.x * innerWidth - sourcePt.x, sl.y * shotH() - sourcePt.y) }))
-      .filter((v) => v.d < 13)
-      .sort((a, b) => a.d - b.d)[0]?.sl;
-    const exactIcons = Object.values(store.icons)
-      .filter((ic) => !ic.away)
-      .map((ic) => ({ ic, d: Math.hypot(ic.x * innerWidth - sourcePt.x, ic.y * shotH() - sourcePt.y) }))
-      .filter((v) => v.d < 13)
-      .sort((a, b) => a.d - b.d);
-    const renamed = exactIcons.find(({ ic }) => ic.folder === folder.key && ic.cell === index)?.ic;
-    const seed = folder.knownDock ? KNOWN_DOCK_FOLDER[index] : '';
+    const sourcePt = sourcePts[index];
+    const mini = assignedMinis.get(index);
+    const assigned = assignedIcons.get(index);
+    const exactIcons = assigned ? [{ ic: assigned, d: 0 }] : [];
+    const renamed = Object.values(store.icons).find((ic) => !ic.away && ic.folder === folder.key && ic.cell === index);
+    const seedApps = folder.seed && Array.isArray(folder.seed.apps) ? folder.seed.apps : null;
+    const seed = seedApps ? (seedApps[index] || '') : (folder.knownDock ? KNOWN_DOCK_FOLDER[index] : '');
     const remembered = exactIcons[0]?.ic;
     const rawName = renamed?.name || seed || remembered?.name || mini?.label || mini?.guess || '';
-    const name = rawName ? snapName(rawName) : '';
+    const name = renamed ? snapName(rawName) : (seed || (rawName ? snapName(rawName) : ''));
     const label = renamed ? name : (seed || name);
-    const present = !!folder.knownDock || !!mini || !!remembered || !folder.minis.length;
+    const present = seedApps ? index < seedApps.length : (!!folder.knownDock || !!mini || !!remembered || !folder.minis.length);
     if (!present) continue;
     items.push({
       index, row, col, name, label,
       source: {
         x: sourcePt.x / innerWidth,
         y: sourcePt.y / shotH(),
-        size: 16,
+        size: innerWidth * 0.158 * 0.211,
       },
       sourcePt,
     });
@@ -1544,20 +1606,27 @@ function saveFolderItem(folder, item, name) {
   store.icons = icons;
   return icons[key];
 }
+let folderReturn = null;
 function closeFolder() {
+  const wasOpen = !!openFolderState;
   openFolderState = null;
   folderOverlay.hidden = true;
   document.body.classList.remove('folder-open');
   showRing(null);
   if (!pending && !picking && !learning) st.busy = false;
+  if (wasOpen && folderReturn) {
+    const back = folderReturn;
+    folderReturn = null;
+    jumpTo(back.x, back.y, 46, 340);
+  }
 }
 async function askFolderItemName(folder, item, btn) {
   const rect = btn.getBoundingClientRect();
   const pt = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-  placePetBelowFolder(true);
+  placePetBelowFolder();
   ripple(pt.x, pt.y);
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=28'); img = await iconPreview(store.shot, innerWidth, item.source, { tight: true }); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=29'); img = await iconPreview(store.shot, innerWidth, item.source, { tight: true }); } catch { img = ''; }
   say(item.name ? `이 아이콘 이름이 '${item.name}' 맞나요? 틀리면 고쳐 주세요.` : '이 아이콘 이름이 뭐예요? 한 번만 알려 주시면 기억할게요.', {
     speak: false,
     img,
@@ -1594,19 +1663,20 @@ async function tapFolderItem(folder, item, btn) {
   if (seq !== iconTapSeq || !openFolderState) return;
   if (!item.name) { askFolderItemName(folder, item, btn); return; }
   const ic = saveFolderItem(folder, item, item.name);
+  folderReturn = null;
   closeFolder();
   fastOpenIcon(ic, pt);
 }
-function placePetBelowFolder(above = false) {
+function placePetBelowFolder() {
   const panel = folderOverlay.querySelector('.folder-panel');
   if (!panel || folderOverlay.hidden) return;
   const rect = panel.getBoundingClientRect();
   const visualH = H * 0.5;
   st.jump = null;
   st.x = clamp((innerWidth - W) / 2, 4, Math.max(4, innerWidth - W - 4));
-  const wantedY = above ? rect.top - visualH - 6 - (H - visualH) : rect.bottom + 6 - (H - visualH);
+  const wantedY = rect.bottom + 6 - (H - visualH);
   st.y = clamp(wantedY, safeTop() + 2, Math.max(safeTop() + 2, innerHeight - visualH - 4));
-  pet.style.transform = `translate(${st.x}px, ${st.y}px)`;
+  pet.style.transform = `translate(${st.x + (st.pageOffsetX || 0)}px, ${st.y}px) rotate(${st.tilt || 0}deg)`;
 }
 async function openFolder(folder, tapPt = null) {
   const seq = ++iconTapSeq;
@@ -1623,6 +1693,7 @@ async function openFolder(folder, tapPt = null) {
   tapPulse(folder.center, 40);
   st.bonk = performance.now() + 140;
   const name = folderName(folder);
+  if (!folderReturn) folderReturn = { x: st.x, y: st.y };
   openFolderState = { folder, name };
   folderTitle.textContent = name;
   folderTitle.closest('.folder-head').hidden = !name;
@@ -1660,7 +1731,7 @@ async function openFolder(folder, tapPt = null) {
       tapFolderItem(folder, item, btn);
     });
     folderGrid.appendChild(btn);
-    import('./scan.js?v=28')
+    import('./scan.js?v=29')
       .then(({ identifyFolderIcon }) => identifyFolderIcon(store.shot, innerWidth, item.source))
       .then(({ src, name: foundName }) => {
         if (src) { img.src = src; btn.classList.add('has-img'); }
@@ -1678,7 +1749,7 @@ async function openFolder(folder, tapPt = null) {
   folderOverlay.hidden = false;
   document.body.classList.add('folder-open');
   hideBubble();
-  requestAnimationFrame(placePetBelowFolder);
+  requestAnimationFrame(() => placePetBelowFolder());
 }
 folderOverlay.addEventListener('pointerdown', (e) => e.stopPropagation(), true);
 folderOverlay.addEventListener('click', (e) => {
@@ -2205,7 +2276,7 @@ async function startPicking({ all = false, auto = false } = {}) {
   say('아이콘 이름을 읽고 있어요', { speak: false });
   let items = [];
   try {
-    const { scanIcons } = await import('./scan.js?v=28');
+    const { scanIcons } = await import('./scan.js?v=29');
     items = await scanIcons(store.shot, innerWidth, shotH(), safeTop() + 6, (status, p) => {
       const first = /load|initializ/i.test(status);
       bubbleText.textContent = first ? `글자 읽는 도구 준비 중 ${Math.round(p * 100)}%\n(처음 한 번만 조금 걸려요)` : `아이콘 이름을 읽고 있어요 ${Math.round(p * 100)}%`;
@@ -2283,7 +2354,7 @@ async function askName(it, n) {
   picking.mode = 'name';
   setFace('listen');
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=28'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=29'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
   if (!picking) return;
   say(`이 아이콘 이름이 뭐예요? ${n}`, {
     speak: false,
@@ -2430,7 +2501,7 @@ document.addEventListener('pointerdown', (e) => {
   const onPet = !!e.target.closest('#pet');
   // 아이콘·폴더·위젯·독 자리가 아니면 몽글이 몸 터치(듣기·입력창·설정)를 그대로 둔다.
   if (!best && !sl && !folder && cls.kind === 'empty') {
-    if (!onPet) tapToListen(e.clientX, e.clientY);
+    if (!onPet) deferTap(e, () => tapToListen(e.clientX, e.clientY));
     return;
   }
   // 듣고 있는 중이거나 다른 동작 중이어도 기본 터치는 막지 않는다.
@@ -2456,15 +2527,17 @@ document.addEventListener('pointerdown', (e) => {
     addEventListener('pointerup', up, true); addEventListener('pointermove', move, true); addEventListener('pointercancel', cancel, true);
     return;
   }
-  if (cls.kind === 'widget') { openWidget(tapPt, cls.name); return; }
-  if (folder) { openFolder(folder, tapPt); return; }
+  if (cls.kind === 'widget') { deferTap(e, () => openWidget(tapPt, cls.name)); return; }
+  if (folder) { deferTap(e, () => openFolder(folder, tapPt)); return; }
   if (sl) {
-    if (sl.skipped || (sl.size || 0) >= 96 || (sl.r || 34) >= 52) { folderNotice(tapPt, Math.max(sl.r || 52, 52)); return; }
-    askSlotName(sl, tapPt);
+    deferTap(e, () => {
+      if (sl.skipped || (sl.size || 0) >= 96 || (sl.r || 34) >= 52) { folderNotice(tapPt, Math.max(sl.r || 52, 52)); return; }
+      askSlotName(sl, tapPt);
+    });
     return;
   }
   // 앱·폴더 칸과 독 칸: 모르는 자리면 한 번만 이름을 확인해 기억하고, 폴더면 그 자리에서 고를 수 있다.
-  askSlotName(cls.slot, tapPt);
+  deferTap(e, () => askSlotName(cls.slot, tapPt));
 }, { capture: true });
 
 // 빈 화면을 누르면 듣기 시작. 아이콘·버튼을 누른 경우와는 겹치지 않게 위에서 걸러 둠
@@ -2487,7 +2560,7 @@ async function showIconInfo(ic) {
   document.body.classList.add('naming');
   if (navigator.vibrate) navigator.vibrate(15);
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=28'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=29'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('think');
   say(`이 아이콘은 '${ic.name}' 이름으로 기억하고 있어요. 틀렸으면 고쳐 주세요.`, {
@@ -2560,7 +2633,7 @@ async function askSlotName(sl, tapPt = null) {
   if (seq !== iconTapSeq) return;
   document.body.classList.add('naming');
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=28'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=29'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('listen');
   say('이 아이콘 이름이 뭐예요? 한 번만 알려 주시면 기억할게요.', {
@@ -2611,8 +2684,27 @@ $('#shot-file').addEventListener('change', async (e) => {
 $('#pick-icons').addEventListener('click', () => startPicking({ all: true }));
 $('#pick-more').addEventListener('click', () => startPicking());
 $('#shot-off').addEventListener('click', () => { store.shot = ''; applyScreenMode(); });
+const videoReviewEl = $('#video-review');
+if (videoReviewEl && !videoReviewEl.value) videoReviewEl.value = videoReviewText(store.videoFolders || VIDEO_HOME_FOLDERS);
+$('#video-file').addEventListener('change', async (e) => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  try { await importHomeVideo(f); }
+  catch { $('#video-state').textContent = '영상을 읽지 못했어요. 아래 내용을 직접 확인해 주세요.'; }
+});
+$('#video-save').addEventListener('click', () => {
+  const parsed = parseVideoReview($('#video-review').value);
+  if (!Object.keys(parsed).length) {
+    $('#video-save-state').textContent = '형식을 확인해 주세요';
+    return;
+  }
+  store.videoFolders = { ...VIDEO_HOME_FOLDERS, ...parsed };
+  $('#video-save-state').textContent = '기억했어요';
+  say('영상 속 폴더와 앱 이름을 기억했어요.', { ms: 3200, speak: false });
+});
 
-// 입력창은 몽글이를 두 번 눌렀을 때만 나온다. 키보드를 내리면 입력창도 함께 숨긴다.
+// 입력창은 딸기를 두 번 눌렀을 때만 나온다. 키보드를 내리면 입력창도 함께 숨긴다.
 input.addEventListener('focus', () => document.body.classList.add('typing', 'show-ask'));
 input.addEventListener('blur', () => setTimeout(() => {
   // 입력창 안의 마이크 버튼으로 옮겨 간 경우만 열어 둔다
@@ -2620,13 +2712,275 @@ input.addEventListener('blur', () => setTimeout(() => {
   document.body.classList.remove('typing', 'show-ask');
 }, 150));
 
+// ---------- 옆 페이지·앱 보관함: 딸기가 화면 이동과 함께 따라간다 ----------
+let homePage = 0; // 0 홈, 1 옆 페이지, 2 앱 보관함
+let homeReturnPos = null;
+function deferTap(e, run) {
+  const x0 = e.clientX, y0 = e.clientY;
+  let done = false;
+  const off = () => {
+    removeEventListener('pointerup', up, true);
+    removeEventListener('pointermove', move, true);
+    removeEventListener('pointercancel', cancel, true);
+  };
+  const move = (ev) => {
+    if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 24) { done = true; off(); }
+  };
+  const cancel = () => { done = true; off(); };
+  const up = () => { off(); if (!done) run(); };
+  addEventListener('pointerup', up, true);
+  addEventListener('pointermove', move, true);
+  addEventListener('pointercancel', cancel, true);
+}
+function libraryFolders() {
+  const byName = new Map();
+  for (const [key, folder] of Object.entries(VIDEO_HOME_FOLDERS)) {
+    const seed = seedFolderFor(key) || folder;
+    if (!byName.has(seed.name)) byName.set(seed.name, []);
+    for (const app of seed.apps || []) if (!byName.get(seed.name).includes(app)) byName.get(seed.name).push(app);
+  }
+  return [...byName.entries()];
+}
+function renderPage() {
+  const overlay = $('#page-overlay');
+  const content = $('#page-content');
+  if (!overlay || !content) return;
+  if (homePage === 0) {
+    overlay.hidden = true;
+    document.body.classList.remove('page-open');
+    return;
+  }
+  overlay.hidden = false;
+  document.body.classList.add('page-open');
+  content.innerHTML = '';
+  const title = document.createElement('h2');
+  title.className = 'page-title';
+  const hint = document.createElement('p');
+  hint.className = 'page-hint';
+  if (homePage === 1) {
+    title.textContent = '옆 페이지';
+    hint.textContent = '동치미 앱이 여기에 있어요. 왼쪽으로 한 번 더 넘기면 앱 보관함이에요.';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'page-dongchimi';
+    btn.innerHTML = '<span class="dot">딸</span><span>동치미</span>';
+    btn.addEventListener('click', () => {
+      setFace('happy', 1800);
+      say('여기 있어요. 딸기예요.', { ms: 2600 });
+    });
+    content.append(title, hint, btn);
+    return;
+  }
+  title.textContent = '앱 보관함';
+  hint.textContent = '앱을 누르면 딸기가 빠르게 가서 열어 줘요. 오른쪽으로 넘기면 홈으로 돌아가요.';
+  const grid = document.createElement('div');
+  grid.className = 'library-grid';
+  for (const [name, apps] of libraryFolders()) {
+    const card = document.createElement('section');
+    card.className = 'library-card';
+    const h = document.createElement('h3');
+    h.textContent = name;
+    const list = document.createElement('div');
+    list.className = 'library-apps';
+    for (const app of apps.slice(0, 8)) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'library-app';
+      const dot = document.createElement('span');
+      dot.className = 'dot';
+      dot.textContent = app.slice(0, 1);
+      const label = document.createElement('span');
+      label.textContent = app;
+      btn.append(dot, label);
+      btn.addEventListener('click', () => {
+        const rect = btn.getBoundingClientRect();
+        fastOpenIcon({ name: app, x: (rect.left + rect.width / 2) / innerWidth, y: (rect.top + 23) / shotH(), r: 30 },
+          { x: rect.left + rect.width / 2, y: rect.top + 23 });
+      });
+      list.appendChild(btn);
+    }
+    card.append(h, list);
+    grid.appendChild(card);
+  }
+  content.append(title, hint, grid);
+}
+function goHomePage(next, direction = 0) {
+  next = clamp(next, 0, 2);
+  if (next === homePage) return;
+  if (homePage === 0 && next > 0 && !homeReturnPos) homeReturnPos = { x: st.x, y: st.y };
+  homePage = next;
+  renderPage();
+  setFace('happy', 1200);
+  if (homePage === 0 && homeReturnPos) {
+    const back = homeReturnPos;
+    homeReturnPos = null;
+    jumpTo(back.x, back.y, 52, 380);
+  } else {
+    const a = area();
+    const tx = direction < 0 ? a.maxX - 6 : a.minX + 6;
+    jumpTo(tx, clamp(innerHeight * 0.66, a.minY, a.maxY), 58, 380);
+  }
+}
+let swipeStart = null;
+document.addEventListener('pointerdown', (e) => {
+  if (e.target.closest('#settings, #ask, #bubble-actions, .sheet')) return;
+  swipeStart = { x: e.clientX, y: e.clientY, active: false };
+}, { capture: true });
+document.addEventListener('pointermove', (e) => {
+  if (!swipeStart || openFolderState) return;
+  const dx = e.clientX - swipeStart.x, dy = e.clientY - swipeStart.y;
+  if (!swipeStart.active && Math.abs(dx) > 28 && Math.abs(dx) > Math.abs(dy) * 1.4) swipeStart.active = true;
+  if (!swipeStart.active) return;
+  e.preventDefault();
+  st.pageOffsetX = clamp(dx * 0.55, -innerWidth * 0.45, innerWidth * 0.45);
+  st.tilt = clamp(dx / 16, -10, 10);
+  const shot = $('#shot');
+  if (shot && homePage === 0) shot.style.transform = `translateX(${clamp(dx * 0.32, -90, 90)}px)`;
+}, { capture: true, passive: false });
+function endSwipe(e) {
+  if (!swipeStart) return;
+  const dx = e.clientX - swipeStart.x;
+  const wasActive = swipeStart.active;
+  swipeStart = null;
+  const shot = $('#shot');
+  if (shot) shot.style.transform = '';
+  const settle = () => {
+    st.pageOffsetX *= 0.72;
+    st.tilt *= 0.72;
+    if (Math.abs(st.pageOffsetX) > 1 || Math.abs(st.tilt) > 0.2) requestAnimationFrame(settle);
+    else { st.pageOffsetX = 0; st.tilt = 0; }
+  };
+  requestAnimationFrame(settle);
+  if (!wasActive || Math.abs(dx) < 64) return;
+  suppressPetClickUntil = Date.now() + 700;
+  if (dx < 0) goHomePage(homePage + 1, -1);
+  else goHomePage(homePage - 1, 1);
+}
+document.addEventListener('pointerup', endSwipe, { capture: true });
+document.addEventListener('pointercancel', endSwipe, { capture: true });
+
+// ---------- 바탕화면 영상 가져오기: 기기 안에서만 처리한다 ----------
+function videoReviewText(folders) {
+  return Object.entries(folders).map(([key, f]) => `${key} ${f.name}: ${(f.apps || []).join(', ')}`).join('\n');
+}
+function parseVideoReview(text) {
+  const out = {};
+  for (const line of String(text || '').split('\n')) {
+    const m = line.trim().match(/^((?:cell|dock)-[0-9]-[0-9]|dock-[0-9])\s+([^:：]+)[:：]\s*(.*)$/);
+    if (!m) continue;
+    out[m[1]] = {
+      name: m[2].trim(),
+      apps: m[3].split(',').map((v) => v.trim()).filter(Boolean).slice(0, 9),
+    };
+  }
+  return out;
+}
+async function extractVideoFrames(file, onProgress) {
+  const url = URL.createObjectURL(file);
+  const video = document.createElement('video');
+  video.muted = true;
+  video.playsInline = true;
+  video.src = url;
+  try {
+    await new Promise((ok, no) => {
+      video.onloadedmetadata = ok;
+      video.onerror = () => no(new Error('video'));
+    });
+    const duration = Math.min(video.duration || 0, 60);
+    const canvas = document.createElement('canvas');
+    const small = document.createElement('canvas');
+    small.width = 72; small.height = 156;
+    const sg = small.getContext('2d', { willReadFrequently: true });
+    let prev = null;
+    const frames = [];
+    for (let t = 0.25; t < duration; t += 0.5) {
+      await new Promise((ok) => {
+        video.onseeked = ok;
+        video.currentTime = t;
+        setTimeout(ok, 700);
+      });
+      sg.drawImage(video, 0, 0, small.width, small.height);
+      const data = sg.getImageData(0, 0, small.width, small.height).data;
+      let diff = 1;
+      if (prev) {
+        let sum = 0;
+        for (let i = 0; i < data.length; i += 16) sum += Math.abs(data[i] - prev[i]);
+        diff = sum / (data.length / 16) / 255;
+      }
+      prev = new Uint8ClampedArray(data);
+      if (diff < 0.035) {
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        canvas.getContext('2d').drawImage(video, 0, 0);
+        frames.push({ t, src: canvas.toDataURL('image/jpeg', 0.72), diff });
+      }
+      if (onProgress) onProgress(Math.min(1, t / Math.max(duration, 1)));
+    }
+    return frames;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+async function importHomeVideo(file) {
+  const state = $('#video-state');
+  const review = $('#video-review');
+  state.textContent = '영상에서 안정된 화면을 뽑는 중이에요';
+  const frames = await extractVideoFrames(file, (p) => {
+    state.textContent = `영상에서 안정된 화면을 뽑는 중이에요 ${Math.round(p * 100)}%`;
+  });
+  if (!frames.length) {
+    state.textContent = '안정된 화면을 찾지 못했어요. 아래 내용을 직접 확인해 주세요.';
+    review.value = videoReviewText(store.videoFolders || VIDEO_HOME_FOLDERS);
+    return;
+  }
+  const { readFrameLabels, layoutOfFrame } = await import('./scan.js?v=29');
+  const found = { ...(store.videoFolders || {}) };
+  let homeFrame = null;
+  const picked = frames.filter((_, i) => i % Math.max(1, Math.floor(frames.length / 14)) === 0).slice(0, 14);
+  for (let i = 0; i < picked.length; i++) {
+    const frame = picked[i];
+    state.textContent = `폴더와 앱 이름을 읽는 중이에요 ${i + 1}/${picked.length}`;
+    try {
+      const layout = await layoutOfFrame(frame.src, 390, 844);
+      if (!homeFrame && layout && layout.folders && layout.folders.length >= 8) homeFrame = frame;
+    } catch { /* 무시 */ }
+    let labels = [];
+    try { labels = await readFrameLabels(frame.src, 390, 844); } catch { labels = []; }
+    const title = labels
+      .filter((w) => w.y < 0.2 && w.x < 0.55 && w.h > 0.018)
+      .sort((a, b) => b.h - a.h)[0];
+    const apps = labels
+      .filter((w) => w.y > 0.24 && w.y < 0.78 && w.x > 0.08 && w.x < 0.92)
+      .sort((a, b) => (Math.abs(a.y - b.y) > 0.05 ? a.y - b.y : a.x - b.x))
+      .map((w) => w.text)
+      .filter((v, idx, arr) => arr.indexOf(v) === idx)
+      .slice(0, 9);
+    if (title && apps.length >= 2) {
+      const match = Object.entries(VIDEO_HOME_FOLDERS).find(([, f]) => f.name === title.text
+        && f.apps.some((app) => apps.includes(app)));
+      const key = match ? match[0] : Object.keys(VIDEO_HOME_FOLDERS).find((k) => !found[k]);
+      if (key) found[key] = { name: title.text, apps };
+    }
+  }
+  if (homeFrame) {
+    try {
+      const blob = await (await fetch(homeFrame.src)).blob();
+      await importShot(new File([blob], 'home-video-frame.jpg', { type: 'image/jpeg' }));
+      applyScreenMode();
+    } catch { /* 바탕 사진은 기존 것을 유지한다 */ }
+  }
+  const merged = { ...VIDEO_HOME_FOLDERS, ...found };
+  review.value = videoReviewText(merged);
+  state.textContent = '읽은 내용을 확인하고 틀린 이름은 고쳐 주세요. 영상은 기기 밖으로 보내지 않았어요.';
+}
+
 startPet();
 applyScreenMode();
 repairKnownDockFolder();
 applyPetName();
 renderCharacter();
 document.body.classList.remove('show-ask', 'typing');
-setListenState(Rec && store.wake ? `계속 듣고 있어요 · "${petCall()}" 하고 불러 주세요` : '아이콘을 누르면 몽글이가 가서 열어 줘요', !!(Rec && store.wake));
+setListenState(Rec && store.wake ? `계속 듣고 있어요 · "${petCall()}" 하고 불러 주세요` : '아이콘을 누르면 딸기가 가서 열어 줘요', !!(Rec && store.wake));
 scheduleWake(0);
 let restored = false;
 try {

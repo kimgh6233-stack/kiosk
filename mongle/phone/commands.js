@@ -161,7 +161,7 @@ export function parseLocal(raw, opts = {}) {
   }
 
   // 3-0) 자기 이름으로 앱 열기: "몽글이 열어줘" (이름이 흔한 낱말이라 따로 처리)
-  if (/^(?:몽글이|동치미)\s*(?:앱)?\s*(?:좀\s*)?(?:열어|켜|실행|틀어|보여)/.test(text)) return { action: 'open_app', app: 'mongle' };
+  if (/^(?:딸기|몽글이|동치미)\s*(?:앱)?\s*(?:좀\s*)?(?:열어|켜|실행|틀어|보여)/.test(text)) return { action: 'open_app', app: 'mongle' };
 
   // 3) 앱 열기: "크롬 열어줘", "넷플릭스 켜줘", "주차등록 눌러줘"
   m = text.match(/^(.+?)\s*(?:앱|어플)?\s*(?:좀\s*)?(?:열어|켜|실행|틀어|눌러|들어가|보여|해)(?:줘|주세요|요)?$/);
@@ -179,22 +179,22 @@ export function parseLocal(raw, opts = {}) {
   return null;
 }
 
-// 이름만 부르기: "몽글아", "동치미야", "몽글이"
+// 이름만 부르기: "딸기야", "몽글아", "동치미야"
 // 부르는 말 만들기: 몽글이 → 몽글아, 코코 → 코코야
 export function callName(name) {
-  const n = (name || '몽글이').trim() || '몽글이';
+  const n = (name || '딸기').trim() || '딸기';
   if (n.endsWith('이') && n.length > 1) return n.slice(0, -1) + '아';
   const last = n.charCodeAt(n.length - 1);
   const hasFinal = last >= 0xac00 && last <= 0xd7a3 && (last - 0xac00) % 28 !== 0;
   return n + (hasFinal ? '아' : '야');
 }
 export function wakeForms(name) {
-  const n = (name || '몽글이').trim() || '몽글이';
+  const n = (name || '딸기').trim() || '딸기';
   const stem = n.endsWith('이') && n.length > 1 ? n.slice(0, -1) : n;
-  return [...new Set([n, stem, callName(n), stem + '야', stem + '이야', '몽글이', '몽글아', '몽글', '동치미', '동치미야'])];
+  return [...new Set([n, stem, callName(n), stem + '야', stem + '이야', '딸기', '딸기야', '몽글이', '몽글아', '몽글', '동치미', '동치미야'])];
 }
-export function isWake(raw, petName = '몽글이') {
-  // 동치미는 앱 이름, 캐릭터 이름은 사용자가 지어 준다. "몽글아"와 "동치미야"도 계속 알아들음
+export function isWake(raw, petName = '딸기') {
+  // 기본 이름은 딸기다. "몽글아"와 "동치미야"도 계속 알아들음
   const t = raw.trim().replace(/^헤이\s*/, '').replace(/[\s.!?~]+$/, '');
   return wakeForms(petName).includes(t);
 }
