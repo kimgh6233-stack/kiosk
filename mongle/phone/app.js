@@ -1,7 +1,7 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, callName, wakeForms, CHARACTERS, assignCharacter, nextCharacter, parseLocal, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl } from './commands.js?v=24';
+import { isWake, callName, wakeForms, CHARACTERS, assignCharacter, nextCharacter, parseLocal, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl } from './commands.js?v=25';
 
-const VER = '24';             // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
+const VER = '25';             // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
 
 const $ = (s) => document.querySelector(s);
 const stage = $('#stage');
@@ -393,6 +393,7 @@ function startPet() {
 const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null;
 let listening = false;
+let tapInterrupt = false;   // 아이콘 터치가 듣기를 끊었을 때 안내가 다시 뜨지 않게
 function listen(auto = false) {
   if (!auto) primeSpeech();
   if (!Rec) {
@@ -432,6 +433,7 @@ function listen(auto = false) {
   rec.onend = () => {
     clearTimeout(quiet);
     listening = false; micBtn.classList.remove('on');
+    if (tapInterrupt) { tapInterrupt = false; st.busy = false; hideBubble(); scheduleWake(700); return; }
     // 실제로 들린 말만 (말풍선 글자를 들은 말로 착각하지 않게)
     const t = (finalText || heard).trim();
     if (t) { voiceFails = 0; wakeBlocked = false; handle(t); scheduleWake(700); return; }
@@ -1233,6 +1235,8 @@ function standBy(pt) {
     y = pt.y + 34 - H;
     x = pt.x + 38 + W <= innerWidth - 4 ? pt.x + 38 : pt.x - 38 - W;
   }
+  x = clamp(x, 2, Math.max(2, innerWidth - W - 2));
+  y = clamp(y, safeTop() + 2, Math.max(safeTop() + 2, innerHeight - H - 2));
   // 아이콘을 누르면 답답하지 않게 빠르게 점프한다 (가까우면 더 짧게)
   const dist = Math.hypot(x - st.x, y - st.y);
   const dur = Math.round(clamp(dist * 0.55, 200, 380));
@@ -1377,22 +1381,26 @@ async function autoOpenAtIcon({ name = '', url, fallback = '' }) {
 
 // 아이콘을 직접 누르면: 몽글이가 빠르게 그 아이콘으로 점프해 톡 치고 바로 연다.
 // 음성인식이 잘 안 돼도 아이콘 누르기만으로 앱이 열리게 하는 중심 동작이다.
-async function fastOpenIcon(ic) {
-  if (!ic || st.busy) return;
+let iconTapSeq = 0;
+async function fastOpenIcon(ic, tapPt = null) {
+  if (!ic) return;
+  const seq = ++iconTapSeq;
   closeKeyboard();
   clearPending(); cancelLearn();
   st.busy = true;
   pet.classList.remove('walking');
   hideBubble();
-  const pt = { x: ic.x * innerWidth, y: ic.y * shotH() }, r = ic.r || 34;
+  const pt = tapPt || { x: ic.x * innerWidth, y: ic.y * shotH() }, r = ic.r || 34;
   setFace('happy');
   await standBy(pt);
+  if (seq !== iconTapSeq) return;
   if (navigator.vibrate) navigator.vibrate(12);
   ripple(pt.x, pt.y);
   tapPulse(pt, r);
   st.bonk = performance.now() + 140;
   showRing(pt, r);
   await wait(150);
+  if (seq !== iconTapSeq) return;
   showRing(null);
   const url = urlForName(ic.name) || (hasShortcut(ic.name) ? shortcutRun(ic.name) : '');
   learnHabit('apps', ic.name);
@@ -1411,11 +1419,13 @@ async function fastOpenIcon(ic) {
 
 // 폴더처럼 앱이 아닌 큰 칸을 눌렀을 때: 빈 곳(듣기 시작)과 헷갈리지 않게 따로 말한다
 async function folderNotice(pt, r = 52) {
+  const seq = ++iconTapSeq;
   closeKeyboard();
   st.busy = true;
   pet.classList.remove('walking');
   setFace('think', 2500);
   await standBy(pt);
+  if (seq !== iconTapSeq) return;
   ripple(pt.x, pt.y);
   showRing(pt, r);
   say('이건 폴더예요. 폴더 안 앱은 이 사진에서 바로 열 수 없어요.\n실제 홈 화면에서 폴더를 열어 주세요.', { ms: 4500, speak: false });
@@ -1496,6 +1506,7 @@ pet.addEventListener('pointerdown', (e) => {
   pet.addEventListener('pointercancel', stop);
 });
 pet.addEventListener('click', (e) => {
+  if (Date.now() < suppressPetClickUntil) { e.preventDefault(); return; }   // 아이콘 터치 뒤 따라오는 클릭은 무시
   if (pressFired) { pressFired = false; e.preventDefault(); return; }   // 꾹 누른 뒤 따라오는 클릭은 무시
   e.preventDefault();
   // 아이콘 자리 안내·고르기 중에는 입력창을 꺼내지 않는다
@@ -1876,7 +1887,7 @@ async function startPicking({ all = false, auto = false } = {}) {
   say('아이콘 이름을 읽고 있어요', { speak: false });
   let items = [];
   try {
-    const { scanIcons } = await import('./scan.js?v=24');
+    const { scanIcons } = await import('./scan.js?v=25');
     items = await scanIcons(store.shot, innerWidth, shotH(), safeTop() + 6, (status, p) => {
       const first = /load|initializ/i.test(status);
       bubbleText.textContent = first ? `글자 읽는 도구 준비 중 ${Math.round(p * 100)}%\n(처음 한 번만 조금 걸려요)` : `아이콘 이름을 읽고 있어요 ${Math.round(p * 100)}%`;
@@ -1954,7 +1965,7 @@ async function askName(it, n) {
   picking.mode = 'name';
   setFace('listen');
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=24'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=25'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
   if (!picking) return;
   say(`이 아이콘 이름이 뭐예요? ${n}`, {
     speak: false,
@@ -2049,11 +2060,11 @@ document.addEventListener('pointerdown', (e) => {
     }
     return;
   }
-  if (e.target.closest('#bubble, #settings, #ask, .top')) return;
+  if (e.target.closest('#settings, #ask, .top, #bubble-actions')) return;
   // 입력창 밖을 누르면 입력창과 키보드를 닫는다 (몽글이 두 번 누르기는 아래에서 따로 처리)
   if (!e.target.closest('#pet') && (document.body.classList.contains('typing') || document.body.classList.contains('show-ask'))) closeKeyboard();
   // 처음 듣는 앱 배우기: 누른 아이콘을 그 이름으로 기억
-  if (learning && screenMode() && !e.target.closest('#pet')) {
+  if (learning && screenMode()) {
     e.preventDefault();
     const { name, url, fallback } = learning;
     cancelLearn();
@@ -2064,35 +2075,51 @@ document.addEventListener('pointerdown', (e) => {
     ripple(pt.x, pt.y);
     setFace('happy', 2000);
     // 한 번만 확인해 기억했으니, 바로 빠르게 가서 열어 준다
-    fastOpenIcon(icons[normName(name)]);
+    fastOpenIcon(icons[normName(name)], { x: e.clientX, y: e.clientY });
     return;
   }
   // "카카오톡 눌러 주세요" 뒤: 그 아이콘 자리를 누를 때만 열고, 다른 곳이면 다시 안내 (다른 앱이 열리지 않게)
   if (pending && pending.pt) {
     closeKeyboard();
     if (Math.hypot(pending.pt.x - e.clientX, pending.pt.y - e.clientY) < Math.max(pending.r || 40, 12)) { e.preventDefault(); openPending(); }
-    else if (!e.target.closest('#pet')) { e.preventDefault(); say(`${pending.name} 아이콘을 눌러 주세요.`); }
+    else { e.preventDefault(); say(`${pending.name} 아이콘을 눌러 주세요.`); }
     return;
   }
   // 사진 바탕이 아니면 아이콘이 없으니, 누른 자리로 가서 듣기 시작
   if (!screenMode()) { if (!e.target.closest('#pet')) tapToListen(e.clientX, e.clientY); return; }
-  if (st.busy || e.target.closest('#pet, button, input, a')) return;
+  if (e.target.closest('input, a')) return;
+  // 몽글이 몸이나 말풍선 위를 눌러도, 그 아래 아이콘 자리면 아이콘 터치가 먼저다.
+  const tapPt = { x: e.clientX, y: e.clientY };
   let best = null, bd = Infinity;
   for (const ic of Object.values(store.icons)) {
+    if (ic.away) continue;
     const d = Math.hypot(ic.x * innerWidth - e.clientX, ic.y * shotH() - e.clientY);
-    if (d < bd && d < (ic.r || 34)) { bd = d; best = ic; }
+    if (d < bd && d < Math.max(ic.r || 34, 48)) { bd = d; best = ic; }
   }
+  const sl = best ? null : nearSlot(e.clientX, e.clientY);
+  const cls = best || sl ? null : classifyTap(e.clientX, e.clientY);
+  const onPet = !!e.target.closest('#pet');
+  // 아이콘·폴더·위젯·독 자리가 아니면 몽글이 몸 터치(듣기·입력창·설정)를 그대로 둔다.
+  if (!best && !sl && cls.kind === 'empty') {
+    if (!onPet) tapToListen(e.clientX, e.clientY);
+    return;
+  }
+  // 듣고 있는 중이거나 다른 동작 중이어도 기본 터치는 막지 않는다.
+  e.preventDefault();
+  e.stopPropagation();
+  suppressPetClickUntil = Date.now() + 700;
+  interruptListeningForTap();
+  closeKeyboard();
+  ripple(e.clientX, e.clientY);
   if (best) {
     // 짧게 누르면 열기, 길게 누르면 몽글이가 기억한 이름을 알려 주고 고칠 수 있게
-    e.preventDefault();
-    ripple(e.clientX, e.clientY);
     const ic = best, x0 = e.clientX, y0 = e.clientY;
     let done = false;
     const t = setTimeout(() => { done = true; off(); showIconInfo(ic); }, 550);
     const up = () => {
       off(); if (done) return; done = true; clearTimeout(t);
-      // 아이콘을 누르면 몽글이가 빠르게 그 자리로 점프해 톡 치고 바로 연다
-      fastOpenIcon(ic);
+      // 아이콘을 누르면 몽글이가 빠르게 누른 자리로 점프해 톡 치고 바로 연다
+      fastOpenIcon(ic, tapPt);
     };
     const move = (ev) => { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 12) { done = true; clearTimeout(t); off(); } };
     const off = () => { removeEventListener('pointerup', up, true); removeEventListener('pointermove', move, true); removeEventListener('pointercancel', cancel, true); };
@@ -2100,18 +2127,14 @@ document.addEventListener('pointerdown', (e) => {
     addEventListener('pointerup', up, true); addEventListener('pointermove', move, true); addEventListener('pointercancel', cancel, true);
     return;
   }
-  // 모르는 아이콘 자리면 한 번만 이름을 확인해 기억한다.
-  // 폴더처럼 큰 칸이나 앱이 아니라고 알려 준 자리는 빈 곳(듣기 시작)과 구별해 따로 말한다.
-  const sl = nearSlot(e.clientX, e.clientY);
   if (sl) {
-    e.preventDefault();
-    const pt = { x: sl.x * innerWidth, y: sl.y * shotH() };
-    if (sl.skipped || (sl.size || 0) >= 96 || (sl.r || 34) >= 52) { folderNotice(pt, Math.max(sl.r || 52, 52)); return; }
-    askSlotName(sl);
+    if (sl.skipped || (sl.size || 0) >= 96 || (sl.r || 34) >= 52) { folderNotice(tapPt, Math.max(sl.r || 52, 52)); return; }
+    askSlotName(sl, tapPt);
     return;
   }
-  // 빈 곳을 누르면 듣기 시작
-  tapToListen(e.clientX, e.clientY);
+  if (cls.kind === 'widget') { widgetNotice(tapPt); return; }
+  // 앱·폴더 칸과 독 칸: 모르는 자리면 한 번만 이름을 확인해 기억하고, 폴더면 그 자리에서 고를 수 있다.
+  askSlotName(cls.slot, tapPt);
 }, { capture: true });
 
 // 빈 화면을 누르면 듣기 시작. 아이콘·버튼을 누른 경우와는 겹치지 않게 위에서 걸러 둠
@@ -2134,7 +2157,7 @@ async function showIconInfo(ic) {
   document.body.classList.add('naming');
   if (navigator.vibrate) navigator.vibrate(15);
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=24'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=25'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('think');
   say(`이 아이콘은 '${ic.name}' 이름으로 기억하고 있어요. 틀렸으면 고쳐 주세요.`, {
@@ -2158,28 +2181,73 @@ async function showIconInfo(ic) {
     ],
   });
 }
+// 듣고 있는 중에도 아이콘 터치는 기본 터치처럼 바로 동작한다.
+function interruptListeningForTap() {
+  exitCmdMode();
+  if (listening && rec) { tapInterrupt = true; listening = false; try { rec.abort(); } catch { /* 무시 */ } }
+  micBtn.classList.remove('on');
+  st.busy = false;
+  if (bubbleText.textContent === '듣고 있어요') hideBubble();
+}
+// 사진 속 칸 분류: 위젯, 앱·폴더 칸, 독, 빈 곳을 구별한다.
+// 읽어 둔 자리(store.slots)가 없을 때도 아이폰 홈 화면 칸 모양으로 한 번은 반응한다.
+function classifyTap(x, y) {
+  const h = shotH(), w = innerWidth;
+  const cols = [0.125, 0.375, 0.625, 0.875];
+  const col = cols.reduce((a, b) => Math.abs(b * w - x) < Math.abs(a * w - x) ? b : a);
+  // 독: 맨 아래 칸 네 개
+  if (y > h * 0.885 && Math.abs(col * w - x) < w * 0.115) {
+    return { kind: 'dock', slot: { x: col, y: 0.935, r: 40, size: 72 } };
+  }
+  // 위젯: 위쪽 큰 칸 두 개
+  if (y > safeTop() + 18 && y < h * 0.305 && x > w * 0.045 && x < w * 0.955) {
+    return { kind: 'widget', pt: { x, y } };
+  }
+  // 앱·폴더 칸: 네 열, 줄 간격은 화면 높이 비율로 본다
+  const rows = [0.362, 0.481, 0.600, 0.719, 0.838];
+  const row = rows.reduce((a, b) => Math.abs(b * h - y) < Math.abs(a * h - y) ? b : a);
+  if (Math.abs(col * w - x) < w * 0.108 && Math.abs(row * h - y) < h * 0.047) {
+    return { kind: 'cell', slot: { x: col, y: row, r: 40, size: 72 } };
+  }
+  return { kind: 'empty' };
+}
+async function widgetNotice(pt) {
+  const seq = ++iconTapSeq;
+  closeKeyboard();
+  st.busy = true;
+  pet.classList.remove('walking');
+  setFace('think', 2500);
+  await standBy(pt);
+  if (seq !== iconTapSeq) return;
+  ripple(pt.x, pt.y);
+  say('이건 위젯이에요. 위젯 안은 이 사진에서 바로 열 수 없어요.\n실제 홈 화면에서 위젯을 눌러 주세요.', { ms: 4500, speak: false });
+  setTimeout(() => { if (seq === iconTapSeq) st.busy = false; }, 1600);
+}
+let suppressPetClickUntil = 0;
 function nearSlot(x, y) {
   let best = null, bd = Infinity;
   for (const sl of store.slots) {
     const d = Math.hypot(sl.x * innerWidth - x, sl.y * shotH() - y);
-    if (d < bd && d < (sl.r || 34)) { bd = d; best = sl; }
+    if (d < bd && d < Math.max(sl.r || 34, 46)) { bd = d; best = sl; }
   }
   if (!best) return null;
   // 앱이 아니라고 한 번 알려 준 자리(폴더 등)는 다시 이름을 묻지 않는다
   const skipped = store.skips.some((sk) => Math.hypot((sk.x - best.x) * innerWidth, (sk.y - best.y) * shotH()) < 12);
   return { ...best, skipped };
 }
-async function askSlotName(sl) {
-  const pt = { x: sl.x * innerWidth, y: sl.y * shotH() }, r = sl.r || 34;
+async function askSlotName(sl, tapPt = null) {
+  const seq = ++iconTapSeq;
+  const pt = tapPt || { x: sl.x * innerWidth, y: sl.y * shotH() }, r = sl.r || 34;
   closeKeyboard();
   ripple(pt.x, pt.y);
   showRing(pt, r);
   st.busy = true;
   pet.classList.remove('walking');
   await standBy(pt);   // 누른 아이콘으로 빠르게 이동한 뒤 한 번만 이름을 확인한다
+  if (seq !== iconTapSeq) return;
   document.body.classList.add('naming');
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=24'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=25'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('listen');
   say('이 아이콘 이름이 뭐예요? 한 번만 알려 주시면 기억할게요.', {
@@ -2190,12 +2258,12 @@ async function askSlotName(sl) {
       onSubmit: (raw) => {
         const v = snapName(raw);   // 카톡 → 카카오톡, 갤러리 → 사진
         const icons = { ...store.icons };
-        saveIcon(icons, v, pt, r);
+        saveIcon(icons, v, { x: sl.x * innerWidth, y: sl.y * shotH() }, r);
         store.icons = icons;
         done();
         setFace('happy', 2000);
         // 이름은 한 번만 확인해 기억했으니, 다음부터 묻지 않고 바로 열어 준다
-        fastOpenIcon(icons[normName(v)]);
+        fastOpenIcon(icons[normName(v)], pt);
       },
     },
     actions: [

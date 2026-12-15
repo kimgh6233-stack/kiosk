@@ -369,3 +369,44 @@ body.wait-tap #ask, body.picking #ask {
 .character-line { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
 .character-card .hint { margin-top: 5px; }
 button:disabled { opacity: 0.45; }
+
+/* v25: 캐릭터 뒤 흰 배경 제거. 아이폰 기본 버튼 모양(흰 둥근 상자)을 완전히 끄고,
+   표정 그림 6개는 원래 투명 배경 그대로 캐릭터만 보이게 한다. */
+#pet {
+  position: relative;
+  display: block;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  outline: none;
+  padding: 0 !important;
+  margin: 0;
+}
+#pet .shadow { display: none !important; }
+#flip, #hop {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+#hop img.mongle-img, #hop svg.mongle {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+/* 말풍선과 듣고 있어요 표시는 아이콘 터치를 가로채지 않는다. 버튼과 입력칸만 누를 수 있다. */
+#bubble { pointer-events: none !important; }
+#bubble.show { pointer-events: none !important; }
+#bubble-actions button, #bubble-actions input, #bubble-actions form { pointer-events: auto !important; }
+#listen-state { pointer-events: none !important; }
