@@ -1,7 +1,7 @@
 {
-  "versionCode": 31,
-  "versionName": "3.1",
-  "notes": "타로 맛보기, 약·물 알림, 주차 기억, 장보기, 배터리, 기분 기록이 생겼어요. 자세한 타로는 크몽과 인스타로 연결해요.",
+  "versionCode": 32,
+  "versionName": "3.2",
+  "notes": "뉴스, 주식, 환율, 맛집, 택배, 공부 타이머, 추천, 명상, 감정 일기가 생겼어요.",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "36e8285a97151a5ceead759456fce9c426366dd48c109ee1655e2c6b4c112274"
+  "sha256": "dcedf7d3ab548f670180cadae8060643658bfd3d9f6348ba4039e5152acd9d22"
 }
