@@ -1,7 +1,7 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, callName, wakeForms, CHARACTERS, assignCharacter, nextCharacter, parseLocal, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl } from './commands.js?v=30';
+import { isWake, callName, wakeForms, CHARACTERS, assignCharacter, nextCharacter, parseLocal, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl } from './commands.js?v=31';
 
-const VER = '30';             // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
+const VER = '31';             // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
 
 const $ = (s) => document.querySelector(s);
 const stage = $('#stage');
@@ -270,7 +270,7 @@ function talk(text) {
 
 // ---------- 돌아다니기 ----------
 let W = 110, H = 182;
-const st = { x: 0, y: 0, tx: 0, ty: 0, mode: 'rest', until: 0, phase: 0, busy: false, jump: null, bonk: 0, pageOffsetX: 0, tilt: 0 };
+const st = { x: 0, y: 0, tx: 0, ty: 0, mode: 'rest', until: 0, phase: 0, busy: false, jump: null, bonk: 0, pageOffsetX: 0, pageOffsetY: 0, tilt: 0 };
 function area() {
   const r = stage.getBoundingClientRect();
   return { minX: 10, maxX: r.width - W - 10, minY: r.height * (screenMode() ? 0.12 : 0.42), maxY: r.height - H - 12 };
@@ -355,9 +355,12 @@ function tick(now) {
     if (now > nextBlinkAt) { blinkUntil = now + 130; nextBlinkAt = now + 2600 + Math.random() * 2400; }
     if (now < blinkUntil) sy *= 0.965;
   }
-  const folderScale = document.body.classList.contains('folder-open') ? 0.5 : 1;
-  hop.style.transform = `translateY(${-lift * folderScale}px) scale(${sx * folderScale}, ${sy * folderScale})`;
-  pet.style.transform = `translate(${st.x + (st.pageOffsetX || 0)}px, ${st.y}px) rotate(${st.tilt || 0}deg)`;
+  const petScale = document.body.classList.contains('folder-open') ? 0.5
+    : document.body.classList.contains('page-open') ? 0.55 : 1;
+  st.pageOffsetY = (st.pageOffsetY || 0) * 0.88;
+  if (Math.abs(st.pageOffsetY) < 0.1) st.pageOffsetY = 0;
+  hop.style.transform = `translateY(${-lift * petScale}px) scale(${sx * petScale}, ${sy * petScale})`;
+  pet.style.transform = `translate(${st.x + (st.pageOffsetX || 0)}px, ${st.y + (st.pageOffsetY || 0)}px) rotate(${st.tilt || 0}deg)`;
   placeBubble();
   requestAnimationFrame(tick);
 }
@@ -1629,7 +1632,7 @@ async function askFolderItemName(folder, item, btn) {
   placePetBelowFolder();
   ripple(pt.x, pt.y);
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=30'); img = await iconPreview(store.shot, innerWidth, item.source, { tight: true }); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=31'); img = await iconPreview(store.shot, innerWidth, item.source, { tight: true }); } catch { img = ''; }
   say(item.name ? `이 아이콘 이름이 '${item.name}' 맞나요? 틀리면 고쳐 주세요.` : '이 아이콘 이름이 뭐예요? 한 번만 알려 주시면 기억할게요.', {
     speak: false,
     img,
@@ -1740,18 +1743,18 @@ async function openFolder(folder, tapPt = null) {
     const sharpSrc = (item.name && store.videoIcons[item.name]) || '';
     if (sharpSrc) { img.src = sharpSrc; btn.classList.add('has-img'); }
     else if (item.name) {
-      import('./icons.js?v=30')
+      import('./icons.js?v=31')
         .then(({ VIDEO_ICONS }) => {
           const src = VIDEO_ICONS[item.name];
           if (src) { img.src = src; btn.classList.add('has-img'); }
           else throw new Error('no sharp icon');
         })
-        .catch(() => import('./scan.js?v=30')
+        .catch(() => import('./scan.js?v=31')
           .then(({ identifyFolderIcon }) => identifyFolderIcon(store.shot, innerWidth, item.source))
           .then(({ src }) => { if (src) { img.src = src; btn.classList.add('has-img'); } })
           .catch(() => {}));
     } else {
-      import('./scan.js?v=30')
+      import('./scan.js?v=31')
         .then(({ identifyFolderIcon }) => identifyFolderIcon(store.shot, innerWidth, item.source))
         .then(({ src, name: foundName }) => {
           if (src) { img.src = src; btn.classList.add('has-img'); }
@@ -1762,7 +1765,7 @@ async function openFolder(folder, tapPt = null) {
             label.classList.remove('unknown');
             btn.setAttribute('aria-label', foundName);
             saveFolderItem(folder, item, foundName);
-            import('./icons.js?v=30').then(({ VIDEO_ICONS }) => {
+            import('./icons.js?v=31').then(({ VIDEO_ICONS }) => {
               const sharp = store.videoIcons[foundName] || VIDEO_ICONS[foundName];
               if (sharp) { img.src = sharp; btn.classList.add('has-img'); }
             }).catch(() => {});
@@ -2301,7 +2304,7 @@ async function startPicking({ all = false, auto = false } = {}) {
   say('아이콘 이름을 읽고 있어요', { speak: false });
   let items = [];
   try {
-    const { scanIcons } = await import('./scan.js?v=30');
+    const { scanIcons } = await import('./scan.js?v=31');
     items = await scanIcons(store.shot, innerWidth, shotH(), safeTop() + 6, (status, p) => {
       const first = /load|initializ/i.test(status);
       bubbleText.textContent = first ? `글자 읽는 도구 준비 중 ${Math.round(p * 100)}%\n(처음 한 번만 조금 걸려요)` : `아이콘 이름을 읽고 있어요 ${Math.round(p * 100)}%`;
@@ -2379,7 +2382,7 @@ async function askName(it, n) {
   picking.mode = 'name';
   setFace('listen');
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=30'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=31'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
   if (!picking) return;
   say(`이 아이콘 이름이 뭐예요? ${n}`, {
     speak: false,
@@ -2585,7 +2588,7 @@ async function showIconInfo(ic) {
   document.body.classList.add('naming');
   if (navigator.vibrate) navigator.vibrate(15);
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=30'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=31'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('think');
   say(`이 아이콘은 '${ic.name}' 이름으로 기억하고 있어요. 틀렸으면 고쳐 주세요.`, {
@@ -2658,7 +2661,7 @@ async function askSlotName(sl, tapPt = null) {
   if (seq !== iconTapSeq) return;
   document.body.classList.add('naming');
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=30'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=31'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('listen');
   say('이 아이콘 이름이 뭐예요? 한 번만 알려 주시면 기억할게요.', {
@@ -2687,7 +2690,7 @@ async function askSlotName(sl, tapPt = null) {
 // 화면이 확대되거나 밀리지 않게 (두 번 탭 확대·두 손가락 확대·끌기 막기). 설정 창 안 스크롤만 허용
 for (const ev of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
 document.addEventListener('touchmove', (e) => {
-  if (e.touches.length > 1 || !e.target.closest('.sheet')) e.preventDefault();
+  if (e.touches.length > 1 || !e.target.closest('.sheet, #page-overlay')) e.preventDefault();
 }, { passive: false });
 let lastTouchEnd = 0;
 document.addEventListener('touchend', (e) => {
@@ -2739,6 +2742,9 @@ input.addEventListener('blur', () => setTimeout(() => {
 
 // ---------- 옆 페이지·앱 보관함: 딸기가 화면 이동과 함께 따라간다 ----------
 let homePage = 0; // 0 홈, 1 옆 페이지, 2 앱 보관함
+let suppressPageClickUntil = 0;
+let libraryExpanded = '';
+let libraryQuery = '';
 let homeReturnPos = null;
 function deferTap(e, run) {
   const x0 = e.clientX, y0 = e.clientY;
@@ -2766,12 +2772,60 @@ function libraryFolders() {
   }
   return [...byName.entries()];
 }
+
+// 실제 앱 보관함처럼 분류 카드로 보여 준다. 큰 아이콘 3개와 작은 아이콘 묶음 1칸이 한 카드다.
+function libraryCategories() {
+  return [
+    ['제안', ['시계', '모두의카드', '날씨', '메모']],
+    ['최근 추가된 항목', ['YouTube', 'KLINGAI', 'Meta AI', 'Muse', '네이버 블로그', 'YouTube 스튜디오', '유니브 AI']],
+    ['금융', ['토스', '모두의카드', '삼성증권 mPOP', 'KB스타뱅킹', 'KB Pay', '삼성증권', 'T 멤버십']],
+    ['소셜 미디어', ['Instagram', '카카오톡', '전화', '메시지', 'Threads', 'X', '네이버 블로그']],
+    ['생산성', ['피클', 'Claude', '메모', '사람인', 'Muse', 'Gemini', '주차등록']],
+    ['유틸리티', ['Safari', 'HeyZyla', 'App Store', '설정', 'Google', '시계', '날씨']],
+    ['사진 및 비디오', ['사진', '카메라', 'YouTube', 'Netflix', 'Instagram', 'VLLO', 'filmhwa']],
+    ['엔터테인먼트', ['Netflix', 'YouTube', 'CGV', '롯데시네마', 'Chrome', '음악', 'KREAM']],
+    ['탐색', ['NAVER', 'Google Maps', 'Safari', 'Chrome', 'Canva', 'Hcafeteria', 'Samsung CIC']],
+    ['의료', ['T 멤버십', '안전신문고', '내 곁에 국민연금', '모바일신분증', '정부24', '국민신문고', 'filmhwa']],
+    ['라이프스타일', ['우체국', "McDonald's", '컴포즈커피', '버거킹', '다방', '모바일티머니', '이번정거장']],
+  ];
+}
+function allLibraryApps() {
+  const apps = [];
+  for (const [, list] of libraryCategories()) for (const app of list) if (!apps.includes(app)) apps.push(app);
+  for (const folder of Object.values(VIDEO_HOME_FOLDERS)) {
+    for (const app of folder.apps || []) if (!apps.includes(app)) apps.push(app);
+  }
+  return apps;
+}
+function libraryIcon(app, className) {
+  const img = document.createElement('img');
+  img.alt = '';
+  img.className = className;
+  img.dataset.app = app;
+  if (store.videoIcons[app]) img.src = store.videoIcons[app];
+  return img;
+}
+function fillLibraryIcons(root) {
+  import('./icons.js?v=31').then(({ VIDEO_ICONS }) => {
+    for (const img of root.querySelectorAll('img[data-app]')) {
+      if (!img.src && VIDEO_ICONS[img.dataset.app]) img.src = VIDEO_ICONS[img.dataset.app];
+    }
+  }).catch(() => {});
+}
+function openLibraryApp(app, el) {
+  if (Date.now() < suppressPageClickUntil) return;
+  const rect = el.getBoundingClientRect();
+  const pt = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+  fastOpenIcon({ name: app, x: pt.x / innerWidth, y: pt.y / shotH(), r: 30 }, pt);
+}
+
 function renderPage() {
   const overlay = $('#page-overlay');
   const content = $('#page-content');
   if (!overlay || !content) return;
   if (homePage === 0) {
     overlay.hidden = true;
+    overlay.classList.remove('side-page');
     document.body.classList.remove('page-open');
     return;
   }
@@ -2783,69 +2837,177 @@ function renderPage() {
   const hint = document.createElement('p');
   hint.className = 'page-hint';
   if (homePage === 1) {
-    title.textContent = '옆 페이지';
-    hint.textContent = '동치미 앱이 여기에 있어요. 왼쪽으로 한 번 더 넘기면 앱 보관함이에요.';
+    // 실제 바탕화면 옆 페이지처럼 제목과 설명 없이, 동치미 아이콘과 검색 표시, 독 폴더만 보여 준다.
+    overlay.classList.add('side-page');
+    const side = document.createElement('div');
+    side.className = 'side-home';
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'page-dongchimi';
-    btn.innerHTML = '<span class="dot">딸</span><span>동치미</span>';
+    btn.setAttribute('aria-label', '동치미');
+    const icon = document.createElement('img');
+    icon.alt = '';
+    icon.src = 'icon-180.png?v=31';
+    icon.addEventListener('error', () => { icon.src = 'faces/idle.png?v=31'; }, { once: true });
+    const label = document.createElement('span');
+    label.textContent = '동치미';
+    btn.append(icon, label);
     btn.addEventListener('click', () => {
+      if (Date.now() < suppressPageClickUntil) return;
       setFace('happy', 1800);
       say('여기 있어요. 딸기예요.', { ms: 2600 });
     });
-    content.append(title, hint, btn);
+    const search = document.createElement('button');
+    search.type = 'button';
+    search.className = 'side-search';
+    search.setAttribute('aria-label', '검색');
+    search.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="M15.5 15.5 21 21"></path></svg><span>검색</span>';
+    search.addEventListener('click', () => {
+      if (Date.now() < suppressPageClickUntil) return;
+      goHomePage(2, -1);
+    });
+    const dock = document.createElement('div');
+    dock.className = 'side-dock';
+    for (let col = 0; col < 4; col++) {
+      const key = `dock-${col}`;
+      const seed = seedFolderFor(key);
+      const folderBtn = document.createElement('button');
+      folderBtn.type = 'button';
+      folderBtn.className = 'side-dock-folder';
+      folderBtn.setAttribute('aria-label', seed ? seed.name : '폴더');
+      for (const app of (seed ? seed.apps.slice(0, 9) : [])) {
+        const mini = document.createElement('img');
+        mini.alt = '';
+        mini.dataset.app = app;
+        if (store.videoIcons[app]) mini.src = store.videoIcons[app];
+        folderBtn.appendChild(mini);
+      }
+      folderBtn.addEventListener('click', () => {
+        if (Date.now() < suppressPageClickUntil) return;
+        const rect = folderBtn.getBoundingClientRect();
+        const center = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+        openFolder({
+          kind: 'dock', col, row: -1, x: HOME_COLS[col], y: DOCK_Y, key,
+          center, minis: [], knownDock: col === 0, seed,
+        }, center);
+      });
+      dock.appendChild(folderBtn);
+    }
+    import('./icons.js?v=31').then(({ VIDEO_ICONS }) => {
+      for (const mini of dock.querySelectorAll('img[data-app]')) {
+        if (!mini.src && VIDEO_ICONS[mini.dataset.app]) mini.src = VIDEO_ICONS[mini.dataset.app];
+      }
+    }).catch(() => {});
+    side.append(btn, search, dock);
+    content.append(side);
     return;
   }
-  title.textContent = '앱 보관함';
-  hint.textContent = '앱을 누르면 딸기가 빠르게 가서 열어 줘요. 오른쪽으로 넘기면 홈으로 돌아가요.';
-  const grid = document.createElement('div');
-  grid.className = 'library-grid';
-  for (const [name, apps] of libraryFolders()) {
-    const card = document.createElement('section');
-    card.className = 'library-card';
-    const h = document.createElement('h3');
-    h.textContent = name;
-    const list = document.createElement('div');
-    list.className = 'library-apps';
-    for (const app of apps.slice(0, 8)) {
+  overlay.classList.remove('side-page');
+  // 실제 앱 보관함처럼 검색 표시와 분류 카드만 보여 주고, 설명 글자는 두지 않는다.
+  const search = document.createElement('label');
+  search.className = 'library-search';
+  search.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="M15.5 15.5 21 21"></path></svg>';
+  const searchInput = document.createElement('input');
+  searchInput.type = 'search';
+  searchInput.placeholder = '앱 보관함';
+  searchInput.value = libraryQuery;
+  searchInput.setAttribute('aria-label', '앱 보관함 검색');
+  searchInput.addEventListener('input', () => {
+    libraryQuery = searchInput.value.trim();
+    libraryExpanded = '';
+    const pos = searchInput.selectionStart;
+    renderPage();
+    const next = $('#page-content .library-search input');
+    if (next) { next.focus(); next.setSelectionRange(pos, pos); }
+  });
+  search.appendChild(searchInput);
+  content.appendChild(search);
+
+  const appGrid = (apps) => {
+    const grid = document.createElement('div');
+    grid.className = 'library-expanded-grid';
+    for (const app of apps) {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'library-app';
-      const dot = document.createElement('span');
-      dot.className = 'dot';
-      dot.textContent = app.slice(0, 1);
-      const sharpSrc = store.videoIcons[app] || '';
-      if (sharpSrc) {
-        const im = document.createElement('img');
-        im.alt = ''; im.src = sharpSrc; dot.textContent = ''; dot.appendChild(im); dot.classList.add('has-img');
-      } else {
-        import('./icons.js?v=30').then(({ VIDEO_ICONS }) => {
-          const src = VIDEO_ICONS[app];
-          if (!src) return;
-          const im = document.createElement('img');
-          im.alt = ''; im.src = src; dot.textContent = ''; dot.appendChild(im); dot.classList.add('has-img');
-        }).catch(() => {});
-      }
+      btn.className = 'library-expanded-app';
       const label = document.createElement('span');
       label.textContent = app;
-      btn.append(dot, label);
-      btn.addEventListener('click', () => {
-        const rect = btn.getBoundingClientRect();
-        fastOpenIcon({ name: app, x: (rect.left + rect.width / 2) / innerWidth, y: (rect.top + 23) / shotH(), r: 30 },
-          { x: rect.left + rect.width / 2, y: rect.top + 23 });
-      });
-      list.appendChild(btn);
+      btn.append(libraryIcon(app, 'library-expanded-icon'), label);
+      btn.addEventListener('click', () => openLibraryApp(app, btn));
+      grid.appendChild(btn);
     }
-    card.append(h, list);
-    grid.appendChild(card);
+    return grid;
+  };
+
+  if (libraryQuery) {
+    const found = allLibraryApps().filter((app) => app.toLowerCase().includes(libraryQuery.toLowerCase()));
+    content.appendChild(appGrid(found));
+    fillLibraryIcons(content);
+    return;
   }
-  content.append(title, hint, grid);
+  if (libraryExpanded) {
+    const found = libraryCategories().find(([name]) => name === libraryExpanded);
+    const head = document.createElement('div');
+    head.className = 'library-expanded-head';
+    const back = document.createElement('button');
+    back.type = 'button';
+    back.className = 'library-back';
+    back.textContent = '‹ 뒤로';
+    back.addEventListener('click', () => { libraryExpanded = ''; renderPage(); });
+    const name = document.createElement('h2');
+    name.textContent = libraryExpanded;
+    head.append(back, name);
+    content.append(head, appGrid(found ? found[1] : []));
+    fillLibraryIcons(content);
+    return;
+  }
+
+  const grid = document.createElement('div');
+  grid.className = 'library-grid';
+  for (const [name, apps] of libraryCategories()) {
+    const wrap = document.createElement('section');
+    wrap.className = 'library-category';
+    const card = document.createElement('div');
+    card.className = 'library-card';
+    apps.slice(0, apps.length <= 4 ? 4 : 3).forEach((app) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'library-large-app';
+      btn.setAttribute('aria-label', app);
+      btn.appendChild(libraryIcon(app, 'library-large-icon'));
+      btn.addEventListener('click', () => openLibraryApp(app, btn));
+      card.appendChild(btn);
+    });
+    const rest = apps.length <= 4 ? [] : apps.slice(3, 7);
+    if (rest.length) {
+      const bundle = document.createElement('button');
+      bundle.type = 'button';
+      bundle.className = 'library-bundle';
+      bundle.setAttribute('aria-label', `${name} 펼치기`);
+      for (const app of rest) bundle.appendChild(libraryIcon(app, 'library-mini-icon'));
+      bundle.addEventListener('click', () => {
+        if (Date.now() < suppressPageClickUntil) return;
+        libraryExpanded = name;
+        renderPage();
+        overlay.scrollTop = 0;
+      });
+      card.appendChild(bundle);
+    }
+    const label = document.createElement('div');
+    label.className = 'library-category-label';
+    label.textContent = name;
+    wrap.append(card, label);
+    grid.appendChild(wrap);
+  }
+  content.appendChild(grid);
+  fillLibraryIcons(content);
 }
 function goHomePage(next, direction = 0) {
   next = clamp(next, 0, 2);
   if (next === homePage) return;
   if (homePage === 0 && next > 0 && !homeReturnPos) homeReturnPos = { x: st.x, y: st.y };
   homePage = next;
+  if (homePage !== 2) { libraryExpanded = ''; libraryQuery = ''; }
   renderPage();
   setFace('happy', 1200);
   if (homePage === 0 && homeReturnPos) {
@@ -2855,7 +3017,9 @@ function goHomePage(next, direction = 0) {
   } else {
     const a = area();
     const tx = direction < 0 ? a.maxX - 6 : a.minX + 6;
-    jumpTo(tx, clamp(innerHeight * 0.66, a.minY, a.maxY), 58, 380);
+    // 앱 보관함에서는 오른쪽 아래에, 옆 페이지에서는 독을 가리지 않게 가운데 오른쪽에 작게 선다.
+    const ty = homePage === 1 ? innerHeight * 0.52 : innerHeight - H - 24;
+    jumpTo(tx, clamp(ty, a.minY, a.maxY), 58, 380);
   }
 }
 let swipeStart = null;
@@ -2890,11 +3054,21 @@ function endSwipe(e) {
   requestAnimationFrame(settle);
   if (!wasActive || Math.abs(dx) < 64) return;
   suppressPetClickUntil = Date.now() + 700;
+  suppressPageClickUntil = Date.now() + 700;
   if (dx < 0) goHomePage(homePage + 1, -1);
   else goHomePage(homePage - 1, 1);
 }
 document.addEventListener('pointerup', endSwipe, { capture: true });
 document.addEventListener('pointercancel', endSwipe, { capture: true });
+let lastLibraryScrollTop = 0;
+$('#page-overlay').addEventListener('scroll', (e) => {
+  const top = e.currentTarget.scrollTop;
+  const delta = top - lastLibraryScrollTop;
+  lastLibraryScrollTop = top;
+  if (homePage === 0 || !delta) return;
+  st.pageOffsetY = clamp((st.pageOffsetY || 0) - delta * 0.35, -22, 22);
+  st.tilt = clamp(delta * 0.12, -7, 7);
+}, { passive: true });
 
 // ---------- 바탕화면 영상 가져오기: 기기 안에서만 처리한다 ----------
 function videoReviewText(folders) {
@@ -2970,7 +3144,7 @@ async function importHomeVideo(file) {
     review.value = videoReviewText(store.videoFolders || VIDEO_HOME_FOLDERS);
     return;
   }
-  const { readFrameLabels, layoutOfFrame } = await import('./scan.js?v=30');
+  const { readFrameLabels, layoutOfFrame, cropLargeFolderIcons } = await import('./scan.js?v=31');
   const found = { ...(store.videoFolders || {}) };
   let homeFrame = null;
   const picked = frames.filter((_, i) => i % Math.max(1, Math.floor(frames.length / 14)) === 0).slice(0, 14);
@@ -3017,6 +3191,26 @@ async function importHomeVideo(file) {
   review.value = videoReviewText(merged);
   state.textContent = '읽은 내용을 확인하고 틀린 이름은 고쳐 주세요. 영상은 기기 밖으로 보내지 않았어요.';
 }
+
+// 이미 기억해 둔 영상 아이콘에 알림 표시가 남아 있으면 시작할 때 지운다.
+(async () => {
+  try {
+    const entries = Object.entries(store.videoIcons);
+    if (!entries.length) return;
+    const { removeBadgeFromIcon } = await import('./scan.js?v=31');
+    const out = {};
+    let changed = false;
+    for (const [name, src] of entries) {
+      const cleaned = await removeBadgeFromIcon(src);
+      out[name] = cleaned;
+      if (cleaned !== src) changed = true;
+    }
+    if (changed) {
+      store.videoIcons = out;
+      if (homePage !== 0) renderPage();
+    }
+  } catch { /* 지우지 못해도 기본 아이콘은 그대로 쓴다 */ }
+})();
 
 startPet();
 applyScreenMode();

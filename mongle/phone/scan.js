@@ -413,6 +413,124 @@ export function layoutOfFrame(src, W, H) {
   return loadImage(src).then((img) => detectLayout(img, W, H, 30));
 }
 
+// 아이콘 오른쪽 위에 붙은 알림 표시 빨간 조각을 지운다.
+// 표시 색 덩어리가 오른쪽 위 모서리에 붙어 있고 작을 때만 지워, 아이콘 그림 자체의 빨간 부분은 건드리지 않는다.
+// 지운 자리는 주변 색이 자연스럽게 번져 메운다. 표시가 없으면 false를 돌려준다.
+export function removeIconBadge(canvas) {
+  const w = canvas.width, h = canvas.height;
+  const g = canvas.getContext('2d', { willReadFrequently: true });
+  const image = g.getImageData(0, 0, w, h);
+  const d = image.data;
+  const xStart = Math.floor(w * 0.66), yEnd = Math.floor(h * 0.30);
+  const cand = new Uint8Array(w * h);
+  for (let y = 0; y < yEnd; y++) {
+    for (let x = xStart; x < w; x++) {
+      const i = (y * w + x) * 4;
+      if (d[i] > 200 && d[i + 1] < 112 && d[i + 2] < 112 && d[i] - d[i + 1] > 110) cand[y * w + x] = 1;
+    }
+  }
+  const seen = new Uint8Array(w * h);
+  let best = null;
+  for (let sy = 0; sy < yEnd; sy++) {
+    for (let sx = xStart; sx < w; sx++) {
+      if (!cand[sy * w + sx] || seen[sy * w + sx]) continue;
+      const pts = [], stack = [[sx, sy]];
+      seen[sy * w + sx] = 1;
+      let x0 = sx, x1 = sx, y0 = sy, y1 = sy;
+      while (stack.length) {
+        const [x, y] = stack.pop();
+        pts.push([x, y]);
+        if (x < x0) x0 = x; if (x > x1) x1 = x;
+        if (y < y0) y0 = y; if (y > y1) y1 = y;
+        for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+          if (nx >= 0 && nx < w && ny >= 0 && ny < h && cand[ny * w + nx] && !seen[ny * w + nx]) {
+            seen[ny * w + nx] = 1;
+            stack.push([nx, ny]);
+          }
+        }
+      }
+      const badgeLike = (y0 <= 2 || x1 >= w - 3) && x0 >= w * 0.62 && y1 <= h * 0.27
+        && x1 - x0 <= w * 0.40 && y1 - y0 <= h * 0.28 && pts.length >= 80;
+      if (badgeLike && (!best || pts.length > best.pts.length)) best = { pts, x0, x1, y0, y1 };
+    }
+  }
+  if (!best) return false;
+  const mask = new Uint8Array(w * h);
+  for (const [x, y] of best.pts) mask[y * w + x] = 1;
+  // 경계 번짐까지 지우려고 두 픽셀 넓힌다.
+  for (let pass = 0; pass < 2; pass++) {
+    const before = mask.slice();
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (before[y * w + x]) continue;
+        if ((x > 0 && before[y * w + x - 1]) || (x < w - 1 && before[y * w + x + 1])
+          || (y > 0 && before[(y - 1) * w + x]) || (y < h - 1 && before[(y + 1) * w + x])) mask[y * w + x] = 1;
+      }
+    }
+  }
+  // 표시 안 숫자는 위쪽에서 잘려 구멍으로 잡히지 않으므로, 표시가 있는 줄은 오른쪽 끝까지 함께 지운다.
+  for (let y = 0; y < Math.min(h, best.y1 + 3); y++) {
+    let left = best.x0;
+    for (let x = xStart; x < w; x++) if (mask[y * w + x]) { left = x; break; }
+    left = Math.max(left - 2, Math.floor(w * 0.72));
+    for (let x = left; x < w; x++) mask[y * w + x] = 1;
+  }
+  // 주변 색이 번져 메우게 반복해서 평균을 낸다.
+  const out = new Float32Array(w * h * 3);
+  let sr = 0, sg = 0, sb = 0, sn = 0;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4, o = (y * w + x) * 3;
+      out[o] = d[i]; out[o + 1] = d[i + 1]; out[o + 2] = d[i + 2];
+      if (!mask[y * w + x]) continue;
+      for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+        if (nx >= 0 && nx < w && ny >= 0 && ny < h && !mask[ny * w + nx]) {
+          const j = (ny * w + nx) * 4;
+          sr += d[j]; sg += d[j + 1]; sb += d[j + 2]; sn++;
+        }
+      }
+    }
+  }
+  if (!sn) return false;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (!mask[y * w + x]) continue;
+      const o = (y * w + x) * 3;
+      out[o] = sr / sn; out[o + 1] = sg / sn; out[o + 2] = sb / sn;
+    }
+  }
+  for (let pass = 0; pass < 500; pass++) {
+    const before = out.slice();
+    for (let y = 0; y <= best.y1 + 3 && y < h; y++) {
+      for (let x = Math.floor(w * 0.60); x < w; x++) {
+        if (!mask[y * w + x]) continue;
+        const o = (y * w + x) * 3;
+        const up = (Math.max(0, y - 1) * w + x) * 3, down = (Math.min(h - 1, y + 1) * w + x) * 3;
+        const left = (y * w + Math.max(0, x - 1)) * 3, right = (y * w + Math.min(w - 1, x + 1)) * 3;
+        for (let c = 0; c < 3; c++) out[o + c] = (before[up + c] + before[down + c] + before[left + c] + before[right + c]) / 4;
+      }
+    }
+  }
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (!mask[y * w + x]) continue;
+      const i = (y * w + x) * 4, o = (y * w + x) * 3;
+      d[i] = out[o]; d[i + 1] = out[o + 1]; d[i + 2] = out[o + 2];
+    }
+  }
+  g.putImageData(image, 0, 0);
+  return true;
+}
+
+// 이미 기억해 둔 아이콘 그림에서도 알림 표시를 지운다. 지울 것이 없으면 원래 그림을 그대로 돌려준다.
+export async function removeBadgeFromIcon(src) {
+  const img = await loadImage(src);
+  const c = document.createElement('canvas');
+  c.width = img.width; c.height = img.height;
+  c.getContext('2d').drawImage(img, 0, 0);
+  return removeIconBadge(c) ? c.toDataURL('image/webp', 0.9) : src;
+}
+
 // 폴더가 열린 큰 화면 프레임에서 큰 아이콘을 정확히 자른다.
 // 작은 폴더 썸네일을 늘리지 않으므로 흐릿하지 않고, 아이콘 경계 안쪽만 잘라 회색 띠가 없다.
 // apps는 화면에 보이는 순서(왼쪽 위부터)다. 결과는 { 앱 이름: 그림 } 이고 기기 밖으로 보내지 않는다.
@@ -458,6 +576,7 @@ export async function cropLargeFolderIcons(src, apps) {
     const g = c.getContext('2d');
     g.imageSmoothingQuality = 'high';
     g.drawImage(img, cx - size / 2, cy - size / 2, size, size, 0, 0, 180, 180);
+    removeIconBadge(c);   // 알림 표시 빨간 조각은 기억하기 전에 지운다.
     out[name] = c.toDataURL('image/webp', 0.9);
   });
   return out;
