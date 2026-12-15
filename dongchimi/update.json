@@ -1,7 +1,7 @@
 {
-  "versionCode": 41,
-  "versionName": "4.1",
-  "notes": "좌우로 몸을 흔들 때도 귀가 잘리지 않게 그림과 창 여백을 넓히고 흔들림을 줄였어요.",
+  "versionCode": 42,
+  "versionName": "4.2",
+  "notes": "좌우로 몸을 흔들 때도 귀가 잘리지 않게 여백을 넓히고 흔들림을 줄였어요. 안내 창의 켜는 화면으로 가기 버튼을 크고 또렷하게 만들었어요.",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "c53d22e75cce6b6257662d4179f37fd16af6ecf05c9815a2ec02a6fc63e87859"
+  "sha256": "d53d677e6c0f367e4d5d56009498e9b8bde0641a107d35c56fb4e78cb650b114"
 }
