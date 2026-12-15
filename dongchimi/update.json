@@ -1,7 +1,7 @@
 {
-  "versionCode": 42,
-  "versionName": "4.2",
-  "notes": "좌우로 몸을 흔들 때도 귀가 잘리지 않게 여백을 넓히고 흔들림을 줄였어요. 안내 창의 켜는 화면으로 가기 버튼을 크고 또렷하게 만들었어요.",
+  "versionCode": 43,
+  "versionName": "4.3",
+  "notes": "두 번 누르면 큰 창 없이 그 자리에서 바로 듣고, 꾹 누르면 설정 창이 나와요. 딸기야 하고 부르면 네 대답하고 들어요. 귀가 잘리지 않게 여백을 넓히고, 제한된 설정 허용 순서를 크게 안내해요.",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "d53d677e6c0f367e4d5d56009498e9b8bde0641a107d35c56fb4e78cb650b114"
+  "sha256": "95486be8375f9735c41066da2652e5e9368e19ce0867e0de3d63e3c882ca0c41"
 }
