@@ -1,7 +1,7 @@
 {
-  "versionCode": 38,
-  "versionName": "3.8",
-  "notes": "시작하기를 누르면 딸기가 말풍선과 음성으로 켤 것을 알려 주고 켜는 화면으로 데려가요. 두 번 누르면 바로 듣고, 들린 내용을 보여 줘요. 딸기가 덜 부딪히고 오래 쉬어요. 기울여도 미끄러지지 않아요.",
+  "versionCode": 39,
+  "versionName": "3.9",
+  "notes": "시작하기를 누르면 딸기가 말풍선과 음성으로 켤 것을 알려 주고 켜는 화면으로 데려가요. 두 번 누르면 바로 듣고 들린 내용을 보여 줘요. 빈 공간을 터치하면 딸기가 옆모습으로 달려와요. 덜 부딪히고 오래 쉬며, 기울여도 미끄러지지 않아요.",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "cdfeb5ebf00be79569a02e1a676fb247f2725de0763be90129809915e4346e9e"
+  "sha256": "6df45923f54fdc45e2dc3bb0f7d91f2315d9209fe62c9e2d00ab0f7b0030f7b2"
 }
