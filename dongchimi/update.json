@@ -1,7 +1,7 @@
 {
-  "versionCode": 56,
-  "versionName": "4.16",
-  "notes": "교통 알림(평일 06:35·06:55, 일요일 12:20)을 설정과 음성으로 켜고 끌 수 있게 넣고, 손전등을 실제로 켜고 끄게 했어요. 선택지가 화면을 계속 막지 않게 닫기와 자동 닫힘을 넣고, 다른 앱에서는 돌아다니지 않게 했어요.",
+  "versionCode": 57,
+  "versionName": "4.17",
+  "notes": "캐릭터가 8방향으로 자연스럽게 돌아가며 이동 방향과 바라보는 방향이 같아졌어요. 앉으면 싱글벙글, 점프하면 방긋, 부딪히면 깜짝 표정이 나와요. 수상한 문자와 보이스피싱을 경고하고 실제 검사는 삼성 디바이스 케어와 V3로 연결하는 생활형 보안 비서를 넣었어요.",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "3ab3ae65127d2b5743b6952de3d879f19a7cbe72dcd5f35c3974a8aab6489665"
+  "sha256": "db4bf60e82400bb258c5acf61b1d4084707ed506b2850c0fe34cd056f928ad49"
 }
