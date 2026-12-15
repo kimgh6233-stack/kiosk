@@ -1026,3 +1026,23 @@ button { -webkit-appearance: none; appearance: none; }
 @media (max-width: 360px) { .layout-label { font-size: 11px; height: 28px; } }
 @media (min-width: 700px) { .layout-label { width: 92px; max-width: 92px; } }
 @media (max-height: 700px) { .live-calendar { padding: 9px 10px; } #live-days { font-size: 9px; line-height: 1.15; } #live-month { margin-bottom: 3px; } }
+
+/* v45: 이름 겹침과 검은 얼룩 줄이기.
+   이름 자리는 사진 속 옛 이름만 덮을 만큼 작게 하고, 이웃 칸과 겹치지 않게 한다. */
+.layout-label {
+  width: 18.5vw; max-width: 18.5vw; height: 22px;
+  margin-top: 1px; padding: 3px 2px 2px;
+  border-radius: 7px;
+  font-size: 11.5px; line-height: 1.3; letter-spacing: -0.03em;
+}
+.layout-cell.has-label { transform: translate(-50%, calc(-50% + 11px)); }
+/* 맨 위 검은 띠는 사진 넣을 때 이미 지우므로, 화면 위에 또 덮어 얼룩이 되지 않게 한다. */
+#shot::before { display: none !important; content: none !important; }
+/* 폴더 속 긴 이름도 잘리지 않게 두 줄까지 보여 준다. */
+.folder-item-label {
+  white-space: normal; overflow: visible; text-overflow: clip;
+  min-height: 32px; word-break: keep-all; overflow-wrap: anywhere;
+}
+#folder-grid { gap: 18px 14px; }
+@media (max-width: 360px) { .layout-label { font-size: 10.5px; height: 20px; } }
+@media (min-width: 700px) { .layout-label { width: 84px; max-width: 84px; } }

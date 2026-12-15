@@ -27,6 +27,7 @@ export const APPS = [
   { id: 'mpop', name: 'mPOP', words: ['mpop', '엠팝', '엠pop'] },
   { id: 'netflix', name: '넷플릭스', words: ['넷플릭스', '넷플리스', '넷플', 'netflix'], url: 'nflx://', fallback: 'https://www.netflix.com/' },
   { id: 'kakaotalk', name: '카카오톡', words: ['카카오톡', '카톡', 'kakaotalk'], url: 'kakaotalk://' },
+  { id: 'toss', name: '토스', words: ['토스', 'toss'], url: 'supertoss://' },
   { id: 'naver', name: '네이버', words: ['네이버', 'naver'], url: 'naversearchapp://', fallback: 'https://m.naver.com/' },
   { id: 'instagram', name: '인스타그램', words: ['인스타그램', '인스타', 'instagram'], url: 'instagram://', fallback: 'https://www.instagram.com/' },
   { id: 'kurly', name: '컬리', words: ['컬리', '마켓컬리', 'kurly'] },
