@@ -4,8 +4,9 @@
 |---|---|
 | 현재 버전 | `version.properties` (1.7, code 17) |
 | 빌드 | `DONGCHIMI_KEY_PASS=… ./build.sh` → `release/dongchimi.apk`, `release/version.json` |
-| 고정 주소 | `https://github.com/kimgh6233-stack/kiosk/releases/download/dongchimi-app/version.json` (예비: 이 브랜치의 `release/version.json`) |
-| 새 버전 내기 | ① `version.properties` 숫자 올리기 ② `NOTES.md` 고치기 ③ 빌드 ④ 고정 주소의 두 파일만 교체 |
+| 고정 주소 | `https://raw.githubusercontent.com/kimgh6233-stack/kiosk/claude/clever-johnson-vmiiew/dongchimi-android/release/version.json` (예비: 릴리스 `dongchimi-app`) |
+| 내려받기 | 같은 폴더의 `dongchimi.apk` |
+| 새 버전 내기 | ① `version.properties` 숫자 올리기 ② `NOTES.md` 고치기 ③ 빌드 ④ `release/` 두 파일을 커밋·푸시 (= 고정 주소 파일 교체) |
 | 서명 키 | `signing/dongchimi.p12` (저장소에 올리지 않음). 키가 바뀌면 폰에서 한 번 지우고 다시 깔아야 함 |
 
 - `app/` : apktool 로 푼 자원·매니페스트 (1.6 에서 가져옴)

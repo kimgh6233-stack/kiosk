@@ -11,7 +11,7 @@ BUILD="$HERE/build"
 source version.properties
 KEYSTORE="${DONGCHIMI_KEYSTORE:-$HERE/signing/dongchimi.p12}"
 : "${DONGCHIMI_KEY_PASS:?DONGCHIMI_KEY_PASS 환경변수에 서명 비밀번호를 넣어 주세요}"
-APK_URL="${DONGCHIMI_APK_URL:-https://github.com/kimgh6233-stack/kiosk/releases/download/dongchimi-app/dongchimi.apk}"
+APK_URL="${DONGCHIMI_APK_URL:-https://raw.githubusercontent.com/kimgh6233-stack/kiosk/claude/clever-johnson-vmiiew/dongchimi-android/release/dongchimi.apk}"
 
 # 1) 도구 받기 (처음 한 번)
 if [ ! -f "$TOOLS/.ok" ]; then

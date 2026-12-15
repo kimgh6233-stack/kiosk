@@ -1,8 +1,8 @@
 {
  "versionCode": 17,
  "versionName": "1.7",
- "apk": "https://github.com/kimgh6233-stack/kiosk/releases/download/dongchimi-app/dongchimi.apk",
- "sha256": "942ffa00b56f71cf86aad35fc10785268a0ae1cc460605470233b5b3f2039a69",
+ "apk": "https://raw.githubusercontent.com/kimgh6233-stack/kiosk/claude/clever-johnson-vmiiew/dongchimi-android/release/dongchimi.apk",
+ "sha256": "3a9e4b14613ab4cc36e32b65cb79dba3724930adbd269dc1f8804f1dc8f6cf77",
  "notes": [
   "앱을 켤 때 새 버전을 확인하고, 앱 안에서 바로 업데이트해요.",
   "두 번 누르면 바로 듣고, “카카오톡 열어줘”는 확인 없이 열어요.",

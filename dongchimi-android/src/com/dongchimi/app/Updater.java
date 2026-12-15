@@ -33,8 +33,8 @@ public final class Updater {
 
     /** 위에서부터 차례로 시도한다. 첫 주소가 막히면 다음 주소를 쓴다. */
     public static final String[] VERSION_URLS = {
-            "https://github.com/kimgh6233-stack/kiosk/releases/download/dongchimi-app/version.json",
             "https://raw.githubusercontent.com/kimgh6233-stack/kiosk/claude/clever-johnson-vmiiew/dongchimi-android/release/version.json",
+            "https://github.com/kimgh6233-stack/kiosk/releases/download/dongchimi-app/version.json",
     };
 
     public static final class Info {
