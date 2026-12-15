@@ -27,6 +27,7 @@ public final class CommandParser {
     public static final Map<String, String> KNOWN = new LinkedHashMap<String, String>();
     static {
         KNOWN.put("네이버지도", "com.nhn.android.nmap");
+        // 배달의민족 실제 패키지 이름이 com.sampleapp 이다(오타 아님).
         KNOWN.put("배달의민족", "com.sampleapp");
         KNOWN.put("인스타그램", "com.instagram.android");
         KNOWN.put("카카오톡", "com.kakao.talk");
@@ -49,6 +50,10 @@ public final class CommandParser {
             "결제", "구매", "구입", "주문", "사줘",     // 결제
             "삭제", "지워", "지우", "탈퇴", "초기화",          // 삭제
             "송금", "이체", "입금", "계좌로"};                 // 송금
+    /** 위험 낱말이 들어 있어도 '보기만' 하는 말. 확인 없이 연다. */
+    private static final String[] VIEW_ONLY = {
+            "주문내역", "주문조회", "주문확인", "결제내역", "구매내역", "송금내역", "이체내역", "입금내역",
+            "보낸메시지", "보낸사람", "보낸편지함", "보낸메일"};
     private static final String[] OPEN_VERBS = {"열어", "켜", "실행", "가줘", "보여줘", "틀어", "들어가"};
     private static final String[] NAVER_PREFIX = {"네이버에서", "네이버에", "네이버로", "네이버"};
 
@@ -86,7 +91,19 @@ public final class CommandParser {
             p.reply = "알겠어요. 설정에서 다시 띄울 수 있어요.";
             return p;
         }
-        if (containsAny(t, RISKY)) {
+        boolean naverPay = t.startsWith("네이버페이");
+        if (!naverPay && (t.startsWith("네이버") || t.contains("검색"))) {   // 검색은 결과만 보여 주므로 확인이 필요 없다
+            String q0 = searchQuery(raw, t);
+            if (q0 != null) {
+                p.kind = Kind.SEARCH;
+                p.query = q0;
+                p.reply = "네이버에서 “" + q0 + "” 찾아 드릴게요.";
+                return p;
+            }
+        }
+        String risk = t;
+        for (String v : VIEW_ONLY) risk = risk.replace(v, "");
+        if (containsAny(risk, RISKY)) {
             p.kind = Kind.RISKY;
             p.appKey = findKnown(t);
             p.reply = "보내기, 결제, 삭제, 송금은 확인이 필요해요.";
@@ -143,7 +160,7 @@ public final class CommandParser {
         Matcher num = Pattern.compile("(\\d{2,5})").matcher(t);
         boolean hasNum = num.find();
         boolean busWords = t.contains("버스") || t.contains("언제와") || t.contains("언제오") || t.contains("도착") || t.contains("몇분");
-        boolean naver = t.startsWith("네이버") && !t.startsWith("네이버지도");
+        boolean naver = t.startsWith("네이버") && !t.startsWith("네이버지도") && !t.startsWith("네이버페이");
         String rest = naver ? removeNaverPrefix(t) : t;
         boolean restIsOnlyOpen = stripOpenWords(rest).isEmpty();
 

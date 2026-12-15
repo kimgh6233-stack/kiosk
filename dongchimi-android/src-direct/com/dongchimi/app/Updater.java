@@ -188,7 +188,7 @@ public final class Updater {
         String body = "지금 " + currentName(a) + " → 새 버전 " + info.versionName
                 + (info.notes.isEmpty() ? "" : "\n\n" + info.notes)
                 + "\n\n링크를 다시 받을 필요 없이 여기서 바로 바뀌어요.";
-        offerDialog = new AlertDialog.Builder(a)
+        offerDialog = Ui.phrase(new AlertDialog.Builder(a)
                 .setTitle("새 버전이 있어요")
                 .setMessage(body)
                 .setPositiveButton("지금 업데이트", new DialogInterface.OnClickListener() {
@@ -198,7 +198,7 @@ public final class Updater {
                     }
                 })
                 .setNegativeButton("나중에", null)
-                .show();
+                .show());
     }
 
     /** 처음 한 번은 "이 앱에서 설치 허용"이 필요하다. 허용하고 돌아오면 resume() 이 이어서 진행한다. */
@@ -207,7 +207,7 @@ public final class Updater {
         if (Build.VERSION.SDK_INT >= 26 && !a.getPackageManager().canRequestPackageInstalls()) {
             pendingActivity = a;
             pendingInfo = info;
-            new AlertDialog.Builder(a)
+            Ui.phrase(new AlertDialog.Builder(a)
                     .setTitle("처음 한 번만 허용해 주세요")
                     .setMessage("다음 화면에서 “이 출처 허용”을 켜고 돌아오면 업데이트가 바로 이어져요.\n켜 두면 다음부터는 새 버전이 나와도 묻지 않고 알아서 바뀌어요.")
                     .setPositiveButton("허용하러 가기", new DialogInterface.OnClickListener() {
@@ -222,7 +222,7 @@ public final class Updater {
                         }
                     })
                     .setNegativeButton("나중에", null)
-                    .show();
+                    .show());
             return;
         }
         download(a, info);
@@ -253,11 +253,11 @@ public final class Updater {
         bar.setMax(100);
         box.addView(label);
         box.addView(bar);
-        final AlertDialog dlg = new AlertDialog.Builder(a)
+        final AlertDialog dlg = Ui.phrase(new AlertDialog.Builder(a)
                 .setTitle("동치미 " + info.versionName)
                 .setView(box)
                 .setCancelable(false)
-                .show();
+                .show());
         final Context app = a.getApplicationContext();
         new Thread(new Runnable() {
             @Override
@@ -289,7 +289,7 @@ public final class Updater {
                         } catch (Exception ignored) {
                         }
                         if (err != null && !a.isFinishing()) {
-                            new AlertDialog.Builder(a).setMessage(err).setPositiveButton("확인", null).show();
+                            Ui.phrase(new AlertDialog.Builder(a).setMessage(err).setPositiveButton("확인", null).show());
                         }
                     }
                 });

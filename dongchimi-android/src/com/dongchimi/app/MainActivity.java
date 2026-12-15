@@ -39,20 +39,37 @@ public class MainActivity extends Activity {
     static final int SUB = Color.rgb(110, 100, 92);
     static final int LINE = Color.rgb(232, 224, 212);
 
-    private TextView status, characterLine, characterTrait, characterState, updateLine;
+    private TextView status, characterLine, characterTrait, characterState;
     private ImageView petPreview, characterPreview;
     private TextView sub, startHelp;
     private Button talkButton, nameButton;
-    private Button hideButton, clearBirthButton, updateButton;
+    private Button hideButton, clearBirthButton;
     private String selectedBirth = "";
     private boolean pendingStart = false;
     private boolean askingPerm = false;
     private TextView blockLine;
     private Button blockButton;
-    private Updater.Info newer;
 
-    private int dp(float v) {
+    int dp(float v) {
         return Math.round(v * getResources().getDisplayMetrics().density);
+    }
+
+    private LinearLayout column;
+
+    /** 글 단의 폭: 화면 폭, 단 너무 넓은 태블릿 가로 화면에서는 640dp 까지. */
+    private int columnWidth() {
+        return Math.min(getResources().getDisplayMetrics().widthPixels, dp(640));
+    }
+
+    /** 태블릿을 돌리면 화면 폭이 바뀐다. 처음 폭 그대로면 세로로 돌렸을 때 글이 잘린다. */
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        if (column != null) {
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) column.getLayoutParams();
+            lp.width = columnWidth();
+            column.setLayoutParams(lp);
+        }
     }
 
     @Override
@@ -63,9 +80,11 @@ public class MainActivity extends Activity {
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(dp(24), dp(28), dp(24), dp(48));
-        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(Math.min(getResources().getDisplayMetrics().widthPixels, dp(640)), FrameLayout.LayoutParams.WRAP_CONTENT);
+        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(columnWidth(), FrameLayout.LayoutParams.WRAP_CONTENT);
         clp.gravity = Gravity.CENTER_HORIZONTAL;
         scroll.addView(col, clp);
+        column = col;
+        Ui.avoidSystemBars(scroll);
 
         // 첫 화면
         petPreview = new ImageView(this);
@@ -149,7 +168,7 @@ public class MainActivity extends Activity {
                 assignCharacter();
             }
         }));
-        col.addView(button("캐릭터 고르기 (VIP)", 2, new View.OnClickListener() {
+        col.addView(button(Flavor.PLAY ? "캐릭터 둘러보기" : "캐릭터 고르기 (VIP)", Flavor.PLAY ? 1 : 2, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 showGallery();
@@ -168,7 +187,9 @@ public class MainActivity extends Activity {
         characterState = text("", 16, GREEN, false);
         characterState.setPadding(0, dp(10), 0, 0);
         col.addView(characterState);
-        col.addView(body("무료로는 배정받은 캐릭터를 써요. 원하는 캐릭터를 고르는 기능은 VIP 결제 시에만 열려요. 결제는 아직 연결하지 않았어요."));
+        col.addView(body(Flavor.PLAY
+                ? "생년월일의 일간에 맞는 캐릭터가 배정돼요. 생년월일을 고쳐 넣으면 다시 배정받을 수 있어요."
+                : "무료로는 배정받은 캐릭터를 써요. 원하는 캐릭터를 고르는 VIP 기능은 준비 중이에요."));
 
         // 앱 아이콘 놀이터
         col.addView(heading("앱 아이콘 위에서 놀기"));
@@ -202,33 +223,18 @@ public class MainActivity extends Activity {
         col.addView(body("· 다른 앱 위에 표시: 캐릭터를 화면 위에 띄우는 데만 써요.\n"
                 + "· 마이크: 두 번 눌렀을 때만 들어요. 음성은 기기의 음성 인식으로 처리될 수 있고, 동치미는 목소리를 저장하지 않아요.\n"
                 + "· 생년월일: 선택 입력이에요. 캐릭터 배정에만 쓰고 이 기기 안에만 저장해요.\n"
-                + "· 인터넷과 앱 설치: 새 버전 확인과 업데이트에만 써요. 업데이트 파일은 정해진 한 주소에서만 받아요.\n"
+                + UpdateUi.privacyLine()
                 + "· 아이콘 놀이터(접근성): 켰을 때만 홈 화면 아이콘의 자리를 읽어요. 저장하거나 밖으로 보내지 않아요."));
 
-        // 업데이트
-        col.addView(heading("업데이트"));
-        updateLine = text("동치미 " + Updater.currentName(this) + " · 새 버전을 확인하는 중이에요.", 16, SUB, false);
-        col.addView(updateLine);
-        col.addView(body("· 새 버전이 나오면 캐릭터가 떠 있는 동안 알아서 받아 바꿔요. 링크를 다시 받을 필요가 없어요.\n"
-                + "· 처음 한 번만 “이 출처 허용”을 켜 주세요. 바뀐 뒤에는 캐릭터가 다시 나타나요."));
-        updateButton = button("새 버전 확인", 1, new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                if (newer != null) {
-                    Updater.offer(MainActivity.this, newer);
-                } else {
-                    checkUpdate(true);
-                }
-            }
-        });
-        col.addView(updateButton);
+        // 업데이트 (바로 받는 판에만 있음. 플레이 스토어 판은 스토어가 업데이트한다)
+        UpdateUi.addSection(this, col);
 
         setContentView(scroll);
         selectedBirth = CharacterStore.birth(this);
         refreshName();
         refreshStatus();
         refreshCharacter();
-        checkUpdate(false);
+        UpdateUi.onCreated(this);
     }
 
     /** 받침이 있으면 "이에요", 없으면 "예요" (갑목이에요, 병화예요). */
@@ -242,17 +248,30 @@ public class MainActivity extends Activity {
     private void refreshBlocks() {
         if (blockLine == null) return;
         boolean on = IconScanner.isEnabled(this);
-        blockLine.setText(on ? "아이콘 놀이터가 켜져 있어요." : "아이콘 놀이터가 꺼져 있어요. 지금은 아이콘 자리를 짐작해서 놀아요.");
-        blockButton.setText(on ? "아이콘 놀이터 설정 보기" : "아이콘 놀이터 켜기");
+        boolean agreed = IconScanner.hasConsent(this);
+        if (on && agreed) blockLine.setText("아이콘 놀이터가 켜져 있어요.");
+        else if (on) blockLine.setText("접근성은 켜져 있지만 안내에 동의하지 않아 아이콘 자리를 읽지 않아요.");
+        else blockLine.setText("아이콘 놀이터가 꺼져 있어요. 지금은 아이콘 자리를 짐작해서 놀아요.");
+        blockButton.setText(on && agreed ? "아이콘 놀이터 설정 보기" : "아이콘 놀이터 켜기");
     }
 
+    /**
+     * 접근성 권한 안내와 동의(구글 플레이 사용자 데이터 정책: 앱 안의 눈에 띄는 고지 + 직접 누르는 동의).
+     * 동의하지 않으면 접근성을 켜도 아이콘 놀이터는 아무것도 읽지 않는다.
+     */
     private void openAccessibility() {
-        new AlertDialog.Builder(this)
-                .setTitle("아이콘 놀이터 켜기")
-                .setMessage("다음 화면에서 “설치된 앱 → 동치미 아이콘 놀이터”를 켜 주세요.\n\n홈 화면 아이콘의 자리만 읽고, 다른 앱 화면의 내용은 읽지 않아요. 아무것도 대신 누르지 않아요.")
-                .setPositiveButton("켜러 가기", new android.content.DialogInterface.OnClickListener() {
+        Ui.phrase(new AlertDialog.Builder(this)
+                .setTitle("아이콘 놀이터 · 접근성 권한 안내")
+                .setMessage("아이콘 놀이터를 켜면 동치미가 안드로이드 접근성 권한으로 다음 정보를 읽어요.\n\n"
+                        + "· 읽는 것: 홈 화면에 보이는 앱 아이콘의 위치와 크기, 아이콘을 구분하기 위한 앱 이름\n"
+                        + "· 쓰는 곳: 캐릭터가 아이콘 위에 앉거나, 아이콘을 가리지 않게 피해 다니는 데만 써요.\n"
+                        + "· 읽지 않는 것: 홈 화면이 아닌 다른 앱 화면의 내용, 입력한 글자, 비밀번호\n"
+                        + "· 하지 않는 것: 대신 누르거나 앱을 실행하지 않아요. 읽은 정보는 저장하거나 밖으로 보내지 않아요.\n\n"
+                        + "동의하면 다음 화면에서 “설치된 앱 → 동치미 아이콘 놀이터”를 켜 주세요. 언제든 같은 곳에서 끌 수 있어요.")
+                .setPositiveButton("동의하고 설정 열기", new android.content.DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(android.content.DialogInterface d, int w) {
+                        IconScanner.setConsent(MainActivity.this, true);
                         try {
                             startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
                         } catch (Exception e) {
@@ -260,36 +279,42 @@ public class MainActivity extends Activity {
                         }
                     }
                 })
-                .setNegativeButton("나중에", null)
-                .show();
+                .setNegativeButton("동의하지 않음", new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface d, int w) {
+                        IconScanner.setConsent(MainActivity.this, false);
+                        refreshBlocks();
+                    }
+                })
+                .show());
     }
 
     // ───────── 꾸밈 도우미 ─────────
 
-    private TextView text(String s, float size, int color, boolean bold) {
+    TextView text(String s, float size, int color, boolean bold) {
         TextView t = new TextView(this);
         t.setText(s);
         t.setTextSize(size);
         t.setTextColor(color);
         t.setLineSpacing(dp(4), 1f);
         if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
-        return t;
+        return Ui.phrase(t);
     }
 
-    private TextView heading(String s) {
+    TextView heading(String s) {
         TextView t = text(s, 22, GREEN, true);
         t.setPadding(0, dp(34), 0, dp(8));
         return t;
     }
 
-    private TextView body(String s) {
+    TextView body(String s) {
         TextView t = text(s, 16, SUB, false);
         t.setPadding(0, dp(10), 0, 0);
         return t;
     }
 
     /** kind 0: 딥그린 주 버튼, 1: 아이보리 보조 버튼, 2: 코랄 테두리(VIP) */
-    private Button button(String s, int kind, View.OnClickListener l) {
+    Button button(String s, int kind, View.OnClickListener l) {
         Button bt = new Button(this);
         bt.setText(s);
         bt.setTextSize(19);
@@ -310,34 +335,15 @@ public class MainActivity extends Activity {
             g.setStroke(dp(1), LINE);
             bt.setTextColor(GREEN);
         }
-        bt.setBackground(g);
+        // 누르면 잔물결이 번져 눌렸다는 걸 바로 알 수 있게
+        bt.setBackground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(kind == 0 ? Color.argb(70, 255, 255, 255) : Color.argb(40, 31, 77, 63)), g, null));
+        Ui.phrase(bt);
         bt.setOnClickListener(l);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.topMargin = dp(10);
         bt.setLayoutParams(lp);
         return bt;
-    }
-
-    // ───────── 업데이트 ─────────
-
-    private void checkUpdate(final boolean manual) {
-        updateButton.setEnabled(false);
-        Updater.check(this, new Updater.Listener() {
-            @Override
-            public void onChecked(Updater.Info info, String message) {
-                if (isFinishing()) return;
-                updateButton.setEnabled(true);
-                newer = info;
-                updateLine.setText("동치미 " + Updater.currentName(MainActivity.this) + " · " + message);
-                updateButton.setText(info != null ? "지금 업데이트 (" + info.versionName + ")" : "새 버전 확인");
-                if (info != null) {
-                    // 묻지 않고 바로 받는다. "이 출처 허용"이 꺼져 있을 때만 처음 한 번 허용 화면으로 안내한다.
-                    Updater.start(MainActivity.this, info);
-                } else if (manual) {
-                    Toast.makeText(MainActivity.this, message, Toast.LENGTH_SHORT).show();
-                }
-            }
-        });
     }
 
     // ───────── 캐릭터 ─────────
@@ -364,7 +370,7 @@ public class MainActivity extends Activity {
         Calendar min = Calendar.getInstance();
         min.set(1900, 0, 1);
         dlg.getDatePicker().setMinDate(min.getTimeInMillis());
-        dlg.show();
+        Ui.phrase(dlg).show();
     }
 
     private void assignCharacter() {
@@ -374,8 +380,8 @@ public class MainActivity extends Activity {
             return;
         }
         CharacterStore.Character now = CharacterStore.saved(this);
-        if (now != null && !now.id.equals(ch.id) && !CharacterStore.isVip(this)) {
-            characterState.setText("이미 배정받은 캐릭터가 있어요. 다른 캐릭터로 바꾸는 건 VIP 결제 시에만 열려요.");
+        if (!Flavor.PLAY && now != null && !now.id.equals(ch.id) && !CharacterStore.isVip(this)) {
+            characterState.setText("이미 배정받은 캐릭터가 있어요. 다른 캐릭터로 바꾸는 VIP 기능은 준비 중이에요.");
             showGallery();
             return;
         }
@@ -388,12 +394,12 @@ public class MainActivity extends Activity {
         iv.setPadding(dp(24), dp(12), dp(24), 0);
         iv.setAdjustViewBounds(true);
         iv.setMaxHeight(dp(260));
-        new AlertDialog.Builder(this)
+        Ui.phrase(new AlertDialog.Builder(this)
                 .setTitle("배정받았어요")
                 .setMessage(Names.get(this) + " · " + ch.name + "\n" + ch.trait + "이에요. 얼굴은 그대로, 옷만 바뀌어요.")
                 .setView(iv)
                 .setPositiveButton("확인", null)
-                .show();
+                .show());
     }
 
     /** 14개 캐릭터 미리보기. 무료는 둘러보기만, 고르기는 VIP 만. */
@@ -405,6 +411,7 @@ public class MainActivity extends Activity {
         CharacterStore.Character mine = CharacterStore.saved(this);
         final AlertDialog[] holder = new AlertDialog[1];
         for (final CharacterStore.Character ch : CharacterStore.CHARACTERS) {
+            if (Flavor.PLAY && ch.vipOnly()) continue;          // 플레이 판: 배정받을 수 있는 10개만
             LinearLayout cell = new LinearLayout(this);
             cell.setOrientation(LinearLayout.VERTICAL);
             cell.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -417,7 +424,7 @@ public class MainActivity extends Activity {
                 if (full != null) iv.setImageBitmap(Bitmap.createScaledBitmap(full, dp(60), dp(104), true));
                 else iv.setImageResource(ch.imageRes);
             }
-            if (!vip && (mine == null || !mine.id.equals(ch.id))) iv.setAlpha(0.55f);
+            if (!Flavor.PLAY && !vip && (mine == null || !mine.id.equals(ch.id))) iv.setAlpha(0.55f);
             cell.addView(iv, new LinearLayout.LayoutParams(dp(60), dp(104)));
             TextView name = text(ch.name.replace(" 후드", ""), 14, INK, mine != null && mine.id.equals(ch.id));
             name.setGravity(Gravity.CENTER);
@@ -428,12 +435,14 @@ public class MainActivity extends Activity {
             cell.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    if (CharacterStore.chooseAsVip(MainActivity.this, ch)) {
+                    if (Flavor.PLAY) {
+                        Toast.makeText(MainActivity.this, "일간이 " + ch.stem + "인 생년월일에 배정돼요.", Toast.LENGTH_SHORT).show();
+                    } else if (CharacterStore.chooseAsVip(MainActivity.this, ch)) {
                         refreshCharacter();
                         OverlayService.refreshCharacter();
                         if (holder[0] != null) holder[0].dismiss();
                     } else {
-                        Toast.makeText(MainActivity.this, "캐릭터 고르기는 VIP 결제 시에만 열려요.", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(MainActivity.this, "캐릭터 고르기(VIP)는 준비 중이에요.", Toast.LENGTH_SHORT).show();
                     }
                 }
             });
@@ -444,12 +453,13 @@ public class MainActivity extends Activity {
         }
         ScrollView sv = new ScrollView(this);
         sv.addView(grid);
-        holder[0] = new AlertDialog.Builder(this)
-                .setTitle(vip ? "캐릭터 고르기" : "캐릭터 고르기는 VIP 전용이에요")
-                .setMessage(vip ? "원하는 캐릭터를 눌러 주세요." : "무료로는 일간으로 배정받은 캐릭터를 써요. VIP 결제 시 14개 중에서 고를 수 있어요. 결제는 아직 연결하지 않았어요.")
+        holder[0] = Ui.phrase(new AlertDialog.Builder(this)
+                .setTitle(Flavor.PLAY ? "캐릭터 둘러보기" : vip ? "캐릭터 고르기" : "캐릭터 고르기는 VIP 전용이에요")
+                .setMessage(Flavor.PLAY ? "일간마다 한 캐릭터가 배정돼요. 얼굴은 같고 옷만 달라요."
+                        : vip ? "원하는 캐릭터를 눌러 주세요." : "무료로는 일간으로 배정받은 캐릭터를 써요. 14개 중에서 고르는 VIP 기능은 준비 중이에요.")
                 .setView(sv)
                 .setPositiveButton("확인", null)
-                .show();
+                .show());
     }
 
     // ───────── 이름 짓기 ─────────
@@ -478,7 +488,7 @@ public class MainActivity extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setPadding(dp(24), dp(8), dp(24), 0);
         box.addView(input, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        final AlertDialog dlg = new AlertDialog.Builder(this)
+        final AlertDialog dlg = Ui.phrase(new AlertDialog.Builder(this)
                 .setTitle("이름 짓기")
                 .setMessage("화면과 말풍선에서 이 이름으로 불러요. 말로 부를 때도 이 이름을 알아들어요. (" + Names.MAX_LEN + "글자까지)")
                 .setView(box)
@@ -490,7 +500,7 @@ public class MainActivity extends Activity {
                     }
                 })
                 .setNegativeButton("취소", null)
-                .show();
+                .show());
         // 저장은 이름이 비었으면 창을 닫지 않고 알려 준다
         dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
             @Override
@@ -585,7 +595,7 @@ public class MainActivity extends Activity {
         OverlayService.setCovered("settings", true);
         refreshStatus();
         refreshBlocks();
-        Updater.resume(this);
+        UpdateUi.onResume(this);
         if (pendingStart && Settings.canDrawOverlays(this)) startPet();
     }
 

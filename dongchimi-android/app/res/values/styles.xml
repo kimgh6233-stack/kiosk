@@ -1,9 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">#fffff7f0</item>
-        <item name="android:statusBarColor">#fffff7f0</item>
-        <item name="android:navigationBarColor">#fffff7f0</item>
+        <item name="android:windowBackground">#fffbf7f0</item>
+        <item name="android:statusBarColor">#fffbf7f0</item>
+        <item name="android:navigationBarColor">#fffbf7f0</item>
         <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:colorPrimary">#ff1f4d3f</item>
+        <item name="android:colorPrimaryDark">#fffbf7f0</item>
+        <item name="android:colorAccent">#ff1f4d3f</item>
+        <item name="android:colorControlActivated">#ff1f4d3f</item>
+    </style>
+    <style name="VoiceTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowAnimationStyle">@android:style/Animation.Translucent</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:colorAccent">#ff1f4d3f</item>
+        <item name="android:colorPrimary">#ff1f4d3f</item>
     </style>
 </resources>

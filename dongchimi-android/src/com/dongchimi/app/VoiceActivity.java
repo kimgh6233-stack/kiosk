@@ -130,17 +130,20 @@ public class VoiceActivity extends Activity {
         status.setTextSize(20);
         status.setTextColor(Color.rgb(46, 40, 36));
         status.setLineSpacing(dp(3), 1f);
+        Ui.phrase(status);
         panel.addView(status);
 
         buttons = new LinearLayout(this);
         buttons.setOrientation(LinearLayout.HORIZONTAL);
         buttons.setPadding(0, dp(10), 0, 0);
-        buttons.addView(button("다시 말하기", true, new View.OnClickListener() {
+        retryButton = button("다시 말하기", true, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                begin();
+                if (micBlocked) openAppSettings();
+                else begin();
             }
-        }), new LinearLayout.LayoutParams(0, dp(52), 1f));
+        });
+        buttons.addView(retryButton, new LinearLayout.LayoutParams(0, dp(52), 1f));
         View gap = new View(this);
         buttons.addView(gap, new LinearLayout.LayoutParams(dp(8), 1));
         buttons.addView(button("닫기", false, new View.OnClickListener() {
@@ -165,7 +168,7 @@ public class VoiceActivity extends Activity {
         int x = pos != null ? pos[0] : dm.widthPixels - dp(140);
         int y = pos != null ? pos[1] : dm.heightPixels - dp(320);
         x = Math.max(0, Math.min(x, dm.widthPixels - w));
-        y = Math.max(dp(24), Math.min(y, dm.heightPixels - h - dp(24)));
+        y = Math.max(dp(40), Math.min(y, dm.heightPixels - h - dp(56)));     // 상태줄·내비게이션 바 피하기
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) pet.getLayoutParams();
         lp.leftMargin = x;
         lp.topMargin = y;
@@ -180,7 +183,7 @@ public class VoiceActivity extends Activity {
         pl.gravity = Gravity.TOP | Gravity.START;
         pl.leftMargin = Math.max(dp(16), Math.min(x + w / 2 - pw / 2, dm.widthPixels - pw - dp(16)));
         int above = y - ph - dp(8);
-        pl.topMargin = above > dp(32) ? above : Math.min(y + h + dp(8), dm.heightPixels - ph - dp(24));
+        pl.topMargin = above > dp(40) ? above : Math.min(y + h + dp(8), dm.heightPixels - ph - dp(56));
         panel.setLayoutParams(pl);
     }
 
@@ -193,8 +196,10 @@ public class VoiceActivity extends Activity {
         GradientDrawable g = new GradientDrawable();
         g.setColor(primary ? Color.rgb(31, 77, 63) : Color.rgb(241, 236, 226));
         g.setCornerRadius(dp(14));
-        bt.setBackground(g);
+        bt.setBackground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(primary ? Color.argb(70, 255, 255, 255) : Color.argb(40, 31, 77, 63)), g, null));
         bt.setStateListAnimator(null);
+        Ui.phrase(bt);
         bt.setOnClickListener(l);
         return bt;
     }
@@ -210,6 +215,19 @@ public class VoiceActivity extends Activity {
     }
 
     // ───────── 듣기 ─────────
+
+    private android.widget.Button retryButton;
+    private boolean micBlocked;      // 마이크를 '다시 묻지 않음'으로 거절해 설정에서만 켤 수 있는 상태
+
+    /** 이 앱의 정보 화면(권한 → 마이크)을 연다. */
+    private void openAppSettings() {
+        try {
+            startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.fromParts("package", getPackageName(), null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (Exception ignored) {
+        }
+        finish();
+    }
 
     private void begin() {
         if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
@@ -227,7 +245,13 @@ public class VoiceActivity extends Activity {
         if (code != REQ_MIC) return;
         askingMic = false;
         if (res.length > 0 && res[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            micBlocked = false;
+            if (retryButton != null) retryButton.setText("다시 말하기");
             startListening();
+        } else if (!shouldShowRequestPermissionRationale(android.Manifest.permission.RECORD_AUDIO)) {
+            micBlocked = true;            // 다시 물어도 창이 뜨지 않는다: 설정으로 안내
+            if (retryButton != null) retryButton.setText("설정 열기");
+            showFail("마이크가 꺼져 있어요. 설정 → 권한 → 마이크에서 켜 주세요.");
         } else {
             showFail("마이크를 허용해야 말을 들을 수 있어요.");
         }
@@ -429,7 +453,7 @@ public class VoiceActivity extends Activity {
                 }
             });
         }
-        dialog = b.show();
+        dialog = Ui.phrase(b.show());
     }
 
     private boolean open(Commands.Result r) {

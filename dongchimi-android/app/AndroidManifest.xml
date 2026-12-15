@@ -38,14 +38,14 @@
             <action android:name="android.media.action.IMAGE_CAPTURE"/>
         </intent>
     </queries>
-    <application android:allowBackup="false" android:icon="@drawable/ic_launcher" android:label="동치미" android:theme="@style/AppTheme">
+    <application android:allowBackup="false" android:icon="@drawable/ic_launcher" android:roundIcon="@drawable/ic_launcher" android:label="동치미" android:theme="@style/AppTheme">
         <activity android:configChanges="keyboardHidden|orientation|screenSize" android:exported="true" android:launchMode="singleTask" android:name=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
-        <activity android:configChanges="keyboardHidden|orientation|screenSize" android:excludeFromRecents="true" android:exported="false" android:launchMode="singleInstance" android:taskAffinity="com.dongchimi.app.voice" android:name=".VoiceActivity" android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
+        <activity android:configChanges="keyboardHidden|orientation|screenSize" android:excludeFromRecents="true" android:exported="false" android:launchMode="singleInstance" android:taskAffinity="com.dongchimi.app.voice" android:name=".VoiceActivity" android:theme="@style/VoiceTheme"/>
         <receiver android:exported="false" android:name=".UpdateReceiver"/>
         <receiver android:exported="false" android:name=".PackageReplacedReceiver">
             <intent-filter>
@@ -59,7 +59,7 @@
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/icon_scanner"/>
         </service>
         <service android:exported="false" android:foregroundServiceType="specialUse" android:name=".OverlayService">
-            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="사용자가 허용한 경우 다른 앱 위에 살아 있는 AI 캐릭터 딸기를 띄워 앱 열기를 돕습니다."/>
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="사용자가 켠 동안 홈 화면 위에 캐릭터를 띄워 두고, 캐릭터를 두 번 누르면 음성으로 앱 열기와 검색을 돕습니다. 사용자가 숨기기를 누르면 바로 멈춥니다."/>
         </service>
     </application>
 </manifest>

@@ -173,6 +173,7 @@ public class OverlayService extends Service {
             tts = null;
         }
         running = this;
+        getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit().putBoolean("pet_running", true).apply();
         try {
             buildOverlay();
             applyCover();
@@ -191,9 +192,7 @@ public class OverlayService extends Service {
         @Override
         public void run() {
             if (destroyed) return;
-            if (!Updater.checkedRecently(OverlayService.this, 3L * 60 * 60 * 1000)) {
-                Updater.autoUpdate(OverlayService.this);
-            }
+            UpdateUi.tick(OverlayService.this);
             handler.postDelayed(this, 60L * 60 * 1000);
         }
     };
@@ -247,6 +246,8 @@ public class OverlayService extends Service {
     @Override
     public void onDestroy() {
         destroyed = true;
+        // 사용자가 숨기거나 앱이 정상으로 닫힐 때만 여기로 온다(업데이트로 끝날 때는 오지 않음)
+        getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit().putBoolean("pet_running", false).apply();
         if (running == this) running = null;
         handler.removeCallbacksAndMessages(null);
         savePosition();
@@ -282,6 +283,7 @@ public class OverlayService extends Service {
         bubble = new TextView(this);
         bubble.setTextColor(Color.rgb(46, 40, 36));
         bubble.setTextSize(16);
+        Ui.phrase(bubble);
         bubble.setMaxWidth(dp(210));
         bubble.setPadding(dp(14), dp(9), dp(14), dp(9));
         bubble.setBackground(bubbleBackground());
@@ -416,7 +418,7 @@ public class OverlayService extends Service {
                     handler.removeCallbacks(longPress);
                     setPetImage(R.drawable.idle);
                     if (moved) {
-                        restUntil = System.currentTimeMillis() + REST_AFTER_DRAG_MS;
+                        restUntil = android.os.SystemClock.uptimeMillis() + REST_AFTER_DRAG_MS;
                         snapOntoBlock();
                         savePosition();
                         breathe();
@@ -426,7 +428,7 @@ public class OverlayService extends Service {
                         breathe();
                         return true;
                     }
-                    long now = System.currentTimeMillis();
+                    long now = android.os.SystemClock.uptimeMillis();
                     if (pendingSingleTap != null && now - lastTapUpAt <= DOUBLE_TAP_MS) {
                         // 두 번 누름: 바로 듣기
                         handler.removeCallbacks(pendingSingleTap);
@@ -610,7 +612,7 @@ public class OverlayService extends Service {
                 if (destroyed) return;
                 checkPerch();
                 long next = 1600 + random.nextInt(2400);
-                if (!busy() && System.currentTimeMillis() >= restUntil) {
+                if (!busy() && android.os.SystemClock.uptimeMillis() >= restUntil) {
                     next = chooseFreeAction();
                 }
                 scheduleWander(next);
@@ -705,6 +707,22 @@ public class OverlayService extends Service {
         boolean rightOk = b.right - dp(10) + dp(PET_W_DP) <= w;
         if (leftOk && rightOk) return prefer;
         return leftOk;
+    }
+
+    /**
+     * 아이콘 옆 어느 쪽에 설지. 다른 아이콘을 가리지 않는 쪽을 먼저 고르고,
+     * 양쪽 다 가리면(칸이 촘촘한 폰) 원래대로 고른다. 이때는 노는 동안만 잠깐 겹치고 끝나면 비킨다.
+     */
+    private boolean pickSide(Rect b, boolean prefer, int overlap) {
+        int w = getResources().getDisplayMetrics().widthPixels;
+        boolean[] order = {prefer, !prefer};
+        for (boolean left : order) {
+            boolean fits = left ? b.left - dp(PET_W_DP) + dp(10) >= 0 : b.right - dp(10) + dp(PET_W_DP) <= w;
+            if (!fits) continue;
+            int[] p = besideSpot(b, left, overlap);
+            if (!coversIcon(p[0], p[1], b)) return left;
+        }
+        return standLeftOf(b, prefer);
     }
 
     /** 아이콘 옆, 손끝이 아이콘 가장자리에 닿는 자리. overlap 은 겹치는 정도(dp). 발은 아이콘 칸 바닥에. */
@@ -923,7 +941,7 @@ public class OverlayService extends Service {
     private void pushBlock(final Rect b) {
         if (b == null) return;
         perch = null;
-        final boolean fromLeft = standLeftOf(b, b.centerX() > params.x + dp(PET_W_DP) / 2);
+        final boolean fromLeft = pickSide(b, b.centerX() > params.x + dp(PET_W_DP) / 2, 10);
         int[] p = besideSpot(b, fromLeft, 10);
         animateTo(p[0], p[1], 0, dp(16), 0, new Runnable() {
             @Override
@@ -979,7 +997,7 @@ public class OverlayService extends Service {
     private void leanOnBlock(final Rect b) {
         if (b == null) return;
         perch = null;
-        final boolean blockOnRight = standLeftOf(b, random.nextBoolean());
+        final boolean blockOnRight = pickSide(b, random.nextBoolean(), 16);
         int[] p = besideSpot(b, blockOnRight, 16);
         animateTo(p[0], p[1], 0, dp(14), 0, new Runnable() {
             @Override
@@ -1023,10 +1041,14 @@ public class OverlayService extends Service {
         int maxX = Math.max(1, dm.widthPixels - dp(PET_W_DP) - dp(12));
         int top = dp(40);
         int maxY = Math.max(top + 1, dm.heightPixels - dp(PET_H_DP) - dp(30));
-        int x = dp(6) + random.nextInt(maxX);
-        int y = top + random.nextInt(maxY - top);
-        if (Math.abs(x - params.x) < dp(110) && Math.abs(y - params.y) < dp(90)) {
-            x = clampX(dm.widthPixels - dp(PET_W_DP) - params.x);
+        int x = 0, y = 0;
+        for (int tries = 0; tries < 12; tries++) {     // 아이콘을 가리지 않는 빈자리를 먼저 찾는다
+            x = dp(6) + random.nextInt(maxX);
+            y = top + random.nextInt(maxY - top);
+            if (Math.abs(x - params.x) < dp(110) && Math.abs(y - params.y) < dp(90)) {
+                x = clampX(dm.widthPixels - dp(PET_W_DP) - params.x);
+            }
+            if (!coversIcon(x, y, null)) break;
         }
         return new int[]{x, y};
     }
@@ -1049,7 +1071,7 @@ public class OverlayService extends Service {
             wanderTo(randomSpot(), false);
             return;
         }
-        final boolean iconOnRight = standLeftOf(b, random.nextInt(100) < 50);
+        final boolean iconOnRight = pickSide(b, random.nextInt(100) < 50, 6);
         int[] p = besideSpot(b, iconOnRight, 6);
         animateTo(p[0], p[1], 0, dp(18), 0, new Runnable() {
             @Override
@@ -1246,13 +1268,13 @@ public class OverlayService extends Service {
         else if (tx > fx + dp(6)) facingLeft = false;
         setPetImage(side ? (tx < fx ? R.drawable.side_left : R.drawable.side_right) : (up ? R.drawable.back : R.drawable.idle));
         final boolean turnedImage = side || up;
-        final long start = System.currentTimeMillis();
+        final long start = android.os.SystemClock.uptimeMillis();
         final int hops = hopsWanted > 0 ? hopsWanted : Math.max(2, Math.min(7, Math.abs(tx - fx) / Math.max(1, dp(62))));
         handler.post(new Runnable() {
             @Override
             public void run() {
                 if (destroyed || my != moveGen || touching) return;
-                float t = Math.min(1f, (System.currentTimeMillis() - start) / (float) dur);
+                float t = Math.min(1f, (android.os.SystemClock.uptimeMillis() - start) / (float) dur);
                 float e = t < 0.5f ? 2f * t * t : 1f - (float) Math.pow(-2f * t + 2f, 2) / 2f;
                 double phase = (hops * t) % 1f;
                 double lift = Math.pow(Math.sin(phase * Math.PI), 0.82);

@@ -71,7 +71,7 @@ public class Commands {
                     return found;
                 }
                 if (!p.openVerb) {
-                    r.reply = "들었어요. “카카오톡 열어줘”처럼 말해 주세요.";
+                    r.reply = "어떤 앱을 열지 모르겠어요. “카카오톡 열어줘”처럼 말해 주세요.";
                 }
                 return r;
             }
