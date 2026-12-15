@@ -1,7 +1,7 @@
 {
-  "versionCode": 55,
-  "versionName": "4.15",
-  "notes": "채팅 눌러 주기가 음성 창 종료로 취소되지 않게 했고, 누르기 직전에 화면을 다시 확인해 보내기·결제 같은 버튼은 누르지 않아요. 배정 캐릭터도 표정이 바뀌고, 말하기 방식을 고르기 전에는 말풍선으로만 말해요.",
+  "versionCode": 56,
+  "versionName": "4.16",
+  "notes": "딸기가 8방향으로 돌아요. 앞, 앞좌45도, 앞우45도, 좌, 우, 뒤좌45도, 뒤우45도, 뒤 그림을 이동 방향에 맞게 보여 줘요.",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "acac89e6370654a26e7a1f7ad6d790f2fb036bdc20d26599e28afa83eacf7ef6"
+  "sha256": "956b2b004636c1233a4de0da52b4fda6266636044e3cb4e66e827086f7589ee4"
 }
