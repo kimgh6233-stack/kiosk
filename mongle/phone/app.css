@@ -1113,10 +1113,15 @@ img.mini-empty { visibility: hidden; }
 }
 
 
-/* v54: 옆모습·뒷모습 그림은 이미 방향이 정해져 있어 거울처럼 뒤집지 않는다. */
+/* v54: 옆모습·뒷모습 그림은 이미 방향이 정해져 있어 거울처럼 뒤집지 않는다.
+   v57: 45도 여덟 방향 그림도 방향이 그림 안에 들어 있어 뒤집지 않는다. */
 #pet[data-view="sideLeft"] #flip,
 #pet[data-view="sideRight"] #flip,
-#pet[data-view="back"] #flip { transform: none !important; }
+#pet[data-view="back"] #flip,
+#pet[data-view="front_left_45"] #flip,
+#pet[data-view="front_right_45"] #flip,
+#pet[data-view="back_left_45"] #flip,
+#pet[data-view="back_right_45"] #flip { transform: none !important; }
 
 /* v54: 폴더 화면 이름 겹침 방지.
    긴 이름은 두 줄까지만 보이고, 다음 줄 아이콘 위로 넘치지 않는다. */

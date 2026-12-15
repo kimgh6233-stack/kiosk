@@ -1,8 +1,8 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, callName, wakeForms, CHARACTERS, assignCharacter, nextCharacter, parseLocal, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl } from './commands.js?v=56';
-import { FACE_3D } from './faces3d.js?v=56';
+import { isWake, callName, wakeForms, CHARACTERS, assignCharacter, nextCharacter, parseLocal, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl } from './commands.js?v=57';
+import { FACE_3D } from './faces3d.js?v=57';
 
-const VER = '56';             // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
+const VER = '57';             // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
 let lastErrorToastAt = 0;
 function showToast(message, ms = 4200) {
   try {
@@ -101,7 +101,7 @@ let faceImg = null;
 (() => {
   const probe = new Image();
   probe.onload = () => {
-    FACES.concat(['front', 'sideLeft', 'sideRight', 'back']).forEach((f) => { new Image().src = FACE_3D[f]; });   // 3D 표정과 네 방향 미리 받아 두기
+    FACES.concat(VIEWS).forEach((f) => { new Image().src = FACE_3D[f]; });   // 3D 표정과 여덟 방향 미리 받아 두기
     faceImg = document.createElement('img');
     faceImg.className = 'mongle-img';
     faceImg.alt = ''; faceImg.draggable = false; faceImg.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -212,6 +212,13 @@ function applyPetName() {
 let faceTimer = null;
 let currentFace = 'idle';
 let currentView = 'front';
+// 여덟 방향: 45도마다 한 장. dx·dy 로 방향을 고른다.
+const VIEWS = ['front', 'front_left_45', 'sideLeft', 'back_left_45', 'back', 'back_right_45', 'sideRight', 'front_right_45'];
+function viewFor(dx, dy) {
+  if (Math.hypot(dx, dy) < 18) return 'front';   // 거의 다 왔을 때 깜빡이지 않게
+  const i = (Math.round(Math.atan2(dx, -dy) / (Math.PI / 4)) + 8) % 8;
+  return VIEWS[i];
+}
 function applyPetImage() {
   if (!faceImg) return;
   const key = currentView === 'front' ? currentFace : currentView;
@@ -220,7 +227,7 @@ function applyPetImage() {
   faceImg.style.display = ''; svg.style.display = 'none';
 }
 function setView(view) {
-  if (!['front', 'sideLeft', 'sideRight', 'back'].includes(view)) view = 'front';
+  if (!VIEWS.includes(view)) view = 'front';
   if (view === currentView) return;
   currentView = view;
   pet.dataset.view = view;
@@ -528,14 +535,12 @@ function tickFrame(now) {
     nextHopAt = now + 11000 + Math.random() * 11000;
     jumpTo(st.x, st.y, 20, 420);
   }
-  // 걷는 방향에 맞는 몸을 보여 준다. 왼쪽·오른쪽은 옆모습, 위로 가면 뒷모습, 멈추면 앞모습.
+  // 걷는 방향에 맞는 몸을 보여 준다. 45도마다 여덟 방향(앞·앞좌·왼쪽·뒤좌·뒤·뒤우·오른쪽·앞우), 멈추면 앞모습.
   if (now < danceUntil || now < st.bonk) setView('front');
   else if (st.jump) {
-    const jdx = st.jump.tx - st.jump.fx, jdy = st.jump.ty - st.jump.fy;
-    setView(Math.abs(jdx) > Math.abs(jdy) * 0.55 ? (jdx < 0 ? 'sideLeft' : 'sideRight') : (jdy < -24 ? 'back' : 'front'));
+    setView(viewFor(st.jump.tx - st.jump.fx, st.jump.ty - st.jump.fy));
   } else if (st.mode === 'walk' && canActAlive()) {
-    const wdx = st.tx - st.x, wdy = st.ty - st.y;
-    setView(Math.abs(wdx) > Math.abs(wdy) * 0.55 ? (wdx < 0 ? 'sideLeft' : 'sideRight') : (wdy < -24 ? 'back' : 'front'));
+    setView(viewFor(st.tx - st.x, st.ty - st.y));
   } else if (st.act && st.act.kind === 'look') setView(st.act.dir < 0 ? 'sideLeft' : 'sideRight');
   else if (st.mode === 'rest') setView('front');
   // 가만히 있을 때도 숨 쉬듯 부드럽게 움직이고, 가끔 눈을 깜빡인다
@@ -2635,7 +2640,7 @@ async function autoMatchLayout(items) {
   if (!miniGroups.length) return null;
   const known = await knownIconSignatures();
   if (!known.length) return null;
-  const { identifyFolderIcon } = await import('./scan.js?v=56');
+  const { identifyFolderIcon } = await import('./scan.js?v=57');
   const slots = [];
   for (const group of miniGroups) {
     for (const [index, it] of group.minis) {
@@ -2899,7 +2904,7 @@ async function askFolderItemName(folder, item, btn) {
   placePetBelowFolder();
   ripple(pt.x, pt.y);
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=56'); img = await iconPreview(store.shot, innerWidth, item.source, { tight: true }); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=57'); img = await iconPreview(store.shot, innerWidth, item.source, { tight: true }); } catch { img = ''; }
   say(item.name ? `이 아이콘 이름이 '${item.name}'이 맞나요? 틀리면 고쳐 주세요.` : '이 아이콘 이름이 뭐예요? 한 번만 알려 주시면 기억할게요.', {
     speak: false,
     img,
@@ -2959,7 +2964,7 @@ async function loadVideoIcons() {
   if (videoIconsCache && Object.keys(videoIconsCache).length) return videoIconsCache;
   if (videoIconsPromise) return videoIconsPromise;
   videoIconsPromise = (async () => {
-    const urls = ['./icons.js?v=56', './icons.js', `./icons.js?v=56&r=${Date.now()}`, `./icons.js?t=${Date.now()}`];
+    const urls = ['./icons.js?v=57', './icons.js', `./icons.js?v=57&r=${Date.now()}`, `./icons.js?t=${Date.now()}`];
     for (const url of urls) {
       try {
         const icons = (await import(url)).VIDEO_ICONS || {};
@@ -3178,12 +3183,12 @@ async function openFolder(folder, tapPt = null) {
     const sharpSrc = (item.name && (storedIconSrc(item.name) || sharpIcons[item.name])) || '';
     if (sharpSrc) { img.src = sharpSrc; btn.classList.add('has-img'); }
     else if (item.name) {
-      import('./scan.js?v=56')
+      import('./scan.js?v=57')
         .then(({ identifyFolderIcon }) => identifyFolderIcon(store.shot, innerWidth, item.source))
         .then(({ src }) => { if (src) { img.src = src; btn.classList.add('has-img'); } })
         .catch(() => {});
     } else {
-      import('./scan.js?v=56')
+      import('./scan.js?v=57')
         .then(({ identifyFolderIcon }) => identifyFolderIcon(store.shot, innerWidth, item.source))
         .then(({ src, name: foundName }) => {
           if (src) { img.src = src; btn.classList.add('has-img'); }
@@ -3769,7 +3774,7 @@ async function startPicking({ all = false, auto = false } = {}) {
   say('아이콘 이름을 읽고 있어요', { speak: false });
   let items = [];
   try {
-    const { scanIcons } = await import('./scan.js?v=56');
+    const { scanIcons } = await import('./scan.js?v=57');
     items = await scanIcons(store.shot, innerWidth, shotH(), safeTop() + 6, (status, p) => {
       const first = /load|initializ/i.test(status);
       bubbleText.textContent = first ? `글자 읽는 도구 준비 중 ${Math.round(p * 100)}%\n(처음 한 번만 조금 걸려요)` : `아이콘 이름을 읽고 있어요 ${Math.round(p * 100)}%`;
@@ -3862,7 +3867,7 @@ async function askName(it, n) {
   picking.mode = 'name';
   setFace('listen');
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=56'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=57'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
   if (!picking) return;
   say(`이 아이콘 이름이 뭐예요? ${n}`, {
     speak: false,
@@ -4191,7 +4196,7 @@ async function showIconInfo(ic) {
   document.body.classList.add('naming');
   if (navigator.vibrate) navigator.vibrate(15);
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=56'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=57'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('think');
   say(`이 아이콘은 '${ic.name}' 이름으로 기억하고 있어요. 틀렸으면 고쳐 주세요.`, {
@@ -4264,7 +4269,7 @@ async function askSlotName(sl, tapPt = null) {
   if (seq !== iconTapSeq) return;
   document.body.classList.add('naming');
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=56'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=57'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('listen');
   say('이 아이콘 이름이 뭐예요? 한 번만 알려 주시면 기억할게요.', {
@@ -4495,8 +4500,8 @@ function renderPage() {
     btn.setAttribute('aria-label', '동치미');
     const icon = document.createElement('img');
     icon.alt = '';
-    icon.src = 'icon-180.png?v=56';
-    icon.addEventListener('error', () => { icon.src = 'faces/idle.png?v=56'; }, { once: true });
+    icon.src = 'icon-180.png?v=57';
+    icon.addEventListener('error', () => { icon.src = 'faces/idle.png?v=57'; }, { once: true });
     const label = document.createElement('span');
     label.textContent = '동치미';
     btn.append(icon, label);
@@ -4833,7 +4838,7 @@ async function importHomeVideo(file) {
     review.value = videoReviewText(store.videoFolders || VIDEO_HOME_FOLDERS);
     return false;
   }
-  const { readFrameLabels, layoutOfFrame, cropLargeFolderIcons } = await import('./scan.js?v=56');
+  const { readFrameLabels, layoutOfFrame, cropLargeFolderIcons } = await import('./scan.js?v=57');
   const beforeVideo = currentFolders();
   const found = currentFolders();
   let matchedFolders = 0;
@@ -4921,7 +4926,7 @@ async function importHomeVideo(file) {
   try {
     const entries = Object.entries(store.videoIcons);
     if (!entries.length) return;
-    const { removeBadgeFromIcon } = await import('./scan.js?v=56');
+    const { removeBadgeFromIcon } = await import('./scan.js?v=57');
     const out = {};
     let changed = false;
     for (const [name, src] of entries) {
@@ -5163,5 +5168,5 @@ document.addEventListener('keydown', (e) => {
 addEventListener('offline', () => showToast('인터넷이 끊겼어요. 저장된 화면으로 계속 쓸 수 있어요.'));
 addEventListener('online', () => showToast('인터넷이 다시 연결됐어요.'));
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  addEventListener('load', () => { navigator.serviceWorker.register('sw.js?v=56').catch(() => {}); });
+  addEventListener('load', () => { navigator.serviceWorker.register('sw.js?v=57').catch(() => {}); });
 }
