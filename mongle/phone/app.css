@@ -1080,3 +1080,34 @@ button { -webkit-appearance: none; appearance: none; }
   box-shadow: none !important;
 }
 img.mini-empty { visibility: hidden; }
+
+/* v53: 그림이 미끄러지지 않고 몸으로 움직이는 느낌.
+   방향을 바꿀 때는 옆모습을 지나 몸을 돌리고, 발밑 그림자는 뜰수록 작아진다. */
+#pet { perspective: 520px; }
+#flip {
+  transform-origin: 50% 92%;
+  transition: none;
+  transform: scaleX(1);
+}
+#flip.left { transform: scaleX(-1); }
+#hop { transform-origin: 50% 100%; will-change: transform; }
+#pet .shadow {
+  display: block !important;
+  position: absolute; left: 50%; bottom: 1px;
+  width: 58%; height: 9px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(0,0,0,0.55), rgba(0,0,0,0) 70%);
+  transform: translateX(-50%);
+  opacity: 0.34;
+  pointer-events: none;
+}
+#hop img.mongle-img { animation: breathe53 3.4s ease-in-out infinite; }
+@keyframes breathe53 {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  45% { transform: translateY(-0.8%) scale(1.008, 0.994); }
+  72% { transform: translateY(0.25%) scale(0.998, 1.003); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #flip { transition: none; }
+  #hop img.mongle-img { animation: none; }
+}
