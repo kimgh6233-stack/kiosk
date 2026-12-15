@@ -24,5 +24,6 @@
     <public type="drawable" name="side_right" id="0x7f010015" />
     <public type="drawable" name="surprised" id="0x7f010016" />
     <public type="drawable" name="think" id="0x7f010017" />
+    <public type="drawable" name="ic_stat" id="0x7f010018" />
     <public type="style" name="AppTheme" id="0x7f020000" />
 </resources>

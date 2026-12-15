@@ -9,6 +9,7 @@ import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
+import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
 import android.os.IBinder;
@@ -23,7 +24,9 @@ import android.view.WindowManager;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Random;
 import java.util.Set;
@@ -67,6 +70,8 @@ public class OverlayService extends Service {
     private long lastTapUpAt;
     private Runnable pendingSingleTap;
     private int comboLeft;
+    private Rect perch;          // 지금 올라가 있는 아이콘
+    private Rect perchNext;      // 떨어지며 내려앉을 아이콘
 
     private final String[] mutters = {"여기 있어요.", "무엇을 열어 드릴까요?", "두 번 누르면 들을게요.", "오늘도 같이 있어요.", "앱 이름을 말해 주세요.", "살랑살랑 다닐게요."};
     private final String[] tapMutters = {"헤헤, 신나요.", "살랑살랑 춤춰요.", "여기 있어요.", "두 번 누르면 들을게요.", "같이 놀아요."};
@@ -171,7 +176,7 @@ public class OverlayService extends Service {
         Notification n = new Notification.Builder(this, "dongchimi")
                 .setContentTitle("동치미")
                 .setContentText("딸기가 화면 위에 있어요. 누르면 설정이 열려요.")
-                .setSmallIcon(R.drawable.ic_launcher)
+                .setSmallIcon(R.drawable.ic_stat)
                 .setContentIntent(open)
                 .addAction(new Notification.Action.Builder(null, "딸기 숨기기",
                         PendingIntent.getService(this, 1, stop, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE)).build())
@@ -259,7 +264,8 @@ public class OverlayService extends Service {
         setPetImage(R.drawable.idle);
         root.addView(pet, new LinearLayout.LayoutParams(dp(PET_W_DP), dp(PET_H_DP)));
 
-        int flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS;
+        int flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+                | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN;
         params = new WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, flags, PixelFormat.TRANSLUCENT);
         params.gravity = Gravity.TOP | Gravity.START;
@@ -378,6 +384,7 @@ public class OverlayService extends Service {
                     setPetImage(R.drawable.idle);
                     if (moved) {
                         restUntil = System.currentTimeMillis() + REST_AFTER_DRAG_MS;
+                        snapOntoBlock();
                         savePosition();
                         breathe();
                         return true;
@@ -414,6 +421,24 @@ public class OverlayService extends Service {
                     return true;
                 default:
                     return false;
+            }
+        }
+    }
+
+    /** 끌어다 놓은 곳이 아이콘 바로 위면 그 아이콘 위에 올려 앉힌다. */
+    private void snapOntoBlock() {
+        perch = null;
+        int feet = params.y + dp(PET_H_DP);
+        int cx = params.x + dp(PET_W_DP) / 2;
+        for (Rect b : blocks()) {
+            if (Math.abs(b.centerX() - cx) < b.width() / 2 + dp(10) && Math.abs(feet - b.top) < dp(40) && canPerch(b)) {
+                int[] p = perchSpot(b);
+                params.x = clampX(p[0]);
+                params.y = clampY(p[1]);
+                safeUpdate();
+                perch = new Rect(b);
+                say("여기 좋아요.", false, 1000);
+                return;
             }
         }
     }
@@ -546,6 +571,7 @@ public class OverlayService extends Service {
             @Override
             public void run() {
                 if (destroyed) return;
+                checkPerch();
                 long next = 1600 + random.nextInt(2400);
                 if (!busy() && System.currentTimeMillis() >= restUntil) {
                     next = chooseFreeAction();
@@ -557,20 +583,314 @@ public class OverlayService extends Service {
 
     /** 다음 행동을 고르고, 다음 행동까지 쉴 시간을 돌려준다. */
     private long chooseFreeAction() {
+        List<Rect> bl = blocks();
         int r = random.nextInt(100);
-        if (r < 30) {
+        if (perch != null) {                          // 아이콘 위에 올라가 있을 때
+            if (r < 38) hopToNeighbor(bl);
+            else if (r < 58) sitForAWhile(true);
+            else if (r < 72) lookAround();
+            else if (r < 84) danceOnPerch();
+            else jumpDown(bl);
+            return 1200 + random.nextInt(2000);
+        }
+        if (bl.isEmpty()) {
+            if (r < 55) wanderTo(randomSpot(), r < 18);
+            else if (r < 80) sitForAWhile(false);
+            else lookAround();
+            return 1400 + random.nextInt(2200);
+        }
+        if (r < 18) {
             wanderTo(randomSpot(), false);
-        } else if (r < 44) {
+        } else if (r < 26) {
             wanderTo(randomSpot(), true);
-        } else if (r < 80) {
+        } else if (r < 44) {
             comboLeft = random.nextInt(100) < 45 ? 1 + random.nextInt(2) : 0;
             goTapAppIcon();
-        } else if (r < 90) {
-            sitForAWhile();
+        } else if (r < 64) {
+            hopOnto(pickBlock(bl, true));
+        } else if (r < 76) {
+            pushBlock(pickBlock(bl, false));
+        } else if (r < 85) {
+            leanOnBlock(pickBlock(bl, false));
+        } else if (r < 93) {
+            sitForAWhile(false);
         } else {
             lookAround();
         }
         return 1400 + random.nextInt(2200);
+    }
+
+    // ───────── 앱 아이콘 = 블록 ─────────
+
+    /** 홈 화면 아이콘 자리. 아이콘 읽기를 켜면 실제 자리, 꺼져 있으면 흔한 배치(가로 4~6칸)로 짐작한다. */
+    private List<Rect> blocks() {
+        List<Rect> real = IconScanner.blocks();
+        if (!real.isEmpty()) return real;
+        if (IconScanner.isConnected()) return real;   // 읽기는 켜졌는데 홈 화면이 아니면 블록 없음
+        return estimatedBlocks();
+    }
+
+    private List<Rect> estimatedBlocks() {
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        int w = dm.widthPixels, h = dm.heightPixels;
+        boolean wide = w > dp(700);
+        int cols = wide ? 6 : 4, rows = wide ? 5 : 6;
+        int cell = w / cols;
+        int top = Math.round(h * 0.13f);
+        int rowH = Math.max(dp(72), (Math.round(h * 0.80f) - top) / rows);
+        int bw = Math.min(cell - dp(8), dp(84));
+        int bh = Math.min(rowH - dp(6), dp(90));
+        List<Rect> out = new ArrayList<Rect>();
+        for (int rr = 0; rr <= rows; rr++) {
+            int cy = rr == rows ? Math.round(h * 0.90f) : top + rr * rowH + rowH / 2;   // 마지막 줄은 아래 독
+            for (int c = 0; c < cols; c++) {
+                int cx = c * cell + cell / 2;
+                out.add(new Rect(cx - bw / 2, cy - bh / 2, cx + bw / 2, cy + bh / 2));
+            }
+        }
+        return out;
+    }
+
+    /** 아이콘 위에 섰을 때 딸기 창의 위치 (발이 아이콘 윗변에 닿게). */
+    private int[] perchSpot(Rect b) {
+        int x = b.centerX() - dp(PET_W_DP) / 2;
+        int y = b.top + dp(6) - dp(PET_H_DP) + dp(6);
+        return new int[]{x, y};
+    }
+
+    /** 아이콘 옆에 설 때 딸기가 아이콘 왼쪽에 설지(true) 오른쪽에 설지. 화면 밖으로 나가는 쪽은 고르지 않는다. */
+    private boolean standLeftOf(Rect b, boolean prefer) {
+        int w = getResources().getDisplayMetrics().widthPixels;
+        boolean leftOk = b.left - dp(PET_W_DP) + dp(10) >= 0;
+        boolean rightOk = b.right - dp(10) + dp(PET_W_DP) <= w;
+        if (leftOk && rightOk) return prefer;
+        return leftOk;
+    }
+
+    /** 아이콘 옆, 손끝이 아이콘 가장자리에 닿는 자리. overlap 은 겹치는 정도(dp). 발은 아이콘 칸 바닥에. */
+    private int[] besideSpot(Rect b, boolean leftSide, int overlap) {
+        int x = leftSide ? b.left - dp(PET_W_DP) + dp(overlap) : b.right - dp(overlap);
+        int y = b.bottom - dp(PET_H_DP) + dp(4);
+        return new int[]{clampX(x), clampY(y)};
+    }
+
+    private boolean canPerch(Rect b) {
+        int[] p = perchSpot(b);
+        return b != null && p[1] >= 0 && p[0] >= 0 && p[0] + dp(PET_W_DP) <= getResources().getDisplayMetrics().widthPixels;
+    }
+
+    private Rect pickBlock(List<Rect> bl, boolean forPerch) {
+        if (bl.isEmpty()) return null;
+        for (int tries = 0; tries < 8; tries++) {
+            Rect b = bl.get(random.nextInt(bl.size()));
+            if (!forPerch || canPerch(b)) return b;
+        }
+        return null;
+    }
+
+    /** 아이콘 위로 폴짝 뛰어올라 앉는다. */
+    private void hopOnto(final Rect b) {
+        if (b == null || !canPerch(b)) {
+            wanderTo(randomSpot(), false);
+            return;
+        }
+        int[] p = perchSpot(b);
+        int arc = dp(46) + Math.max(0, params.y - p[1]) / 5;
+        animateTo(p[0], p[1], 0, arc, 1, new Runnable() {
+            @Override
+            public void run() {
+                perch = new Rect(b);
+                if (random.nextInt(100) < 40) say(random.nextBoolean() ? "여기 앉을래요." : "폴짝!", false, 1200);
+                sitForAWhile(true);
+            }
+        });
+    }
+
+    /** 앉아 있는 아이콘 옆이나 위아래 아이콘으로 건너뛴다. */
+    private void hopToNeighbor(List<Rect> bl) {
+        if (perch == null) return;
+        Rect best = null;
+        double bestScore = 0;
+        for (Rect b : bl) {
+            if (Math.abs(b.centerX() - perch.centerX()) < dp(8) && Math.abs(b.centerY() - perch.centerY()) < dp(8)) continue;
+            if (!canPerch(b)) continue;
+            double d = Math.hypot(b.centerX() - perch.centerX(), (b.centerY() - perch.centerY()) * 1.4);
+            if (d > dp(260)) continue;
+            double score = d + random.nextInt(dp(90));
+            if (best == null || score < bestScore) {
+                best = b;
+                bestScore = score;
+            }
+        }
+        if (best == null) {
+            jumpDown(bl);
+            return;
+        }
+        final Rect target = best;
+        perch = null;
+        int[] p = perchSpot(target);
+        animateTo(p[0], p[1], 520 + random.nextInt(260), dp(52), 1, new Runnable() {
+            @Override
+            public void run() {
+                perch = new Rect(target);
+                if (random.nextInt(100) < 25) say("다음 칸!", false, 900);
+                breathe();
+            }
+        });
+    }
+
+    /** 아이콘에서 뛰어내린다. 아래에 다른 아이콘이 있으면 그 위로, 없으면 바닥 쪽으로. */
+    private void jumpDown(List<Rect> bl) {
+        perch = null;
+        int[] spot = landingBelow(bl);
+        animateTo(spot[0], spot[1], 0, dp(36), 1, new Runnable() {
+            @Override
+            public void run() {
+                if (perchNext != null) perch = perchNext;   // 아래 아이콘에 내려앉았으면 거기 올라간 것으로
+                perchNext = null;
+                breathe();
+            }
+        });
+    }
+
+    private int[] landingBelow(List<Rect> bl) {
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        int feet = params.y + dp(PET_H_DP);
+        int cx = params.x + dp(PET_W_DP) / 2;
+        Rect under = null;
+        for (Rect b : bl) {
+            if (b.top > feet - dp(10) && Math.abs(b.centerX() - cx) < b.width() && canPerch(b)) {
+                if (under == null || b.top < under.top) under = b;
+            }
+        }
+        if (under != null) {
+            perchNext = new Rect(under);
+            return perchSpot(under);
+        }
+        perchNext = null;
+        return new int[]{clampX(params.x + (random.nextBoolean() ? 1 : -1) * dp(30)), clampY(dm.heightPixels - dp(PET_H_DP) - dp(40))};
+    }
+
+    /** 올라가 있던 아이콘이 사라지면(페이지를 넘기거나 다른 앱을 열면) 떨어진다. */
+    private void checkPerch() {
+        if (perch == null || busy()) return;
+        if (!IconScanner.isConnected()) return;          // 짐작한 자리는 사라질 일이 없다
+        List<Rect> bl = IconScanner.blocks();
+        for (Rect b : bl) {
+            if (Math.abs(b.centerX() - perch.centerX()) < dp(14) && Math.abs(b.top - perch.top) < dp(14)) return;
+        }
+        perch = null;
+        stopAll();
+        setPetImage(R.drawable.surprised);
+        say("어이쿠!", false, 1100);
+        final int[] spot = landingBelow(bl);
+        animateTo(spot[0], spot[1], 520, 0, 1, new Runnable() {
+            @Override
+            public void run() {
+                if (perchNext != null) perch = perchNext;
+                perchNext = null;
+                breathe();
+            }
+        });
+    }
+
+    /** 아이콘 옆에서 밀어 본다. 실제 아이콘은 움직이지 않는다. */
+    private void pushBlock(final Rect b) {
+        if (b == null) return;
+        perch = null;
+        final boolean fromLeft = standLeftOf(b, b.centerX() > params.x + dp(PET_W_DP) / 2);
+        int[] p = besideSpot(b, fromLeft, 10);
+        animateTo(p[0], p[1], 0, dp(16), 0, new Runnable() {
+            @Override
+            public void run() {
+                shove(fromLeft, 3);
+            }
+        });
+    }
+
+    private void shove(final boolean right, final int left) {
+        if (busy() && !acting) return;
+        acting = true;
+        final int my = ++actionGen;
+        breatheGen++;
+        facingLeft = !right;
+        final float face = facingLeft ? -1f : 1f;
+        setPetImage(R.drawable.think);
+        if (left == 3) say("영차!", false, 1000);
+        pet.animate().rotation(right ? 11 : -11).translationX(dp(right ? 6 : -6)).scaleX(1.04f * face).scaleY(0.96f).setDuration(220)
+                .withEndAction(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (my != actionGen) return;
+                        pet.animate().rotation(right ? 4 : -4).translationX(0).scaleX(face).scaleY(1f).setDuration(200).withEndAction(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (my != actionGen) return;
+                                if (left > 1) {
+                                    acting = false;
+                                    shove(right, left - 1);
+                                    return;
+                                }
+                                acting = false;
+                                resetPose();
+                                setPetImage(R.drawable.sad);
+                                say(random.nextBoolean() ? "꿈쩍도 안 해요." : "너무 무거워요.", false, 1500);
+                                handler.postDelayed(new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        if (my == actionGen && !busy()) {
+                                            setPetImage(R.drawable.idle);
+                                            breathe();
+                                        }
+                                    }
+                                }, 1200);
+                            }
+                        }).start();
+                    }
+                }).start();
+    }
+
+    /** 아이콘에 등을 기대고 앉아 쉰다. */
+    private void leanOnBlock(final Rect b) {
+        if (b == null) return;
+        perch = null;
+        final boolean blockOnRight = standLeftOf(b, random.nextBoolean());
+        int[] p = besideSpot(b, blockOnRight, 16);
+        animateTo(p[0], p[1], 0, dp(14), 0, new Runnable() {
+            @Override
+            public void run() {
+                facingLeft = blockOnRight;          // 아이콘 반대쪽을 보며 기댄다
+                pet.setRotation(blockOnRight ? 6 : -6);
+                sitForAWhile(false);
+            }
+        });
+    }
+
+    private void danceOnPerch() {
+        setPetImage(R.drawable.happy);
+        acting = true;
+        final int my = ++actionGen;
+        breatheGen++;
+        final float face = facingLeft ? -1f : 1f;
+        pet.animate().translationY(-dp(16)).scaleY(1.05f).setDuration(180).withEndAction(new Runnable() {
+            @Override
+            public void run() {
+                pet.animate().translationY(0).scaleY(0.94f).scaleX(1.05f * face).setDuration(160).withEndAction(new Runnable() {
+                    @Override
+                    public void run() {
+                        pet.animate().scaleY(1f).scaleX(face).setDuration(140).withEndAction(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (my != actionGen) return;
+                                acting = false;
+                                setPetImage(R.drawable.idle);
+                                breathe();
+                            }
+                        }).start();
+                    }
+                }).start();
+            }
+        }).start();
     }
 
     private int[] randomSpot() {
@@ -587,37 +907,26 @@ public class OverlayService extends Service {
     }
 
     private void wanderTo(int[] spot, boolean run) {
+        perch = null;
         int dist = Math.round((float) Math.hypot(spot[0] - params.x, spot[1] - params.y) / getResources().getDisplayMetrics().density);
         long ms = run ? Math.max(650, Math.min(1500, dist * 2L + 520)) : Math.max(1400, Math.min(3400, dist * 5L + 1100));
-        animateTo(spot[0], spot[1], ms, dp(run ? 30 : 15), null);
+        animateTo(spot[0], spot[1], ms, dp(run ? 30 : 15), 0, null);
     }
 
     /**
-     * 홈 화면 아이콘 칸(가로 4~6, 세로 5~6, 아래 독 한 줄) 중 하나로 걸어가 톡톡 친다.
+     * 아이콘 옆으로 걸어가 톡톡 친다.
      * 실제 앱은 누르지도 열지도 않는다: 딸기 창은 딸기 몸 크기만 하고, 터치를 만들어 내지 않는다.
      */
     private void goTapAppIcon() {
-        DisplayMetrics dm = getResources().getDisplayMetrics();
-        int w = dm.widthPixels, h = dm.heightPixels;
-        boolean wide = w > dp(700);
-        int cols = wide ? 6 : 4;
-        int rows = wide ? 5 : 6;
-        int col = random.nextInt(cols);
-        boolean dock = random.nextInt(100) < 22;
-        int cell = w / cols;
-        int iconX = col * cell + cell / 2;
-        int iconY;
-        if (dock) {
-            iconY = Math.round(h * 0.90f);
-        } else {
-            int top = Math.round(h * 0.13f);
-            int rowH = Math.max(dp(72), (Math.round(h * 0.80f) - top) / rows);
-            iconY = top + random.nextInt(rows) * rowH + rowH / 2;
+        perch = null;
+        Rect b = pickBlock(blocks(), false);
+        if (b == null) {
+            wanderTo(randomSpot(), false);
+            return;
         }
-        final boolean iconOnRight = iconX > w / 2 ? random.nextInt(100) < 80 : random.nextInt(100) < 20;
-        int petX = iconOnRight ? iconX - dp(PET_W_DP) + dp(18) : iconX - dp(18);
-        int petY = iconY - dp(PET_H_DP) + dp(40);
-        animateTo(clampX(petX), clampY(petY), 0, dp(18), new Runnable() {
+        final boolean iconOnRight = standLeftOf(b, random.nextInt(100) < 50);
+        int[] p = besideSpot(b, iconOnRight, 6);
+        animateTo(p[0], p[1], 0, dp(18), 0, new Runnable() {
             @Override
             public void run() {
                 tapPlay(iconOnRight);
@@ -679,13 +988,14 @@ public class OverlayService extends Service {
                 }).start();
     }
 
-    private void sitForAWhile() {
+    private void sitForAWhile(final boolean perched) {
         acting = true;
         final int my = ++actionGen;
         breatheGen++;
         final float face = facingLeft ? -1f : 1f;
         setPetImage(R.drawable.idle);
-        pet.animate().scaleX(1.1f * face).scaleY(0.8f).translationY(dp(13)).rotation(0).setDuration(420).withEndAction(new Runnable() {
+        // 아이콘 위에서는 살짝만 앉아 아이콘 속으로 파묻히지 않게
+        pet.animate().scaleX((perched ? 1.05f : 1.1f) * face).scaleY(perched ? 0.9f : 0.8f).translationY(dp(perched ? 3 : 13)).setDuration(420).withEndAction(new Runnable() {
             @Override
             public void run() {
                 handler.postDelayed(new Runnable() {
@@ -706,7 +1016,7 @@ public class OverlayService extends Service {
                             }
                         }).start();
                     }
-                }, 1100 + random.nextInt(1400));
+                }, perched ? 2600 + random.nextInt(4000) : 1100 + random.nextInt(1400));
             }
         }).start();
     }
@@ -790,8 +1100,11 @@ public class OverlayService extends Service {
         }).start();
     }
 
-    /** 통통 뛰며 목표 지점으로 간다. ms 가 0 이면 거리로 시간을 정한다. */
-    private void animateTo(final int tx, final int ty, long ms, final int hop, final Runnable onDone) {
+    /**
+     * 통통 뛰며 목표 지점으로 간다. ms 가 0 이면 거리로 시간을 정한다.
+     * hopsWanted 가 1 이면 한 번에 크게 뛰어오르는 점프(아이콘 위로 오를 때), 0 이면 거리만큼 여러 번 통통.
+     */
+    private void animateTo(final int tx, final int ty, long ms, final int hop, final int hopsWanted, final Runnable onDone) {
         final int fx = params.x, fy = params.y;
         if (ms <= 0) {
             int dist = Math.round((float) Math.hypot(tx - fx, ty - fy) / getResources().getDisplayMetrics().density);
@@ -809,7 +1122,7 @@ public class OverlayService extends Service {
         setPetImage(side ? (tx < fx ? R.drawable.side_left : R.drawable.side_right) : (up ? R.drawable.back : R.drawable.idle));
         final boolean turnedImage = side || up;
         final long start = System.currentTimeMillis();
-        final int hops = Math.max(2, Math.min(7, Math.abs(tx - fx) / Math.max(1, dp(62))));
+        final int hops = hopsWanted > 0 ? hopsWanted : Math.max(2, Math.min(7, Math.abs(tx - fx) / Math.max(1, dp(62))));
         handler.post(new Runnable() {
             @Override
             public void run() {

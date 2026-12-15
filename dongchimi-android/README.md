@@ -2,7 +2,7 @@
 
 | 항목 | 내용 |
 |---|---|
-| 현재 버전 | `version.properties` (1.7, code 17) |
+| 현재 버전 | `version.properties` (1.8, code 18) |
 | 빌드 | `DONGCHIMI_KEY_PASS=… ./build.sh` → `release/dongchimi.apk`, `release/version.json` |
 | 고정 주소 | `https://raw.githubusercontent.com/kimgh6233-stack/kiosk/claude/clever-johnson-vmiiew/dongchimi-android/release/version.json` (예비: 릴리스 `dongchimi-app`) |
 | 내려받기 | 같은 폴더의 `dongchimi.apk` |
@@ -12,3 +12,5 @@
 - `app/` : apktool 로 푼 자원·매니페스트 (1.6 에서 가져옴)
 - `src/` : 자바 코드 (1.6 을 풀어서 다시 씀)
 - `tools/make_faces.py` : 캐릭터 옷 정리 + 딸기 얼굴 맞춤 자료(`app/assets/`) 만들기
+- `tools/clean_images.py` : 딸기 기본 그림의 떨어진 점 정리 + 알림줄 아이콘(`ic_stat.png`) 만들기
+- `src/.../IconScanner.java` : 접근성 "딸기 놀이터" — 홈 화면 아이콘 자리만 읽음 (누르기 없음)

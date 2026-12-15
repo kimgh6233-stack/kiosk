@@ -43,6 +43,9 @@ public class MainActivity extends Activity {
     private Button hideButton, clearBirthButton, updateButton;
     private String selectedBirth = "";
     private boolean pendingStart = false;
+    private boolean askingPerm = false;
+    private TextView blockLine;
+    private Button blockButton;
     private Updater.Info newer;
 
     private int dp(float v) {
@@ -155,6 +158,23 @@ public class MainActivity extends Activity {
         col.addView(characterState);
         col.addView(body("무료로는 배정받은 캐릭터를 써요. 원하는 캐릭터를 고르는 기능은 VIP 결제 시에만 열려요. 결제는 아직 연결하지 않았어요."));
 
+        // 앱 아이콘 놀이터
+        col.addView(heading("앱 아이콘 위에서 놀기"));
+        col.addView(body("“딸기 놀이터”를 켜면 딸기가 홈 화면 아이콘의 실제 자리를 알고, 아이콘 위에 올라앉거나 옆 아이콘으로 건너뛰고, 밀어 보거나 기대어 쉬어요. 끄면 흔한 아이콘 배치를 짐작해서 놀아요."));
+        blockLine = text("", 16, GREEN, true);
+        blockLine.setPadding(0, dp(10), 0, 0);
+        col.addView(blockLine);
+        blockButton = button("딸기 놀이터 켜기", 1, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openAccessibility();
+            }
+        });
+        col.addView(blockButton);
+        col.addView(body("· 켜는 곳: 설정 → 접근성 → 설치된 앱 → 동치미 딸기 놀이터\n"
+                + "· 회색으로 눌리지 않으면: 설정 → 애플리케이션 → 동치미 → 오른쪽 위 ⋮ → “제한된 설정 허용”을 누른 뒤 다시 켜 주세요.\n"
+                + "· 홈 화면 아이콘의 자리만 읽어요. 다른 앱 화면의 내용은 읽지 않고, 아무것도 대신 누르지 않아요."));
+
         // 사용법
         col.addView(heading("이렇게 써요"));
         col.addView(body("· 한 번 누르면 춤추고, 두 번 누르면 바로 들어요.\n"
@@ -162,14 +182,16 @@ public class MainActivity extends Activity {
                 + "· “네이버에 5627 언제 와”는 네이버 검색으로 바로 보여 줘요.\n"
                 + "· 보내기, 결제, 삭제, 송금만 확인을 받아요. 누르는 건 직접 해 주세요.\n"
                 + "· 꾹 누르면 이 설정 화면이 열리고, 끌면 원하는 자리로 옮겨요.\n"
-                + "· 가만두면 화면을 돌아다니며 앱 아이콘을 톡톡 치는 시늉을 해요. 앱을 실제로 열지는 않아요."));
+                + "· 가만두면 돌아다니며 앱 아이콘 위에 앉기도 하고, 톡톡 치거나 밀어 보기도 해요. 앱을 실제로 열지는 않아요.\n"
+                + "· 아이콘 위로 끌어다 놓으면 그 위에 올라앉아요."));
 
         // 개인정보
         col.addView(heading("개인정보와 권한"));
         col.addView(body("· 다른 앱 위에 표시: 딸기를 화면 위에 띄우는 데만 써요.\n"
                 + "· 마이크: 두 번 눌렀을 때만 들어요. 음성은 기기의 음성 인식으로 처리될 수 있고, 동치미는 목소리를 저장하지 않아요.\n"
                 + "· 생년월일: 선택 입력이에요. 캐릭터 배정에만 쓰고 이 기기 안에만 저장해요.\n"
-                + "· 인터넷과 앱 설치: 새 버전 확인과 업데이트에만 써요. 업데이트 파일은 정해진 한 주소에서만 받아요."));
+                + "· 인터넷과 앱 설치: 새 버전 확인과 업데이트에만 써요. 업데이트 파일은 정해진 한 주소에서만 받아요.\n"
+                + "· 딸기 놀이터(접근성): 켰을 때만 홈 화면 아이콘의 자리를 읽어요. 저장하거나 밖으로 보내지 않아요."));
 
         // 업데이트
         col.addView(heading("업데이트"));
@@ -200,6 +222,31 @@ public class MainActivity extends Activity {
         char c = w.charAt(w.length() - 1);
         boolean batchim = c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 != 0;
         return w + (batchim ? "이에요" : "예요");
+    }
+
+    private void refreshBlocks() {
+        if (blockLine == null) return;
+        boolean on = IconScanner.isEnabled(this);
+        blockLine.setText(on ? "딸기 놀이터가 켜져 있어요." : "딸기 놀이터가 꺼져 있어요. 지금은 아이콘 자리를 짐작해서 놀아요.");
+        blockButton.setText(on ? "딸기 놀이터 설정 보기" : "딸기 놀이터 켜기");
+    }
+
+    private void openAccessibility() {
+        new AlertDialog.Builder(this)
+                .setTitle("딸기 놀이터 켜기")
+                .setMessage("다음 화면에서 “설치된 앱 → 동치미 딸기 놀이터”를 켜 주세요.\n\n홈 화면 아이콘의 자리만 읽고, 다른 앱 화면의 내용은 읽지 않아요. 아무것도 대신 누르지 않아요.")
+                .setPositiveButton("켜러 가기", new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface d, int w) {
+                        try {
+                            startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+                        } catch (Exception e) {
+                            startActivity(new Intent(Settings.ACTION_SETTINGS));
+                        }
+                    }
+                })
+                .setNegativeButton("나중에", null)
+                .show();
     }
 
     // ───────── 꾸밈 도우미 ─────────
@@ -422,6 +469,7 @@ public class MainActivity extends Activity {
                 && !getSharedPreferences("dongchimi_pet", MODE_PRIVATE).getBoolean("notification_asked", false)) {
             getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit().putBoolean("notification_asked", true).apply();
             status.setText("알림 허용을 물어볼게요. 허용하지 않아도 딸기는 떠요.");
+            askingPerm = true;
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, REQ_NOTI);
             return;
         }
@@ -455,19 +503,21 @@ public class MainActivity extends Activity {
         super.onResume();
         OverlayService.setCovered("settings", true);
         refreshStatus();
+        refreshBlocks();
         Updater.resume(this);
         if (pendingStart && Settings.canDrawOverlays(this)) startPet();
     }
 
     @Override
     protected void onPause() {
-        OverlayService.setCovered("settings", false);
+        if (!askingPerm) OverlayService.setCovered("settings", false);
         super.onPause();
     }
 
     @Override
     public void onRequestPermissionsResult(int code, String[] p, int[] r) {
         super.onRequestPermissionsResult(code, p, r);
+        askingPerm = false;
         if (code == REQ_NOTI) startPet();
     }
 

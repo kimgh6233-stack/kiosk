@@ -27,6 +27,7 @@ public final class R {
         public static final int side_right = 0x7f010015;
         public static final int surprised = 0x7f010016;
         public static final int think = 0x7f010017;
+        public static final int ic_stat = 0x7f010018;
     }
 
     public static final class style {

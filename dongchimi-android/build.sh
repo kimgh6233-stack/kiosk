@@ -28,8 +28,9 @@ rm -rf "$BUILD" && mkdir -p "$BUILD/classes" "$BUILD/stage" "$BUILD/signer"
 sed -i "s/^  versionCode: .*/  versionCode: $VERSION_CODE/; s/^  versionName: .*/  versionName: '$VERSION_NAME'/" app/apktool.yml
 
 # 3) 자바 → class → dex
-javac -nowarn -encoding UTF-8 --release 8 -cp "$ANDROID" -d "$BUILD/classes" $(find src -name '*.java') 2>&1 | grep -v "bootstrap\|^Note:\|^warning: \[options\]\|^1 warning\|^3 warnings" || true
-ls "$BUILD/classes/com/dongchimi/app/MainActivity.class" >/dev/null
+if ! javac -nowarn -encoding UTF-8 --release 8 -cp "$ANDROID" -d "$BUILD/classes" $(find src -name '*.java') > "$BUILD/javac.log" 2>&1; then
+  grep -v "Picked up" "$BUILD/javac.log"; echo "컴파일 오류로 멈춤"; exit 1
+fi
 java -cp "$CP" com.android.dx.command.Main --dex --min-sdk-version=26 --output="$BUILD/stage/classes.dex" "$BUILD/classes"
 
 # 4) 자원 + dex 묶기

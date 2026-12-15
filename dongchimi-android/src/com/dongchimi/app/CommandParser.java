@@ -44,7 +44,11 @@ public final class CommandParser {
     }
 
     /** 확인이 필요한 일: 보내기·결제·삭제·송금(이체 포함). */
-    private static final String[] RISKY = {"보내", "보낼", "전송", "결제", "삭제", "지워", "송금", "이체", "입금"};
+    private static final String[] RISKY = {
+            "보내", "보낼", "전송", "공유해",                 // 보내기
+            "결제", "구매", "구입", "주문", "사줘",     // 결제
+            "삭제", "지워", "지우", "탈퇴", "초기화",          // 삭제
+            "송금", "이체", "입금", "계좌로"};                 // 송금
     private static final String[] OPEN_VERBS = {"열어", "켜", "실행", "가줘", "보여줘", "틀어", "들어가"};
     private static final String[] NAVER_PREFIX = {"네이버에서", "네이버에", "네이버로", "네이버"};
 
@@ -211,7 +215,7 @@ public final class CommandParser {
         return null;
     }
 
-    static String compact(String s) {
+    public static String compact(String s) {
         return s.replace(" ", "").replace("?", "").replace("!", "").replace(".", "").replace(",", "");
     }
 

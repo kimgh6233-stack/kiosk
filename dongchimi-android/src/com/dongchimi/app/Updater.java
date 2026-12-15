@@ -50,6 +50,7 @@ public final class Updater {
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static boolean busy = false;
+    private static AlertDialog offerDialog;
     static Activity pendingActivity;
     static Info pendingInfo;
 
@@ -125,10 +126,11 @@ public final class Updater {
     /** 새 버전 안내창. "지금 업데이트"를 누르면 내려받아 설치 화면을 띄운다. */
     public static void offer(final Activity a, final Info info) {
         if (a.isFinishing()) return;
+        if (offerDialog != null && offerDialog.isShowing()) return;      // 같은 안내창을 겹쳐 띄우지 않기
         String body = "지금 " + currentName(a) + " → 새 버전 " + info.versionName
                 + (info.notes.isEmpty() ? "" : "\n\n" + info.notes)
                 + "\n\n링크를 다시 받을 필요 없이 여기서 바로 바뀌어요.";
-        new AlertDialog.Builder(a)
+        offerDialog = new AlertDialog.Builder(a)
                 .setTitle("새 버전이 있어요")
                 .setMessage(body)
                 .setPositiveButton("지금 업데이트", new DialogInterface.OnClickListener() {
@@ -275,6 +277,13 @@ public final class Updater {
             Intent done2 = new Intent(app, UpdateReceiver.class);
             int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
             PendingIntent pending = PendingIntent.getBroadcast(app, id, done2, flags);
+            OverlayService.setCovered("update", true);   // 설치 확인 버튼을 딸기가 가리지 않게
+            MAIN.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    OverlayService.setCovered("update", false);
+                }
+            }, 120000);
             session.commit(pending.getIntentSender());
         } catch (Exception e) {
             session.abandon();

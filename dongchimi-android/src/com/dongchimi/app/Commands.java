@@ -31,10 +31,12 @@ public class Commands {
                 return r;
             case RISKY:
                 r.needsConfirm = true;
-                if (p.appKey != null) {
-                    Result open = openPackage(context, CommandParser.displayName(p.appKey), CommandParser.KNOWN.get(p.appKey));
-                    r.appName = open.appName;
-                    r.launchIntent = open.launchIntent;
+                Result target = p.appKey != null
+                        ? openPackage(context, CommandParser.displayName(p.appKey), CommandParser.KNOWN.get(p.appKey))
+                        : appNamedIn(context, CommandParser.compact(p.heard));
+                if (target != null && target.launchIntent != null) {      // 확인을 받은 뒤에 열 앱
+                    r.appName = target.appName;
+                    r.launchIntent = target.launchIntent;
                 }
                 return r;
             case SEARCH:
@@ -87,6 +89,28 @@ public class Commands {
         r.launchIntent.setPackage("com.nhn.android.search");
         r.fallbackIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(web));
         return r;
+    }
+
+    /** 말 속에 설치된 앱 이름(두 글자 이상)이 들어 있으면 그 앱. "쿠팡 주문 내역 보여줘" → 쿠팡 */
+    private static Result appNamedIn(Context context, String said) {
+        PackageManager pm = context.getPackageManager();
+        try {
+            List<ResolveInfo> list = pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0);
+            Result best = null;
+            int bestLen = 0;
+            for (ResolveInfo ri : list) {
+                if (context.getPackageName().equals(ri.activityInfo.packageName)) continue;
+                String name = ri.loadLabel(pm).toString();
+                String c = name.replace(" ", "");
+                if (c.length() >= 2 && c.length() > bestLen && said.contains(c)) {
+                    best = openPackage(context, name, ri.activityInfo.packageName);
+                    bestLen = c.length();
+                }
+            }
+            return best;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private static Result openByLabel(Context context, String label, boolean loose) {

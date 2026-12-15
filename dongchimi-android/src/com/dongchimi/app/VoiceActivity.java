@@ -83,7 +83,7 @@ public class VoiceActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
-        OverlayService.setCovered("voice", false);
+        if (!askingMic) OverlayService.setCovered("voice", false);
         if (!handled && !askingMic) {
             stopRecognizer();
             finish();

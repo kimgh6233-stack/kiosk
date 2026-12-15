@@ -22,6 +22,7 @@ public class UpdateReceiver extends BroadcastReceiver {
             }
             return;
         }
+        OverlayService.setCovered("update", false);
         if (status == PackageInstaller.STATUS_SUCCESS) {
             return;   // 새 버전으로 바뀌면 앱이 다시 시작된다
         }
