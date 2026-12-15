@@ -1,7 +1,7 @@
 {
-  "versionCode": 27,
-  "versionName": "2.7",
-  "notes": "5627, 오육이칠처럼 말해도 버스 도착정보를 바로 찾아요. 이름 짓기와 블록 움직임도 들어 있어요.",
+  "versionCode": 28,
+  "versionName": "2.8",
+  "notes": "5627 같은 버스·위치는 네이버로, 일반 질문은 제미나이로, 구글 검색은 구글로 연결해요. 이름 짓기와 블록 움직임도 들어 있어요.",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "429c6a2180f9f1bf8acb3e7613e4e3bafa1ecbc98799a796de214b9ab56dd814"
+  "sha256": "6f4492c50ce2465638ed79c145c03d5e8049d8f35f8461b443f5472b41b9ba48"
 }
