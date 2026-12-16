@@ -141,6 +141,11 @@ export function isSensitiveText(raw) {
   if (/(비밀번호|암호|인증\s*번호|보안\s*코드|보안\s*카드|일회용\s*코드|주민\s*등록|계좌\s*번호|카드\s*번호|카드\s*(?:유효\s*기간|만료)|신분증\s*번호|핀\s*번호|api\s*키|api\s*key|otp|cvc|cvv|시드\s*문구|니모닉|개인\s*키|복구\s*문구|seed\s*phrase|private\s*key|여권\s*번호|운전면허\s*번호)/i.test(t)) return true;
   if (/\bpin\s*(?:번호|number|code)?\b/i.test(t) && /(번호|알려|기억|검색|뭐)/.test(t)) return true;   // PIN 번호
   if (/(?:우리\s*집|내|집)\s*주소를?\s*(?:알려|기억|검색|뭐|는|은|:)/.test(t)) return true;   // 집 주소는 기억·검색·되읽기에서 막는다
+  // 생년월일을 연·월·일로 풀어 말해도 막는다("생일은 1990년 3월 5일").
+  if (/(생일|생년월일|출생)/.test(t) && (/\d{4}\s*년/.test(t) || /\d{1,2}\s*월\s*\d{1,2}\s*일/.test(t))) return true;
+  // 도로명 주소("서울특별시 강남구 테헤란로 123", "테헤란로 123번지")도 기억·검색·되읽기에서 막는다.
+  if (/[가-힣]+(?:특별시|광역시|특별자치시|특별자치도|시|도|구|군|읍|면|동)\s+[가-힣0-9]+(?:로|길)\s*\d/.test(t)) return true;
+  if (/[가-힣]{2,}(?:로|길)\s*\d{1,4}(?:-\d{1,4})?\s*(?:번지|번길|호\b)/.test(t)) return true;
   if (/\b[A-Z]\d{8}\b/.test(t) && /(여권|passport)/i.test(t)) return true;   // 여권번호 꼴
   // 영어 비밀번호 말하기: "password is ...", "password: ...", "passcode is ..."
   if (/\b(password|passwd|passcode)\s*(is|:|=)/i.test(t)) return true;
@@ -390,7 +395,7 @@ export function parseTransit(text) {
     return { action: 'transit', step: 'direction', station: TRANSIT_STATION, subDir };
   }
   // 역 이름을 빼고 "지하철 언제 와"만 말해도 가까운 역 방향부터 묻는다(실제 분은 지어내지 않음).
-  if (/(지하철|전철)/.test(t) && /(언제|몇\s*분|도착|남았|와)/.test(t) && !/버스/.test(t)) {
+  if (/(지하철|전철)/.test(t) && /(언제|몇\s*분|도착|남았|와|알려|시간표)/.test(t) && !/버스/.test(t)) {
     return { action: 'transit', step: 'direction', station: TRANSIT_STATION, subDir };
   }
   const noM = t.match(/(?:^|[^0-9A-Za-z])((?:[A-Za-z])?[0-9]{2,4}(?:-[0-9]{1,2})?)(?![0-9])\s*번?\s*(?:버스)?/);
@@ -403,7 +408,8 @@ export function parseTransit(text) {
     || (/버스/.test(t) && /(언제|몇\s*분|도착|와)/.test(t) && !noM)
     || /(?:집|역|회사)(?:에|으로|로)?\s*가는\s*버스/.test(t)
     || /버스\s*(?:언제\s*와|몇\s*분)/.test(t)
-    || /(?:버스\s*)?정류장\s*(?:어디|위치|지도)/.test(t)
+    || /(?:버스\s*)?정류장\s*(?:어디|위치|지도|알려)/.test(t)
+    || (/버스/.test(t) && /(알려|시간표)/.test(t) && !/(버스|교통)\s*카드/.test(t))
     || /버스\s*시간/.test(t);
   if (!wantsFlow) return null;
   // 목적지가 집이면 반대 방향, 출발지가 집이면 역 방향이다("집에서 버스 타고 역"과 "버스 타고 집에"를 가른다).
@@ -699,9 +705,9 @@ export function planTravel(dx, dy, { urgent = false } = {}) {
 // 같은 기능을 공통 핵심에 올리고, 표면(surface)마다 필요한 것만 연다.
 // mupa: 삼성 패드·폰 오버레이 / dalgi: 아이폰 화면 안 테스트 / luna: 웹 안내
 export const DAEPA_FEATURES = {
-  mupa: { timer: true, calc: true, datetime: true, play: true, quiet: true, unit: true, dday: true, habit: true, today: true, shopping: true, todo: true, pick: true, weather: true, rest: true, transit: true, overlayTap: true, iconGuide: true, webGuide: false },
-  dalgi: { timer: true, calc: true, datetime: true, play: true, quiet: true, unit: true, dday: true, habit: true, today: true, shopping: true, todo: true, pick: true, weather: true, rest: true, transit: true, overlayTap: false, iconGuide: true, webGuide: false },
-  luna: { timer: true, calc: true, datetime: true, play: true, quiet: true, unit: true, dday: true, habit: true, today: true, shopping: true, todo: true, pick: true, weather: true, rest: true, transit: false, overlayTap: false, iconGuide: false, webGuide: true },
+  mupa: { timer: true, calc: true, datetime: true, play: true, quiet: true, unit: true, dday: true, habit: true, today: true, shopping: true, todo: true, pick: true, weather: true, rest: true, companion: true, transit: true, overlayTap: true, iconGuide: true, webGuide: false },
+  dalgi: { timer: true, calc: true, datetime: true, play: true, quiet: true, unit: true, dday: true, habit: true, today: true, shopping: true, todo: true, pick: true, weather: true, rest: true, companion: true, transit: true, overlayTap: false, iconGuide: true, webGuide: false },
+  luna: { timer: true, calc: true, datetime: true, play: true, quiet: true, unit: true, dday: true, habit: true, today: true, shopping: true, todo: true, pick: true, weather: true, rest: true, companion: true, transit: false, overlayTap: false, iconGuide: false, webGuide: true },
 };
 export function featureEnabled(surface, feature) {
   return !!(DAEPA_FEATURES[surface] && DAEPA_FEATURES[surface][feature]);
@@ -1103,8 +1109,32 @@ export function parseRest(text) {
   if (/^(?:좀\s*)?(?:쉬자|쉬어|휴식|쉬는\s*시간)/.test(t)) return { action: 'rest_guide', kind: 'rest' };
   return null;
 }
+// 함께 있기: 도움말, 이리 오기, 비켜나기, 표정 지어 주기 (무파·딸기·루나 공통).
+// 화면을 가릴 때 "비켜줘"로 가장자리로 물러나고, "이리 와"로 가운데 아래로 온다.
+export function parseCompanion(text) {
+  const t = String(text || '').trim();
+  if (!t) return null;
+  if (/^(?:도움말|사용법)(?:\s*(?:알려|보여)(?:줘|주세요|요)?)?$/.test(t)
+    || /(?:뭐|무엇을|어떤\s*것을)\s*할\s*수\s*있/.test(t)
+    || /^기능\s*(?:알려|보여)/.test(t)) return { action: 'help' };
+  if (/^(?:이리|여기|이쪽으로|가까이|내\s*옆으로)\s*(?:와|와줘|와\s*주세요|오세요|와라)$/.test(t)
+    || /^옆으로\s*와(?:줘|주세요)?$/.test(t)) return { action: 'come_here' };
+  if (/^(?:좀\s*)?(?:비켜|비켜줘|비켜\s*주세요|저리\s*가|저리\s*가줘|구석으로\s*가|가리지\s*마|가리지\s*말아줘)$/.test(t)
+    || /^옆으로\s*(?:가|가줘|물러나|물러나줘)$/.test(t)) return { action: 'move_aside' };
+  const faces = [
+    [/웃어|미소|기쁜\s*표정|행복한\s*표정/, 'happy'],
+    [/놀란\s*표정|놀라줘|깜짝/, 'surprised'],
+    [/슬픈\s*표정|슬퍼해/, 'sad'],
+    [/생각하는\s*표정|생각해\s*봐/, 'think'],
+    [/듣는\s*표정|귀\s*기울여/, 'listen'],
+  ];
+  for (const [re, face] of faces) {
+    if (re.test(t) && /(표정|웃어|미소|놀라|슬퍼|생각|기울여|지어|해줘|해\s*봐)/.test(t)) return { action: 'face_request', face };
+  }
+  return null;
+}
 export function parseDaepaFeature(text) {
-  return parseShopping(text) || parseTodo(text) || parseHabit(text) || parseToday(text) || parseDday(text) || parseUnit(text)
+  return parseCompanion(text) || parseShopping(text) || parseTodo(text) || parseHabit(text) || parseToday(text) || parseDday(text) || parseUnit(text)
     || parseTimer(text) || parseCalc(text) || parseDateTime(text) || parseWeather(text) || parseRest(text)
     || parsePick(text) || parsePlay(text) || parseQuiet(text);
 }
