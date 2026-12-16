@@ -84,9 +84,22 @@ public class ChatTapService extends AccessibilityService {
 
     /** 동치미 설정 화면이 앞에 왔으면 옛 금융 앱 기록과 숨김을 풉니다. */
     public static void noteOwnMainForeground(String ownPackage) {
+        noteOwnMainForeground(ownPackage, false);
+    }
+
+    public static void noteOwnMainForeground(String ownPackage,
+                                             boolean multiWindow) {
+        ChatTapService service = running;
+        if (service == null && multiWindow) {
+            // 분할 화면인데 접근성이 죽어 옆 창을 확인할 수 없으면
+            // 금융 숨김과 앞 앱 기록을 풀지 않습니다. 옆에 금융
+            // 창이 있는데 동치미를 열었다는 이유만으로 무파와
+            // 마이크가 되살아나면 안 됩니다. 전체 화면으로
+            // 돌아오면 그때 풉니다.
+            return;
+        }
         foregroundPackage = ownPackage == null ? "" : ownPackage;
         foregroundAt = System.currentTimeMillis();
-        ChatTapService service = running;
         if (service != null) {
             // 분할 화면 옆에 금융 창이 보이면 숨김을 풀지 않습니다.
             service.clearSensitiveUnlessOtherWindow();

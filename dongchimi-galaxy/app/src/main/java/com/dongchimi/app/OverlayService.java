@@ -515,6 +515,11 @@ public class OverlayService extends Service {
     public static void stopWakeListeningNow() {
         OverlayService service = running;
         if (service == null) return;
+        // 이름 호출을 끈 순간 무장까지 바로 풉니다. 게시된 약속이
+        // 실행되기 전에 감시·재시작 약속이 마이크를 되살리지
+        // 않게 하기 위해서입니다. 다시 켜려면 설정 버튼으로
+        // 직접 켜야 합니다.
+        service.wakeArmedThisInstance = false;
         service.handler.post(() -> {
             service.handler.removeCallbacks(service.wakeRetry);
             service.stopWakeListening();
@@ -1011,7 +1016,13 @@ public class OverlayService extends Service {
         later.setTextSize(compactChoice ? 15 : 17);
         later.setMinHeight(dp(compactChoice ? 44 : 52));
         later.setAllCaps(false);
-        later.setOnClickListener(v -> dismissPlaceChoice());
+        later.setOnClickListener(v -> {
+            // 합성 터치·늦은 누름이 선택지를 닫고 하루 미루기로
+            // 기록하지 않게 합니다.
+            if (destroyed || micSuppressed || overlayBlocked()
+                    || !screenOn() || syntheticTapGuard()) return;
+            dismissPlaceChoice();
+        });
         choiceBox.addView(later);
         choiceBox.setVisibility(View.VISIBLE);
         choiceShownAt = System.currentTimeMillis();
@@ -1415,6 +1426,10 @@ public class OverlayService extends Service {
                     touching = false;
                     secondTap = false;
                     lastTapUpAt = 0L;
+                    // 사용자가 누르는 중에 합성 터치가 끼어들면
+                    // 4초 설정·힌트 약속도 함께 취소합니다.
+                    handler.removeCallbacks(longPress);
+                    handler.removeCallbacks(longPressHint);
                     return true;
                 }
                 switch (e.getActionMasked()) {

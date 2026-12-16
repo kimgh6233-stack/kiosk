@@ -981,8 +981,11 @@ public class MainActivity extends Activity {
         super.onResume();
         mainForeground = true;
         // 동치미 앱을 열었으면 금융 화면을 떠난 것으로 보고 딸기가 다시 나타납니다.
-        ChatTapService.noteOwnMainForeground(getPackageName());
-        OverlayService.clearFinanceGuard();
+        ChatTapService.noteOwnMainForeground(getPackageName(),
+                isInMultiWindowMode());
+        // 분할 화면에서는 옆 창 확인이 끝난 경우에만 숨김을 풉니다.
+        // 접근성이 살아 있으면 위 검사가 이미 풀거나 유지합니다.
+        if (!isInMultiWindowMode()) OverlayService.clearFinanceGuard();
         // 설정 화면에서는 오버레이 딸기가 창을 가리지 않게 숨깁니다.
         OverlayService.setForegroundHidden(true, "main");
         refreshStatus();

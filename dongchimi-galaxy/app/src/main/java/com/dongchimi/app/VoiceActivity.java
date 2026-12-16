@@ -267,6 +267,13 @@ public class VoiceActivity extends Activity {
             micPermissionRequestedAt =
                         System.currentTimeMillis();
             requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
+        } else if (savedInstanceState != null) {
+            // 분할 화면 진입·접기 펴기·글자 크기 변경으로 화면이
+            // 재생성된 경우입니다. 사용자가 직접 다시 연 것이
+            // 아니므로 마이크를 저절로 켜지 않습니다. 옆 창에
+            // 금융 화면이 있어도 옛 상태로 되살아나지 않게,
+            // 다시 말하기 버튼을 눌러야 듣습니다.
+            explicitListenArmed = false;
         } else {
             // 사용자가 직접 연 음성 화면이라 처음 한 번만 듣기를 무장합니다.
             armExplicitListen();
@@ -1150,6 +1157,9 @@ public class VoiceActivity extends Activity {
             // 못하게 합니다. 글로 쓰는 화면(retryShown)은 건드리지
             // 않습니다.
             listenToken++;
+            // 다시 말하기 안내가 이미 떠 있어 showRetry가 그냥
+            // 돌아가는 경우에도 인식기는 반드시 끕니다.
+            stopRecognizerNow();
             if (listening || !retryShown) {
                 stopAlive();
                 showRetry("다시 말하려면 아래 버튼을 눌러 주세요.");

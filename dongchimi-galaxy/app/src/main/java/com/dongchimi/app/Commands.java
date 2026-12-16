@@ -1501,7 +1501,8 @@ public class Commands {
                 || flat.contains("내분점") || flat.contains("원방정식")
                 || flat.contains("복소수곱") || flat.contains("포물선")
                 || flat.contains("외분점") || flat.contains("복소수나눗셈")
-                || flat.contains("복소수크기");
+                || flat.contains("복소수크기") || flat.contains("복소수차")
+                || flat.contains("행렬곱");
         if (um.find() && !unitGuarded && (flat.contains("바꿔")
                 || flat.contains("변환") || flat.contains("얼마")
                 || flat.contains("몇"))
@@ -4874,6 +4875,48 @@ public class Commands {
             if (n.size() < 2) { r.reply = "실수부와 허수부 두 개를 말해 주세요. 예를 들면 복소수크기 3 4예요."; return r; }
             r.reply = "복소수 크기는 약 "
                     + round2(Math.hypot(n.get(0), n.get(1))) + "이에요.";
+            return r;
+        }
+        // 벡터 차(31차 추가): "벡터차 1 2 3 4"는 (1-3, 2-4)=(-2, -2)입니다.
+        if (flat.contains("벡터차") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 4) { r.reply = "벡터 성분 네 개를 말해 주세요. 예를 들면 벡터차 1 2 3 4예요."; return r; }
+            r.reply = "벡터 차는 (" + round2(n.get(0) - n.get(2))
+                    + ", " + round2(n.get(1) - n.get(3)) + ")이에요.";
+            return r;
+        }
+        // 복소수 차(31차 추가): "복소수차 1 2 3 4"는 -2-2i입니다.
+        if (flat.contains("복소수차") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 4) { r.reply = "실수부와 허수부 네 개를 말해 주세요. 예를 들면 복소수차 1 2 3 4예요."; return r; }
+            double re = n.get(0) - n.get(2);
+            double im = n.get(1) - n.get(3);
+            r.reply = "복소수 차는 약 " + round2(re)
+                    + (im < 0 ? " - " + round2(-im) : " + " + round2(im))
+                    + "i예요.";
+            return r;
+        }
+        // 행렬곱(31차 추가): "행렬곱 1 2 3 4 5 6"은
+        // [[1,2],[3,4]]에 (5,6)을 곱한 (17, 39)입니다.
+        if (flat.contains("행렬곱") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 6) { r.reply = "행렬 성분 네 개와 벡터 성분 두 개를 말해 주세요. 예를 들면 행렬곱 1 2 3 4 5 6이에요."; return r; }
+            r.reply = "행렬곱은 (" + round2(n.get(0) * n.get(4) + n.get(1) * n.get(5))
+                    + ", " + round2(n.get(2) * n.get(4) + n.get(3) * n.get(5))
+                    + ")이에요.";
+            return r;
+        }
+        // 단위벡터(31차 추가): "단위벡터 3 4"는 (0.6, 0.8)입니다.
+        if (flat.contains("단위벡터") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            double len = n.size() < 2 ? 0 : Math.hypot(n.get(0), n.get(1));
+            if (n.size() < 2 || len == 0) { r.reply = "0이 아닌 벡터 성분 두 개를 말해 주세요. 예를 들면 단위벡터 3 4예요."; return r; }
+            r.reply = "단위벡터는 약 (" + round2(n.get(0) / len)
+                    + ", " + round2(n.get(1) / len) + ")이에요.";
             return r;
         }
         // 원 넓이·둘레만 말하고 반지름·지름을 안 말하면 안내합니다.

@@ -1359,6 +1359,7 @@ export function parseRest(text) {
   if (/^물\s*(?:마시자|마실래|마시기|마셔야|마실|마셔|한\s*잔)/.test(t)) return { action: 'rest_guide', kind: 'water' };
   if (/^(?:좀\s*|잠깐\s*)?(?:쉬자|쉬어|휴식|쉬는\s*시간)/.test(t)) return { action: 'rest_guide', kind: 'rest' };
   if (/^(?:화면\s*멀리\s*보자|먼\s*곳\s*보자|멀리\s*보자)$/.test(t)) return { action: 'rest_guide', kind: 'eyes' };
+  if (/^(?:잠깐\s*)?(?:걷자|걸어\s*보자|산책하자|산책\s*가자)$/.test(t)) return { action: 'rest_guide', kind: 'walk' };   // 가벼운 휴식 안내만(의료 조언 아님)
   return null;
 }
 // 함께 있기: 도움말, 이리 오기, 비켜나기, 표정 지어 주기 (무파·딸기·루나 공통).
@@ -1399,6 +1400,7 @@ export function parseCompanion(text) {
   if (/^(?:잘했어|잘했어요|고생했어|고생했어요|오늘도\s*고생했어|오늘도\s*수고했어)$/.test(t)) return { action: 'cheer', kind: 'welldone' };
   if (/^(?:잘\s*자|잘\s*자요|굿나잇)$/.test(t)) return { action: 'cheer', kind: 'night' };
   if (/^(?:좋은\s*아침(?:이야|이에요)?|굿모닝|잘\s*잤어)$/.test(t)) return { action: 'cheer', kind: 'morning' };
+  if (/^(?:좋은\s*오후(?:야|예요|이에요)?|오후\s*인사\s*(?:해줘|해)?)$/.test(t)) return { action: 'cheer', kind: 'afternoon' };
   if (/^(?:좋은\s*저녁(?:이야|이에요)?|저녁\s*인사\s*(?:해줘|해)?)$/.test(t)) return { action: 'cheer', kind: 'evening' };
   if (/^(?:밤\s*인사\s*(?:해줘|해)?|좋은\s*밤(?:이야|이에요)?)$/.test(t)) return { action: 'cheer', kind: 'night' };
   if (/^(?:새해\s*인사\s*(?:해줘|해)?|새해\s*복\s*많이\s*받아(?:요)?)$/.test(t)) return { action: 'cheer', kind: 'newyear' };
@@ -1451,6 +1453,8 @@ export function parseCompanion(text) {
   if (/^(?:미안해|미안해요|미안하다)$/.test(t)) return { action: 'cheer', kind: 'sorry' };
   if (/^(?:사랑해|사랑해요)$/.test(t)) return { action: 'cheer', kind: 'love' };
   if (/^(?:보고\s*싶어|보고\s*싶다|보고\s*싶었어)$/.test(t)) return { action: 'cheer', kind: 'miss' };
+  if (/^색깔\s*퀴즈\s*(?:내줘|내|하자|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'colorquiz' };
+  if (/^과일\s*퀴즈\s*(?:내줘|내|하자|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'fruitquiz' };
   if (/^반대말\s*(?:퀴즈|놀이)?\s*(?:내줘|내|하자|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'antonym' };
   if (/^(?:동물\s*소리|동물\s*흉내)\s*(?:내줘|내|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'animal' };
   if (/^(?:커피|차|산책|운동|음악|책|영화|드라마)\s*(?:마실까|갈까|할까|들을까|읽을까|볼까|어때)$/.test(t)) return { action: 'fun_line', kind: 'suggest' };
