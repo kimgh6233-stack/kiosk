@@ -106,11 +106,12 @@
     /* 패널 */
     '#luna-dim{position:fixed;inset:0;z-index:99993;background:rgba(3,5,9,.52);opacity:0;pointer-events:none;transition:opacity .3s}',
     'body.luna-open #luna-dim{opacity:1;pointer-events:auto}',
-    '#luna-sheet{position:fixed;left:0;right:0;bottom:var(--lg-kb,0px);z-index:99994;max-height:84vh;overflow-y:auto;-webkit-overflow-scrolling:touch;border-top:1px solid rgba(223,189,105,.45);border-radius:18px 18px 0 0;background:linear-gradient(180deg,#0C1526 0%,#070B14 64%,#05080F 100%);color:#E7E3D9;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-size:14px;line-height:1.6;padding:16px 16px calc(18px + env(safe-area-inset-bottom));transform:translateY(102%);transition:transform .38s cubic-bezier(.2,.8,.2,1);box-shadow:0 -30px 60px -30px #000}',
+    '#luna-sheet{position:fixed;left:0;right:0;bottom:var(--lg-kb,0px);z-index:99994;max-height:min(76vh,520px);max-height:min(76dvh,520px);max-height:var(--lg-max,min(76dvh,520px));overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border-top:1px solid rgba(223,189,105,.45);border-radius:18px 18px 0 0;background:linear-gradient(180deg,#0C1526 0%,#070B14 64%,#05080F 100%);color:#E7E3D9;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-size:14px;line-height:1.6;padding:16px 16px calc(16px + env(safe-area-inset-bottom));transform:translateY(102%);transition:transform .38s cubic-bezier(.2,.8,.2,1);box-shadow:0 -30px 60px -30px #000}',
     'body.luna-open #luna-sheet{transform:translateY(0)}',
-    '@media(min-width:760px){#luna-sheet{left:auto;right:24px;bottom:24px;width:400px;border:1px solid rgba(223,189,105,.45);border-radius:16px;padding:18px}}',
-    '#luna-sheet .lg-grab{width:38px;height:3px;border-radius:2px;background:rgba(223,189,105,.35);margin:0 auto 12px}',
-    '#luna-sheet .lg-head{display:flex;align-items:center;gap:10px;padding-bottom:12px;border-bottom:1px solid rgba(223,189,105,.14)}',
+    '@media(min-width:760px){#luna-sheet{left:auto;right:24px;bottom:calc(24px + var(--lg-kb,0px));width:400px;max-height:var(--lg-max,min(76dvh,520px));border:1px solid rgba(223,189,105,.45);border-radius:16px;padding:18px 18px calc(18px + env(safe-area-inset-bottom))}}',
+    'body.luna-kb #luna-sheet .lg-list,body.luna-kb #luna-sheet .lg-chips,body.luna-kb #luna-sheet .lg-foot{display:none}',
+    '#luna-sheet .lg-grab{width:38px;height:3px;border-radius:2px;background:rgba(223,189,105,.35);margin:0 auto 8px}',
+    '#luna-sheet .lg-head{display:flex;align-items:center;gap:10px;padding-bottom:10px;border-bottom:1px solid rgba(223,189,105,.14)}',
     '#luna-sheet .lg-head img{width:38px;height:38px;border-radius:50%;object-fit:cover;object-position:50% 18%;background:#0B1220;border:1px solid rgba(223,189,105,.4);flex:none}',
     '#luna-sheet .lg-k{margin:0;font-size:9.5px;letter-spacing:.28em;color:rgba(223,189,105,.75)}',
     '#luna-sheet .lg-t{margin:2px 0 0;font-family:Hahmlet,serif;font-size:16px;color:#F4EFE2;letter-spacing:.01em}',
@@ -119,8 +120,8 @@
     '#luna-sheet .lg-answer{margin:12px 0 0;padding:11px 12px;border:1px solid rgba(223,189,105,.28);border-left:2px solid #DFBD69;border-radius:3px;background:rgba(223,189,105,.06);font-family:Hahmlet,serif;font-size:13px;line-height:1.8;color:#E4DFD2;word-break:keep-all}',
     '#luna-sheet .lg-answer[hidden]{display:none}',
     /* 원터치 안내 */
-    '#luna-sheet .lg-list{display:flex;flex-direction:column;gap:8px;margin:14px 0 0}',
-    '#luna-sheet .lg-item{display:flex;align-items:center;gap:11px;width:100%;padding:12px 13px;border:1px solid rgba(223,189,105,.2);border-radius:4px;background:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,0));color:#EDE7D8;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:border-color .3s,background .3s}',
+    '#luna-sheet .lg-list{display:flex;flex-direction:column;gap:6px;margin:10px 0 0}',
+    '#luna-sheet .lg-item{display:flex;align-items:center;gap:11px;width:100%;padding:10px 12px;border:1px solid rgba(223,189,105,.2);border-radius:4px;background:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,0));color:#EDE7D8;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:border-color .3s,background .3s}',
     '#luna-sheet .lg-item:hover,#luna-sheet .lg-item:active{border-color:rgba(223,189,105,.62);background:rgba(223,189,105,.07)}',
     '#luna-sheet .lg-item .e{font-size:17px;line-height:1;flex:none}',
     '#luna-sheet .lg-item .tx{display:flex;flex-direction:column;gap:2px;min-width:0}',
@@ -128,20 +129,20 @@
     '#luna-sheet .lg-item i{font-style:normal;font-size:11.5px;color:#8B93A3}',
     '#luna-sheet .lg-item .go{margin-left:auto;flex:none;color:#7C8494;font-size:12px}',
     /* 음성 · 글 입력 */
-    '#luna-sheet .lg-voice{display:flex;gap:8px;margin:14px 0 0}',
+    '#luna-sheet .lg-voice{display:flex;gap:8px;margin:10px 0 0}',
     '#luna-sheet .lg-mic{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:11px 12px;border:1px solid rgba(223,189,105,.42);border-radius:999px;background:rgba(223,189,105,.08);color:#F2DEA9;font-size:13px;cursor:pointer}',
     '#luna-sheet .lg-mic.on{background:rgba(223,189,105,.22);border-color:#DFBD69}',
     '#luna-sheet .lg-snd{width:44px;flex:none;border:1px solid rgba(255,255,255,.16);border-radius:999px;background:transparent;color:#C6CBD6;font-size:14px;cursor:pointer}',
-    '#luna-sheet .lg-state{margin:8px 0 0;min-height:16px;font-size:11.5px;line-height:1.5;color:#9AA2B2}',
-    '#luna-sheet .lg-form{display:flex;gap:7px;margin:8px 0 0}',
+    '#luna-sheet .lg-state{margin:4px 0 0;min-height:16px;font-size:11.5px;line-height:1.5;color:#9AA2B2}',
+    '#luna-sheet .lg-form{display:flex;gap:7px;margin:6px 0 0}',
     '#luna-sheet .lg-form input{flex:1;min-width:0;padding:11px 13px;border:1px solid rgba(255,255,255,.16);border-radius:999px;background:rgba(255,255,255,.04);color:#F0ECE1;font-family:inherit;font-size:13.5px;outline:none}',
     '#luna-sheet .lg-form input::placeholder{color:#6C7484}',
     '#luna-sheet .lg-form input:focus{border-color:rgba(223,189,105,.6)}',
     '#luna-sheet .lg-form button{flex:none;padding:0 16px;border:1px solid transparent;border-radius:999px;background:linear-gradient(180deg,#F0DA9E,#D2AB5A);color:#1A1408;font-size:13px;font-weight:600;cursor:pointer}',
-    '#luna-sheet .lg-chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}',
-    '#luna-sheet .lg-chips button{padding:6px 11px;border:1px solid rgba(223,189,105,.24);border-radius:999px;background:transparent;color:#AEB5C2;font-size:11.5px;cursor:pointer}',
+    '#luna-sheet .lg-chips{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0 0}',
+    '#luna-sheet .lg-chips button{padding:5px 8px;border:1px solid rgba(223,189,105,.24);border-radius:999px;background:transparent;color:#AEB5C2;font-size:11px;cursor:pointer}',
     '#luna-sheet .lg-chips button:active{border-color:rgba(223,189,105,.7);color:#F2DEA9}',
-    '#luna-sheet .lg-foot{margin:14px 0 0;padding-top:11px;border-top:1px solid rgba(255,255,255,.07);font-size:10.5px;line-height:1.7;color:#6C7484;display:flex;flex-wrap:wrap;gap:8px;align-items:baseline}',
+    '#luna-sheet .lg-foot{margin:10px 0 0;padding-top:8px;border-top:1px solid rgba(255,255,255,.07);font-size:10.5px;line-height:1.7;color:#6C7484;display:flex;flex-wrap:wrap;gap:8px;align-items:baseline}',
     '#luna-sheet .lg-foot button{border:0;background:none;padding:0;color:#7C8494;font-size:10.5px;text-decoration:underline;cursor:pointer}',
     /* 섹션 강조 */
     '.luna-spot{outline:1px solid rgba(223,189,105,.7);outline-offset:9px;border-radius:3px;animation:lunaSpot 1.7s ease-out 2}',
@@ -384,6 +385,8 @@
     setFace('listen');
     faceImg.src = FACES.listen;
     pill.blur();
+    sheet.scrollTop = 0;
+    syncViewport();
     state('');
   }
 
@@ -393,6 +396,7 @@
     setFace('idle');
     faceImg.src = FACES.idle;
     inputEl.blur();
+    setTimeout(syncViewport, 60);
   }
 
   /* ───────────────────────── 답하기 ───────────────────────── */
@@ -869,17 +873,49 @@
   }
   setInterval(pillGuard, 800);
 
-  /* 휴대폰 키보드가 올라오면 패널을 그 위로 올립니다 */
+  /* 휴대폰·태블릿 키보드가 올라오면 패널을 그 위로 올리고 높이를 맞춥니다 */
+  function syncViewport() {
+    var docEl = document.documentElement;
+    var vv = window.visualViewport;
+    var vh = vv ? vv.height : window.innerHeight;
+    var vtop = vv ? (vv.offsetTop || 0) : 0;
+    var zoomed = !!(vv && vv.scale && vv.scale > 1.05);
+    var kb = (vv && !zoomed) ? Math.max(0, window.innerHeight - vh - vtop) : 0;
+    if (kb > 60) {
+      docEl.style.setProperty('--lg-kb', Math.round(kb) + 'px');
+      docEl.style.setProperty('--lg-max', Math.round(Math.max(140, vh - 28)) + 'px');
+      document.body.classList.add('luna-kb');
+    } else {
+      docEl.style.removeProperty('--lg-kb');
+      docEl.style.removeProperty('--lg-max');
+      document.body.classList.remove('luna-kb');
+    }
+  }
+  function keepInputInView() {
+    if (!sheetOpen || document.activeElement !== inputEl) return;
+    var s = sheet.getBoundingClientRect();
+    var f = sheet.querySelector('#lg-form').getBoundingClientRect();
+    if (f.bottom > s.bottom - 10) sheet.scrollTop += (f.bottom - s.bottom) + 14;
+    else if (f.top < s.top + 10) sheet.scrollTop -= (s.top + 10 - f.top);
+  }
+  inputEl.addEventListener('focus', function () {
+    [60, 280, 560, 900].forEach(function (ms) {
+      setTimeout(function () { syncViewport(); keepInputInView(); }, ms);
+    });
+  });
+  inputEl.addEventListener('blur', function () {
+    [80, 360].forEach(function (ms) { setTimeout(syncViewport, ms); });
+  });
   if (window.visualViewport) {
     var vv = window.visualViewport;
-    var onVV = function () {
-      var kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
-      if (window.innerWidth < 760 && kb > 60) document.documentElement.style.setProperty('--lg-kb', Math.round(kb) + 'px');
-      else document.documentElement.style.removeProperty('--lg-kb');
-    };
-    vv.addEventListener('resize', onVV);
-    vv.addEventListener('scroll', onVV);
+    vv.addEventListener('resize', function () { syncViewport(); keepInputInView(); });
+    vv.addEventListener('scroll', function () { syncViewport(); keepInputInView(); });
   }
+  window.addEventListener('resize', syncViewport);
+  window.addEventListener('orientationchange', function () {
+    setTimeout(function () { syncViewport(); keepInputInView(); }, 300);
+  });
+  syncViewport();
 
   /* 페이지 안내에서 부를 수 있는 이름 */
   window.LunaTarot = window.LunaGuide = {
