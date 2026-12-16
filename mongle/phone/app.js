@@ -2,7 +2,9 @@
 import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=97';
 import { FACE_3D } from './faces3d.js?v=104';
 
-const VER = '97';             // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
+// 공통 대파 AI 모델: 루나와 딸기는 같은 움직임·표정·자율 행동을 쓰고,
+// 이름(딸기)·등급(달결)·고유번호(000003)·목소리만 개성으로 다르다.
+const VER = '107';            // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
 let lastErrorToastAt = 0;
 function showToast(message, ms = 4200) {
   try {
@@ -509,7 +511,7 @@ let koVoice = null;
 const DAEPA_VOICES = {
   '루나': { pitch: 1.22, rate: 0.96, label: '17살 귀족 여성 고양이' },
   '토끼': { pitch: 1.35, rate: 1.0, label: '17살 귀여운 귀족 여성' },
-  '딸기': { pitch: 1.4, rate: 1.05, label: '17살 밝고 귀여운' },
+  '딸기': { pitch: 1.40, rate: 1.05, label: '17살 밝고 귀여운' },   // 딸기 17살 목소리: 높이 1.40, 속도 1.05
   '무파': { pitch: 1.32, rate: 1.02, label: '17살 씩씩하고 따뜻한' },
   '햇결': { pitch: 1.32, rate: 1.0, label: '17살 햇빛처럼 밝은' },
   '별결': { pitch: 1.25, rate: 0.95, label: '17살 밤하늘처럼 차분한' },
@@ -558,7 +560,7 @@ function talk(text) {
 }
 
 // ---------- 돌아다니기 ----------
-let W = 112, H = 168;   // 딸기도 루나(112px) 기준으로 작지 않게
+let W = 112, H = 168;   // 딸기도 루나와 같은 112px 기준. 이보다 작게 줄이지 않는다
 const st = { x: 0, y: 0, tx: 0, ty: 0, mode: 'rest', until: 0, phase: 0, busy: false, jump: null, bonk: 0, pageOffsetX: 0, pageOffsetY: 0, tilt: 0, act: null, speed: 0, run: false, turnStepAt: 0, mood: 'idle', onBlock: null, groundTrip: null };
 // 투명 블록 상태: 화면이 2.5초 이상 안정될 때만 stableBlocks가 채워진다.
 let stableBlocks = [];
@@ -623,7 +625,7 @@ function folderLane() {
     folderPanelRectCache = panel ? panel.getBoundingClientRect() : { top: 0, bottom: innerHeight * 0.72, left: 0, right: innerWidth, height: innerHeight * 0.72 };
   }
   const rect = folderPanelRectCache;
-  const visualH = H * 0.78;
+  const visualH = H;   // 112px 공통 크기 그대로라 폴더 길도 실제 높이로 계산한다
   let bottomLimitY = Math.max(safeTop() + 2 - (H - visualH), stageBox().bottom - H - 18);   // 발밑까지 무대 안에
   if (screenMode()) bottomLimitY = Math.min(bottomLimitY, Math.max(safeTop() + 2 - (H - visualH), dockSearchTop() - 8 - H));   // 폴더 길에서도 독·검색을 가리지 않는다
   let belowY = Math.min(rect.bottom + 10 - (H - visualH), bottomLimitY);
@@ -773,7 +775,8 @@ function pickTarget() {
   }
   st.tx = best.x; st.ty = best.y;
   // 멀면 뛰고 가까우면 걷는다. 위로 멀리 갈 때도 뛰어서 뒷모습이 오래 보이지 않게 한다.
-  st.run = Math.hypot(st.tx - st.x, st.ty - st.y) > 280 || st.ty - st.y < -150;
+  // 공통 이동 규칙: 가까우면 걷고, 보통 거리(200px 초과)면 뛰고, 아주 멀면 날아간다(travelTo).
+  st.run = Math.hypot(st.tx - st.x, st.ty - st.y) > 200 || st.ty - st.y < -120;
   setFacing(st.tx < st.x);
 }
 // 혼잣말·쓰다듬을 때 대사 (공유판 2026-12-14 뮤즈 대사 목록 그대로, 표정 함께)
@@ -828,6 +831,15 @@ const reducedMotion = () => !!(window.matchMedia && matchMedia('(prefers-reduced
 const restMs = () => restDuration();   // 대개 0.9~2.2초, 가끔 길게 쉬어 기계처럼 일정하지 않다
 // 행동에 맞는 표정: 표정은 행동이 바뀔 때만 바뀌고, 옆·뒷모습에서는 몸 움직임이 함께 바뀐다.
 function actionFace() {
+  // 공통 모델 자율 모션 표정: 만세·손 흔들기는 기쁘게, 손 핥기는 집중해서,
+  // 하품은 졸린 듯이, 두리번거리기는 궁금하게 본다.
+  const actKind = st.act ? st.act.kind : '';
+  if (!hearing() && !st.jump) {
+    if (actKind === 'cheer' || actKind === 'wave') return 'happy';
+    if (actKind === 'lick') return 'think';
+    if (actKind === 'yawn') return 'sad';
+    if (actKind === 'look') return 'think';
+  }
   return faceForAction({
     hearing: hearing(),
     jumpH: st.jump ? st.jump.h : 0,
@@ -841,8 +853,9 @@ let lastAsideAt = 0;     // 독·폴더를 가린 자리에서 비켜난 마지�
 let placeStayUntil = 0;   // 클릭한 곳·아이콘 곁에 도착한 뒤 머무는 시간. 바로 하단으로 복귀하지 않는다
 function stayAtPlace(ms = PLACE_STAY_MS) { placeStayUntil = Math.max(placeStayUntil, performance.now() + ms); }
 // 쉬는 시간이 끝나면 다음 행동을 고른다.
-// 비중: 걷기 42 · 앉기 18 · 돌아보기 12 · 손흔들기 10 · 졸기 8 · 점프 10.
-// 동작 줄이기에서는 점프·손흔들기를 빼고 나머지로 나눈다.
+// 게임 캐릭터처럼 만세·손 핥기·앉기·점프·두리번거리기·하품·기지개·손 흔들기를
+// 표정과 함께 자율적으로 한다. 오래 표정 없이 서 있지 않는다.
+// 동작 줄이기에서는 점프·만세·손 흔들기를 빼고 나머지로 나눈다.
 function chooseAliveAction(now) {
   const staying = now < placeStayUntil;
   // 화면이 안정돼 발판이 생겼으면 가끔 블록을 점프점프해 올라간다. 자리 머무는 중에는 가지 않는다.
@@ -850,20 +863,31 @@ function chooseAliveAction(now) {
   if (st.onBlock) { descendFromBlock(); return; }   // 블록 위에 남았으면 먼저 빈자리로 내려온다
   st.mood = ['happy', 'happy', 'think', 'listen', 'surprised', 'idle'][Math.floor(Math.random() * 6)];   // 쉬는 표정도 바뀐다
   const kinds = reducedMotion()
-    ? [['walk', 42], ['sit', 18], ['look', 12], ['sleep', 8]]
-    : [['walk', 40], ['sit', 16], ['look', 11], ['wave', 9], ['stretch', 7], ['sleep', 7], ['jump', 10]];
+    ? [['walk', 34], ['sit', 14], ['look', 12], ['sleep', 8], ['lick', 10], ['yawn', 8]]
+    : [['walk', 32], ['sit', 13], ['look', 10], ['wave', 8], ['stretch', 6], ['sleep', 5], ['jump', 8], ['cheer', 7], ['lick', 7], ['yawn', 6]];
   // 직전 행동은 비중을 줄여 같은 행동이 연달아 나오지 않게 한다(공통 핵심 규칙).
-  const kind = chooseAliveKind(staying ? stayKinds(kinds) : kinds, lastAliveKind);
+  // 자리 머무르기 중에도 만세·손 핥기·하품은 그 자리에서 할 수 있다.
+  const stayList = [...stayKinds(kinds), ...kinds.filter(([k]) => ['cheer', 'lick', 'yawn'].includes(k))];
+  const kind = chooseAliveKind(staying ? stayList : kinds, lastAliveKind);
   lastAliveKind = kind;
-  if (kind === 'walk') { st.mood = ['think', 'happy', 'idle', 'think'][Math.floor(Math.random() * 4)]; pickTarget(); st.mode = 'walk'; pet.classList.add('walking'); return; }
+  if (kind === 'walk') {
+    st.mood = ['think', 'happy', 'idle', 'think'][Math.floor(Math.random() * 4)];
+    pickTarget();
+    // 아주 먼 목표(420px 초과)만 날아가고, 가까우면 걷고 보통 거리면 뛴다.
+    if (Math.hypot(st.tx - st.x, st.ty - st.y) > 420) { travelTo(st.tx, st.ty); st.until = now + 900 + restMs(); return; }
+    st.mode = 'walk'; pet.classList.add('walking'); return;
+  }
   if (kind === 'jump') {
     jumpTo(st.x, st.y, 24, 440);
     st.until = now + 440 + restMs();
     return;
   }
   const dur = kind === 'sit' ? 1700 + Math.random() * 1300
-    : kind === 'look' ? 1300 + Math.random() * 700
+    : kind === 'look' ? 1500 + Math.random() * 700   // 두리번거리기: 좌우를 번갈아 본다
     : kind === 'wave' ? 1100 + Math.random() * 500
+    : kind === 'cheer' ? 1200 + Math.random() * 500   // 만세
+    : kind === 'lick' ? 1600 + Math.random() * 700    // 손 핥기
+    : kind === 'yawn' ? 1500 + Math.random() * 600    // 하품
     : kind === 'stretch' ? 1300 + Math.random() * 600
     : 2000 + Math.random() * 900;   // sleep: 꾸벅이며 쉬되 오래 무표정으로 있지 않는다
   const dir = Math.random() < 0.5 ? -1 : 1;
@@ -1003,11 +1027,11 @@ async function runBlockTrip(path) {
     }
     if (!aliveTrip()) return;
     // 꼭대기 놀이는 매번 같은 순서가 아니다. 앉기·둘러보기·손흔들기·기지개를 섞어 두 가지를 한다.
-    const topActs = ['sit', 'look', 'wave', 'stretch'].sort(() => Math.random() - 0.5).slice(0, 2);
+    const topActs = ['sit', 'look', 'wave', 'stretch', 'cheer', 'lick', 'yawn'].sort(() => Math.random() - 0.5).slice(0, 2);   // 꼭대기에서 앉아 놀기·만세·손 핥기·하품도 섞는다
     for (const topKind of topActs) {
       if (!aliveTrip()) return;
       const dir = Math.random() < 0.5 ? -1 : 1;
-      const dur = topKind === 'sit' ? 1300 + Math.random() * 700 : 1000 + Math.random() * 500;
+      const dur = topKind === 'sit' ? 1300 + Math.random() * 700 : topKind === 'lick' || topKind === 'yawn' ? 1400 + Math.random() * 500 : 1000 + Math.random() * 500;
       st.act = { kind: topKind, dir, t0: performance.now(), until: performance.now() + dur };
       if (topKind === 'look') { lookUntil = performance.now() + dur; lookTilt = dir * 5; lookShift = dir * 4; }
       await wait(dur);
@@ -1216,8 +1240,13 @@ function tickFrame(now) {
     requestView(viewFor(st.jump.tx - st.jump.fx, st.jump.ty - st.jump.fy));
   } else if (st.mode === 'walk' && alive()) {
     // 걷기 블록에서 방향 전환까지 처리한다. 여기서 한 번에 바꾸면 뒤로 걷는 것처럼 보인다.
-  } else if (st.act && st.act.kind === 'look') requestView(st.act.dir < 0 ? 'sideLeft' : 'sideRight');
-  else if (st.mode === 'rest' || (st.act && (st.act.kind === 'sit' || st.act.kind === 'wave' || st.act.kind === 'sleep' || st.act.kind === 'stretch'))) requestView('front');
+  } else if (st.act && st.act.kind === 'look') {
+    // 두리번거리기: 45도씩 돌며 왼쪽·앞·오른쪽을 번갈아 본다.
+    const lookPhase = Math.floor((now - st.act.t0) / 480) % 2;
+    const lookDir = lookPhase ? -st.act.dir : st.act.dir;
+    requestView(lookDir < 0 ? 'sideLeft' : 'sideRight');
+  }
+  else if (st.mode === 'rest' || (st.act && ['sit', 'wave', 'sleep', 'stretch', 'cheer', 'lick', 'yawn'].includes(st.act.kind))) requestView('front');
   // 뒷모습(back·뒤 45도)으로 1.4초 넘게 서 있으면, 걷는 중이 아닐 때 앞을 본다.
   if (currentView.startsWith('back')) {
     if (!backViewSince) backViewSince = now;
@@ -1287,6 +1316,44 @@ function tickFrame(now) {
     lift -= 3.5 * e;
     bodyTilt += Math.sin(now / 620) * 1.6 * e;
     swayX += Math.sin(now / 620) * 1.2 * e;
+  }
+  if (st.act && st.act.kind === 'cheer' && !st.jump) {
+    // 만세: 양손을 번쩍 든 것처럼 몸을 위로 쭉 늘리고 통통 뛴다.
+    const k = clamp(Math.min((now - st.act.t0) / 240, (st.act.until - now) / 240), 0, 1);
+    const e = k * k * (3 - 2 * k);
+    const bounce = Math.abs(Math.sin((now - st.act.t0) / 150));
+    lift += (7 + bounce * 11) * e;
+    sy *= 1 + 0.075 * e;
+    sx *= 1 - 0.035 * e;
+    bodyTilt += Math.sin((now - st.act.t0) / 150) * 4.5 * e;
+  }
+  if (st.act && st.act.kind === 'lick' && !st.jump) {
+    // 손 핥기: 한쪽으로 살짝 기울어 손을 입 쪽으로 가져간 듯 작게 까딱인다.
+    const k = clamp(Math.min((now - st.act.t0) / 320, (st.act.until - now) / 320), 0, 1);
+    const e = k * k * (3 - 2 * k);
+    const lickWave = Math.sin((now - st.act.t0) / 130);
+    bodyTilt += (st.act.dir * 6 + lickWave * 2.2) * e;
+    swayX += st.act.dir * 3.5 * e;
+    lift += Math.abs(lickWave) * 2.2 * e;
+    sy *= 1 - 0.035 * e;
+    sx *= 1 + 0.02 * e;
+  }
+  if (st.act && st.act.kind === 'yawn' && !st.jump) {
+    // 하품: 천천히 눌리며 고개를 뒤로 젖힌 듯 기울고, 끝날 때 천천히 돌아온다.
+    const k = clamp(Math.min((now - st.act.t0) / 520, (st.act.until - now) / 520), 0, 1);
+    const e = k * k * (3 - 2 * k);
+    sy *= 1 - 0.07 * e;
+    sx *= 1 + 0.04 * e;
+    lift -= 2 * e;
+    bodyTilt += (-3.5 + Math.sin(now / 700) * 1.6) * e;
+  }
+  if (st.act && st.act.kind === 'look' && !st.jump) {
+    // 두리번거리기 몸짓: 보는 쪽으로 살짝 기울며 고개를 돌린다.
+    const lookPhase = Math.floor((now - st.act.t0) / 480) % 2;
+    const lookDir = lookPhase ? -st.act.dir : st.act.dir;
+    bodyTilt += lookDir * 4;
+    swayX += lookDir * 2.5;
+    lift += Math.abs(Math.sin(now / 300)) * 1.6;
   }
   if (st.act && st.act.kind === 'stretch' && !st.jump) {
     // 기지개: 위로 쭉 늘어나며 살짝 흔들리고, 끝날 때 천천히 돌아온다.
@@ -3063,6 +3130,14 @@ function run(cmd, reply) {
         st.act = { kind: cmd.kind, dir: 1, t0: now, until: now + 1400 };
         st.until = st.act.until;
         setFace('happy', 1400);
+      } else if (['cheer', 'bow', 'clap', 'heart'].includes(cmd.kind)) {
+        st.act = { kind: 'cheer', dir: 1, t0: now, until: now + 1400 };   // 만세
+        st.until = st.act.until;
+        setFace('happy', 1400);
+      } else if (cmd.kind === 'lick' || cmd.kind === 'yawn') {
+        st.act = { kind: cmd.kind, dir: 1, t0: now, until: now + 1600 };   // 손 핥기·하품
+        st.until = st.act.until;
+        setFace(cmd.kind === 'yawn' ? 'sad' : 'think', 1600);
       } else dancePet();
       const lines = { dance: '같이 춤춰요!', jump: '폴짝!', wave: '안녕! 손 흔들어요.', stretch: '기지개 켜요. 시원해요.', bow: '안녕하세요! 꾸벅 인사해요.', clap: '짝짝짝! 박수 쳐요.', wink: '윙크! 어때요?', heart: '하트예요! 받아 주세요.', spin: '빙글빙글 한 바퀴 돌아요!', sit: '네, 여기 앉아 있을게요.', stand: '네, 일어났어요! 같이 가요.' };
       say(lines[cmd.kind] || lines.dance, { ms: 3000, speak: false });
@@ -3739,9 +3814,9 @@ let dragGhost = null;
 let carryWasBusy = false;
 let carryLast = null;
 function petScaleNow() {
-  if (document.body.classList.contains('folder-open')) return 0.86;
-  if (document.body.dataset.homePage === '2') return 0.84;
-  return screenMode() ? 0.96 : 1;   // 홈과 옆 페이지는 같은 크기로 크게 보인다
+  // 루나와 같은 공통 크기: 폴더·앱 보관함에서도 112px보다 작게 줄이지 않는다.
+  // 잘림 방지는 reachableRange·area의 자리 계산이 맡는다.
+  return 1;
 }
 // 저장된 아이콘 그림이 깨져 있으면 실제 아이콘 그림을 덮지 않게 한다.
 function validIconSrc(src) {
@@ -5408,7 +5483,7 @@ function listenPet() {
   if (pending || picking || learning) return;
   if (listening || cmdMode) { setFace('listen', 1200); say('듣고 있어요', { speak: false }); return; }   // 이미 듣는 중이면 두 번 눌러도 끊지 않는다
   if (wakeDeaf && !listening) { useKeyboardMic(); return; }
-  if (!listening) { micWindowFocused = true; micSuspended = false; setFace('listen', 1600); say('네! 말씀하세요', { ms: 1600 }); listen(); return; }   // 17살 목소리로 말하고, 두 번 누른 그 순간 바로 듣는다. 음성이 끝나길 기다리면 아이폰이 사용자 동작으로 보지 않아 안 들을 수 있고, 자기 목소리는 talkMuteUntil이 막는다
+  if (!listening) { micWindowFocused = true; micSuspended = false; setFace('listen', 1600); say(Math.random() < 0.5 ? '네! 말씀하세요' : '네! 듣고 있어요', { ms: 1600 }); listen(); return; }   // 17살 목소리로 말하고, 두 번 누른 그 순간 바로 듣는다. 음성이 끝나길 기다리면 아이폰이 사용자 동작으로 보지 않아 안 들을 수 있고, 자기 목소리는 talkMuteUntil이 막는다
   listen();
 }
 pet.addEventListener('pointerdown', (e) => {
@@ -6582,18 +6657,35 @@ document.addEventListener('pointerdown', (e) => {
 
 // 빈 화면을 한 번 누르면 마이크를 켜지 않고 그쪽으로 가서 머물기만 한다.
 // 듣기는 딸기를 두 번 누르거나, 설정에서 이름 호출을 켠 경우에만 시작한다.
+let tapMoveSeq = 0;   // 새 터치가 오면 옛 이동의 도착 톡 치기는 버린다
 function tapToListen(x, y) {
   if (st.busy || pending || picking || learning) return;
-  // 누른 쪽으로 살짝 점프해서 살아 있는 느낌을 냄
+  const seq = ++tapMoveSeq;
+  // 터치한 곳으로 간다: 가까우면 걷고, 보통 거리면 뛰고, 아주 멀거나 급할 때만 날아간다.
+  // 8방향으로 몸을 돌려 뒤로 걷지 않고, 도착 전에는 속도를 줄인다(tick 걷기).
+  // 도착하면 터치한 곳을 톡 치고, 바로 아래로 내려가지 않고 그 자리에서 머물며 표정을 짓는다.
   const a = area();
   const tx = clamp(x - W / 2, a.minX, a.maxX), ty = clamp(y - H - 6, a.minY, a.maxY);
   const dist = Math.hypot(tx - st.x, ty - st.y);
-  stayAtPlace(4000);   // 누른 곳으로 걸어가 잠깐 둘러본다. 오래 가리고 서 있지 않는다
-  if (!st.jump && dist > 28) {
-    st.tx = tx; st.ty = ty; st.run = dist > 200 || ty - st.y < -120;   // 위로 멀리 갈 때도 뛰어서 뒷모습이 오래 보이지 않게
-    st.speed = Math.min(st.speed || 0, st.run ? 285 : 102);
-    st.mode = 'walk'; pet.classList.add('walking');
-  }
+  stayAtPlace(7000);   // 도착한 자리에서 둘러보고 앉는다. 바로 하단으로 복귀하지 않는다
+  const arriveTap = () => {
+    if (seq !== tapMoveSeq) return;   // 그사이 새 터치로 방향이 바뀌었으면 옛 자리에서 톡 치지 않는다
+    if (document.hidden || sensitiveFolderOpen() || overlayOpen()) return;
+    blockHit({ x, y });   // 터치한 곳을 톡 친다
+    st.mood = 'happy';
+    if (!st.busy && !hearing() && !st.jump && !blockTrip) {
+      const dir = Math.random() < 0.5 ? -1 : 1;
+      const kind = pickOne(['look', 'cheer', 'wave', 'lick']);
+      const now = performance.now();
+      st.act = { kind, dir, t0: now, until: now + 1400 };
+      st.until = st.act.until;
+      if (kind === 'look') { lookUntil = st.act.until; lookTilt = dir * 5; lookShift = dir * 4; }
+      lastAliveKind = kind;
+    }
+    setFace('happy', 1400);
+  };
+  if (dist <= 28) arriveTap();
+  else travelTo(tx, ty).then(arriveTap);
   if (!wakeArmed) setListenState('마이크 꺼져 있어요 · 딸기를 두 번 누르면 들어요');
 }
 
@@ -7776,6 +7868,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 let soleBadge = null, soleUntil = 0, soleRaf = 0;
 function hideSole() {
   soleUntil = 0;
+  if (st.act && st.act.kind === 'yawn') st.act = null;   // 터치하면 하품 모션도 바로 멈춘다
   if (soleBadge) soleBadge.style.display = 'none';
   if (soleRaf) { cancelAnimationFrame(soleRaf); soleRaf = 0; }
   if (!document.body.classList.contains('carrying')) st.tilt = 0;
@@ -7803,6 +7896,12 @@ function showSole(ms = 3400) {
   soleBadge.style.display = 'block';
   soleUntil = performance.now() + ms;
   st.tilt = -9;   // 왼쪽 발을 든 것처럼 몸을 기울인다(tick이 pet transform에 반영)
+  // 하품하며 왼쪽 발바닥을 보여 준다. 업무·점프·블록 등반 중에는 몸짓으로 끊지 않는다.
+  if (!st.jump && !blockTrip && (!st.busy || hearing())) {
+    const now = performance.now();
+    st.act = { kind: 'yawn', dir: 1, t0: now, until: now + Math.min(ms, 2200) };
+    st.until = Math.max(st.until || 0, st.act.until);
+  }
   if (!soleRaf) soleRaf = requestAnimationFrame(placeSoleBadge);
   return true;
 }
@@ -7818,7 +7917,7 @@ window.__daepaShowSole = () => showSole();
     const now = Date.now();
     if (document.hidden || sensitiveFolderOpen() || overlayOpen()) return;
     if (now - lastTouchAt < 60000 || now - lastYawnAt < 60000) return;
-    if (hearing() || pending || picking || learning || st.jump || blockTrip) return;   // 듣기·업무 중에는 하품으로 끊지 않는다
+    if (hearing() || st.busy || pending || picking || learning || st.jump || blockTrip || bubble.classList.contains('show')) return;   // 듣기·업무 중에는 하품으로 끊지 않는다
     lastYawnAt = now;
     if (showSole(3000)) { setFace('sad', 1800); say('하암… 왼쪽 발바닥 000003이에요.', { ms: 3000, speak: false }); }
   }, 5000);

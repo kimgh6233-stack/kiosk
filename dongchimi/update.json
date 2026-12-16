@@ -1,7 +1,7 @@
 {
-  "versionCode": 105,
-  "versionName": "4.65",
-  "notes": "새 버전을 받을 수 있어요. 두 번 누르면 무파가 \"네! 말씀하세요\" 대답하고 바로 들어요.",
+  "versionCode": 106,
+  "versionName": "4.66",
+  "notes": "새 버전을 받을 수 있어요. 무파가 터치한 곳으로 걸어가 톡 치고, 만세·손 핥기 등 자율 모션을 해요.",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "51199c4375ca1d7665b165ba6af6a823a83145647e36694f47d7cf8f860c0d68"
+  "sha256": "a2a2a00022c9cb493eed16909e296db70bd54b787af8c03a106af2d892cfdbd1"
 }
