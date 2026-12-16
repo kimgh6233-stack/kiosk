@@ -158,6 +158,8 @@ public class MainActivity extends Activity {
             wakeButton[0].setText(wakeLabel());
             status.setText(now && !ChatTapService.isEnabled(this)
                     ? "이름 부르기 듣기를 켰어요. 다만 화면 눌러 주기(접근성)가 꺼져 있어, 금융 화면을 알아챌 수 있을 때까지 상시 마이크는 시작하지 않아요. 접근성을 켜면 그때부터 이름 부르기가 동작해요."
+                    : now && !wakeOnDeviceAvailable()
+                    ? "이름 부르기 듣기를 켰어요. 다만 이 기기에는 기기 안 음성 인식이 없어 이름 부르기가 동작하지 않을 수 있어요. 딸기를 두 번 눌러 그때그때 듣기를 써 주세요."
                     : now
                     ? "이름 부르기 듣기를 켰어요. “동치미”, “동치아!”, 지은 이름에 아·야를 붙여 부르면 “네!” 대답하고 들을게요. 기기 안에서만 듣고 서버로 보내지 않아요. 듣는 중에는 딸기 옆에 표시가 떠요. 숨기거나 앱을 끄거나 화면이 꺼지면 마이크도 바로 꺼져요."
                     : "이름 부르기 듣기를 껐어요. 마이크는 바로 꺼졌어요. 딸기를 두 번 누르면 그때만 들을게요.");
@@ -520,6 +522,16 @@ public class MainActivity extends Activity {
         if (!Flavor.PLAY) updateManager.checkOnStart();
     }
 
+
+    /** 이름 부르기 상시 듣기는 안드로이드 12 이상의 기기 안 음성 인식이 있어야 동작합니다. */
+    private boolean wakeOnDeviceAvailable() {
+        if (android.os.Build.VERSION.SDK_INT < 31) return false;
+        try {
+            return android.speech.SpeechRecognizer.isOnDeviceRecognitionAvailable(this);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
 
     private void refreshName() {
         if (nameLine == null) return;

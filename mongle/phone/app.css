@@ -1291,6 +1291,19 @@ body.sensitive-folder #listen-state {
   #bubble { max-width: min(320px, calc(100vw - 24px)); }
 }
 
+/* v98: 발밑 대파 AI 고유 번호. 몸을 따라다니고 화면 가장자리에서는 안쪽으로 밀린다. */
+.daepa-foot {
+  position: absolute; left: 50%; top: calc(100% - 2px);
+  transform: translateX(-50%) translateX(var(--foot-shift, 0px));
+  padding: 1px 5px; border-radius: 6px;
+  background: rgba(10, 18, 14, 0.62);
+  color: rgba(245, 240, 226, 0.92);
+  font-size: 8.5px; line-height: 1.25; font-weight: 600; letter-spacing: 0.01em;
+  white-space: nowrap; pointer-events: none; z-index: 3;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+body.screen-mode .daepa-foot, body.device-frame-on .daepa-foot { font-size: 7px; padding: 0.5px 4px; border-radius: 5px; }
+
 /* v64: 금융·결제·비밀번호 폴더에서는 딸기도 숨기고 멈춘다. 폴더를 닫으면 다시 보인다. */
 body.sensitive-folder #pet {
   opacity: 0 !important; visibility: hidden !important; pointer-events: none !important;
