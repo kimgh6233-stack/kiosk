@@ -1387,7 +1387,7 @@ export function parseCompanion(text) {
   if (/^춤(?:춰|춰줘|춰\s*주세요|추자)$/.test(t)) return { action: 'action_request', kind: 'dance' };
   if (/^(?:점프|뛰어)(?:해줘|해|해\s*주세요)?$/.test(t)) return { action: 'action_request', kind: 'jump' };
   if (/^손\s*흔들어(?:줘|주세요)?$/.test(t)) return { action: 'action_request', kind: 'wave' };
-  if (/^기지개(?:\s*켜줘|\s*켜|\s*켜\s*주세요)?$/.test(t)) return { action: 'action_request', kind: 'stretch' };
+  if (/^기지개(?:\s*켜줘|\s*켜|\s*켜\s*주세요|\s*켜자)?$/.test(t)) return { action: 'action_request', kind: 'stretch' };
   if (/^(?:인사해줘|인사해|고개\s*숙여줘|꾸벅\s*인사해줘)$/.test(t)) return { action: 'action_request', kind: 'bow' };
   if (/^박수\s*(?:쳐줘|쳐|쳐\s*주세요)?$/.test(t)) return { action: 'action_request', kind: 'clap' };
   if (/^윙크(?:해줘|해)?$/.test(t)) return { action: 'action_request', kind: 'wink' };
@@ -1454,6 +1454,10 @@ export function parseCompanion(text) {
   if (/^(?:사랑해|사랑해요)$/.test(t)) return { action: 'cheer', kind: 'love' };
   if (/^(?:보고\s*싶어|보고\s*싶다|보고\s*싶었어)$/.test(t)) return { action: 'cheer', kind: 'miss' };
   if (/^색깔\s*퀴즈\s*(?:내줘|내|하자|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'colorquiz' };
+  if (/^동물\s*퀴즈\s*(?:내줘|내|하자|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'animalquiz' };
+  if (/^숫자\s*퀴즈\s*(?:내줘|내|하자|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'numberquiz' };
+  if (/^계절\s*퀴즈\s*(?:내줘|내|하자|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'seasonquiz' };
+  if (/^(?:좋은\s*점심(?:이야|이에요)?|점심\s*인사\s*(?:해줘|해)?|맛점(?:해|하세요)?)$/.test(t)) return { action: 'cheer', kind: 'lunch' };
   if (/^과일\s*퀴즈\s*(?:내줘|내|하자|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'fruitquiz' };
   if (/^반대말\s*(?:퀴즈|놀이)?\s*(?:내줘|내|하자|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'antonym' };
   if (/^(?:동물\s*소리|동물\s*흉내)\s*(?:내줘|내|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'animal' };

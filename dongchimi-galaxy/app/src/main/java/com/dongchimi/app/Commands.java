@@ -4919,6 +4919,54 @@ public class Commands {
                     + ", " + round2(n.get(1) / len) + ")이에요.";
             return r;
         }
+        // 복소수 합(32차 추가): "복소수합 1 2 3 4"는 4+6i입니다.
+        if (flat.contains("복소수합") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 4) { r.reply = "실수부와 허수부 네 개를 말해 주세요. 예를 들면 복소수합 1 2 3 4예요."; return r; }
+            double re = n.get(0) + n.get(2);
+            double im = n.get(1) + n.get(3);
+            r.reply = "복소수 합은 약 " + round2(re)
+                    + (im < 0 ? " - " + round2(-im) : " + " + round2(im))
+                    + "i예요.";
+            return r;
+        }
+        // 행렬 합(32차 추가): "행렬합 1 2 3 4 5 6 7 8"은
+        // [[1,2],[3,4]]와 [[5,6],[7,8]]의 합 [[6,8],[10,12]]입니다.
+        if (flat.contains("행렬합") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 8) { r.reply = "행렬 성분 여덟 개를 말해 주세요. 예를 들면 행렬합 1 2 3 4 5 6 7 8이에요."; return r; }
+            r.reply = "행렬 합은 ((" + round2(n.get(0) + n.get(4))
+                    + ", " + round2(n.get(1) + n.get(5)) + "), ("
+                    + round2(n.get(2) + n.get(6)) + ", "
+                    + round2(n.get(3) + n.get(7)) + "))이에요.";
+            return r;
+        }
+        // 전치행렬(32차 추가): "전치행렬 1 2 3 4"는 [[1,3],[2,4]]입니다.
+        if (flat.contains("전치행렬") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 4) { r.reply = "행렬 성분 네 개를 말해 주세요. 예를 들면 전치행렬 1 2 3 4예요."; return r; }
+            r.reply = "전치행렬은 ((" + round2(n.get(0)) + ", "
+                    + round2(n.get(2)) + "), (" + round2(n.get(1))
+                    + ", " + round2(n.get(3)) + "))이에요.";
+            return r;
+        }
+        // 벡터 투영(32차 추가): "벡터투영 3 4 1 0"은
+        // (3,4)를 (1,0) 방향에 비춘 길이 3입니다. 비추는
+        // 벡터가 0이면 안내만 하고 계산하지 않습니다.
+        if (flat.contains("벡터투영") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            double baseLen = n.size() < 4 ? 0
+                    : Math.hypot(n.get(2), n.get(3));
+            if (n.size() < 4 || baseLen == 0) { r.reply = "벡터 성분 네 개를 말해 주세요. 뒤 벡터는 0이 아니어야 해요. 예를 들면 벡터투영 3 4 1 0이에요."; return r; }
+            double proj = (n.get(0) * n.get(2) + n.get(1) * n.get(3))
+                    / baseLen;
+            r.reply = "벡터 투영 길이는 약 " + round2(proj) + "이에요.";
+            return r;
+        }
         // 원 넓이·둘레만 말하고 반지름·지름을 안 말하면 안내합니다.
         if ((flat.contains("원넓이") || flat.contains("원둘레"))
                 && !flat.contains("싫")) {

@@ -1,6 +1,6 @@
 // 동치미 오프라인 껍데기: 새 파일이 있으면 먼저 받고, 인터넷이 없을 때만 저장된 화면을 쓴다.
-const CACHE = 'dongchimi-v88';
-const SHELL = ['./', './index.html', './app.css?v=88', './app.js?v=88', './commands.js?v=88', './icons.js?v=88', './scan.js?v=88', './mongle-hood.js?v=88', './manifest.webmanifest', './faces3d.js?v=88'];
+const CACHE = 'dongchimi-v89';
+const SHELL = ['./', './index.html', './app.css?v=89', './app.js?v=89', './commands.js?v=89', './icons.js?v=89', './scan.js?v=89', './mongle-hood.js?v=89', './manifest.webmanifest', './faces3d.js?v=89'];
 
 self.addEventListener('install', (event) => {
   // 설치 때 HTTP 캐시에 남은 옛 index/app.js를 새 캐시에 넣지 않게 reload로 받는다.
@@ -27,7 +27,7 @@ self.addEventListener('fetch', (event) => {
         // 넣어 두면 오프라인에서 옛 코드가 되살아나거나 명령이 다시 실행될 수 있다.
         const fileVer = url.searchParams.get('v');
         if (response && response.ok && url.origin === self.location.origin
-            && (!fileVer || fileVer === '88')
+            && (!fileVer || fileVer === '89')
             && !url.searchParams.has('t') && !url.searchParams.has('check') && !url.searchParams.has('u')
             && !url.searchParams.has('cmd') && !url.searchParams.has('visit')) {
           const copy = response.clone();

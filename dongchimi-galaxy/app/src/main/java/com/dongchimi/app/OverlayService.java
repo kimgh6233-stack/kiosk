@@ -346,6 +346,10 @@ public class OverlayService extends Service {
 
     /** 접근성 서비스가 금융·결제·비밀번호 화면을 감지하면 즉시 숨고 조용해집니다. */
     public static void setSensitiveHidden(boolean hidden) {
+        // 금융·결제·비밀번호 화면이 뜨는 순간 음성 화면
+        // 마이크도 바로 끕니다. 오버레이 숨김 약속이 실행될
+        // 때까지 기다리지 않습니다.
+        if (hidden) VoiceActivity.finishFromSensitive();
         OverlayService service = running;
         if (service == null || service.destroyed) return;
         service.handler.post(() -> {
@@ -1379,6 +1383,20 @@ public class OverlayService extends Service {
         root.setOnTouchListener((v, e) -> {
             // 합성 터치는 빈 공간 누름으로도 세지 않습니다.
             if (syntheticTapGuard()) return false;
+            // 직접 듣는 중에 창 밖을 누르면 다른 앱으로 옮기는
+            // 것으로 보고 마이크를 바로 끕니다. 접근성이 꺼져
+            // 있어 앞 앱 변화를 못 받는 경우에도, 금융 앱
+            // 아이콘을 눌러 옮긴 뒤 마이크가 남지 않습니다.
+            // 이름 부르기 듣기는 다른 앱 위에서도 이어지는
+            // 기본 동작이라 그대로 둡니다.
+            if (e.getActionMasked() == MotionEvent.ACTION_OUTSIDE
+                    && (inlineListening || inlinePending)) {
+                cancelInlineListening();
+                acting = false;
+                inlineStartPackage = "";
+                if (!overlayBlocked()) scheduleWakeRetry(1200);
+                return false;
+            }
             if (e.getActionMasked() == MotionEvent.ACTION_OUTSIDE
                     || e.getActionMasked() == MotionEvent.ACTION_DOWN) {
                 float rawX = e.getRawX();

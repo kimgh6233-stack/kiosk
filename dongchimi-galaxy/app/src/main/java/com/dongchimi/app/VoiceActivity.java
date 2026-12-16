@@ -76,6 +76,24 @@ public class VoiceActivity extends Activity {
         });
     }
 
+    /**
+     * 금융·결제·비밀번호 화면이 옆 창에 뜨는 순간 음성 화면
+     * 마이크를 바로 끕니다. 살아 있음 검사의 다음 차례(최대
+     * 1.25초 뒤)를 기다리지 않습니다. 명령을 이미 받아 실행
+     * 중인 경우(handled)는 마이크가 이미 꺼져 있으므로, 사용자가
+     * 시킨 앱 열기까지 취소하지 않게 화면은 닫지 않습니다.
+     */
+    public static void finishFromSensitive() {
+        VoiceActivity v = runningVoice;
+        if (v == null) return;
+        v.handler.post(() -> {
+            v.explicitListenArmed = false;
+            v.stopRecognizerNow();
+            v.stopAlive();
+            if (!v.handled && !v.isFinishing()) v.finish();
+        });
+    }
+
     private boolean petHidden() {
         return getSharedPreferences("dongchimi_pet", MODE_PRIVATE)
                 .getBoolean("pet_hidden", false);
@@ -219,7 +237,15 @@ public class VoiceActivity extends Activity {
         });
         String pendingWho = getIntent() == null ? null
                 : getIntent().getStringExtra("pending_call_who");
-        if (pendingWho != null && !pendingWho.isEmpty()) {
+        if (savedInstanceState != null) {
+            // 분할 화면 진입·접기 펴기·글자 크기 변경으로 화면이
+            // 재생성된 경우입니다. 사용자가 직접 다시 연 것이
+            // 아니므로 마이크 권한 창을 새로 띄우거나, 옛 전화
+            // 요청을 다시 실행하거나, 마이크를 저절로 켜지
+            // 않습니다. 옆 창에 금융 화면이 있어도 옛 상태로
+            // 되살아나지 않게, 다시 말하기 버튼을 눌러야 듣습니다.
+            explicitListenArmed = false;
+        } else if (pendingWho != null && !pendingWho.isEmpty()) {
             // 플로팅에서 "엄마한테 전화 걸어줘"를 듣고 넘어온 경우입니다.
             // 연락처 허용을 물어보고, 허용하면 바로 다시 찾아 전화 앱을 엽니다.
             handled = true;
@@ -267,13 +293,6 @@ public class VoiceActivity extends Activity {
             micPermissionRequestedAt =
                         System.currentTimeMillis();
             requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
-        } else if (savedInstanceState != null) {
-            // 분할 화면 진입·접기 펴기·글자 크기 변경으로 화면이
-            // 재생성된 경우입니다. 사용자가 직접 다시 연 것이
-            // 아니므로 마이크를 저절로 켜지 않습니다. 옆 창에
-            // 금융 화면이 있어도 옛 상태로 되살아나지 않게,
-            // 다시 말하기 버튼을 눌러야 듣습니다.
-            explicitListenArmed = false;
         } else {
             // 사용자가 직접 연 음성 화면이라 처음 한 번만 듣기를 무장합니다.
             armExplicitListen();
@@ -452,11 +471,13 @@ public class VoiceActivity extends Activity {
         // 시작해야 마이크가 켜집니다. 다만 사용자가 직접 연 처음 한
         // 번만입니다. 다른 앱으로 나갔다가 돌아온 것만으로는 마이크가
         // 다시 켜지지 않고, 다시 말하기 버튼을 눌러야 듣습니다.
-        // 직접 연 지 오래됐으면(다른 앱을 거쳐 한참 뒤 돌아온 경우)
-        // 저절로 켜지 않고 다시 말하기 버튼을 보여 줍니다.
+        // 직접 연 표시가 오래됐으면 저절로 켜지 않고 다시 말하기 버튼을
+        // 보여 줍니다. 직접 연 화면은 곧바로
+        // 앞에 오므로 15초면 충분하고, 다른 앱을 거쳐 한참
+        // 뒤 돌아온 경우에는 마이크가 저절로 켜지지 않습니다.
         if (explicitListenArmed
                 && System.currentTimeMillis() - explicitListenArmedAt
-                        > 180000L) {
+                        > 15000L) {
             explicitListenArmed = false;
         }
         if (explicitListenArmed && !handled && !listening && !retryShown
@@ -522,8 +543,9 @@ public class VoiceActivity extends Activity {
             // 허용 창을 오래 띄워 둔 채 다른 앱을 거쳐 한참 뒤
             // 돌아온 경우, 돌아온 것만으로 마이크를 켜지 않고
             // 다시 말하기 버튼을 보여 줍니다.
-            if (petHidden()) {
+            if (petHidden() || ChatTapService.isSensitiveScreen()) {
                 // 숨긴 뒤 늦게 허용돼도 마이크를 켜지 않습니다.
+                // 금융·결제·비밀번호 화면이 뜬 뒤도 같습니다.
                 explicitListenArmed = false;
                 stopRecognizerNow();
                 finish();
@@ -542,6 +564,14 @@ public class VoiceActivity extends Activity {
         } else if (requestCode == REQ_MIC) {
             showMicGuide();
         } else if (requestCode == 22) {
+            if (petHidden() || ChatTapService.isSensitiveScreen()) {
+                // 숨긴 뒤나 금융 화면이 뜬 뒤 늦게 허용돼도
+                // 전화 앱이나 연락처를 열지 않습니다.
+                explicitListenArmed = false;
+                stopRecognizerNow();
+                finish();
+                return;
+            }
             // 연락처 허용 뒤 바로 다시 찾아 전화 앱을 엽니다.
             String who = pendingCallWho == null ? "엄마" : pendingCallWho;
             String number = grantResults.length > 0
