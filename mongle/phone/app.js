@@ -1,8 +1,8 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=92';
-import { FACE_3D } from './faces3d.js?v=92';
+import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=94';
+import { FACE_3D } from './faces3d.js?v=94';
 
-const VER = '92';             // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
+const VER = '94';             // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
 let lastErrorToastAt = 0;
 function showToast(message, ms = 4200) {
   try {
@@ -108,6 +108,7 @@ function setListenState(text, on = false) {
 // 앱을 안내할 때는 입력창과 키보드를 닫아 아래 독을 가리지 않는다.
 function closeKeyboard() {
   document.body.classList.remove('typing', 'show-ask');
+  try { invalidateLayoutCache(); } catch { /* 초기화 전이면 그대로 */ }   // 무대 크기가 바뀌었을 수 있다
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   if (input) input.blur();
   window.scrollTo(0, 0);
@@ -116,6 +117,7 @@ function openAsk() {
   // 아이콘 자리 안내·고르기 중에는 입력창이 아이콘을 가리면 안 된다
   if (document.body.classList.contains('wait-tap') || document.body.classList.contains('picking')) return false;
   document.body.classList.add('show-ask');
+  try { invalidateLayoutCache(); } catch { /* 초기화 전이면 그대로 */ }
   // 두 번 누른 손가락 동작 안에서 바로 초점을 줘야 아이폰 키보드가 올라온다
   input.focus();
   return true;
@@ -516,7 +518,7 @@ let talkSeq = 0;
 function talk(text) {
   try {
   // 숨김·초점 잃음·금융 폴더·새 버전 확인 중에는 늦게 온 말도 소리 내지 않는다.
-  if (document.hidden || micSuspended || !micWindowFocused || window.__dongchimiUpdatePending) return;
+  if (document.hidden || micSuspended || !micWindowFocused || window.__dongchimiUpdatePending || window.__dongchimiUpdateChecking || updateHold || updateChecking > 0) return;   // 새 버전 확인 중에도 소리 내지 않는다
   try { if (sensitiveFolderOpen()) return; } catch { /* 초기화 전이면 그대로 진행 */ }
   if (!store.voice || !('speechSynthesis' in window)) return;
   const seq = ++talkSeq;
@@ -546,6 +548,26 @@ let blockTrip = 0;              // 블록 등반 순번. 0이 아니면 등반 �
 const blockTracker = createBlockTracker(BLOCK_STABLE_MS);
 let keyboardInset = 0;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+// 딸기 위치(st)는 화면 좌표다. 사진 바탕에서는 무대가 화면 전체라 같지만,
+// 검은 배경에서는 무대가 머리글 아래에서 시작하므로, 그릴 때 무대 위치를 빼야
+// 아래쪽으로 밀려 잘리거나 아래쪽에만 머무는 일이 없다.
+function stageBox() {
+  try {
+    const r = stageRect();
+    if (r && r.width > 0 && r.height > 0) return { left: r.left, top: r.top, w: r.width, h: r.height, bottom: r.top + r.height, right: r.left + r.width };
+  } catch { /* 무대를 못 재면 화면 전체로 본다 */ }
+  return { left: 0, top: 0, w: innerWidth, h: innerHeight, bottom: innerHeight, right: innerWidth };
+}
+// 기기 틀(삼성 폰·패드·노트북 테스트)의 화면 좌표 자리. 무대 크기에 맞춰 그린다.
+function deviceFrameRectNow() {
+  try {
+    if (!deviceMode) return null;
+    const sb = stageBox();
+    const rect = deviceFrameRect(deviceMode, sb.w, sb.h, { topReserve: 54, bottomReserve: 14 });
+    if (!rect) return null;
+    return { ...rect, x: rect.x + sb.left, y: rect.y + sb.top };
+  } catch { return null; }
+}
 // 딸기가 실제로 닿을 수 있는 범위. 목표 고르기·벽 클램프가 같은 함수를 써야
 // 벽에서 닿지 않는 목표를 향해 제자리 걷기를 하지 않는다.
 function reachableRange() {
@@ -554,11 +576,13 @@ function reachableRange() {
   const insetX = (W - visualW) / 2;
   const padX = 12;   // 흔들림·기울임만큼만 여유를 둔다. 더 크면 가장자리 아이콘 위에 가운데로 못 선다
   const offX = clamp(st.pageOffsetX || 0, -28, 28);
-  const minX = padX - insetX - offX;
-  const minY = safeTop() + 12 - (H - visualH);
+  const sb = stageBox();
+  const minX = sb.left + padX - insetX - offX;
+  const minY = Math.max(safeTop() + 2, sb.top + 6) + 10 - (H - visualH);
   return {
-    minX, maxX: Math.max(minX, innerWidth - W + insetX - padX - offX),
-    minY, maxY: Math.max(minY, innerHeight - H - 18 - (keyboardInset > 80 ? keyboardInset + 72 : 0)),   // 발밑 번호·그림자가 아래에서 잘리지 않게 18px 비운다
+    minX, maxX: Math.max(minX, sb.right - W + insetX - padX - offX),
+    // 발밑 번호·그림자가 잘리지 않게 18px 비운다. 키보드 여백은 무대 아래와 겹쳐 두 번 빼지 않는다.
+    minY, maxY: Math.max(minY, Math.min(sb.bottom, keyboardInset > 80 ? innerHeight - keyboardInset - 54 : sb.bottom) - H - 18),
   };
 }
 // min>max로 뒤집힌 범위를 바로잡고, 닿을 수 있는 범위와 겹치는 부분만 남긴다.
@@ -582,7 +606,7 @@ function folderLane() {
   }
   const rect = folderPanelRectCache;
   const visualH = H * 0.78;
-  let bottomLimitY = Math.max(safeTop() + 2 - (H - visualH), innerHeight - H - 18);   // 발밑까지 화면 안에
+  let bottomLimitY = Math.max(safeTop() + 2 - (H - visualH), stageBox().bottom - H - 18);   // 발밑까지 무대 안에
   if (screenMode()) bottomLimitY = Math.min(bottomLimitY, Math.max(safeTop() + 2 - (H - visualH), dockSearchTop() - 8 - H));   // 폴더 길에서도 독·검색을 가리지 않는다
   let belowY = Math.min(rect.bottom + 10 - (H - visualH), bottomLimitY);
   // 키보드가 올라오면 패널 아래 길이 키보드 뒤로 숨지 않게 키보드 위로 당긴다.
@@ -616,7 +640,7 @@ function petProtectedRects() {
     return rects;
   }
   if (deviceMode) {
-    const rect = deviceFrameRect(deviceMode, innerWidth, innerHeight);
+    const rect = deviceFrameRectNow();
     if (rect) {
       const f = DEVICE_FRAMES[deviceMode];
       rects.push({ left: rect.x, top: rect.y + rect.h - f.bottom + 18, w: rect.w, h: f.bottom - 18, kind: 'dock' });
@@ -638,6 +662,16 @@ function petProtectedRects() {
     } catch { /* 폴더 자리를 모르면 독·검색만 피한다 */ }
   } else if (homePage === 1) {
     rects.push({ left: 0, top: innerHeight - 152, w: innerWidth, h: 152, kind: 'dock' });
+  } else if (homePage === 2) {
+    // 앱 보관함 카드 위에 오래 서지 않게, 보이는 카드 자리를 보호 영역으로 본다.
+    try {
+      for (const card of document.querySelectorAll('.library-card, .library-search')) {
+        const cr = card.getBoundingClientRect();
+        if (cr.width > 0 && cr.height > 0 && cr.bottom > 0 && cr.top < innerHeight) {
+          rects.push({ left: cr.left, top: cr.top, w: cr.width, h: cr.height, kind: 'folder' });
+        }
+      }
+    } catch { /* 카드를 못 재면 검색·독만 피한다 */ }
   }
   return rects;
 }
@@ -651,7 +685,7 @@ function petCoverScore(x, y) {
   const scale = petScaleNow();
   const body = { left: x + (W - W * scale) / 2, top: y + (H - H * scale), w: W * scale, h: H * scale };
   let score = 0;
-  for (const r of petProtectedRects()) score += rectOverlapPx(body, r) * (r.kind === 'folder' ? 1 : 6);
+  for (const r of petProtectedRects()) score += rectOverlapPx(body, r) * (r.kind === 'folder' ? 3 : 8);   // 폴더·카드도 오래 가리지 않게 무겁게 본다
   return score;
 }
 function area() {
@@ -663,19 +697,20 @@ function area() {
   }
   // 기기 틀(삼성 폰·패드·노트북 테스트): 틀 안에서만, 상태 표시줄·검색·독을 피해 다닌다.
   if (deviceMode) {
-    const rect = deviceFrameRect(deviceMode, r.width, r.height);
+    const rect = deviceFrameRectNow();
     const safe = deviceSafeArea(deviceMode, rect, W, H, { keyboardInset, viewportH: r.height });
     if (safe) return normArea(safe);
   }
+  const sb = stageBox();
   // 옆 페이지: 동치미 아이콘(위 왼쪽)과 검색 표시·독 폴더(아래)를 피해 가운데 빈 곳을 돌아다닌다.
   if (document.body.dataset.homePage === '1') {
     return normArea({ minX: 10, maxX: Math.max(10, r.width - W - 10),
-      minY: safeTop() + 150, maxY: Math.max(safeTop() + 150, r.height - H - 175) });
+      minY: safeTop() + 150, maxY: Math.max(safeTop() + 150, sb.bottom - H - 175) });
   }
-  // 앱 보관함: 카드가 스크롤되는 화면이라 아래쪽 길에서만 오간다. 터치는 카드로 통과한다.
+  // 앱 보관함: 아래쪽에만 머물지 않게 화면 곳곳을 다니되, 쉬는 자리는 카드·검색을 피해 고른다.
   if (document.body.dataset.homePage === '2') {
-    const laneY = Math.max(safeTop() + 80, r.height - H - 18);
-    return normArea({ minX: 10, maxX: Math.max(10, r.width - W - 10), minY: laneY, maxY: laneY });
+    return normArea({ minX: 10, maxX: Math.max(10, r.width - W - 10),
+      minY: safeTop() + 120, maxY: Math.max(safeTop() + 120, sb.bottom - H - 40) });
   }
   const kbReserve = keyboardInset > 80 ? keyboardInset + 72 : 0;
   if (screenMode()) {
@@ -685,24 +720,26 @@ function area() {
     const maxY = Math.max(minY, dockSearchTop() - 8 - H - kbReserve);
     return normArea({ minX: 10, maxX: Math.max(10, r.width - W - 10), minY, maxY });
   }
-  // 사진 바탕이 없어도 아래쪽에만 머물지 않게 화면 곳곳을 다닌다(위쪽 이름 글자는 피한다).
-  return normArea({ minX: 10, maxX: Math.max(10, r.width - W - 10), minY: Math.max(safeTop() + 84, r.height * 0.16), maxY: r.height - H - Math.max(18, kbReserve) });
+  // 사진 바탕이 없어도 아래쪽에만 머물지 않게 무대 곳곳을 다닌다(머리글은 무대 위에 있다).
+  return normArea({ minX: sb.left + 10, maxX: Math.max(sb.left + 10, sb.right - W - 10),
+    minY: sb.top + Math.max(10, sb.h * 0.06),
+    maxY: Math.min(sb.bottom, keyboardInset > 80 ? innerHeight - keyboardInset - 54 : sb.bottom) - H - 18 });
 }
 function pickTarget() {
   const a = area();
   // 후보를 여럿 보고 독·검색·폴더를 가장 덜 가리는 자리를 고른다.
   // 너무 가까운 자리만 고르면 멈춘 것처럼 보이니 거리도 함께 본다.
   let best = null, bestScore = Infinity;
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 28; i++) {
     const x = a.minX + Math.random() * Math.max(0, a.maxX - a.minX);
     const y = a.minY + Math.random() * Math.max(0, a.maxY - a.minY);
     const dist = Math.hypot(x - st.x, y - st.y);
-    const score = petCoverScore(x, y) + (dist < 72 ? (72 - dist) * 14 : 0) + Math.random() * 260;
+    const score = petCoverScore(x, y) + (dist < 72 ? (72 - dist) * 14 : 0) + Math.random() * 120;
     if (score < bestScore) { bestScore = score; best = { x, y }; }
   }
   st.tx = best.x; st.ty = best.y;
-  // 멀면 뛰고 가까우면 걷는다. 걷기를 시작하는 모든 자리에서 같은 기준으로 정한다.
-  st.run = Math.hypot(st.tx - st.x, st.ty - st.y) > 280;
+  // 멀면 뛰고 가까우면 걷는다. 위로 멀리 갈 때도 뛰어서 뒷모습이 오래 보이지 않게 한다.
+  st.run = Math.hypot(st.tx - st.x, st.ty - st.y) > 280 || st.ty - st.y < -150;
   setFacing(st.tx < st.x);
 }
 // 혼잣말·쓰다듬을 때 대사 (공유판 2026-12-14 뮤즈 대사 목록 그대로, 표정 함께)
@@ -1024,19 +1061,21 @@ function tickFrame(now) {
   } else if (now < st.bonk) {
     // 아이콘을 툭 치는 순간
     lift = -8; sx = 1.12; sy = 0.82;
-  } else if (!st.jump && !blockTrip && !st.onBlock && alive() && now >= placeStayUntil
-      && now - lastAsideAt > 4000 && petCoverScore(st.x, st.y) > 900) {
-    // 독·검색·폴더를 가린 채 쉬고 있으면 안전 영역의 덜 가리는 자리로 비켜난다.
+  } else if (!st.jump && !blockTrip && !st.onBlock && alive()
+      && now - lastAsideAt > 2500 && petCoverScore(st.x, st.y) > (now >= placeStayUntil ? 350 : 1400)) {
+    // 독·검색·폴더·카드를 가린 채 쉬고 있으면 덜 가리는 자리로 비켜난다.
+    // 클릭한 자리 머무르기 중에도 강하게 가리면 기다리지 않는다.
     lastAsideAt = now;
+    placeStayUntil = 0;
     st.act = null;
-    pickTarget(); st.run = false; st.mode = 'walk'; pet.classList.add('walking');
+    pickTarget(); st.mode = 'walk'; pet.classList.add('walking');
   } else if (screenMode() && !blockTrip && !st.onBlock && now >= placeStayUntil && !document.body.classList.contains('carrying') && !pending && !picking && !learning && !document.body.classList.contains('folder-open')
       && !document.body.classList.contains('page-open') && (st.y < frameArea().minY - 2 || st.y > frameArea().maxY + 2)
       && !(st.mode === 'walk' && st.ty >= frameArea().minY && st.ty <= frameArea().maxY)) {
     // 오래 쉰 뒤에야 빈 공간으로 천천히 걸어 돌아간다(뛰지 않는다).
     // 클릭한 곳·아이콘 곁에서는 placeStayUntil까지 그 자리에서 둘러보고 앉는다.
     st.act = null;
-    pickTarget(); st.run = false; st.mode = 'walk'; pet.classList.add('walking');
+    pickTarget(); st.mode = 'walk'; pet.classList.add('walking');
   } else if (st.mode === 'walk' && (alive() || st.groundTrip)) {
     // 화면·키보드·폴더가 바뀌어 목표가 닿을 수 없는 곳이 되면 목표를 범위 안으로 당긴다.
     // 닿지 않는 목표를 향해 제자리에서 영원히 걷는 멈춤을 막는다.
@@ -1147,6 +1186,10 @@ function tickFrame(now) {
   if (currentView.startsWith('back')) {
     if (!backViewSince) backViewSince = now;
     else if (now - backViewSince > 1400 && !st.jump && !st.groundTrip && st.mode !== 'walk' && st.mode !== 'block') requestView('front');
+    else if (now - backViewSince > 1800 && st.mode === 'walk' && !st.jump) {
+      // 위로 오래 걸을 때는 뛰기로 바꿔 뒷모습 구간을 짧게 끝낸다.
+      st.run = true;
+    }
   } else backViewSince = 0;
   // 가만히 있을 때도 숨 쉬듯 부드럽게 움직이고, 가끔 눈을 깜빡인다
   if (!st.jump && !(now < st.bonk)) {
@@ -1254,8 +1297,11 @@ function tickFrame(now) {
   }
   st.pageOffsetX = clamp(st.pageOffsetX || 0, -28, 28);
   const reach = reachableRange();   // 목표 고르기와 같은 도달 가능 범위
-  st.x = clamp(st.x, reach.minX, reach.maxX);
-  st.y = clamp(st.y, reach.minY, reach.maxY);
+  // 화면 크기·키보드가 바뀌어 범위가 줄어도 한 번에 튀지 않고 빠르게 미끄러져 들어온다.
+  const clampStep = Math.max(2, 420 * dt);
+  const cxTo = clamp(st.x, reach.minX, reach.maxX), cyTo = clamp(st.y, reach.minY, reach.maxY);
+  st.x += clamp(cxTo - st.x, -clampStep, clampStep);
+  st.y += clamp(cyTo - st.y, -clampStep, clampStep);
   const aliveTilt = now < lookUntil && now >= danceUntil && !st.act ? lookTilt : 0;
   const aliveShift = now < lookUntil && now >= danceUntil && !st.act ? lookShift : 0;
   // 가장자리에서는 기울임·흔들림을 남은 자리만큼만 써서 귀·몸통이 화면 밖으로 잘리지 않게 한다.
@@ -1280,7 +1326,8 @@ function tickFrame(now) {
   setDataset(pet, 'dancing', now < danceUntil ? '1' : '0');
   setDataset(pet, 'act', st.act ? st.act.kind : st.mode);
   setDataset(pet, 'hearing', hearing() ? '1' : '0');
-  setStyle(pet, 'transform', `translate(${(st.x + (st.pageOffsetX || 0)).toFixed(2)}px, ${(st.y + (st.pageOffsetY || 0)).toFixed(2)}px) rotate(${st.tilt || 0}deg)`);
+  const sbNow = stageBox();
+  setStyle(pet, 'transform', `translate(${(st.x - sbNow.left + (st.pageOffsetX || 0)).toFixed(2)}px, ${(st.y - sbNow.top + (st.pageOffsetY || 0)).toFixed(2)}px) rotate(${st.tilt || 0}deg)`);   // 화면 좌표를 무대 좌표로 바꿔 그린다
   if (bubble.classList.contains('show')) placeBubble();
 }
 let tickStarted = false;
@@ -1323,7 +1370,7 @@ function bubbleProtectedRects(r) {
       || (document.querySelector('.folder-panel') || {}).getBoundingClientRect?.();
     if (panel) add(panel.left, panel.top, panel.width, panel.height);
   } else if (deviceMode) {
-    const rect = deviceFrameRect(deviceMode, innerWidth, innerHeight);
+    const rect = deviceFrameRectNow();
     if (rect) {
       const f = DEVICE_FRAMES[deviceMode];
       add(rect.x, rect.y + rect.h - f.bottom + 18, rect.w, f.bottom - 18);   // 독·작업 표시줄
@@ -1368,13 +1415,14 @@ function placeBubble() {
   bubble.classList.remove('fixed');
   // 말풍선은 딸기 쪽에 붙는다: 위 → 아래 → 옆 순으로 자리가 있는 쪽을 고르고,
   // 가장자리에서는 화면 안으로 접히며 꼬리가 딸기 중심을 따라간다.
-  const cx = st.x + (st.pageOffsetX || 0) + W / 2;
+  const sbB = stageBox();
+  const cx = st.x - sbB.left + (st.pageOffsetX || 0) + W / 2;
   const bScale = petScaleNow();
   const liftPx = (st.liftVisual || 0) * bScale;
-  const visualTop = st.y + (st.pageOffsetY || 0) + (H - H * bScale) - liftPx;
-  const visualBottom = st.y + (st.pageOffsetY || 0) + H - liftPx;
-  const visualLeft = st.x + (st.pageOffsetX || 0) + (W - W * bScale) / 2;
-  const visualRight = st.x + (st.pageOffsetX || 0) + W - (W - W * bScale) / 2;
+  const visualTop = st.y - sbB.top + (st.pageOffsetY || 0) + (H - H * bScale) - liftPx;
+  const visualBottom = st.y - sbB.top + (st.pageOffsetY || 0) + H - liftPx;
+  const visualLeft = st.x - sbB.left + (st.pageOffsetX || 0) + (W - W * bScale) / 2;
+  const visualRight = st.x - sbB.left + (st.pageOffsetX || 0) + W - (W - W * bScale) / 2;
   const cy = visualTop + (H * bScale) / 2;
   const aboveTop = visualTop - bh - 10;
   const belowTop = visualBottom + 10;
@@ -1434,6 +1482,7 @@ document.addEventListener('visibilitychange', () => {
 // ---------- 음성 인식 ----------
 const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null;
+let recSeq = 0;   // 한 번 듣기 순번. 터치로 끊은 인식기의 늦은 신호는 이 값으로 버린다
 let listening = false;
 let recStarting = false;
 // 앱을 벗어나면 마이크를 확실히 끈다. 통화·동영상 촬영을 방해하지 않게,
@@ -1548,7 +1597,7 @@ function resumeMic() {
 let tapInterrupt = false;   // 아이콘 터치가 듣기를 끊었을 때 안내가 다시 뜨지 않게
 function listen(auto = false) {
   if (auto && !wakeArmed) return;   // 자동 듣기는 이름 호출을 직접 켠 경우에만. 글자로 부른 경우 등에는 켜지 않는다
-  if (sensitiveFolderOpen() || diagRunning) return;   // 금융·결제·비밀번호 폴더와 음성 점검 중에는 새 버전 확인 중이어도 듣기 예약을 남기지 않는다(폴더를 닫을 때 저절로 켜지지 않게)
+  if (sensitiveFolderOpen() || diagRunning || overlayOpen()) return;   // 금융 폴더·음성 점검·설정 중에는 새 버전 확인 중이어도 듣기 예약을 남기지 않는다(닫을 때 저절로 켜지지 않게)
   if (window.__dongchimiUpdatePending || window.__dongchimiUpdateChecking || updateHold || updateChecking > 0) {
     if (!auto && !window.__dongchimiUpdatePending) pendingDirectListen = { at: Date.now(), gen: micGeneration };
     setListenState('새 버전 확인 중이에요 · 확인이 끝나면 바로 들을게요'); return;
@@ -1568,6 +1617,8 @@ function listen(auto = false) {
   if (pending) clearPending();
   const mine = new Rec();
   rec = mine;
+  tapInterrupt = false;   // 옛 터치 중단 표시가 새 듣기의 종료를 가로채지 않게
+  const mySeq = ++recSeq;
   mine.lang = 'ko-KR';
   mine.interimResults = true;
   mine.maxAlternatives = 1;
@@ -1586,7 +1637,7 @@ function listen(auto = false) {
   mine.onstart = () => {
     clearTimeout(startWatch);
     if (startTimedOut) { stopRecognition(mine); return; }   // 시간 초과로 버린 인식기가 늦게 켜지면 바로 끈다
-    if (myGen !== micGeneration || !micForeground()) { recStarting = false; listening = false; micBtn.classList.remove('on'); stopRecognition(mine); return; }   // 시작 신호가 숨긴 뒤 오면 바로 끈다(상태도 함께 정리)
+    if (myGen !== micGeneration || mySeq !== recSeq || !micForeground() || overlayOpen() || sensitiveFolderOpen()) { recStarting = false; listening = false; micBtn.classList.remove('on'); stopRecognition(mine); return; }   // 시작 신호가 숨긴 뒤·터치로 끊은 뒤·설정/금융 폴더가 열린 뒤 오면 바로 끈다
     recStarting = false;
     listening = true; st.busy = true; micBtn.classList.add('on'); setListenState('듣고 있어요', true);
     st.act = null; if (st.mode === 'rest') st.until = Math.min(st.until, performance.now() + 500);
@@ -1597,7 +1648,7 @@ function listen(auto = false) {
   };
   let wakeTimer = null;
   mine.onresult = (e) => {
-    if (myGen !== micGeneration || document.hidden || micSuspended || overlayOpen() || sensitiveFolderOpen() || !micForeground()) return;   // 끈 뒤·숨긴 뒤·설정/금융 폴더가 열린 뒤 늦게 온 결과는 쓰지 않는다(말풍선을 되살리지 않는다)
+    if (myGen !== micGeneration || mySeq !== recSeq || document.hidden || micSuspended || overlayOpen() || sensitiveFolderOpen() || !micForeground()) return;   // 끈 뒤·숨긴 뒤·설정/금융 폴더가 열린 뒤 늦게 온 결과는 쓰지 않는다(말풍선을 되살리지 않는다)
     if (performance.now() < talkMuteUntil) return;   // 딸기 자기 목소리는 명령으로 듣지 않는다
     let t = '';
     for (const r of e.results) { t += r[0].transcript; if (r.isFinal) finalText = t; }
@@ -1619,7 +1670,7 @@ function listen(auto = false) {
     recStarting = false;
     listening = false; micBtn.classList.remove('on');
     if (rec === mine) rec = null;
-    if (gen !== micGeneration || !micForeground()) { st.busy = false; return; }   // 숨긴 뒤 도착한 종료 신호로 명령·재시작하지 않는다(상태는 정리)
+    if (gen !== micGeneration || mySeq !== recSeq || !micForeground()) { tapInterrupt = false; st.busy = false; return; }   // 숨긴 뒤·터치로 끊은 뒤 도착한 종료 신호로 명령·재시작하지 않는다
     if (tapInterrupt) { tapInterrupt = false; st.busy = false; hideBubble(); scheduleWake(700); return; }
     // 실제로 들린 말만 (말풍선 글자를 들은 말로 착각하지 않게)
     const t = (finalText || heard).trim();
@@ -1671,7 +1722,7 @@ let nextWakeAt = 0;   // 이 시각 전에는 700ms 인터벌이 백오프를 �
 function tryPendingDirectListen() {
   const pd = pendingDirectListen;
   if (!pd) return;
-  if (pd.gen !== micGeneration || Date.now() - pd.at >= 12000) { pendingDirectListen = null; return; }
+  if (pd.gen !== micGeneration || Date.now() - pd.at >= 5000) { pendingDirectListen = null; return; }   // 오래된 예약이 뒤늦게 마이크를 켜지 않게
   if (sensitiveFolderOpen()) { pendingDirectListen = null; return; }   // 금융 폴더에 들어간 예약 듣기는 버린다. 닫아도 저절로 켜지지 않는다
   if (!micForeground() || overlayOpen() || diagRunning || pending || picking || learning) return;   // 앱 열기·고르기 중에는 예약 듣기를 시작하지 않는다
   pendingDirectListen = null;
@@ -1713,7 +1764,7 @@ function startWake() {
   r.onstart = () => {
     wakeStarted = true; clearTimeout(wakeStartWatch);
     // 시작 신호가 앱을 벗어난 뒤 늦게 오면 그 자리에서 끈다(주황 표시가 남지 않게).
-    if (gen !== micGeneration || !micForeground()) { if (wakeRec === r) wakeRec = null; stopRecognition(r); return; }
+    if (gen !== micGeneration || !micForeground() || overlayOpen() || sensitiveFolderOpen()) { if (wakeRec === r) wakeRec = null; if (sensitiveFolderOpen()) disarmWake(); stopRecognition(r); return; }   // 설정·금융 폴더가 열린 뒤 늦게 켜진 이름 호출도 그 자리에서 끈다
     setWakeState();
   };
   let fired = false, cmd = '', timer = null;
@@ -1921,6 +1972,8 @@ if (window.__dongchimiUpdateCheck) window.__dongchimiUpdateCheck.then(releaseUpd
 else releaseUpdateHold(false);
 document.addEventListener('pointerdown', (e) => {
   if (!e.isTrusted) return;   // 코드가 만든 합성 터치(아이콘 누른 표시)는 손가락이 아니다. 앱을 벗어난 뒤 도착해도 마이크를 되살리지 않는다
+  // 예약 듣기가 있는 동안 다른 곳을 누르면 그 뜻이 바뀐 것으로 보고 예약을 버린다.
+  if (pendingDirectListen && !(e.target.closest && e.target.closest('#pet, #mic'))) pendingDirectListen = null;
   micWindowFocused = true;   // 화면을 직접 누른 것은 이 앱이 앞에 있다는 뜻이다
   // 업데이트 확인 보류는 화면을 눌러도 풀지 않는다. 확인이 끝나기 전에 옛 코드가
   // 이름 호출을 시작하면 갈아타기 직전까지 주황 표시가 남을 수 있다.
@@ -1928,7 +1981,7 @@ document.addEventListener('pointerdown', (e) => {
   if (!store.wake || !wakeArmed || !Rec || !micForeground()) return;   // 화면을 눌렀다고 마이크를 켜지 않는다(이번 실행에서 직접 켠 경우만 재시도)
   // 이름 호출을 켠 경우에만, 막혔던 듣기를 직접 누른 김에 다시 시도한다.
   if (wakeDeaf && Date.now() - wakeDeafAt < 20000 && !(e.target.closest && e.target.closest('#pet'))) return;
-  if (wakeBlocked || wakeDeaf) {
+  if ((wakeBlocked || wakeDeaf) && e.target.closest && e.target.closest('#pet')) {   // 딸기를 직접 누를 때만 재시도한다
     wakeArmed = true; wakeBlocked = false;
     if (wakeDeaf) { wakeDeaf = false; wakeRuns = 0; wakeHeard = false; wakeSilentRuns = 0; voiceFails = 0; }
     primeSpeech(); scheduleWake(0);
@@ -1987,7 +2040,7 @@ function voiceFallback(blocked, code = '') {
 let primed = false;
 function primeSpeech() {
   if (primed || !('speechSynthesis' in window)) return;
-  if (document.hidden || micSuspended || !micWindowFocused) return;   // 숨은 상태에서는 소리 준비도 하지 않는다
+  if (document.hidden || micSuspended || !micWindowFocused || window.__dongchimiUpdatePending || window.__dongchimiUpdateChecking || updateHold || updateChecking > 0) return;   // 숨은 상태·새 버전 확인 중에는 소리 준비도 하지 않는다
   try { if (sensitiveFolderOpen()) return; } catch { /* 초기화 전이면 그대로 진행 */ }
   primed = true;
   const u = new SpeechSynthesisUtterance(' ');
@@ -2135,7 +2188,7 @@ async function handle(text) {
   setFace('think');
   say('생각 중', { speak: false });
   try {
-    const { askClaude } = await import('./brain.js?v=92');
+    const { askClaude } = await import('./brain.js?v=94');
     history.push({ role: 'user', content: text });
     const out = await askClaude(store.key, history.slice(-8));
     // 카톡 문장은 대화 기록에 남기지 않음 (보낸 말 자리도 가림으로 바꾼다)
@@ -2144,7 +2197,7 @@ async function handle(text) {
     run(out, out.reply);
   } catch (err) {
     history.pop();
-    const brain = await import('./brain.js?v=92').catch(() => null);
+    const brain = await import('./brain.js?v=94').catch(() => null);
     let msg = '지금은 대답이 어려워요. 잠시 뒤에 다시 불러 주세요.';
     if (brain && brain.isAuthError(err)) msg = 'API 키가 맞지 않아요. 설정에서 다시 넣어 주세요.';
     else if (brain && brain.isRateLimit(err)) msg = '요청이 많아 잠깐 쉬어야 해요. 조금 뒤에 불러 주세요.';
@@ -2824,6 +2877,9 @@ function run(cmd, reply) {
         plantquiz: ['식물 퀴즈예요. 해를 따라 고개를 돌리는 노란 꽃은 뭘까요? 정답은 해바라기예요!', '식물 퀴즈예요. 가시가 많고 물 없이도 오래 버티는 식물은 뭘까요? 정답은 선인장이에요!', '식물 퀴즈예요. 봄에 분홍빛으로 피는 꽃나무는 뭘까요? 정답은 벚나무예요!'],
         vehiclequiz: ['탈것 퀴즈예요. 하늘을 나는 큰 탈것은 뭘까요? 정답은 비행기예요!', '탈것 퀴즈예요. 철길 위를 달리는 긴 탈것은 뭘까요? 정답은 기차예요!', '탈것 퀴즈예요. 바다 위를 떠다니는 큰 탈것은 뭘까요? 정답은 배예요!'],
         bodyquiz: ['몸 퀴즈예요. 소리를 듣는 곳은 어디일까요? 정답은 귀예요!', '몸 퀴즈예요. 냄새를 맡는 곳은 어디일까요? 정답은 코예요!', '몸 퀴즈예요. 음식을 씹는 곳은 어디일까요? 정답은 입이에요!'],
+        furniturequiz: ['가구 퀴즈예요. 앉아서 쉬는 폭신한 가구는 뭘까요? 정답은 소파예요!', '가구 퀴즈예요. 누워서 자는 가구는 뭘까요? 정답은 침대예요!', '가구 퀴즈예요. 책을 올려놓고 공부하는 가구는 뭘까요? 정답은 책상이에요!'],
+        sportquiz: ['운동 퀴즈예요. 공을 차서 골대에 넣는 운동은 뭘까요? 정답은 축구예요!', '운동 퀴즈예요. 물속에서 헤엄치는 운동은 뭘까요? 정답은 수영이에요!', '운동 퀴즈예요. 방망이로 공을 치는 운동은 뭘까요? 정답은 야구예요!'],
+        schoolquiz: ['학교 퀴즈예요. 글자를 적는 검은 막대는 뭘까요? 정답은 연필이에요!', '학교 퀴즈예요. 종이에 글자를 지우는 것은 뭘까요? 정답은 지우개예요!', '학교 퀴즈예요. 책과 공책을 넣어 메고 가는 것은 뭘까요? 정답은 가방이에요!'],
         gratitude: ['오늘 감사한 일 하나만 떠올려 봐요. 작은 일도 좋아요. 떠오르면 두 번 눌러 말해 주세요, 제가 들어 드릴게요.', '감사한 일 하나, 천천히 생각해 봐요. 따뜻한 음료 한 잔 같은 작은 일도 충분해요.'],
       };
       const lines = fun[cmd.kind] || fun.quote;
@@ -2900,7 +2956,7 @@ function run(cmd, reply) {
       break;
     case 'cheer': {
       if (!featureEnabled(DAEPA_SURFACE, 'companion') || document.hidden || sensitiveFolderOpen()) { done(); break; }
-      const lines = { cheer: '할 수 있어요! 제가 옆에서 응원할게요.', night: '잘 자요. 내일 또 만나요.', morning: '좋은 아침이에요! 오늘도 같이 가요.', afternoon: '좋은 오후예요! 남은 하루도 천천히 같이 가요.', lunch: '좋은 점심이에요! 맛있게 먹고 잠깐 쉬어 가요.', evening: '좋은 저녁이에요! 오늘 하루도 수고 많으셨어요.', thanks: '저도 고마워요. 옆에 있을게요.', praise: '오늘도 정말 잘하고 계세요. 제가 다 봤어요!', comfort: '힘든 날이었죠. 여기 잠깐 기대어 쉬어 가요. 제가 옆에 있을게요.', birthday: '생일 축하해요! 오늘은 제일 반짝이는 날이에요. 제가 춤으로 축하할게요!', congrats: '축하해요! 정말 잘됐어요. 제가 옆에서 같이 기뻐할게요!', sorry: '괜찮아요. 미안해하지 않아도 돼요. 제가 옆에 있을게요.', love: '저도 좋아해요! 옆에서 같이 다닐게요.', miss: '저도 보고 싶었어요! 여기 옆에 있을게요.', newyear: '새해 복 많이 받으세요! 올해도 옆에서 같이 다닐게요.', weekend: '즐거운 주말 보내세요! 천천히 쉬어 가요. 제가 옆에 있을게요.', welldone: '고마워요! 오늘도 정말 수고 많으셨어요. 제가 옆에서 같이 쉴게요.', goodday: '좋은 하루 보내세요! 제가 옆에서 같이 다닐게요.', gooddream: '좋은 꿈 꾸세요! 제가 옆에서 조용히 지킬게요.', dawn: '좋은 새벽이에요. 조용한 시간, 천천히 시작해요. 제가 옆에 있을게요.' };
+      const lines = { cheer: '할 수 있어요! 제가 옆에서 응원할게요.', night: '잘 자요. 내일 또 만나요.', morning: '좋은 아침이에요! 오늘도 같이 가요.', afternoon: '좋은 오후예요! 남은 하루도 천천히 같이 가요.', lunch: '좋은 점심이에요! 맛있게 먹고 잠깐 쉬어 가요.', evening: '좋은 저녁이에요! 오늘 하루도 수고 많으셨어요.', thanks: '저도 고마워요. 옆에 있을게요.', praise: '오늘도 정말 잘하고 계세요. 제가 다 봤어요!', comfort: '힘든 날이었죠. 여기 잠깐 기대어 쉬어 가요. 제가 옆에 있을게요.', birthday: '생일 축하해요! 오늘은 제일 반짝이는 날이에요. 제가 춤으로 축하할게요!', congrats: '축하해요! 정말 잘됐어요. 제가 옆에서 같이 기뻐할게요!', sorry: '괜찮아요. 미안해하지 않아도 돼요. 제가 옆에 있을게요.', love: '저도 좋아해요! 옆에서 같이 다닐게요.', miss: '저도 보고 싶었어요! 여기 옆에 있을게요.', newyear: '새해 복 많이 받으세요! 올해도 옆에서 같이 다닐게요.', weekend: '즐거운 주말 보내세요! 천천히 쉬어 가요. 제가 옆에 있을게요.', welldone: '고마워요! 오늘도 정말 수고 많으셨어요. 제가 옆에서 같이 쉴게요.', goodday: '좋은 하루 보내세요! 제가 옆에서 같이 다닐게요.', gooddream: '좋은 꿈 꾸세요! 제가 옆에서 조용히 지킬게요.', dawn: '좋은 새벽이에요. 조용한 시간, 천천히 시작해요. 제가 옆에 있을게요.', holiday: '명절 인사예요. 가족과 함께 따뜻하고 편안한 명절 보내세요. 제가 옆에서 같이 인사해요!' };
       dancePet();
       setFace('happy', 2000);
       say(lines[cmd.kind] || lines.cheer, { ms: 4000 });
@@ -3324,24 +3380,24 @@ function walkToGround(x, y, run = false) {
 }
 // 이동 원칙: 가까우면 걷기, 보통 거리는 뛰기, 너무 멀거나 급한 업무만 날아가기.
 // 높이 차이는 바닥까지 간 뒤 점프로 오른다.
-async function travelTo(x, y, { urgent = false } = {}) {
+async function travelTo(x, y, { urgent = false, noFly = false } = {}) {
   const plan = planTravel(x - st.x, y - st.y, { urgent });
   if (plan.mode === 'stay') return;
-  if (plan.fly) {
+  if (plan.fly && !noFly) {
     await jumpTo(x, y, 54, Math.round(clamp(plan.dist * 0.6, 300, 620)));   // 너무 멀거나 급할 때만 날아간다
     return;
   }
   const a = area();
   const groundX = clamp(x, a.minX, Math.max(a.minX, a.maxX));
   const groundY = clamp(y, a.minY, Math.max(a.minY, a.maxY));
-  if (plan.ground !== 'none') {
+  if (plan.ground !== 'none' || noFly) {
     // 위에 서 있으면 먼저 가까운 바닥으로 내려온 뒤 걸어/뛰어 간다.
-    if (st.y < a.minY - 40 && Math.abs(x - st.x) > 70) {
+    if (!noFly && st.y < a.minY - 40 && Math.abs(x - st.x) > 70) {
       await jumpTo(clamp(st.x, a.minX, Math.max(a.minX, a.maxX)), groundY, 44, 420);
     }
-    await walkToGround(groundX, groundY, plan.ground === 'run');
+    await walkToGround(groundX, groundY, plan.ground === 'run' || plan.fly);
   }
-  if (Math.abs(y - st.y) > 40) {
+  if (!noFly && Math.abs(y - st.y) > 40) {
     // 높이 차이만 점프로 오른다(블록 점프점프와 같은 원칙).
     const dy = Math.abs(y - st.y);
     await jumpTo(x, y, clamp(dy * 0.45 + 34, 40, 76), Math.round(clamp(dy * 1.1, 320, 560)));
@@ -3375,7 +3431,7 @@ function standBy(pt, opts = {}) {
   }
   x = clamp(x, 2, Math.max(2, innerWidth - W - 2));
   y = clamp(y, safeTop() + 2, Math.max(safeTop() + 2, innerHeight - H - 18));   // 아이콘 곁에서도 발밑이 잘리지 않게
-  stayAtPlace();   // 아이콘 곁에 도착하면 그 자리에서 머문다. 바로 하단으로 내려가지 않는다
+  stayAtPlace(2500);   // 아이콘 곁에 잠깐만 머문다. 오래 서서 아이콘·폴더를 가리지 않는다
   // 가까우면 걸어가고, 보통 거리는 뛰어가고, 너무 멀거나 급한 업무만 날아간다.
   return travelTo(x, y, opts);
 }
@@ -4428,7 +4484,7 @@ async function autoMatchLayout(items) {
   if (!miniGroups.length) return null;
   const known = await knownIconSignatures();
   if (!known.length) return null;
-  const { identifyFolderIcon } = await import('./scan.js?v=92');
+  const { identifyFolderIcon } = await import('./scan.js?v=94');
   const slots = [];
   for (const group of miniGroups) {
     for (const [index, it] of group.minis) {
@@ -4690,7 +4746,7 @@ function closeFolder() {
     const back = folderReturn;
     folderReturn = null;
     const a = area();
-    travelTo(clamp(back.x, a.minX, Math.max(a.minX, a.maxX)), clamp(back.y, a.minY, Math.max(a.minY, a.maxY)));
+    travelTo(clamp(back.x, a.minX, Math.max(a.minX, a.maxX)), clamp(back.y, a.minY, Math.max(a.minY, a.maxY)), { noFly: true });   // 폴더를 닫을 때 위치가 튀지 않게 걸어/뛰어 돌아간다
   }
 }
 async function askFolderItemName(folder, item, btn) {
@@ -4698,7 +4754,7 @@ async function askFolderItemName(folder, item, btn) {
   const pt = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
   ripple(pt.x, pt.y);
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=92'); img = await iconPreview(store.shot, innerWidth, item.source, { tight: true }); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=94'); img = await iconPreview(store.shot, innerWidth, item.source, { tight: true }); } catch { img = ''; }
   say(item.name ? `이 아이콘 이름이 '${item.name}'이 맞나요? 틀리면 고쳐 주세요.` : '이 아이콘 이름이 뭐예요? 한 번만 알려 주시면 기억할게요.', {
     speak: false,
     img,
@@ -4746,10 +4802,8 @@ function placePetBelowFolder() {
   const lane = folderLane();
   const x = clamp(st.x, lane.minX, Math.max(lane.minX, lane.maxX));
   const y = lane.y;
-  st.mode = 'rest'; st.until = performance.now() + 1250;
-  st.tx = x; st.ty = y;
-  if (Math.hypot(x - st.x, y - st.y) > 4) travelTo(x, y);   // 순간이동·날아가기 없이 걸어/뛰어 내려간다
-  else { st.x = x; st.y = y; }
+  st.until = performance.now() + 1250;
+  if (Math.hypot(x - st.x, y - st.y) > 4) travelTo(x, y, { noFly: true });   // 순간이동·날아가기 없이 걸어/뛰어 내려간다
 }
 let videoIconsCache = null;
 let videoIconsPromise = null;
@@ -4759,7 +4813,7 @@ async function loadVideoIcons() {
   if (videoIconsCache && Object.keys(videoIconsCache).length) return videoIconsCache;
   if (videoIconsPromise) return videoIconsPromise;
   videoIconsPromise = (async () => {
-    const urls = ['./icons.js?v=92', `./icons.js?v=92&r=${Date.now()}`, `./icons.js?v=92&t=${Date.now()}`];   // 버전 없는 주소는 옛 캐시가 올 수 있어 쓰지 않는다
+    const urls = ['./icons.js?v=94', `./icons.js?v=94&r=${Date.now()}`, `./icons.js?v=94&t=${Date.now()}`];   // 버전 없는 주소는 옛 캐시가 올 수 있어 쓰지 않는다
     for (const url of urls) {
       try {
         const icons = (await import(url)).VIDEO_ICONS || {};
@@ -4825,7 +4879,7 @@ async function openFolder(folder, tapPt = null) {
       ...((folder.seed && folder.seed.apps) || [])];
     try { earlyParts.push(...folderItems(folder).map((it) => it.name || it.label || '')); } catch { /* 이름만으로 판단 */ }
     const earlyName = earlyParts.join(' ');   // 폴더 속 앱 이름만 민감해도 이동 전에 듣기를 끈다
-    if (isSensitiveName(earlyName)) { hideBubble(); disarmWake(); stopAllMic(); }
+    if (isSensitiveName(earlyName)) { pendingDirectListen = null; hideBubble(); disarmWake(); stopAllMic(); }   // 이동이 중간에 끊겨도 예약 듣기가 금융 폴더를 지나 살아남지 않는다
   } catch { /* 이름 확인이 안 되면 열린 뒤 검사에서 멈춘다 */ }
   setFace('happy');
   await standBy(pt);
@@ -4993,12 +5047,12 @@ async function openFolder(folder, tapPt = null) {
     const sharpSrc = (item.name && (storedIconSrc(item.name) || sharpIcons[item.name])) || '';
     if (sharpSrc) { img.src = sharpSrc; btn.classList.add('has-img'); }
     else if (item.name) {
-      import('./scan.js?v=92')
+      import('./scan.js?v=94')
         .then(({ identifyFolderIcon }) => identifyFolderIcon(store.shot, innerWidth, item.source))
         .then(({ src }) => { if (src) { img.src = src; btn.classList.add('has-img'); } })
         .catch(() => {});
     } else {
-      import('./scan.js?v=92')
+      import('./scan.js?v=94')
         .then(({ identifyFolderIcon }) => identifyFolderIcon(store.shot, innerWidth, item.source))
         .then(({ src, name: foundName }) => {
           if (src) { img.src = src; btn.classList.add('has-img'); }
@@ -5312,6 +5366,18 @@ pet.addEventListener('click', (e) => {
   if (pressHeldLong) { pressHeldLong = false; clearTimeout(singleTapTimer); singleTapTimer = null; petTapState = { count: 0, lastAt: 0, guardUntil: 0 }; e.preventDefault(); return; }   // 길게 눌렀다 놓은 것은 누르기로 세지 않는다
   e.preventDefault();
   if (pending || picking || learning) { clearTimeout(singleTapTimer); singleTapTimer = null; petTapState = { count: 0, lastAt: 0, guardUntil: 0 }; return; }
+  // 딸기가 폴더·독·위젯을 가리고 있어 그걸 열려고 두 번 누른 것은 듣기 신호가 아니다.
+  // 이 경우 마이크를 켜지 않고, 아이콘 터치 재발송이 폴더·앱을 열게 둔다.
+  if (screenMode() && Number.isFinite(e.clientX)) {
+    try {
+      const clsTap = classifyTap(e.clientX, e.clientY);
+      if (folderAt(e.clientX, e.clientY) || clsTap.kind === 'dock' || clsTap.kind === 'widget') {
+        clearTimeout(singleTapTimer); singleTapTimer = null;
+        petTapState = { count: 0, lastAt: 0, guardUntil: 0 };
+        return;
+      }
+    } catch { /* 자리 확인이 안 되면 평소대로 */ }
+  }
   const r = nextPetTap(petTapState, Date.now());
   petTapState = r.state;
   if (r.action === 'ignore') return;   // 세 번 눌러도 창이 열리지 않는다
@@ -5639,10 +5705,14 @@ function applyScreenMode() {
   document.body.classList.toggle('screen-mode', !!shot && !deviceMode);
   fitShot();
   $('#shot').style.backgroundImage = shot && !deviceMode ? `url("${shot}")` : '';
-  // 사진 모드·기기 틀에서는 몽글이를 아이콘 크기에 맞게 작게
+  // 사진 모드·기기 틀에서는 몽글이를 아이콘 크기에 맞게 작게.
+  // 크기가 바뀌어도 발 가운데 자리가 그대로라 위치가 튀지 않는다.
+  const feetX = st.x + W / 2, feetY = st.y + H;
   [W, H] = (shot || deviceMode) ? [44, 74] : [88, 146];
   pet.style.width = W + 'px'; pet.style.height = H + 'px';
-  st.x = clamp(st.x, 4, innerWidth - W - 4); st.y = clamp(st.y, 40, Math.max(40, innerHeight - H - 18));
+  st.x = feetX - W / 2; st.y = feetY - H;
+  const reachNow = reachableRange();
+  st.x = clamp(st.x, reachNow.minX, reachNow.maxX); st.y = clamp(st.y, reachNow.minY, reachNow.maxY);
   $('#shot-state').textContent = shot ? '사진 바탕 사용 중' : '';
   renderFolderThumbs();
 }
@@ -5686,10 +5756,12 @@ function renderDeviceFrame() {
   if (!el) return;
   if (!deviceMode || !DEVICE_FRAMES[deviceMode]) { el.hidden = true; el.innerHTML = ''; return; }
   const f = DEVICE_FRAMES[deviceMode];
-  const rect = deviceFrameRect(deviceMode, innerWidth, innerHeight);
+  const rect = deviceFrameRectNow();
+  if (!rect) { el.hidden = true; return; }
+  const sbF = stageBox();
   el.hidden = false;
   el.className = 'device-frame device-' + deviceMode;
-  el.style.left = rect.x + 'px'; el.style.top = rect.y + 'px';
+  el.style.left = (rect.x - sbF.left) + 'px'; el.style.top = (rect.y - sbF.top) + 'px';
   el.style.width = rect.w + 'px'; el.style.height = rect.h + 'px';
   el.style.borderRadius = f.radius + 'px';
   const now = new Date();
@@ -5722,8 +5794,9 @@ function setDeviceFrame(mode, { announce = true } = {}) {
   renderDeviceFrame();
   applyScreenMode();
   const a = area();
-  st.x = clamp(st.x, a.minX, a.maxX); st.y = clamp(st.y, a.minY, a.maxY);
-  st.tx = st.x; st.ty = st.y; st.mode = 'rest'; st.until = performance.now() + 900;
+  st.tx = clamp(st.x, a.minX, a.maxX); st.ty = clamp(st.y, a.minY, a.maxY);
+  if (Math.hypot(st.tx - st.x, st.ty - st.y) > 6) { st.mode = 'walk'; pet.classList.add('walking'); }
+  else { st.mode = 'rest'; st.until = performance.now() + 900; }
   const state = $('#device-frame-state');
   if (state) state.textContent = deviceMode ? `${DEVICE_FRAMES[deviceMode].label} 화면으로 보는 중` : '';
   document.querySelectorAll('[data-device-frame]').forEach((b) => {
@@ -5767,10 +5840,7 @@ function refitToScreen() {
   const a = area();
   st.tx = clamp(st.tx, a.minX, Math.max(a.minX, a.maxX));
   st.ty = clamp(st.ty, a.minY, Math.max(a.minY, a.maxY));
-  const reach = reachableRange();   // 귀·몸통이 잘리지 않는 범위 안으로
-  st.x = clamp(st.x, reach.minX, reach.maxX);
-  st.y = clamp(st.y, reach.minY, reach.maxY);
-  updateKeyboardInset();
+  updateKeyboardInset();   // 위치는 tick의 부드러운 클램프가 범위 안으로 미끄러져 넣는다
   if (document.body.classList.contains('folder-open')) placePetBelowFolder();
   if (bubble.classList.contains('show')) placeBubble();
 }
@@ -5963,7 +6033,7 @@ async function startPicking({ all = false, auto = false } = {}) {
   say('아이콘 이름을 읽고 있어요', { speak: false });
   let items = [];
   try {
-    const { scanIcons } = await import('./scan.js?v=92');
+    const { scanIcons } = await import('./scan.js?v=94');
     items = await scanIcons(store.shot, innerWidth, shotH(), safeTop() + 6, (status, p) => {
       const first = /load|initializ/i.test(status);
       bubbleText.textContent = first ? `글자 읽는 도구 준비 중 ${Math.round(p * 100)}%\n(처음 한 번만 조금 걸려요)` : `아이콘 이름을 읽고 있어요 ${Math.round(p * 100)}%`;
@@ -6056,7 +6126,7 @@ async function askName(it, n) {
   picking.mode = 'name';
   setFace('listen');
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=92'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=94'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
   if (!picking) return;
   say(`이 아이콘 이름이 뭐예요? ${n}`, {
     speak: false,
@@ -6411,7 +6481,7 @@ function tapToListen(x, y) {
   const a = area();
   const tx = clamp(x - W / 2, a.minX, a.maxX), ty = clamp(y - H - 6, a.minY, a.maxY);
   const dist = Math.hypot(tx - st.x, ty - st.y);
-  stayAtPlace();   // 누른 곳으로 걸어가 그 자리에서 듣고 둘러본다. 바로 돌아가지 않는다
+  stayAtPlace(4000);   // 누른 곳으로 걸어가 잠깐 둘러본다. 오래 가리고 서 있지 않는다
   if (!st.jump && dist > 28) {
     st.tx = tx; st.ty = ty; st.run = dist > 280; st.speed = 0;
     st.mode = 'walk'; pet.classList.add('walking');
@@ -6427,7 +6497,7 @@ async function showIconInfo(ic) {
   document.body.classList.add('naming');
   if (navigator.vibrate) navigator.vibrate(15);
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=92'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=94'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('think');
   say(`이 아이콘은 '${ic.name}' 이름으로 기억하고 있어요. 틀렸으면 고쳐 주세요.`, {
@@ -6455,9 +6525,13 @@ async function showIconInfo(ic) {
 function interruptListeningForTap() {
   exitCmdMode();
   // 시작 신호가 오기 전(recStarting)이어도 끊는다. 안 그러면 터치 뒤에 듣기가 켜진다.
+  // 순번까지 바꿔야, abort 뒤에 늦게 온 시작 신호가 폴더 안에서 듣기를 되살리지 않는다.
+  recSeq += 1;
+  tapInterrupt = false;
   if ((listening || recStarting) && rec) {
-    tapInterrupt = true; listening = false; recStarting = false;
-    try { rec.abort(); } catch { /* 무시 */ }
+    const r = rec; rec = null;
+    listening = false; recStarting = false;
+    stopRecognition(r);
   }
   micBtn.classList.remove('on');
   st.busy = false;
@@ -6505,7 +6579,7 @@ async function askSlotName(sl, tapPt = null) {
   if (seq !== iconTapSeq) return;
   document.body.classList.add('naming');
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=92'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=94'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('listen');
   say('이 아이콘 이름이 뭐예요? 한 번만 알려 주시면 기억할게요.', {
@@ -6762,8 +6836,8 @@ function renderPage() {
     btn.setAttribute('aria-label', '동치미');
     const icon = document.createElement('img');
     icon.alt = '';
-    icon.src = 'icon-180.png?v=92';
-    icon.addEventListener('error', () => { icon.src = 'faces/idle.png?v=92'; }, { once: true });
+    icon.src = 'icon-180.png?v=94';
+    icon.addEventListener('error', () => { icon.src = 'faces/idle.png?v=94'; }, { once: true });
     const label = document.createElement('span');
     label.textContent = '동치미';
     btn.append(icon, label);
@@ -6951,7 +7025,7 @@ function goHomePage(next, direction = 0) {
   const pageEl = $('#page-overlay'); if (pageEl) pageEl.scrollTop = 0;
   lastLibraryScrollTop = 0;
   const shotEl = $('#shot'); if (shotEl) shotEl.style.transform = '';
-  st.pageOffsetX = 0; st.tilt = 0;
+  // 손가락을 따라간 오프셋은 settle이 부드럽게 되돌린다. 여기서 지우면 위치가 튄다.
   renderPage();
   const overlay = $('#page-overlay');
   if (overlay && homePage !== 0) {
@@ -6967,11 +7041,12 @@ function goHomePage(next, direction = 0) {
   if (homePage === 0 && homeReturnPos) {
     const back = homeReturnPos;
     homeReturnPos = null;
-    travelTo(back.x, back.y);
+    travelTo(back.x, back.y, { noFly: true });
   } else {
-    const tx = homePage === 1 ? innerWidth * 0.58 : innerWidth - W - 18;
-    const ty = homePage === 1 ? innerHeight * 0.50 : innerHeight - H - 28;
-    travelTo(clamp(tx, 8, innerWidth - W - 8), clamp(ty, safeTop() + 70, innerHeight - H - 8));
+    const a = area();
+    const tx = clamp(innerWidth * 0.58, a.minX, a.maxX);
+    const ty = clamp((a.minY + a.maxY) / 2, a.minY, a.maxY);   // 아래쪽 구석이 아니라 가운데로 간다
+    travelTo(tx, ty, { noFly: true });
   }
 }
 let swipeStart = null;
@@ -7138,7 +7213,7 @@ async function importHomeVideo(file) {
     review.value = videoReviewText(store.videoFolders || VIDEO_HOME_FOLDERS);
     return false;
   }
-  const { readFrameLabels, layoutOfFrame, cropLargeFolderIcons } = await import('./scan.js?v=92');
+  const { readFrameLabels, layoutOfFrame, cropLargeFolderIcons } = await import('./scan.js?v=94');
   const beforeVideo = currentFolders();
   const found = currentFolders();
   let matchedFolders = 0;
@@ -7226,7 +7301,7 @@ async function importHomeVideo(file) {
   try {
     const entries = Object.entries(store.videoIcons);
     if (!entries.length) return;
-    const { removeBadgeFromIcon } = await import('./scan.js?v=92');
+    const { removeBadgeFromIcon } = await import('./scan.js?v=94');
     const out = {};
     let changed = false;
     for (const [name, src] of entries) {
@@ -7537,7 +7612,7 @@ $('#diag-run').addEventListener('click', async (e) => {
       const u = new SpeechSynthesisUtterance('안녕하세요, 딸기예요');
       u.lang = 'ko-KR';
       const to = setTimeout(() => { clearInterval(bail); l3.textContent = '③ 목소리: 시작 안 됨 ✗ (무음 모드면 안 들려요)'; resolve(); }, 6000);
-      const bail = setInterval(() => { if (!diagAlive()) { clearInterval(bail); clearTimeout(to); resolve(); } }, 200);
+      const bail = setInterval(() => { if (!diagAlive()) { clearInterval(bail); clearTimeout(to); try { speechSynthesis.cancel(); } catch { /* 무시 */ } resolve(); } }, 200);   // 점검 중 숨기거나 금융 폴더로 바뀌면 목소리도 바로 멈춘다
       u.onend = () => { clearTimeout(to); clearInterval(bail); l3.textContent = '③ 목소리: 말하기 끝남 — 소리가 안 들렸으면 무음 스위치·볼륨 확인'; resolve(); };
       u.onerror = (e) => { clearTimeout(to); clearInterval(bail); l3.textContent = `③ 목소리: 오류 ✗ (${e.error || 'error'})`; resolve(); };
       speechSynthesis.cancel(); speechSynthesis.speak(u);
@@ -7566,7 +7641,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   addEventListener('load', async () => {
     try {
       // updateViaCache:'none'이라 서비스 워커 파일 자체는 HTTP 캐시를 거치지 않고 확인한다.
-      const reg = await navigator.serviceWorker.register('sw.js?v=92', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('sw.js?v=94', { updateViaCache: 'none' });
       reg.update().catch(() => {});
     } catch { /* 오프라인 껍데기가 없어도 앱은 그대로 쓴다 */ }
   });

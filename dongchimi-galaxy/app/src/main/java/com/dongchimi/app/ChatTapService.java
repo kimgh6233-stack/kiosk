@@ -1247,6 +1247,65 @@ public class ChatTapService extends AccessibilityService {
         }
     }
 
+
+    /**
+     * 합성 터치가 닿을 자리가 동치미 창이나 금융 창에 덮여 있는지 봅니다.
+     * 분할·팝업으로 설정 창이 옆에 떠 있으면, 다른 앱 자리로 보낸
+     * 터치가 이름 호출 켜기·다시 말하기 버튼에 닿아 마이크를
+     * 켜면 안 됩니다. 창 목록을 못 읽으면 덮인 것으로 봅니다.
+     */
+    private boolean pointCoveredByOwnOrFinance(float x, float y) {
+        try {
+            java.util.List<AccessibilityWindowInfo> windows = getWindows();
+            if (windows == null) return true;
+            for (AccessibilityWindowInfo w : windows) {
+                if (w == null) continue;
+                try {
+                    if (w.getType()
+                            != AccessibilityWindowInfo.TYPE_APPLICATION) {
+                        continue;
+                    }
+                    Rect r = new Rect();
+                    w.getBoundsInScreen(r);
+                    if (!r.contains(Math.round(x), Math.round(y))) {
+                        continue;
+                    }
+                    AccessibilityNodeInfo root = w.getRoot();
+                    if (root == null) {
+                        // 덮인 창이 무엇인지 모르면 터치를 보내지 않습니다.
+                        return true;
+                    }
+                    try {
+                        CharSequence pkgCs = root.getPackageName();
+                        String pkg = pkgCs == null ? ""
+                                : pkgCs.toString();
+                        if (isFinancePackage(pkg)) return true;
+                        if (pkg.equals(getPackageName())) {
+                            // 무파 오버레이 창은 합성 터치 때 터치
+                            // 통과로 바뀌므로 제외합니다. 설정·음성
+                            // 화면처럼 큰 동치미 창만 막습니다.
+                            android.util.DisplayMetrics dm =
+                                    getResources()
+                                            .getDisplayMetrics();
+                            if (r.width() > dm.widthPixels * 0.55f
+                                    || r.height()
+                                            > dm.heightPixels * 0.55f) {
+                                return true;
+                            }
+                        }
+                    } finally {
+                        try { root.recycle(); } catch (Exception ignored) { }
+                    }
+                } finally {
+                    try { w.recycle(); } catch (Exception ignored) { }
+                }
+            }
+            return false;
+        } catch (Exception e) {
+            return true;
+        }
+    }
+
     /** 찾은 자리 가운데를 눌러 엽니다. 누르기 직전에 화면이 바뀌지 않았는지 다시 봅니다. */
     public boolean tapBounds(Rect bounds) {
         return tapBounds(bounds, null);
@@ -1305,6 +1364,7 @@ public class ChatTapService extends AccessibilityService {
         }
         float x = bounds.centerX();
         float y = bounds.centerY();
+        if (pointCoveredByOwnOrFinance(x, y)) return false;
         Path path = new Path();
         path.moveTo(x, y);
         GestureDescription gesture = new GestureDescription.Builder()
@@ -1386,6 +1446,14 @@ public class ChatTapService extends AccessibilityService {
         float x = dm.widthPixels / 2f;
         float fromY = down ? dm.heightPixels * 0.72f : dm.heightPixels * 0.28f;
         float toY = down ? dm.heightPixels * 0.32f : dm.heightPixels * 0.68f;
+        // 쓸기 길이 동치미 설정·음성 창이나 금융 창을 지나면
+        // 합성 쓸기를 보내지 않습니다.
+        if (pointCoveredByOwnOrFinance(x, fromY)
+                || pointCoveredByOwnOrFinance(x,
+                        (fromY + toY) / 2f)
+                || pointCoveredByOwnOrFinance(x, toY)) {
+            return false;
+        }
         Path path = new Path();
         path.moveTo(x, fromY);
         path.lineTo(x, toY);

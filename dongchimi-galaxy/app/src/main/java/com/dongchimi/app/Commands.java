@@ -5125,6 +5125,57 @@ public class Commands {
                     + round2(n.get(1) * n.get(2)) + "이에요.";
             return r;
         }
+        // 복소수 제곱(36차 추가): "복소수제곱 1 1"은
+        // (1+i)^2라 0+2i입니다.
+        if (flat.contains("복소수제곱") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 2) { r.reply = "실수부와 허수부 두 개를 말해 주세요. 예를 들면 복소수제곱 1 1이에요."; return r; }
+            double re = n.get(0) * n.get(0) - n.get(1) * n.get(1);
+            double im = 2 * n.get(0) * n.get(1);
+            r.reply = "복소수 제곱은 약 " + round2(re)
+                    + (im < 0 ? " - " + round2(-im) : " + " + round2(im))
+                    + "i예요.";
+            return r;
+        }
+        // 벡터 방향각(36차 추가): "벡터방향각 1 1"은 오른쪽을
+        // 기준으로 45도입니다. 0 벡터면 안내만 합니다.
+        if (flat.contains("벡터방향각") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 2 || (n.get(0) == 0 && n.get(1) == 0)) { r.reply = "0이 아닌 벡터 성분 두 개를 말해 주세요. 예를 들면 벡터방향각 1 1이에요."; return r; }
+            double deg = Math.toDegrees(Math.atan2(n.get(1), n.get(0)));
+            r.reply = "벡터 방향각은 약 " + round2(deg) + "도예요.";
+            return r;
+        }
+        // 행렬 열합(36차 추가): "행렬열합 1 2 3 4"는 첫 열
+        // 1+3=4, 둘째 열 2+4=6입니다.
+        if (flat.contains("행렬열합") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 4) { r.reply = "행렬 성분 네 개를 말해 주세요. 예를 들면 행렬열합 1 2 3 4예요."; return r; }
+            r.reply = "행렬 열합은 첫 열 약 "
+                    + round2(n.get(0) + n.get(2)) + ", 둘째 열 약 "
+                    + round2(n.get(1) + n.get(3)) + "이에요.";
+            return r;
+        }
+        // 벡터 평행사변형 넓이(36차 추가):
+        // "벡터평행사변형넓이 1 0 0 1"은 외적 절댓값 1입니다.
+        // 한쪽이라도 0 벡터면 안내만 합니다.
+        if (flat.contains("벡터평행사변형넓이") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            double lenA = n.size() < 4 ? 0
+                    : Math.hypot(n.get(0), n.get(1));
+            double lenB = n.size() < 4 ? 0
+                    : Math.hypot(n.get(2), n.get(3));
+            if (n.size() < 4 || lenA == 0 || lenB == 0) { r.reply = "0이 아닌 벡터 성분 네 개를 말해 주세요. 예를 들면 벡터평행사변형넓이 1 0 0 1이에요."; return r; }
+            double area = Math.abs(n.get(0) * n.get(3)
+                    - n.get(1) * n.get(2));
+            r.reply = "벡터 평행사변형 넓이는 약 " + round2(area)
+                    + "이에요.";
+            return r;
+        }
         // 원 넓이·둘레만 말하고 반지름·지름을 안 말하면 안내합니다.
         if ((flat.contains("원넓이") || flat.contains("원둘레"))
                 && !flat.contains("싫")) {

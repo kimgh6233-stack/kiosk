@@ -1473,6 +1473,10 @@ export function parseCompanion(text) {
   if (/^탈것\s*퀴즈\s*(?:내줘|내|하자|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'vehiclequiz' };
   if (/^몸\s*퀴즈\s*(?:내줘|내|하자|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'bodyquiz' };
   if (/^(?:좋은\s*새벽(?:이야|이에요)?|새벽\s*인사\s*(?:해줘|해)?)$/.test(t)) return { action: 'cheer', kind: 'dawn' };
+  if (/^가구\s*퀴즈\s*(?:내줘|내|하자|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'furniturequiz' };
+  if (/^운동\s*퀴즈\s*(?:내줘|내|하자|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'sportquiz' };
+  if (/^학교\s*퀴즈\s*(?:내줘|내|하자|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'schoolquiz' };
+  if (/^(?:명절|추석|설날)\s*인사\s*(?:해줘|해)?$/.test(t)) return { action: 'cheer', kind: 'holiday' };
   if (/^(?:동물\s*소리|동물\s*흉내)\s*(?:내줘|내|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'animal' };
   if (/^(?:커피|차|산책|운동|음악|책|영화|드라마)\s*(?:마실까|갈까|할까|들을까|읽을까|볼까|어때)$/.test(t)) return { action: 'fun_line', kind: 'suggest' };
   if (/^(?:간식\s*(?:추천해줘|추천|골라줘|뭐\s*먹지|뭐\s*먹을까))$/.test(t)) return { action: 'fun_line', kind: 'snack' };

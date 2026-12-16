@@ -175,7 +175,9 @@ public final class WakeWords {
                     "행렬차", "역행렬", "켤레복소수", "벡터사이각",
                     "행렬스칼라곱", "행렬대각합", "복소수편각",
                     "벡터수직", "벡터평행", "복소수역수",
-                    "복소수극형식", "행렬대각곱"};
+                    "복소수극형식", "행렬대각곱", "복소수제곱",
+                    "벡터방향각", "행렬열합",
+                    "벡터평행사변형넓이"};
             for (String c : commands) {
                 if (commandRest.startsWith(c)) return true;
             }

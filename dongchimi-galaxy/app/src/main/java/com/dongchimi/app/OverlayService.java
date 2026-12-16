@@ -341,6 +341,12 @@ public class OverlayService extends Service {
             service.applyOverlayVisibility();
             if (!effectiveHidden && !service.sensitiveHidden) {
                 service.breathe();
+                // 설정·음성 화면에서 돌아왔을 때 뒷모습으로
+                // 서 있으면 바로 앞쪽으로 돌아옵니다.
+                if (PetMotion.directionSector(
+                        service.facingAngleDeg) >= 5) {
+                    service.turnFacingToFront(service.moveGeneration);
+                }
             }
             // 설정·음성 화면을 닫고 돌아오면 이름 부르기 듣기를 다시 시작합니다.
             // 이게 없으면 두 번 터치해야만 음성이 켜집니다.
@@ -402,6 +408,10 @@ public class OverlayService extends Service {
             service.applyOverlayVisibility();
             if (wasHidden && !hidden && !service.foregroundHidden) {
                 service.breathe();
+                if (PetMotion.directionSector(
+                        service.facingAngleDeg) >= 5) {
+                    service.turnFacingToFront(service.moveGeneration);
+                }
                 service.scheduleWakeRetry(800);
             }
         });
@@ -611,6 +621,14 @@ public class OverlayService extends Service {
                 // 마이크 권한·다른 앱 위에 표시 권한을 거둔 경우도
                 // 신호가 오지 않으므로 여기서 바로 끕니다. 권한을 다시
                 // 허용해도 이 감시가 마이크를 다시 켜지는 않습니다.
+                // 접근성 서비스가 종료 신호 없이 죽으면 살아 있다는
+                // 옛 표시만으로 상시 마이크를 이어 켜지 않습니다.
+                if (accessibilityAlive
+                        && ChatTapService.running() == null) {
+                    onAccessibilityOff();
+                    micGuardOn = false;
+                    return;
+                }
                 boolean permissionGone =
                         OverlayService.this.checkSelfPermission(
                                 Manifest.permission.RECORD_AUDIO)
@@ -1170,7 +1188,9 @@ public class OverlayService extends Service {
     /** 듣는 중 표시를 딸기 창 오른쪽 위에 붙입니다. */
     private void refreshListenBadge() {
         if (listenBadge == null || badgeParams == null || wm == null) return;
-        boolean listening = (wakeListening || inlineListening || inlinePending)
+        // 듣기 시작 약속·재시도 사이처럼 마이크가 실제로 꺼진
+        // 동안에는 주황 듣는 중 표시를 띄우지 않습니다.
+        boolean listening = (wakeListening || inlineListening)
                 && !overlayBlocked() && !destroyed;
         listenBadge.setVisibility(listening ? View.VISIBLE : View.GONE);
         if (!listening || params == null) return;
@@ -1210,15 +1230,19 @@ public class OverlayService extends Service {
         int y = params.y + visualY(90) - ch;
         if (y < dp(8)) y = params.y + visualY(252);
         // 독·검색 띠를 가리지 않게, 아래에 붙을 때는 띠 위에서 끝냅니다.
-        int dockLimit = dm.heightPixels - dp(104);
+        int dockLimit = dm.heightPixels - dp(132);
         int kbTop = ChatTapService.keyboardTop();
         if (kbTop > 0) dockLimit = Math.min(dockLimit, kbTop - dp(8));
         if (y + ch > dockLimit && dockLimit - ch >= dp(8)) {
             y = dockLimit - ch;
         }
-        if (y + ch > dm.heightPixels - dp(8)) {
-            y = Math.max(dp(8), dm.heightPixels - ch - dp(8));
+        if (y + ch > dockLimit) {
+            // 선택지가 길어도 독·검색 띠 위에서 끝나게 합니다.
+            // 위쪽 검색 띠 아래 자리가 모자랄 때만 맨 위를 씁니다.
+            int topLimit = dm.heightPixels >= dp(560) ? dp(64) : dp(8);
+            y = Math.max(topLimit, dockLimit - ch);
         }
+        if (y < dp(8)) y = dp(8);
         choiceParams.y = y;
         try {
             wm.updateViewLayout(choiceBox, choiceParams);
@@ -1700,7 +1724,7 @@ public class OverlayService extends Service {
         if (!home) return;
         DisplayMetrics dm = getResources().getDisplayMetrics();
         // 독과 검색 알약이 있는 위·아래 띠를 눌렀을 때는 달려가 가리지 않습니다.
-        if (rawY < dp(104) || rawY > dm.heightPixels - dp(104)) return;
+        if (rawY < dp(104) || rawY > dm.heightPixels - dp(132)) return;
         // 누른 자리(폴더·아이콘) 위에 서지 않고 옆에 섭니다.
         // 그래야 폴더와 아이콘을 가리거나 다음 누름을 막지 않습니다.
         int sideOffset = rawX < dm.widthPixels / 2 ? dp(108) : -dp(108);
@@ -1928,7 +1952,7 @@ public class OverlayService extends Service {
     /** 발과 발 밑 번호가 아래 독·검색 띠를 가리지 않는 가장 아래 창 자리입니다. */
     private int dockSafeY() {
         int h = getResources().getDisplayMetrics().heightPixels;
-        return Math.max(dp(8), h - dp(104) - sdp(252));
+        return Math.max(dp(8), h - dp(132) - sdp(252));
     }
 
     private void safeUpdate() {
@@ -1978,11 +2002,11 @@ public class OverlayService extends Service {
         int aboveY = params.y + visualY(94) - bh;
         // 발 아래에 붙일 때는 발밑 번호까지 가리지 않게 번호 아래에 붙입니다.
         int belowY = params.y + visualY(252);
-        // 아래에 붙을 때도 독·검색 띠(dp 104)를 가리지 않게 합니다.
+        // 아래에 붙을 때도 독·검색 띠(dp 132)를 가리지 않게 합니다.
         int kbTop = ChatTapService.keyboardTop();
         int bottomMargin = kbTop > 0
-                ? Math.max(dp(104), dm.heightPixels - kbTop + dp(8))
-                : dp(104);
+                ? Math.max(dp(132), dm.heightPixels - kbTop + dp(8))
+                : dp(132);
         boolean above = PetMotion.bubbleAbove(aboveY, belowY, bh,
                 dm.heightPixels, dp(96), bottomMargin);
         if (above != guessAbove) {
@@ -2001,12 +2025,15 @@ public class OverlayService extends Service {
                     Math.max(dp(8), dm.widthPixels - bw - dp(8))));
         }
         int y = above ? aboveY : belowY;
-        if (y < dp(8)) y = dp(8);
+        // 위쪽 상태바·검색 띠를 가리지 않게 말풍선은 그 아래에서
+        // 시작합니다. 자리가 모자란 작은 화면에서만 맨 위를 씁니다.
+        int topLimitY = dm.heightPixels >= dp(560) ? dp(64) : dp(8);
+        if (y < topLimitY) y = topLimitY;
         // 말풍선 아래쪽이 독·검색 띠(또는 키보드)를 가리지 않게
         // 화면 안쪽으로 붙입니다. 몸을 조금 가리더라도 독·검색을
         // 가리는 자리까지 끌어내리지 않습니다.
         int dockLimitY = dm.heightPixels - bottomMargin - bh;
-        if (y > dockLimitY) y = Math.max(dp(8), dockLimitY);
+        if (y > dockLimitY) y = Math.max(topLimitY, dockLimitY);
         bubbleParams.y = y;
         // 꼬리가 딸기 몸 가운데를 가리키게 하고, 꼬리 자리는 글자와 겹치지
         // 않게 위·아래 여백을 바꿉니다.
@@ -2059,15 +2086,21 @@ public class OverlayService extends Service {
             // 화면을 돌리거나 접어도 같은 비율 자리에 남습니다.
             // 가장자리로 튀었다가 돌아올 때 자리가 바뀌지 않게요.
             DisplayMetrics dm = getResources().getDisplayMetrics();
+            // 창 왼쪽 위가 아니라 발 가운데 비율을 지킵니다.
+            // 화면을 돌리거나 접어 창 크기가 바뀌어도 몸이
+            // 갑자기 옆으로 튀지 않게 하기 위해서입니다.
             float ratioX = lastScreenW > 0
-                    ? params.x / (float) lastScreenW : -1f;
+                    ? (params.x + params.width / 2f) / lastScreenW : -1f;
             float ratioY = lastScreenH > 0
-                    ? params.y / (float) lastScreenH : -1f;
+                    ? (params.y + footOffsetPx()) / (float) lastScreenH
+                    : -1f;
             applyWindowSize();
             if (ratioX >= 0) params.x = clampX(
-                    Math.round(ratioX * dm.widthPixels));
+                    Math.round(ratioX * dm.widthPixels)
+                            - params.width / 2);
             if (ratioY >= 0) params.y = clampY(
-                    Math.round(ratioY * dm.heightPixels));
+                    Math.round(ratioY * dm.heightPixels)
+                            - footOffsetPx());
             lastScreenW = dm.widthPixels;
             lastScreenH = dm.heightPixels;
             safeUpdate();
@@ -2155,7 +2188,7 @@ public class OverlayService extends Service {
                 // 45도씩 앞쪽으로 돌아옵니다. 뒷모습으로 오래 서
                 // 있지 않게 하기 위해서입니다.
                 int sector = PetMotion.directionSector(facingAngleDeg);
-                if (!acting && sector >= 5) {
+                if (sector >= 5) {
                     turnFacingToFront(moveGeneration);
                     scheduleIdleLife();
                     return;
@@ -2208,9 +2241,11 @@ public class OverlayService extends Service {
                 }
             }
             scheduleIdleLife();
-        }, IDLE_LIFE_MIN_MS
-                + random.nextInt((int) (IDLE_LIFE_MAX_MS
-                        - IDLE_LIFE_MIN_MS)));
+        }, PetMotion.directionSector(facingAngleDeg) >= 5
+                ? 2500L
+                : IDLE_LIFE_MIN_MS
+                        + random.nextInt((int) (IDLE_LIFE_MAX_MS
+                                - IDLE_LIFE_MIN_MS)));
     }
 
     private boolean isHomeOrUnknown() {
@@ -2843,7 +2878,7 @@ public class OverlayService extends Service {
         int side = params.x + params.width / 2 < dm.widthPixels / 2
                 ? dp(130) : -dp(130);
         int targetX = clampX(params.x + side);
-        int dockLimitY = dm.heightPixels - dp(116) - footOffsetPx();
+        int dockLimitY = dm.heightPixels - dp(132) - footOffsetPx();
         // 낮은 블록에서는 독 위로 올라가지 않고 옆으로만 내려옵니다.
         int targetY = clampY(Math.min(
                 Math.max(params.y + dp(110), dp(120)),
@@ -3034,9 +3069,20 @@ public class OverlayService extends Service {
         // 위쪽 검색 띠를 가리지 않게 가장 높은 자리도 몸이 띠
         // 아래에 남는 범위로 제한합니다(clampY와 머리 자리 기준).
         int heightRoll = random.nextInt(100);
-        int targetY = heightRoll < 45 ? floorY
-                : heightRoll < 75 ? clampY(floorY - dp(120))
-                : clampY(floorY - dp(240));
+        int targetY;
+        if (heightRoll < 30) {
+            targetY = floorY;
+        } else if (heightRoll < 55) {
+            targetY = clampY(floorY - dp(140));
+        } else if (heightRoll < 80) {
+            targetY = clampY(floorY - dp(280));
+        } else {
+            // 가끔은 위쪽까지 올라가 화면 곳곳을 다닙니다.
+            // 머리·귀가 위쪽 검색 띠를 가리지 않는 범위에서만요.
+            int highY = clampY(dp(16));
+            int spanY = Math.max(1, floorY - dp(320) - highY);
+            targetY = clampY(highY + random.nextInt(spanY));
+        }
         if (Math.abs(targetX - params.x) < dp(110)) {
             targetX = clampX(w - sdp(WIN_W_DP) - params.x);
         }
@@ -3377,9 +3423,12 @@ public class OverlayService extends Service {
         boolean corner = random.nextInt(100) < 40;
         int targetX = toRight ? clampX(w) : clampX(0);
         // 모서리에 부딪혀도 아래 독·검색 띠 위에 서서 가리지는 않습니다.
-        int dockSafeY = Math.max(dp(8), h - dp(104) - sdp(252));
-        // 모서리라도 위쪽으로 날아가지 않고 바닥 가장자리로만 달려갑니다.
-        int targetY = dockSafeY;
+        int dockSafeY = Math.max(dp(8), h - dp(132) - sdp(252));
+        // 모서리 부딪히기도 아래쪽에서만 하지 않고 높이를 바꿉니다.
+        int edgeRoll = random.nextInt(100);
+        int targetY = edgeRoll < 50 ? dockSafeY
+                : edgeRoll < 80 ? clampY(dockSafeY - dp(140))
+                : clampY(dockSafeY - dp(280));
         animateTo(targetX, targetY, 800 + random.nextInt(600), dp(28),
                 () -> bumpPain(toRight));
     }
@@ -3939,6 +3988,7 @@ public class OverlayService extends Service {
             @Override public void onError(int error) {
                 if (generation != listenGeneration || inlineHandled) return;
                 inlineListening = false;
+                refreshListenBadge();
                 if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
                     // 권한 오류가 이어져도 마이크 안내를 반복하지
                     // 않습니다. 긴 안내는 10분에 한 번만 말합니다.
@@ -4096,6 +4146,13 @@ public class OverlayService extends Service {
         }
         if (!wakeEnabled()) return;
         if (!wakeArmedThisInstance) return;
+        // 접근성이 붙은 적이 있는데 지금 서비스가 없으면 종료
+        // 신호를 놓친 것으로 보고 무장까지 풀어 마이크를 켜지
+        // 않습니다. 부팅 직후 아직 붙지 않은 경우는 그대로 둡니다.
+        if (accessibilityAlive && ChatTapService.running() == null) {
+            onAccessibilityOff();
+            return;
+        }
         if (!Settings.canDrawOverlays(this)
                 || checkSelfPermission(Manifest.permission.RECORD_AUDIO)
                         != PackageManager.PERMISSION_GRANTED) {
@@ -4329,8 +4386,18 @@ public class OverlayService extends Service {
                     handler.postDelayed(() -> {
                         // 늦게 온 명령은 숨김·종료·금융·화면 꺼짐 뒤에
                         // 실행하지 않습니다. 마이크도 되살리지 않습니다.
+                        // 그 사이 이름 호출을 껐거나 권한·접근성이
+                        // 사라졌어도 실행하지 않습니다.
                         if (destroyed || micSuppressed || overlayBlocked()
-                                || !screenOn()
+                                || !screenOn() || !wakeEnabled()
+                                || !wakeArmedThisInstance
+                                || !accessibilityAlive
+                                || ChatTapService.running() == null
+                                || checkSelfPermission(
+                                        Manifest.permission.RECORD_AUDIO)
+                                        != PackageManager.PERMISSION_GRANTED
+                                || !Settings.canDrawOverlays(
+                                        OverlayService.this)
                                 || appChangedSince(heardPackage)) return;
                         inlineHandled = false;
                         inlineMissCount = 0;
@@ -4358,8 +4425,18 @@ public class OverlayService extends Service {
                 handler.postDelayed(() -> {
                     // 늦게 온 명령은 숨김·종료·금융·화면 꺼짐 뒤에
                     // 실행하지 않습니다. 마이크도 되살리지 않습니다.
+                    // 그 사이 이름 호출을 껐거나 권한·접근성이
+                    // 사라졌어도 실행하지 않습니다.
                     if (destroyed || micSuppressed || overlayBlocked()
-                            || !screenOn()
+                            || !screenOn() || !wakeEnabled()
+                            || !wakeArmedThisInstance
+                            || !accessibilityAlive
+                            || ChatTapService.running() == null
+                            || checkSelfPermission(
+                                    Manifest.permission.RECORD_AUDIO)
+                                    != PackageManager.PERMISSION_GRANTED
+                            || !Settings.canDrawOverlays(
+                                    OverlayService.this)
                             || appChangedSince(heardPackage)) return;
                     inlineHandled = false;
                     inlineMissCount = 0;
@@ -4372,9 +4449,13 @@ public class OverlayService extends Service {
             setPetImage(R.drawable.listen);
             handler.postDelayed(() -> {
                 // 이름만 부른 뒤 다른 앱으로 옮겼으면 그 앱 위에서
-                // 직접 듣기 마이크를 새로 켜지 않습니다.
+                // 직접 듣기 마이크를 새로 켜지 않습니다. 그 사이
+                // 이름 호출을 껐어도 이어 듣지 않습니다.
                 if (destroyed || micSuppressed || overlayBlocked()
-                        || !screenOn()
+                        || !screenOn() || !wakeEnabled()
+                        || !wakeArmedThisInstance
+                        || !accessibilityAlive
+                        || ChatTapService.running() == null
                         || appChangedSince(heardPackage)) {
                     scheduleWakeRetry(1200);
                     return;
@@ -5145,6 +5226,10 @@ public class OverlayService extends Service {
                         intent.getAction())
                         || Intent.ACTION_USER_PRESENT.equals(
                                 intent.getAction())) {
+                    if (PetMotion.directionSector(facingAngleDeg) >= 5
+                            && !overlayBlocked()) {
+                        turnFacingToFront(moveGeneration);
+                    }
                     scheduleWakeRetry(1200);
                 }
             }

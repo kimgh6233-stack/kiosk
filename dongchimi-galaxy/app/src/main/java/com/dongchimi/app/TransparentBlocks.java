@@ -95,7 +95,7 @@ public final class TransparentBlocks {
         List<Block> out = new ArrayList<>();
         if (candidates == null || screenW <= 0 || screenH <= 0) return out;
         float d = Math.max(0.5f, density);
-        int dockBand = Math.round(104 * d);   // 독·검색 알약 띠
+        int dockBand = Math.round(132 * d);   // 독·검색 알약 띠
         int topBand = Math.round(64 * d);     // 상태바·위쪽 검색 띠
         // 광고·검색·위험 이름이 자식 글자에만 있고 부모 칸 이름이 비어 있어도
         // 그 부모 자리를 발판으로 쓰지 않게, 금지 이름 자리를 먼저 모아 둡니다.
@@ -113,6 +113,7 @@ public final class TransparentBlocks {
                     || flatLabel.contains("프로모션")
                     || flatLabel.equals("ad")
                     || flatLabel.contains("검색")
+                    || flatLabel.contains("폴더")
                     || flatLabel.contains("search")
                     || flatLabel.contains("구매")
                     || flatLabel.contains("주문")
@@ -183,7 +184,8 @@ public final class TransparentBlocks {
             if (flatLabel.contains("광고") || flatLabel.contains("sponsored")
                     || flatLabel.contains("프로모션")
                     || flatLabel.equals("ad")
-                    || flatLabel.contains("검색") || flatLabel.contains("search")
+                    || flatLabel.contains("검색") || flatLabel.contains("폴더")
+                    || flatLabel.contains("search")
                     || flatLabel.contains("구매") || flatLabel.contains("주문")
                     || flatLabel.contains("송금") || flatLabel.contains("이체")
                     || flatLabel.contains("결제") || flatLabel.contains("삭제")

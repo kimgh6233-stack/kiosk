@@ -379,6 +379,23 @@ public class VoiceActivity extends Activity {
                     finish();
                     return;
                 }
+                // 듣는 중 숨기거나 마이크 권한을 거두면 신호를
+                // 놓쳐도 이 검사에서 마이크를 바로 끕니다.
+                if (petHidden()) {
+                    explicitListenArmed = false;
+                    stopRecognizerNow();
+                    stopAlive();
+                    finish();
+                    return;
+                }
+                if (checkSelfPermission(
+                        Manifest.permission.RECORD_AUDIO)
+                        != PackageManager.PERMISSION_GRANTED) {
+                    explicitListenArmed = false;
+                    stopAlive();
+                    showMicGuide();
+                    return;
+                }
                 android.os.PowerManager pm = getSystemService(
                         android.os.PowerManager.class);
                 android.app.KeyguardManager km = getSystemService(
