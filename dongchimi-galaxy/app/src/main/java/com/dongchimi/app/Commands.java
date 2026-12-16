@@ -5021,6 +5021,55 @@ public class Commands {
             r.reply = "벡터 사이각은 약 " + round2(deg) + "도예요.";
             return r;
         }
+        // 행렬 스칼라곱(34차 추가): "행렬스칼라곱 2 1 2 3 4"는
+        // [[1,2],[3,4]]의 각 성분에 2를 곱한 [[2,4],[6,8]]입니다.
+        if (flat.contains("행렬스칼라곱") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 5) { r.reply = "곱할 수 하나와 행렬 성분 네 개를 말해 주세요. 예를 들면 행렬스칼라곱 2 1 2 3 4예요."; return r; }
+            r.reply = "행렬 스칼라곱은 ((" + round2(n.get(0) * n.get(1))
+                    + ", " + round2(n.get(0) * n.get(2)) + "), ("
+                    + round2(n.get(0) * n.get(3)) + ", "
+                    + round2(n.get(0) * n.get(4)) + "))이에요.";
+            return r;
+        }
+        // 행렬 대각합(34차 추가): "행렬대각합 1 2 3 4"는
+        // 대각선 성분 1과 4를 더한 5입니다.
+        if (flat.contains("행렬대각합") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 4) { r.reply = "행렬 성분 네 개를 말해 주세요. 예를 들면 행렬대각합 1 2 3 4예요."; return r; }
+            r.reply = "행렬 대각합은 약 " + round2(n.get(0) + n.get(3))
+                    + "이에요.";
+            return r;
+        }
+        // 복소수 편각(34차 추가): "복소수편각 1 1"은 45도입니다.
+        // 0인 복소수는 방향이 없어 안내만 하고 계산하지 않습니다.
+        if (flat.contains("복소수편각") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 2 || (n.get(0) == 0 && n.get(1) == 0)) { r.reply = "0이 아닌 복소수의 실수부와 허수부를 말해 주세요. 예를 들면 복소수편각 1 1이에요."; return r; }
+            double deg = Math.toDegrees(Math.atan2(n.get(1), n.get(0)));
+            r.reply = "복소수 편각은 약 " + round2(deg) + "도예요.";
+            return r;
+        }
+        // 벡터 수직(34차 추가): "벡터수직 1 0 0 1"은 내적이 0이라
+        // 수직입니다. 한쪽이라도 0 벡터면 안내만 합니다.
+        if (flat.contains("벡터수직") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            double lenA = n.size() < 4 ? 0
+                    : Math.hypot(n.get(0), n.get(1));
+            double lenB = n.size() < 4 ? 0
+                    : Math.hypot(n.get(2), n.get(3));
+            if (n.size() < 4 || lenA == 0 || lenB == 0) { r.reply = "0이 아닌 벡터 성분 네 개를 말해 주세요. 예를 들면 벡터수직 1 0 0 1이에요."; return r; }
+            double dot = n.get(0) * n.get(2) + n.get(1) * n.get(3);
+            r.reply = Math.abs(dot) < 0.000001
+                    ? "두 벡터는 수직이에요. 내적이 0이에요."
+                    : "두 벡터는 수직이 아니에요. 내적은 약 "
+                            + round2(dot) + "이에요.";
+            return r;
+        }
         // 원 넓이·둘레만 말하고 반지름·지름을 안 말하면 안내합니다.
         if ((flat.contains("원넓이") || flat.contains("원둘레"))
                 && !flat.contains("싫")) {

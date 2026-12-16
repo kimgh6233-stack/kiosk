@@ -61,6 +61,10 @@ public class VoiceActivity extends Activity {
     private long micPermissionRequestedAt = 0L;
     private long wentToMicSettingsAt = 0L;
     private boolean micGuideSpoken = false;
+    // 음성 화면을 다시 열어도 마이크 안내 목소리를 반복하지
+    // 않게, 마지막 안내 시각을 화면 인스턴스와 상관없이 둡니다.
+    private static long lastMicGuideSpokenAt = 0L;
+    private android.content.BroadcastReceiver screenOffReceiver;
     private static final int REQ_MIC = 21;
     private static VoiceActivity runningVoice;
 
@@ -109,6 +113,29 @@ public class VoiceActivity extends Activity {
         });
     }
 
+    /**
+     * 확인할 수 없는 창이 옆에 뜬 순간 음성 화면 마이크를 바로
+     * 끕니다. 화면은 닫지 않고 다시 말하기 버튼을 보여 주며,
+     * 돌아와도 저절로 다시 켜지지 않습니다.
+     */
+    public static void stopMicForUnverifiableWindow() {
+        VoiceActivity v = runningVoice;
+        if (v == null) return;
+        stopMicNow(v);
+        v.handler.post(() -> {
+            if (!v.handled && !v.isFinishing()) {
+                v.showRetry("다시 말하려면 아래 버튼을 눌러 주세요.");
+            }
+        });
+    }
+
+    /** 화면이 꺼진 순간 음성 화면 마이크를 바로 끕니다. */
+    public static void stopMicForScreenOff() {
+        VoiceActivity v = runningVoice;
+        if (v == null) return;
+        stopMicNow(v);
+    }
+
     private boolean petHidden() {
         return getSharedPreferences("dongchimi_pet", MODE_PRIVATE)
                 .getBoolean("pet_hidden", false);
@@ -124,6 +151,28 @@ public class VoiceActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         runningVoice = this;
+        // 오버레이가 떠 있지 않아도 화면 꺼짐·잠금에서 음성 화면
+        // 마이크가 바로 꺼지게, 이 화면이 직접 신호를 받습니다.
+        // 화면이 다시 켜지거나 잠금이 풀려도 저절로 다시 켜지지
+        // 않고 다시 말하기 버튼을 눌러야 듣습니다.
+        screenOffReceiver = new android.content.BroadcastReceiver() {
+            @Override public void onReceive(
+                    android.content.Context context, Intent intent) {
+                if (intent != null && Intent.ACTION_SCREEN_OFF
+                        .equals(intent.getAction())) {
+                    explicitListenArmed = false;
+                    stopRecognizerNow();
+                    stopAlive();
+                }
+            }
+        };
+        try {
+            registerReceiver(screenOffReceiver,
+                    new android.content.IntentFilter(
+                            Intent.ACTION_SCREEN_OFF));
+        } catch (Exception ignored) {
+            screenOffReceiver = null;
+        }
         // 숨긴 뒤 늦게 온 음성 화면 요청은 닫습니다.
         if (petHidden()) {
             finish();
@@ -399,9 +448,14 @@ public class VoiceActivity extends Activity {
         retryButton.setVisibility(View.GONE);
         micSettingsButton.setVisibility(View.VISIBLE);
         closeButton.setVisibility(View.VISIBLE);
-        // 권한 창에서 거부해 돌아와도 같은 안내를 소리로 반복하지 않습니다.
-        if (!micGuideSpoken) {
+        // 권한 창에서 거부해 돌아와도, 음성 화면을 다시 열어도
+        // 같은 안내를 소리로 반복하지 않습니다. 안내 글자와 버튼은
+        // 사용자가 직접 연 화면이라 그대로 보여 줍니다.
+        long nowGuide = System.currentTimeMillis();
+        if (!micGuideSpoken
+                && nowGuide - lastMicGuideSpokenAt >= 600000L) {
             micGuideSpoken = true;
+            lastMicGuideSpokenAt = nowGuide;
             speak("이거 켜 주세요. 마이크예요. 아래 버튼을 누르면 켜는 화면으로 가요.");
         }
     }
@@ -424,6 +478,9 @@ public class VoiceActivity extends Activity {
             return;
         }
         if (ChatTapService.isSensitiveScreen()) {
+            explicitListenArmed = false;
+            stopRecognizerNow();
+            stopAlive();
             finish();
             return;
         }
@@ -445,6 +502,10 @@ public class VoiceActivity extends Activity {
         if (intent != null
                 && intent.getBooleanExtra("text_fallback", false)) {
             explicitListenArmed = false;
+            // 글로 쓰는 화면으로 넘어오면 듣던 마이크를 먼저 끕니다.
+            // 앞에 없을 때도 인식기가 남지 않게 합니다.
+            stopRecognizerNow();
+            stopAlive();
             handled = false;
             retryShown = false;
             if (foreground) showTextFallback();
@@ -492,6 +553,9 @@ public class VoiceActivity extends Activity {
             return;
         }
         if (ChatTapService.isSensitiveScreen()) {
+            explicitListenArmed = false;
+            stopRecognizerNow();
+            stopAlive();
             finish();
             return;
         }
@@ -1244,6 +1308,11 @@ public class VoiceActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (screenOffReceiver != null) {
+            try { unregisterReceiver(screenOffReceiver); }
+            catch (Exception ignored) { }
+            screenOffReceiver = null;
+        }
         if (runningVoice == this) runningVoice = null;
         stopAlive();
         // 음성 창이 닫히면 딸기가 다시 바탕화면 위에 나타납니다.

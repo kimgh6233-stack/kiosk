@@ -640,7 +640,7 @@ export function isSensitiveName(text) {
   // 일상 낱말(토스트·페이지·페이스북·타로카드·인증샷)은 민감으로 보지 않는다.
   const t = String(text || '')
     .replace(/토스트|토스카나|페이지|페이스북|페이스타임|페이퍼|페이징|페이크|페이튼|타로\s*카드|포토\s*카드|카드\s*뉴스|카드\s*게임|인증샷|은행나무|코인\s*노래|주식\s*회사/g, ' ');
-  return /(금융|은행|뱅크|뱅킹|증권|카드|결제|비밀번호|인증|보안|송금|이체|계좌|잔액|토스|mpop|페이|지갑|월렛|티머니|신분증|운전면허|여권|금고|농협|신협|수협|미래에셋|키움|업비트|빗썸|코인원|바이낸스|코인베이스|보험|연금|신한|원큐|우체국|캐피탈|자산운용|홈택스|정부24|패스앱|패스|생명보험|손해보험|삼성생명|교보생명|한화생명|미래에셋생명|동양생명|흥국생명|라이나생명|현대해상|메리츠화재|삼성화재|흥국화재|주식|코인|암호화폐|가상자산|키체인|패스워드|패스\s*코드|오티피|토큰|주민\s*등록|건강보험|핀\s*번호|화면\s*잠금|잠금\s*폴더|1password|otp|\bpin\b|authenticator|bitwarden|lastpass|keepass|paypal|venmo|메타마스크|이더리움|솔라나|대출|적금|예금|청약|펀드|신용|국세청|관세청|세무|환전|외환|할부|금융인증서|공동인증서|wallet|bank|payment|securities|password|\bpass\b|\bkb\b|kb국민|kb페이|kbpay|\birp\b|\bisa\b)/i.test(t);
+  return /(금융|은행|뱅크|뱅킹|증권|카드|결제|비밀번호|암호|비밀|잠금|투자|개인정보|통장|납부|세금|인증|보안|송금|이체|계좌|잔액|토스|mpop|페이|지갑|월렛|티머니|신분증|주민증|면허증|운전면허|여권|금고|농협|신협|수협|미래에셋|키움|업비트|빗썸|코인원|바이낸스|코인베이스|보험|연금|신한|원큐|우체국|캐피탈|자산운용|홈택스|정부24|패스앱|패스|생명보험|손해보험|삼성생명|교보생명|한화생명|미래에셋생명|동양생명|흥국생명|라이나생명|현대해상|메리츠화재|삼성화재|흥국화재|주식|코인|암호화폐|가상자산|키체인|패스워드|패스\s*코드|오티피|토큰|주민\s*등록|건강보험|핀\s*번호|화면\s*잠금|잠금\s*폴더|1password|otp|\bpin\b|authenticator|bitwarden|lastpass|keepass|paypal|venmo|메타마스크|이더리움|솔라나|대출|적금|예금|청약|펀드|신용|국세청|관세청|세무|환전|외환|할부|금융인증서|공동인증서|wallet|bank|payment|securities|password|finance|invest|trading|crypto|vault|keychain|\bpass\b|\bkb\b|kb국민|kb페이|kbpay|\birp\b|\bisa\b)/i.test(t);
 }
 
 // 발판 후보 거르기: 너무 작거나, 위에 설 여유(캐릭터 키 1.2배)가 없거나,
@@ -1465,6 +1465,10 @@ export function parseCompanion(text) {
   if (/^바다\s*퀴즈\s*(?:내줘|내|하자|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'seaquiz' };
   if (/^직업\s*퀴즈\s*(?:내줘|내|하자|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'jobquiz' };
   if (/^(?:좋은\s*하루\s*(?:보내|보내세요|되세요|되길)?|오늘도\s*좋은\s*하루)$/.test(t)) return { action: 'cheer', kind: 'goodday' };
+  if (/^하늘\s*퀴즈\s*(?:내줘|내|하자|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'skyquiz' };
+  if (/^음식\s*퀴즈\s*(?:내줘|내|하자|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'foodquiz' };
+  if (/^나라\s*퀴즈\s*(?:내줘|내|하자|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'countryquiz' };
+  if (/^(?:좋은\s*꿈\s*(?:꿔|꾸세요|꾸길)?|꿈\s*인사\s*(?:해줘|해)?)$/.test(t)) return { action: 'cheer', kind: 'gooddream' };
   if (/^(?:동물\s*소리|동물\s*흉내)\s*(?:내줘|내|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'animal' };
   if (/^(?:커피|차|산책|운동|음악|책|영화|드라마)\s*(?:마실까|갈까|할까|들을까|읽을까|볼까|어때)$/.test(t)) return { action: 'fun_line', kind: 'suggest' };
   if (/^(?:간식\s*(?:추천해줘|추천|골라줘|뭐\s*먹지|뭐\s*먹을까))$/.test(t)) return { action: 'fun_line', kind: 'snack' };

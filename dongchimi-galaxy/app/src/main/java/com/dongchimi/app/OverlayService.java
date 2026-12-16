@@ -119,6 +119,7 @@ public class OverlayService extends Service {
     private long lastTapUpAt = 0;
     private long lastDoubleTapAt = 0;
     private long lastMicGuideAt = 0;
+    private long lastMicShortGuideAt = 0;
     // 작은 화면·가로·분할 화면에서는 창만 줄이지 않고 그림과 여백을 같이 줄입니다.
     // 창만 줄이면 몸통과 귀가 창 경계에서 잘립니다.
     private float petScale = 1f;
@@ -814,22 +815,57 @@ public class OverlayService extends Service {
         OverlayService service = running;
         if (service == null || service.destroyed || pkg == null
                 || pkg.isEmpty()) return;
+        // 다른 앱으로 옮긴 순간 직접 듣기 마이크를 게시된 약속 뒤로
+        // 미루지 않고 그 자리에서 끕니다. 화면 전체를 훑는 접근성
+        // 검사가 메인 큐 앞에 쌓여 있어도 그 검사가 끝날 때까지
+        // 마이크가 다른 앱 위에 켜져 있지 않게 하기 위해서입니다.
+        // 듣기 시작 앱을 모르는 경우(접근성이 꺼져 있던 경우)에도
+        // 같은 앱인지 증명할 수 없으면 마이크를 이어 켜지 않습니다.
+        boolean mustStop = (service.inlineListening
+                || service.inlinePending)
+                && !pkg.equals(service.inlineStartPackage)
+                && !pkg.equals(service.getPackageName());
+        if (!mustStop) return;
+        runMicStopNow(service, service::cancelInlineListening);
         service.handler.post(() -> {
             if (service.destroyed) return;
-            // 듣기 시작 앱을 모르는 경우(접근성이 꺼져 있던 경우)에도
-            // 다른 앱으로 옮긴 신호가 오면 직접 듣기를 끊습니다.
-            // 같은 앱인지 증명할 수 없으면 마이크를 이어 켜지 않습니다.
-            if ((service.inlineListening || service.inlinePending)
-                    && !pkg.equals(service.inlineStartPackage)
-                    && !pkg.equals(service.getPackageName())) {
-                service.cancelInlineListening();
-                service.acting = false;
-                service.inlineStartPackage = "";
-                if (!service.overlayBlocked()) {
-                    service.setPetImage(R.drawable.idle);
-                    service.breathe();
-                    service.scheduleWakeRetry(1200);
-                }
+            service.acting = false;
+            service.inlineStartPackage = "";
+            if (!service.overlayBlocked()) {
+                service.setPetImage(R.drawable.idle);
+                service.breathe();
+                service.scheduleWakeRetry(1200);
+            }
+        });
+    }
+
+    /**
+     * 확인할 수 없는 창(보안 창으로 내용을 못 읽는 옆 창 등)이 뜬
+     * 순간입니다. 숨김 판정이 확정될 때까지 기다리지 않고 직접
+     * 듣기와 이름 호출 마이크를 그 자리에서 끕니다. 무장은 풀지
+     * 않아, 창이 확인 가능한 일반 창으로 밝혀지면 이름 호출만
+     * 다시 이어지고 직접 듣기는 저절로 다시 켜지지 않습니다.
+     */
+    public static void stopListeningForUnverifiableWindow() {
+        VoiceActivity.stopMicForUnverifiableWindow();
+        OverlayService service = running;
+        if (service == null || service.destroyed) return;
+        runMicStopNow(service, () -> {
+            service.handler.removeCallbacks(service.wakeRetry);
+            service.stopWakeListening();
+            service.cancelInlineListening();
+        });
+    }
+
+    /** 확인 불가 창이 일반 창으로 밝혀진 뒤 이름 호출만 잇습니다. */
+    public static void resumeWakeAfterUnverifiableClear() {
+        OverlayService service = running;
+        if (service == null || service.destroyed) return;
+        service.handler.post(() -> {
+            if (!service.destroyed && !service.micSuppressed
+                    && service.wakeArmedThisInstance
+                    && !service.overlayBlocked() && service.screenOn()) {
+                service.scheduleWakeRetry(800);
             }
         });
     }
@@ -1709,6 +1745,10 @@ public class OverlayService extends Service {
      * 이동 방향 그림은 이 제한 없이 바로 바뀝니다.
      */
     private void autonomousExpression(int res) {
+        // 표정 그림은 앞모습입니다. 이동 중이 아닐 때 표정을 바꾸면
+        // 바라보는 방향도 앞쪽으로 맞춰, 뒷모습으로 오래 서 있거나
+        // 다음 이동이 뒷모습에서 시작하지 않게 합니다.
+        if (!moving && !touching) facingAngleDeg = 90.0;
         long now = System.currentTimeMillis();
         if (now - lastExpressionAt < 900L && res != R.drawable.surprised) {
             return;
@@ -1873,6 +1913,15 @@ public class OverlayService extends Service {
         int min = dp(8);
         int winH = params != null && params.height > 0 ? params.height : sdp(WIN_H_DP);
         int max = h - winH - dp(8);
+        // 발과 발밑 번호가 아래 독·검색 띠를 가리거나 화면 아래에서
+        // 잘리지 않게, 창 전체가 아니라 보이는 몸 기준으로 가장
+        // 아래 자리를 정합니다. 끌어서 내려놓아도, 옛 저장 위치를
+        // 되살려도, 클릭 자리로 가도 독·검색 위에 서지 않습니다.
+        // 높이가 아주 작은 분할·가로 화면에서는 독 띠를 빼면 설
+        // 자리가 없어 창 전체가 화면 안에 드는 기준만 씁니다.
+        if (h >= dp(560)) {
+            max = Math.min(max, dockSafeY());
+        }
         return Math.max(min, Math.min(y, Math.max(min, max)));
     }
 
@@ -1908,12 +1957,15 @@ public class OverlayService extends Service {
         boolean guessAbove = bubbleAbove == null || bubbleAbove;
         bubble.setPadding(dp(15), guessAbove ? dp(10) : dp(18),
                 dp(15), guessAbove ? dp(18) : dp(10));
+        // 말풍선이 위쪽 검색 띠와 아래 독·검색 띠 사이에만 들어가게
+        // 높이를 제한합니다. 긴 문장이 독·폴더·검색을 가리지 않게요.
+        int maxBubbleH = Math.max(dp(60), Math.min(
+                Math.round(dm.heightPixels * 0.45f),
+                dm.heightPixels - dp(168)));
         bubble.measure(
                 View.MeasureSpec.makeMeasureSpec(maxBubbleW,
                         View.MeasureSpec.AT_MOST),
-                View.MeasureSpec.makeMeasureSpec(
-                        Math.max(dp(60),
-                                Math.round(dm.heightPixels * 0.45f)),
+                View.MeasureSpec.makeMeasureSpec(maxBubbleH,
                         View.MeasureSpec.AT_MOST));
         int bw = bubble.getMeasuredWidth();
         int bh = bubble.getMeasuredHeight();
@@ -1939,9 +1991,7 @@ public class OverlayService extends Service {
             bubble.measure(
                     View.MeasureSpec.makeMeasureSpec(maxBubbleW,
                             View.MeasureSpec.AT_MOST),
-                    View.MeasureSpec.makeMeasureSpec(
-                            Math.max(dp(60),
-                                    Math.round(dm.heightPixels * 0.45f)),
+                    View.MeasureSpec.makeMeasureSpec(maxBubbleH,
                             View.MeasureSpec.AT_MOST));
             bw = bubble.getMeasuredWidth();
             bh = bubble.getMeasuredHeight();
@@ -1952,9 +2002,11 @@ public class OverlayService extends Service {
         }
         int y = above ? aboveY : belowY;
         if (y < dp(8)) y = dp(8);
-        if (y + bh > dm.heightPixels - dp(8)) {
-            y = Math.max(dp(8), dm.heightPixels - bh - dp(8));
-        }
+        // 말풍선 아래쪽이 독·검색 띠(또는 키보드)를 가리지 않게
+        // 화면 안쪽으로 붙입니다. 몸을 조금 가리더라도 독·검색을
+        // 가리는 자리까지 끌어내리지 않습니다.
+        int dockLimitY = dm.heightPixels - bottomMargin - bh;
+        if (y > dockLimitY) y = Math.max(dp(8), dockLimitY);
         bubbleParams.y = y;
         // 꼬리가 딸기 몸 가운데를 가리키게 하고, 꼬리 자리는 글자와 겹치지
         // 않게 위·아래 여백을 바꿉니다.
@@ -2099,6 +2151,15 @@ public class OverlayService extends Service {
             if (pet != null && !touching && !moving && !dancing
                     && !inlineListening && !inlinePending
                     && !overlayBlocked() && screenOn()) {
+                // 뒷모습·대각선 뒷모습으로 서 있으면 표정보다 먼저
+                // 45도씩 앞쪽으로 돌아옵니다. 뒷모습으로 오래 서
+                // 있지 않게 하기 위해서입니다.
+                int sector = PetMotion.directionSector(facingAngleDeg);
+                if (!acting && sector >= 5) {
+                    turnFacingToFront(moveGeneration);
+                    scheduleIdleLife();
+                    return;
+                }
                 int faceRoll = random.nextInt(100);
                 autonomousExpression(faceRoll < 40 ? R.drawable.happy
                         : faceRoll < 65 ? R.drawable.think
@@ -2372,8 +2433,8 @@ public class OverlayService extends Service {
         }
         DisplayMetrics dm = getResources().getDisplayMetrics();
         int targetX = clampX(dm.widthPixels - sdp(WIN_W_DP) - dp(4));
-        // 아래 자막 줄과 내비게이션 바를 피해서 조금 위에 앉습니다.
-        int targetY = clampY(dm.heightPixels - sdp(WIN_H_DP) - dp(96));
+        // 아래 자막 줄·독·검색 띠와 내비게이션 바를 피해 앉습니다.
+        int targetY = dockSafeY();
         say(message, false, 2600);
         animateTo(targetX, targetY, 1100, dp(18), () -> {
             if (root != null && params != null) {
@@ -2962,23 +3023,20 @@ public class OverlayService extends Service {
         int w = dm.widthPixels;
         int margin = w < dp(500) ? dp(8) : dp(42);
         int spanX = Math.max(1, w - sdp(WIN_W_DP) - margin * 2);
-        // 날아다니지 않습니다. 자율 걷기는 바닥(독·검색 띠 위)에서만 하고,
-        // 높은 곳은 투명 블록을 점프점프해 오르내릴 때만 갑니다.
+        // 날아다니지 않습니다. 높이 차이는 점프로 오르내립니다.
+        onBlock = null;
+        blockMoving = false;
         int floorY = dockSafeY();
-        if (params.y < floorY - dp(70) && onBlock == null) {
-            // 클릭한 자리처럼 높은 곳에 오래 머문 뒤에는 한 번에 날아
-            // 내려오지 않고, 옆으로 점프해 천천히 바닥으로 복귀합니다.
-            int sideX = clampX(params.x + (params.x < w / 2
-                    ? dp(110) : -dp(110)));
-            int stepY = clampY(Math.min(floorY, params.y + dp(130)));
-            animateTo(sideX, stepY, 750, dp(34), () -> {
-                autonomousExpression(R.drawable.happy);
-                breathe();
-            });
-            return;
-        }
         int targetX = margin + random.nextInt(spanX);
-        int targetY = floorY;
+        // 아래쪽에만 머물지 않게 자율 이동 높이를 바꿉니다. 바닥
+        // 띠(독·검색 위)만이 아니라 한두 줄 위 높이까지 점프해
+        // 오르내리며, 높은 곳에서는 블록·클릭 자리처럼 머뭅니다.
+        // 위쪽 검색 띠를 가리지 않게 가장 높은 자리도 몸이 띠
+        // 아래에 남는 범위로 제한합니다(clampY와 머리 자리 기준).
+        int heightRoll = random.nextInt(100);
+        int targetY = heightRoll < 45 ? floorY
+                : heightRoll < 75 ? clampY(floorY - dp(120))
+                : clampY(floorY - dp(240));
         if (Math.abs(targetX - params.x) < dp(110)) {
             targetX = clampX(w - sdp(WIN_W_DP) - params.x);
         }
@@ -2987,12 +3045,11 @@ public class OverlayService extends Service {
         long duration = PetMotion.durationMs(distanceDp);
         final boolean hitsEdge = targetX <= margin + dp(4)
                 || targetX >= w - sdp(WIN_W_DP) - margin - dp(4);
-        animateTo(targetX, targetY, duration,
-                PetMotion.hopPx(distanceDp,
-                        getResources().getDisplayMetrics().density), () -> {
+        // 높이 차이가 크면 날아가지 않고 점프로 오르내립니다.
+        Runnable wanderDone = () -> {
             if (hitsEdge && random.nextInt(100) < 5) {
                 bumpPain(params.x > w / 2);
-            } else if (random.nextInt(100) < 28) {
+            } else if (random.nextInt(100) < 55) {
                 // 걷고 나서 바로 굳지 않고 앉거나 둘러보는 동작으로 잇습니다.
                 handler.postDelayed(() -> {
                     if (destroyed || touching || acting || moving
@@ -3001,7 +3058,15 @@ public class OverlayService extends Service {
                     else lookAroundNow();
                 }, 450 + random.nextInt(500));
             }
-        });
+        };
+        if (Math.abs(targetY - params.y) > dp(70)) {
+            animateJumpTo(targetX, targetY, duration, dp(38), wanderDone);
+        } else {
+            animateTo(targetX, targetY, duration,
+                    PetMotion.hopPx(distanceDp,
+                            getResources().getDisplayMetrics().density),
+                    wanderDone);
+        }
     }
 
     /**
@@ -3666,6 +3731,30 @@ public class OverlayService extends Service {
                                                 && screenOn()) {
                                             if (onDone != null) {
                                                 onDone.run();
+                                                // 도착 동작이 표정을 바꾸지
+                                                // 않으면 뒷모습으로 오래 서
+                                                // 있지 않게 곧 앞쪽으로
+                                                // 45도씩 돌아옵니다. 앉기·
+                                                // 둘러보기처럼 행동이 시작된
+                                                // 경우에만 그 행동이 맡습니다.
+                                                if (PetMotion.directionSector(
+                                                        facingAngleDeg) >= 5) {
+                                                    handler.postDelayed(() -> {
+                                                        if (generation
+                                                                == moveGeneration
+                                                                && !moving
+                                                                && !acting
+                                                                && !dancing
+                                                                && !touching
+                                                                && !inlineListening
+                                                                && !inlinePending
+                                                                && !overlayBlocked()
+                                                                && screenOn()) {
+                                                            turnFacingToFront(
+                                                                    generation);
+                                                        }
+                                                    }, 900L);
+                                                }
                                             } else {
                                                 // 뒷모습·옆모습에서 앞모습으로
                                                 // 갑자기 튀지 않게 45도씩
@@ -3694,11 +3783,19 @@ public class OverlayService extends Service {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
                 != PackageManager.PERMISSION_GRANTED) {
             long now = System.currentTimeMillis();
-            if (now - lastMicGuideAt < 30000L) {
-                // 마이크 안내와 선택지를 짧은 시간에 반복해 띄우지 않습니다.
+            // 마이크 안내는 반복하지 않습니다. 긴 안내와 선택지는
+            // 10분에 한 번만, 짧은 말풍선도 2분에 한 번만 보여
+            // 주고, 그 사이 두 번 눌러도 같은 안내를 다시 말하지
+            // 않습니다. 표정으로만 반응합니다.
+            if (now - lastMicShortGuideAt < 120000L
+                    && now - lastMicGuideAt < 600000L) {
+                autonomousExpression(R.drawable.think);
+            } else if (now - lastMicGuideAt < 600000L) {
+                lastMicShortGuideAt = now;
                 say("마이크가 꺼져 있어요.", false, 2600);
             } else {
                 lastMicGuideAt = now;
+                lastMicShortGuideAt = now;
                 say("이거 켜 주세요. 마이크예요. 꾹 눌러 설정에서 켜 주세요.", true, 5000);
                 showVoiceFallbackChoice();
             }
@@ -3814,7 +3911,13 @@ public class OverlayService extends Service {
                 if (generation != listenGeneration || inlineHandled) return;
                 inlineListening = false;
                 if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
-                    say("이거 켜 주세요. 마이크예요. 꾹 눌러 설정에서 켜 주세요.", true, 5000);
+                    // 권한 오류가 이어져도 마이크 안내를 반복하지
+                    // 않습니다. 긴 안내는 10분에 한 번만 말합니다.
+                    long nowGuide = System.currentTimeMillis();
+                    if (nowGuide - lastMicGuideAt >= 600000L) {
+                        lastMicGuideAt = nowGuide;
+                        say("이거 켜 주세요. 마이크예요. 꾹 눌러 설정에서 켜 주세요.", true, 5000);
+                    }
                     finishInlineListening();
                 } else if ((error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY
                         || error == SpeechRecognizer.ERROR_CLIENT
@@ -4985,6 +5088,8 @@ public class OverlayService extends Service {
                                   Intent intent) {
                 if (destroyed || intent == null) return;
                 if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
+                    // 음성 화면 마이크도 화면 꺼짐 신호에서 바로 끕니다.
+                    VoiceActivity.stopMicForScreenOff();
                     touching = false;
                     moveGeneration++;
                     actionGeneration++;

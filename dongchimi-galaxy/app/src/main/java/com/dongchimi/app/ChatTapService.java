@@ -49,6 +49,9 @@ public class ChatTapService extends AccessibilityService {
     // 분할 화면 옆 창이 보안 창이라 내용을 못 읽는 상태가 이어진
     // 시간입니다. 옆 창을 확인할 수 없으면 숨김을 풀지 않습니다.
     private long otherRootNullSince = 0L;
+    // 확인 불가 창 때문에 마이크를 미리 끈 상태입니다. 일반 창으로
+    // 밝혀지면 이름 호출만 다시 잇고 직접 듣기는 되살리지 않습니다.
+    private boolean unverifiableMicStopped = false;
     private final Handler handler = new Handler(Looper.getMainLooper());
     // 투명 블록 상태입니다. 화면이 2.5초 이상 안정될 때만 확정합니다.
     private java.util.List<TransparentBlocks.Block> candidateBlocks =
@@ -508,11 +511,19 @@ public class ChatTapService extends AccessibilityService {
                     || fg.contains("inputmethod");
             if (ordinary) {
                 rootNullSince = 0L;
+                if (unverifiableMicStopped && !sensitiveScreen) {
+                    unverifiableMicStopped = false;
+                    OverlayService.resumeWakeAfterUnverifiableClear();
+                }
             } else {
                 // 내용을 못 읽는 보안 창이 이어지면 결제·인증 창으로 보고
                 // 숨습니다. 화면 글자에 기대지 않는 판정입니다.
                 if (rootNullSince == 0L) {
                     rootNullSince = now;
+                    // 숨김 판정이 확정될 때까지 마이크를 켜 두지
+                    // 않습니다. 확인 불가 창이 뜬 순간 바로 끕니다.
+                    unverifiableMicStopped = true;
+                    OverlayService.stopListeningForUnverifiableWindow();
                     handler.postDelayed(
                             () -> evaluateSensitiveScreen(true), 900L);
                 } else if (now - rootNullSince > 800L) {
@@ -537,6 +548,10 @@ public class ChatTapService extends AccessibilityService {
             boolean sensitive = detectSensitiveScreen(root, pkg);
             if (!sensitive) sensitive = otherSensitiveWindowVisible(pkg);
             setSensitiveScreen(sensitive);
+            if (!sensitive && unverifiableMicStopped) {
+                unverifiableMicStopped = false;
+                OverlayService.resumeWakeAfterUnverifiableClear();
+            }
             return sensitive;
         } catch (Exception e) {
             // 판정에 실패하면 기존 숨김 상태를 풀지 않습니다.
@@ -555,7 +570,15 @@ public class ChatTapService extends AccessibilityService {
         boolean unverifiableWindow = false;
         try {
             java.util.List<AccessibilityWindowInfo> windows = getWindows();
-            if (windows == null) return sensitiveScreen;
+            if (windows == null) {
+                // 창 목록을 못 읽으면 확인할 수 없는 상태입니다.
+                // 숨김을 풀지 않을 뿐 아니라 마이크도 바로 끕니다.
+                if (!unverifiableMicStopped) {
+                    unverifiableMicStopped = true;
+                    OverlayService.stopListeningForUnverifiableWindow();
+                }
+                return sensitiveScreen;
+            }
             for (AccessibilityWindowInfo w : windows) {
                 if (w == null) continue;
                 try {
@@ -611,6 +634,10 @@ public class ChatTapService extends AccessibilityService {
         }
         if (!unverifiableWindow) {
             otherRootNullSince = 0L;
+            if (unverifiableMicStopped && !sensitiveScreen) {
+                unverifiableMicStopped = false;
+                OverlayService.resumeWakeAfterUnverifiableClear();
+            }
             return false;
         }
         // 창이 뜨는 순간의 일시적인 빈 뿌리로 바로 숨지는 않되,
@@ -619,6 +646,10 @@ public class ChatTapService extends AccessibilityService {
         long now = System.currentTimeMillis();
         if (otherRootNullSince == 0L) {
             otherRootNullSince = now;
+            // 옆 보안 창일 수 있는 확인 불가 창이 뜬 순간, 숨김
+            // 판정이 확정될 때까지 기다리지 않고 마이크를 끕니다.
+            unverifiableMicStopped = true;
+            OverlayService.stopListeningForUnverifiableWindow();
             handler.postDelayed(
                     () -> evaluateSensitiveScreen(true), 900L);
             return sensitiveScreen;
