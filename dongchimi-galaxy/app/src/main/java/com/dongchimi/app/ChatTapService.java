@@ -52,6 +52,9 @@ public class ChatTapService extends AccessibilityService {
     // 확인 불가 창 때문에 마이크를 미리 끈 상태입니다. 일반 창으로
     // 밝혀지면 이름 호출만 다시 잇고 직접 듣기는 되살리지 않습니다.
     private boolean unverifiableMicStopped = false;
+    // 지금 붙어 있는 인스턴스인지입니다. 떨어진 옛 인스턴스의
+    // 늦은 검사가 확인 불가 표시를 내리거나 마이크를 잇지 않게 합니다.
+    private volatile boolean bound = false;
     private final Handler handler = new Handler(Looper.getMainLooper());
     // 투명 블록 상태입니다. 화면이 2.5초 이상 안정될 때만 확정합니다.
     private java.util.List<TransparentBlocks.Block> candidateBlocks =
@@ -227,6 +230,7 @@ public class ChatTapService extends AccessibilityService {
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
+        bound = true;
         running = this;
         // 옛 인스턴스가 남긴 확인 불가 표시를 이어받습니다. 그래야
         // 아래 창 검사가 일반 창으로 밝혀낼 때 표시를 내리고
@@ -247,6 +251,23 @@ public class ChatTapService extends AccessibilityService {
         int type = event.getEventType();
         if (type == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
             updateKeyboardTop();
+            // 창 목록 변화만으로 앞 앱이 바뀌는 경우(분할 화면
+            // 초점 이동·팝업 전환)에도 직접 듣기를 바로 끊습니다.
+            // 창 상태·내용 변화만 기다리면 다른 앱 위에 마이크가
+            // 남을 수 있습니다. 키보드 창만 뜬 경우는 앞 앱이
+            // 그대로라 끊지 않습니다.
+            String activePkg = currentPackage();
+            if (!activePkg.isEmpty()
+                    && !activePkg.equals(lastSeenPackage)
+                    && !activePkg.equals(getPackageName())
+                    && !activePkg.contains("inputmethod")) {
+                lastSeenPackage = activePkg;
+                if (!activePkg.contains("systemui")) {
+                    foregroundPackage = activePkg;
+                    foregroundAt = System.currentTimeMillis();
+                }
+                OverlayService.onForegroundAppChanged(activePkg);
+            }
             // 창 목록이 바뀐 순간에도 민감 검사를 다시 합니다.
             // 분할·팝업으로 금융 창이 옆에 뜨거나 닫히는 경우입니다.
             evaluateSensitiveScreen(true);
@@ -493,6 +514,9 @@ public class ChatTapService extends AccessibilityService {
 
     /** 현재 창이 금융·결제·비밀번호 화면인지 판정해 오버레이에 알립니다. */
     private boolean evaluateSensitiveScreen(boolean force) {
+        // 떨어진 옛 인스턴스의 늦은 검사는 표시를 내리지도,
+        // 이름 호출을 잇지도 않습니다.
+        if (!bound || running != this) return sensitiveScreen;
         long now = System.currentTimeMillis();
         // 화면 전체를 훑는 검사는 너무 자주 하지 않습니다. 새 창이 뜨면
         // force로 바로 검사하므로 결제 화면 진입은 늦지 않습니다.
@@ -510,11 +534,23 @@ public class ChatTapService extends AccessibilityService {
                 return true;
             }
             String fg = foregroundPackage == null ? "" : foregroundPackage;
-            boolean ordinary = fg.isEmpty()
-                    || fg.equals(getPackageName())
+            // 앞 앱 기록이 비어 있으면 무엇이 앞에 있는지 모르는
+            // 것입니다. 업데이트·재시작 직후 보안 창이 앞에 있어도
+            // 일반 창으로 보고 표시를 내리면 안 됩니다.
+            boolean ordinary = fg.equals(getPackageName())
                     || fg.contains("launcher") || fg.contains("systemui")
                     || fg.contains("inputmethod");
             if (ordinary) {
+                // 앞 창을 못 읽는 동안 옆 창에 금융·보안 창이
+                // 있는지도 함께 봅니다. 옆 창 확인이 끝나기 전에는
+                // 확인 불가 표시를 내리지 않습니다.
+                if (otherSensitiveWindowVisible()) {
+                    setSensitiveScreen(true);
+                    return true;
+                }
+                if (OverlayService.unverifiableHold()) {
+                    return sensitiveScreen;
+                }
                 rootNullSince = 0L;
                 if (unverifiableMicStopped && !sensitiveScreen) {
                     unverifiableMicStopped = false;
@@ -579,6 +615,7 @@ public class ChatTapService extends AccessibilityService {
     }
 
     private boolean otherSensitiveWindowVisible(String excludePkg) {
+        if (!bound || running != this) return sensitiveScreen;
         boolean unverifiableWindow = false;
         try {
             java.util.List<AccessibilityWindowInfo> windows = getWindows();
@@ -834,21 +871,43 @@ public class ChatTapService extends AccessibilityService {
 
     @Override
     public boolean onUnbind(android.content.Intent intent) {
-        handler.removeCallbacks(sensitiveRecheck);
-        handler.removeCallbacks(scrollSettleRefresh);
-        // 금융 화면을 알아채지 못하는 상태에서는 상시 마이크를 바로
-        // 끄고, 접근성이 다시 켜질 때까지 되살리지 않습니다.
-        OverlayService.onAccessibilityOff();
-        if (running == this) running = null;
-        keyboardTop = -1;
-        // 접근성이 꺼지면 블록은 없습니다.
-        clearBlocks();
-        // 금융 화면에서 접근성이 꺼졌으면 숨김을 풀지 않습니다.
-        // 동치미 설정을 열면 noteOwnMainForeground가 풉니다.
-        if (!sensitiveScreen) {
-            foregroundPackage = "";
+        bound = false;
+        // 예약된 재검사·늦은 약속이 떨어진 뒤에 실행돼 확인 불가
+        // 표시를 내리지 않게 모두 취소합니다.
+        handler.removeCallbacksAndMessages(null);
+        if (running == this) {
+            // 금융 화면을 알아채지 못하는 상태에서는 상시 마이크를 바로
+            // 끄고, 접근성이 다시 켜질 때까지 되살리지 않습니다.
+            // 새 인스턴스가 이미 붙어 있으면 옛 인스턴스의 종료로
+            // 무장을 풀지 않습니다.
+            OverlayService.onAccessibilityOff();
+            running = null;
+            keyboardTop = -1;
+            // 접근성이 꺼지면 블록은 없습니다.
+            clearBlocks();
+            // 금융 화면에서 접근성이 꺼졌으면 숨김을 풀지 않습니다.
+            // 동치미 설정을 열면 noteOwnMainForeground가 풉니다.
+            if (!sensitiveScreen) {
+                foregroundPackage = "";
+            }
         }
         return super.onUnbind(intent);
+    }
+
+    @Override
+    public void onDestroy() {
+        bound = false;
+        handler.removeCallbacksAndMessages(null);
+        if (running == this) {
+            OverlayService.onAccessibilityOff();
+            running = null;
+            keyboardTop = -1;
+            clearBlocks();
+            if (!sensitiveScreen) {
+                foregroundPackage = "";
+            }
+        }
+        super.onDestroy();
     }
 
     private static boolean isDangerous(String name) {

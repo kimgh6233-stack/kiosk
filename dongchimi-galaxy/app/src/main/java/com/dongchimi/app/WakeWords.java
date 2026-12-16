@@ -181,7 +181,8 @@ public final class WakeWords {
                     "벡터삼각형넓이", "행렬행합",
                     "복소수켤레곱", "복소수네제곱",
                     "벡터성분곱", "행렬대각차",
-                    "행렬전체합"};
+                    "행렬전체합", "복소수다섯제곱",
+                    "벡터성분차", "행렬행차", "행렬열차"};
             for (String c : commands) {
                 if (commandRest.startsWith(c)) return true;
             }

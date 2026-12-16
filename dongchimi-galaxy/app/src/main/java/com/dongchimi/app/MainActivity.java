@@ -137,6 +137,8 @@ public class MainActivity extends Activity {
         // 이름 부르면 대답하기: 계속 듣는 방식이라 배터리를 쓸 수 있어 끌 수 있게 합니다.
         final Button[] wakeButton = new Button[1];
         wakeButton[0] = bigButton(wakeLabel(), false, v -> {
+            // 합성 터치가 닿아도 이름 호출을 켜지 않습니다.
+            if (OverlayService.syntheticTapActive()) return;
             boolean now = !getSharedPreferences("dongchimi_pet", MODE_PRIVATE)
                     .getBoolean("wake_listening", false);
             getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit()

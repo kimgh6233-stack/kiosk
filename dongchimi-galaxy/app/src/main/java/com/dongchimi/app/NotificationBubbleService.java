@@ -27,7 +27,9 @@ public class NotificationBubbleService extends NotificationListenerService {
         Bundle extras = n.extras;
         if (extras == null) return;
         // 금융·결제·비밀번호 화면에서는 알림 말풍선도 띄우지 않습니다.
-        if (ChatTapService.isSensitiveScreen()) return;
+        // 확인할 수 없는 옆 창이 있는 동안도 띄우지 않습니다.
+        if (ChatTapService.isSensitiveScreen()
+                || OverlayService.unverifiableHold()) return;
         CharSequence title = extras.getCharSequence(Notification.EXTRA_TITLE);
         CharSequence text = extras.getCharSequence(Notification.EXTRA_TEXT);
         if (text == null) text = extras.getCharSequence(Notification.EXTRA_BIG_TEXT);

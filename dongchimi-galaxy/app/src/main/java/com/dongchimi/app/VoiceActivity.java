@@ -233,6 +233,8 @@ public class VoiceActivity extends Activity {
         heardView.setVisibility(View.GONE);
         texts.addView(heardView);
         retryButton = bigButton("다시 말하기", v -> {
+            // 합성 터치가 닿아도 마이크를 켜지 않습니다.
+            if (OverlayService.syntheticTapActive()) return;
             missCount = 0;
             busyRetryCount = 0;
             startListening();
@@ -257,6 +259,8 @@ public class VoiceActivity extends Activity {
         textInput.setVisibility(View.GONE);
         texts.addView(textInput);
         textSubmitButton = bigButton("이대로 해 줘", v -> {
+            // 합성 터치가 닿아도 명령을 실행하지 않습니다.
+            if (OverlayService.syntheticTapActive()) return;
             String typed = textInput.getText().toString().trim();
             textInput.setText("");
             if (typed.isEmpty()) return;
@@ -704,7 +708,8 @@ public class VoiceActivity extends Activity {
         } else if (requestCode == REQ_MIC) {
             showMicGuide();
         } else if (requestCode == 22) {
-            if (petHidden() || ChatTapService.isSensitiveScreen()) {
+            if (petHidden() || ChatTapService.isSensitiveScreen()
+                    || OverlayService.unverifiableHold()) {
                 // 숨긴 뒤나 금융 화면이 뜬 뒤 늦게 허용돼도
                 // 전화 앱이나 연락처를 열지 않습니다.
                 explicitListenArmed = false;
@@ -1121,7 +1126,10 @@ public class VoiceActivity extends Activity {
                 mainHandler.postDelayed(() -> {
                     // 그 사이 숨기거나 종료했으면 서비스를 새로 만들어
                     // 마이크를 되살리지 않습니다. 살아 있을 때만 보냅니다.
-                    if (!OverlayService.isRunning()) return;
+                    // 금융·확인 불가 창이 옆에 뜬 경우도 보내지 않습니다.
+                    if (!OverlayService.isRunning()
+                            || ChatTapService.isSensitiveScreen()
+                            || OverlayService.unverifiableHold()) return;
                     try { appCtx.startService(svc); } catch (Exception ignored) { }
                 }, 900);
             } else {
@@ -1129,9 +1137,13 @@ public class VoiceActivity extends Activity {
                 mainHandler.postDelayed(() -> {
                     boolean hidden = getSharedPreferences("dongchimi_pet",
                             MODE_PRIVATE).getBoolean("pet_hidden", false);
-                    // 다른 앱·금융 화면으로 옮긴 뒤 늦게 눌러 주지 않습니다.
-                    if (hidden || !foreground
-                            || ChatTapService.isSensitiveScreen()) return;
+                    // 음성 창이 닫힌 뒤 실행되므로 foreground로 막으면
+                    // 영원히 눌러 주지 못합니다. 대신 숨김·금융·확인
+                    // 불가 창인지만 실행 직전에 다시 봅니다. 누를
+                    // 자리 자체의 위험 검사는 ChatTapService가 합니다.
+                    if (hidden
+                            || ChatTapService.isSensitiveScreen()
+                            || OverlayService.unverifiableHold()) return;
                     ChatTapService tapper = ChatTapService.running();
                     if (tapper != null) {
                         if (isScroll) tapper.scrollScreen(scrollDown);
@@ -1173,6 +1185,13 @@ public class VoiceActivity extends Activity {
                         android.content.Context appCtx = getApplicationContext();
                         new android.os.Handler(android.os.Looper.getMainLooper())
                                 .postDelayed(() -> {
+                                    // 금융·확인 불가 창이 뜬 뒤에는
+                                    // 화면 글자를 읽지 않습니다.
+                                    if (ChatTapService.isSensitiveScreen()
+                                            || OverlayService
+                                                    .unverifiableHold()) {
+                                        return;
+                                    }
                                     ChatTapService svc = ChatTapService.running();
                                     String arrival = svc == null ? null
                                             : svc.readBusArrivalText(bus);
@@ -1187,8 +1206,11 @@ public class VoiceActivity extends Activity {
                                 }, 4200);
                     }
                     finish();
-                } else if (!foreground) {
-                    // 다른 앱으로 나갔으면 늦게 앱을 열지 않고 창을 닫습니다.
+                } else if (!foreground || petHidden()
+                        || ChatTapService.isSensitiveScreen()
+                        || OverlayService.unverifiableHold()) {
+                    // 다른 앱으로 나갔거나 금융·확인 불가 창이 떴으면
+                    // 늦게 앱을 열지 않고 창을 닫습니다.
                     finish();
                 }
             }, 250);
@@ -1223,7 +1245,8 @@ public class VoiceActivity extends Activity {
         }
         if ("__transit_bus__".equals(r.appName)) {
             TransitAlert.askBus(this, message -> {
-                if (isFinishing() || !foreground
+                if (isFinishing() || !foreground || petHidden()
+                        || OverlayService.unverifiableHold()
                         || ChatTapService.isSensitiveScreen()) return;
                 status.setText(message);
                 speak(message);
@@ -1237,6 +1260,11 @@ public class VoiceActivity extends Activity {
                         new android.os.Handler(
                                 android.os.Looper.getMainLooper())
                                 .postDelayed(() -> {
+                                    if (ChatTapService.isSensitiveScreen()
+                                            || OverlayService
+                                                    .unverifiableHold()) {
+                                        return;
+                                    }
                                     ChatTapService svc =
                                             ChatTapService.running();
                                     String arrival = svc == null ? null
@@ -1276,7 +1304,8 @@ public class VoiceActivity extends Activity {
 
     private void answerSubwayDirection(String direction) {
         TransitAlert.askSubway(this, direction, message -> {
-            if (isFinishing() || !foreground
+            if (isFinishing() || !foreground || petHidden()
+                    || OverlayService.unverifiableHold()
                     || ChatTapService.isSensitiveScreen()) return;
             status.setText(message);
             speak(message);
@@ -1295,6 +1324,10 @@ public class VoiceActivity extends Activity {
     }
 
     private boolean openDirectly(Commands.Result r) {
+        // 명령을 받은 뒤 금융·확인 불가 창이 옆에 떴거나 숨겼으면
+        // 늦게 앱을 열지 않습니다.
+        if (petHidden() || ChatTapService.isSensitiveScreen()
+                || OverlayService.unverifiableHold()) return false;
         // 금융 앱이 뜨기 전에 오버레이·말풍선·듣기를 먼저 멈춥니다.
         if (r.financeLaunch) OverlayService.hideForFinanceLaunch();
         r.launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

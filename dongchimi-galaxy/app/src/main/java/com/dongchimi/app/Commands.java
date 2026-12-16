@@ -3241,6 +3241,7 @@ public class Commands {
                 && !flat.contains("복소수제곱")
                 && !flat.contains("복소수세제곱")
                 && !flat.contains("복소수네제곱")
+                && !flat.contains("복소수다섯제곱")
                 && !flat.contains("싫")) {
             java.util.regex.Matcher power = java.util.regex.Pattern
                     .compile("(마이너스)?(\\d+(?:\\.\\d+)?)의?"
@@ -5283,6 +5284,56 @@ public class Commands {
             if (n.size() < 4) { r.reply = "행렬 성분 네 개를 말해 주세요. 예를 들면 행렬전체합 1 2 3 4예요."; return r; }
             double out = n.get(0) + n.get(1) + n.get(2) + n.get(3);
             r.reply = "행렬 전체합은 약 " + round2(out) + "이에요.";
+            return r;
+        }
+        // 복소수 다섯제곱(39차 추가): "복소수다섯제곱 1 1"은
+        // (1+i)^5라 -4-4i입니다.
+        if (flat.contains("복소수다섯제곱") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 2) { r.reply = "실수부와 허수부 두 개를 말해 주세요. 예를 들면 복소수다섯제곱 1 1이에요."; return r; }
+            double a = n.get(0);
+            double b = n.get(1);
+            double re = a * a * a * a * a - 10 * a * a * a * b * b
+                    + 5 * a * b * b * b * b;
+            double im = 5 * a * a * a * a * b
+                    - 10 * a * a * b * b * b + b * b * b * b * b;
+            r.reply = "복소수 다섯제곱은 약 " + round2(re)
+                    + (im < 0 ? " - " + round2(-im) : " + " + round2(im))
+                    + "i예요.";
+            return r;
+        }
+        // 벡터 성분차(39차 추가): "벡터성분차 3 5 1 2"는
+        // 성분끼리 빼서 2와 3입니다.
+        if (flat.contains("벡터성분차") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 4) { r.reply = "벡터 성분 네 개를 말해 주세요. 예를 들면 벡터성분차 3 5 1 2예요."; return r; }
+            r.reply = "벡터 성분차는 약 "
+                    + round2(n.get(0) - n.get(2)) + "와 약 "
+                    + round2(n.get(1) - n.get(3)) + "이에요.";
+            return r;
+        }
+        // 행렬 행차(39차 추가): "행렬행차 5 2 7 3"은 첫 행 차
+        // 5-2=3, 둘째 행 차 7-3=4입니다.
+        if (flat.contains("행렬행차") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 4) { r.reply = "행렬 성분 네 개를 말해 주세요. 예를 들면 행렬행차 5 2 7 3이에요."; return r; }
+            r.reply = "행렬 행차는 첫 행 약 "
+                    + round2(n.get(0) - n.get(1)) + ", 둘째 행 약 "
+                    + round2(n.get(2) - n.get(3)) + "이에요.";
+            return r;
+        }
+        // 행렬 열차(39차 추가): "행렬열차 5 2 7 3"은 첫 열 차
+        // 5-7=-2, 둘째 열 차 2-3=-1입니다.
+        if (flat.contains("행렬열차") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 4) { r.reply = "행렬 성분 네 개를 말해 주세요. 예를 들면 행렬열차 5 2 7 3이에요."; return r; }
+            r.reply = "행렬 열차는 첫 열 약 "
+                    + round2(n.get(0) - n.get(2)) + ", 둘째 열 약 "
+                    + round2(n.get(1) - n.get(3)) + "이에요.";
             return r;
         }
         // 원 넓이·둘레만 말하고 반지름·지름을 안 말하면 안내합니다.

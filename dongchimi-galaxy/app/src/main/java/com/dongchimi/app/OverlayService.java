@@ -276,6 +276,14 @@ public class OverlayService extends Service {
     private boolean syntheticTapGuard() {
         return System.currentTimeMillis() < syntheticTapUntil;
     }
+
+    /** 합성 터치가 지나가는 중인지입니다. 설정·음성 화면 버튼이
+     *  합성 터치로 눌려 마이크·명령이 켜지지 않게 함께 봅니다. */
+    public static boolean syntheticTapActive() {
+        OverlayService service = running;
+        return service != null && !service.destroyed
+                && service.syntheticTapGuard();
+    }
     private static OverlayService running;
 
     /**
@@ -1544,8 +1552,9 @@ public class OverlayService extends Service {
             };
             private final Runnable longPress = () -> {
                 // 4초를 채워도 그 사이에 숨거나 화면이 꺼졌으면 열지 않습니다.
+                // 누르는 중에 합성 터치가 끼어든 경우도 열지 않습니다.
                 if (destroyed || moved || !touching || overlayBlocked()
-                        || !screenOn()) return;
+                        || !screenOn() || syntheticTapGuard()) return;
                 longPressed = true;
                 touching = false;
                 pet.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
@@ -3216,7 +3225,8 @@ public class OverlayService extends Service {
 
     private void goTapChat(String name, int attempt) {
         if (destroyed || pet == null || name == null || name.trim().isEmpty()
-                || micSuppressed || overlayBlocked() || !screenOn()) return;
+                || micSuppressed || overlayBlocked() || unverifiableHold
+                || !screenOn()) return;
         ChatTapService tapper = ChatTapService.running();
         if (tapper == null) {
             say("화면 눌러 주기를 먼저 켜 주세요. 설정에서 접근성을 켜면 돼요.", true, 4200);
@@ -3368,7 +3378,7 @@ public class OverlayService extends Service {
      */
     private void goScroll(boolean down) {
         if (destroyed || pet == null || micSuppressed || overlayBlocked()
-                || !screenOn()) return;
+                || unverifiableHold || !screenOn()) return;
         if (ChatTapService.running() == null) {
             say("화면 눌러 주기를 먼저 켜 주세요. 설정에서 접근성을 켜면 돼요.", true, 4200);
             return;
@@ -4540,7 +4550,7 @@ public class OverlayService extends Service {
                 // 다시 켜지 않습니다.
                 if (retryGeneration == listenGeneration && !inlineHandled
                         && !micSuppressed && !overlayBlocked()
-                        && screenOn()) {
+                        && !unverifiableHold && screenOn()) {
                     listenInlineOnce();
                 }
             }, 450);
@@ -4710,7 +4720,7 @@ public class OverlayService extends Service {
             final String act = r.action;
             handler.postDelayed(() -> {
                 if (!destroyed && !micSuppressed && !overlayBlocked()
-                        && screenOn()
+                        && !unverifiableHold && screenOn()
                         && !appChangedSince(heardPackage)) {
                     performCharacterAction(act);
                 }
@@ -4725,7 +4735,7 @@ public class OverlayService extends Service {
             final Commands.Result launch = r;
             handler.postDelayed(() -> {
                 if (destroyed || micSuppressed || overlayBlocked()
-                        || !screenOn()
+                        || unverifiableHold || !screenOn()
                         || appChangedSince(heardPackage)) return;
                 launch.launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 try {
@@ -4754,7 +4764,7 @@ public class OverlayService extends Service {
                 dial.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 handler.postDelayed(() -> {
                     if (destroyed || micSuppressed || overlayBlocked()
-                            || !screenOn()
+                            || unverifiableHold || !screenOn()
                         || appChangedSince(heardPackage)) return;
                     try { startActivity(dial); } catch (Exception ignored) { }
                 }, 900);
@@ -4768,7 +4778,7 @@ public class OverlayService extends Service {
                 voice.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 handler.postDelayed(() -> {
                     if (destroyed || micSuppressed || overlayBlocked()
-                            || !screenOn()
+                            || unverifiableHold || !screenOn()
                         || appChangedSince(heardPackage)) return;
                     try { startActivity(voice); } catch (Exception ignored) { }
                 }, 700);
@@ -4783,7 +4793,7 @@ public class OverlayService extends Service {
             final String who = r.appName.substring("__chat_tap__:".length());
             handler.postDelayed(() -> {
                 if (!destroyed && !micSuppressed && !overlayBlocked()
-                        && screenOn()
+                        && !unverifiableHold && screenOn()
                         && !appChangedSince(heardPackage)) {
                     goTapChat(who);
                 }
@@ -4794,7 +4804,7 @@ public class OverlayService extends Service {
             final boolean down = r.appName.endsWith("down");
             handler.postDelayed(() -> {
                 if (!destroyed && !micSuppressed && !overlayBlocked()
-                        && screenOn()
+                        && !unverifiableHold && screenOn()
                         && !appChangedSince(heardPackage)) {
                     goScroll(down);
                 }
@@ -4813,8 +4823,9 @@ public class OverlayService extends Service {
             final Commands.Result launch = r;
             handler.postDelayed(() -> {
                 // 그 사이에 숨겼거나 금융·설정 화면으로 갔으면 열지 않습니다.
+                // 확인할 수 없는 옆 창이 뜬 경우도 열지 않습니다.
                 if (destroyed || micSuppressed || overlayBlocked()
-                        || !screenOn()
+                        || unverifiableHold || !screenOn()
                         || appChangedSince(heardPackage)) return;
                 // 금융 앱은 뜨기 전에 오버레이·말풍선·듣기를 먼저 멈춥니다.
                 String launchPkg = launch.launchPackage;
@@ -4879,7 +4890,7 @@ public class OverlayService extends Service {
         if (intent == null) return;
         handler.postDelayed(() -> {
             if (destroyed || micSuppressed || overlayBlocked()
-                    || !screenOn()) return;
+                    || unverifiableHold || !screenOn()) return;
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             try { startActivity(intent); }
             catch (Exception e) {
@@ -4905,7 +4916,7 @@ public class OverlayService extends Service {
     /** 역에서 어느 방향으로 갈지 누를 수 있게 보여 줍니다. */
     private void showTransitDirectionChoice() {
         if (destroyed || choiceBox == null || overlayBlocked()
-                || !screenOn()) return;
+                || unverifiableHold || !screenOn()) return;
         bubble.setVisibility(View.GONE);
         choiceBox.removeAllViews();
         choiceBox.setPadding(dp(16), dp(14), dp(16), dp(16));
@@ -4961,7 +4972,7 @@ public class OverlayService extends Service {
 
     private void readBusArrival(String bus, int attempt) {
         if (destroyed || micSuppressed || overlayBlocked()
-                || !screenOn()) return;
+                || unverifiableHold || !screenOn()) return;
         ChatTapService svc = ChatTapService.running();
         String arrival = svc == null ? null : svc.readBusArrivalText(bus);
         if (arrival != null) {
@@ -5184,8 +5195,10 @@ public class OverlayService extends Service {
                 // 딸기를 띄우지 못한 상태에서는 명령을 받지 않습니다.
                 return START_NOT_STICKY;
             }
-            if (overlayBlocked()) {
-                // 민감 화면에서 받은 명령 때문에 재시작 성질이 바뀌지 않게 합니다.
+            if (overlayBlocked() || unverifiableHold) {
+                // 민감 화면이나 확인할 수 없는 옆 창이 있는 동안 받은
+                // 늦은 명령(알림 말풍선·앱 열기·채팅 누르기·스크롤)은
+                // 실행하지 않습니다. 재시작 성질도 바뀌지 않게 합니다.
                 return START_STICKY;
             }
             if (ACTION_SCROLL.equals(action)) {
