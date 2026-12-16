@@ -182,7 +182,12 @@ public class MainActivity extends Activity {
                     ? "이름 부르기 듣기를 켰어요. 다만 이 버전은 설치 차단을 피하려고 접근성 권한을 빼서, 상시로 이름을 듣는 기능은 동작하지 않아요. 하고 싶은 말은 " + petName() + "를 두 번 눌러 주세요. 그때 바로 들을게요."
                     : "이름 부르기 듣기를 껐어요. 마이크는 바로 꺼졌어요. " + petName() + "를 두 번 누르면 그때만 들을게요.");
         });
-        root.addView(wakeButton[0]);
+        // 이름 부르기 버튼은 숨깁니다(사용자 결정 2026-12-17).
+        // 접근성을 다시 켜지 않으므로 상시 이름 듣기는 동작하지 않고,
+        // 두 번 눌러 말하기만 씁니다. 켜져 있던 설정도 꺼 둡니다.
+        getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit()
+                .putBoolean("wake_listening", false).commit();
+        wakeButton[0].setVisibility(android.view.View.GONE);
         // 말하기 방식: 공공장소이면 말풍선으로만, 음성 가능이면 음성으로 말합니다.
         // 유튜브·넷플릭스·인스타 같은 영상 앱을 쓰거나 소리가 꺼져 있으면
         // 어느 쪽을 골랐어도 말풍선으로만 말합니다.

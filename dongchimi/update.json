@@ -1,7 +1,7 @@
 {
-  "versionCode": 108,
-  "versionName": "4.68",
-  "notes": "중단됨을 막았어요. 시작 경로를 방어하고, 실패하면 이유를 화면에 짧게 보여 줘요. 접근성 안내 단계에서 막히지 않아요.",
+  "versionCode": 109,
+  "versionName": "4.69",
+  "notes": "앱 안에서 바로 업데이트할 수 있게 설치 권한을 다시 넣었어요. 이름 부르기 버튼은 숨겼고, 두 번 눌러 말하기를 써 주세요.",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "ece253479a637c541161bf8693f9083c2dbf04b86ee5fa3d1e80c8401fd9c021"
+  "sha256": "549cf938c217b1673bfd8a5eb03a87d9957af959bbdea4e125d6361e4f8fee3d"
 }
