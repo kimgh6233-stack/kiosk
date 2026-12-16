@@ -88,7 +88,7 @@ public class MainActivity extends Activity {
         root.addView(title);
 
         TextView sub = new TextView(this);
-        sub.setText("딸기가 원래 바탕화면 위에 살아요. 갤럭시 폰과 패드에서 돼요.");
+        sub.setText(NameStore.name(this) + "가 원래 바탕화면 위에 살아요. 갤럭시 폰과 패드에서 돼요.");
         sub.setTextSize(24);
         sub.setTextColor(Color.rgb(130, 100, 95));
         sub.setGravity(Gravity.CENTER);
@@ -111,15 +111,15 @@ public class MainActivity extends Activity {
         steps.setPadding(dp(16), dp(14), dp(16), dp(14));
         root.addView(steps);
         root.addView(bigButton("시작하기", true, v -> startPet()));
-        hideButton = bigButton("딸기 숨기기", false, v -> {
+        hideButton = bigButton(NameStore.name(this) + " 숨기기", false, v -> {
             getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit().putBoolean("pet_hidden", true).apply();
             stopService(new Intent(this, OverlayService.class));
             // 서비스가 실제로 멈춘 뒤에 상태를 다시 봅니다.
             status.postDelayed(this::refreshStatus, 300);
-            Toast.makeText(this, "딸기를 숨겼어요.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, NameStore.name(this) + "를 숨겼어요.", Toast.LENGTH_SHORT).show();
         });
         root.addView(hideButton);
-        root.addView(bigButton("딸기에게 말하기", false, v ->
+        root.addView(bigButton(NameStore.name(this) + "에게 말하기", false, v ->
                 startActivity(new Intent(this, VoiceActivity.class))));
         // 이름 부르면 대답하기: 계속 듣는 방식이라 배터리를 쓸 수 있어 끌 수 있게 합니다.
         final Button[] wakeButton = new Button[1];
@@ -206,6 +206,33 @@ public class MainActivity extends Activity {
                 startActivity(new Intent(Intent.ACTION_VIEW,
                         android.net.Uri.parse(Flavor.PRIVACY_URL)));
             } catch (Exception ignored) { }
+        }));
+        // 대파 AI 고유 번호 배정: 동치미는 앱 이름이고, 배정된 대파 AI마다
+        // 고유 번호와 이름이 따로 있습니다. 삼성 패드 000002의 이름은 무파입니다.
+        root.addView(bigButton("대파 AI 고유 번호 배정", false, v -> {
+            android.widget.EditText input = new android.widget.EditText(this);
+            input.setHint("고유 번호를 적어 주세요 (예: 000002)");
+            String current = DaepaRegistry.assignedId(this);
+            if (!current.isEmpty()) input.setText(current);
+            new AlertDialog.Builder(this)
+                    .setTitle("대파 AI 고유 번호 배정")
+                    .setMessage("pasesip에서 배정받은 고유 번호를 적으면 이 기기의 대파 AI 이름과 "
+                            + "발 밑 번호가 그 배정대로 나와요. 번호는 이 기기 안에만 저장해요.")
+                    .setView(input)
+                    .setPositiveButton("배정 저장", (d, w) -> {
+                        String id = DaepaRegistry.normalizeId(input.getText().toString());
+                        if (id.isEmpty()) {
+                            Toast.makeText(this, "고유 번호를 적어 주세요.", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        DaepaRegistry.assign(this, id);
+                        status.setText("대파 AI 고유 번호를 배정했어요. 지금 이름은 "
+                                + NameStore.name(this) + "예요.");
+                        refreshName();
+                        refreshCharacter();
+                    })
+                    .setNegativeButton("취소", null)
+                    .show();
         }));
 
         TextView chatTapTitle = new TextView(this);
@@ -599,7 +626,7 @@ public class MainActivity extends Activity {
         CharacterStore.applyCharacter(characterPreview, character, R.drawable.happy);
         if (characterPreview != null) {
             characterPreview.setContentDescription(character == null
-                    ? "딸기" : "딸기 · " + character.name);
+                    ? NameStore.name(this) : NameStore.name(this) + " · " + character.name);
         }
         boolean hasBirth = CharacterStore.birth(this).length() > 0;
         clearBirthButton.setEnabled(hasBirth);
@@ -612,8 +639,8 @@ public class MainActivity extends Activity {
         image.setPadding(dp(24), dp(12), dp(24), 0);
         new AlertDialog.Builder(this)
                 .setTitle(title)
-                .setMessage("딸기 · " + character.name + "\n" + character.trait
-                        + "이에요.\n후드 색이 바뀐 딸기가 화면 위에 떠요.")
+                .setMessage(NameStore.name(this) + " · " + character.name + "\n" + character.trait
+                        + "이에요.\n후드 색이 바뀐 " + NameStore.name(this) + "가 화면 위에 떠요.")
                 .setView(image)
                 .setPositiveButton("확인", null)
                 .show();

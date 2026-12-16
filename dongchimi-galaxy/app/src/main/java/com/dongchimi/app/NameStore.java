@@ -12,6 +12,8 @@ public final class NameStore {
     }
 
     public static String name(Context c) {
+        // 동치미는 앱 이름이고, 삼성 패드 대파 AI 000002의 이름은 무파입니다.
+        if (DaepaRegistry.isPadMupa(c)) return DaepaRegistry.PAD_NAME;
         String n = prefs(c).getString("pet_name", "");
         return n == null || n.trim().isEmpty() ? "딸기" : n.trim();
     }

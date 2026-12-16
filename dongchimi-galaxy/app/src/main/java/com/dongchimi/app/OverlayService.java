@@ -538,9 +538,29 @@ public class OverlayService extends Service {
         pet.setCameraDistance(dp(900));
         CharacterStore.Character savedCharacter = CharacterStore.saved(this);
         pet.setContentDescription(savedCharacter == null
-                ? "딸기" : "딸기 · " + savedCharacter.name);
+                ? NameStore.name(this) : NameStore.name(this) + " · " + savedCharacter.name);
         CharacterStore.applyCharacter(pet, savedCharacter, R.drawable.idle);
         root.addView(pet, new LinearLayout.LayoutParams(dp(PET_W_DP), dp(PET_H_DP)));
+
+        // 대파 AI 고유 번호를 발 밑에 작게 적습니다.
+        // 배정 저장된 번호가 있는 기기에서만 나오고, 터치는 막지 않습니다.
+        String daepaLabel = DaepaRegistry.footLabel(this);
+        if (!daepaLabel.isEmpty()) {
+            TextView daepaId = new TextView(this);
+            daepaId.setText(daepaLabel);
+            daepaId.setTextSize(10);
+            daepaId.setTextColor(Color.argb(220, 90, 60, 50));
+            daepaId.setGravity(Gravity.CENTER);
+            daepaId.setClickable(false);
+            daepaId.setFocusable(false);
+            daepaId.setContentDescription(
+                    "대파 AI 고유 번호 " + DaepaRegistry.assignedId(this));
+            LinearLayout.LayoutParams idLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            idLp.topMargin = -dp(28);
+            root.addView(daepaId, idLp);
+        }
 
         int type = Build.VERSION.SDK_INT >= 26
                 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -857,8 +877,8 @@ public class OverlayService extends Service {
             CharacterStore.Character character = CharacterStore.saved(service);
             CharacterStore.applyCharacter(service.pet, character, R.drawable.happy);
             if (character != null) {
-                service.pet.setContentDescription("딸기 · " + character.name);
-                service.say("딸기 · " + character.name + "예요. "
+                service.pet.setContentDescription(NameStore.name(service) + " · " + character.name);
+                service.say(NameStore.name(service) + " · " + character.name + "예요. "
                         + character.trait + "이에요.", false);
             }
         }

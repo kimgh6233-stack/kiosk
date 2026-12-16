@@ -89,7 +89,7 @@ public class VoiceActivity extends Activity {
         pet = new ImageView(this);
         CharacterStore.applyCharacter(pet, character, R.drawable.listen);
         pet.setContentDescription(character == null
-                ? "딸기" : "딸기 · " + character.name);
+                ? NameStore.name(this) : NameStore.name(this) + " · " + character.name);
         card.addView(pet, new LinearLayout.LayoutParams(dp(54), dp(94)));
 
         LinearLayout texts = new LinearLayout(this);
