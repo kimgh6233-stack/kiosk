@@ -373,8 +373,12 @@ public class Commands {
                 || flat.contains("열지말") || flat.contains("켜지말")
                 || flat.contains("하지말") || flat.contains("걸지마")
                 || flat.contains("걸지말") || flat.contains("숨기지마")
-                || flat.contains("숨기지말")) {
-            r.reply = "알겠어요. 열지 않을게요.";
+                || flat.contains("숨기지말") || flat.contains("틀지마")
+                || flat.contains("틀지말") || flat.contains("보지마")
+                || flat.contains("보지말") || flat.contains("듣지마")
+                || flat.contains("듣지말")) {
+            // "유튜브 틀지 마", "뉴스 보지 마"도 하지 말라는 말입니다.
+            r.reply = "알겠어요. 하지 않을게요.";
             return r;
         }
         if (flat.equals("숨겨") || flat.contains("숨겨줘")
@@ -433,6 +437,20 @@ public class Commands {
         }
         // 알람·타이머
         if (flat.contains("알람") || flat.contains("타이머")) {
+            // "7시 알람 꺼 줘"를 새 알람으로 만들지 않습니다.
+            // 끄는 것은 알람·타이머 화면에서 직접 확인하고 끄게 엽니다.
+            if (flat.contains("꺼") || flat.contains("끄")
+                    || flat.contains("취소") || flat.contains("해제")) {
+                boolean timerOff = flat.contains("타이머")
+                        && !flat.contains("알람");
+                r.appName = timerOff ? "타이머" : "알람";
+                r.launchIntent = new Intent(timerOff
+                        ? AlarmClock.ACTION_SHOW_TIMERS
+                        : AlarmClock.ACTION_SHOW_ALARMS);
+                r.reply = (timerOff ? "타이머" : "알람")
+                        + " 화면을 열어 드릴게요. 끄는 건 직접 확인하고 눌러 주세요.";
+                return r;
+            }
             java.util.regex.Matcher hm = java.util.regex.Pattern
                     .compile("(\\d{1,2})시(?:(\\d{1,2})분?|(반))?").matcher(flat);
             if (flat.contains("알람") && hm.find()) {
@@ -455,7 +473,19 @@ public class Commands {
                         .putExtra(AlarmClock.EXTRA_HOUR, hour)
                         .putExtra(AlarmClock.EXTRA_MINUTES, minute)
                         .putExtra(AlarmClock.EXTRA_SKIP_UI, false);
-                r.reply = hour + "시 " + minute + "분 알람을 열게요.";
+                // "내일 아침 7시 알람"은 내일 요일로 맞춰 엽니다.
+                boolean tomorrow = flat.contains("내일");
+                if (tomorrow) {
+                    java.util.Calendar cal =
+                            java.util.Calendar.getInstance();
+                    cal.add(java.util.Calendar.DAY_OF_YEAR, 1);
+                    java.util.ArrayList<Integer> days =
+                            new java.util.ArrayList<>();
+                    days.add(cal.get(java.util.Calendar.DAY_OF_WEEK));
+                    r.launchIntent.putExtra(AlarmClock.EXTRA_DAYS, days);
+                }
+                r.reply = (tomorrow ? "내일 " : "") + hour + "시 " + minute
+                        + "분 알람을 열게요.";
                 return r;
             }
             // "1시간 30분 타이머", "90초 타이머", "한 시간 타이머"도 읽습니다.
@@ -467,6 +497,12 @@ public class Commands {
             else if (flat.contains("두시간")) timerSec += 7200;
             else if (flat.contains("세시간")) timerSec += 10800;
             else if (flat.contains("네시간")) timerSec += 14400;
+            else if (flat.contains("다섯시간")) timerSec += 18000;
+            else if (flat.contains("여섯시간")) timerSec += 21600;
+            else if (flat.contains("일곱시간")) timerSec += 25200;
+            else if (flat.contains("여덟시간")) timerSec += 28800;
+            else if (flat.contains("아홉시간")) timerSec += 32400;
+            else if (flat.contains("열시간")) timerSec += 36000;
             else if (flat.contains("반시간")) timerSec += 1800;
             // "2시간 반", "한 시간 반"의 반 시간도 더합니다.
             if (timerSec >= 3600 && flat.contains("시간반")) timerSec += 1800;
@@ -792,9 +828,31 @@ public class Commands {
                 for (String it : list.split(", ")) {
                     if (!it.trim().isEmpty()) items.add(it.trim());
                 }
-                boolean removed = items.removeIf(
-                        it -> it.equals(item)
-                                || (item.length() >= 2 && it.contains(item)));
+                // 똑같은 항목이 있으면 그것만 뺍니다. "우유"를 빼는데
+                // "우유식빵"까지 함께 지우지 않습니다. 부분 일치가
+                // 여럿이면 어느 것인지 다시 물어보고 지우지 않습니다.
+                boolean removed;
+                if (items.contains(item)) {
+                    items.remove(item);
+                    removed = true;
+                } else {
+                    java.util.List<String> partial =
+                            new java.util.ArrayList<>();
+                    if (item.length() >= 2) {
+                        for (String it : items) {
+                            if (it.contains(item)) partial.add(it);
+                        }
+                    }
+                    if (partial.size() > 1) {
+                        r.reply = "장보기 목록에 비슷한 항목이 여럿이에요: "
+                                + SensitiveGuard.safeEcho(
+                                        String.join(", ", partial))
+                                + ". 어느 것을 뺄지 정확히 말해 주세요.";
+                        return r;
+                    }
+                    removed = partial.size() == 1
+                            && items.remove(partial.get(0));
+                }
                 if (removed) {
                     prefs.edit().putString("shopping",
                             String.join(", ", items)).apply();
@@ -1058,14 +1116,16 @@ public class Commands {
         }
         // 계산: "3 더하기 5" / "3+5"
         java.util.regex.Matcher cm = java.util.regex.Pattern
-                .compile("(\\d+(?:\\.\\d+)?)(더하기|빼기|곱하기|나누기|\\+|-|x|\\*)(\\d+(?:\\.\\d+)?)")
+                .compile("(마이너스|음수)?(\\d+(?:\\.\\d+)?)(더하기|빼기|곱하기|나누기|\\+|-|x|\\*)(마이너스|음수)?(\\d+(?:\\.\\d+)?)")
                 .matcher(flat);
         // 2026-12-16 같은 날짜를 뺄셈으로 읽지 않습니다.
         boolean dateLike = flat.matches(".*\\d{4}-\\d{1,2}-\\d{1,2}.*");
         if (!dateLike && cm.find()) {
-            double a = Double.parseDouble(cm.group(1));
-            double b = Double.parseDouble(cm.group(3));
-            String op = cm.group(2);
+            double a = Double.parseDouble(cm.group(2));
+            if (cm.group(1) != null) a = -a;
+            double b = Double.parseDouble(cm.group(5));
+            if (cm.group(4) != null) b = -b;
+            String op = cm.group(3);
             double v = op.equals("더하기") || op.equals("+") ? a + b
                     : op.equals("빼기") || op.equals("-") ? a - b
                     : op.equals("나누기") ? (b == 0 ? Double.NaN : a / b) : a * b;
@@ -1096,6 +1156,13 @@ public class Commands {
         }
         // 손전등은 설정으로 보내지 않고 실제로 켜고 끕니다.
         if (flat.contains("손전등")) {
+            // "손전등 켜져 있어?"는 상태 질문이라 켜고 끄지 않습니다.
+            if (flat.contains("켜져") || flat.contains("꺼져")
+                    || flat.contains("켜졌") || flat.contains("꺼졌")) {
+                r.reply = "손전등 상태는 바꾸지 않았어요. "
+                        + "빠른 설정창에서 확인해 주세요. 켜고 끄는 건 말해 주세요.";
+                return r;
+            }
             boolean off = flat.contains("꺼") || flat.contains("끄");
             boolean ok = setTorch(ctx, !off);
             r.reply = ok ? (off ? "손전등을 껐어요." : "손전등을 켰어요.")
@@ -1323,13 +1390,19 @@ public class Commands {
                 .compile("(\\d+(?:\\.\\d+)?)(킬로미터|키로미터|km|마일|킬로그램|kg|파운드|센티미터|cm|인치|섭씨|화씨|평|제곱미터|리터|그램|미터)")
                 .matcher(flat);
         // "섭씨 25도 화씨로 바꿔 줘", "영하 5도 섭씨 화씨로"도 읽습니다.
-        if (flat.contains("섭씨") && flat.contains("화씨")) {
+        // "영하 5도 화씨로 바꿔 줘", "77도 섭씨로 바꿔 줘"처럼 한쪽
+        // 이름만 말해도 목표 단위 기준으로 읽습니다.
+        boolean tempAsk = (flat.contains("섭씨") && flat.contains("화씨"))
+                || (flat.contains("화씨로") && flat.contains("도"))
+                || (flat.contains("섭씨로") && flat.contains("도"));
+        if (tempAsk) {
             java.util.regex.Matcher temp = java.util.regex.Pattern
                     .compile("(영하)?(\\d+(?:\\.\\d+)?)도").matcher(flat);
             if (temp.find()) {
                 double v = Double.parseDouble(temp.group(2));
                 if (temp.group(1) != null) v = -v;
-                boolean toF = flat.indexOf("화씨") > flat.indexOf("섭씨");
+                boolean toF = flat.contains("화씨로")
+                        || flat.indexOf("화씨") > flat.indexOf("섭씨");
                 Result r = new Result();
                 r.reply = toF
                         ? "섭씨 " + round2(v) + "도는 화씨 "
@@ -1346,7 +1419,28 @@ public class Commands {
             double v = Double.parseDouble(um.group(1));
             String unit = um.group(2);
             String out = null;
-            if (unit.equals("킬로미터") || unit.equals("키로미터")
+            // 묻는 목표 단위가 있으면 그 단위로 답합니다.
+            // "10킬로미터 몇 미터"에 마일로 답하지 않습니다.
+            String afterUnit = flat.substring(um.end());
+            if ((unit.equals("킬로미터") || unit.equals("키로미터")
+                    || unit.equals("km")) && afterUnit.contains("미터")
+                    && !afterUnit.contains("킬로미터")) {
+                out = v + "킬로미터는 " + round2(v * 1000) + "미터예요.";
+            } else if ((unit.equals("센티미터") || unit.equals("cm"))
+                    && afterUnit.contains("미터")
+                    && !afterUnit.contains("센티미터")) {
+                out = v + "센티미터는 " + round2(v / 100) + "미터예요.";
+            } else if ((unit.equals("킬로그램") || unit.equals("kg"))
+                    && afterUnit.contains("그램")
+                    && !afterUnit.contains("킬로그램")) {
+                out = v + "킬로그램은 " + round2(v * 1000) + "그램이에요.";
+            } else if (unit.equals("리터") && afterUnit.contains("컵")) {
+                out = v + "리터는 약 " + round2(v * 1000 / 200)
+                        + "컵이에요. 계량컵 1컵은 200밀리리터 기준이에요.";
+            } else if (unit.equals("그램") && afterUnit.contains("킬로그램")) {
+                out = v + "그램은 " + round2(v / 1000) + "킬로그램이에요.";
+            }
+            else if (unit.equals("킬로미터") || unit.equals("키로미터")
                     || unit.equals("km")) {
                 out = v + "킬로미터는 약 " + round2(v * 0.621371) + "마일이에요.";
             } else if (unit.equals("마일")) {
@@ -1452,7 +1546,8 @@ public class Commands {
         // "2만5천원", 숫자 없는 "만원"도 금액으로 읽습니다.
         {
             java.util.regex.Matcher won = java.util.regex.Pattern
-                    .compile("(\\d+)만(\\d+)천원|(\\d+(?:\\.\\d+)?)(만원|천원|원)"
+                    .compile("(\\d+)만(\\d+)천원|(?<!\\d)만(\\d+)천원"
+                            + "|(\\d+(?:\\.\\d+)?)(만원|천원|원)"
                             + "|(?<!\\d)만원|(?<!\\d)천원")
                     .matcher(flat);
             java.util.regex.Matcher pct = java.util.regex.Pattern
@@ -1465,9 +1560,12 @@ public class Commands {
                     price = Double.parseDouble(won.group(1)) * 10000
                             + Double.parseDouble(won.group(2)) * 1000;
                 } else if (won.group(3) != null) {
-                    price = Double.parseDouble(won.group(3))
-                            * (won.group(4).equals("만원") ? 10000
-                            : won.group(4).equals("천원") ? 1000 : 1);
+                    // "만5천원"은 15000원입니다. 5천원으로 읽지 않습니다.
+                    price = 10000 + Double.parseDouble(won.group(3)) * 1000;
+                } else if (won.group(4) != null) {
+                    price = Double.parseDouble(won.group(4))
+                            * (won.group(5).equals("만원") ? 10000
+                            : won.group(5).equals("천원") ? 1000 : 1);
                 } else {
                     price = won.group().equals("만원") ? 10000 : 1000;
                 }
@@ -1489,15 +1587,22 @@ public class Commands {
             }
             // 퍼센트 계산: "200의 10퍼센트 얼마"도 계산만 합니다.
             java.util.regex.Matcher pctOf = java.util.regex.Pattern
-                    .compile("(\\d+(?:\\.\\d+)?)(만원|천원|원)?의"
+                    .compile("(?:(?<!\\d)만(\\d+)천원"
+                            + "|(\\d+(?:\\.\\d+)?)(만원|천원|원)?"
+                            + "|(?<!\\d)(만원|천원))의"
                             + "(\\d+(?:\\.\\d+)?)(퍼센트|프로|%)")
                     .matcher(flat);
             if (!riskyWord && pctOf.find()
                     && (flat.contains("얼마") || flat.contains("몇"))) {
-                double base = Double.parseDouble(pctOf.group(1))
-                        * ("만원".equals(pctOf.group(2)) ? 10000
-                        : "천원".equals(pctOf.group(2)) ? 1000 : 1);
-                double pc = Double.parseDouble(pctOf.group(3));
+                // "만원의 10퍼센트"처럼 숫자 없는 금액도 읽습니다.
+                double base = pctOf.group(1) != null
+                        ? 10000 + Double.parseDouble(pctOf.group(1)) * 1000
+                        : pctOf.group(4) != null
+                        ? ("만원".equals(pctOf.group(4)) ? 10000 : 1000)
+                        : Double.parseDouble(pctOf.group(2))
+                        * ("만원".equals(pctOf.group(3)) ? 10000
+                        : "천원".equals(pctOf.group(3)) ? 1000 : 1);
+                double pc = Double.parseDouble(pctOf.group(5));
                 if (pc >= 0 && pc <= 1000) {
                     Result r = new Result();
                     r.reply = round2(base) + "의 " + round2(pc)
@@ -1551,6 +1656,25 @@ public class Commands {
                         + "밀리리터예요. 계량컵 1컵은 200밀리리터 기준이에요.";
                 r.mode = FeatureCatalog.VOICE;
                 return r;
+            }
+            // "한 컵 몇 밀리리터", "두 컵", "큰술 한 개"도 읽습니다.
+            String[][] koreanCook = {
+                {"한컵", "컵", "1"}, {"두컵", "컵", "2"}, {"세컵", "컵", "3"},
+                {"네컵", "컵", "4"}, {"다섯컵", "컵", "5"},
+                {"큰술한개", "큰술", "1"}, {"큰술두개", "큰술", "2"},
+                {"작은술한개", "작은술", "1"}, {"작은술두개", "작은술", "2"}};
+            for (String[] kc : koreanCook) {
+                if (flat.contains(kc[0]) && (flat.contains("밀리리터")
+                        || flat.contains("ml") || flat.contains("몇"))) {
+                    double v = Double.parseDouble(kc[2]);
+                    double ml = kc[1].equals("컵") ? v * 200
+                            : kc[1].equals("큰술") ? v * 15 : v * 5;
+                    Result r = new Result();
+                    r.reply = kc[0] + "은 약 " + round2(ml)
+                            + "밀리리터예요. 계량컵 1컵은 200밀리리터 기준이에요.";
+                    r.mode = FeatureCatalog.VOICE;
+                    return r;
+                }
             }
             if (flat.contains("반컵") && (flat.contains("밀리리터")
                     || flat.contains("ml") || flat.contains("몇"))) {
@@ -1606,9 +1730,32 @@ public class Commands {
                 found = true;
                 break;
             }
+            // "2시간 반 뒤", "한 시간 반 뒤", "반 시간 뒤"의 반 시간도 더합니다.
+            java.util.regex.Matcher halfHour = java.util.regex.Pattern
+                    .compile("(\\d{1,2})시간반(뒤|후|전)").matcher(flat);
+            if (!found && halfHour.find()) {
+                minutes = Integer.parseInt(halfHour.group(1)) * 60 + 30;
+                past = halfHour.group(2).equals("전");
+                found = true;
+            }
+            if (!found && (flat.contains("한시간반뒤")
+                    || flat.contains("한시간반후"))) {
+                minutes = 90;
+                found = true;
+            }
+            if (!found && (flat.contains("반시간뒤")
+                    || flat.contains("반시간후"))) {
+                minutes = 30;
+                found = true;
+            }
             if (!found && (flat.contains("한시간뒤")
                     || flat.contains("한시간후"))) {
                 minutes = 60;
+                found = true;
+            }
+            if (!found && (flat.contains("한시간전"))) {
+                minutes = 60;
+                past = true;
                 found = true;
             }
             if (found && (flat.contains("몇시")
@@ -1686,11 +1833,32 @@ public class Commands {
                 (System.currentTimeMillis() + 9L * 3600000L) / 86400000L);
         android.content.SharedPreferences prefs =
                 ctx.getSharedPreferences("dongchimi_pet", Context.MODE_PRIVATE);
-        boolean drankWater = flat.matches(".*물.{0,6}마셨.*")
-                || flat.contains("물마셨어");
-        boolean didExercise = flat.matches(".*운동.{0,8}했.*")
+        // "물 안 마셨어", "운동 못 했어"는 했다고 기록하지 않습니다.
+        boolean waterNegated = flat.matches(".*물(안|못).{0,4}마셨.*")
+                || flat.contains("물안마셨어") || flat.contains("물못마셨어");
+        boolean exerciseNegated = flat.matches(".*운동(안|못).{0,6}했.*")
+                || flat.contains("운동안했어") || flat.contains("운동못했어");
+        boolean negatedHabit = waterNegated || exerciseNegated;
+        boolean positiveHabit = (!waterNegated
+                && flat.matches(".*물.{0,6}마셨.*"))
+                || (!exerciseNegated
+                && (flat.matches(".*운동.{0,8}했.*")
+                || flat.contains("운동다녀왔")));
+        if (negatedHabit && !positiveHabit) {
+            Result r = new Result();
+            r.featureNo = 29;
+            r.mode = FeatureCatalog.VOICE;
+            r.reply = "괜찮아요. 기록하지 않았어요. "
+                    + "지금 물 한 잔 마시거나 가볍게 움직여도 좋아요.";
+            return r;
+        }
+        boolean drankWater = !waterNegated
+                && (flat.matches(".*물.{0,6}마셨.*")
+                || flat.contains("물마셨어"));
+        boolean didExercise = !exerciseNegated
+                && (flat.matches(".*운동.{0,8}했.*")
                 || flat.contains("운동다녀왔")
-                || flat.contains("운동하고왔");
+                || flat.contains("운동하고왔"));
         if (drankWater || didExercise) {
             boolean water = drankWater;
             String key = (water ? "habit_water_" : "habit_exercise_")
@@ -1746,6 +1914,86 @@ public class Commands {
             r.reply = sb.length() == 0
                     ? "오늘 기록이 아직 없어요. 기록하고 싶은 걸 말해 주세요."
                     : "오늘 기록이에요. " + sb;
+            return r;
+        }
+        // 거스름돈 계산(14차 추가): 계산만 하고 결제·주문은 실행하지 않습니다.
+        // "만원 냈는데 3500원이면 거스름돈 얼마"처럼 말하면 답합니다.
+        if (flat.contains("거스름돈")
+                && !flat.contains("결제") && !flat.contains("주문")
+                && !flat.contains("송금") && !flat.contains("매수")
+                && !flat.contains("매도")) {
+            java.util.regex.Matcher amounts = java.util.regex.Pattern
+                    .compile("(\\d+)만(\\d+)천원|(?<!\\d)만(\\d+)천원"
+                            + "|(\\d+(?:\\.\\d+)?)(만원|천원|원)"
+                            + "|(?<!\\d)만원|(?<!\\d)천원")
+                    .matcher(flat);
+            java.util.List<Long> values = new java.util.ArrayList<>();
+            while (amounts.find()) {
+                long value;
+                if (amounts.group(1) != null) {
+                    value = Long.parseLong(amounts.group(1)) * 10000
+                            + Long.parseLong(amounts.group(2)) * 1000;
+                } else if (amounts.group(3) != null) {
+                    value = 10000 + Long.parseLong(amounts.group(3)) * 1000;
+                } else if (amounts.group(4) != null) {
+                    value = Math.round(Double.parseDouble(amounts.group(4))
+                            * ("만원".equals(amounts.group(5)) ? 10000
+                            : "천원".equals(amounts.group(5)) ? 1000 : 1));
+                } else {
+                    value = amounts.group().equals("만원") ? 10000 : 1000;
+                }
+                values.add(value);
+            }
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            if (values.size() >= 2) {
+                // 말한 순서와 상관없이 큰 금액을 낸 돈으로 봅니다.
+                long paid = Math.max(values.get(0), values.get(1));
+                long price = Math.min(values.get(0), values.get(1));
+                r.reply = paid + "원에서 " + price + "원을 빼면 거스름돈은 "
+                        + (paid - price) + "원이에요. 계산만 해 드렸어요.";
+            } else {
+                r.reply = "낸 돈과 물건 값을 함께 말해 주세요. "
+                        + "예를 들면 만원 냈는데 3500원이면 거스름돈 얼마예요.";
+            }
+            return r;
+        }
+        // 시간 단위 변환(14차 추가): "90분 몇 시간", "2시간 몇 분",
+        // "120초 몇 분", "3분 몇 초"에 바로 답합니다.
+        {
+            java.util.regex.Matcher timeUnit = java.util.regex.Pattern
+                    .compile("(\\d+(?:\\.\\d+)?)(분|시간|초)몇(시간|분|초)")
+                    .matcher(flat);
+            if (timeUnit.find()
+                    && !timeUnit.group(2).equals(timeUnit.group(3))) {
+                double v = Double.parseDouble(timeUnit.group(1));
+                String from = timeUnit.group(2);
+                String to = timeUnit.group(3);
+                double seconds = from.equals("시간") ? v * 3600
+                        : from.equals("분") ? v * 60 : v;
+                double out = to.equals("시간") ? seconds / 3600
+                        : to.equals("분") ? seconds / 60 : seconds;
+                Result r = new Result();
+                r.reply = round2(v) + from + "은 " + round2(out) + to
+                        + "이에요.";
+                r.mode = FeatureCatalog.VOICE;
+                return r;
+            }
+        }
+        // 내일·모레 날짜: "내일 날짜 알려 줘", "모레 무슨 요일"에 답합니다.
+        // 내일 일정·날씨는 아래 분기가 맡으므로 날짜·요일만 여기서 봅니다.
+        if (flat.contains("내일날짜") || flat.contains("모레날짜")
+                || flat.contains("내일무슨요일") || flat.contains("모레무슨요일")
+                || flat.contains("내일요일") || flat.contains("모레요일")) {
+            int addDays = flat.contains("모레") ? 2 : 1;
+            java.util.Calendar target = java.util.Calendar.getInstance();
+            target.add(java.util.Calendar.DAY_OF_YEAR, addDays);
+            java.text.SimpleDateFormat f = new java.text.SimpleDateFormat(
+                    "yyyy년 M월 d일 E요일", java.util.Locale.KOREA);
+            Result r = new Result();
+            r.reply = (addDays == 2 ? "모레는 " : "내일은 ")
+                    + f.format(target.getTime()) + "이에요.";
+            r.mode = FeatureCatalog.VOICE;
             return r;
         }
         return null;

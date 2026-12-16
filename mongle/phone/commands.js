@@ -138,7 +138,9 @@ export function isSensitiveText(raw) {
   if (digitWords && digitWords.length >= 6) return true;
   if (/(생년월일|주민\s*번호|주민번호)/.test(t) && digitWords && digitWords.length >= 4) return true;
   if (/(?:공|영|일|이|삼|사|오|육|륙|칠|팔|구){8,}/.test(t.replace(/[\s,]/g, ''))) return true;
-  if (/(비밀번호|암호|인증\s*번호|보안\s*코드|일회용\s*코드|주민\s*등록|계좌\s*번호|카드\s*번호|api\s*키|api\s*key|otp|cvc|cvv|시드\s*문구|니모닉|개인\s*키|복구\s*문구|seed\s*phrase|private\s*key|여권\s*번호|운전면허\s*번호)/i.test(t)) return true;
+  if (/(비밀번호|암호|인증\s*번호|보안\s*코드|보안\s*카드|일회용\s*코드|주민\s*등록|계좌\s*번호|카드\s*번호|카드\s*(?:유효\s*기간|만료)|신분증\s*번호|핀\s*번호|api\s*키|api\s*key|otp|cvc|cvv|시드\s*문구|니모닉|개인\s*키|복구\s*문구|seed\s*phrase|private\s*key|여권\s*번호|운전면허\s*번호)/i.test(t)) return true;
+  if (/\bpin\s*(?:번호|number|code)?\b/i.test(t) && /(번호|알려|기억|검색|뭐)/.test(t)) return true;   // PIN 번호
+  if (/(?:우리\s*집|내|집)\s*주소를?\s*(?:알려|기억|검색|뭐|는|은|:)/.test(t)) return true;   // 집 주소는 기억·검색·되읽기에서 막는다
   if (/\b[A-Z]\d{8}\b/.test(t) && /(여권|passport)/i.test(t)) return true;   // 여권번호 꼴
   // 영어 비밀번호 말하기: "password is ...", "password: ...", "passcode is ..."
   if (/\b(password|passwd|passcode)\s*(is|:|=)/i.test(t)) return true;
@@ -192,13 +194,15 @@ export function parseLocal(raw, opts = {}) {
   // 단, "딸기 열어줘"(자기 앱 열기)는 이름을 떼지 않는다.
   const text = /^(?:딸기|몽글이|동치미)\s*(?:앱)?\s*(?:좀\s*)?(?:열어|켜|실행|틀어|보여)/.test(rawText)
     ? rawText : stripWakePrefix(rawText, opts.petName);
+  // 카톡으로 보낼 문장 속 숫자·말은 타이머·계산으로 오인하지 않는다.
+  const feat = /(카카오톡|카톡)/.test(text) && /(보내|전해|전송|남겨)/.test(text) ? null : parseDaepaFeature(text);
+  // 목록 지우기·빼기는 기억 지우기로 새지 않게 목록 기능을 먼저 본다.
+  if (feat && /^(?:habit|today|shopping|todo)_/.test(feat.action)) return feat;
   // 기억 명령은 앱 이름보다 먼저 ("카톡은 자주 써 기억해줘"가 앱 열기로 새지 않게)
   const memo = parseMemory(text);
   if (memo) return memo;
   // 로또·복권 당첨 번호는 예측하지 않는다. 버스 번호로 오인하지도 않는다.
   if (/(로또|복권|당첨\s*번호)/.test(text) && /(번호|뽑|예측|당첨|알려|추천)/.test(text)) return { action: 'lotto_guard' };
-  // 카톡으로 보낼 문장 속 숫자·말은 타이머·계산으로 오인하지 않는다.
-  const feat = /(카카오톡|카톡)/.test(text) && /(보내|전해|전송|남겨)/.test(text) ? null : parseDaepaFeature(text);
   if (feat) return feat;
   // 교통 안내는 동치미 앱(무파·딸기) 전용이다. 웹 안내 루나에서는 열지 않는다.
   if (opts.surface === 'luna' && (parseTransit(text) || parseBus(text) || parseSubway(text))) {
@@ -263,12 +267,16 @@ export function parseLocal(raw, opts = {}) {
   if (/^(?:딸기|몽글이|동치미)\s*(?:앱)?\s*(?:좀\s*)?(?:열어|켜|실행|틀어|보여)/.test(text)) return { action: 'open_app', app: 'mongle' };
 
   // 3) 앱 열기: "크롬 열어줘", "넷플릭스 켜줘", "주차등록 눌러줘"
-  m = text.match(/^(.+?)\s*(?:앱|어플)?\s*(?:좀\s*)?(?:열어|켜|실행|틀어|눌러|들어가|보여|해)(?:줘|주세요|요)?$/);
+  m = text.match(/^(.+?)\s*(?:앱|어플)?\s*(?:좀\s*)?(열어|켜|실행|틀어|눌러|들어가|보여|해)(?:줘|주세요|요)?$/);
   if (m) {
     const app = findApp(m[1]);
     if (app) return { action: 'open_app', app };
     const name = m[1].trim();
-    if (name && name.length <= 12) return { action: 'open_app', app: '', name };
+    // "심심해"·"이야기 해줘" 같은 일상 말은 앱 열기가 아니다. 모르는 이름은 열기 동사일 때만 받는다.
+    // "딸기야채 열어줘"처럼 호출형에 다른 낱말이 붙은 말에도 반응하지 않는다.
+    const gluedWake = wakeCallForms(opts.petName).some((f) => name.startsWith(f) && name.length > f.length);
+    if (name && name.length <= 12 && m[2] !== '해' && !gluedWake) return { action: 'open_app', app: '', name };
+    return null;
   }
 
   // 4) 앱 이름만: "네이버", "카톡", "mPOP", "넷플릭스 앱"
@@ -512,7 +520,7 @@ export function isSensitiveName(text) {
   // 일상 낱말(토스트·페이지·페이스북·타로카드·인증샷)은 민감으로 보지 않는다.
   const t = String(text || '')
     .replace(/토스트|토스카나|페이지|페이스북|페이스타임|페이퍼|페이징|페이크|페이튼|타로\s*카드|포토\s*카드|카드\s*뉴스|카드\s*게임|인증샷|은행나무|코인\s*노래|주식\s*회사/g, ' ');
-  return /(금융|은행|뱅크|뱅킹|증권|카드|결제|비밀번호|인증|보안|송금|이체|계좌|잔액|토스|mpop|페이|지갑|월렛|티머니|신분증|운전면허|여권|금고|농협|신협|수협|미래에셋|키움|업비트|빗썸|코인원|바이낸스|코인베이스|보험|연금|신한|원큐|우체국|캐피탈|자산운용|홈택스|정부24|패스앱|패스|생명보험|손해보험|삼성생명|교보생명|한화생명|미래에셋생명|동양생명|흥국생명|라이나생명|현대해상|메리츠화재|삼성화재|흥국화재|주식|코인|암호화폐|가상자산|키체인|패스워드|1password|otp|authenticator|bitwarden|lastpass|keepass|paypal|venmo|메타마스크|이더리움|솔라나|대출|적금|예금|청약|펀드|신용|wallet|bank|payment|securities|password|\bpass\b|\bkb\b|kb국민|kb페이|kbpay)/i.test(t);
+  return /(금융|은행|뱅크|뱅킹|증권|카드|결제|비밀번호|인증|보안|송금|이체|계좌|잔액|토스|mpop|페이|지갑|월렛|티머니|신분증|운전면허|여권|금고|농협|신협|수협|미래에셋|키움|업비트|빗썸|코인원|바이낸스|코인베이스|보험|연금|신한|원큐|우체국|캐피탈|자산운용|홈택스|정부24|패스앱|패스|생명보험|손해보험|삼성생명|교보생명|한화생명|미래에셋생명|동양생명|흥국생명|라이나생명|현대해상|메리츠화재|삼성화재|흥국화재|주식|코인|암호화폐|가상자산|키체인|패스워드|1password|otp|authenticator|bitwarden|lastpass|keepass|paypal|venmo|메타마스크|이더리움|솔라나|대출|적금|예금|청약|펀드|신용|국세청|관세청|세무|환전|외환|할부|금융인증서|공동인증서|wallet|bank|payment|securities|password|\bpass\b|\bkb\b|kb국민|kb페이|kbpay|\birp\b|\bisa\b)/i.test(t);
 }
 
 // 발판 후보 거르기: 너무 작거나, 위에 설 여유(캐릭터 키 1.2배)가 없거나,
@@ -691,9 +699,9 @@ export function planTravel(dx, dy, { urgent = false } = {}) {
 // 같은 기능을 공통 핵심에 올리고, 표면(surface)마다 필요한 것만 연다.
 // mupa: 삼성 패드·폰 오버레이 / dalgi: 아이폰 화면 안 테스트 / luna: 웹 안내
 export const DAEPA_FEATURES = {
-  mupa: { timer: true, calc: true, datetime: true, play: true, quiet: true, unit: true, dday: true, habit: true, today: true, shopping: true, todo: true, pick: true, transit: true, overlayTap: true, iconGuide: true, webGuide: false },
-  dalgi: { timer: true, calc: true, datetime: true, play: true, quiet: true, unit: true, dday: true, habit: true, today: true, shopping: true, todo: true, pick: true, transit: true, overlayTap: false, iconGuide: true, webGuide: false },
-  luna: { timer: true, calc: true, datetime: true, play: true, quiet: true, unit: true, dday: true, habit: true, today: true, shopping: true, todo: true, pick: true, transit: false, overlayTap: false, iconGuide: false, webGuide: true },
+  mupa: { timer: true, calc: true, datetime: true, play: true, quiet: true, unit: true, dday: true, habit: true, today: true, shopping: true, todo: true, pick: true, weather: true, rest: true, transit: true, overlayTap: true, iconGuide: true, webGuide: false },
+  dalgi: { timer: true, calc: true, datetime: true, play: true, quiet: true, unit: true, dday: true, habit: true, today: true, shopping: true, todo: true, pick: true, weather: true, rest: true, transit: true, overlayTap: false, iconGuide: true, webGuide: false },
+  luna: { timer: true, calc: true, datetime: true, play: true, quiet: true, unit: true, dday: true, habit: true, today: true, shopping: true, todo: true, pick: true, weather: true, rest: true, transit: false, overlayTap: false, iconGuide: false, webGuide: true },
 };
 export function featureEnabled(surface, feature) {
   return !!(DAEPA_FEATURES[surface] && DAEPA_FEATURES[surface][feature]);
@@ -710,10 +718,18 @@ export function parseTimer(text) {
   if (/타이머/.test(t) && /(남았|얼마|몇\s*분|몇\s*초)/.test(t)) return { action: 'timer_left' };
   // 정해진 시각 알람은 웹 화면에서 아이폰 알람을 만들 수 없다. 지어내지 않고 안내한다.
   const alarm = t.match(/(오전|오후|아침|저녁|밤)?\s*(\d{1,2})시(?:\s*(\d{1,2})분|\s*(반))?\s*(?:에)?\s*(?:깨워|알람)/);
-  if (alarm || /^알람\s*(?:맞춰|켜|설정)/.test(t)) {
-    return { action: 'alarm_guide', label: alarm ? `${alarm[1] ? alarm[1] + ' ' : ''}${alarm[2]}시${alarm[3] ? ' ' + alarm[3] + '분' : alarm[4] ? ' 반' : ''}` : '' };
+  const alarmRev = t.match(/^알람\s*(오전|오후|아침|저녁|밤)?\s*(\d{1,2})시(?:\s*(\d{1,2})분|\s*(반))?/);
+  if (alarm || alarmRev || /^알람\s*(?:맞춰|켜|설정)/.test(t)) {
+    const al = alarm || alarmRev;
+    return { action: 'alarm_guide', label: al ? `${al[1] ? al[1] + ' ' : ''}${al[2]}시${al[3] ? ' ' + al[3] + '분' : al[4] ? ' 반' : ''}` : '' };
   }
   if (/^(?:타이머|알림)\s*(?:맞춰|켜|설정해)(?:줘|주세요)?$/.test(t)) return { action: 'timer_ask' };
+  // "타이머 5분 맞춰줘", "타이머 1시간 30분"처럼 타이머가 앞에 와도 받는다.
+  const pre = t.match(/^타이머\s+(.+?)(?:\s*(?:맞춰|켜|설정해)(?:줘|주세요)?)?$/);
+  if (pre && /(시간|분|초)/.test(pre[1])) {
+    const inner = parseTimer(pre[1] + ' 타이머');
+    if (inner && inner.action === 'timer_set') return inner;
+  }
   // 복합 시간: "1시간 30분 뒤에 알려줘", "1시간 반 뒤에 알려줘", "2시간 15분 30초 타이머"
   const trig = t.match(/(뒤|후|타이머|알람|알려|깨워|말해|맞춰)/);
   if (!trig) return null;
@@ -730,10 +746,15 @@ export function parseTimer(text) {
   }
   if (!parts.length || ms <= 0) return null;
   // 시간 표현 뒤에 다른 명령이 붙으면(예: "30분 동안 조용히") 타이머로 보지 않는다.
-  if (!/^(?:\s*(?:뒤|후|타이머|알람))?\s*(?:에)?\s*(?:알려|깨워|말해|타이머|알람|맞춰)/.test(t.slice(head.length))) return null;
+  if (!/^(?:\s*(?:뒤|후|타이머|알람))?\s*(?:에)?\s*(?:알려|깨워|말해|타이머|알람|맞춰)/.test(t.slice(head.length))
+    && !/(?:뒤|후)에\s*.+?(?:라고|다고)\s*(?:알려|말해|해)/.test(t)) return null;
   const label = parts.join(' ');
   if (ms < 3000 || ms > 12 * 3600000) return { action: 'timer_set', ms: 0, label };
-  return { action: 'timer_set', ms: Math.round(ms), label };
+  // "30분 뒤에 빨래 걷으라고 알려줘"는 할 일을 함께 기억해 그때 말해 준다.
+  const taskM = t.match(/(?:뒤|후)에\s*(.+?)\s*(?:라고|다고)\s*(?:알려|말해|해)/);
+  let task = taskM ? taskM[1].trim().slice(0, 40) : '';
+  if (task && !/(?:기|것)$/.test(task)) task = task.endsWith('으') ? task.slice(0, -1) + '기' : task + '기';
+  return task ? { action: 'timer_set', ms: Math.round(ms), label, task } : { action: 'timer_set', ms: Math.round(ms), label };
 }
 // 계산: "3 더하기 4", "12 곱하기 3", "10 나누기 4", "7 빼기 2", "3+4", "200의 10퍼센트"
 const CALC_NUM = '(?:-?\\d[\\d,]*(?:\\.\\d+)?|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|스물|서른|마흔|쉰|예순|일흔|여든|아흔|백|하나|둘|셋|넷|삼|사|오|육|칠|팔|구|십)';
@@ -748,13 +769,15 @@ function amountWon(v, unit) {
 export function parseCalc(text) {
   const t = String(text || '').trim().replace(/(?:은|는|이|가)?\s*(?:얼마|몇|뭐)?\s*(?:야|예요|이에요|인가요)?\s*\??$/, '').trim();
   // 할인: "5만원의 20퍼센트 할인하면", "50000원 20퍼센트 할인"
-  let m = t.match(/^(\d[\d,]*)\s*(억|만|천)?\s*원?(?:의)?\s*(\d+(?:\.\d+)?)\s*(?:퍼센트|%|프로)\s*할인/);
+  let m = t.match(/^(\d[\d,]*)\s*(억|만|천)?\s*원?(?:의|에서)?\s*(\d+(?:\.\d+)?)\s*(?:퍼센트|%|프로)\s*할인/);
   if (m) {
     const base = amountWon(m[1], m[2] || ''), pct = Number(m[3]);
     return { action: 'calc', expr: `${m[1]}${m[2] || ''}원의 ${m[3]}퍼센트 할인한 값`, result: base * (100 - pct) / 100 };
   }
   // 나눠 내기: "4명이서 6만원 나누면 얼마씩"
   m = t.match(/^(\d+)\s*명(?:이서|이|끼리)?\s*(\d[\d,]*)\s*(억|만|천)?\s*원?\s*(?:나누면|나눠|나누기|더치페이)/);
+  if (!m) { const rev = t.match(/^(\d[\d,]*)\s*(억|만|천)?\s*원?(?:을|를)?\s*(\d+)\s*명(?:이|이서|끼리)?\s*(?:나눠\s*내면|나누면|나눠|더치페이)/);
+    if (rev) m = [rev[0], rev[3], rev[1], rev[2]]; }
   if (m && Number(m[1]) > 0) {
     const total = amountWon(m[2], m[3] || '');
     return { action: 'calc', expr: `${m[2]}${m[3] || ''}원을 ${m[1]}명이 나눈 값`, result: total / Number(m[1]) };
@@ -801,19 +824,22 @@ export function parseDateTime(text) {
   if (m && /(며칠|날짜|요일)/.test(t)) {
     return { action: 'datetime', kind: /요일/.test(t) ? 'weekday' : 'date', offsetDays: Number(m[1]) * (m[2] === '주' ? 7 : 1) };
   }
-  m = t.match(/다음\s*주\s*(월|화|수|목|금|토|일)요일\s*(?:은|는)?\s*(?:며칠|날짜)/);
-  if (m) {
-    const target = '일월화수목금토'.indexOf(m[1]);
-    return { action: 'datetime', kind: 'date', nextWeekday: target };
+  m = t.match(/(지난|이번|다음)\s*주\s*(월|화|수|목|금|토|일)요일\s*(?:은|는)?\s*(?:며칠|날짜)?/);
+  if (m && /(며칠|날짜|요일)/.test(t)) {
+    const target = '일월화수목금토'.indexOf(m[2]);
+    const weekOffset = m[1] === '지난' ? -1 : m[1] === '다음' ? 1 : 0;
+    return weekOffset === 1
+      ? { action: 'datetime', kind: 'date', nextWeekday: target, label: `다음 주 ${m[2]}요일` }
+      : { action: 'datetime', kind: 'date', weekday: target, weekOffset, label: `${m[1]} 주 ${m[2]}요일` };
   }
   const rel = /(그제|어제|오늘|내일|모레)/.test(t)
     ? { 그제: -2, 어제: -1, 오늘: 0, 내일: 1, 모레: 2 }[t.match(/(그제|어제|오늘|내일|모레)/)[1]] : 0;
   // "지하철 몇 분 남았어"·"버스 시간 알려줘"는 교통 안내라 시간 묻기로 잡지 않는다.
   if (!/(버스|지하철|전철|교통|타이머)/.test(t)
     && (/(?:지금|현재)\s*몇\s*(?:시|분)/.test(t) || /^몇\s*(?:시|분)(?:이야|야|예요|이에요|인가요|니)?$/.test(t)
-      || /시간\s*(?:알려|말해)/.test(t))) return { action: 'datetime', kind: 'time', offsetDays: 0 };
-  if (/무슨\s*요일|요일\s*(?:알려|말해|이야)/.test(t)) return { action: 'datetime', kind: 'weekday', offsetDays: rel };
-  if (/(?:오늘|내일|모레|어제|그제)\s*(?:며칠|날짜)|날짜\s*(?:알려|말해)/.test(t)) return { action: 'datetime', kind: 'date', offsetDays: rel };
+      || /^(?:지금\s*|현재\s*)?시간\s*(?:알려|말해)/.test(t))) return { action: 'datetime', kind: 'time', offsetDays: 0 };
+  if (/무슨\s*요일|요일\s*(?:알려|말해|이야)/.test(t)) return { action: 'datetime', kind: 'weekday', offsetDays: rel, label: ['그제','어제','오늘','내일','모레'][rel + 2] };
+  if (/(?:오늘|내일|모레|어제|그제)\s*(?:며칠|날짜)|날짜\s*(?:알려|말해)/.test(t)) return { action: 'datetime', kind: 'date', offsetDays: rel, label: ['그제','어제','오늘','내일','모레'][rel + 2] };
   return null;
 }
 // 다음 주 해당 요일까지 남은 날수: 다음 주 월요일을 기준으로 센다.
@@ -823,15 +849,20 @@ export function daysUntilNextWeekday(from, target) {
   const fromMonday = (target + 6) % 7;   // 월=0 … 일=6
   return toNextMonday + fromMonday;
 }
-export function formatDateTime(date, kind) {
+export function weekdayOffsetDays(from, target, weekOffset = 0) {
+  const cur = (from instanceof Date ? from : new Date(from)).getDay();
+  const mondayShift = -((cur + 6) % 7);   // 이번 주 월요일까지
+  return mondayShift + ((target + 6) % 7) + weekOffset * 7;
+}
+export function formatDateTime(date, kind, label = '') {
   const d = date instanceof Date ? date : new Date(date);
   const days = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
   if (kind === 'time') {
     const h = d.getHours(), ampm = h < 12 ? '오전' : '오후', h12 = h % 12 || 12;
     return `지금은 ${ampm} ${h12}시 ${d.getMinutes()}분이에요.`;
   }
-  if (kind === 'weekday') return `오늘은 ${days[d.getDay()]}이에요.`;
-  return `오늘은 ${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 ${days[d.getDay()]}이에요.`;
+  if (kind === 'weekday') return `${label || '오늘'}은 ${days[d.getDay()]}이에요.`;
+  return `${label || '오늘'}은 ${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 ${days[d.getDay()]}이에요.`;
 }
 // 놀이: 주사위·동전·가위바위보
 export function parsePlay(text) {
@@ -874,7 +905,7 @@ export function parseQuiet(text) {
 const UNIT_DEFS = [
   { key: 'km', label: '킬로미터', words: ['킬로미터', '키로미터', 'km'], group: 'len', toBase: 1000 },
   { key: 'm', label: '미터', words: ['미터', 'm'], group: 'len', toBase: 1 },
-  { key: 'cm', label: '센티미터', words: ['센티미터', '센치미터', '센치', 'cm'], group: 'len', toBase: 0.01 },
+  { key: 'cm', label: '센티미터', words: ['센티미터', '센치미터', '센티', '센치', 'cm'], group: 'len', toBase: 0.01 },
   { key: 'mm', label: '밀리미터', words: ['밀리미터', 'mm'], group: 'len', toBase: 0.001 },
   { key: 'inch', label: '인치', words: ['인치', 'inch'], group: 'len', toBase: 0.0254 },
   { key: 'ft', label: '피트', words: ['피트', 'feet', 'ft'], group: 'len', toBase: 0.3048 },
@@ -897,12 +928,15 @@ function unitByWord(w) {
 export function parseUnit(text) {
   const t = String(text || '').trim();
   // 온도: "72화씨는 섭씨로", "25섭씨는 화씨로 몇 도"
-  let m = t.match(/(-?\d+(?:\.\d+)?)\s*(화씨|섭씨)(?:는|은|를|을)?\s*(화씨|섭씨)(?:로|으로)?/);
+  let m = t.match(/(-?\d+(?:\.\d+)?)\s*(?:도\s*)?(화씨|섭씨)(?:는|은|를|을)?\s*(?:도\s*)?(화씨|섭씨)(?:로|으로)?/);
   if (m && m[2] !== m[3]) {
     const v = Number(m[1]);
     const result = m[2] === '화씨' ? (v - 32) * 5 / 9 : v * 9 / 5 + 32;
     return { action: 'unit', text: `${m[1]}${m[2]}는 ${formatCalcResult(Math.round(result * 10) / 10)}${m[3]}예요.` };
   }
+  if (!m) { const rev = t.match(/(화씨|섭씨)\s*(-?\d+(?:\.\d+)?)\s*도(?:는|은)?\s*(화씨|섭씨)(?:로|으로)?/);
+    if (rev && rev[1] !== rev[3]) { const v = Number(rev[2]); const result = rev[1] === '화씨' ? (v - 32) * 5 / 9 : v * 9 / 5 + 32;
+      return { action: 'unit', text: `${rev[2]}${rev[1]}는 ${formatCalcResult(Math.round(result * 10) / 10)}${rev[3]}예요.` }; } }
   const words = UNIT_DEFS.flatMap((u) => u.words).sort((a, b) => b.length - a.length)
     .map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
   m = t.match(new RegExp(`(-?\\d+(?:\\.\\d+)?)\\s*(${words})(?:는|은|를|을|이|가)?\\s*(?:몇\\s*)?(${words})(?:로|으로|인가요|예요|이에요|야)?(?:\\s*(?:바꿔|변환해|알려)(?:줘|주세요)?)?\\??$`, 'i'));
@@ -949,6 +983,7 @@ function tidyItem(s) {
 export function parseHabit(text) {
   const t = String(text || '').trim();
   if (/^습관\s*(?:체크|완료)(?:해줘|해|했어요)?$/.test(t)) return { action: 'list_ask', kind: 'habit' };
+  if (/^(?:오늘\s*)?습관\s*(?:기록\s*)?(?:지워|비워|초기화)(?:줘|주세요)?$/.test(t)) return { action: 'habit_clear' };
   if (/습관\s*(?:목록|뭐|무엇|보여|알려|체크한\s*거)/.test(t) && !/체크해/.test(t)) return { action: 'habit_list' };
   let m = t.match(/^(.+?)\s*습관\s*(?:체크|완료|했어|했다)(?:해줘|해|했어요)?$/);
   if (m) { const item = tidyItem(m[1]); if (item) return { action: 'habit_check', item }; }
@@ -959,6 +994,7 @@ export function parseHabit(text) {
 export function parseToday(text) {
   const t = String(text || '').trim();
   if (/^오늘\s*(?:한\s*일\s*)?기록해(?:줘|주세요)?$/.test(t)) return { action: 'list_ask', kind: 'today' };
+  if (/^오늘\s*(?:기록|한\s*일)\s*(?:지워|비워|초기화)(?:줘|주세요)?$/.test(t)) return { action: 'today_clear' };
   if (/오늘\s*(?:기록|한\s*일)\s*(?:보여|알려|뭐|무엇|목록)/.test(t)) return { action: 'today_list' };
   let m = t.match(/^오늘\s*기록\s*[:：]\s*(.+)$/);
   if (m) { const item = tidyItem(m[1]); if (item) return { action: 'today_add', item }; }
@@ -996,7 +1032,7 @@ export function parseTodo(text) {
   if (/^할\s*일\s*(?:목록)?(?:에)?\s*(?:넣어|추가해|적어)(?:줘|주세요)?$/.test(t)) return { action: 'list_ask', kind: 'todo' };
   if (/할\s*일\s*(?:목록\s*)?(?:비워|지워|초기화)/.test(t) && !/에서/.test(t)) return { action: 'todo_clear' };
   if (/할\s*일\s*(?:목록\s*)?(?:보여|알려|뭐|무엇)/.test(t)) return { action: 'todo_list' };
-  let m = t.match(/^할\s*일\s*(?:목록)?(?:에서)\s*(.+?)\s*(?:빼|지워|삭제해|완료)(?:줘|주세요)?$/);
+  let m = t.match(/^할\s*일\s*(?:목록)?(?:에서)\s*(.+?)\s*(?:빼|지워|삭제해|완료해|완료)(?:줘|주세요)?$/);
   if (m) { const item = tidyItem(m[1]); if (item) return { action: 'todo_remove', item }; }
   m = t.match(/^(.+?)\s*할\s*일\s*(?:목록)?(?:에서)?\s*(?:빼|지워|삭제해|완료했어|다\s*했어)(?:줘|주세요)?$/);
   if (m && !/^(할|오늘|내일)$/.test(m[1].trim())) { const item = tidyItem(m[1]); if (item) return { action: 'todo_remove', item }; }
@@ -1010,15 +1046,16 @@ export function parseTodo(text) {
 export function parsePick(text) {
   const t = String(text || '').trim();
   if (/(로또|당첨|복권)/.test(t)) return null;
-  let m = t.match(/(\d+)\s*(?:부터|에서|~|-)\s*(\d+)\s*(?:까지)?\s*(?:숫자\s*)?(?:뽑아|골라|정해)/);
+  let m = t.match(/(\d+)\s*(?:부터|에서|~|-)\s*(\d+)\s*(?:까지)?\s*(?:숫자\s*)?(?:(\d+|한|두|세|네|다섯)\s*개\s*)?(?:뽑아|골라|정해)/);
   if (m) {
     const lo = Math.min(Number(m[1]), Number(m[2])), hi = Math.max(Number(m[1]), Number(m[2]));
-    if (hi - lo <= 10000) return { action: 'pick', lo, hi };
+    const count = m[3] ? Math.min(10, koNumber(m[3]) || 1) : 1;
+    if (hi - lo <= 10000 && count <= hi - lo + 1) return { action: 'pick', lo, hi, count };
     return null;
   }
   m = t.match(/^(.+?)\s*(?:중에서|중에|중)\s*(?:하나\s*)?(?:뽑아|골라|정해)(?:줘|주세요)?$/);
   if (m) {
-    const options = m[1].split(/\s*(?:,|·|이랑|랑|하고|또는|아니면)\s*/).map((x) => x.trim()).filter(Boolean);
+    const options = m[1].replace(/^(?:점심|저녁|아침|오늘|내일)?\s*(?:메뉴|후보)\s+/, '').split(/\s*(?:,|·|이랑|랑|하고|또는|아니면)\s*/).map((x) => x.trim()).filter(Boolean);
     if (options.length >= 2 && options.length <= 12 && options.every((x) => x.length <= 20)) {
       return { action: 'pick', options };
     }
@@ -1032,11 +1069,42 @@ export function pickResult(cmd, rand = Math.random) {
   }
   const lo = cmd && Number.isFinite(cmd.lo) ? cmd.lo : 1;
   const hi = cmd && Number.isFinite(cmd.hi) ? cmd.hi : 10;
+  const count = Math.min(10, Math.max(1, (cmd && cmd.count) || 1));
+  if (count > 1) {
+    const pool = Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
+    const picks = [];
+    while (picks.length < count && pool.length) picks.push(pool.splice(Math.floor(rand() * pool.length), 1)[0]);
+    picks.sort((a, b) => a - b);
+    return { text: `${lo}부터 ${hi}까지 중에서 ${picks.join(', ')}이 뽑혔어요!`, face: 'happy', chosen: picks };
+  }
   const chosen = lo + Math.floor(rand() * (hi - lo + 1));
   return { text: `${lo}부터 ${hi}까지 중에서 ${chosen}이 뽑혔어요!`, face: 'happy', chosen };
 }
 
+// 날씨: 실제 기온·강수량은 지어내지 않는다. 검색 화면을 열어 확인하게 한다.
+export function parseWeather(text) {
+  const t = String(text || '').trim();
+  if (/(열어|켜|실행|검색해|찾아)/.test(t)) return null;   // 앱 열기·검색 명령은 그쪽으로
+  let m = t.match(/^(오늘|내일|모레|지금)?\s*날씨\s*(?:어때|알려줘|알려|말해줘|말해|궁금해|봐줘)?$/);
+  if (m) return { action: 'weather_search', query: `${m[1] || '오늘'} 날씨` };
+  m = t.match(/^(오늘|내일|모레)\s*(?:비|눈)\s*(?:와|와요|올까|오나|내려|내릴까)/);
+  if (m) return { action: 'weather_search', query: `${m[1]} 날씨` };
+  if (/우산\s*(?:챙겨|필요|가져)/.test(t)) return { action: 'weather_search', query: '오늘 날씨' };
+  return null;
+}
+// 쉬어가기: 스트레칭·눈 운동·호흡·물 마시기처럼 가벼운 휴식 안내만 한다(의료 조언 아님).
+export function parseRest(text) {
+  const t = String(text || '').trim();
+  if (/(열어|켜|실행|검색해|찾아|습관|체크)/.test(t)) return null;
+  if (/스트레칭/.test(t)) return { action: 'rest_guide', kind: 'stretch' };
+  if (/눈\s*운동|눈\s*쉬/.test(t)) return { action: 'rest_guide', kind: 'eyes' };
+  if (/호흡|명상/.test(t)) return { action: 'rest_guide', kind: 'breath' };
+  if (/^물\s*(?:마시자|마실래|한\s*잔)/.test(t)) return { action: 'rest_guide', kind: 'water' };
+  if (/^(?:좀\s*)?(?:쉬자|쉬어|휴식|쉬는\s*시간)/.test(t)) return { action: 'rest_guide', kind: 'rest' };
+  return null;
+}
 export function parseDaepaFeature(text) {
   return parseShopping(text) || parseTodo(text) || parseHabit(text) || parseToday(text) || parseDday(text) || parseUnit(text)
-    || parseTimer(text) || parseCalc(text) || parseDateTime(text) || parsePick(text) || parsePlay(text) || parseQuiet(text);
+    || parseTimer(text) || parseCalc(text) || parseDateTime(text) || parseWeather(text) || parseRest(text)
+    || parsePick(text) || parsePlay(text) || parseQuiet(text);
 }
