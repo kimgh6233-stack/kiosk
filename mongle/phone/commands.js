@@ -194,12 +194,21 @@ export function parseLocal(raw, opts = {}) {
   // 기억 명령은 앱 이름보다 먼저 ("카톡은 자주 써 기억해줘"가 앱 열기로 새지 않게)
   const memo = parseMemory(text);
   if (memo) return memo;
-  const transit = parseTransit(text);
-  if (transit) return transit;
-  const bus = parseBus(text);
-  if (bus) return bus;
-  const sub = parseSubway(text);
-  if (sub) return sub;
+  // 카톡으로 보낼 문장 속 숫자·말은 타이머·계산으로 오인하지 않는다.
+  const feat = /(카카오톡|카톡)/.test(text) && /(보내|전해|전송|남겨)/.test(text) ? null : parseDaepaFeature(text);
+  if (feat) return feat;
+  // 교통 안내는 동치미 앱(무파·딸기) 전용이다. 웹 안내 루나에서는 열지 않는다.
+  if (opts.surface === 'luna' && (parseTransit(text) || parseBus(text) || parseSubway(text))) {
+    return { action: 'feature_off', feature: 'transit' };
+  }
+  if (opts.surface !== 'luna') {
+    const transit = parseTransit(text);
+    if (transit) return transit;
+    const bus = parseBus(text);
+    if (bus) return bus;
+    const sub = parseSubway(text);
+    if (sub) return sub;
+  }
 
   // 0-1) 전화: "엄마에게 전화해줘", "엄마한테 전화 걸어줘"
   let pm = text.match(/^(.+?)\s*(?:에게|한테|께)\s*(?:전화|통화)\s*(?:를\s*)?(?:걸어|해|연결해)/);
@@ -585,9 +594,174 @@ export function chooseBubbleSpot(spots, protectedRects = []) {
 export function faceForAction({ hearing = false, jumpH = 0, act = '', mode = 'rest', run = false, mood = 'idle' } = {}) {
   if (hearing) return 'listen';
   if (jumpH) return jumpH >= 55 ? 'surprised' : 'happy';
-  if (act === 'wave' || act === 'sit') return 'happy';
+  if (act === 'wave' || act === 'sit' || act === 'stretch') return 'happy';
   if (act === 'look') return 'think';
   if (act === 'sleep') return 'idle';
-  if (mode === 'walk') return run ? 'happy' : (mood === 'think' ? 'think' : 'idle');
-  return mood === 'happy' ? 'happy' : 'idle';
+  if (mode === 'walk') return run ? 'happy' : (['think', 'happy', 'listen'].includes(mood) ? mood : 'idle');
+  return ['happy', 'think', 'listen', 'surprised'].includes(mood) ? mood : 'idle';
+}
+
+
+// ---------- 공통 대파 AI 핵심 v11: 움직임·자율 행동 (무파·딸기·루나 공통) ----------
+// 기기별 화면(삼성 오버레이·아이폰 화면 안·웹 안내)이 달라도 같은 곡선과
+// 같은 행동 선택 규칙을 쓰게 순수 함수로 둔다. 시뮬레이션으로 검사할 수 있다.
+const clamp01 = (v) => Math.max(0, Math.min(1, Number.isFinite(v) ? v : 0));
+// 점프 가로 이동: 출발·도착 모두 부드럽게 가속·감속한다(급출발·급정지 없음).
+export function jumpEase(p) { const t = clamp01(p); return t * t * (3 - 2 * t); }
+// 점프 높이: 정점은 조금 일찍 지나고 내려올 때 중력처럼 빨라진다.
+export function jumpLift(p, h) {
+  const t = clamp01(p);
+  return Math.pow(Math.sin(Math.PI * Math.pow(t, 0.9)), 1.12) * (Number.isFinite(h) ? h : 0);
+}
+// 점프 눌림·늘어남: 출발·착지에서 눌리고 정점에서 늘어난다. 단계가 끊기지 않는다.
+export function jumpSquash(p) {
+  const c = Math.cos(2 * Math.PI * clamp01(p));
+  return { sx: 1 + 0.065 * c, sy: 1 - 0.075 * c };
+}
+// 착지 눌림: 닿는 순간 가장 눌리고, 살짝 되튀어 늘어난 뒤 가라앉는다(감쇠 진동).
+export function landSquash(t) {
+  const x = clamp01(t);
+  const d = Math.exp(-3.2 * x) * Math.cos(2 * Math.PI * 1.15 * x);
+  return { sx: 1 + 0.075 * d, sy: 1 - 0.09 * d, lift: -2.2 * Math.max(0, d) };
+}
+// 속도 접근: 목표 속도에 지수 곡선으로 붙어 가속·감속에 꺾임이 없다.
+export function approachSpeed(cur, wanted, dt, rate = 4) {
+  const k = Math.min(1, Math.max(0, (Number.isFinite(dt) ? dt : 0) * rate));
+  return cur + (wanted - cur) * k;
+}
+// 쉬는 시간: 대개 0.9~2.2초, 가끔(15%) 2.6~4.2초 길게 쉰다. 기계처럼 일정하지 않다.
+export function restDuration(rand = Math.random) {
+  return rand() < 0.15 ? 2600 + rand() * 1600 : 900 + rand() * 1300;
+}
+// 자율 행동 고르기: 직전 행동은 비중을 1/4로 줄여 같은 행동이 연달아 나오지 않게 한다.
+export function chooseAliveKind(kinds, lastKind = '', rand = Math.random) {
+  const weighted = (kinds || []).map(([k, w]) => [k, k === lastKind ? w * 0.25 : w]);
+  const total = weighted.reduce((sum, [, w]) => sum + w, 0);
+  if (!total) return 'walk';
+  let r = rand() * total;
+  for (const [k, w] of weighted) { if (r < w) return k; r -= w; }
+  return weighted[weighted.length - 1][0];
+}
+
+// 자리 머무르기: 클릭한 곳·아이콘 곁에 도착하면 바로 원래 자리로 돌아가지 않는다.
+// 머무는 동안에는 둘러보기·앉기·기지개·손흔들기만 하고, 오래 쉰 뒤에야 천천히 복귀한다.
+export const PLACE_STAY_MS = 10000;
+export function stayKinds(kinds) {
+  return (kinds || []).filter(([k]) => ['sit', 'look', 'wave', 'stretch', 'sleep'].includes(k));
+}
+
+// 이동 방식(공통 핵심): 가까우면 걸어가고, 보통 거리는 뛰어가고,
+// 너무 멀거나(420px 초과) 급히 눌러 줘야 하는 업무일 때만 날아간다.
+// 높이 차이(40px 초과)는 점프/블록 점프점프로 오른다.
+export function planTravel(dx, dy, { urgent = false } = {}) {
+  const adx = Math.abs(Number.isFinite(dx) ? dx : 0);
+  const ady = Math.abs(Number.isFinite(dy) ? dy : 0);
+  const dist = Math.hypot(adx, ady);
+  if (dist < 10) return { mode: 'stay', ground: 'none', jump: false, fly: false, dist };
+  const fly = dist > 420 || (urgent && dist > 200);
+  if (fly) return { mode: 'fly', ground: 'none', jump: false, fly: true, dist };
+  const ground = adx < 10 ? 'none' : (urgent || adx > 200) ? 'run' : 'walk';
+  const jump = ady > 40;
+  return { mode: ground === 'none' ? 'jump' : ground, ground, jump, fly: false, dist };
+}
+
+
+// ---------- 공통 대파 AI 기능 확장 (무파·딸기·루나, 쓰이는 곳에 맞게 열기) ----------
+// 같은 기능을 공통 핵심에 올리고, 표면(surface)마다 필요한 것만 연다.
+// mupa: 삼성 패드·폰 오버레이 / dalgi: 아이폰 화면 안 테스트 / luna: 웹 안내
+export const DAEPA_FEATURES = {
+  mupa: { timer: true, calc: true, datetime: true, play: true, quiet: true, transit: true, overlayTap: true, iconGuide: true, webGuide: false },
+  dalgi: { timer: true, calc: true, datetime: true, play: true, quiet: true, transit: true, overlayTap: false, iconGuide: true, webGuide: false },
+  luna: { timer: true, calc: true, datetime: true, play: true, quiet: true, transit: false, overlayTap: false, iconGuide: false, webGuide: true },
+};
+export function featureEnabled(surface, feature) {
+  return !!(DAEPA_FEATURES[surface] && DAEPA_FEATURES[surface][feature]);
+}
+const KO_NUM = { 한: 1, 두: 2, 세: 3, 네: 4, 다섯: 5, 여섯: 6, 일곱: 7, 여덟: 8, 아홉: 9, 열: 10, 스물: 20, 서른: 30 };
+function koNumber(v) {
+  if (/^\d+(?:\.\d+)?$/.test(v)) return Number(v);
+  return KO_NUM[v] || null;
+}
+// 타이머: "5분 뒤에 알려줘", "30초 타이머 맞춰줘", "타이머 취소", "타이머 몇 분 남았어"
+export function parseTimer(text) {
+  const t = String(text || '').trim();
+  if (/타이머\s*(?:취소|꺼|끄|지워|없애)/.test(t) || /알림\s*(?:취소|꺼)/.test(t)) return { action: 'timer_cancel' };
+  if (/타이머/.test(t) && /(남았|얼마|몇\s*분|몇\s*초)/.test(t)) return { action: 'timer_left' };
+  const m = t.match(/(\d+(?:\.\d+)?|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|스물|서른)\s*(시간|분|초)\s*(?:뒤|후|타이머|알람)?\s*(?:에)?\s*(?:알려|깨워|말해|타이머|알람|맞춰)/);
+  if (!m) return null;
+  const n = koNumber(m[1]);
+  if (!n || n <= 0) return null;
+  const ms = Math.round(n * (m[2] === '시간' ? 3600000 : m[2] === '분' ? 60000 : 1000));
+  if (ms < 3000 || ms > 12 * 3600000) return { action: 'timer_set', ms: 0, label: `${m[1]}${m[2]}` };
+  return { action: 'timer_set', ms, label: `${m[1]}${m[2]}` };
+}
+// 계산: "3 더하기 4", "12 곱하기 3", "10 나누기 4", "7 빼기 2", "3+4", "200의 10퍼센트"
+export function parseCalc(text) {
+  const t = String(text || '').trim().replace(/(?:은|는|이|가)?\s*(?:얼마|몇|뭐)?\s*(?:야|예요|이에요|인가요)?\s*\??$/, '').trim();
+  let m = t.match(/^(-?\d+(?:\.\d+)?)\s*의\s*(\d+(?:\.\d+)?)\s*(?:퍼센트|%|프로)$/);
+  if (m) {
+    const a = Number(m[1]), b = Number(m[2]);
+    return { action: 'calc', expr: `${m[1]}의 ${m[2]}퍼센트`, result: a * b / 100 };
+  }
+  m = t.match(/^(-?\d+(?:\.\d+)?)\s*(더하기|빼기|곱하기|나누기|\+|-|x|X|\*|\/)\s*(-?\d+(?:\.\d+)?)$/);
+  if (!m) return null;
+  const a = Number(m[1]), b = Number(m[3]), op = m[2];
+  if ((op === '나누기' || op === '/') && b === 0) return { action: 'calc', expr: t, result: null, error: '0으로 나눌 수 없어요' };
+  const result = op === '더하기' || op === '+' ? a + b
+    : op === '빼기' || op === '-' ? a - b
+    : op === '곱하기' || op === 'x' || op === 'X' || op === '*' ? a * b
+    : a / b;
+  return { action: 'calc', expr: `${m[1]} ${op} ${m[3]}`, result };
+}
+export function formatCalcResult(v) {
+  if (!Number.isFinite(v)) return '';
+  const r = Math.round(v * 10000) / 10000;
+  return Number.isInteger(r) ? String(r) : String(r);
+}
+// 날짜·시간: "오늘 며칠이야", "무슨 요일이야", "지금 몇 시야"
+export function parseDateTime(text) {
+  const t = String(text || '').trim();
+  if (/(지금|현재)?\s*몇\s*시/.test(t) || /시간\s*(?:알려|말해)/.test(t)) return { action: 'datetime', kind: 'time' };
+  if (/무슨\s*요일|요일\s*(?:알려|말해|이야)/.test(t)) return { action: 'datetime', kind: 'weekday' };
+  if (/오늘\s*(?:며칠|날짜)|날짜\s*(?:알려|말해)/.test(t)) return { action: 'datetime', kind: 'date' };
+  return null;
+}
+export function formatDateTime(date, kind) {
+  const d = date instanceof Date ? date : new Date(date);
+  const days = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
+  if (kind === 'time') {
+    const h = d.getHours(), ampm = h < 12 ? '오전' : '오후', h12 = h % 12 || 12;
+    return `지금은 ${ampm} ${h12}시 ${d.getMinutes()}분이에요.`;
+  }
+  if (kind === 'weekday') return `오늘은 ${days[d.getDay()]}이에요.`;
+  return `오늘은 ${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 ${days[d.getDay()]}이에요.`;
+}
+// 놀이: 주사위·동전·가위바위보
+export function parsePlay(text) {
+  const t = String(text || '').trim();
+  if (/주사위/.test(t)) return { action: 'play', kind: 'dice' };
+  if (/동전/.test(t) && /(던져|뒤집|앞면|뒷면)/.test(t)) return { action: 'play', kind: 'coin' };
+  const m = t.match(/가위\s*바위\s*보\s*(가위|바위|보)?/);
+  if (m) return { action: 'play', kind: 'rps', user: m[1] || '' };
+  return null;
+}
+export function playResult(kind, rand = Math.random, user = '') {
+  if (kind === 'dice') return { text: `주사위는 ${1 + Math.floor(rand() * 6)}이 나왔어요!`, face: 'happy' };
+  if (kind === 'coin') return { text: `동전은 ${rand() < 0.5 ? '앞면' : '뒷면'}이에요!`, face: 'happy' };
+  const hands = ['가위', '바위', '보'];
+  const mine = hands[Math.floor(rand() * 3)];
+  if (!user || !hands.includes(user)) return { text: `저는 ${mine}를 냈어요!`, face: 'happy', mine };
+  const win = { 가위: '보', 바위: '가위', 보: '바위' };
+  const outcome = mine === user ? '비겼어요' : win[user] === mine ? '이기셨어요' : '제가 이겼어요';
+  return { text: `저는 ${mine}, ${outcome}!`, face: outcome === '제가 이겼어요' ? 'happy' : 'surprised', mine };
+}
+// 조용히 하기: 혼잣말을 잠시 멈춘다. 직접 부르면 그대로 대답한다.
+export function parseQuiet(text) {
+  const t = String(text || '').trim();
+  if (/(조용히\s*(?:해|해줘|해\s*주세요)|말\s*걸지\s*마|혼잣말\s*(?:그만|하지\s*마))/.test(t)) return { action: 'quiet_on' };
+  if (/(다시\s*말해|말\s*걸어도\s*돼|혼잣말\s*(?:해도|다시))/.test(t)) return { action: 'quiet_off' };
+  return null;
+}
+export function parseDaepaFeature(text) {
+  return parseTimer(text) || parseCalc(text) || parseDateTime(text) || parsePlay(text) || parseQuiet(text);
 }

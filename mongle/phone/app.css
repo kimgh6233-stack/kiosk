@@ -62,10 +62,11 @@ button { font: inherit; color: inherit; }
 #bubble {
   position: absolute; left: 0; top: 0;
   max-width: min(300px, calc(100vw - 24px));
-  padding: 12px 16px 13px;
-  border-radius: 18px;
+  padding: 13px 16px 14px;
+  border-radius: 19px;
   background: var(--ivory);
-  box-shadow: 0 8px 22px rgba(29, 36, 32, 0.12), 0 0 0 1px rgba(29, 36, 32, 0.06);
+  border: 1px solid rgba(29, 36, 32, 0.07);
+  box-shadow: 0 10px 26px rgba(29, 36, 32, 0.13);
   opacity: 0;
   transform: translateY(6px) scale(0.97);
   transform-origin: var(--tail-x, 50%) 100%;
@@ -74,6 +75,11 @@ button { font: inherit; color: inherit; }
   z-index: 2;
 }
 #bubble.show { opacity: 1; transform: none; pointer-events: auto; }
+#bubble.repop { animation: bubbleRepop 190ms var(--ease); }
+@keyframes bubbleRepop {
+  0% { transform: translateY(3px) scale(0.975); }
+  100% { transform: translateY(0) scale(1); }
+}
 #bubble::after {
   content: ""; position: absolute; left: var(--tail-x, 50%); bottom: -6px;
   width: 12px; height: 12px; margin-left: -6px;
@@ -87,7 +93,7 @@ button { font: inherit; color: inherit; }
 #bubble-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 #bubble-actions:not(:empty) { margin-top: 12px; }
 #bubble-actions button, .row button {
-  min-height: 40px; padding: 0 16px;
+  min-height: 44px; padding: 0 16px;
   border: 0; border-radius: 12px;
   background: rgba(29, 36, 32, 0.07);
   font-size: 15px; font-weight: 600;
@@ -290,7 +296,6 @@ body.screen-mode { height: auto; min-height: calc(100% + env(safe-area-inset-top
 
 /* 숨 쉬는 움직임: 가만히 있어도 살아 있는 것처럼 아주 조금 오르내림 */
 #hop img.mongle-img, #hop svg.mongle {
-  animation: breathe 4.4s ease-in-out infinite;
   transform-origin: 50% 100%;
   will-change: transform;
 }
@@ -299,8 +304,7 @@ body.screen-mode { height: auto; min-height: calc(100% + env(safe-area-inset-top
   42% { transform: translateY(-1.6%) scale(1.014, 0.986); }
   68% { transform: translateY(0.4%) scale(0.996, 1.006); }
 }
-/* 걷는 동안은 숨쉬기를 조금 빠르게 */
-body:has(#pet.walking) #hop img.mongle-img { animation-duration: 1.5s; }
+/* 호흡은 app.js tick이 표정별 박자로 한곳에서 만든다. CSS 호흡과 겹치면 두 박자가 어긋난다. */
 @media (prefers-reduced-motion: reduce) {
   #hop img.mongle-img, #hop svg.mongle { animation: none; }
 }
@@ -321,7 +325,9 @@ html, body, #pet, #pet *, #hop img.mongle-img, #hop svg {
 }
 /* 딸기 자식은 터치를 받지 않는다. 꾹 누르기는 버튼 자체만 받아 돋보기·콜아웃이 끼지 않는다. */
 #pet * { pointer-events: none; }
-#stage, #bubble, #folder-overlay, #page-overlay, .top, #listen-state {
+#stage, #bubble, #bubble *, #folder-overlay, #folder-overlay *, #page-overlay, #page-overlay *,
+.top, .top *, #listen-state, .sheet *:not(input):not(textarea), #onboarding *:not(input):not(textarea) {
+  -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
 }
@@ -1117,7 +1123,7 @@ img.mini-empty { visibility: hidden; }
   opacity: 0.34;
   pointer-events: none;
 }
-#hop img.mongle-img { animation: breathe53 3.4s ease-in-out infinite; }
+/* 호흡 단일화: 그림 자체 호흡 애니메이션은 끈다(tick 호흡만 쓴다). */
 @keyframes breathe53 {
   0%, 100% { transform: translateY(0) scale(1, 1); }
   45% { transform: translateY(-0.8%) scale(1.008, 0.994); }
@@ -1266,12 +1272,15 @@ body.sensitive-folder #bubble:not(.has-field),
 body.sensitive-folder #listen-state {
   opacity: 0 !important; visibility: hidden !important; pointer-events: none !important;
 }
-/* 표정마다 호흡 속도를 달리해 옆모습·뒷모습에서도 표정 변화가 느껴지게 한다. */
-#pet[data-face="happy"] #hop img.mongle-img { animation-duration: 1.7s; }
-#pet[data-face="sad"] #hop img.mongle-img { animation-duration: 5.6s; }
-#pet[data-face="surprised"] #hop img.mongle-img { animation-duration: 1.2s; }
-#pet[data-face="think"] #hop img.mongle-img { animation-duration: 4.6s; }
-#pet[data-face="listen"] #hop img.mongle-img { animation-duration: 2.3s; }
+/* 표정별 호흡 박자는 app.js tick이 만든다. 여기서는 표정 바뀔 때의 작은 팝만 둔다. */
+#hop .face-pop { animation: facePop 190ms var(--ease); }
+#pet[data-face="happy"] #hop .face-pop { animation-duration: 160ms; }
+#pet[data-face="sad"] #hop .face-pop { animation-duration: 260ms; }
+@keyframes facePop {
+  0% { transform: scale(0.965, 1.02); }
+  55% { transform: scale(1.015, 0.99); }
+  100% { transform: scale(1, 1); }
+}
 @media (prefers-reduced-motion: reduce) {
   #pet[data-face] #hop img.mongle-img { animation: none; }
 }

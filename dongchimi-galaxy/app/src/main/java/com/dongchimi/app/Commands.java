@@ -949,7 +949,9 @@ public class Commands {
         java.util.regex.Matcher cm = java.util.regex.Pattern
                 .compile("(\\d+(?:\\.\\d+)?)(더하기|빼기|곱하기|나누기|\\+|-|x|\\*)(\\d+(?:\\.\\d+)?)")
                 .matcher(flat);
-        if (cm.find()) {
+        // 2026-12-16 같은 날짜를 뺄셈으로 읽지 않습니다.
+        boolean dateLike = flat.matches(".*\\d{4}-\\d{1,2}-\\d{1,2}.*");
+        if (!dateLike && cm.find()) {
             double a = Double.parseDouble(cm.group(1));
             double b = Double.parseDouble(cm.group(3));
             String op = cm.group(2);
@@ -960,6 +962,12 @@ public class Commands {
                     : "계산하면 " + (v == Math.floor(v) ? String.valueOf((long) v) : String.valueOf(v)) + "이에요.";
             return r;
         }
+        // 공통 대파 AI 생활 기능: 단위 변환·디데이·습관 체크·기록 돌아보기.
+        // 500개 상한 안의 기존 기능 범주(습관 체크 등) 안에서 동작하고,
+        // 제외 항목은 위에서 이미 막았습니다. 민감한 값은 handle() 입구에서
+        // 차단되므로 기록·검색으로 넘어가지 않습니다.
+        Result life = lifeFeature(ctx, flat);
+        if (life != null) return life;
         // 번역은 파파고/구글 번역 웹으로 연결합니다.
         if (flat.contains("번역")) {
             String q = text.replace("번역해줘", "").replace("번역", "").trim();
@@ -1037,14 +1045,16 @@ public class Commands {
                     r.launchIntent = new Intent(Intent.ACTION_VIEW,
                             Uri.parse("https://gemini.google.com/app"));
                 }
-                r.reply = "제미나이에게 물어볼게요. 질문을 붙여 넣어 주세요: “" + query + "”";
+                r.reply = "제미나이에게 물어볼게요. 질문을 붙여 넣어 주세요: “"
+                        + SensitiveGuard.safeEcho(query) + "”";
                 return r;
             }
             if (google) {
                 r.appName = "구글 검색";
                 r.launchIntent = new Intent(Intent.ACTION_VIEW,
                         Uri.parse("https://www.google.com/search?q=" + Uri.encode(query)));
-                r.reply = "구글에서 “" + query + "” 검색해 드릴게요.";
+                r.reply = "구글에서 “" + SensitiveGuard.safeEcho(query)
+                        + "” 검색해 드릴게요.";
                 return r;
             }
             r.appName = "네이버 검색";
@@ -1052,7 +1062,8 @@ public class Commands {
                     Uri.parse("https://search.naver.com/search.naver?query="
                             + Uri.encode(query)));
             r.launchIntent.setPackage("com.nhn.android.search");
-            r.reply = "네이버에서 “" + query + "” 검색해 드릴게요.";
+            r.reply = "네이버에서 “" + SensitiveGuard.safeEcho(query)
+                        + "” 검색해 드릴게요.";
             return r;
         }
 
@@ -1126,14 +1137,28 @@ public class Commands {
                     }
                 }
                 if (wantsOpen) {
+                    // 부분 일치는 가장 짧게 맞는 앱을 고릅니다.
+                    // "카카오"를 말했는데 목록 순서 때문에 엉뚱한
+                    // 카카오 계열 앱이 먼저 열리지 않게 하기 위해서입니다.
+                    ResolveInfo bestApp = null;
+                    int bestDiff = Integer.MAX_VALUE;
                     for (ResolveInfo info : apps) {
                         if (ctx.getPackageName().equals(info.activityInfo.packageName)) continue;
                         String label = info.loadLabel(pm).toString().replace(" ", "");
                         if (label.length() >= 2 && wanted.length() >= 3
                                 && (label.contains(wanted) || wanted.contains(label))) {
-                            return openPackage(ctx, info.loadLabel(pm).toString(),
-                                    info.activityInfo.packageName);
+                            int diff = Math.abs(label.length() - wanted.length());
+                            if (!label.startsWith(wanted)) diff += 10;
+                            if (diff < bestDiff) {
+                                bestDiff = diff;
+                                bestApp = info;
+                            }
                         }
+                    }
+                    if (bestApp != null) {
+                        return openPackage(ctx,
+                                bestApp.loadLabel(pm).toString(),
+                                bestApp.activityInfo.packageName);
                     }
                 }
             }
@@ -1175,6 +1200,142 @@ public class Commands {
         return r;
     }
 
+
+    /**
+     * 무파·딸기·루나 공통 생활 기능입니다. 쓰이는 곳에 맞게 필요한
+     * 기능만 열고, 교통 안내는 동치미 앱 전용으로 따로 둡니다.
+     * 단위 변환, 디데이 계산, 물·운동 습관 체크, 오늘 기록 돌아보기.
+     */
+    private static Result lifeFeature(Context ctx, String flat) {
+        // 단위 변환: 실시간 값이 필요한 환율은 지어내지 않고 검색이 맡습니다.
+        java.util.regex.Matcher um = java.util.regex.Pattern
+                .compile("(\\d+(?:\\.\\d+)?)(킬로미터|키로미터|km|마일|킬로그램|kg|파운드|센티미터|cm|인치|섭씨|화씨|평|제곱미터)")
+                .matcher(flat);
+        if (um.find() && (flat.contains("바꿔") || flat.contains("변환")
+                || flat.contains("얼마") || flat.contains("몇"))) {
+            double v = Double.parseDouble(um.group(1));
+            String unit = um.group(2);
+            String out = null;
+            if (unit.equals("킬로미터") || unit.equals("키로미터")
+                    || unit.equals("km")) {
+                out = v + "킬로미터는 약 " + round2(v * 0.621371) + "마일이에요.";
+            } else if (unit.equals("마일")) {
+                out = v + "마일은 약 " + round2(v * 1.60934) + "킬로미터예요.";
+            } else if (unit.equals("킬로그램") || unit.equals("kg")) {
+                out = v + "킬로그램은 약 " + round2(v * 2.20462) + "파운드예요.";
+            } else if (unit.equals("파운드")) {
+                out = v + "파운드는 약 " + round2(v * 0.453592) + "킬로그램이에요.";
+            } else if (unit.equals("센티미터") || unit.equals("cm")) {
+                out = v + "센티미터는 약 " + round2(v / 2.54) + "인치예요.";
+            } else if (unit.equals("인치")) {
+                out = v + "인치는 약 " + round2(v * 2.54) + "센티미터예요.";
+            } else if (unit.equals("섭씨")) {
+                out = "섭씨 " + v + "도는 화씨 " + round2(v * 9 / 5 + 32) + "도예요.";
+            } else if (unit.equals("화씨")) {
+                out = "화씨 " + v + "도는 섭씨 " + round2((v - 32) * 5 / 9) + "도예요.";
+            } else if (unit.equals("평")) {
+                out = v + "평은 약 " + round2(v * 3.30579) + "제곱미터예요.";
+            } else if (unit.equals("제곱미터")) {
+                out = v + "제곱미터는 약 " + round2(v / 3.30579) + "평이에요.";
+            }
+            if (out != null) {
+                Result r = new Result();
+                r.reply = out;
+                r.mode = FeatureCatalog.VOICE;
+                return r;
+            }
+        }
+        // 디데이: "12월 25일 며칠 남았어"처럼 날짜를 말하면 계산합니다.
+        java.util.regex.Matcher dm = java.util.regex.Pattern
+                .compile("(\\d{1,2})월(\\d{1,2})일").matcher(flat);
+        if (dm.find() && (flat.contains("며칠") || flat.contains("디데이")
+                || flat.contains("남았") || flat.contains("까지"))) {
+            int month = Integer.parseInt(dm.group(1));
+            int day = Integer.parseInt(dm.group(2));
+            if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+                java.util.Calendar now = java.util.Calendar.getInstance();
+                java.util.Calendar target = java.util.Calendar.getInstance();
+                target.set(java.util.Calendar.MONTH, month - 1);
+                target.set(java.util.Calendar.DAY_OF_MONTH, day);
+                target.set(java.util.Calendar.HOUR_OF_DAY, 0);
+                target.set(java.util.Calendar.MINUTE, 0);
+                target.set(java.util.Calendar.SECOND, 0);
+                target.set(java.util.Calendar.MILLISECOND, 0);
+                java.util.Calendar today = (java.util.Calendar) now.clone();
+                today.set(java.util.Calendar.HOUR_OF_DAY, 0);
+                today.set(java.util.Calendar.MINUTE, 0);
+                today.set(java.util.Calendar.SECOND, 0);
+                today.set(java.util.Calendar.MILLISECOND, 0);
+                if (target.before(today)) {
+                    target.add(java.util.Calendar.YEAR, 1);
+                }
+                long days = (target.getTimeInMillis()
+                        - today.getTimeInMillis()) / 86400000L;
+                Result r = new Result();
+                r.reply = days == 0
+                        ? month + "월 " + day + "일은 오늘이에요."
+                        : month + "월 " + day + "일까지 " + days + "일 남았어요.";
+                r.mode = FeatureCatalog.VOICE;
+                return r;
+            }
+        }
+        // 습관 체크: 물·운동을 했는지 이 기기 안에만 세어 둡니다.
+        String todayKey = String.valueOf(
+                (System.currentTimeMillis() + 9L * 3600000L) / 86400000L);
+        android.content.SharedPreferences prefs =
+                ctx.getSharedPreferences("dongchimi_pet", Context.MODE_PRIVATE);
+        if (flat.contains("물마셨어") || flat.contains("물마셨")
+                || flat.contains("운동했어") || flat.contains("운동했")) {
+            boolean water = flat.contains("물");
+            String key = (water ? "habit_water_" : "habit_exercise_")
+                    + todayKey;
+            int count = prefs.getInt(key, 0) + 1;
+            prefs.edit().putInt(key, count).apply();
+            Result r = new Result();
+            r.featureNo = 29;
+            r.mode = FeatureCatalog.VOICE;
+            r.reply = (water ? "물 마신 것" : "운동한 것")
+                    + " 기록했어요. 오늘 " + count + "번째예요. 잘하고 계세요.";
+            return r;
+        }
+        if (flat.contains("물몇번") || flat.contains("운동몇번")
+                || flat.contains("습관보여") || flat.contains("습관알려")) {
+            int water = prefs.getInt("habit_water_" + todayKey, 0);
+            int exercise = prefs.getInt("habit_exercise_" + todayKey, 0);
+            Result r = new Result();
+            r.featureNo = 29;
+            r.mode = FeatureCatalog.VOICE;
+            r.reply = "오늘 물은 " + water + "번, 운동은 " + exercise
+                    + "번 기록돼 있어요.";
+            return r;
+        }
+        // 오늘 기록 돌아보기: 저장된 기록만 가려서 보여 줍니다.
+        if (flat.contains("오늘기록") || flat.contains("기록보여")
+                || flat.contains("기록알려")) {
+            StringBuilder sb = new StringBuilder();
+            for (int no = 481; no <= 497; no++) {
+                String saved = prefs.getString(
+                        "record_" + no + "_" + todayKey, "");
+                if (saved != null && !saved.isEmpty()) {
+                    if (sb.length() > 0) sb.append(" / ");
+                    sb.append(SensitiveGuard.safeEcho(saved));
+                }
+            }
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            r.reply = sb.length() == 0
+                    ? "오늘 기록이 아직 없어요. 기록하고 싶은 걸 말해 주세요."
+                    : "오늘 기록이에요. " + sb;
+            return r;
+        }
+        return null;
+    }
+
+    private static String round2(double v) {
+        double r = Math.round(v * 100.0) / 100.0;
+        return r == Math.floor(r) ? String.valueOf((long) r)
+                : String.valueOf(r);
+    }
 
     /**
      * 5627, 5621, 금천08번, 08번처럼 버스 이름만 말하거나

@@ -245,17 +245,17 @@ public class VoiceActivity extends Activity {
             @Override public void run() {
                 if (!aliveAnimating || handled || isFinishing()) return;
                 aliveStep++;
-                int[] faces = {R.drawable.listen, R.drawable.think,
-                        R.drawable.happy, R.drawable.listen, R.drawable.surprised};
+                int[] faces = {R.drawable.listen, R.drawable.listen,
+                        R.drawable.think, R.drawable.listen, R.drawable.happy};
                 CharacterStore.applyCharacter(pet, CharacterStore.saved(VoiceActivity.this),
                         faces[aliveStep % faces.length]);
-                float tilt = (aliveStep % 2 == 0) ? -6f : 6f;
+                float tilt = (aliveStep % 2 == 0) ? -3.5f : 3.5f;
                 pet.animate().rotation(tilt).translationY(aliveStep % 3 == 0 ? -dp(5) : 0f)
-                        .scaleX(1.03f).scaleY(0.97f).setDuration(420)
+                        .scaleX(1.02f).scaleY(0.985f).setDuration(520)
                         .withEndAction(() -> pet.animate().rotation(0f).translationY(0f)
-                                .scaleX(1f).scaleY(1f).setDuration(420).start())
+                                .scaleX(1f).scaleY(1f).setDuration(520).start())
                         .start();
-                handler.postDelayed(this, 950);
+                handler.postDelayed(this, 1250);
             }
         };
         handler.post(step);
@@ -495,7 +495,9 @@ public class VoiceActivity extends Activity {
                 @Override public void onBufferReceived(byte[] buffer) { }
                 @Override public void onEndOfSpeech() { }
                 @Override public void onError(int error) {
-                    if (handled) return;
+                    // 다른 앱으로 나간 뒤 늦게 온 오류로 안내 창이나
+                    // 목소리가 뒤에서 뜨지 않게 합니다.
+                    if (handled || !foreground || isFinishing()) return;
                     listening = false;
                     if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
                         showMicGuide();
@@ -526,6 +528,7 @@ public class VoiceActivity extends Activity {
                     handleHeard(heard);
                 }
                 @Override public void onPartialResults(Bundle partial) {
+                    if (!foreground || handled || isFinishing()) return;
                     ArrayList<String> heard = partial.getStringArrayList(
                             SpeechRecognizer.RESULTS_RECOGNITION);
                     if (heard != null && !heard.isEmpty()

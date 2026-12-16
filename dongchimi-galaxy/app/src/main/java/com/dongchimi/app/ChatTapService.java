@@ -1240,13 +1240,18 @@ public class ChatTapService extends AccessibilityService {
                 boolean seen = false;
                 for (AccessibilityNodeInfo node : nodes) {
                     String cs = nodeText(node);
+                    // 15627 속 5627처럼 다른 번호의 일부면 같은 버스가 아닙니다.
                     if (cs != null && (cs.contains(bus)
-                            || (!digits.isEmpty() && cs.contains(digits)))) {
+                            || (!digits.isEmpty() && cs.matches(
+                                    "(?s).*(?<!\\d)" + digits + "(?!\\d).*")))) {
                         seen = true;
                         break;
                     }
                 }
-                if (!seen) return null;
+                if (!seen) {
+                    recycleCollected(nodes, root);
+                    return null;
+                }
             }
             String best = null;
             int bestScore = -1;
@@ -1275,6 +1280,7 @@ public class ChatTapService extends AccessibilityService {
                     best = t;
                 }
             }
+            recycleCollected(nodes, root);
             return best;
         } catch (Exception e) {
             return null;
@@ -1344,12 +1350,17 @@ public class ChatTapService extends AccessibilityService {
                         target = target.getParent();
                         depth++;
                     }
-                    if (target != null && target.isClickable()) {
-                        return target.performAction(AccessibilityNodeInfo.ACTION_CLICK);
-                    }
+                    // 부모 칸을 바로 누르지 않습니다. 부모 이름에 위험한
+                    // 글자가 있거나 키보드 아래에 있으면 tapBounds가 막습니다.
                     Rect r = new Rect();
-                    node.getBoundsInScreen(r);
-                    if (r.width() > 0 && r.height() > 0) return tapBounds(r);
+                    if (target != null && target.isClickable()) {
+                        target.getBoundsInScreen(r);
+                    } else {
+                        node.getBoundsInScreen(r);
+                    }
+                    if (r.width() > 0 && r.height() > 0) {
+                        return tapBounds(r, "검색");
+                    }
                 }
             }
             return false;

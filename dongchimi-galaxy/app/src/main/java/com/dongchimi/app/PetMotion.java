@@ -26,6 +26,42 @@ public final class PetMotion {
         return Math.max(520L, Math.min(1750L, duration));
     }
 
+    /** 이 거리보다 멀면 날아갑니다. 보통 거리는 뛰어가고 가까우면 걷습니다. */
+    public static final int FLY_DISTANCE_DP = 520;
+
+    /**
+     * 이동 방식입니다. 가까우면 걷고, 보통 거리는 뛰고, 너무 멀거나
+     * 급히 눌러 줘야 하는 업무일 때만 날아갑니다. 높이 차이는
+     * 점프·블록 점프점프로 오르내립니다.
+     */
+    public static String moveMode(int distanceDp, int dyDp, boolean urgent) {
+        if (urgent || distanceDp > FLY_DISTANCE_DP) return "fly";
+        if (Math.abs(dyDp) > 60) return "jump";
+        return isRun(distanceDp) ? "run" : "walk";
+    }
+
+    /**
+     * 실제로 쓸 통통 높이입니다. 걷기·뛰기에서는 0으로 바닥을 이동하고,
+     * 오르거나 크게 내려갈 때와 명시적 점프, 너무 멀거나 급해 날아갈
+     * 때만 높이를 허용합니다.
+     */
+    public static int hopForMove(int dyPx, int requestedHopPx,
+                                 float density, boolean explicitJump,
+                                 boolean fly) {
+        float d = Math.max(0.5f, density);
+        if (fly) {
+            return Math.max(Math.max(0, requestedHopPx),
+                    Math.round(36 * d));
+        }
+        if (explicitJump) return Math.max(0, requestedHopPx);
+        if (dyPx < -Math.round(24 * d)) return Math.max(0, requestedHopPx);
+        if (dyPx > Math.round(70 * d)) {
+            return Math.min(Math.max(0, requestedHopPx),
+                    Math.round(38 * d));
+        }
+        return 0;
+    }
+
     /** 걷는 박자의 통통 튀는 높이입니다. 멀리 뛸수록 조금씩 높아집니다. */
     public static int hopPx(int distanceDp, float density) {
         float d = Math.max(0.5f, density);
@@ -61,6 +97,28 @@ public final class PetMotion {
         if (winWdp <= 0 || winHdp <= 0) return 1f;
         float scale = Math.min(availWdp / winWdp, availHdp / winHdp);
         return Math.max(0.18f, Math.min(1f, scale));
+    }
+
+    /** 천천히 출발해 천천히 멈추는 가속·감속 곡선입니다. 0~1 입력입니다. */
+    public static float easeInOut(float t) {
+        float x = Math.max(0f, Math.min(1f, t));
+        return x * x * (3f - 2f * x);
+    }
+
+    /**
+     * 통통 튀는 높이의 봉투입니다. 출발과 도착에서는 0에 가깝고
+     * 중간에서 가장 커서, 제자리에서 갑자기 튀거나 착지 직전까지
+     * 높게 떠 있지 않습니다.
+     */
+    public static float hopEnvelope(float t) {
+        float x = Math.max(0f, Math.min(1f, t));
+        return (float) Math.pow(Math.sin(Math.PI * x), 0.65);
+    }
+
+    /** 걷는 박자 눌림의 세기입니다. 속도가 느린 출발·도착에서는 약해집니다. */
+    public static float squashAmount(float t) {
+        float x = Math.max(0f, Math.min(1f, t));
+        return (float) Math.sqrt(Math.max(0.0, Math.sin(Math.PI * x)));
     }
 
     /**

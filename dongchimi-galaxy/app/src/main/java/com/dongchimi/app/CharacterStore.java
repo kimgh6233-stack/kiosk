@@ -117,6 +117,9 @@ public final class CharacterStore {
         int year = Integer.parseInt(digits.substring(0, 4));
         int month = Integer.parseInt(digits.substring(4, 6));
         int day = Integer.parseInt(digits.substring(6, 8));
+        // 없는 날짜로는 배정하지 않습니다.
+        if (year < 1900 || year > 2100 || month < 1 || month > 12
+                || day < 1 || day > 31) return null;
         // 십이간지(연도)와 오행 느낌(월·일)을 섞어 사주 성향별로 배정합니다.
         int index = Math.floorMod(year + month * 3 + day, CHARACTERS.length);
         return CHARACTERS[index];

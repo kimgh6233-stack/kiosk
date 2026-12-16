@@ -184,7 +184,7 @@ public final class SensitiveGuard {
      * 누르기·읽기 단계에서 따로 막고, 화면 숨김은 이름으로만 정합니다.
      */
     public static boolean isSensitiveScreenLabel(String text) {
-        if (text == null || text.trim().isEmpty() || text.length() > 300) return false;
+        if (text == null || text.trim().isEmpty() || text.length() > 1000) return false;
         String flat = compact(text);
         for (String label : SCREEN_LABELS) {
             if (flat.contains(label)) return true;
@@ -212,7 +212,7 @@ public final class SensitiveGuard {
      *  "결제금액 결제하기" 한 줄만 보여도 결제 화면으로 보기 위해서입니다. */
     public static java.util.Set<String> weakSensitiveScreenLabels(String text) {
         java.util.Set<String> found = new java.util.HashSet<>();
-        if (text == null || text.trim().isEmpty() || text.length() > 80) {
+        if (text == null || text.trim().isEmpty() || text.length() > 200) {
             return found;
         }
         String flat = compact(text);

@@ -396,7 +396,8 @@ public class TransitAlert {
         }
         try {
             long sec = Long.parseLong(traTimeSec);
-            if (sec > 0) {
+            if (sec > 0 && sec < 60) return "곧 도착해요.";
+            if (sec >= 60) {
                 long min = Math.max(1, Math.round(sec / 60.0));
                 return "약 " + min + "분 뒤에 와요.";
             }
@@ -457,7 +458,8 @@ public class TransitAlert {
     private static String subwayPhrase(String arvlMsg2, String barvlDtSec) {
         try {
             long sec = Long.parseLong(barvlDtSec);
-            if (sec > 0) {
+            if (sec > 0 && sec < 60) return "곧 도착해요.";
+            if (sec >= 60) {
                 long min = Math.max(1, Math.round(sec / 60.0));
                 return "약 " + min + "분 뒤에 와요.";
             }

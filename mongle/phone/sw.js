@@ -1,6 +1,6 @@
 // 동치미 오프라인 껍데기: 새 파일이 있으면 먼저 받고, 인터넷이 없을 때만 저장된 화면을 쓴다.
-const CACHE = 'dongchimi-v68';
-const SHELL = ['./', './index.html', './app.css?v=68', './app.js?v=68', './commands.js?v=68', './icons.js?v=68', './scan.js?v=68', './mongle-hood.js?v=68', './manifest.webmanifest', './faces3d.js?v=68'];
+const CACHE = 'dongchimi-v69';
+const SHELL = ['./', './index.html', './app.css?v=69', './app.js?v=69', './commands.js?v=69', './icons.js?v=69', './scan.js?v=69', './mongle-hood.js?v=69', './manifest.webmanifest', './faces3d.js?v=69'];
 
 self.addEventListener('install', (event) => {
   // 설치 때 HTTP 캐시에 남은 옛 index/app.js를 새 캐시에 넣지 않게 reload로 받는다.

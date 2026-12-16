@@ -60,7 +60,7 @@ public final class WakeWords {
 
     private static final String[] NOT_CALL = {"채", "줌마", "저씨", "이스크림",
             "케이크", "맛", "먹", "주스", "우유", "잼", "밭", "농장", "축제",
-            "가격", "사과", "가왔"};
+            "가격", "사과", "가왔", "들", "구찜", "금요일", "야채", "아들"};
 
     private static boolean startsWithNotCall(String rest) {
         for (String n : NOT_CALL) if (rest.startsWith(n)) return true;
