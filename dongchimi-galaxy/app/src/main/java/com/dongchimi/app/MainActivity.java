@@ -49,6 +49,9 @@ public class MainActivity extends Activity {
     private boolean guideTtsReady = false;
     private String pendingGuideSpeech = null;
     private boolean awaitingGuideReturn = false;
+    // 설정 화면이 앞에 있을 때만 늦은 자동 시작 약속을 실행합니다.
+    // 다른 앱으로 나간 뒤 늦게 실행돼 숨김·종료 억제를 풀지 않게 합니다.
+    private boolean mainForeground = false;
     private boolean micAskedInGuide = false;
     private boolean accessibilitySkipped = false;
     private static final int REQ_MIC_GUIDE = 4;
@@ -976,6 +979,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        mainForeground = true;
         // 동치미 앱을 열었으면 금융 화면을 떠난 것으로 보고 딸기가 다시 나타납니다.
         ChatTapService.noteOwnMainForeground(getPackageName());
         OverlayService.clearFinanceGuard();
@@ -997,14 +1001,30 @@ public class MainActivity extends Activity {
         if (!hidden && setUpBefore && Settings.canDrawOverlays(this)
                 && !OverlayService.isRunning() && !pendingStart) {
             // 설정을 보러 연 경우까지 화면을 내려 버리지 않습니다.
-            status.postDelayed(() -> launchPet(false), 400);
+            status.postDelayed(() -> {
+                // 약속이 실행될 때 다시 봅니다. 그 사이 다른 앱으로
+                // 나갔거나 숨겼으면 늦게 띄워 마이크를 되살리지 않습니다.
+                boolean hiddenNow = getSharedPreferences("dongchimi_pet",
+                        MODE_PRIVATE).getBoolean("pet_hidden", false);
+                if (mainForeground && !hiddenNow
+                        && !OverlayService.isRunning()) {
+                    launchPet(false);
+                }
+            }, 400);
         }
         // 허용 화면에서 돌아온 경우에만 기다리지 않고 바로 시작하고 화면을 내립니다.
         // 설정 화면을 열었을 때는 시작하기 버튼을 누를 때까지 그대로 둡니다.
         if (pendingStart && awaitingGuideReturn) {
             awaitingGuideReturn = false;
             // 설정 화면에서 돌아오면 다음 단계를 이어서 안내하거나 바로 시작합니다.
-            status.postDelayed(this::startPet, 300);
+            status.postDelayed(() -> {
+                if (mainForeground) {
+                    startPet();
+                } else {
+                    // 앞에 없을 때 실행하지 않고, 돌아오면 다시 봅니다.
+                    awaitingGuideReturn = true;
+                }
+            }, 300);
         }
     }
 
@@ -1020,6 +1040,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        mainForeground = false;
         super.onPause();
         // 설정 화면을 벗어나면 딸기가 다시 바탕화면 위에 나타납니다.
         OverlayService.setForegroundHidden(false, "main");

@@ -1311,7 +1311,12 @@ export function parseRest(text) {
   if (/(열어|켜|실행|검색해|찾아|습관|체크)/.test(t)) return null;
   if (/(?:야겠다|겠다|싶어|싶다)$/.test(t)) return null;   // "쉬어야겠다"는 혼잣말이라 명령이 아니다
   if (/어깨\s*(?:풀|운동|스트레칭)/.test(t)) return { action: 'rest_guide', kind: 'shoulder' };
-  if (/목\s*(?:운동|풀|스트레칭)/.test(t)) return { action: 'rest_guide', kind: 'neck' };
+  if (/(?:손목|발목)\s*(?:운동|풀|스트레칭|돌리기)/.test(t)) return { action: 'rest_guide', kind: 'wrist' };
+  if (/허리\s*(?:운동|풀|스트레칭)/.test(t)) return { action: 'rest_guide', kind: 'waist' };
+  if (/다리\s*(?:운동|풀|스트레칭)/.test(t)) return { action: 'rest_guide', kind: 'legs' };
+  if (/(?:^|\s)목\s*(?:운동|풀|스트레칭)/.test(t)) return { action: 'rest_guide', kind: 'neck' };   // 손목·발목의 목으로 새지 않게
+  if (/^(?:자세\s*(?:바로잡자|바로\s*잡아줘|교정)|허리\s*펴자)$/.test(t)) return { action: 'rest_guide', kind: 'posture' };
+  if (/^눈\s*감고\s*(?:쉬자|쉬어|쉴래)$/.test(t)) return { action: 'rest_guide', kind: 'eyes' };
   if (/스트레칭/.test(t)) return { action: 'rest_guide', kind: 'stretch' };
   if (/눈\s*운동|눈\s*쉬/.test(t)) return { action: 'rest_guide', kind: 'eyes' };
   if (/호흡|명상/.test(t)) return { action: 'rest_guide', kind: 'breath' };
@@ -1367,7 +1372,7 @@ export function parseCompanion(text) {
   for (const [re, face] of faces) {
     if (re.test(t) && /(표정|얼굴|웃어|미소|놀라|슬퍼|생각|기울여|지어|해줘|해\s*봐)/.test(t)) return { action: 'face_request', face };
   }
-  if (/^(?:칭찬해줘|칭찬해|칭찬\s*해줘)$/.test(t)) return { action: 'cheer', kind: 'praise' };
+  if (/^(?:칭찬해줘|칭찬해|칭찬\s*해줘|칭찬\s*한마디(?:\s*해줘)?|좋은\s*말\s*한마디(?:\s*해줘)?)$/.test(t)) return { action: 'cheer', kind: 'praise' };
   if (/^(?:위로해줘|위로해|위로\s*해줘)$/.test(t)) return { action: 'cheer', kind: 'comfort' };
   if (/^(?:생일\s*축하해줘|생일\s*축하해|생일\s*축하\s*노래\s*불러줘)$/.test(t)) return { action: 'cheer', kind: 'birthday' };
   if (/^(?:축하해줘|축하해|축하\s*인사해줘)$/.test(t)) return { action: 'cheer', kind: 'congrats' };
@@ -1385,6 +1390,8 @@ export function parseCompanion(text) {
   if (/^사자성어(?:\s*(?:하나))?\s*(?:해줘|해|들려줘|알려줘)$/.test(t)) return { action: 'fun_line', kind: 'idiom_line' };
   if (/^동요\s*(?:불러줘|불러|해줘)$/.test(t)) return { action: 'fun_line', kind: 'song' };
   if (/^(?:퀴즈|문제)(?:\s*(?:하나))?\s*(?:내줘|내|풀자|하자)?$/.test(t)) return { action: 'fun_line', kind: 'quiz' };
+  if (/^(?:점심|저녁|아침)?\s*(?:메뉴\s*(?:추천해줘|추천|골라줘|뭐야|뭐\s*먹지)|뭐\s*먹을까|뭐\s*먹지)$/.test(t)) return { action: 'fun_line', kind: 'menu' };
+  if (/^(?:오늘의\s*색깔|오늘의\s*색|행운의\s*색)$/.test(t)) return { action: 'fun_line', kind: 'color' };   // 재미로만, 운세 보장 아님
   if (/^(?:심심해|심심하다|심심해요)$/.test(t)) return { action: 'empathy', kind: 'bored' };
   if (/^(?:졸려|졸리다|졸려요|졸음\s*와)(?:\s*죽겠어)?$/.test(t)) return { action: 'empathy', kind: 'sleepy' };
   if (/^(?:힘들어|힘들다|힘들어요|지쳤어|피곤해)(?:\s*죽겠어)?$/.test(t)) return { action: 'empathy', kind: 'tired' };
@@ -1455,6 +1462,9 @@ export function parseCompanion(text) {
   if (/^(?:오늘\s*)?(?:황사|꽃가루)\s*(?:어때|알려줘|알려|봐줘)?$/.test(t)) return { action: 'info_search', query: t.replace(/\s*(?:어때|알려줘|알려|봐줘)$/, '') };
   if (/^지진\s*(?:소식|정보)?\s*(?:알려줘|알려|보여줘)?$/.test(t)) return { action: 'info_search', query: '지진 정보' };
   if (/^영화\s*(?:순위|박스오피스)\s*(?:보여줘|보여|알려줘|알려)?$/.test(t)) return { action: 'info_search', query: '영화 박스오피스 순위' };
+  const flower = t.match(/^(.+?)\s*꽃말(?:이|은)?\s*(?:뭐야|뭐예요|알려줘|알려)?$/);
+  if (flower && flower[1].trim() && flower[1].trim().length <= 12) return { action: 'info_search', query: `${flower[1].trim()} 꽃말` };
+  if (/^(?:생일\s*)?선물\s*(?:추천해줘|추천|뭐가\s*좋아|골라줘)$/.test(t)) return { action: 'info_search', query: '생일 선물 추천' };
   if (/^(?:아무\s*)?표정(?:이나)?\s*(?:지어줘|지어|보여줘|보여)$/.test(t)
     || /^예쁜\s*표정\s*(?:지어줘|보여줘)$/.test(t)) return { action: 'face_request', face: 'happy' };
   return null;
@@ -1584,11 +1594,21 @@ export function deviceSafeArea(mode, rect, petW = 88, petH = 146, { keyboardInse
   // 노트북처럼 높이가 낮은 틀에서는 위·아래 여백을 비율로 줄인다.
   // 고정 여백을 그대로 쓰면 딸기가 세로로 거의 움직이지 못한다.
   const tight = rect.h < petH + f.top + f.bottom + 40;
-  const topReserve = tight ? Math.min(f.top, rect.h * 0.22) : Math.min(f.top, Math.max(40, rect.h * 0.32));
-  const bottomReserve = tight ? Math.min(f.bottom, rect.h * 0.2) : f.bottom;
-  const minY = rect.y + topReserve;
+  let topReserve = tight ? Math.min(f.top, rect.h * 0.22) : Math.min(f.top, Math.max(40, rect.h * 0.32));
+  let bottomReserve = tight ? Math.min(f.bottom, rect.h * 0.2) : f.bottom;
+  // 노트북처럼 낮은 틀에서도 세로로 최소 36px은 움직이게 여백을 더 줄인다.
+  // 여백을 그대로 두면 minY=maxY가 돼 딸기가 한 줄에 붙어 버린다.
+  if (rect.h - topReserve - bottomReserve - petH < 36) {
+    const avail = Math.max(16, rect.h - petH - 36);
+    topReserve = avail * 0.55;
+    bottomReserve = avail * 0.45;
+  }
+  let minY = rect.y + topReserve;
   let maxY = rect.y + rect.h - bottomReserve - petH;
-  if (keyboardInset > 80 && viewportH > 0) maxY = Math.min(maxY, viewportH - keyboardInset - petH - 66);
+  if (keyboardInset > 80 && viewportH > 0) {
+    maxY = Math.min(maxY, viewportH - keyboardInset - petH - 66);
+    if (minY > maxY) minY = maxY;   // 키보드가 틀을 덮으면 범위째 키보드 위로 올린다
+  }
   if (maxY < minY) maxY = minY;
   return { minX, maxX, minY, maxY };
 }

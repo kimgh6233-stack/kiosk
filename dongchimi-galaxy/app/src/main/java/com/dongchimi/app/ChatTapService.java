@@ -1171,10 +1171,15 @@ public class ChatTapService extends AccessibilityService {
         GestureDescription gesture = new GestureDescription.Builder()
                 .addStroke(new GestureDescription.StrokeDescription(path, 0, 90))
                 .build();
+        // 합성 터치가 무파 창에 닿아 두 번 누르기로 세어지거나
+        // 아래 앱 대신 무파가 눌리지 않게, 잠깐 터치를 통과시킵니다.
+        OverlayService.beginSyntheticTap();
         try {
             return dispatchGesture(gesture, null, null);
         } catch (Exception e) {
             return false;
+        } finally {
+            OverlayService.endSyntheticTap();
         }
     }
 
@@ -1225,10 +1230,14 @@ public class ChatTapService extends AccessibilityService {
         GestureDescription gesture = new GestureDescription.Builder()
                 .addStroke(new GestureDescription.StrokeDescription(path, 0, 320))
                 .build();
+        // 합성 쓸기가 무파를 끌거나 누름으로 세어지지 않게 합니다.
+        OverlayService.beginSyntheticTap();
         try {
             return dispatchGesture(gesture, null, null);
         } catch (Exception e) {
             return false;
+        } finally {
+            OverlayService.endSyntheticTap();
         }
     }
 

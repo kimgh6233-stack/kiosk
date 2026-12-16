@@ -423,7 +423,13 @@ public class Commands {
                 || flat.matches(".*(?<![편불미제])안(?!전|녕|심|내|정)"
                         + ".{0,4}해줘요?")
                 || flat.matches(".*안(?!전|녕|심|내|정).{0,6}"
-                        + "(해도된|어도된|아도된|해도괜찮|어도괜찮)")) {
+                        + "(해도된|어도된|아도된|해도괜찮|어도괜찮)")
+                // "안 할래", "안 하고 싶어", "열기 싫어",
+                // "열어 주지 말아"도 하지 말라는 말입니다.
+                || flat.contains("안할래") || flat.contains("안하고싶")
+                || flat.matches(".*(하기|열기|켜기|틀기|보기|듣기|구하기"
+                        + "|계산하기)싫(어|어요|다)?")
+                || flat.matches(".*지말아(요)?")) {
             // "나눠 내지 마", "평균 내지 마", "알려 주지 마"도
             // 하지 말라는 말입니다. 계산으로 우회하지 않습니다.
             // "유튜브 틀지 마", "뉴스 보지 마"도 하지 말라는 말입니다.
@@ -1487,7 +1493,9 @@ public class Commands {
                 || flat.contains("삼각비") || flat.contains("확률")
                 || flat.contains("농도") || flat.contains("헤론")
                 || flat.contains("외각") || flat.contains("작업시간")
-                || flat.contains("세변");
+                || flat.contains("세변") || flat.contains("이차방정식")
+                || flat.contains("비례식") || flat.contains("평균속력")
+                || flat.contains("닮음비");
         if (um.find() && !unitGuarded && (flat.contains("바꿔")
                 || flat.contains("변환") || flat.contains("얼마")
                 || flat.contains("몇"))
@@ -2676,6 +2684,7 @@ public class Commands {
                 || flat.endsWith("평균") || text.contains(","))
                 && !flat.contains("기온") && !flat.contains("수명")
                 && !flat.contains("연봉") && !flat.contains("월급")
+                && !flat.contains("평균속력")
                 && !flat.contains("싫")) {
             java.util.List<Double> values = numberList(text);
             if (flat.contains("원") && wonAmounts(flat).size() >= 2) {
@@ -4483,6 +4492,134 @@ public class Commands {
             }
             r.reply = people + "명이 함께 하면 약 "
                     + round2(hours / people) + "시간 걸려요.";
+            return r;
+        }
+        // 이차방정식 근(25차 추가): "이차방정식 1 -5 6 근 얼마"는
+        // x=2 또는 x=3, 판별식이 음수면 실근이 없다고 답합니다.
+        if (flat.contains("이차방정식") && !flat.contains("싫")) {
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> coef = numberList(text);
+            if (coef.size() < 3 || coef.get(0) == 0
+                    || Math.abs(coef.get(0)) > 1e6
+                    || Math.abs(coef.get(1)) > 1e6
+                    || Math.abs(coef.get(2)) > 1e6) {
+                r.reply = "계수 세 개를 함께 말해 주세요. 예를 들면 "
+                        + "이차방정식 1 -5 6 근 얼마예요.";
+                return r;
+            }
+            double qa = coef.get(0);
+            double qb = coef.get(1);
+            double qc = coef.get(2);
+            double disc = qb * qb - 4 * qa * qc;
+            if (disc < 0) {
+                r.reply = "판별식이 음수라 실근이 없어요.";
+                return r;
+            }
+            double root1 = (-qb - Math.sqrt(disc)) / (2 * qa);
+            double root2 = (-qb + Math.sqrt(disc)) / (2 * qa);
+            r.reply = disc == 0
+                    ? "중근 x는 약 " + round2(root1) + "이에요."
+                    : "근은 x가 약 " + round2(Math.min(root1, root2))
+                            + " 또는 약 "
+                            + round2(Math.max(root1, root2)) + "이에요.";
+            return r;
+        }
+        // 비례식(25차 추가): "비례식 2 대 3 은 4 대 얼마"는 6입니다.
+        if (flat.contains("비례식") && !flat.contains("싫")) {
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            java.util.regex.Matcher pr2 = java.util.regex.Pattern
+                    .compile("(\\d+(?:\\.\\d+)?)대(\\d+(?:\\.\\d+)?)"
+                            + "(?:은|는|=)(\\d+(?:\\.\\d+)?)대")
+                    .matcher(flat);
+            if (!pr2.find()) {
+                r.reply = "비례식을 함께 말해 주세요. 예를 들면 "
+                        + "비례식 2 대 3 은 4 대 얼마예요.";
+                return r;
+            }
+            double pa = Double.parseDouble(pr2.group(1));
+            double pb = Double.parseDouble(pr2.group(2));
+            double pc = Double.parseDouble(pr2.group(3));
+            if (pa <= 0 || pb < 0 || pc < 0 || pa > 1e9
+                    || pb > 1e9 || pc > 1e9) {
+                r.reply = "숫자를 다시 말해 주세요. 예를 들면 "
+                        + "비례식 2 대 3 은 4 대 얼마예요.";
+                return r;
+            }
+            r.reply = round2(pa) + " 대 " + round2(pb) + " 은 "
+                    + round2(pc) + " 대 약 " + round2(pb * pc / pa)
+                    + "이에요.";
+            return r;
+        }
+        // 평균속력(25차 추가): "평균속력 거리 100 시간 2"는 50,
+        // "100킬로미터 2시간 평균속력"은 시속 약 50킬로미터입니다.
+        if (flat.contains("평균속력") && !flat.contains("싫")) {
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            String noSpeed = flat.replace("평균속력", " ");
+            java.util.regex.Matcher dist = java.util.regex.Pattern
+                    .compile("거리(\\d+(?:\\.\\d+)?)"
+                            + "(킬로미터|키로미터|km|미터|m)?"
+                            + "|(\\d+(?:\\.\\d+)?)"
+                            + "(킬로미터|키로미터|km|미터|m)")
+                    .matcher(noSpeed);
+            java.util.regex.Matcher time = java.util.regex.Pattern
+                    .compile("시간(\\d+(?:\\.\\d+)?)"
+                            + "|(\\d+(?:\\.\\d+)?)시간")
+                    .matcher(noSpeed);
+            double distance = -1;
+            String unit = "";
+            if (dist.find()) {
+                String num = dist.group(1) != null
+                        ? dist.group(1) : dist.group(3);
+                String unt = dist.group(2) != null
+                        ? dist.group(2) : dist.group(4);
+                distance = Double.parseDouble(num);
+                unit = unt == null ? "" : unt;
+            }
+            double hours2 = -1;
+            if (time.find()) {
+                hours2 = Double.parseDouble(time.group(1) != null
+                        ? time.group(1) : time.group(2));
+            }
+            if (distance < 0 || hours2 <= 0 || distance > 1e9
+                    || hours2 > 1e6) {
+                r.reply = "거리와 시간을 함께 말해 주세요. 예를 들면 "
+                        + "평균속력 거리 100 시간 2예요.";
+                return r;
+            }
+            r.reply = "평균속력은 시간당 약 "
+                    + round2(distance / hours2)
+                    + (unit.isEmpty() ? "" : unit) + "이에요.";
+            return r;
+        }
+        // 닮음비 넓이비·부피비(25차 추가): "닮음비 2대3 넓이비 얼마"는
+        // 4대9, "닮음비 2대3 부피비"는 8대27입니다.
+        if (flat.contains("닮음비") && !flat.contains("싫")) {
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            java.util.regex.Matcher sim = java.util.regex.Pattern
+                    .compile("(\\d+(?:\\.\\d+)?)대(\\d+(?:\\.\\d+)?)")
+                    .matcher(flat);
+            if (!sim.find()) {
+                r.reply = "닮음비를 함께 말해 주세요. 예를 들면 "
+                        + "닮음비 2대3 넓이비 얼마예요.";
+                return r;
+            }
+            double sa = Double.parseDouble(sim.group(1));
+            double sb2 = Double.parseDouble(sim.group(2));
+            if (sa <= 0 || sb2 <= 0 || sa > 1e4 || sb2 > 1e4) {
+                r.reply = "닮음비를 다시 말해 주세요. 예를 들면 "
+                        + "닮음비 2대3 넓이비 얼마예요.";
+                return r;
+            }
+            boolean volume = flat.contains("부피비");
+            double pow = volume ? 3 : 2;
+            r.reply = "닮음비 " + round2(sa) + "대" + round2(sb2)
+                    + "의 " + (volume ? "부피비" : "넓이비") + "는 약 "
+                    + round2(Math.pow(sa, pow)) + "대"
+                    + round2(Math.pow(sb2, pow)) + "이에요.";
             return r;
         }
         // 원 넓이·둘레만 말하고 반지름·지름을 안 말하면 안내합니다.

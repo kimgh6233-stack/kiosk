@@ -189,6 +189,77 @@ public class OverlayService extends Service {
     private int bubbleTailCenterPx = 0;
     private String contextPackage = "";
     private final Runnable wakeRetry = () -> startWakeListening();
+    // 직접 듣기 시작 약속입니다. 이름이 있는 약속이라 숨김·종료 때
+    // removeCallbacks로 확실히 취소할 수 있습니다.
+    private final Runnable inlineStart = () -> listenInlineOnce();
+    // 접근성 합성 터치가 무파 창에 닿아도 사용자의 두 번 누르기로
+    // 세지 않는 시간입니다. 합성 터치가 마이크를 되살리지 않게 합니다.
+    private volatile long syntheticTapUntil = 0L;
+    private final Runnable restoreTouchAfterSyntheticTap = () -> {
+        if (destroyed || wm == null) return;
+        if (params != null) {
+            params.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+            try { wm.updateViewLayout(root, params); }
+            catch (Exception ignored) { }
+        }
+        if (choiceParams != null && choiceBox != null) {
+            choiceParams.flags &=
+                    ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+            try { wm.updateViewLayout(choiceBox, choiceParams); }
+            catch (Exception ignored) { }
+        }
+    };
+
+    /**
+     * 접근성 합성 터치를 보내기 직전에 부릅니다. 무파 창을 잠깐
+     * 터치 통과로 바꿔 합성 터치가 아래 앱에 닿게 하고, 그래도
+     * 무파에 닿으면 두 번 누르기로 세지 않게 표시를 남깁니다.
+     * 사용자의 한 번 누름과 합성 터치가 합쳐져 마이크가 켜지는
+     * 일을 막기 위해서입니다.
+     */
+    public static void beginSyntheticTap() {
+        OverlayService service = running;
+        if (service == null || service.destroyed) return;
+        service.syntheticTapUntil = System.currentTimeMillis() + 1200L;
+        service.lastTapUpAt = 0L;
+        if (service.pendingSingleTap != null) {
+            service.handler.removeCallbacks(service.pendingSingleTap);
+            service.pendingSingleTap = null;
+        }
+        service.handler.removeCallbacks(
+                service.restoreTouchAfterSyntheticTap);
+        if (service.wm != null && service.params != null
+                && service.root != null) {
+            service.params.flags |=
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+            try {
+                service.wm.updateViewLayout(service.root, service.params);
+            } catch (Exception ignored) { }
+        }
+        if (service.wm != null && service.choiceParams != null
+                && service.choiceBox != null) {
+            service.choiceParams.flags |=
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+            try {
+                service.wm.updateViewLayout(service.choiceBox,
+                        service.choiceParams);
+            } catch (Exception ignored) { }
+        }
+    }
+
+    /** 합성 터치를 보낸 뒤 무파 창의 터치를 되돌립니다. */
+    public static void endSyntheticTap() {
+        OverlayService service = running;
+        if (service == null || service.destroyed) return;
+        service.handler.removeCallbacks(
+                service.restoreTouchAfterSyntheticTap);
+        service.handler.postDelayed(
+                service.restoreTouchAfterSyntheticTap, 400L);
+    }
+
+    private boolean syntheticTapGuard() {
+        return System.currentTimeMillis() < syntheticTapUntil;
+    }
     private static OverlayService running;
 
     /**
@@ -445,6 +516,8 @@ public class OverlayService extends Service {
     }
 
     private void cancelInlineListening() {
+        // 아직 시작하지 않은 직접 듣기 약속도 함께 취소합니다.
+        handler.removeCallbacks(inlineStart);
         listenGeneration++;
         inlineListening = false;
         inlinePending = false;
@@ -1242,6 +1315,8 @@ public class OverlayService extends Service {
         // 빈 공간을 터치하면 딸기가 옆모습으로 그 자리로 달려옵니다.
         // 창 밖 터치는 막지 않고 자리만 받아 옵니다.
         root.setOnTouchListener((v, e) -> {
+            // 합성 터치는 빈 공간 누름으로도 세지 않습니다.
+            if (syntheticTapGuard()) return false;
             if (e.getActionMasked() == MotionEvent.ACTION_OUTSIDE
                     || e.getActionMasked() == MotionEvent.ACTION_DOWN) {
                 float rawX = e.getRawX();
@@ -1283,6 +1358,14 @@ public class OverlayService extends Service {
 
             @Override
             public boolean onTouch(View v, MotionEvent e) {
+                // 합성 터치가 무파에 닿아도 누름으로 세지 않습니다.
+                // 한 번 누름과 합쳐져 두 번 누르기 듣기가 켜지면 안 됩니다.
+                if (syntheticTapGuard()) {
+                    touching = false;
+                    secondTap = false;
+                    lastTapUpAt = 0L;
+                    return true;
+                }
                 switch (e.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
                         touching = true;
@@ -2914,13 +2997,17 @@ public class OverlayService extends Service {
         say(name.trim() + ", 찾았어요!", true, duration + 400);
         // 급히 눌러 줘야 하는 업무라 멀면 날아갑니다.
         nextMoveFly = true;
+        // 찾은 앱을 붙잡아 둡니다. 가는 동안 다른 앱으로 옮기면
+        // 그 앱에서 같은 이름을 눌러 버리지 않습니다.
+        final String foundPackage = ChatTapService.foregroundPackage();
         animateTo(targetX, targetY, duration,
                 PetMotion.hopPx(distanceDp,
                         getResources().getDisplayMetrics().density),
-                () -> tapChatPlay(name.trim(), bounds));
+                () -> tapChatPlay(name.trim(), bounds, foundPackage));
     }
 
-    private void tapChatPlay(String name, android.graphics.Rect bounds) {
+    private void tapChatPlay(String name, android.graphics.Rect bounds,
+                             String foundPackage) {
         if (destroyed || pet == null) return;
         acting = true;
         final int generation = ++actionGeneration;
@@ -2946,7 +3033,9 @@ public class OverlayService extends Service {
                                         if (generation != actionGeneration
                                                 || micSuppressed
                                                 || overlayBlocked()
-                                                || !screenOn()) {
+                                                || !screenOn()
+                                                || appChangedSince(
+                                                        foundPackage)) {
                                             acting = false;
                                             return;
                                         }
@@ -3032,10 +3121,15 @@ public class OverlayService extends Service {
                 ? dm.heightPixels - sdp(WIN_H_DP) - dp(30)
                 : dp(30));
         say(down ? "아래로 가서 점프점프 할게요!" : "위로 가서 점프점프 할게요!", true, 2600);
-        animateTo(targetX, targetY, 900, dp(26), () -> jumpScroll(down, 4));
+        // 스크롤을 부탁한 앱을 붙잡아 둡니다. 점프하는 동안 다른
+        // 앱으로 옮기면 그 앱 화면을 굴리지 않습니다.
+        final String scrollPackage = ChatTapService.foregroundPackage();
+        animateTo(targetX, targetY, 900, dp(26),
+                () -> jumpScroll(down, 4, scrollPackage));
     }
 
-    private void jumpScroll(boolean down, int jumpsLeft) {
+    private void jumpScroll(boolean down, int jumpsLeft,
+                            String scrollPackage) {
         if (destroyed || pet == null || jumpsLeft <= 0) {
             if (!destroyed && pet != null) {
                 setPetImage(R.drawable.idle);
@@ -3064,7 +3158,9 @@ public class OverlayService extends Service {
                                             ChatTapService tapper = ChatTapService.running();
                                             if (tapper != null && !micSuppressed
                                                     && !overlayBlocked()
-                                                    && screenOn()) {
+                                                    && screenOn()
+                                                    && !appChangedSince(
+                                                            scrollPackage)) {
                                                 tapper.scrollScreen(down);
                                             }
                                             say(down ? "점프! 내려가요." : "점프! 올라가요.",
@@ -3076,7 +3172,8 @@ public class OverlayService extends Service {
                                                                 if (generation == actionGeneration
                                                                         && !overlayBlocked()
                                                                         && !touching) {
-                                                                    jumpScroll(down, jumpsLeft - 1);
+                                                                    jumpScroll(down, jumpsLeft - 1,
+                                                                            scrollPackage);
                                                                 }
                                                             },
                                                             260))
@@ -3514,7 +3611,8 @@ public class OverlayService extends Service {
         scheduleMicGuard();
         // 이름 부르기 인식기가 완전히 멈춘 뒤에 듣기 시작해야
         // 인식기가 바쁘다는 오류로 음성 인식이 실패하지 않습니다.
-        handler.postDelayed(this::listenInlineOnce, 450);
+        handler.removeCallbacks(inlineStart);
+        handler.postDelayed(inlineStart, 450);
     }
 
     private void listenInlineOnce() {
@@ -3788,9 +3886,9 @@ public class OverlayService extends Service {
                 long delay = error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ? 8000
                         : Math.max(4000L, Math.min(120000L,
                                 2000L << Math.min(6, wakeFailCount)));
-                handler.postDelayed(() -> {
-                    if (generation == wakeGeneration) startWakeListening();
-                }, delay);
+                // 익명 타이머로 쌓지 않고, 숨김·끄기 때 취소되는
+                // 재시도 약속 하나로만 다시 켭니다.
+                scheduleWakeRetry(delay);
             }
             @Override public void onResults(Bundle results) {
                 if (generation != wakeGeneration) return;
@@ -3800,9 +3898,7 @@ public class OverlayService extends Service {
                         SpeechRecognizer.RESULTS_RECOGNITION);
                 wakeFailCount = 0;
                 if (heard != null && wakeHeard(heard, true)) return;
-                handler.postDelayed(() -> {
-                    if (generation == wakeGeneration) startWakeListening();
-                }, 500);
+                scheduleWakeRetry(500);
             }
             @Override public void onPartialResults(Bundle partial) {
                 if (generation != wakeGeneration) return;
@@ -4161,6 +4257,9 @@ public class OverlayService extends Service {
                 || overlayBlocked() || !screenOn()) return;
         inlineHandled = true;
         listenGeneration++;
+        // 들은 앱을 붙잡아 둡니다. 늦게 실행되는 열기·누르기·스크롤이
+        // 그 사이 옮긴 다른 앱 위에서 실행되지 않게 합니다.
+        final String heardPackage = ChatTapService.foregroundPackage();
         // 후보를 모두 실행하면 기록이 중복 저장됩니다.
         // 인식 순서대로 보다가 처음 맞는 후보 하나만 실행합니다.
         String text = heard.get(0);
@@ -4185,7 +4284,8 @@ public class OverlayService extends Service {
             final String act = r.action;
             handler.postDelayed(() -> {
                 if (!destroyed && !micSuppressed && !overlayBlocked()
-                        && screenOn()) {
+                        && screenOn()
+                        && !appChangedSince(heardPackage)) {
                     performCharacterAction(act);
                 }
             }, 350);
@@ -4199,7 +4299,8 @@ public class OverlayService extends Service {
             final Commands.Result launch = r;
             handler.postDelayed(() -> {
                 if (destroyed || micSuppressed || overlayBlocked()
-                        || !screenOn()) return;
+                        || !screenOn()
+                        || appChangedSince(heardPackage)) return;
                 launch.launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 try {
                     startActivity(launch.launchIntent);
@@ -4227,7 +4328,8 @@ public class OverlayService extends Service {
                 dial.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 handler.postDelayed(() -> {
                     if (destroyed || micSuppressed || overlayBlocked()
-                            || !screenOn()) return;
+                            || !screenOn()
+                        || appChangedSince(heardPackage)) return;
                     try { startActivity(dial); } catch (Exception ignored) { }
                 }, 900);
             } else if (isCall) {
@@ -4240,7 +4342,8 @@ public class OverlayService extends Service {
                 voice.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 handler.postDelayed(() -> {
                     if (destroyed || micSuppressed || overlayBlocked()
-                            || !screenOn()) return;
+                            || !screenOn()
+                        || appChangedSince(heardPackage)) return;
                     try { startActivity(voice); } catch (Exception ignored) { }
                 }, 700);
             }
@@ -4254,7 +4357,8 @@ public class OverlayService extends Service {
             final String who = r.appName.substring("__chat_tap__:".length());
             handler.postDelayed(() -> {
                 if (!destroyed && !micSuppressed && !overlayBlocked()
-                        && screenOn()) {
+                        && screenOn()
+                        && !appChangedSince(heardPackage)) {
                     goTapChat(who);
                 }
             }, 500);
@@ -4264,7 +4368,8 @@ public class OverlayService extends Service {
             final boolean down = r.appName.endsWith("down");
             handler.postDelayed(() -> {
                 if (!destroyed && !micSuppressed && !overlayBlocked()
-                        && screenOn()) {
+                        && screenOn()
+                        && !appChangedSince(heardPackage)) {
                     goScroll(down);
                 }
             }, 500);
@@ -4283,7 +4388,8 @@ public class OverlayService extends Service {
             handler.postDelayed(() -> {
                 // 그 사이에 숨겼거나 금융·설정 화면으로 갔으면 열지 않습니다.
                 if (destroyed || micSuppressed || overlayBlocked()
-                        || !screenOn()) return;
+                        || !screenOn()
+                        || appChangedSince(heardPackage)) return;
                 // 금융 앱은 뜨기 전에 오버레이·말풍선·듣기를 먼저 멈춥니다.
                 String launchPkg = launch.launchPackage;
                 if (launchPkg == null

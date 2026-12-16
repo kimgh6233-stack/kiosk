@@ -859,6 +859,9 @@ public class VoiceActivity extends Activity {
                 svc.putExtra(OverlayService.EXTRA_TEXT,
                         isScroll ? r.appName.substring("__scroll__:".length()) : who);
                 mainHandler.postDelayed(() -> {
+                    // 그 사이 숨기거나 종료했으면 서비스를 새로 만들어
+                    // 마이크를 되살리지 않습니다. 살아 있을 때만 보냅니다.
+                    if (!OverlayService.isRunning()) return;
                     try { appCtx.startService(svc); } catch (Exception ignored) { }
                 }, 900);
             } else {
@@ -866,7 +869,9 @@ public class VoiceActivity extends Activity {
                 mainHandler.postDelayed(() -> {
                     boolean hidden = getSharedPreferences("dongchimi_pet",
                             MODE_PRIVATE).getBoolean("pet_hidden", false);
-                    if (hidden) return;
+                    // 다른 앱·금융 화면으로 옮긴 뒤 늦게 눌러 주지 않습니다.
+                    if (hidden || !foreground
+                            || ChatTapService.isSensitiveScreen()) return;
                     ChatTapService tapper = ChatTapService.running();
                     if (tapper != null) {
                         if (isScroll) tapper.scrollScreen(scrollDown);
@@ -916,7 +921,9 @@ public class VoiceActivity extends Activity {
                                     say.putExtra(OverlayService.EXTRA_TEXT, arrival != null
                                             ? bus + " 버스 도착 예정이에요. " + arrival
                                             : bus + " 버스 도착 예정은 화면에서 확인해 주세요. 가까운 정류장 시간이 보여요.");
-                                    try { appCtx.startService(say); } catch (Exception ignored) { }
+                                    if (OverlayService.isRunning()) {
+                                        try { appCtx.startService(say); } catch (Exception ignored) { }
+                                    }
                                 }, 4200);
                     }
                     finish();
@@ -985,8 +992,10 @@ public class VoiceActivity extends Activity {
                                                             + arrival
                                                     : TransitAlert.BUS_NUMBER
                                                             + " 버스 도착 예정은 화면에서 확인해 주세요. 가까운 정류장 시간이 보여요.");
-                                    try { appCtx.startService(say); }
-                                    catch (Exception ignored) { }
+                                    if (OverlayService.isRunning()) {
+                                        try { appCtx.startService(say); }
+                                        catch (Exception ignored) { }
+                                    }
                                 }, 4200);
                         finish();
                     } else if (!foreground) {
