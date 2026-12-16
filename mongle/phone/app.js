@@ -508,13 +508,13 @@ function hideBubble() {
 let koVoice = null;
 // 대파 AI 개성별 목소리: 기기 안내음 그대로 쓰지 않고 이름·등급에 맞는 높이·속도·여성 음성을 고른다.
 const DAEPA_VOICES = {
-  '루나': { pitch: 0.92, rate: 0.92, label: '귀족 여성 고양이' },
-  '토끼': { pitch: 1.28, rate: 1.0, label: '여성 귀여운 귀족' },
-  '딸기': { pitch: 1.38, rate: 1.04, label: '밝고 귀여운' },
-  '무파': { pitch: 1.18, rate: 1.0, label: '씩씩하고 따뜻한' },
-  '햇결': { pitch: 1.12, rate: 0.98, label: '햇빛처럼 밝은' },
-  '별결': { pitch: 1.02, rate: 0.94, label: '밤하늘처럼 차분한' },
-  '흙결': { pitch: 0.98, rate: 0.92, label: '흙처럼 편안한' },
+  '루나': { pitch: 1.25, rate: 0.98, label: '17살 귀족 여성 고양이' },
+  '토끼': { pitch: 1.55, rate: 1.02, label: '17살 귀여운 귀족 여성' },
+  '딸기': { pitch: 1.65, rate: 1.05, label: '17살 밝고 귀여운' },
+  '무파': { pitch: 1.45, rate: 1.02, label: '17살 씩씩하고 따뜻한' },
+  '햇결': { pitch: 1.45, rate: 1.0, label: '17살 햇빛처럼 밝은' },
+  '별결': { pitch: 1.35, rate: 0.96, label: '17살 밤하늘처럼 차분한' },
+  '흙결': { pitch: 1.3, rate: 0.95, label: '17살 흙처럼 편안한' },
 };
 function daepaVoice() {
   const name = (typeof petName === 'function' ? petName() : '') || '';
@@ -559,7 +559,7 @@ function talk(text) {
 }
 
 // ---------- 돌아다니기 ----------
-let W = 88, H = 146;
+let W = 112, H = 168;   // 햇결은 루나(112px) 기준으로 작지 않게
 const st = { x: 0, y: 0, tx: 0, ty: 0, mode: 'rest', until: 0, phase: 0, busy: false, jump: null, bonk: 0, pageOffsetX: 0, pageOffsetY: 0, tilt: 0, act: null, speed: 0, run: false, turnStepAt: 0, mood: 'idle', onBlock: null, groundTrip: null };
 // 투명 블록 상태: 화면이 2.5초 이상 안정될 때만 stableBlocks가 채워진다.
 let stableBlocks = [];
@@ -3730,9 +3730,9 @@ let dragGhost = null;
 let carryWasBusy = false;
 let carryLast = null;
 function petScaleNow() {
-  if (document.body.classList.contains('folder-open')) return 0.78;
-  if (document.body.dataset.homePage === '2') return 0.74;
-  return screenMode() ? 0.9 : 1;   // 홈과 옆 페이지는 같은 크기로 크게 보인다
+  if (document.body.classList.contains('folder-open')) return 0.86;
+  if (document.body.dataset.homePage === '2') return 0.84;
+  return screenMode() ? 0.96 : 1;   // 홈과 옆 페이지는 같은 크기로 크게 보인다
 }
 // 저장된 아이콘 그림이 깨져 있으면 실제 아이콘 그림을 덮지 않게 한다.
 function validIconSrc(src) {
