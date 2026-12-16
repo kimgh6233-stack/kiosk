@@ -1050,6 +1050,15 @@ public class MainActivity extends Activity {
     public void onRequestPermissionsResult(int requestCode, String[] permissions,
                                            int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        // 권한 창을 띄운 사이 알림에서 숨겼으면 늦은 결과로
+        // 숨김을 풀고 마이크를 되살리지 않습니다.
+        boolean hiddenNow = getSharedPreferences("dongchimi_pet",
+                MODE_PRIVATE).getBoolean("pet_hidden", false);
+        if (hiddenNow) {
+            pendingStart = false;
+            refreshStatus();
+            return;
+        }
         if (requestCode == 3) {
             launchPet();
         } else if (requestCode == REQ_MIC_GUIDE) {
@@ -1065,7 +1074,12 @@ public class MainActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == REQ_OVERLAY) {
             awaitingGuideReturn = false;
-            if (Settings.canDrawOverlays(this)) {
+            boolean hiddenNow = getSharedPreferences("dongchimi_pet",
+                    MODE_PRIVATE).getBoolean("pet_hidden", false);
+            if (hiddenNow) {
+                pendingStart = false;
+                refreshStatus();
+            } else if (Settings.canDrawOverlays(this)) {
                 startPet();
             } else {
                 pendingStart = false;

@@ -274,8 +274,18 @@ export function parseLocal(raw, opts = {}) {
     return { action: 'destructive_guard' };
   }
   if (!inKakaoMsg && (/(?:결제|송금|이체|계좌이체)\s*(?:해|해줘|해주세요|좀)/.test(text)
-    || /(?:돈|\d[\d,]*\s*(?:원|만원|억원))\s*(?:을|를)?\s*(?:보내줘|보내|송금)/.test(text))) {
+    || /(?:돈|\d[\d,]*\s*(?:원|만원|억원))\s*(?:을|를)?\s*(?:보내줘|보내|송금)/.test(text)
+    // 위험 버튼은 대신 누르지 않는다. "결제 버튼 눌러줘"가 모르는 앱 열기로 새지 않게 막는다.
+    || /^(?:결제|송금|이체|전송|보내기|주문|매수|매도|삭제)\s*(?:버튼\s*)?(?:을|를)?\s*(?:눌러줘|눌러|눌러\s*주세요)$/.test(text)
+    || /^(?:주식|코인|암호화폐|가상자산)\s*(?:을|를)?\s*(?:사줘|사|팔아줘|팔아)$/.test(text)
+    || /^(?:매수|매도)(?:해줘|해|해주세요)?$/.test(text))) {
     return { action: 'finance_guard' };
+  }
+  // 주문·예약·배달도 대신 누르지 않는다. 모르는 앱 열기나 대화로 새지 않게 안내한다.
+  if (!inKakaoMsg && /^(?:배달\s*)?(?:주문|예약)(?:해줘|해|해주세요)?$/.test(text)
+    || !inKakaoMsg && /^배달\s*(?:시켜줘|시켜|해줘|해)$/.test(text)
+    || !inKakaoMsg && /^택시\s*(?:불러줘|불러|잡아줘|잡아)$/.test(text)) {
+    return { action: 'order_guard' };
   }
   // 기억 명령은 앱 이름보다 먼저 ("카톡은 자주 써 기억해줘"가 앱 열기로 새지 않게)
   const memo = inKakaoMsg ? null : parseMemory(text);
@@ -304,6 +314,7 @@ export function parseLocal(raw, opts = {}) {
   // 0-1) 전화: "엄마에게 전화해줘", "엄마한테 전화 걸어줘"
   let pm = inKakaoMsg ? null : text.match(/^(.+?)\s*(?:에게|한테|께)\s*(?:전화|통화)\s*(?:를\s*)?(?:걸어|해|연결해)/);
   if (pm && pm[1].trim()) return { action: 'phone_call', recipient: pm[1].trim() };
+  if (!inKakaoMsg && /^(?:전화|통화)\s*(?:를\s*)?(?:걸어줘|걸어|해줘|연결해줘)$/.test(text)) return { action: 'phone_call', recipient: '' };
 
   // 0-2) 단축어: "주차등록 단축어 있어", "주차등록 단축어 실행해줘"
   let sm = inKakaoMsg ? null : text.match(/^(.+?)\s*단축어\s*(?:가\s*)?(?:있어|만들었어|등록했어|기억해)/);
@@ -1311,6 +1322,7 @@ export function parseRest(text) {
   if (/(열어|켜|실행|검색해|찾아|습관|체크)/.test(t)) return null;
   if (/(?:야겠다|겠다|싶어|싶다)$/.test(t)) return null;   // "쉬어야겠다"는 혼잣말이라 명령이 아니다
   if (/어깨\s*(?:풀|운동|스트레칭)/.test(t)) return { action: 'rest_guide', kind: 'shoulder' };
+  if (/손가락\s*(?:운동|풀|스트레칭)/.test(t)) return { action: 'rest_guide', kind: 'finger' };
   if (/(?:손목|발목)\s*(?:운동|풀|스트레칭|돌리기)/.test(t)) return { action: 'rest_guide', kind: 'wrist' };
   if (/허리\s*(?:운동|풀|스트레칭)/.test(t)) return { action: 'rest_guide', kind: 'waist' };
   if (/다리\s*(?:운동|풀|스트레칭)/.test(t)) return { action: 'rest_guide', kind: 'legs' };
@@ -1391,7 +1403,7 @@ export function parseCompanion(text) {
   if (/^동요\s*(?:불러줘|불러|해줘)$/.test(t)) return { action: 'fun_line', kind: 'song' };
   if (/^(?:퀴즈|문제)(?:\s*(?:하나))?\s*(?:내줘|내|풀자|하자)?$/.test(t)) return { action: 'fun_line', kind: 'quiz' };
   if (/^(?:점심|저녁|아침)?\s*(?:메뉴\s*(?:추천해줘|추천|골라줘|뭐야|뭐\s*먹지)|뭐\s*먹을까|뭐\s*먹지)$/.test(t)) return { action: 'fun_line', kind: 'menu' };
-  if (/^(?:오늘의\s*색깔|오늘의\s*색|행운의\s*색)$/.test(t)) return { action: 'fun_line', kind: 'color' };   // 재미로만, 운세 보장 아님
+  if (/^(?:오늘의\s*색깔|오늘의\s*색|오늘\s*색깔|행운의\s*색|색깔)\s*(?:알려줘|알려|뭐야|골라줘)?$/.test(t)) return { action: 'fun_line', kind: 'color' };   // 재미로만, 운세 보장 아님
   if (/^(?:심심해|심심하다|심심해요)$/.test(t)) return { action: 'empathy', kind: 'bored' };
   if (/^(?:졸려|졸리다|졸려요|졸음\s*와)(?:\s*죽겠어)?$/.test(t)) return { action: 'empathy', kind: 'sleepy' };
   if (/^(?:힘들어|힘들다|힘들어요|지쳤어|피곤해)(?:\s*죽겠어)?$/.test(t)) return { action: 'empathy', kind: 'tired' };
@@ -1407,6 +1419,8 @@ export function parseCompanion(text) {
   if (/^(?:미안해|미안해요|미안하다)$/.test(t)) return { action: 'cheer', kind: 'sorry' };
   if (/^(?:사랑해|사랑해요)$/.test(t)) return { action: 'cheer', kind: 'love' };
   if (/^(?:보고\s*싶어|보고\s*싶다|보고\s*싶었어)$/.test(t)) return { action: 'cheer', kind: 'miss' };
+  if (/^반대말\s*(?:퀴즈|놀이)?\s*(?:내줘|내|하자|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'antonym' };
+  if (/^(?:동물\s*소리|동물\s*흉내)\s*(?:내줘|내|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'animal' };
   if (/^끝말잇기\s*(?:하자|해줘|해|시작해줘)?$/.test(t)) return { action: 'fun_line', kind: 'wordchain' };
   if (/^(?:숫자\s*맞히기|숫자\s*맞추기)\s*(?:게임)?\s*(?:하자|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'numbergame' };
   // 마이크 끄기는 말로도 바로 끈다(주황 표시 사라짐). 켜기는 말로 무장하지 않는다:
@@ -1415,7 +1429,7 @@ export function parseCompanion(text) {
     || /^(?:그만\s*들어줘|듣기\s*(?:멈춰줘|그만해줘|그만)|듣지\s*(?:마|말아줘)|(?:이름\s*호출|계속\s*듣기)\s*그만해줘)$/.test(t)) return { action: 'mic_off' };
   if (/^(?:마이크|이름\s*호출|계속\s*듣기)\s*(?:를|을)?\s*(?:켜줘|켜|시작해줘|시작해)$/.test(t)) return { action: 'mic_on_guide' };
   if (/^(?:무음\s*모드|무음|진동\s*모드|진동)\s*(?:으로)?\s*(?:켜줘|켜|해줘|해|바꿔줘|바꿔)$/.test(t)) return { action: 'device_guide', kind: 'silent' };
-  if (/^(?:화면\s*회전|자동\s*회전|회전)\s*(?:을|를)?\s*(?:잠가줘|잠가|꺼줘|꺼|켜줘|켜|풀어줘|풀어)$/.test(t)) return { action: 'device_guide', kind: 'rotate' };
+  if (/^(?:화면\s*회전\s*잠금|화면\s*회전|자동\s*회전|회전\s*잠금|회전)\s*(?:을|를)?\s*(?:잠가줘|잠가|꺼줘|꺼|켜줘|켜|풀어줘|풀어|해줘|해)?$/.test(t)) return { action: 'device_guide', kind: 'rotate' };
   if (/^스톱워치\s*(?:시작해줘|시작해|켜줘|켜|해줘)?$/.test(t)) return { action: 'device_guide', kind: 'stopwatch' };
   if (/^(?:손전등|후레시|플래시)\s*(?:켜줘|켜|꺼줘|꺼)$/.test(t)) return { action: 'device_guide', kind: 'flashlight' };
   if (/^(?:와이파이|wifi)\s*(?:켜줘|켜|꺼줘|꺼)$/i.test(t)) return { action: 'device_guide', kind: 'wifi' };
@@ -1462,9 +1476,10 @@ export function parseCompanion(text) {
   if (/^(?:오늘\s*)?(?:황사|꽃가루)\s*(?:어때|알려줘|알려|봐줘)?$/.test(t)) return { action: 'info_search', query: t.replace(/\s*(?:어때|알려줘|알려|봐줘)$/, '') };
   if (/^지진\s*(?:소식|정보)?\s*(?:알려줘|알려|보여줘)?$/.test(t)) return { action: 'info_search', query: '지진 정보' };
   if (/^영화\s*(?:순위|박스오피스)\s*(?:보여줘|보여|알려줘|알려)?$/.test(t)) return { action: 'info_search', query: '영화 박스오피스 순위' };
+  if (/^꽃말\s*(?:알려줘|알려|뭐야)?$/.test(t)) return { action: 'info_search', query: '꽃말' };
   const flower = t.match(/^(.+?)\s*꽃말(?:이|은)?\s*(?:뭐야|뭐예요|알려줘|알려)?$/);
   if (flower && flower[1].trim() && flower[1].trim().length <= 12) return { action: 'info_search', query: `${flower[1].trim()} 꽃말` };
-  if (/^(?:생일\s*)?선물\s*(?:추천해줘|추천|뭐가\s*좋아|골라줘)$/.test(t)) return { action: 'info_search', query: '생일 선물 추천' };
+  if (/^(?:생일\s*)?선물\s*(?:추천해줘|추천|뭐가\s*좋아|골라줘|알려줘|알려)$/.test(t)) return { action: 'info_search', query: '생일 선물 추천' };
   if (/^(?:아무\s*)?표정(?:이나)?\s*(?:지어줘|지어|보여줘|보여)$/.test(t)
     || /^예쁜\s*표정\s*(?:지어줘|보여줘)$/.test(t)) return { action: 'face_request', face: 'happy' };
   return null;

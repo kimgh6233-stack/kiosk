@@ -3764,13 +3764,15 @@ public class OverlayService extends Service {
             scheduleMicGuard();
             inlineRecognizer.startListening(i);
             // 인식기가 응답 없이 멈추면 듣는 중 상태가 영원히 남지 않게 합니다.
+            // 접근성이 꺼져 있으면 다른 앱으로 옮겼는지 알 수 없어,
+            // 마이크가 다른 앱 위에 오래 남지 않게 더 짧게 끊습니다.
             handler.postDelayed(() -> {
                 if (generation == listenGeneration && inlineListening
                         && !inlineHandled && !destroyed) {
                     inlineListening = false;
                     inlineMissed();
                 }
-            }, 15000);
+            }, accessibilityAlive ? 15000 : 8000);
         } catch (Exception e) {
             say("음성 인식을 열지 못했어요. 다시 두 번 눌러 주세요.", true, 4000);
             finishInlineListening();
@@ -3898,6 +3900,11 @@ public class OverlayService extends Service {
                         SpeechRecognizer.RESULTS_RECOGNITION);
                 wakeFailCount = 0;
                 if (heard != null && wakeHeard(heard, true)) return;
+                // 숨김·금융 화면·화면 꺼짐 뒤 늦게 온 결과는
+                // 재시작 약속을 걸지 않습니다. 돌아오면 화면 수신기와
+                // 주기 감시가 직접 켠 경우에만 다시 시작합니다.
+                if (destroyed || micSuppressed || overlayBlocked()
+                        || !screenOn() || !wakeEnabled()) return;
                 scheduleWakeRetry(500);
             }
             @Override public void onPartialResults(Bundle partial) {

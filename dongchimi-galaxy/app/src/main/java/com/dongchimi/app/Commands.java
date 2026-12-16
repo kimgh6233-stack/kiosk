@@ -1495,7 +1495,8 @@ public class Commands {
                 || flat.contains("외각") || flat.contains("작업시간")
                 || flat.contains("세변") || flat.contains("이차방정식")
                 || flat.contains("비례식") || flat.contains("평균속력")
-                || flat.contains("닮음비");
+                || flat.contains("닮음비") || flat.contains("두점거리")
+                || flat.contains("연립방정식") || flat.contains("원주각");
         if (um.find() && !unitGuarded && (flat.contains("바꿔")
                 || flat.contains("변환") || flat.contains("얼마")
                 || flat.contains("몇"))
@@ -4620,6 +4621,102 @@ public class Commands {
                     + "의 " + (volume ? "부피비" : "넓이비") + "는 약 "
                     + round2(Math.pow(sa, pow)) + "대"
                     + round2(Math.pow(sb2, pow)) + "이에요.";
+            return r;
+        }
+        // 두 점 거리(26차 추가): "두점거리 0 0 3 4"는 5입니다.
+        if (flat.contains("두점거리") && !flat.contains("싫")) {
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> pts = numberList(text);
+            if (pts.size() < 4 || Math.abs(pts.get(0)) > 1e6
+                    || Math.abs(pts.get(1)) > 1e6
+                    || Math.abs(pts.get(2)) > 1e6
+                    || Math.abs(pts.get(3)) > 1e6) {
+                r.reply = "두 점 좌표 네 개를 함께 말해 주세요. 예를 들면 "
+                        + "두점거리 0 0 3 4예요.";
+                return r;
+            }
+            double dx = pts.get(2) - pts.get(0);
+            double dy = pts.get(3) - pts.get(1);
+            r.reply = "두 점 거리는 약 "
+                    + round2(Math.sqrt(dx * dx + dy * dy)) + "이에요.";
+            return r;
+        }
+        // 중점 좌표(26차 추가): "중점 0 0 4 6"은 (2, 3)입니다.
+        if (flat.contains("중점") && !flat.contains("싫")) {
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> pts = numberList(text);
+            if (pts.size() < 4 || Math.abs(pts.get(0)) > 1e6
+                    || Math.abs(pts.get(1)) > 1e6
+                    || Math.abs(pts.get(2)) > 1e6
+                    || Math.abs(pts.get(3)) > 1e6) {
+                r.reply = "두 점 좌표 네 개를 함께 말해 주세요. 예를 들면 "
+                        + "중점 0 0 4 6예요.";
+                return r;
+            }
+            r.reply = "중점은 (" + round2((pts.get(0) + pts.get(2)) / 2)
+                    + ", " + round2((pts.get(1) + pts.get(3)) / 2)
+                    + ")이에요.";
+            return r;
+        }
+        // 연립방정식(26차 추가): 계수 여섯 개 a b c d e f는
+        // ax+by=c, dx+ey=f입니다. "연립방정식 2 1 7 1 -1 2"는
+        // x=3, y=1입니다. 해가 없거나 무수히 많으면 그렇게 말합니다.
+        if (flat.contains("연립방정식") && !flat.contains("싫")) {
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> cf = numberList(text);
+            boolean bad = cf.size() < 6;
+            if (!bad) {
+                for (int i = 0; i < 6; i++) {
+                    if (Math.abs(cf.get(i)) > 1e6) bad = true;
+                }
+            }
+            if (bad) {
+                r.reply = "계수 여섯 개를 함께 말해 주세요. 예를 들면 "
+                        + "연립방정식 2 1 7 1 -1 2예요.";
+                return r;
+            }
+            double det = cf.get(0) * cf.get(4) - cf.get(3) * cf.get(1);
+            if (Math.abs(det) < 1e-9) {
+                r.reply = "두 식이 평행해 해가 하나가 아니에요. "
+                        + "해가 없거나 무수히 많아요.";
+                return r;
+            }
+            double sx = (cf.get(2) * cf.get(4)
+                    - cf.get(5) * cf.get(1)) / det;
+            double sy = (cf.get(0) * cf.get(5)
+                    - cf.get(3) * cf.get(2)) / det;
+            r.reply = "해는 x가 약 " + round2(sx) + ", y가 약 "
+                    + round2(sy) + "이에요.";
+            return r;
+        }
+        // 원주각·중심각(26차 추가): "원주각 중심각 80"은 40도,
+        // "중심각 원주각 40"은 80도입니다.
+        if ((flat.contains("원주각") || flat.contains("중심각"))
+                && !flat.contains("싫")) {
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> ang = numberList(text);
+            // 한쪽만 말하면 어느 각을 구하는지 알 수 없어 안내합니다.
+            if (flat.contains("원주각") != flat.contains("중심각")
+                    || ang.isEmpty() || ang.get(0) < 0
+                    || ang.get(0) > 360) {
+                r.reply = "각도를 함께 말해 주세요. 예를 들면 "
+                        + "원주각 중심각 80이에요.";
+                return r;
+            }
+            boolean wantInscribed = flat.indexOf("원주각") >= 0
+                    && (flat.indexOf("중심각") < 0
+                    || flat.indexOf("원주각") < flat.indexOf("중심각"));
+            double out = wantInscribed ? ang.get(0) / 2 : ang.get(0) * 2;
+            if (out > 360) {
+                r.reply = "각도가 너무 커요. 360도 안에서 말해 주세요.";
+                return r;
+            }
+            r.reply = (wantInscribed ? "원주각은 약 " : "중심각은 약 ")
+                    + round2(out) + "도예요.";
             return r;
         }
         // 원 넓이·둘레만 말하고 반지름·지름을 안 말하면 안내합니다.

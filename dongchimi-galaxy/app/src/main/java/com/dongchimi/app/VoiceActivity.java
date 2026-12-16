@@ -590,6 +590,13 @@ public class VoiceActivity extends Activity {
             showRetry("화면 잠금을 풀고 다시 말하기를 눌러 주세요.");
             return;
         }
+        // 듣는 중에 설정에서 마이크 권한을 끈 뒤 다시 말하기를 눌러도
+        // 권한 없이 인식기를 만들지 않습니다.
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) {
+            showMicGuide();
+            return;
+        }
         retryShown = false;
         retryButton.setVisibility(View.GONE);
         closeButton.setVisibility(View.GONE);
