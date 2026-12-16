@@ -9,6 +9,25 @@ public final class PetMotion {
     private PetMotion() {
     }
 
+    /**
+     * 대파 AI 공통 자율 모션 이름입니다. 쉬는 시간에 0~99 난수를 넣으면
+     * 만세·손 핥기·앉기·점프·두리번거리기·하품·기지개·손 흔들기 중
+     * 하나를 고릅니다. 루나·딸기·무파가 같은 비중을 씁니다.
+     * 4.68 설치본과 같은 경계입니다(만세 12%, 손 핥기 12%, 앉기 14%,
+     * 점프 12%, 두리번거리기 14%, 하품 12%, 기지개 12%, 손 흔들기 12%).
+     */
+    public static String commonIdleMotion(int roll) {
+        int r = Math.floorMod(roll, 100);
+        if (r < 12) return "manse";
+        if (r < 24) return "lick";
+        if (r < 38) return "sit";
+        if (r < 50) return "jump";
+        if (r < 64) return "look";
+        if (r < 76) return "yawn";
+        if (r < 88) return "stretch";
+        return "wave";
+    }
+
     /** 이 거리보다 멀면 뛰고, 가까우면 걷습니다. */
     public static boolean isRun(int distanceDp) {
         return distanceDp > 190;

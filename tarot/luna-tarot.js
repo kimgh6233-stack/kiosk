@@ -67,7 +67,7 @@
     /* 캐릭터 */
     '#luna-guide{position:fixed;right:10px;bottom:12px;width:176px;height:176px;z-index:99990;pointer-events:none;transition:transform .55s ease-out;will-change:transform}',
     '#luna-guide .lg-pet{pointer-events:auto;position:absolute;right:12px;bottom:2px;width:116px;height:116px;padding:0;margin:0;border:0;background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent;border-radius:50%}',
-    '#luna-guide .lg-pet img{pointer-events:none;position:absolute;left:50%;bottom:0;margin-left:-98px;width:196px;height:190px;object-fit:contain;object-position:50% 100%;display:block;filter:drop-shadow(0 6px 14px rgba(0,0,0,.55));animation:lg-breathe 2.8s ease-in-out infinite;transform-origin:50% 92%}',
+    '#luna-guide .lg-pet img{pointer-events:none;position:absolute;left:50%;bottom:0;margin-left:-108px;width:216px;height:208px;object-fit:contain;object-position:50% 100%;display:block;filter:drop-shadow(0 6px 14px rgba(0,0,0,.55));animation:lg-breathe 2.8s ease-in-out infinite;transform-origin:50% 92%}',
     '#luna-guide.lg-blink .lg-pet img{animation:lg-blink .18s ease-in-out}',
     '#luna-guide.lg-tap .lg-pet img{animation:lg-tap .32s ease-out}',
     '#luna-guide.lg-walk .lg-pet img{animation:lg-walk .34s ease-in-out infinite}',
@@ -88,6 +88,19 @@
     '@keyframes lg-bump{0%{transform:translate(0,0) rotate(0)}30%{transform:translate(-7px,-4px) rotate(-9deg)}60%{transform:translate(5px,0) rotate(6deg)}100%{transform:translate(0,0) rotate(0)}}',
     '#luna-guide.lg-sit .lg-pet img{animation:lg-sit 3.6s ease-in-out infinite}',
     '@keyframes lg-sit{0%,100%{transform:translateY(0) scale(1,1)}50%{transform:translateY(-1px) scale(1.01,.99)}}',
+    /* 공통 모델 자율 모션: 만세 · 손 핥기 · 하품 */
+    '#luna-guide.lg-manse .lg-pet img{animation:lg-manse 1.15s ease-in-out}',
+    '@keyframes lg-manse{0%,100%{transform:translateY(0) scale(1,1)}18%{transform:translateY(-4px) scale(.94,1.1)}44%{transform:translateY(-18px) scale(.96,1.09)}68%{transform:translateY(0) scale(1.07,.93)}86%{transform:translateY(-5px) scale(.99,1.02)}}',
+    '#luna-guide.lg-lick .lg-pet img{animation:lg-lick 1.5s ease-in-out}',
+    '@keyframes lg-lick{0%,100%{transform:rotate(0) translateY(0)}26%{transform:rotate(-6deg) translateY(4px)}52%{transform:rotate(3deg) translateY(6px)}76%{transform:rotate(-4deg) translateY(3px)}}',
+    '#luna-guide.lg-yawn .lg-pet img{animation:lg-yawn 1.5s ease-in-out}',
+    '@keyframes lg-yawn{0%,100%{transform:scale(1,1)}36%{transform:scale(1.05,.92) translateY(4px)}68%{transform:scale(.98,1.02) translateY(-1px)}}',
+    /* 왼쪽 발바닥 고유번호 (1분 넘게 손이 없으면 보여 줍니다) */
+    '#luna-guide .lg-paw{position:absolute;left:2px;bottom:30px;display:none;align-items:center;gap:6px;padding:4px 9px 4px 5px;border-radius:999px;background:rgba(11,18,32,.94);border:1px solid rgba(223,189,105,.55);color:#F0DA9E;font-size:10.5px;letter-spacing:.06em;pointer-events:none}',
+    '#luna-guide .lg-paw b{font-weight:600;color:#DFBD69}',
+    '#luna-guide .lg-paw i{width:13px;height:13px;border-radius:50%;display:block;background:#DFBD69;box-shadow:0 -4px 0 -2px #DFBD69,-5px -1px 0 -2px #DFBD69,5px -1px 0 -2px #DFBD69}',
+    '#luna-guide.lg-paw-show .lg-paw{display:inline-flex;animation:lg-paw .55s ease-out}',
+    '@keyframes lg-paw{0%{opacity:0;transform:translateY(8px) rotate(-8deg)}100%{opacity:1;transform:translateY(0) rotate(0)}}',
     '#luna-guide .lg-spark{position:absolute;left:50%;top:14%;width:8px;height:8px;margin-left:-4px;pointer-events:none;opacity:0}',
     '#luna-guide.lg-sparkle .lg-spark{animation:lg-spark .9s ease-out}',
     '#luna-guide.lg-sparkle .lg-spark::before,#luna-guide.lg-sparkle .lg-spark::after{content:"";position:absolute;left:2px;top:-6px;width:2px;height:18px;border-radius:2px;background:linear-gradient(180deg,rgba(255,244,214,0),#F7E7BE,rgba(255,244,214,0))}',
@@ -149,7 +162,7 @@
     '@keyframes lunaSpot{0%{box-shadow:0 0 0 0 rgba(223,189,105,.42)}100%{box-shadow:0 0 0 18px rgba(223,189,105,0)}}',
     '.lg-ripple{position:fixed;z-index:99989;width:18px;height:18px;margin:-9px 0 0 -9px;border:2px solid rgba(216,178,106,.95);border-radius:50%;pointer-events:none;animation:lg-ripple .5s ease-out forwards}',
     '@keyframes lg-ripple{from{transform:scale(.4);opacity:1}to{transform:scale(2.6);opacity:0}}',
-    '@media(max-width:759px){#luna-guide{right:4px;bottom:calc(10px + env(safe-area-inset-bottom));width:156px;height:156px}#luna-guide .lg-pet{right:4px;bottom:0;width:92px;height:92px}#luna-guide .lg-pet img{margin-left:-78px;width:156px;height:156px}#luna-guide .lg-bubble{bottom:90px;max-width:min(74vw,262px)}#luna-ask{right:8px;bottom:calc(100px + env(safe-area-inset-bottom));font-size:11.5px;padding:7px 12px}}',
+    '@media(max-width:759px){#luna-guide{right:4px;bottom:calc(10px + env(safe-area-inset-bottom));width:168px;height:168px}#luna-guide .lg-pet{right:4px;bottom:0;width:96px;height:96px}#luna-guide .lg-pet img{margin-left:-86px;width:172px;height:172px}#luna-guide .lg-bubble{bottom:82px;max-width:min(74vw,262px)}#luna-ask{right:8px;bottom:calc(100px + env(safe-area-inset-bottom));font-size:11.5px;padding:7px 12px}}',
     /* 루나가 커진 만큼 모바일 하단 스크롤 문구가 캐릭터 뒤로 숨지 않게 오른쪽 여백 확보 */
     '@media(max-width:480px){.hero-foot{padding:0 106px 0 12px}}',
     '@media(prefers-reduced-motion:reduce){#luna-sheet{transition:none}.luna-spot{animation:none}}'
@@ -166,6 +179,7 @@
   root.innerHTML =
     '<div class="lg-bubble" role="status" aria-live="polite"></div>' +
     '<span class="lg-spark" aria-hidden="true"></span>' +
+    '<span class="lg-paw" aria-hidden="true"><i></i><b>000001</b></span>' +
     '<button type="button" class="lg-pet" aria-label="루나에게 물어보기"><img alt="루나"></button>';
   document.body.appendChild(root);
 
@@ -501,8 +515,28 @@
   }
 
   /* ───────────────────────── 이벤트 ───────────────────────── */
+  var petTapN = 0, petTapTimer = null;
   pill.addEventListener('click', function () { openSheet(); });
-  petBtn.addEventListener('click', function () { openSheet(); });
+  petBtn.addEventListener('click', function () {
+    petTapN++;
+    if (petTapN === 1) {
+      clearTimeout(petTapTimer);
+      petTapTimer = setTimeout(function () { petTapN = 0; openSheet(); }, 300);
+      return;
+    }
+    clearTimeout(petTapTimer);
+    petTapN = 0;
+    root.classList.remove('lg-tap');
+    void root.offsetWidth;
+    root.classList.add('lg-tap');
+    setFace('happy');
+    say('네! 말씀하세요', 2600);
+    openSheet();
+    setTimeout(function () {
+      if (face === 'happy') setFace('idle');
+      startListening();
+    }, 1150);
+  });
   dim.addEventListener('click', closeSheet);
 
   sheet.addEventListener('click', function (e) {
@@ -542,6 +576,52 @@
     ask(v);
   });
 
+  /* 살아 있는 공통 모델: 만세 · 손 핥기 · 하품 · 터치한 자리로 걸어가 콕 치기 */
+  var motionTimer = null;
+  function motion(kind) {
+    if (reduceMotion) return;
+    root.classList.remove('lg-manse', 'lg-lick', 'lg-yawn', 'lg-jump', 'lg-tilt', 'lg-walk');
+    void root.offsetWidth;
+    root.classList.add('lg-' + kind);
+    if (kind === 'manse') setFace('happy');
+    else if (kind === 'lick') setFace('think');
+    else if (kind === 'yawn') setFace('surprised');
+    else setFace('think');
+    clearTimeout(motionTimer);
+    motionTimer = setTimeout(function () {
+      root.classList.remove('lg-' + kind);
+      if (!busy && !sheetOpen) setFace('idle');
+    }, 1700);
+  }
+
+  /* 화면의 빈 곳을 누르면 그 자리로 걸어가 콕 치고 그 근처에 머뭅니다 */
+  function goTap(cx, cy) {
+    var p = clampXY(feetXY(cx, cy));
+    moveTo(p.x, p.y, reduceMotion ? 0 : 560);
+    setTimeout(function () {
+      root.classList.remove('lg-tap');
+      void root.offsetWidth;
+      root.classList.remove('lg-walk');
+      setFace('happy');
+      root.classList.add('lg-tap');
+      ripple(cx, cy);
+      setTimeout(function () {
+        if (busy || sheetOpen) return;
+        setFace('think');
+        lastAct = Date.now();
+      }, reduceMotion ? 0 : 360);
+    }, reduceMotion ? 0 : 580);
+  }
+
+  document.addEventListener('click', function (e) {
+    if (bypass || busy || reduceMotion || sheetOpen) return;
+    if (root.contains(e.target) || sheet.contains(e.target) || pill.contains(e.target)) return;
+    if (e.target.closest && e.target.closest('input,textarea,label,form,button,a,[role="button"],.pick,[data-luna="off"]')) return;
+    if (typeof e.clientX !== 'number' || (e.clientX === 0 && e.clientY === 0)) return;
+    goTap(e.clientX, e.clientY);
+  }, false);
+
+  /* 한 번 누르면 안내 패널, 두 번 누르면 바로 듣습니다 (위 petBtn 핸들). */
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && sheetOpen) closeSheet();
   });
@@ -763,7 +843,14 @@
     }
     if (bl.length && r < 0.58) { walkAcross(bl[Math.floor(Math.random() * bl.length)]); return; }
     if (bl.length && r < 0.74) { bumpInto(bl[Math.floor(Math.random() * bl.length)]); return; }
-    if (r < 0.85) { setFace(Math.random() < 0.5 ? 'happy' : 'idle'); jump(620); return; }
+    if (r < 0.88) {
+      /* 게임 캐릭터처럼 점프 · 만세 · 손 핥기 · 하품 · 갸웃을 자율로 섞습니다. */
+      var kinds = ['jump', 'manse', 'lick', 'yawn', 'tilt'];
+      var k = kinds[Math.floor(Math.random() * kinds.length)];
+      if (k === 'jump') { setFace(Math.random() < 0.5 ? 'happy' : 'idle'); jump(620); return; }
+      motion(k);
+      return;
+    }
     roam();
   }
 
@@ -806,14 +893,28 @@
   }, { passive: true });
 
   /* 한동안 아무 일 없으면 꾸벅꾸벅 */
+  /* 한동안 아무 일 없으면 꾸벅꾸벅, 1분이 넘으면 왼쪽 발바닥 고유번호를 보여 줍니다 */
+  var pawTimer = null;
   function markActive() {
     clearTimeout(idleTimer);
+    clearTimeout(pawTimer);
     root.classList.remove('lg-sleep');
+    root.classList.remove('lg-paw-show');
     idleTimer = setTimeout(function () {
       if (document.hidden || busy || sheetOpen || reduceMotion) return;
       setFace('idle');
       root.classList.add('lg-sleep');
     }, 28000);
+    pawTimer = setTimeout(function () {
+      if (document.hidden || busy || sheetOpen) return;
+      setFace('think');
+      root.classList.add('lg-paw-show');
+      say('제 발바닥 고유번호는 000001이에요 🌙', 3800);
+      setTimeout(function () {
+        root.classList.remove('lg-paw-show');
+        if (!busy && face === 'think') setFace('idle');
+      }, 5200);
+    }, 60000);
   }
   ['click', 'scroll', 'touchstart', 'keydown', 'pointermove'].forEach(function (ev) {
     window.addEventListener(ev, markActive, { passive: true });

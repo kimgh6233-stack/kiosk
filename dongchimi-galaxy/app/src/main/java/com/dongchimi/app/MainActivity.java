@@ -59,6 +59,11 @@ public class MainActivity extends Activity {
     private boolean micAskedInGuide = false;
     private boolean accessibilitySkipped = false;
     private int accessibilityStage = 0; // 1=앱 정보(제한된 설정), 2=접근성 화면
+    // 4.67부터 설치 차단을 피하려고 접근성(화면 눌러 주기)과
+    // 알림 접근(알림 말풍선) 서비스를 앱에 넣지 않았습니다.
+    // 서비스가 없는 설정 항목은 화면에 내지 않아, 켜려다 막히지 않게 합니다.
+    private static final boolean ACCESSIBILITY_BUILT_IN = false;
+    private static final boolean NOTIFICATION_LISTENER_BUILT_IN = false;
     private static final int REQ_MIC_GUIDE = 4;
 
     private int dp(float v) {
@@ -173,10 +178,8 @@ public class MainActivity extends Activity {
                 catch (Exception ignored) { }
             }
             wakeButton[0].setText(wakeLabel());
-            status.setText(now && !ChatTapService.isEnabled(this)
-                    ? "이름 부르기 듣기를 켰어요. 다만 화면 눌러 주기(접근성)가 꺼져 있어, 금융 화면을 알아챌 수 있을 때까지 상시 마이크는 시작하지 않아요. 접근성을 켜면 그때부터 이름 부르기가 동작해요."
-                    : now
-                    ? "이름 부르기 듣기를 켰어요. “동치미”, “동치아!”, 지은 이름에 아·야를 붙여 부르면 “네!” 대답하고 들을게요. 기기 안에서만 듣고 서버로 보내지 않아요. 듣는 중에는 " + petName() + " 옆에 표시가 떠요. 숨기거나 앱을 끄거나 화면이 꺼지면 마이크도 바로 꺼져요."
+            status.setText(now
+                    ? "이름 부르기 듣기를 켰어요. 다만 이 버전은 설치 차단을 피하려고 접근성 권한을 빼서, 상시로 이름을 듣는 기능은 동작하지 않아요. 하고 싶은 말은 " + petName() + "를 두 번 눌러 주세요. 그때 바로 들을게요."
                     : "이름 부르기 듣기를 껐어요. 마이크는 바로 꺼졌어요. " + petName() + "를 두 번 누르면 그때만 들을게요.");
         });
         root.addView(wakeButton[0]);
@@ -233,6 +236,7 @@ public class MainActivity extends Activity {
                     .setNegativeButton("취소", null)
                     .show();
         }));
+        if (NOTIFICATION_LISTENER_BUILT_IN) {
         root.addView(bigButton("알림 말풍선 켜기 (카카오톡 등)", false, v -> {
             new AlertDialog.Builder(this)
                     .setTitle("알림 말풍선을 켜 주세요")
@@ -251,6 +255,7 @@ public class MainActivity extends Activity {
                     .setNegativeButton("취소", null)
                     .show();
         }));
+        }
         root.addView(bigButton("개인정보처리방침 보기", false, v -> {
             try {
                 startActivity(new Intent(Intent.ACTION_VIEW,
@@ -286,6 +291,7 @@ public class MainActivity extends Activity {
                     .show();
         }));
 
+        if (ACCESSIBILITY_BUILT_IN) {
         TextView chatTapTitle = new TextView(this);
         chatTapTitle.setText("화면 눌러 주기 (학습)");
         chatTapTitle.setTextSize(24);
@@ -325,6 +331,7 @@ public class MainActivity extends Activity {
                     .setNegativeButton("취소", null)
                     .show();
         }));
+        }
 
         updateStatus = new TextView(this);
         updateStatus.setText("새 버전이 나오면 앱을 켤 때 알려 드려요. 링크를 복사할 필요 없어요.");
@@ -475,11 +482,9 @@ public class MainActivity extends Activity {
                         + "· 마이크: " + petName() + "를 두 번 누르면 바로 듣기 시작해요. 처음 한 번만 마이크 허용을 물어봐요. 음성은 기기 제공자의 음성 인식으로 처리될 수 있고, 동치미는 목소리를 저장하지 않아요. 앱을 끄면 오버레이와 음성 흐름도 함께 꺼져요.\n"
                         + "· 생년월일: 선택 입력이에요. 캐릭터 배정에만 쓰고 이 기기 안에만 저장해요. 위에서 지울 수 있어요.\n"
                         + "· 보내기, 결제, 삭제, 송금은 " + petName() + "가 혼자 하지 않아요. 결제는 사용자가 결제 앱이나 비밀번호로 직접 확인해요.\n"
-                        + "· 금융·결제·비밀번호 화면에서는 캐릭터·말풍선·음성·듣기·화면 읽기와 누르기가 멈춰요.\n"
-                        + "· 연락처: 이름으로 전화 걸어 달라고 할 때만 그 이름의 번호를 찾아 전화 앱을 열어요. 연락처를 밖으로 보내지 않아요.\n"
-                        + "· 접근성: 말한 글자나 아이콘을 찾아 눌러 줄 때와 금융·결제·비밀번호 화면을 감지해 멈출 때만 화면을 봐요. 화면 글자를 밖으로 보내지 않고, 자주 누르는 이름과 자리만 이 기기 안에 기억해요. 위 버튼으로 지울 수 있어요.\n"
+                        + "· 금융·결제 앱을 대신 열어 줄 때는 캐릭터와 음성이 먼저 숨고 조용해져요.\n"
+                        + "· 알림 말풍선과 화면 눌러 주기는 이 버전에 넣지 않았어요(설치 차단을 피하려고 접근성·알림 접근 권한을 빼었어요).\n"
                         + "· 기록: 기분·일기·장보기 같은 기록은 이 기기 안에만 적어요. 위 버튼으로 지울 수 있어요.\n"
-                        + "· 알림 말풍선: 사용자가 직접 허용한 경우에만 카카오톡 같은 주요 알림을 말풍선으로 짧게 보여 줘요. 저장하지 않고 밖으로 보내지 않으며, 금융 앱 알림과 인증번호는 읽지 않아요.\n"
                         + "· 실시간 열쇠: 버스·지하철 공공데이터 열쇠는 이 기기 안에 저장하고, 실시간 조회할 때만 공공데이터 서버로 보내요.\n"
                         + "· 인터넷: 새 버전 확인과 업데이트 받기에 써요. 검색·번역·버스·노래를 부탁하면 그 검색어가 네이버·구글·유튜브·파파고로 전달돼요. 그 밖의 개인정보는 보내지 않아요.");
         privacy.setTextSize(19);
@@ -895,7 +900,7 @@ public class MainActivity extends Activity {
 
         // 1단계: 다른 앱 위에 표시
         if (!Settings.canDrawOverlays(this)) {
-            showGuideBubble("1단계 / 3단계",
+            showGuideBubble("1단계 / 2단계",
                     "이거 켜 주세요. 다른 앱 위에 표시예요.",
                     petName() + "가 바탕화면 위에 뜨려면 이 허용이 필요해요.\n"
                             + "다음 화면에서 동치미를 켜고 돌아와 주세요.\n"
@@ -922,7 +927,7 @@ public class MainActivity extends Activity {
         // 2단계: 마이크
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
                 != PackageManager.PERMISSION_GRANTED && !micAskedInGuide) {
-            showGuideBubble("2단계 / 3단계",
+            showGuideBubble("2단계 / 2단계",
                     "이거 켜 주세요. 마이크예요.",
                     petName() + "가 말을 들으려면 마이크 허용이 필요해요.\n"
                             + "다음 창에서 허용을 눌러 주세요.\n"

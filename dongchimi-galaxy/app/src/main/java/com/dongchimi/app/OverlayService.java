@@ -1444,7 +1444,10 @@ public class OverlayService extends Service {
         // 넣지 않습니다. specialUse 타입이 기기에서 거부되면, 포그라운드
         // 계약을 못 지켜 앱이 중단되는 일이 없게 타입 없이 한 번 더 시도합니다.
         try {
-            if (Build.VERSION.SDK_INT >= 29) {
+            // specialUse 타입은 안드로이드 14(API 34)에서 생긴 타입입니다.
+            // 그 아래 기기에서 타입을 넘기면 매번 실패로 기록되어,
+            // 설정 화면에 엉뚱한 "지난번 중단 이유"가 남습니다.
+            if (Build.VERSION.SDK_INT >= 34) {
                 startForeground(1, n,
                         android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
             } else {
@@ -4398,6 +4401,14 @@ public class OverlayService extends Service {
             inlineListening = false;
             refreshListenBadge();
             if (!destroyed && !micSuppressed) scheduleWakeRetry(1200);
+            return;
+        }
+        // "네! 말씀하세요" 대답이 아직 나오는 중이면 마이크를 바로 열지 않고
+        // 대답이 끝난 뒤로 미립니다. 인식기가 제 목소리를 명령으로
+        // 알아듣는 일이 없게 하기 위해서입니다.
+        if (ownTtsSpeaking) {
+            handler.removeCallbacks(inlineStart);
+            handler.postDelayed(inlineStart, 700);
             return;
         }
         // 듣기 시작 약속 뒤 다른 앱으로 옮겼으면 그 앱 위에서 마이크를
