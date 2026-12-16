@@ -148,8 +148,7 @@
     '@keyframes lunaSpot{0%{box-shadow:0 0 0 0 rgba(223,189,105,.42)}100%{box-shadow:0 0 0 18px rgba(223,189,105,0)}}',
     '.lg-ripple{position:fixed;z-index:99989;width:18px;height:18px;margin:-9px 0 0 -9px;border:2px solid rgba(216,178,106,.95);border-radius:50%;pointer-events:none;animation:lg-ripple .5s ease-out forwards}',
     '@keyframes lg-ripple{from{transform:scale(.4);opacity:1}to{transform:scale(2.6);opacity:0}}',
-    '#luna-guide .lg-credit{position:absolute;left:calc(50% - 10px);bottom:18px;transform:translateX(-50%);z-index:2;padding:0 4px;border-radius:3px;border:1px solid rgba(245,226,180,.68);background:linear-gradient(180deg,rgba(10,34,34,.7),rgba(7,24,24,.6));-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);color:#FFEFC8;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-size:7.5px;font-weight:600;line-height:1.25;letter-spacing:.02em;white-space:nowrap;text-shadow:0 1px 1px rgba(0,0,0,.9);box-shadow:0 3px 8px -6px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,255,255,.18),inset 0 -1px 0 rgba(0,0,0,.45);pointer-events:none}',
-    '@media(max-width:480px){#luna-guide{right:4px;bottom:10px;width:112px;height:116px}#luna-guide .lg-pet{right:4px;bottom:0;width:64px;height:64px}#luna-guide .lg-pet img{margin-left:-54px;width:108px;height:108px}#luna-guide .lg-bubble{bottom:104px;max-width:min(78vw,262px)}#luna-guide .lg-credit{font-size:7.5px;padding:0 3px;left:calc(50% - 2px);bottom:15px}#luna-ask{right:8px;bottom:calc(120px + env(safe-area-inset-bottom));font-size:11.5px;padding:7px 12px}}',
+    '@media(max-width:480px){#luna-guide{right:4px;bottom:10px;width:112px;height:116px}#luna-guide .lg-pet{right:4px;bottom:0;width:64px;height:64px}#luna-guide .lg-pet img{margin-left:-54px;width:108px;height:108px}#luna-guide .lg-bubble{bottom:104px;max-width:min(78vw,262px)}#luna-ask{right:8px;bottom:calc(120px + env(safe-area-inset-bottom));font-size:11.5px;padding:7px 12px}}',
     '@media(prefers-reduced-motion:reduce){#luna-sheet{transition:none}.luna-spot{animation:none}}'
   ].join('\n');
 
@@ -164,8 +163,7 @@
   root.innerHTML =
     '<div class="lg-bubble" role="status" aria-live="polite"></div>' +
     '<span class="lg-spark" aria-hidden="true"></span>' +
-    '<button type="button" class="lg-pet" aria-label="루나에게 물어보기"><img alt="루나"></button>' +
-    '<span class="lg-credit">pasesip · 대파AI 000001</span>';
+    '<button type="button" class="lg-pet" aria-label="루나에게 물어보기"><img alt="루나"></button>';
   document.body.appendChild(root);
 
   var pill = document.createElement('button');
