@@ -41,6 +41,11 @@ public class ChatTapService extends AccessibilityService {
         return keyboardTop;
     }
 
+    /** 화면을 돌리거나 접으면 옛 키보드 자리는 버립니다. 새 창이 다시 알려 줍니다. */
+    public static void clearKeyboardTop() {
+        keyboardTop = -1;
+    }
+
     /** 마지막으로 본 앞에 있는 앱입니다. 화면을 다시 읽지 않습니다. */
     public static String lastForegroundPackage() {
         return foregroundPackage;
@@ -55,12 +60,22 @@ public class ChatTapService extends AccessibilityService {
         try {
             java.util.List<AccessibilityWindowInfo> windows = getWindows();
             if (windows != null) {
+                android.util.DisplayMetrics dm =
+                        getResources().getDisplayMetrics();
                 for (AccessibilityWindowInfo w : windows) {
                     if (w != null
                             && w.getType() == AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
                         Rect r = new Rect();
                         w.getBoundsInScreen(r);
-                        if (r.height() > 0 && r.top > 0) top = r.top;
+                        // 아래에 붙은 진짜 키보드만 봅니다. 떠다니는 키보드,
+                        // 클립보드·이모티콘 작은 창, 화면 전체를 덮는 투명 창에
+                        // 딸기가 화면 위쪽으로 튀어 오르지 않게 하기 위해서입니다.
+                        boolean docked = r.top > dm.heightPixels * 0.20f
+                                && r.height() > dm.heightPixels * 0.12f
+                                && r.height() < dm.heightPixels * 0.65f
+                                && r.width() > dm.widthPixels * 0.45f
+                                && r.bottom > dm.heightPixels * 0.80f;
+                        if (docked) top = r.top;
                     }
                     if (w != null) {
                         try { w.recycle(); } catch (Exception ignored) { }
@@ -137,7 +152,11 @@ public class ChatTapService extends AccessibilityService {
         }
         if (type != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
                 && type != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) return;
-        updateKeyboardTop();
+        // 키보드 자리는 창이 바뀌거나 새로 뜰 때만 잽니다. 글자가 바뀔 때마다
+        // 창 목록을 읽으면 영상 자막·스크롤에서 배터리를 많이 씁니다.
+        if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            updateKeyboardTop();
+        }
         CharSequence pkgCs = event.getPackageName();
         String pkg = pkgCs == null ? "" : pkgCs.toString();
         // 키보드와 시스템 창이 떠도 그 아래 금융·결제 화면 상태는 유지합니다.
@@ -158,12 +177,21 @@ public class ChatTapService extends AccessibilityService {
     /** 현재 창이 금융·결제·비밀번호 화면인지 판정해 오버레이에 알립니다. */
     private boolean evaluateSensitiveScreen(boolean force) {
         long now = System.currentTimeMillis();
-        if (!force && now - lastSensitiveCheckAt < 250L) {
+        // 화면 전체를 훑는 검사는 너무 자주 하지 않습니다. 새 창이 뜨면
+        // force로 바로 검사하므로 결제 화면 진입은 늦지 않습니다.
+        if (!force && now - lastSensitiveCheckAt < 600L) {
             return sensitiveScreen;
         }
         lastSensitiveCheckAt = now;
         AccessibilityNodeInfo root = getRootInActiveWindow();
-        if (root == null) return sensitiveScreen;
+        if (root == null) {
+            // 보안 창으로 내용을 못 읽는 금융 앱에서는 숨긴 상태를 유지합니다.
+            if (isFinancePackageName(foregroundPackage)) {
+                setSensitiveScreen(true);
+                return true;
+            }
+            return sensitiveScreen;
+        }
         try {
             CharSequence pkgCs = root.getPackageName();
             String pkg = pkgCs == null ? foregroundPackage : pkgCs.toString();
@@ -190,29 +218,56 @@ public class ChatTapService extends AccessibilityService {
         java.util.ArrayList<AccessibilityNodeInfo> nodes =
                 new java.util.ArrayList<>();
         collect(root, nodes, 0);
-        for (AccessibilityNodeInfo node : nodes) {
-            if (node.isPassword()) return true;
-            CharSequence hint = node.getHintText();
-            CharSequence desc = node.getContentDescription();
-            CharSequence viewId = node.getViewIdResourceName();
-            if (SensitiveGuard.isSensitiveScreenLabel(
-                    hint == null ? null : hint.toString())
-                    || SensitiveGuard.isSensitiveScreenLabel(
-                            desc == null ? null : desc.toString())
-                    || SensitiveGuard.isSensitiveScreenLabel(
-                            viewId == null ? null : viewId.toString())) {
-                return true;
-            }
-            // 입력칸이 아닌 짧은 제목·버튼 이름만 봅니다. 값은 저장하거나 말하지 않습니다.
-            if (!node.isEditable()) {
-                CharSequence text = node.getText();
-                if (text != null && text.length() <= 80
-                        && SensitiveGuard.isSensitiveScreenLabel(text.toString())) {
-                    return true;
+        try {
+            java.util.Set<String> weakLabels = new java.util.HashSet<>();
+            for (AccessibilityNodeInfo node : nodes) {
+                if (node.isPassword()) return true;
+                CharSequence hint = node.getHintText();
+                CharSequence desc = node.getContentDescription();
+                CharSequence viewId = node.getViewIdResourceName();
+                String[] labels = {
+                        hint == null ? null : hint.toString(),
+                        desc == null ? null : desc.toString(),
+                        viewId == null ? null : viewId.toString()};
+                for (String label : labels) {
+                    if (SensitiveGuard.isSensitiveScreenLabel(label)) {
+                        return true;
+                    }
+                    String weak = SensitiveGuard.weakSensitiveScreenLabel(label);
+                    if (!weak.isEmpty()) weakLabels.add(weak);
                 }
+                // 입력칸이 아닌 짧은 제목·버튼 이름만 봅니다. 값은 저장하거나 말하지 않습니다.
+                if (!node.isEditable()) {
+                    CharSequence text = node.getText();
+                    if (text != null && text.length() <= 80) {
+                        if (SensitiveGuard.isSensitiveScreenLabel(
+                                text.toString())) {
+                            return true;
+                        }
+                        String weak = SensitiveGuard
+                                .weakSensitiveScreenLabel(text.toString());
+                        if (!weak.isEmpty()) weakLabels.add(weak);
+                    }
+                }
+                // 약한 결제 이름이 두 가지 이상 같이 보이면 결제 화면입니다.
+                if (weakLabels.size() >= 2) return true;
+            }
+            return false;
+        } finally {
+            recycleCollected(nodes, root);
+        }
+    }
+
+    /** collect로 얻은 자식 노드를 돌려줍니다. 뿌리는 부른 쪽이 돌려줍니다. */
+    private static void recycleCollected(
+            java.util.List<AccessibilityNodeInfo> nodes,
+            AccessibilityNodeInfo keep) {
+        if (nodes == null) return;
+        for (AccessibilityNodeInfo node : nodes) {
+            if (node != null && node != keep) {
+                try { node.recycle(); } catch (Exception ignored) { }
             }
         }
-        return false;
     }
 
     @Override
@@ -270,14 +325,31 @@ public class ChatTapService extends AccessibilityService {
     public static boolean isFinancePackageName(String pkg) {
         if (pkg == null) return false;
         String p = pkg.toLowerCase(java.util.Locale.US);
-        String[] keys = {"toss", "bank", "securities", "stock", "kbstar", "shinhan",
-                "woori", "hana", "nhbank", "ibk", "invest", "asset", "capital",
-                "insurance", "samsungpop", "miraeasset", "kiwoom", "truefriend",
-                "koreainvestment", "upbit", "dunamu", "bithumb", "coinone",
-                "kakaobank", "kakaopay", "naverpay", "payco", "meritz",
-                "daishin", "eugene", "nhqv", "kbsec", "crypto", "coin",
-                "hanaw", "dbfi", "lssec", "sks"};
-        for (String k : keys) if (p.contains(k)) return true;
+        // 패키지 조각 단위로 봅니다. "hanabi"(불꽃) 속 hana, "coingame" 속 coin,
+        // "stockphoto" 속 stock 같은 일반 앱에서 사라지지 않게 하기 위해서입니다.
+        String[] segments = p.split("\\.");
+        String[] exact = {"toss", "bank", "securities", "stock", "stocks",
+                "invest", "investment", "asset", "capital", "insurance",
+                "crypto", "coin", "hana", "woori", "ibk", "sks", "nhqv",
+                "kbsec", "dbfi", "lssec", "hanaw"};
+        String[] prefix = {"kbstar", "shinhan", "nhbank", "samsungpop",
+                "miraeasset", "kiwoom", "truefriend", "koreainvestment",
+                "upbit", "dunamu", "bithumb", "coinone", "kakaobank",
+                "kakaopay", "naverpay", "payco", "meritz", "daishin",
+                "eugenefn", "hanabank", "hanacard", "hanainsure",
+                "wooribank", "wooricard", "tossbank", "tosspay",
+                "tossinvest", "tosssecurities"};
+        String[] contains = {"bank", "securities", "insurance",
+                "investment"};
+        for (String segment : segments) {
+            for (String k : exact) if (segment.equals(k)) return true;
+            for (String k : prefix) if (segment.startsWith(k)) return true;
+            for (String k : contains) {
+                if (segment.contains(k)
+                        && !segment.contains("game")
+                        && !segment.contains("photo")) return true;
+            }
+        }
         return false;
     }
 
@@ -290,9 +362,18 @@ public class ChatTapService extends AccessibilityService {
             CharSequence label = getPackageManager().getApplicationLabel(
                     getPackageManager().getApplicationInfo(pkg, 0));
             String name = label == null ? "" : label.toString();
-            String[] labelKeys = {"은행", "증권", "카드", "보험", "캐피탈", "저축",
-                    "투자", "페이", "자산운용", "선물", "거래소"};
+            // "페이스북" 속 페이, "카드게임" 속 카드, "선물하기" 속 선물처럼
+            // 일반 앱 이름에 걸려 사라지지 않게 좁게 봅니다.
+            if (name.contains("페이스북")) return false;
+            String[] labelKeys = {"은행", "증권", "보험", "캐피탈", "저축",
+                    "자산운용", "거래소"};
             for (String k : labelKeys) if (name.contains(k)) return true;
+            if (name.endsWith("페이") || name.contains("페이 ")
+                    || name.contains("페이·")) return true;
+            if (name.contains("카드") && !name.contains("게임")
+                    && !name.contains("카드뉴스") && !name.contains("포토카드")
+                    && !name.contains("명함")) return true;
+            if (name.contains("투자") && !name.contains("게임")) return true;
         } catch (Exception ignored) { }
         return false;
     }
@@ -385,13 +466,19 @@ public class ChatTapService extends AccessibilityService {
                     best = node;
                 }
             }
-            if (best == null) return null;
+            if (best == null) {
+                recycleCollected(found, null);
+                return null;
+            }
             Rect bounds = new Rect();
             best.getBoundsInScreen(bounds);
             // 누를 수 있는 부모 줄이 있으면 그 줄 전체 자리를 씁니다.
+            java.util.ArrayList<AccessibilityNodeInfo> parents =
+                    new java.util.ArrayList<>();
             AccessibilityNodeInfo parent = best.getParent();
             int depth = 0;
             while (parent != null && depth < 6) {
+                parents.add(parent);
                 if (parent.isClickable()) {
                     Rect pr = new Rect();
                     parent.getBoundsInScreen(pr);
@@ -401,6 +488,8 @@ public class ChatTapService extends AccessibilityService {
                 parent = parent.getParent();
                 depth++;
             }
+            recycleCollected(parents, null);
+            recycleCollected(found, null);
             learn(name.trim(), pkg, bounds);
             return bounds;
         } catch (Exception e) {
@@ -422,9 +511,13 @@ public class ChatTapService extends AccessibilityService {
             node.getBoundsInScreen(r);
             if (!Rect.intersects(r, bounds)) continue;
             String t = cs.toString();
-            if (isDangerous(t)) return false;
+            if (isDangerous(t)) {
+                recycleCollected(nodes, root);
+                return false;
+            }
             if (normalize(t).contains(normalize(name))) sameName = true;
         }
+        recycleCollected(nodes, root);
         return sameName;
     }
 
@@ -458,12 +551,18 @@ public class ChatTapService extends AccessibilityService {
             bestScore = score;
             best = node;
         }
-        if (best == null || bestScore < 50) return null;
+        if (best == null || bestScore < 50) {
+            recycleCollected(nodes, root);
+            return null;
+        }
         Rect bounds = new Rect();
         best.getBoundsInScreen(bounds);
+        java.util.ArrayList<AccessibilityNodeInfo> parents =
+                new java.util.ArrayList<>();
         AccessibilityNodeInfo parent = best.getParent();
         int depth = 0;
         while (parent != null && depth < 6) {
+            parents.add(parent);
             if (parent.isClickable()) {
                 Rect pr = new Rect();
                 parent.getBoundsInScreen(pr);
@@ -473,6 +572,8 @@ public class ChatTapService extends AccessibilityService {
             parent = parent.getParent();
             depth++;
         }
+        recycleCollected(parents, null);
+        recycleCollected(nodes, root);
         return bounds;
     }
 
@@ -536,6 +637,8 @@ public class ChatTapService extends AccessibilityService {
 
     public boolean tapBounds(Rect bounds, String expectedName) {
         if (bounds == null || evaluateSensitiveScreen(true)) return false;
+        // 키보드 아래에 가려진 자리는 누르지 않습니다. 키보드 글자가 눌리면 안 됩니다.
+        if (keyboardTop > 0 && bounds.centerY() >= keyboardTop) return false;
         AccessibilityNodeInfo root = getRootInActiveWindow();
         // 현재 화면을 확인하지 못하면 누르지 않습니다.
         if (root == null) return false;
@@ -624,6 +727,8 @@ public class ChatTapService extends AccessibilityService {
                 try { root.recycle(); } catch (Exception ignored) { }
             }
         }
+        // 키보드가 떠 있으면 쓸어 넘기지 않습니다. 키보드가 눌릴 수 있습니다.
+        if (keyboardTop > 0) return false;
         // 굴릴 수 있는 칸을 못 찾으면 손가락으로 쓸어 넘기듯 움직입니다.
         android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
         float x = dm.widthPixels / 2f;

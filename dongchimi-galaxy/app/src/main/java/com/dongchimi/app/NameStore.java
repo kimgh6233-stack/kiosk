@@ -90,7 +90,8 @@ public final class NameStore {
 
     /** 처음 정할 때만 저장합니다. 이미 정했거나 막힌 이름이면 false. */
     public static boolean setFirst(Context c, String name) {
-        if (isSet(c) || name == null || name.trim().isEmpty()
+        // 한 글자 이름은 주변 말에 너무 자주 반응해 정할 수 없습니다.
+        if (isSet(c) || name == null || name.trim().length() < 2
                 || isBlockedName(name)) return false;
         prefs(c).edit().putString("pet_name", name.trim())
                 .putBoolean("pet_name_set", true).apply();

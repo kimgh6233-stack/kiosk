@@ -233,7 +233,7 @@ body.screen-mode #pet .shadow { height: 7px; }
 /* 아이콘 묻는 중 말풍선: 꼬리 없이, 글자 위를 눌러도 아래 아이콘이 눌리게 */
 #bubble.fixed::after { display: none; }
 body.picking #bubble { pointer-events: none; }
-body.picking #bubble-actions button { pointer-events: auto; }
+body.picking #bubble.show #bubble-actions button { pointer-events: auto; }
 
 /* 아이콘 배우기: 지금 묻는 아이콘 표시 */
 .focus-ring {
@@ -253,7 +253,7 @@ body.picking #bubble-actions button { pointer-events: auto; }
   -webkit-user-select: text; user-select: text;
 }
 .bubble-field input:focus { outline: none; box-shadow: inset 0 0 0 1.5px var(--green); }
-body.picking #bubble-actions input { pointer-events: auto; }
+body.picking #bubble.show #bubble-actions input { pointer-events: auto; }
 
 /* 말풍선 안 아이콘 확대 그림 */
 .bubble-img { display: block; width: 64px; height: 64px; border-radius: 14px; margin: 0 0 10px; background: #000; }
@@ -261,7 +261,7 @@ body.picking #bubble-actions input { pointer-events: auto; }
 
 /* 아이콘을 눌러 달라고 할 때: 말풍선·동치미가 아이콘을 가려도 사진까지 눌리게 (버튼만 누름) */
 body.wait-tap #bubble, body.wait-tap #pet { pointer-events: none; }
-body.wait-tap #bubble-actions button { pointer-events: auto; }
+body.wait-tap #bubble.show #bubble-actions button { pointer-events: auto; }
 
 /* 화면 고정: 두 번 탭 확대 막기, 사진 바탕은 끌어도 안 움직이게 */
 html, body { touch-action: manipulation; }
@@ -408,7 +408,8 @@ button:disabled { opacity: 0.45; }
 /* 말풍선과 듣고 있어요 표시는 아이콘 터치를 가로채지 않는다. 버튼과 입력칸만 누를 수 있다. */
 #bubble { pointer-events: none !important; }
 #bubble.show { pointer-events: none !important; }
-#bubble-actions button, #bubble-actions input, #bubble-actions form { pointer-events: auto !important; }
+#bubble-actions button, #bubble-actions input, #bubble-actions form { pointer-events: none !important; }
+#bubble.show #bubble-actions button, #bubble.show #bubble-actions input, #bubble.show #bubble-actions form { pointer-events: auto !important; }
 #listen-state { pointer-events: none !important; }
 
 
@@ -1177,3 +1178,34 @@ body.keyboard-open #listen-state.blocked:not(.quiet) {
   .sheet { max-height: 94dvh; }
   #bubble { max-width: min(340px, calc(100vw - 24px)); }
 }
+
+/* 2차 패치: 사진 없는 모드에서도 무대가 화면을 채우고, 말풍선은 딸기에 붙어 다닌다 */
+#stage { flex: 1 1 auto; position: relative; min-height: 0; }
+body.screen-mode #stage { position: fixed; inset: 0; }
+/* 숨은 말풍선 버튼은 투명하게 눌리지 않는다 */
+#bubble:not(.show) #bubble-actions button,
+#bubble:not(.show) #bubble-actions input,
+#bubble:not(.show) #bubble-actions form { pointer-events: none !important; }
+/* 긴 말풍선은 화면을 넘지 않고 글자만 스크롤된다 */
+#bubble { max-height: calc(100dvh - 24px); }
+#bubble.long #bubble-text {
+  max-height: 30dvh; overflow-y: auto; overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch; touch-action: pan-y; pointer-events: auto;
+}
+#bubble:not(.show) #bubble-text { pointer-events: none; }
+/* 가장자리에 붙으면 그쪽 모서리가 접히고, 꼬리는 딸기를 따라간다 */
+#bubble.edge-left { border-bottom-left-radius: 6px; }
+#bubble.edge-right { border-bottom-right-radius: 6px; }
+#bubble.below.edge-left { border-bottom-left-radius: 13px; border-top-left-radius: 6px; }
+#bubble.below.edge-right { border-bottom-right-radius: 13px; border-top-right-radius: 6px; }
+/* 옆에 붙을 때 꼬리는 딸기 쪽을 향한다 */
+#bubble.side-right::after {
+  left: -6px; right: auto; top: var(--tail-y, 50%); bottom: auto;
+  margin: -6px 0 0 0; box-shadow: -1px 1px 0 rgba(29, 36, 32, 0.06);
+}
+#bubble.side-left::after {
+  left: auto; right: -6px; top: var(--tail-y, 50%); bottom: auto;
+  margin: -6px 0 0 0; box-shadow: 1px -1px 0 rgba(29, 36, 32, 0.06);
+}
+#bubble.side-right { transform-origin: 0 var(--tail-y, 50%); }
+#bubble.side-left { transform-origin: 100% var(--tail-y, 50%); }

@@ -122,14 +122,47 @@ function tidyMessage(m) {
 }
 
 // 민감한 내용은 기억·검색·되읽기·밖으로 보내기에서 모두 막는다.
+function luhnOk(digits) {
+  let sum = 0, alt = false;
+  for (let i = digits.length - 1; i >= 0; i--) {
+    let d = digits.charCodeAt(i) - 48;
+    if (alt) { d *= 2; if (d > 9) d -= 9; }
+    sum += d; alt = !alt;
+  }
+  return digits.length >= 13 && sum % 10 === 0;
+}
 export function isSensitiveText(raw) {
   const t = String(raw || '');
-  if (/(비밀번호|암호|인증\s*번호|보안\s*코드|일회용\s*코드|주민\s*등록|계좌\s*번호|카드\s*번호|api\s*키|api\s*key|비밀번호는|otp)/i.test(t)) return true;
+  if (/(비밀번호|암호|인증\s*번호|보안\s*코드|일회용\s*코드|주민\s*등록|계좌\s*번호|카드\s*번호|api\s*키|api\s*key|otp)/i.test(t)) return true;
+  // 영어 비밀번호 말하기: "password is ...", "password: ...", "passcode is ..."
+  if (/\b(password|passwd|passcode)\s*(is|:|=)/i.test(t)) return true;
   if (/sk-ant-|sk-[A-Za-z0-9_-]{16,}/.test(t)) return true;
   const digits = t.replace(/[^0-9]/g, '');
-  // 전화번호·카드·계좌처럼 긴 숫자 묶음 (버스 번호 4자리는 해당 없음)
-  if (/(?:\d[\s-]?){9,}\d/.test(t)) return true;
   if (/(생년월일|주민번호)/.test(t) && digits.length >= 6) return true;
+  // 카드 뒷자리·끝자리만 말해도 막는다 (부분 카드번호)
+  if (/(카드|card)/i.test(t) && /(뒷자리|끝자리|마지막|last)/i.test(t) && digits.length >= 4) return true;
+  if (/(?:\*{2,}[\s.-]?\d{4}|\d{4}[\s.-]?\*{2,})/.test(t)) return true;   // 가려진 카드번호 조각
+  // 전화번호: 점·하이픈·띄어쓰기 구분 모두 (010.1234.5678, 02-123-4567 등)
+  if (/(?:\+?82[\s.-]?)?0?1[016789][\s.-]?\d{3,4}[\s.-]\d{4}(?!\d)/.test(t)) return true;
+  if (/(?:\+?82[\s.-]?)?0(?:2|[3-6][1-5]|70)[\s.-]\d{3,4}[\s.-]\d{4}(?!\d)/.test(t)) return true;
+  if (/^\s*(?:\+?82[\s.-]?)?01[016789]\d{7,8}\s*$/.test(t)) return true;   // 구분 없는 휴대폰 번호만 말한 경우
+  // 날짜(2026.12.16, 2026-12-16)는 숫자 묶음 검사에서 빼 둔다
+  const noDate = t.replace(/\b\d{4}[.-]\d{1,2}[.-]\d{1,2}\b/g, ' ');
+  // 카드번호처럼 네 자리씩 끊긴 묶음 (부분만 있어도 세 묶음부터)
+  if (/(?:\d{4}[\s.-]){2,}\d{2,4}(?!\d)/.test(noDate)) return true;
+  // 계좌번호처럼 하이픈으로 끊긴 긴 묶음 (주문·송장 맥락이면 아래에서 푼다)
+  const orderCtx = /(주문|송장|예약\s*번호|운송장|tracking|order)/i.test(t);
+  const moneyCtx = /(\d[\d,]*\s*(?:원|만원|억원|달러|엔|위안)|금액|가격|합계|총액)/.test(t);
+  if (!orderCtx && /\d{2,6}-\d{2,6}-\d{2,7}(?!\d)/.test(noDate) && digits.length >= 10) return true;
+  // 쉼표 금액(1,000,000,000원)은 금액으로 보고 푼다
+  const noMoney = noDate.replace(/\d{1,3}(?:,\d{3})+(?:\s*(?:원|만원|억원))?/g, ' ');
+  // 이어진 긴 숫자: 10자리 주문번호·금액은 풀고, 카드(Luhn)·주민·계좌급 길이만 막는다
+  for (const m of noMoney.matchAll(/\d{10,}/g)) {
+    const d = m[0];
+    if (luhnOk(d) && !orderCtx && !moneyCtx) return true;   // 카드번호 (주문·금액 맥락은 푼다)
+    if (d.length >= 12 && !orderCtx && !moneyCtx) return true;
+    if (d.length >= 13 && !moneyCtx) return true;      // 주민번호급은 주문 맥락이어도 막음
+  }
   return false;
 }
 

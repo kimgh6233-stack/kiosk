@@ -20,14 +20,23 @@ public final class SensitiveGuard {
             "카드번호", "계좌번호", "계좌비밀번호", "결제비밀번호", "간편비밀번호",
             "인증번호", "보안카드", "주민등록번호", "비밀번호", "otp", "cvc", "cvv"
     };
+    // 혼자 있어도 금융·결제·비밀번호 화면으로 보는 강한 이름입니다.
     private static final String[] SCREEN_LABELS = {
             "카드번호", "계좌비밀번호", "결제비밀번호", "간편비밀번호", "인증번호입력",
             "인증번호를입력", "보안카드", "주민등록번호", "비밀번호입력",
             "비밀번호를입력", "결제인증", "간편결제인증", "본인인증번호",
-            "cardnumber", "cardno", "cvv", "cvc", "otp", "password",
-            "결제하기", "결제창", "간편결제", "카드결제", "송금하기",
-            "이체하기", "본인인증", "인증하기"
+            "결제창", "cardnumber", "cardno"
     };
+    // 일반 앱 메뉴·버튼에도 흔한 약한 이름입니다. 하나만으로는 숨지 않고,
+    // 서로 다른 약한 이름이 두 개 이상 같이 보일 때만 결제 화면으로 봅니다.
+    // 예: 쇼핑 상품 화면의 "결제하기" 하나, 설정의 "본인인증" 하나는 숨지 않습니다.
+    private static final String[] WEAK_SCREEN_LABELS = {
+            "결제하기", "간편결제", "카드결제", "송금하기",
+            "이체하기", "본인인증", "인증하기", "인증번호"
+    };
+    // 영문 약자는 단어 조각으로만 봅니다. "hotpot" 속 otp, "footprint" 같은
+    // 일반 글자에 반응해 일반 앱에서 사라지지 않게 하기 위해서입니다.
+    private static final String[] TOKEN_LABELS = {"cvv", "cvc", "otp", "password"};
 
     private SensitiveGuard() {
     }
@@ -67,18 +76,49 @@ public final class SensitiveGuard {
                 && flat.length() > "비밀번호는".length() + 2) {
             return true;
         }
+        // "비밀번호 abcdef"처럼 숫자 없이 값만 말한 경우도 막습니다.
+        // "비밀번호 관리 방법"처럼 주제만 묻는 경우는 값으로 보지 않습니다.
+        int pw = flat.indexOf("비밀번호");
+        if (pw >= 0) {
+            String after = flat.substring(pw + "비밀번호".length());
+            String[] topics = {"관리방법", "변경방법", "바꾸는방법", "설정방법",
+                    "재설정방법", "잊어버렸", "잊은", "입력", "화면"};
+            boolean topic = false;
+            for (String t : topics) if (after.contains(t)) topic = true;
+            if (!topic && after.length() >= 3) return true;
+        }
         return false;
     }
 
-    /** 화면 제목·입력칸 이름이 금융·결제·비밀번호 화면을 가리키는지 봅니다. */
+    /**
+     * 화면 제목·입력칸 이름이 금융·결제·비밀번호 화면을 가리키는지 봅니다.
+     * 긴 숫자(주문번호·송장번호)만으로는 숨지 않습니다. 그런 숫자는
+     * 누르기·읽기 단계에서 따로 막고, 화면 숨김은 이름으로만 정합니다.
+     */
     public static boolean isSensitiveScreenLabel(String text) {
         if (text == null || text.trim().isEmpty() || text.length() > 80) return false;
-        if (containsSensitiveValue(text)) return true;
         String flat = compact(text);
         for (String label : SCREEN_LABELS) {
             if (flat.contains(label)) return true;
         }
+        String[] tokens = text.toLowerCase(java.util.Locale.US)
+                .split("[^a-z0-9]+");
+        for (String token : tokens) {
+            for (String label : TOKEN_LABELS) {
+                if (token.equals(label)) return true;
+            }
+        }
         return false;
+    }
+
+    /** 약한 결제 이름이 들어 있으면 그 이름을, 없으면 빈 글자를 돌려줍니다. */
+    public static String weakSensitiveScreenLabel(String text) {
+        if (text == null || text.trim().isEmpty() || text.length() > 80) return "";
+        String flat = compact(text);
+        for (String label : WEAK_SCREEN_LABELS) {
+            if (flat.contains(label)) return label;
+        }
+        return "";
     }
 
     /** 들은 말을 화면에 되보여 줄 때 민감한 값은 가립니다. */

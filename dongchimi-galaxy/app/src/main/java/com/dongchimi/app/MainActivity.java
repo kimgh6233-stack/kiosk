@@ -511,8 +511,9 @@ public class MainActivity extends Activity {
                 .setView(input)
                 .setPositiveButton("이 이름으로 정하기", (d, w) -> {
                     String name = input.getText().toString().trim();
-                    if (name.isEmpty()) {
-                        Toast.makeText(this, "이름을 적어 주세요.", Toast.LENGTH_SHORT).show();
+                    if (name.length() < 2) {
+                        Toast.makeText(this, "이름은 두 글자 이상으로 정해 주세요.",
+                                Toast.LENGTH_SHORT).show();
                         return;
                     }
                     if (NameStore.isBlockedName(name)) {
@@ -910,6 +911,10 @@ public class MainActivity extends Activity {
         pendingStart = false;
         getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit()
                 .putBoolean("pet_started_once", true).apply();
+        // 자동으로 뜬 뒤에도 숨기기 버튼을 바로 쓸 수 있게 상태를 다시 봅니다.
+        if (status != null) {
+            status.postDelayed(this::refreshStatus, 800);
+        }
         // 안내 완료 상태는 지우지 않습니다. 업데이트할 때마다 다시 켜라고 하지 않기 위해서입니다.
         status.setText("다 켜졌어요. 딸기가 화면 위에 떴어요.");
         speakGuide("다 켜졌어요. 저 왔어요.");
