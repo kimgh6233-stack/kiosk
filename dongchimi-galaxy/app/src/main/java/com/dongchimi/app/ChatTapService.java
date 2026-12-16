@@ -241,6 +241,13 @@ public class ChatTapService extends AccessibilityService {
         if (pkg.contains("systemui") || pkg.contains("inputmethod")) {
             markScreenChanged();
             if (keyboardTop > 0) clearBlocks();
+            // 최근 앱·알림창(systemui)으로 옮기면 직접 듣기는 즉시
+            // 끕니다. 키보드(inputmethod)는 같은 앱 안이라 그대로 둡니다.
+            // 금융·민감 숨김 상태는 여기서 풀지 않습니다.
+            if (pkg.contains("systemui")
+                    && type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+                OverlayService.onForegroundAppChanged(pkg);
+            }
             return;
         }
         if (pkg.equals(getPackageName())) {

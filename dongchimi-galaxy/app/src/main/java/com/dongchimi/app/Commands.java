@@ -1438,7 +1438,8 @@ public class Commands {
                 || flat.contains("삼각형") || flat.contains("부피")
                 || flat.contains("연비") || flat.contains("비율")
                 || flat.contains("제곱") || flat.contains("세제곱")
-                || flat.contains("할인율");
+                || flat.contains("할인율") || flat.contains("빗변")
+                || flat.contains("사다리꼴");
         if (um.find() && !unitGuarded && (flat.contains("바꿔")
                 || flat.contains("변환") || flat.contains("얼마")
                 || flat.contains("몇"))
@@ -2219,6 +2220,338 @@ public class Commands {
             }
             return r;
         }
+        // 제곱근(18차 추가): "25 제곱근 얼마", "루트 25 얼마"를 읽습니다.
+        // 제곱 분기가 "25제곱" 부분만 보고 제곱으로 답하지 않게 먼저 봅니다.
+        // "제곱근 구하지 마"는 앞의 하지 말라는 말 분기가 막고,
+        // "제곱근 싫어"도 계산하지 않습니다.
+        if ((flat.contains("제곱근")
+                || (flat.contains("루트")
+                    && (flat.contains("얼마") || flat.contains("값")
+                        || flat.contains("구해") || flat.contains("계산"))))
+                && !flat.contains("싫")) {
+            java.util.regex.Matcher root = java.util.regex.Pattern
+                    .compile("(마이너스)?(\\d+(?:\\.\\d+)?)의?제곱근")
+                    .matcher(flat);
+            java.util.regex.Matcher root2 = java.util.regex.Pattern
+                    .compile("(?:제곱근|루트)(마이너스)?(\\d+(?:\\.\\d+)?)")
+                    .matcher(flat);
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            boolean negative = false;
+            double v = -1;
+            if (root.find()) {
+                negative = root.group(1) != null;
+                v = Double.parseDouble(root.group(2));
+            } else if (root2.find()) {
+                negative = root2.group(1) != null;
+                v = Double.parseDouble(root2.group(2));
+            } else {
+                // "25 루트 얼마"처럼 순서를 바꿔 말해도 읽습니다.
+                java.util.regex.Matcher root3 = java.util.regex.Pattern
+                        .compile("(마이너스)?(\\d+(?:\\.\\d+)?)루트")
+                        .matcher(flat);
+                if (root3.find()) {
+                    negative = root3.group(1) != null;
+                    v = Double.parseDouble(root3.group(2));
+                }
+            }
+            if (v < 0) {
+                r.reply = "숫자와 함께 말해 주세요. 예를 들면 "
+                        + "25 제곱근 얼마예요.";
+            } else if (negative && v > 0) {
+                r.reply = "음수는 제곱근을 구할 수 없어요. "
+                        + "0 이상의 숫자로 말해 주세요.";
+            } else {
+                r.reply = round2(v) + "의 제곱근은 약 "
+                        + round2(Math.sqrt(v)) + "이에요.";
+            }
+            return r;
+        }
+        // 최대공약수·최소공배수(18차 추가): 계산만 합니다.
+        // "12랑 18 최대공약수", "12와 18 최소공배수"를 읽고,
+        // 둘 다 물으면 둘 다 답합니다.
+        if ((flat.contains("최대공약수") || flat.contains("최소공배수"))
+                && !flat.contains("싫") && !flat.contains("결제")
+                && !flat.contains("주문") && !flat.contains("송금")) {
+            java.util.List<Double> values =
+                    numberList(text == null ? flat : text);
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            boolean ok = values.size() == 2;
+            long a = 0;
+            long b = 0;
+            if (ok) {
+                double da = values.get(0);
+                double db = values.get(1);
+                ok = da == Math.floor(da) && db == Math.floor(db)
+                        && da >= 1 && db >= 1
+                        && da <= 100000 && db <= 100000;
+                a = Math.round(da);
+                b = Math.round(db);
+            }
+            if (!ok) {
+                r.reply = "1부터 100000 사이의 정수 두 개와 함께 "
+                        + "말해 주세요. 예를 들면 12랑 18 최대공약수예요.";
+                return r;
+            }
+            long x = a;
+            long y = b;
+            while (y != 0) {
+                long t = x % y;
+                x = y;
+                y = t;
+            }
+            long gcd = x;
+            long lcm = a / gcd * b;
+            StringBuilder sb = new StringBuilder();
+            sb.append(a).append("와 ").append(b).append("의 ");
+            boolean wrote = false;
+            if (flat.contains("최대공약수")) {
+                sb.append("최대공약수는 ").append(gcd);
+                wrote = true;
+            }
+            if (flat.contains("최소공배수")) {
+                if (wrote) sb.append(", ");
+                sb.append("최소공배수는 ").append(lcm);
+            }
+            sb.append("이에요.");
+            r.reply = sb.toString();
+            return r;
+        }
+        // 중앙값(18차 추가): "10, 30, 20 중앙값 얼마"를 읽습니다.
+        // 평균과 함께 물으면 둘 다 답합니다.
+        if (flat.contains("중앙값") && !flat.contains("싫")
+                && !flat.contains("결제") && !flat.contains("주문")
+                && !flat.contains("송금")
+                && !flat.contains("기온") && !flat.contains("연봉")
+                && !flat.contains("월급")) {
+            java.util.List<Double> values =
+                    numberList(text == null ? flat : text);
+            if (flat.contains("원") && wonAmounts(flat).size() >= 2) {
+                values = new java.util.ArrayList<>();
+                for (long a : wonAmounts(flat)) values.add((double) a);
+            }
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            if (values.size() > 20) {
+                r.reply = "숫자는 20개까지만 세어 드려요. "
+                        + "줄여서 다시 말해 주세요.";
+                return r;
+            }
+            if (values.size() < 2) {
+                r.reply = "숫자를 두 개 이상 함께 말해 주세요. "
+                        + "예를 들면 10, 30, 20 중앙값 얼마예요.";
+                return r;
+            }
+            java.util.List<Double> sorted =
+                    new java.util.ArrayList<>(values);
+            java.util.Collections.sort(sorted);
+            int n = sorted.size();
+            double median = n % 2 == 1
+                    ? sorted.get(n / 2)
+                    : (sorted.get(n / 2 - 1) + sorted.get(n / 2)) / 2;
+            StringBuilder sb = new StringBuilder();
+            sb.append(n).append("개 숫자의 중앙값은 ")
+                    .append(round2(median));
+            if (flat.contains("평균") || flat.contains("합계")
+                    || flat.contains("총합")) {
+                double sum = 0;
+                for (double v : values) sum += v;
+                if (flat.contains("평균")) {
+                    sb.append(", 평균은 ").append(round2(sum / n));
+                }
+                if (flat.contains("합계") || flat.contains("총합")) {
+                    sb.append(", 합계는 ").append(round2(sum));
+                }
+            }
+            sb.append("이에요.");
+            r.reply = sb.toString();
+            return r;
+        }
+        // 나머지 계산(18차 추가): "17 나누기 5 나머지 얼마",
+        // "17을 5로 나누면 나머지 얼마"를 읽습니다. 몫도 함께 답합니다.
+        // "나머지 돈"처럼 나누는 말이 없으면 계산으로 보지 않습니다.
+        if (flat.contains("나머지")
+                && (flat.contains("나누기") || flat.contains("나누면"))
+                && !flat.contains("싫") && !flat.contains("결제")
+                && !flat.contains("주문") && !flat.contains("송금")) {
+            java.util.regex.Matcher rem = java.util.regex.Pattern
+                    .compile("(\\d+)나누기(\\d+)")
+                    .matcher(flat);
+            java.util.regex.Matcher rem2 = java.util.regex.Pattern
+                    .compile("(\\d+)[을를]?(\\d+)(?:로|으로)나누면")
+                    .matcher(flat);
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            long a = -1;
+            long b = -1;
+            // 소수점 숫자를 정수 부분만 보고 계산하지 않고,
+            // 너무 긴 숫자는 읽다가 멈추지 않게 안내합니다.
+            boolean badNumber = flat.matches(".*\\d+\\.\\d+나누기.*")
+                    || flat.matches(".*나누기\\d+\\.\\d+.*");
+            if (!badNumber && rem.find()
+                    && rem.group(1).length() <= 15
+                    && rem.group(2).length() <= 15) {
+                a = Long.parseLong(rem.group(1));
+                b = Long.parseLong(rem.group(2));
+            } else if (!badNumber && rem2.find()
+                    && rem2.group(1).length() <= 15
+                    && rem2.group(2).length() <= 15) {
+                a = Long.parseLong(rem2.group(1));
+                b = Long.parseLong(rem2.group(2));
+            }
+            if (a < 0 || b < 0) {
+                r.reply = "나눌 숫자와 나누는 숫자를 함께 말해 주세요. "
+                        + "예를 들면 17 나누기 5 나머지 얼마예요.";
+            } else if (b == 0) {
+                r.reply = "0으로 나눌 수 없어요. 나누는 숫자를 "
+                        + "다시 말해 주세요.";
+            } else {
+                r.reply = a + " 나누기 " + b + "는 몫이 " + (a / b)
+                        + ", 나머지는 " + (a % b) + "이에요.";
+            }
+            return r;
+        }
+        // 팩토리얼(18차 추가): "5 팩토리얼 얼마"를 읽습니다.
+        // 소수점 숫자를 정수 부분만 보고 계산하지 않습니다.
+        if (flat.contains("팩토리얼") && !flat.contains("싫")) {
+            java.util.regex.Matcher fact = java.util.regex.Pattern
+                    .compile("(\\d+)팩토리얼|팩토리얼(\\d+)")
+                    .matcher(flat);
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            if (flat.matches(".*\\d+\\.\\d+팩토리얼.*")
+                    || flat.contains("마이너스")) {
+                r.reply = "팩토리얼은 0 이상의 정수로 말해 주세요. "
+                        + "예를 들면 5 팩토리얼 얼마예요.";
+                return r;
+            }
+            if (!fact.find()) {
+                r.reply = "숫자와 함께 말해 주세요. 예를 들면 "
+                        + "5 팩토리얼 얼마예요.";
+                return r;
+            }
+            String factDigits = fact.group(1) != null
+                    ? fact.group(1) : fact.group(2);
+            if (factDigits.length() > 3) {
+                r.reply = "20까지만 계산할 수 있어요. "
+                        + "더 작은 숫자로 말해 주세요.";
+                return r;
+            }
+            long n = Long.parseLong(factDigits);
+            if (n > 20) {
+                r.reply = "20까지만 계산할 수 있어요. "
+                        + "더 작은 숫자로 말해 주세요.";
+                return r;
+            }
+            long out = 1;
+            for (long i = 2; i <= n; i++) out *= i;
+            r.reply = n + " 팩토리얼은 " + out + "이에요.";
+            return r;
+        }
+        // 소수 판별(18차 추가): "17 소수야"를 읽습니다.
+        // 소수점과 "17명 소수" 같은 말은 소수 판별이 아닙니다.
+        if (flat.contains("소수") && !flat.contains("소수점")
+                && !flat.contains("싫")) {
+            java.util.regex.Matcher prime = java.util.regex.Pattern
+                    .compile("(\\d+)소수(야|인가|인지|예요|이에요|판별)")
+                    .matcher(flat);
+            if (prime.find()
+                    && !flat.matches(".*\\d+\\.\\d+소수.*")) {
+                if (prime.group(1).length() > 13) {
+                    Result big = new Result();
+                    big.mode = FeatureCatalog.VOICE;
+                    big.reply = "숫자가 너무 커요. 더 작은 숫자로 "
+                            + "말해 주세요.";
+                    return big;
+                }
+                long n = Long.parseLong(prime.group(1));
+                Result r = new Result();
+                r.mode = FeatureCatalog.VOICE;
+                if (n > 1000000000000L) {
+                    r.reply = "숫자가 너무 커요. 더 작은 숫자로 "
+                            + "말해 주세요.";
+                    return r;
+                }
+                boolean isPrime = n >= 2;
+                for (long i = 2; isPrime && i * i <= n; i++) {
+                    if (n % i == 0) isPrime = false;
+                }
+                r.reply = n + (isPrime
+                        ? "은 소수예요."
+                        : "은 소수가 아니에요.");
+                return r;
+            }
+        }
+        // 빗변 길이(18차 추가): "가로 3미터 세로 4미터 빗변 길이"를
+        // 읽습니다. 넓이도 함께 물으면 둘 다 답합니다.
+        if (flat.contains("빗변") && !flat.contains("싫")) {
+            java.util.regex.Matcher hyp = java.util.regex.Pattern
+                    .compile("(?:가로|세로)?(\\d+(?:\\.\\d+)?)"
+                            + "(센티미터|미터|cm)(?:가로|세로)?"
+                            + "(\\d+(?:\\.\\d+)?)(센티미터|미터|cm)")
+                    .matcher(flat);
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            if (hyp.find()) {
+                double w = Double.parseDouble(hyp.group(1))
+                        / ("미터".equals(hyp.group(2)) ? 1 : 100);
+                double h = Double.parseDouble(hyp.group(3))
+                        / ("미터".equals(hyp.group(4)) ? 1 : 100);
+                if (w <= 0 || h <= 0) {
+                    r.reply = "가로와 세로 길이를 다시 말해 주세요.";
+                } else {
+                    StringBuilder sb = new StringBuilder();
+                    sb.append("가로 ").append(round2(w))
+                            .append("미터, 세로 ").append(round2(h))
+                            .append("미터의 빗변 길이는 약 ")
+                            .append(round2(Math.sqrt(w * w + h * h)))
+                            .append("미터");
+                    if (flat.contains("넓이")
+                            || flat.contains("면적")) {
+                        sb.append(", 넓이는 ").append(round2(w * h))
+                                .append("제곱미터");
+                    }
+                    sb.append("예요.");
+                    r.reply = sb.toString();
+                }
+            } else {
+                r.reply = "가로와 세로 길이를 함께 말해 주세요. "
+                        + "예를 들면 가로 3미터 세로 4미터 빗변 길이예요.";
+            }
+            return r;
+        }
+        // 사다리꼴 넓이(18차 추가): 윗변·아랫변·높이를 순서와
+        // 상관없이 읽습니다.
+        if (flat.contains("사다리꼴") && !flat.contains("싫")) {
+            String[] labels = {"윗변", "아랫변", "높이"};
+            double[] sides = {-1, -1, -1};
+            for (int i = 0; i < labels.length; i++) {
+                java.util.regex.Matcher side = java.util.regex.Pattern
+                        .compile(labels[i] + "(\\d+(?:\\.\\d+)?)"
+                                + "(센티미터|미터|cm)")
+                        .matcher(flat);
+                if (side.find()) {
+                    sides[i] = Double.parseDouble(side.group(1))
+                            / ("미터".equals(side.group(2)) ? 1 : 100);
+                }
+            }
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            if (sides[0] <= 0 || sides[1] <= 0 || sides[2] <= 0) {
+                r.reply = "윗변, 아랫변, 높이를 함께 말해 주세요. "
+                        + "예를 들면 윗변 3미터 아랫변 5미터 "
+                        + "높이 4미터 사다리꼴 넓이예요.";
+            } else {
+                double area = (sides[0] + sides[1]) / 2 * sides[2];
+                r.reply = "윗변 " + round2(sides[0]) + "미터, 아랫변 "
+                        + round2(sides[1]) + "미터, 높이 "
+                        + round2(sides[2]) + "미터 사다리꼴 넓이는 "
+                        + round2(area) + "제곱미터, 약 "
+                        + round2(area / 3.30579) + "평이에요.";
+            }
+            return r;
+        }
         // 합계·가장 큰 수·가장 작은 수(16차 추가): 계산만 합니다.
         // "10, 20, 30 합계 얼마", "10, 20, 30 가장 큰 수"에 답합니다.
         // 합계와 평균을 함께 물으면 둘 다 답합니다.
@@ -2827,6 +3160,7 @@ public class Commands {
         // "2 세제곱 얼마"를 읽습니다. 제곱미터는 넓이 분기가 맡습니다.
         if ((flat.contains("제곱") || flat.contains("세제곱"))
                 && !flat.contains("제곱미터") && !flat.contains("세제곱미터")
+                && !flat.contains("제곱근")
                 && !flat.contains("싫")) {
             java.util.regex.Matcher power = java.util.regex.Pattern
                     .compile("(마이너스)?(\\d+(?:\\.\\d+)?)의?"

@@ -746,9 +746,9 @@ export function planTravel(dx, dy, { urgent = false } = {}) {
 // 같은 기능을 공통 핵심에 올리고, 표면(surface)마다 필요한 것만 연다.
 // mupa: 삼성 패드·폰 오버레이 / dalgi: 아이폰 화면 안 테스트 / luna: 웹 안내
 export const DAEPA_FEATURES = {
-  mupa: { timer: true, calc: true, datetime: true, play: true, quiet: true, unit: true, dday: true, habit: true, today: true, shopping: true, todo: true, pick: true, weather: true, rest: true, companion: true, transit: true, overlayTap: true, iconGuide: true, webGuide: false },
-  dalgi: { timer: true, calc: true, datetime: true, play: true, quiet: true, unit: true, dday: true, habit: true, today: true, shopping: true, todo: true, pick: true, weather: true, rest: true, companion: true, transit: true, overlayTap: false, iconGuide: true, webGuide: false },
-  luna: { timer: true, calc: true, datetime: true, play: true, quiet: true, unit: true, dday: true, habit: true, today: true, shopping: true, todo: true, pick: true, weather: true, rest: true, companion: true, transit: false, overlayTap: false, iconGuide: false, webGuide: true },
+  mupa: { worldclock: true, calendar: true, timer: true, calc: true, datetime: true, play: true, quiet: true, unit: true, dday: true, habit: true, today: true, shopping: true, todo: true, pick: true, weather: true, rest: true, companion: true, transit: true, overlayTap: true, iconGuide: true, webGuide: false },
+  dalgi: { worldclock: true, calendar: true, timer: true, calc: true, datetime: true, play: true, quiet: true, unit: true, dday: true, habit: true, today: true, shopping: true, todo: true, pick: true, weather: true, rest: true, companion: true, transit: true, overlayTap: false, iconGuide: true, webGuide: false },
+  luna: { worldclock: true, calendar: true, timer: true, calc: true, datetime: true, play: true, quiet: true, unit: true, dday: true, habit: true, today: true, shopping: true, todo: true, pick: true, weather: true, rest: true, companion: true, transit: false, overlayTap: false, iconGuide: false, webGuide: true },
 };
 export function featureEnabled(surface, feature) {
   return !!(DAEPA_FEATURES[surface] && DAEPA_FEATURES[surface][feature]);
@@ -1231,6 +1231,7 @@ export function parseCompanion(text) {
   }
   if (/^(?:명언|좋은\s*말|격언)(?:\s*(?:하나|한\s*마디))?\s*(?:해줘|해|말해줘|들려줘)?$/.test(t)) return { action: 'fun_line', kind: 'quote' };
   if (/^(?:농담|웃긴\s*이야기|재밌는\s*이야기)(?:\s*(?:하나))?\s*(?:해줘|해|말해줘|들려줘)?$/.test(t)) return { action: 'fun_line', kind: 'joke' };
+  if (/^초성\s*퀴즈(?:\s*(?:하나))?\s*(?:내줘|내|풀자|하자)?$/.test(t)) return { action: 'fun_line', kind: 'chosung' };
   if (/^(?:퀴즈|문제)(?:\s*(?:하나))?\s*(?:내줘|내|풀자|하자)?$/.test(t)) return { action: 'fun_line', kind: 'quiz' };
   if (/^(?:심심해|심심하다|심심해요)$/.test(t)) return { action: 'empathy', kind: 'bored' };
   if (/^(?:졸려|졸리다|졸려요|졸음\s*와)(?:\s*죽겠어)?$/.test(t)) return { action: 'empathy', kind: 'sleepy' };
@@ -1251,9 +1252,88 @@ export function parseCompanion(text) {
     || /^예쁜\s*표정\s*(?:지어줘|보여줘)$/.test(t)) return { action: 'face_request', face: 'happy' };
   return null;
 }
+// 세계 시간: 기기 시간대로 정확히 계산한다(지어내지 않음). "뉴욕 지금 몇 시야"가
+// 우리 시간으로 답하던 것을 바로잡는다.
+export const WORLD_CITIES = [
+  ['뉴욕', 'America/New_York'], ['로스앤젤레스', 'America/Los_Angeles'], ['엘에이', 'America/Los_Angeles'],
+  ['샌프란시스코', 'America/Los_Angeles'], ['시카고', 'America/Chicago'], ['토론토', 'America/Toronto'],
+  ['하와이', 'Pacific/Honolulu'], ['런던', 'Europe/London'], ['파리', 'Europe/Paris'], ['베를린', 'Europe/Berlin'],
+  ['모스크바', 'Europe/Moscow'], ['두바이', 'Asia/Dubai'], ['방콕', 'Asia/Bangkok'], ['하노이', 'Asia/Ho_Chi_Minh'],
+  ['싱가포르', 'Asia/Singapore'], ['홍콩', 'Asia/Hong_Kong'], ['타이베이', 'Asia/Taipei'], ['마닐라', 'Asia/Manila'],
+  ['베이징', 'Asia/Shanghai'], ['상하이', 'Asia/Shanghai'], ['도쿄', 'Asia/Tokyo'], ['시드니', 'Australia/Sydney'],
+];
+export function parseWorldClock(text) {
+  const t = String(text || '').trim();
+  if (/^세계\s*시간(?:\s*(?:알려줘|알려|보여줘|보여))?$/.test(t)) return { action: 'world_clock', cities: [['뉴욕', 'America/New_York'], ['런던', 'Europe/London'], ['도쿄', 'Asia/Tokyo']] };
+  for (const [name, tz] of WORLD_CITIES) {
+    if (new RegExp(`^${name}(?:은|는|이|가)?\\s*(?:지금|현재)?\\s*(?:몇\\s*시(?:야|예요|인가요)?|시간(?:\\s*(?:알려줘|알려|뭐야))?)$`).test(t)) {
+      return { action: 'world_clock', cities: [[name, tz]] };
+    }
+  }
+  return null;
+}
+export function formatWorldClock(cmd, now = new Date()) {
+  const parts = (cmd.cities || []).map(([name, tz]) => {
+    const f = new Intl.DateTimeFormat('ko-KR', { timeZone: tz, month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
+    return `${name}은 지금 ${f.format(now)}이에요.`;
+  });
+  return parts.join('\n');
+}
+// 달력 계산: 올해 남은 날·이번 달 마지막 날·윤년을 달력으로 정확히 센다.
+export function parseCalendar(text) {
+  const t = String(text || '').trim();
+  if (/^(?:올해|금년)\s*(?:몇\s*일\s*)?(?:남았어|남았나요|남은\s*날|남은\s*일수)(?:\s*(?:알려줘|알려))?$/.test(t)) return { action: 'calendar', kind: 'year_left' };
+  if (/^(?:올해|금년)\s*(?:몇\s*일\s*)?(?:지났어|지난\s*날|지난\s*일수)(?:\s*(?:알려줘|알려))?$/.test(t)) return { action: 'calendar', kind: 'year_passed' };
+  if (/^이번\s*달\s*(?:며칠까지\s*있어|마지막\s*날(?:은|이)?\s*(?:며칠이야|언제야)?|며칠까지야)(?:\s*(?:알려줘|알려))?$/.test(t)) return { action: 'calendar', kind: 'month_last' };
+  if (/^이번\s*달\s*(?:며칠|몇\s*일)\s*남았어(?:\s*(?:알려줘|알려))?$/.test(t)) return { action: 'calendar', kind: 'month_left' };
+  if (/^(?:올해|금년|내년)\s*윤년(?:이야|인가요|인지\s*알려줘)?$/.test(t)) return { action: 'calendar', kind: 'leap', next: /^내년/.test(t) };
+  return null;
+}
+export function formatCalendar(cmd, now = new Date()) {
+  const y = now.getFullYear(), mo = now.getMonth(), d = now.getDate();
+  const dayMs = 86400000;
+  if (cmd.kind === 'year_left' || cmd.kind === 'year_passed') {
+    const start = new Date(y, 0, 1), end = new Date(y, 11, 31);
+    const passed = Math.round((new Date(y, mo, d) - start) / dayMs) + 1;
+    const total = Math.round((end - start) / dayMs) + 1;
+    return cmd.kind === 'year_left'
+      ? `올해는 ${total}일 중 ${passed}일째예요. ${total - passed}일 남았어요.`
+      : `올해는 ${total}일 중 ${passed}일째예요.`;
+  }
+  if (cmd.kind === 'month_last' || cmd.kind === 'month_left') {
+    const last = new Date(y, mo + 1, 0).getDate();
+    return cmd.kind === 'month_last'
+      ? `이번 달(${mo + 1}월)은 ${last}일까지 있어요.`
+      : `이번 달은 ${last}일까지 있고, 오늘(${d}일)부터 ${last - d}일 남았어요.`;
+  }
+  if (cmd.kind === 'leap') {
+    const yy = y + (cmd.next ? 1 : 0);
+    const leap = (yy % 4 === 0 && yy % 100 !== 0) || yy % 400 === 0;
+    return leap ? `${yy}년은 윤년이라 2월이 29일까지 있어요.` : `${yy}년은 윤년이 아니라 2월이 28일까지 있어요.`;
+  }
+  return '';
+}
+// 시간 차이: "9시부터 18시까지 몇 시간", "오전 9시부터 오후 6시까지 몇 시간"
+export function parseTimeDiff(text) {
+  const t = String(text || '').trim();
+  const m = t.match(/^(오전|오후|아침|저녁|밤|새벽)?\s*(\d{1,2})시(?:\s*(\d{1,2})분)?부터\s*(오전|오후|아침|저녁|밤|새벽)?\s*(\d{1,2})시(?:\s*(\d{1,2})분)?까지\s*(?:몇\s*시간|얼마나\s*걸려|몇\s*분)?(?:야|예요|인가요)?$/);
+  if (!m) return null;
+  const toMin = (ampm, h, min) => {
+    let hh = Number(h) % 24;
+    if ((ampm === '오후' || ampm === '저녁' || ampm === '밤') && hh < 12) hh += 12;
+    if ((ampm === '오전' || ampm === '아침' || ampm === '새벽') && hh === 12) hh = 0;
+    return hh * 60 + Number(min || 0);
+  };
+  let diff = toMin(m[4], m[5], m[6]) - toMin(m[1], m[2], m[3]);
+  if (diff < 0) diff += 1440;   // 자정을 넘기면 다음 날까지로 센다
+  const h = Math.floor(diff / 60), min = diff % 60;
+  const label = min ? `${h}시간 ${min}분` : `${h}시간`;
+  return { action: 'calc', expr: `${m[1] || ''}${m[2]}시${m[3] ? ' ' + m[3] + '분' : ''}부터 ${m[4] || ''}${m[5]}시${m[6] ? ' ' + m[6] + '분' : ''}까지`, result: diff / 60, resultLabel: label };
+}
 export function parseDaepaFeature(text) {
   if (isNegatedCommand(text)) return { action: 'negated' };   // 부정문은 어느 표면에서도 실행하지 않는다
   return parseCompanion(text) || parseShopping(text) || parseTodo(text) || parseHabit(text) || parseToday(text) || parseDday(text) || parseUnit(text)
+    || parseWorldClock(text) || parseCalendar(text) || parseTimeDiff(text)
     || parseTimer(text) || parseCalc(text) || parseDateTime(text) || parseWeather(text) || parseRest(text)
     || parsePick(text) || parsePlay(text) || parseQuiet(text);
 }

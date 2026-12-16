@@ -57,6 +57,7 @@ public class VoiceActivity extends Activity {
     // 다른 앱으로 나갔다가 돌아온 것만으로는 마이크가 다시 켜지지 않습니다.
     private boolean explicitListenArmed = false;
     private boolean wentToMicSettings = false;
+    private long wentToMicSettingsAt = 0L;
     private boolean micGuideSpoken = false;
     private static final int REQ_MIC = 21;
     private String pendingCallWho;
@@ -133,6 +134,7 @@ public class VoiceActivity extends Activity {
         closeButton.setVisibility(View.GONE);
         micSettingsButton = bigButton("마이크 켜는 화면으로 가기", v -> {
             wentToMicSettings = true;
+            wentToMicSettingsAt = System.currentTimeMillis();
             try {
                 Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                         Uri.parse("package:" + getPackageName()));
@@ -334,6 +336,13 @@ public class VoiceActivity extends Activity {
             startListening();
         }
         // 마이크 켜는 화면에 직접 다녀온 경우에만 돌아와서 듣기 시작합니다.
+        // 설정에 다녀온 지 오래됐으면(다른 앱을 거쳐 한참 뒤 돌아온
+        // 경우) 저절로 켜지 않고 다시 말하기 버튼을 보여 줍니다.
+        if (wentToMicSettings
+                && System.currentTimeMillis() - wentToMicSettingsAt > 180000L) {
+            wentToMicSettings = false;
+            retryShown = false;
+        }
         if (wentToMicSettings && !handled && !listening
                 && checkSelfPermission(Manifest.permission.RECORD_AUDIO)
                         == PackageManager.PERMISSION_GRANTED

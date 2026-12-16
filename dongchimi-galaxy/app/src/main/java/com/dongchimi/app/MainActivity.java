@@ -135,7 +135,11 @@ public class MainActivity extends Activity {
                     .putBoolean("wake_listening", now).commit();
             if (!now) OverlayService.stopWakeListeningNow();
             if (OverlayService.isRunning()) {
-                try { startService(new Intent(this, OverlayService.class)); }
+                try {
+                    Intent wakeSvc = new Intent(this, OverlayService.class);
+                    wakeSvc.putExtra("user_launch", true);
+                    startService(wakeSvc);
+                }
                 catch (Exception ignored) { }
             }
             wakeButton[0].setText(wakeLabel());
@@ -922,6 +926,7 @@ public class MainActivity extends Activity {
             return;
         }
         Intent svc = new Intent(this, OverlayService.class);
+        svc.putExtra("user_launch", true);
         try {
             if (Build.VERSION.SDK_INT >= 26) {
                 startForegroundService(svc);

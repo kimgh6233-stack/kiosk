@@ -3792,6 +3792,10 @@ public class OverlayService extends Service {
                     ArrayList<String> command = new ArrayList<>();
                     command.add(text);
                     handler.postDelayed(() -> {
+                        // 늦게 온 명령은 숨김·종료·금융·화면 꺼짐 뒤에
+                        // 실행하지 않습니다. 마이크도 되살리지 않습니다.
+                        if (destroyed || micSuppressed || overlayBlocked()
+                                || !screenOn()) return;
                         inlineHandled = false;
                         inlineMissCount = 0;
                         handleInlineHeard(command);
@@ -3816,6 +3820,10 @@ public class OverlayService extends Service {
                 ArrayList<String> command = new ArrayList<>();
                 command.add(rest);
                 handler.postDelayed(() -> {
+                    // 늦게 온 명령은 숨김·종료·금융·화면 꺼짐 뒤에
+                    // 실행하지 않습니다. 마이크도 되살리지 않습니다.
+                    if (destroyed || micSuppressed || overlayBlocked()
+                            || !screenOn()) return;
                     inlineHandled = false;
                     inlineMissCount = 0;
                     handleInlineHeard(command);
@@ -4436,10 +4444,11 @@ public class OverlayService extends Service {
                 stopSelf();
                 return START_NOT_STICKY;
             }
-            if (!petHidden() && action == null) {
+            if (!petHidden() && action == null
+                    && intent.getBooleanExtra("user_launch", false)) {
                 // 사용자가 직접 다시 띄운 경우에만 억제를 풉니다.
-                // 알림 말풍선·교통 안내 같은 액션 명령이 숨김·종료 뒤
-                // 마이크를 되살리지 않습니다.
+                // 알림 말풍선·교통 안내·부팅·업데이트 같은 늦은 신호가
+                // 숨김·종료 뒤 마이크를 되살리지 않습니다.
                 micSuppressed = false;
             } else if (petHidden()) {
                 stopAllListeningNow();

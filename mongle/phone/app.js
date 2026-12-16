@@ -1,8 +1,8 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, isNegatedCommand, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays } from './commands.js?v=75';
-import { FACE_3D } from './faces3d.js?v=75';
+import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays } from './commands.js?v=76';
+import { FACE_3D } from './faces3d.js?v=76';
 
-const VER = '75';             // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
+const VER = '76';             // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
 let lastErrorToastAt = 0;
 function showToast(message, ms = 4200) {
   try {
@@ -1367,6 +1367,7 @@ function resumeMic() {
 }
 let tapInterrupt = false;   // 아이콘 터치가 듣기를 끊었을 때 안내가 다시 뜨지 않게
 function listen(auto = false) {
+  if (auto && !wakeArmed) return;   // 자동 듣기는 이름 호출을 직접 켠 경우에만. 글자로 부른 경우 등에는 켜지 않는다
   if (window.__dongchimiUpdatePending) return;   // 옛 코드 화면에서는 마이크를 켜지 않는다
   if (!micForeground() || overlayOpen()) return;
   if (!auto) primeSpeech();
@@ -1480,7 +1481,7 @@ function scheduleWake(ms = 250) {
 function setWakeState() {
   if (listening || cmdMode) return;
   if (!Rec) { setListenState('이 화면에서는 바로 듣기가 안 돼요 · 딸기를 두 번 눌러 주세요'); return; }
-  if (!store.wake) { setListenState('마이크 꺼져 있어요 · 딸기를 두 번 누르면 들어요'); return; }
+  if (!wakeArmed) { setListenState('마이크 꺼져 있어요 · 딸기를 두 번 누르면 들어요'); return; }
   if (wakeBlocked || wakeDeaf) { setListenState('마이크가 막혔어요 · 화면을 한 번 눌러 주세요'); return; }
   if (wakeRec) setListenState(`계속 듣고 있어요 · "${petCall()}" 하고 불러 주세요`, true);
 }
@@ -1653,7 +1654,7 @@ setInterval(() => {
   // 감시: 숨겼는데 인식기·스트림이 남아 있으면 그 자리에서 모두 끈다(이벤트를 놓친 경우까지).
   const mustStopMic = document.hidden || micSuspended || !micWindowFocused || !!window.__dongchimiUpdatePending;
   if ((mustStopMic && (liveRecognizers.size || liveMicStreams.size || diagAudioCtx))
-      || (!store.wake && !diagRunning && wakeRec)) {   // 두 번 눌러 듣기(rec)는 이름 호출이 꺼져 있어도 사용자 직접 듣기라 끄지 않는다
+      || (!wakeArmed && !diagRunning && wakeRec)) {   // 두 번 눌러 듣기(rec)는 이름 호출이 꺼져 있어도 사용자 직접 듣기라 끄지 않는다
     // 숨김·초점 잃음이면 등록부의 인식기까지 매번 다시 끈다(시작이 늦은 인식기 포함).
     // 이름 호출이 꺼져 있어도 음성 점검(diagRunning) 마이크는 이 감시가 끄지 않는다.
     stopAllMic({ suspend: mustStopMic });
@@ -1673,7 +1674,10 @@ function releaseUpdateHold(newer) {
   }
   if (!updateHold) return;
   updateHold = false;
-  if (store.wake && Rec) { wakeArmed = true; scheduleWake(0); }
+  // 예전에 켜 둔 이름 호출 설정이 남아 있어도 앱을 열 때 마이크를 자동으로 켜지 않는다.
+  // 이름 호출은 이번 실행에서 설정에서 직접 켠 경우에만 듣기 시작한다(자동 켜짐 재발 방지).
+  wakeArmed = false;
+  setWakeState();
 }
 // index 앞단 확인이 늦게(2.5초 뒤) 새 버전을 찾으면, 이미 듣기 시작한 옛 화면도 그 자리에서 끈다.
 addEventListener('dongchimi-update-pending', () => { updateHold = true; suspendMic(); });
@@ -1684,7 +1688,7 @@ document.addEventListener('pointerdown', (e) => {
   micWindowFocused = true;   // 화면을 직접 누른 것은 이 앱이 앞에 있다는 뜻이다
   if (!window.__dongchimiUpdatePending) updateHold = false;   // 새 버전이 있는데 못 갈아탄 상태면 눌러도 옛 마이크를 켜지 않는다
   if (micSuspended && !document.hidden) resumeMic();
-  if (!store.wake || !Rec || !micForeground()) return;   // 화면을 눌렀다고 마이크를 켜지 않는다
+  if (!store.wake || !wakeArmed || !Rec || !micForeground()) return;   // 화면을 눌렀다고 마이크를 켜지 않는다(이번 실행에서 직접 켠 경우만 재시도)
   // 이름 호출을 켠 경우에만, 막혔던 듣기를 직접 누른 김에 다시 시도한다.
   if (wakeDeaf && Date.now() - wakeDeafAt < 20000 && !(e.target.closest && e.target.closest('#pet'))) return;
   if (wakeBlocked || wakeDeaf) {
@@ -1720,7 +1724,7 @@ function voiceFallback(blocked, code = '') {
   st.busy = false;
   if (!micForeground()) return;   // 숨은 상태에서는 안내 말풍선도, 재시작 예약도 하지 않는다
   voiceFails += 1;   // 듣기·이름 호출 어느 길로 실패해도 같은 기준으로 센다
-  setListenState(blocked ? '마이크가 막혔어요 · 딸기를 두 번 눌러 주세요' : (store.wake ? '잘 못 들었어요 · 계속 듣고 있어요' : '잘 못 들었어요 · 딸기를 두 번 누르면 다시 들어요'), !blocked && store.wake);
+  setListenState(blocked ? '마이크가 막혔어요 · 딸기를 두 번 눌러 주세요' : (wakeArmed ? '잘 못 들었어요 · 계속 듣고 있어요' : '잘 못 들었어요 · 딸기를 두 번 누르면 다시 들어요'), !blocked && wakeArmed);
   if (!blocked) scheduleWake(250);   // 못 들어도 멈추지 않고 다시 듣는다
   setFace('sad', 1800);
   // 못 들었을 때: 주변 소리 안내 (API 키 안내는 반복하지 않음)
@@ -1892,7 +1896,7 @@ async function handle(text) {
   setFace('think');
   say('생각 중', { speak: false });
   try {
-    const { askClaude } = await import('./brain.js?v=75');
+    const { askClaude } = await import('./brain.js?v=76');
     history.push({ role: 'user', content: text });
     const out = await askClaude(store.key, history.slice(-8));
     // 카톡 문장은 대화 기록에 남기지 않음 (보낸 말 자리도 가림으로 바꾼다)
@@ -1901,7 +1905,7 @@ async function handle(text) {
     run(out, out.reply);
   } catch (err) {
     history.pop();
-    const brain = await import('./brain.js?v=75').catch(() => null);
+    const brain = await import('./brain.js?v=76').catch(() => null);
     let msg = '지금은 대답이 어려워요. 잠시 뒤에 다시 불러 주세요.';
     if (brain && brain.isAuthError(err)) msg = 'API 키가 맞지 않아요. 설정에서 다시 넣어 주세요.';
     else if (brain && brain.isRateLimit(err)) msg = '요청이 많아 잠깐 쉬어야 해요. 조금 뒤에 불러 주세요.';
@@ -2147,7 +2151,7 @@ function run(cmd, reply) {
       setFace('listen');
       say('네! 뭘 하고 싶으세요?');
       st.busy = false;
-      setTimeout(() => { if (!listening && !pending && micForeground()) listen(true); }, 1700);   // 이름만 부른 뒤 한 번 듣기. 숨은 상태에서는 켜지 않는다
+      if (wakeArmed) setTimeout(() => { if (!listening && !pending && micForeground()) listen(true); }, 1700);   // 이름 호출을 직접 켠 경우에만 이어 듣는다. 글자로 부른 경우에는 마이크를 켜지 않는다
       break;
     case 'bus':
       askBusDirection(cmd.no, cmd.dir);
@@ -2241,7 +2245,19 @@ function run(cmd, reply) {
     case 'calc':
       if (!featureEnabled(DAEPA_SURFACE, 'calc')) { done(); break; }
       setFace('think', 1400);
-      say(cmd.error ? cmd.error + '.' : `${cmd.expr}은 ${formatCalcResult(cmd.result)}이에요.`, { ms: 4500 });
+      say(cmd.error ? cmd.error + '.' : `${cmd.expr}은 ${cmd.resultLabel || formatCalcResult(cmd.result)}이에요.`, { ms: 4500 });
+      done();
+      break;
+    case 'world_clock':
+      if (!featureEnabled(DAEPA_SURFACE, 'worldclock') || document.hidden || sensitiveFolderOpen()) { done(); break; }
+      setFace('happy', 1600);
+      say(formatWorldClock(cmd), { ms: 5500 });
+      done();
+      break;
+    case 'calendar':
+      if (!featureEnabled(DAEPA_SURFACE, 'calendar') || document.hidden || sensitiveFolderOpen()) { done(); break; }
+      setFace('happy', 1600);
+      say(formatCalendar(cmd), { ms: 5500 });
       done();
       break;
     case 'datetime': {
@@ -2442,7 +2458,7 @@ function run(cmd, reply) {
     case 'help': {
       if (!featureEnabled(DAEPA_SURFACE, 'companion')) { done(); break; }
       setFace('happy', 2000);
-      say('이렇게 말해 보세요.\n· "카톡 열어줘" 앱 열기\n· "5분 뒤에 알려줘" 타이머\n· "버스 언제 와" 교통 안내\n· "장보기 목록에 우유 넣어줘"\n· "이리 와", "비켜줘", "웃어줘"\n· "응원해줘", "춤춰줘", "여기 있어줘"\n· "명언 해줘", "농담 해줘", "퀴즈 내줘"\n말로 하려면 저를 두 번 눌러 주세요. 이름 호출은 설정에서 켤 수 있어요.', { ms: 9000, speak: false });
+      say('이렇게 말해 보세요.\n· "카톡 열어줘" 앱 열기\n· "5분 뒤에 알려줘" 타이머\n· "버스 언제 와" 교통 안내\n· "장보기 목록에 우유 넣어줘"\n· "이리 와", "비켜줘", "웃어줘"\n· "응원해줘", "춤춰줘", "여기 있어줘"\n· "명언 해줘", "농담 해줘", "퀴즈 내줘"\n· "뉴욕 지금 몇 시야", "올해 몇 일 남았어"\n말로 하려면 저를 두 번 눌러 주세요. 이름 호출은 설정에서 켤 수 있어요.', { ms: 9000, speak: false });
       done();
       break;
     }
@@ -2472,6 +2488,7 @@ function run(cmd, reply) {
       const fun = {
         quote: ['오늘 하루도 천천히, 그래도 앞으로 가요.', '작은 걸음이 모이면 큰 길이 돼요.', '쉬어 가는 것도 앞으로 가는 거예요.', '지금 할 수 있는 만큼이면 충분해요.'],
         joke: ['딸기가 길을 건너면요? 딸기잼이 돼요. 죄송해요, 제가 봐도 썰렁해요.', '동치미가 웃으면요? 국물이 출렁여요.', '토끼가 제일 좋아하는 음료는요? 당근 주스예요.'],
+        chosung: ['초성 퀴즈예요. ㄷㅊㅁ는 뭘까요? 정답은 동치미예요!', '초성 퀴즈예요. ㄸㄱ는 뭘까요? 정답은 딸기예요!', '초성 퀴즈예요. ㅂㅅ는 뭘까요? 정답은 버스예요!'],
         quiz: ['퀴즈예요. 세상에서 제일 빠른 과일은 뭘까요? 정답은 딸기예요. 제가 빨라서요.', '퀴즈예요. 귀가 두 개고 후드를 쓴 친구는 누구일까요? 저예요!', '퀴즈예요. 버스 5627을 타면 어느 역으로 갈까요? 구로디지털단지역이에요.'],
       };
       const lines = fun[cmd.kind] || fun.quote;
@@ -4053,7 +4070,7 @@ async function autoMatchLayout(items) {
   if (!miniGroups.length) return null;
   const known = await knownIconSignatures();
   if (!known.length) return null;
-  const { identifyFolderIcon } = await import('./scan.js?v=75');
+  const { identifyFolderIcon } = await import('./scan.js?v=76');
   const slots = [];
   for (const group of miniGroups) {
     for (const [index, it] of group.minis) {
@@ -4319,7 +4336,7 @@ async function askFolderItemName(folder, item, btn) {
   const pt = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
   ripple(pt.x, pt.y);
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=75'); img = await iconPreview(store.shot, innerWidth, item.source, { tight: true }); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=76'); img = await iconPreview(store.shot, innerWidth, item.source, { tight: true }); } catch { img = ''; }
   say(item.name ? `이 아이콘 이름이 '${item.name}'이 맞나요? 틀리면 고쳐 주세요.` : '이 아이콘 이름이 뭐예요? 한 번만 알려 주시면 기억할게요.', {
     speak: false,
     img,
@@ -4379,7 +4396,7 @@ async function loadVideoIcons() {
   if (videoIconsCache && Object.keys(videoIconsCache).length) return videoIconsCache;
   if (videoIconsPromise) return videoIconsPromise;
   videoIconsPromise = (async () => {
-    const urls = ['./icons.js?v=75', './icons.js', `./icons.js?v=75&r=${Date.now()}`, `./icons.js?t=${Date.now()}`];
+    const urls = ['./icons.js?v=76', './icons.js', `./icons.js?v=76&r=${Date.now()}`, `./icons.js?t=${Date.now()}`];
     for (const url of urls) {
       try {
         const icons = (await import(url)).VIDEO_ICONS || {};
@@ -4607,12 +4624,12 @@ async function openFolder(folder, tapPt = null) {
     const sharpSrc = (item.name && (storedIconSrc(item.name) || sharpIcons[item.name])) || '';
     if (sharpSrc) { img.src = sharpSrc; btn.classList.add('has-img'); }
     else if (item.name) {
-      import('./scan.js?v=75')
+      import('./scan.js?v=76')
         .then(({ identifyFolderIcon }) => identifyFolderIcon(store.shot, innerWidth, item.source))
         .then(({ src }) => { if (src) { img.src = src; btn.classList.add('has-img'); } })
         .catch(() => {});
     } else {
-      import('./scan.js?v=75')
+      import('./scan.js?v=76')
         .then(({ identifyFolderIcon }) => identifyFolderIcon(store.shot, innerWidth, item.source))
         .then(({ src, name: foundName }) => {
           if (src) { img.src = src; btn.classList.add('has-img'); }
@@ -4979,7 +4996,7 @@ function openSettings(part) {
   closeKeyboard();
   keyInput.value = store.key ? '••••••••' : '';   // 키 일부도 화면에 다시 보여 주지 않는다
   $('#voice').checked = store.voice;
-  $('#wake').checked = store.wake;
+  $('#wake').checked = wakeArmed;   // 켜짐 표시는 이번 실행에서 직접 켠 상태만. 예전 설정이 남아 있어도 자동으로 듣지 않는다
   $('#shortcut').checked = store.shortcut;
   $('#pet-name').value = petName();
   $('#birth').value = store.birth;
@@ -5400,7 +5417,7 @@ async function startPicking({ all = false, auto = false } = {}) {
   say('아이콘 이름을 읽고 있어요', { speak: false });
   let items = [];
   try {
-    const { scanIcons } = await import('./scan.js?v=75');
+    const { scanIcons } = await import('./scan.js?v=76');
     items = await scanIcons(store.shot, innerWidth, shotH(), safeTop() + 6, (status, p) => {
       const first = /load|initializ/i.test(status);
       bubbleText.textContent = first ? `글자 읽는 도구 준비 중 ${Math.round(p * 100)}%\n(처음 한 번만 조금 걸려요)` : `아이콘 이름을 읽고 있어요 ${Math.round(p * 100)}%`;
@@ -5493,7 +5510,7 @@ async function askName(it, n) {
   picking.mode = 'name';
   setFace('listen');
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=75'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=76'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
   if (!picking) return;
   say(`이 아이콘 이름이 뭐예요? ${n}`, {
     speak: false,
@@ -5823,7 +5840,7 @@ function tapToListen(x, y) {
     st.tx = tx; st.ty = ty; st.run = dist > 280; st.speed = 0;
     st.mode = 'walk'; pet.classList.add('walking');
   }
-  if (!store.wake) setListenState('마이크 꺼져 있어요 · 딸기를 두 번 누르면 들어요');
+  if (!wakeArmed) setListenState('마이크 꺼져 있어요 · 딸기를 두 번 누르면 들어요');
 }
 
 // 길게 누른 아이콘: 기억한 이름 보여 주고 고치기·지우기
@@ -5834,7 +5851,7 @@ async function showIconInfo(ic) {
   document.body.classList.add('naming');
   if (navigator.vibrate) navigator.vibrate(15);
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=75'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=76'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('think');
   say(`이 아이콘은 '${ic.name}' 이름으로 기억하고 있어요. 틀렸으면 고쳐 주세요.`, {
@@ -5912,7 +5929,7 @@ async function askSlotName(sl, tapPt = null) {
   if (seq !== iconTapSeq) return;
   document.body.classList.add('naming');
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=75'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=76'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('listen');
   say('이 아이콘 이름이 뭐예요? 한 번만 알려 주시면 기억할게요.', {
@@ -6162,8 +6179,8 @@ function renderPage() {
     btn.setAttribute('aria-label', '동치미');
     const icon = document.createElement('img');
     icon.alt = '';
-    icon.src = 'icon-180.png?v=75';
-    icon.addEventListener('error', () => { icon.src = 'faces/idle.png?v=75'; }, { once: true });
+    icon.src = 'icon-180.png?v=76';
+    icon.addEventListener('error', () => { icon.src = 'faces/idle.png?v=76'; }, { once: true });
     const label = document.createElement('span');
     label.textContent = '동치미';
     btn.append(icon, label);
@@ -6501,7 +6518,7 @@ async function importHomeVideo(file) {
     review.value = videoReviewText(store.videoFolders || VIDEO_HOME_FOLDERS);
     return false;
   }
-  const { readFrameLabels, layoutOfFrame, cropLargeFolderIcons } = await import('./scan.js?v=75');
+  const { readFrameLabels, layoutOfFrame, cropLargeFolderIcons } = await import('./scan.js?v=76');
   const beforeVideo = currentFolders();
   const found = currentFolders();
   let matchedFolders = 0;
@@ -6589,7 +6606,7 @@ async function importHomeVideo(file) {
   try {
     const entries = Object.entries(store.videoIcons);
     if (!entries.length) return;
-    const { removeBadgeFromIcon } = await import('./scan.js?v=75');
+    const { removeBadgeFromIcon } = await import('./scan.js?v=76');
     const out = {};
     let changed = false;
     for (const [name, src] of entries) {
@@ -6682,8 +6699,7 @@ repairKnownDockFolder();
 applyPetName();
 renderCharacter();
 document.body.classList.remove('show-ask', 'typing');
-setListenState(Rec && store.wake ? `이름 호출 켜져 있어요 · "${petCall()}" 하고 불러 주세요` : '마이크 꺼져 있어요 · 딸기를 두 번 누르면 들어요', !!(Rec && store.wake));
-if (!updateHold) scheduleWake(0);   // 업데이트 확인 중이면 releaseUpdateHold가 시작한다
+setListenState('마이크 꺼져 있어요 · 딸기를 두 번 누르면 들어요');   // 앱을 열 때는 마이크가 꺼진 상태로 시작한다
 let restored = false;
 try {
   const pos = JSON.parse(sessionStorage.getItem('mongle.pos') || 'null');
@@ -6733,7 +6749,7 @@ if (startCmd) {
     if (resumeTransit()) return;
     // 시작 인사가 듣기 말풍선(듣고 있어요)을 덮지 않게, 이미 듣는 중이면 건너뛴다.
     if (hearing() || bubble.classList.contains('show')) return;
-    say(store.wake && Rec ? '이름 호출이 켜져 있어요. 아이콘을 눌러도 바로 열어 드릴게요.' : '아이콘을 누르면 바로 열어 드릴게요. 말로 하려면 저를 두 번 눌러 주세요.', { ms: 3500, speak: false });
+    say('아이콘을 누르면 바로 열어 드릴게요. 말로 하려면 저를 두 번 눌러 주세요.', { ms: 3500, speak: false });
   }, 600);
 }
 // 키보드가 닫힌 뒤 화면이 밀려 있으면 제자리로
@@ -6893,7 +6909,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   addEventListener('load', async () => {
     try {
       // updateViaCache:'none'이라 서비스 워커 파일 자체는 HTTP 캐시를 거치지 않고 확인한다.
-      const reg = await navigator.serviceWorker.register('sw.js?v=75', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('sw.js?v=76', { updateViaCache: 'none' });
       reg.update().catch(() => {});
     } catch { /* 오프라인 껍데기가 없어도 앱은 그대로 쓴다 */ }
   });
