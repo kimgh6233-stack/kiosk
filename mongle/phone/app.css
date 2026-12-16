@@ -1266,3 +1266,8 @@ body.sensitive-folder #listen-state {
   #bubble-actions { max-height: 22dvh; }
   #bubble { max-width: min(320px, calc(100vw - 24px)); }
 }
+
+/* v64: 금융·결제·비밀번호 폴더에서는 딸기도 숨기고 멈춘다. 폴더를 닫으면 다시 보인다. */
+body.sensitive-folder #pet {
+  opacity: 0 !important; visibility: hidden !important; pointer-events: none !important;
+}

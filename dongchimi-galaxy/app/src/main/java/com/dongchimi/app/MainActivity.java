@@ -116,7 +116,7 @@ public class MainActivity extends Activity {
         root.addView(steps);
         root.addView(bigButton("시작하기", true, v -> startPet()));
         hideButton = bigButton(NameStore.name(this) + " 숨기기", false, v -> {
-            getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit().putBoolean("pet_hidden", true).apply();
+            getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit().putBoolean("pet_hidden", true).commit();
             stopService(new Intent(this, OverlayService.class));
             // 서비스가 실제로 멈춘 뒤에 상태를 다시 봅니다.
             status.postDelayed(this::refreshStatus, 300);
@@ -131,7 +131,7 @@ public class MainActivity extends Activity {
             boolean now = !getSharedPreferences("dongchimi_pet", MODE_PRIVATE)
                     .getBoolean("wake_listening", !Flavor.PLAY);
             getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit()
-                    .putBoolean("wake_listening", now).apply();
+                    .putBoolean("wake_listening", now).commit();
             if (OverlayService.isRunning()) {
                 try { startService(new Intent(this, OverlayService.class)); }
                 catch (Exception ignored) { }
@@ -170,6 +170,8 @@ public class MainActivity extends Activity {
         root.addView(bigButton("버스·지하철 실시간 열쇠 넣기", false, v -> {
             android.widget.EditText input = new android.widget.EditText(this);
             input.setHint("공공데이터 열쇠를 붙여 넣어 주세요");
+            input.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                    | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
             new AlertDialog.Builder(this)
                     .setTitle("실시간 도착 열쇠")
                     .setMessage("무료 공공데이터 열쇠를 넣으면 버스·지하철 실시간 도착을 "
@@ -177,12 +179,18 @@ public class MainActivity extends Activity {
                             + "버스 열쇠와 지하철 열쇠 중 가진 것을 넣으면 돼요.")
                     .setView(input)
                     .setPositiveButton("버스 열쇠로 저장", (d, w) -> {
-                        TransitAlert.saveBusServiceKey(this, input.getText().toString());
-                        status.setText("버스 실시간 열쇠를 이 기기 안에 저장했어요.");
+                        boolean saved = TransitAlert.saveBusServiceKey(
+                                this, input.getText().toString());
+                        status.setText(saved
+                                ? "버스 실시간 열쇠를 이 기기 안에 저장했어요."
+                                : "열쇠가 비어 있어 저장하지 않았어요. 있던 열쇠는 그대로예요.");
                     })
                     .setNeutralButton("지하철 열쇠로 저장", (d, w) -> {
-                        TransitAlert.saveSubwayKey(this, input.getText().toString());
-                        status.setText("지하철 실시간 열쇠를 이 기기 안에 저장했어요.");
+                        boolean saved = TransitAlert.saveSubwayKey(
+                                this, input.getText().toString());
+                        status.setText(saved
+                                ? "지하철 실시간 열쇠를 이 기기 안에 저장했어요."
+                                : "열쇠가 비어 있어 저장하지 않았어요. 있던 열쇠는 그대로예요.");
                     })
                     .setNegativeButton("취소", null)
                     .show();
@@ -406,6 +414,7 @@ public class MainActivity extends Activity {
                 "· 딸기를 한 번 누르면 춤추고, 두 번 누르면 말을 들어요. “카카오톡 열어 줘”라고 말해 보세요.\n"
                         + "· 딸기를 4초 이상 꾹 누르면 이 설정 화면이 열려요. 두 번 누르면 말을 들어요.\n"
                         + "· 딸기를 끌면 원하는 자리로 옮겨져요.\n"
+                        + "· 버스 이름만 말해도 도착을 찾아 드려요. 역에 도착하면 \"역 도착했어\"라고 말해 주세요. 어느 방향인지 묻고, 방향을 누르면 그 방향 지하철 도착을 알려 드려요.\n"
                         + "· 가만히 두면 딸기가 화면 가장자리와 아래쪽을 자유롭게 돌아다녀요.\n"
                         + "· 보내기, 결제, 삭제는 딸기가 혼자 하지 않아요. 카드 번호·계좌 비밀번호·인증번호는 보거나 듣거나 기억하지 않아요.\n"
                         + "· 알림창의 “딸기 숨기기”로도 숨길 수 있어요.\n"
@@ -804,7 +813,7 @@ public class MainActivity extends Activity {
 
     private void startPet() {
         pendingStart = true;
-        getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit().putBoolean("pet_hidden", false).apply();
+        getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit().putBoolean("pet_hidden", false).commit();
 
         // 1단계: 다른 앱 위에 표시
         if (!Settings.canDrawOverlays(this)) {
@@ -920,7 +929,7 @@ public class MainActivity extends Activity {
         }
         pendingStart = false;
         getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit()
-                .putBoolean("pet_started_once", true).apply();
+                .putBoolean("pet_started_once", true).commit();
         // 자동으로 뜬 뒤에도 숨기기 버튼을 바로 쓸 수 있게 상태를 다시 봅니다.
         if (status != null) {
             status.postDelayed(this::refreshStatus, 800);

@@ -61,7 +61,7 @@ public final class DaepaRegistry {
         String normalized = normalizeId(id);
         if (context == null || normalized.isEmpty()) return;
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .edit().putString(KEY_ASSIGNED_ID, normalized).apply();
+                .edit().putString(KEY_ASSIGNED_ID, normalized).commit();
     }
 
     /** 발 밑에 적을 짧은 표시입니다. 예: pasesip · 대파AI 000002 */

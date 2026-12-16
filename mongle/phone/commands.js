@@ -183,7 +183,9 @@ export function parseLocal(raw, opts = {}) {
   // 기억 명령은 앱 이름보다 먼저 ("카톡은 자주 써 기억해줘"가 앱 열기로 새지 않게)
   const memo = parseMemory(text);
   if (memo) return memo;
-  const bus = parseBus(raw);
+  const transit = parseTransit(text);
+  if (transit) return transit;
+  const bus = parseBus(text);
   if (bus) return bus;
   const sub = parseSubway(text);
   if (sub) return sub;
@@ -278,18 +280,40 @@ export function wakeBareForms(name) {
 export function wakeForms(name) {
   return [...new Set([...wakeBareForms(name), ...wakeCallForms(name)])];
 }
+const escWake = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// 한 글자씩 띄어 말해도 알아듣는다: "딸 기 야", "동 치 아".
+// 단, "딸기야채"처럼 다른 낱말에 붙은 경우는 호출이 아니다(뒤 경계를 본다).
+export function spacedWakePattern(form) {
+  return [...String(form || '')].map(escWake).join('\\s*');
+}
+// 호출형 뒤에 바로 붙어도 명령으로 보는 시작 낱말 ("딸기야카톡 열어줘").
+// "채소" 같은 일상 낱말은 여기 없어서 "딸기야채"는 깨지 않는다.
+const WAKE_CMD_STARTERS = '카카오톡|카톡|네이버|유튜브|크롬|인스타그램|인스타|교통|버스|지하철|검색|열어|켜줘';
+export function wakeRegexSource(name) {
+  const call = wakeCallForms(name).map(spacedWakePattern).join('|');
+  const bare = wakeBareForms(name).map(spacedWakePattern).join('|');
+  return '^\\s*(?:헤이\\s*|안녕\\s+|야\\s+|저기\\s*)?(?:(?:' + call + ')(?=$|[\\s,.!?~]|' + WAKE_CMD_STARTERS + ')|(?:' + bare + ')(?=[\\s,.!?~]*$))';
+}
 export function isWake(raw, petName = '딸기') {
-  // 기본 이름은 딸기다. "몽글아"와 "동치미야", "동치아"도 계속 알아들음
-  const t = raw.trim().replace(/^(?:헤이\s*|안녕\s+|야\s+|저기\s*)/, '').replace(/[\s.!?~]+$/, '');
+  // 기본 이름은 딸기다. "몽글아"와 "동치미야", "동치아"도 계속 알아들음.
+  // 띄어 말한 "딸 기 야"도 같은 호출로 본다. "딸기야채"는 붙인 낱말이라 아니다.
+  const t = String(raw || '').trim()
+    .replace(/^(?:헤이|안녕|야|저기)\s+/, '')
+    .replace(/[\s.!?~]+/g, '');
   return wakeForms(petName).includes(t);
 }
 // 문장 앞의 호출형만 떼어 낸다: "딸기야, 카톡 열어줘" → "카톡 열어줘"
+// 띄어 말한 "딸기 야 카톡 열어줘", 붙여 말한 "딸기야카톡 열어줘"도 떼어 낸다.
 // 이름만 있고 뒤 명령이 없으면 그대로 돌려준다(wake 판정은 isWake가 한다).
 export function stripWakePrefix(raw, petName = '딸기') {
   const t = String(raw || '').trim();
-  const m = t.match(/^(?:헤이\s*|안녕\s+|야\s+|저기\s*)?([^\s,.!?~]+)[\s,.!?~]+(.+)$/);
-  if (!m) return t;
-  return wakeCallForms(petName).includes(m[1]) ? m[2].trim() : t;
+  const call = wakeCallForms(petName).map(spacedWakePattern).join('|');
+  const head = '^(?:헤이\\s*|안녕\\s+|야\\s+|저기\\s*)?(?:' + call + ')';
+  let m = t.match(new RegExp(head + '[\\s,.!?~]+(.+)$'));
+  if (m) return m[1].trim();
+  m = t.match(new RegExp(head + '(?=(?:' + WAKE_CMD_STARTERS + '))(.+)$'));
+  if (m) return m[1].trim();
+  return t;
 }
 
 // ---------- 캐릭터 배정 (재미용 성향 표현만, 운세 보장 아님) ----------
@@ -314,13 +338,38 @@ export function nextCharacter(id) {
   return CHARACTERS[(i + 1 + CHARACTERS.length) % CHARACTERS.length];
 }
 
+// 교통 안내 흐름: 가까운 정류장 → 가까운 역 버스 도착 → 역 도착 뒤 방향 묻기 → 지하철 도착.
+// 실제 도착 분은 키·데이터가 없어 지어내지 않는다. 네이버 버스·지도 화면에서 바로 본다.
+export const TRANSIT_STATION = '구로디지털단지역';
+export const SUBWAY_DIRECTIONS = ['잠실', '신도림'];
+export function parseTransit(text) {
+  const t = String(text || '').trim();
+  if (!t) return null;
+  const subDir = /(잠실|사당|강남)/.test(t) ? '잠실' : (/(신도림|홍대|성수)/.test(t) ? '신도림' : '');
+  // 역에 도착했다고 하면 방향부터 묻는다.
+  if (/(역에|역\s|구로디지털단지)/.test(t) && /(도착했|도착\s*했|왔어|내렸|도착이야)/.test(t)) {
+    return { action: 'transit', step: 'direction', station: TRANSIT_STATION, subDir };
+  }
+  const noM = t.match(/(?:^|[^0-9A-Za-z])((?:[A-Za-z])?[0-9]{2,4}(?:-[0-9]{1,2})?)(?![0-9])\s*번?\s*(?:버스)?/);
+  const wantsFlow = (/교통/.test(t) && !/교통\s*(?:카드|사고|량|체증)/.test(t))
+    || (/버스/.test(t) && /지하철|전철/.test(t))
+    || /가까운\s*(?:버스\s*)?정류장/.test(t)
+    || /정류장/.test(t) && /역/.test(t)
+    || /버스\s*(?:타고|타서|타면)/.test(t)
+    || (/타고|타서/.test(t) && /지하철|전철|역/.test(t) && !!noM)
+    || (/버스/.test(t) && /(언제|몇\s*분|도착|와)/.test(t) && !noM);
+  if (!wantsFlow) return null;
+  const dir = /(반대|퇴근|금천구청|독산동\s*방향)/.test(t) ? 'on' : 'guro';
+  return { action: 'transit', step: 'bus', no: noM ? noM[1] : '5627', dir, station: TRANSIT_STATION, subDir };
+}
+
 // 버스 도착: "5627 언제 도착해?", "5627번 버스 몇 분 남았어", "143번 언제 와"
 export function parseBus(raw) {
   const text = raw.trim();
-  if (!/(언제|몇\s*분|도착|남았|오(?:냐|니|나|는지|고\s*있)|와\??$|버스)/.test(text)) return null;
+  if (!/(언제|몇\s*분|도착|남았|방향|정류장|타고|오(?:냐|니|나|는지|고\s*있)|와\??$|버스|번)/.test(text)) return null;
   const m = text.match(/(?:^|[^0-9A-Za-z])((?:[A-Za-z])?[0-9]{2,4}(?:-[0-9]{1,2})?)(?![0-9]|\s*(?:년|월|일|시|원|개|살|층|호|분))\s*번?\s*(?:버스)?/);
   if (!m) return null;
-  if (!/(버스|번)/.test(text) && !/(언제|몇\s*분|도착)/.test(text)) return null;
+  if (!/(버스|번)/.test(text) && !/(언제|몇\s*분|도착|방향|정류장|타고)/.test(text)) return null;
   // 방향을 말했으면 함께 기억 (구로디지털단지역 = 출근 방향)
   const dir = /(구로디지털|구로|회사|출근)/.test(text) ? 'guro'
     : /(노온사|독산|집|퇴근|반대)/.test(text) ? 'on' : '';
@@ -328,14 +377,16 @@ export function parseBus(raw) {
 }
 
 // 지하철: "구로디지털단지역 잠실 방향 지하철", "구디역 2호선 잠실 가는 거"
+// 역 이름을 빼고 "잠실 방향 지하철 몇 분"만 말해도 가까운 역(구로디지털단지역)으로 본다.
 export function parseSubway(text) {
-  if (!/(지하철|전철|호선|지하철역)/.test(text)) return null;
+  if (!/(지하철|전철|호선|지하철역|방향)/.test(text)) return null;
   let station = '';
   if (/(구로디지털단지|구디역|구디)/.test(text)) station = '구로디지털단지역';
   else {
     const sm = text.match(/([가-힣0-9]{2,10}역)/);
-    if (sm) station = sm[1];
+    if (sm && sm[1] !== '지하철역') station = sm[1];
   }
+  if (!station && /(잠실|신도림|사당|강남|홍대|성수)\s*방향/.test(text)) station = TRANSIT_STATION;
   if (!station) return null;
   const line = /(2호선|이호선)/.test(text) ? '2호선' : (/1호선/.test(text) ? '1호선' : (/7호선/.test(text) ? '7호선' : ''));
   // 방향은 역 이름을 빼고 찾음 (구로디지털단지역의 '구로'가 방향으로 잘못 잡히지 않게)
@@ -416,7 +467,7 @@ export function isSensitiveName(text) {
   // 일상 낱말(토스트·페이지·페이스북·타로카드·인증샷)은 민감으로 보지 않는다.
   const t = String(text || '')
     .replace(/토스트|페이지|페이스북|페이스타임|타로\s*카드|카드\s*뉴스|카드\s*게임|인증샷/g, ' ');
-  return /(금융|은행|뱅크|증권|카드|결제|비밀번호|인증|토스|mpop|페이|지갑|티머니|신분증|금고|농협|신협|수협|미래에셋|키움|업비트|빗썸|코인원|wallet|bank|\bkb\b|kb국민|kb페이|kbpay)/i.test(t);
+  return /(금융|은행|뱅크|뱅킹|증권|카드|결제|비밀번호|인증|토스|mpop|페이|지갑|월렛|티머니|신분증|금고|농협|신협|수협|미래에셋|키움|업비트|빗썸|코인원|보험|신한|원큐|우체국|캐피탈|자산운용|wallet|bank|payment|securities|\bkb\b|kb국민|kb페이|kbpay)/i.test(t);
 }
 
 // 발판 후보 거르기: 너무 작거나, 위에 설 여유(캐릭터 키 1.2배)가 없거나,

@@ -72,7 +72,7 @@ final class SpeechGate {
         try {
             SharedPreferences.Editor ed =
                     ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit();
-            ed.putString(KEY_PLACE, mode).apply();
+            ed.putString(KEY_PLACE, mode).commit();
         } catch (Exception ignored) { }
     }
 

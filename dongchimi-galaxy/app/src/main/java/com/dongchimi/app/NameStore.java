@@ -96,7 +96,7 @@ public final class NameStore {
                 || isBlockedName(name)
                 || SensitiveGuard.containsSensitiveValue(name)) return false;
         prefs(c).edit().putString("pet_name", name.trim())
-                .putBoolean("pet_name_set", true).apply();
+                .putBoolean("pet_name_set", true).commit();
         return true;
     }
 }

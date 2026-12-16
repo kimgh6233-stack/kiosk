@@ -250,6 +250,9 @@ public class ChatTapService extends AccessibilityService {
     private void markScreenChanged() {
         long now = System.currentTimeMillis();
         lastBlockChangeAt = now;
+        // 화면이 바뀌면 옛 후보를 그대로 확정하지 않습니다.
+        // 다시 읽어 같은 배치임이 확인될 때부터 안정 시간을 셉니다.
+        candidateSince = 0L;
         boolean hadConfirmed = !confirmedBlocks.isEmpty();
         confirmedBlocks = new java.util.ArrayList<>();
         if (hadConfirmed) {
@@ -373,7 +376,13 @@ public class ChatTapService extends AccessibilityService {
                             dm.heightPixels, dm.density, launcher,
                             footOffset);
             String signature = TransparentBlocks.signature(pkg, blocks);
-            if (!signature.equals(candidateSignature)) {
+            if (signature.equals(candidateSignature) && candidateSince == 0L) {
+                // 화면 변화 뒤 다시 읽었는데 배치가 그대로입니다.
+                // 지금부터 안정 시간을 새로 셉니다.
+                candidatePackage = pkg;
+                candidateBlocks = blocks;
+                candidateSince = now;
+            } else if (!signature.equals(candidateSignature)) {
                 // 배치가 바뀌면 안정 시간을 처음부터 다시 셉니다.
                 candidateSignature = signature;
                 candidatePackage = pkg;
@@ -1161,16 +1170,31 @@ public class ChatTapService extends AccessibilityService {
                 if (!seen) return null;
             }
             String best = null;
+            int bestScore = -1;
             for (AccessibilityNodeInfo node : nodes) {
                 String cs = nodeText(node);
                 if (cs == null) continue;
                 String t = cs.toString().trim();
                 if (t.length() > 80) continue;
+                // 반대 방향 정류장 시간은 읽지 않습니다.
+                if (t.contains("반대") || t.contains("건너편")) continue;
                 boolean arrival = t.matches(".*\\d+분.*정류장.*")
                         || t.contains("곧 도착") || t.contains("곧도착")
                         || t.matches(".*\\d+분 ?(뒤|후) 도착.*")
                         || t.matches(".*\\d+분 ?(뒤|후).*");
-                if (arrival && (best == null || t.length() < best.length())) best = t;
+                if (!arrival) continue;
+                // 가까운 정류장·가까운 역 방향이 함께 적힌 시간을 먼저 읽습니다.
+                int score = 0;
+                if (t.contains("금천평생") || t.contains("독산초")) score += 4;
+                if (t.contains("구로디지털")) score += 3;
+                if (t.contains("금천구청")) score += 3;
+                if (bus != null && t.contains(bus)) score += 2;
+                if (score > bestScore
+                        || (score == bestScore && best != null
+                            && t.length() < best.length())) {
+                    bestScore = score;
+                    best = t;
+                }
             }
             return best;
         } catch (Exception e) {

@@ -96,7 +96,7 @@ public class Commands {
             r.mode = FeatureCatalog.CARD;
             return r;
         }
-        if (r.appName != null && (r.appName.startsWith("__transit__")
+        if (r.appName != null && (r.appName.startsWith("__transit")
                 || r.appName.startsWith("__bus__:") || r.appName.startsWith("__call__:"))) {
             if (r.mode == 0) r.mode = FeatureCatalog.VOICE;
             return r;
@@ -331,8 +331,14 @@ public class Commands {
         // 사용자가 지은 이름 뒤에 아·야를 붙인 형태도 포함합니다.
         String givenName = NameStore.name(ctx).replace(" ", "");
         for (String wake : new String[]{"동치미야", "동치미아", "동치야", "동치아", "몽글아",
-                "몽글이야", "딸기야", "딸기아", givenName + "야", givenName + "아",
-                "동치미", "몽글이", "딸기", givenName}) {
+                "몽글이야", givenName + "야", givenName + "아",
+                "동치미", "몽글이", givenName}) {
+            if (flat.equals(wake)) {
+                // 이름만 부른 경우입니다. 다른 이름(무파 기기에서 딸기)으로
+                // 부른 말은 여기서 인정하지 않습니다.
+                r.reply = "네! 말해 주세요.";
+                return r;
+            }
             if (flat.startsWith(wake) && flat.length() > wake.length()) {
                 flat = flat.substring(wake.length());
                 break;
@@ -558,15 +564,48 @@ public class Commands {
             return r;
         }
 
-        // 지하철 실시간 안내: TransitAlert에 실제로 연결합니다.
-        if (TransitAlert.isTransitCommand(flat)
-                && (flat.contains("지하철") || flat.contains("잠실")
-                    || flat.contains("구로디지털") || flat.contains("역전"))) {
-            r.appName = "__transit__";
-            r.launchIntent = TransitAlert.naverSubwayIntent();
-            r.reply = "구로디지털단지역에서 잠실 방향 지하철이에요. "
-                    + "실시간 도착을 확인해 드릴게요.";
+        // 교통 안내 흐름 2단계: 역에 도착하면 어느 방향인지 먼저 묻습니다.
+        // 방향을 이미 말했으면 그 방향 지하철 도착을 바로 알려 줍니다.
+        String subwayDirection = TransitAlert.directionFromText(flat);
+        if (subwayDirection != null
+                && (flat.contains("지하철") || flat.contains("방향")
+                    || flat.contains("역") || flat.contains("몇분")
+                    || flat.contains("언제") || flat.contains("도착"))) {
+            r.appName = "__transit_subway__:" + subwayDirection;
+            r.launchIntent = TransitAlert.naverSubwayIntent(subwayDirection);
+            r.reply = "구로디지털단지역에서 "
+                    + TransitAlert.directionLabel(subwayDirection)
+                    + " 지하철이에요. 실시간 도착을 확인해 드릴게요.";
             return r;
+        }
+        if (TransitAlert.isStationArrivalCommand(flat)
+                || flat.equals("지하철")
+                || (flat.contains("지하철")
+                    && (flat.contains("언제") || flat.contains("몇분")
+                        || flat.contains("도착") || flat.contains("방향")))) {
+            r.appName = "__transit_station__";
+            r.reply = "역에 도착하셨네요. 어느 방향으로 가세요? "
+                    + "잠실 방향과 홍대입구 방향 중 하나를 눌러 주세요.";
+            return r;
+        }
+        // 교통 안내 흐름 1단계: 가까운 정류장에서 가까운 역으로 가는 버스입니다.
+        if ((flat.contains("버스") || flat.contains("정류장"))
+                && (flat.contains("언제") || flat.contains("몇분")
+                    || flat.contains("도착") || flat.contains("어디까지")
+                    || flat.equals("버스") || flat.contains("역으로")
+                    || flat.contains("역전가는"))) {
+            // 번호를 말한 다른 버스는 아래 버스 검색이 맡습니다.
+            boolean numberedOtherBus = flat.matches(".*\\d{3,5}.*")
+                    && !flat.contains(TransitAlert.BUS_NUMBER);
+            if (!numberedOtherBus) {
+                r.appName = "__transit_bus__";
+                r.launchIntent = TransitAlert.naverArrivalIntent();
+                r.reply = TransitAlert.STOP_NAME + " 정류장에서 "
+                        + TransitAlert.BUS_NUMBER + "번 "
+                        + TransitAlert.BUS_DIRECTION
+                        + " 버스 도착을 확인해 드릴게요.";
+                return r;
+            }
         }
 
         // 버스 번호만 말해도 네이버 검색을 열어 주고 음성으로 안내합니다.
@@ -1077,9 +1116,9 @@ public class Commands {
             }
         }
 
-        if (flat.equals("딸기야") || flat.equals("동치미야") || flat.equals("동치미")
+        if (flat.equals("동치미야") || flat.equals("동치미")
                 || flat.equals("동치야") || flat.equals("동치미아") || flat.equals("동치아") || flat.equals("몽글아") || flat.equals("몽글이야")
-                || flat.equals("몽글이") || flat.equals("몽글") || flat.equals("딸기")
+                || flat.equals("몽글이") || flat.equals("몽글")
                 || flat.equals(NameStore.name(ctx).replace(" ", "") + "야")
                 || flat.equals(NameStore.name(ctx).replace(" ", "") + "아")) {
             r.reply = "네, 여기 있어요. 무엇을 열어 드릴까요?";
@@ -1144,7 +1183,8 @@ public class Commands {
         }
         if (bus == null && flat.contains("버스")
                 && (flat.contains("언제") || flat.contains("도착")
-                || flat.contains("어디까지") || flat.contains("몇분"))) {
+                || flat.contains("어디까지") || flat.contains("몇분")
+                || flat.equals("버스"))) {
             bus = "버스";
         }
         if (bus == null) return null;

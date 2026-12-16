@@ -48,7 +48,11 @@ public final class SensitiveGuard {
     }
 
     private static final Pattern PHONE_NUMBER =
-            Pattern.compile("\\b01[016789][- ]?\\d{3,4}[- ]?\\d{4}\\b");
+            Pattern.compile("\\b01[016789][- .]?\\d{3,4}[- .]?\\d{4}\\b");
+    // 점·쉼표·빗금으로 한 자리씩 나눠 말한 인증번호도 같은 값입니다.
+    // 날짜(2026.12.16)처럼 덩어리가 큰 표기는 여기서 잡지 않습니다.
+    private static final Pattern DOTTED_DIGITS =
+            Pattern.compile("(?:\\d[.,/]){5,}\\d");
 
     /**
      * 숫자와 한글 숫자 낱말(영·공·일·이·삼·사·오·육·칠·팔·구)이
@@ -92,7 +96,8 @@ public final class SensitiveGuard {
         String value = text.trim();
         if (RESIDENT_NUMBER.matcher(value).find()
                 || LONG_DIGITS.matcher(value).find()
-                || PHONE_NUMBER.matcher(value).find()) {
+                || PHONE_NUMBER.matcher(value).find()
+                || DOTTED_DIGITS.matcher(value).find()) {
             return true;
         }
         // 한글로 한 자리씩 말한 숫자도 숫자입니다.
@@ -155,8 +160,17 @@ public final class SensitiveGuard {
             String[] topics = {"관리방법", "변경방법", "바꾸는방법", "설정방법",
                     "재설정방법", "잊어버렸", "잊은", "입력", "화면",
                     "변경", "바꾸", "설정", "재설정", "관리", "찾기", "찾아"};
+            // 주제 말은 바로 뒤에 붙을 때만 인정합니다.
+            // "비밀번호 값변경"처럼 값 뒤에 주제 말을 붙여 우회하지 못하게요.
+            String afterTopic = after;
+            for (String particle : new String[]{"를", "을", "은", "는", "이", "가"}) {
+                if (afterTopic.startsWith(particle)) {
+                    afterTopic = afterTopic.substring(particle.length());
+                    break;
+                }
+            }
             boolean topic = false;
-            for (String t : topics) if (after.contains(t)) topic = true;
+            for (String t : topics) if (afterTopic.startsWith(t)) topic = true;
             if (!topic && after.length() >= 3) return true;
         }
         return false;

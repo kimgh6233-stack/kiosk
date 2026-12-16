@@ -156,7 +156,7 @@ public final class CharacterStore {
         prefs(context).edit()
                 .putString(KEY_BIRTH, birth)
                 .putString(KEY_CHARACTER_ID, character.id)
-                .apply();
+                .commit();
     }
 
     /** 한 번뿐인 무료 변경으로 다음 캐릭터로 바꿉니다. */
@@ -177,12 +177,12 @@ public final class CharacterStore {
         prefs(context).edit()
                 .putString(KEY_CHARACTER_ID, target.id)
                 .putBoolean(KEY_FREE_CHANGE_USED, true)
-                .apply();
+                .commit();
         return target;
     }
 
     /** 생년월일만 지웁니다. 배정받은 캐릭터는 그대로 둡니다. */
     public static void clearBirth(Context context) {
-        prefs(context).edit().remove(KEY_BIRTH).apply();
+        prefs(context).edit().remove(KEY_BIRTH).commit();
     }
 }

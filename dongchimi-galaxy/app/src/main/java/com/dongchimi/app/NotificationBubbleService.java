@@ -40,7 +40,9 @@ public class NotificationBubbleService extends NotificationListenerService {
         // 말풍선에도 띄우지 않습니다. 보낸 곳 이름까지 함께 봅니다.
         if (SensitiveGuard.isFinanceNotification(head, body)
                 || SensitiveGuard.isFinanceNotification(subText, body)
-                || SensitiveGuard.isFinanceNotification(head, subText)) {
+                || SensitiveGuard.isFinanceNotification(head, subText)
+                || SensitiveGuard.longestDigitRun(head + " " + body) >= 6
+                || SensitiveGuard.containsSensitiveValue(head + " " + body)) {
             return;
         }
         String key = pkg + "|" + head + "|" + body;
@@ -55,7 +57,9 @@ public class NotificationBubbleService extends NotificationListenerService {
         if (head.length() > 24) head = head.substring(0, 24) + "…";
         String app = pkg.contains("kakao") ? "카카오톡" : "알림";
         String message = app + " 알림이에요. "
-                + (head.isEmpty() ? "" : head + ": ") + body;
+                + (head.isEmpty() ? ""
+                        : SensitiveGuard.safeEcho(head) + ": ")
+                + SensitiveGuard.safeEcho(body);
         Intent say = new Intent(this, OverlayService.class);
         say.setAction(OverlayService.ACTION_SAY);
         say.putExtra(OverlayService.EXTRA_TEXT, message);

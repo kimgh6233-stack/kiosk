@@ -440,11 +440,11 @@ public class OverlayService extends Service {
             if (bottom <= keyboardTop - service.dp(4)) return;
             int availH = keyboardTop - service.dp(16);
             service.restUntil = System.currentTimeMillis() + 20000;
-            if (service.params.height > availH && availH > service.dp(60)) {
+            if (service.params.height > availH && availH > service.dp(24)) {
                 // 작은 화면·분할 화면에서는 키보드 위 공간에 맞게 작아져 비켜납니다.
                 // 그대로 두면 키보드 글자를 가립니다.
-                final float scale = Math.max(0.28f,
-                        availH / (float) service.params.height);
+                final float scale = Math.max(0.18f, Math.min(1f,
+                        availH / (float) service.params.height));
                 service.animateTo(service.params.x, service.dp(8), 450,
                         service.sdp(18), () -> {
                             if (service.root != null
@@ -765,6 +765,11 @@ public class OverlayService extends Service {
         // 선택지는 머리 바로 위에 붙입니다. 창 여백만큼 떨어지지 않게요.
         int y = params.y + visualY(90) - ch;
         if (y < dp(8)) y = params.y + visualY(252);
+        // 독·검색 띠를 가리지 않게, 아래에 붙을 때는 띠 위에서 끝냅니다.
+        int dockLimit = dm.heightPixels - dp(104);
+        if (y + ch > dockLimit && dockLimit - ch >= dp(8)) {
+            y = dockLimit - ch;
+        }
         if (y + ch > dm.heightPixels - dp(8)) {
             y = Math.max(dp(8), dm.heightPixels - ch - dp(8));
         }
@@ -1006,6 +1011,7 @@ public class OverlayService extends Service {
             private boolean longPressed;
             private boolean secondTap;
             private boolean downDuringListening;
+            private boolean multiTouch;
             private final Runnable longPressHint = () -> {
                 if (!destroyed && !moved && !longPressed) {
                     say("조금만 더 꾹 눌러 주세요.", false, 1600);
@@ -1029,6 +1035,7 @@ public class OverlayService extends Service {
                 switch (e.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
                         touching = true;
+                        multiTouch = false;
                         downDuringListening = inlineListening || inlinePending;
                         resetRootScale();
                         // 첫 번째 터치 뒤 0.9초 안에 다시 누르면 두 번째 터치입니다.
@@ -1096,7 +1103,11 @@ public class OverlayService extends Service {
                         // 듣는 중에 한 번 더 눌러도 창이 열리거나 듣기가 끊기지 않습니다.
                         setPetImage(inlineListening || inlinePending
                                 ? R.drawable.listen : R.drawable.idle);
-                        if (downDuringListening && !moved && !longPressed) {
+                        if (multiTouch && !moved && !longPressed) {
+                            // 두 손가락이 닿은 것은 두 번 누르기가 아닙니다.
+                            multiTouch = false;
+                            lastTapUpAt = 0;
+                        } else if (downDuringListening && !moved && !longPressed) {
                             downDuringListening = false;
                             lastTapUpAt = 0;
                         } else if (moved) {
@@ -1133,6 +1144,8 @@ public class OverlayService extends Service {
                         }
                         return true;
                     case MotionEvent.ACTION_POINTER_DOWN:
+                        multiTouch = true;
+                        secondTap = false;
                         handler.removeCallbacks(longPress);
                         handler.removeCallbacks(longPressHint);
                         return true;
@@ -1571,7 +1584,8 @@ public class OverlayService extends Service {
 
     private boolean isVideoPackage(String pkg) {
         String[] keys = {"youtube", "netflix", "disney", "wavve", "tving",
-                "coupang.play", "watcha", "twitch", "primevideo", "hbo"};
+                "coupang.play", "watcha", "twitch", "primevideo", "hbo",
+                "instagram", "tiktok", "musically", "spotify"};
         for (String k : keys) if (pkg.contains(k)) return true;
         return false;
     }
@@ -3073,6 +3087,11 @@ public class OverlayService extends Service {
         if (norm.matches(".*\\d{3,5}.*")
                 && (norm.contains("언제") || norm.contains("도착")
                 || norm.contains("어디까지") || norm.contains("몇분"))) return true;
+        // 버스 이름만 말해도 검색·안내합니다. 이름만 정확히 말했을 때만입니다.
+        if (norm.matches("\\d{3,5}번?") || flat.equals("버스")
+                || flat.equals("금천08") || flat.equals("금천08번")) return true;
+        // 역에 도착했다고 말하면 어느 방향인지 묻습니다.
+        if (TransitAlert.isStationArrivalCommand(flat)) return true;
         if ((flat.contains("카카오톡") || flat.contains("카톡")
                 || flat.contains("유튜브") || flat.contains("네이버")
                 || flat.contains("인스타") || flat.contains("넷플릭스")
@@ -3123,13 +3142,13 @@ public class OverlayService extends Service {
             // 호출 뒤에 명령이 붙어 있으면 버리지 않고 바로 실행합니다.
             String rest = WakeWords.restAfterWake(flat, name);
             if (rest == null) continue;
-            if (!isFinal && rest.isEmpty()) {
-                // 부분 인식에서 이름만 들렸을 때는 문장이 끝날 때까지 기다립니다.
-                // "무파야채"의 앞부분만 듣고 반응하지 않기 위해서입니다.
+            if (!isFinal) {
+                // 부분 인식에서는 문장이 끝날 때까지 기다립니다.
+                // "무파야카"처럼 명령 앞부분만 듣고 듣기를 새로 열면
+                // 뒤 명령을 놓치고, "무파야채"에도 반응할 수 있습니다.
                 return false;
             }
             if (rest.length() >= 2) {
-                if (!isFinal) return false; // 명령이 다 들릴 때까지 기다립니다.
                 stopWakeListening();
                 say("네!", true, 1500);
                 setPetImage(R.drawable.listen);
@@ -3319,23 +3338,8 @@ public class OverlayService extends Service {
             final String act = r.action;
             handler.postDelayed(() -> performCharacterAction(act), 350);
         }
-        if ("__transit__".equals(r.appName)) {
-            final Commands.Result launch = r;
-            TransitAlert.ask(this, message -> say(message, true, 8000));
-            if (!TransitAlert.hasSubwayKey(this) && launch.launchIntent != null) {
-                handler.postDelayed(() -> {
-                    launch.launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    try { startActivity(launch.launchIntent); }
-                    catch (Exception e) {
-                        try {
-                            Intent web = new Intent(Intent.ACTION_VIEW,
-                                    launch.launchIntent.getData());
-                            web.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                            startActivity(web);
-                        } catch (Exception ignored) { }
-                    }
-                }, 900);
-            }
+        if (r.appName != null && r.appName.startsWith("__transit")) {
+            handleTransitResult(r);
             return;
         }
         if (r.appName != null && r.appName.startsWith("__bus__:")) {
@@ -3441,6 +3445,103 @@ public class OverlayService extends Service {
         }
     }
 
+
+    /** 교통 안내 흐름입니다. 1단계 버스, 역 도착 뒤 방향 고르기, 2단계 지하철입니다. */
+    private void handleTransitResult(Commands.Result r) {
+        if ("__transit_station__".equals(r.appName)) {
+            // 역 도착 뒤에는 방향을 먼저 묻고, 누른 방향만 안내합니다.
+            handler.postDelayed(this::showTransitDirectionChoice, 500);
+            return;
+        }
+        if ("__transit_bus__".equals(r.appName)) {
+            TransitAlert.askBus(this, message -> say(message, true, 9000));
+            if (!TransitAlert.hasBusKey(this) && r.launchIntent != null) {
+                openTransitSearch(r.launchIntent);
+                handler.postDelayed(
+                        () -> readBusArrival(TransitAlert.BUS_NUMBER, 0), 4200);
+            }
+            return;
+        }
+        if (r.appName != null
+                && r.appName.startsWith("__transit_subway__:")) {
+            String direction = r.appName.substring(
+                    "__transit_subway__:".length());
+            answerSubwayDirection(direction);
+        }
+    }
+
+    private void openTransitSearch(Intent intent) {
+        if (intent == null) return;
+        handler.postDelayed(() -> {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try { startActivity(intent); }
+            catch (Exception e) {
+                try {
+                    Intent web = new Intent(Intent.ACTION_VIEW,
+                            intent.getData());
+                    web.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(web);
+                } catch (Exception ignored) { }
+            }
+        }, 900);
+    }
+
+    /** 고른 방향 지하철 도착을 알려 줍니다. 열쇠가 없으면 검색을 엽니다. */
+    private void answerSubwayDirection(String direction) {
+        TransitAlert.askSubway(this, direction,
+                message -> say(message, true, 9000));
+        if (!TransitAlert.hasSubwayKey(this)) {
+            openTransitSearch(TransitAlert.naverSubwayIntent(direction));
+        }
+    }
+
+    /** 역에서 어느 방향으로 갈지 누를 수 있게 보여 줍니다. */
+    private void showTransitDirectionChoice() {
+        if (destroyed || choiceBox == null || overlayBlocked()) return;
+        bubble.setVisibility(View.GONE);
+        choiceBox.removeAllViews();
+        choiceBox.setPadding(dp(16), dp(14), dp(16), dp(16));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(Color.rgb(255, 250, 244));
+        bg.setCornerRadius(dp(24));
+        bg.setStroke(dp(2), Color.rgb(238, 180, 165));
+        choiceBox.setBackground(bg);
+        choiceBox.setElevation(0f);
+        choiceBox.setOutlineProvider(null);
+        TextView q = new TextView(this);
+        q.setText("구로디지털단지역이에요.\n어느 방향으로 가세요?");
+        q.setTextSize(18);
+        q.setTextColor(Color.rgb(60, 40, 35));
+        q.setGravity(Gravity.CENTER);
+        q.setMaxWidth(Math.min(dp(300),
+                getResources().getDisplayMetrics().widthPixels - dp(48)));
+        choiceBox.addView(q);
+        Button jamsil = fallbackButton("잠실 방향 (신림 방면)");
+        jamsil.setOnClickListener(v -> {
+            choiceBox.setVisibility(View.GONE);
+            answerSubwayDirection(TransitAlert.DIR_JAMSIL);
+        });
+        choiceBox.addView(jamsil);
+        Button hongdae = fallbackButton("홍대입구 방향 (대림 방면)");
+        hongdae.setOnClickListener(v -> {
+            choiceBox.setVisibility(View.GONE);
+            answerSubwayDirection(TransitAlert.DIR_HONGDAE);
+        });
+        choiceBox.addView(hongdae);
+        Button close = fallbackButton("닫기");
+        close.setOnClickListener(v -> choiceBox.setVisibility(View.GONE));
+        choiceBox.addView(close);
+        choiceBox.setVisibility(View.VISIBLE);
+        choiceShownAt = System.currentTimeMillis();
+        final long shownAt = choiceShownAt;
+        positionChoice();
+        setPetImage(R.drawable.listen);
+        handler.postDelayed(() -> {
+            if (choiceBox != null && shownAt == choiceShownAt) {
+                choiceBox.setVisibility(View.GONE);
+            }
+        }, 60000);
+    }
 
     private void readBusArrival(String bus, int attempt) {
         if (destroyed || overlayBlocked()) return;

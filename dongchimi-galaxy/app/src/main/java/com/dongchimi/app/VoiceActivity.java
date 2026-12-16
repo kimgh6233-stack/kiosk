@@ -715,17 +715,8 @@ public class VoiceActivity extends Activity {
             handler.postDelayed(this::finish, 700);
             return;
         }
-        if ("__transit__".equals(r.appName)) {
-            TransitAlert.ask(this, message -> {
-                status.setText(message);
-                speak(message);
-            });
-            if (!TransitAlert.hasSubwayKey(this) && r.launchIntent != null) {
-                final Commands.Result launch = r;
-                handler.postDelayed(() -> { openDirectly(launch); finish(); }, 900);
-            } else {
-                handler.postDelayed(this::finish, 2500);
-            }
+        if (r.appName != null && r.appName.startsWith("__transit")) {
+            handleTransitResult(r);
             return;
         }
         if (r.launchIntent != null) {
@@ -770,6 +761,88 @@ public class VoiceActivity extends Activity {
             try { startService(svc); } catch (Exception ignored) { }
         }
         handler.postDelayed(this::finish, 1600);
+    }
+
+    /** 교통 안내 흐름입니다. 1단계 버스, 역 도착 뒤 방향 고르기, 2단계 지하철입니다. */
+    private void handleTransitResult(Commands.Result r) {
+        if ("__transit_station__".equals(r.appName)) {
+            // 역 도착 뒤에는 방향을 먼저 묻고, 누른 방향만 안내합니다.
+            new AlertDialog.Builder(this)
+                    .setTitle("어느 방향으로 가세요?")
+                    .setMessage("구로디지털단지역이에요. 방향을 눌러 주세요.")
+                    .setPositiveButton("잠실 방향 (신림 방면)",
+                            (d, w) -> answerSubwayDirection(
+                                    TransitAlert.DIR_JAMSIL))
+                    .setNegativeButton("홍대입구 방향 (대림 방면)",
+                            (d, w) -> answerSubwayDirection(
+                                    TransitAlert.DIR_HONGDAE))
+                    .setNeutralButton("닫기", (d, w) -> finish())
+                    .setOnCancelListener(d -> finish())
+                    .show();
+            return;
+        }
+        if ("__transit_bus__".equals(r.appName)) {
+            TransitAlert.askBus(this, message -> {
+                if (isFinishing()) return;
+                status.setText(message);
+                speak(message);
+            });
+            if (!TransitAlert.hasBusKey(this) && r.launchIntent != null) {
+                final Commands.Result launch = r;
+                handler.postDelayed(() -> {
+                    if (openDirectly(launch)) {
+                        android.content.Context appCtx =
+                                getApplicationContext();
+                        new android.os.Handler(
+                                android.os.Looper.getMainLooper())
+                                .postDelayed(() -> {
+                                    ChatTapService svc =
+                                            ChatTapService.running();
+                                    String arrival = svc == null ? null
+                                            : svc.readBusArrivalText(
+                                                    TransitAlert.BUS_NUMBER);
+                                    Intent say = new Intent(appCtx,
+                                            OverlayService.class);
+                                    say.setAction(OverlayService.ACTION_SAY);
+                                    say.putExtra(OverlayService.EXTRA_TEXT,
+                                            arrival != null
+                                                    ? TransitAlert.BUS_NUMBER
+                                                            + " 버스 도착 예정이에요. "
+                                                            + arrival
+                                                    : TransitAlert.BUS_NUMBER
+                                                            + " 버스 도착 예정은 화면에서 확인해 주세요. 가까운 정류장 시간이 보여요.");
+                                    try { appCtx.startService(say); }
+                                    catch (Exception ignored) { }
+                                }, 4200);
+                        finish();
+                    }
+                }, 900);
+            } else {
+                handler.postDelayed(this::finish, 8000);
+            }
+            return;
+        }
+        if (r.appName != null
+                && r.appName.startsWith("__transit_subway__:")) {
+            answerSubwayDirection(r.appName.substring(
+                    "__transit_subway__:".length()));
+        }
+    }
+
+    private void answerSubwayDirection(String direction) {
+        TransitAlert.askSubway(this, direction, message -> {
+            if (isFinishing()) return;
+            status.setText(message);
+            speak(message);
+        });
+        if (!TransitAlert.hasSubwayKey(this)) {
+            Commands.Result launch = new Commands.Result();
+            launch.appName = "__transit_subway__:" + direction;
+            launch.launchIntent = TransitAlert.naverSubwayIntent(direction);
+            handler.postDelayed(() -> { openDirectly(launch); finish(); }, 900);
+        } else {
+            handler.postDelayed(this::finish, 8000);
+        }
     }
 
     private boolean openDirectly(Commands.Result r) {

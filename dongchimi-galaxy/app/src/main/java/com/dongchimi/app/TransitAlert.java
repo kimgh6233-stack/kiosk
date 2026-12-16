@@ -63,6 +63,12 @@ public class TransitAlert {
     public static final String SUBWAY_DIRECTION = "잠실 방향";
     /** 구로디지털단지역에서 잠실 쪽으로 갈 때 다음 역. 방향 거르기에 씁니다. */
     public static final String SUBWAY_NEXT_STATION = "신림";
+    /** 역에 도착한 뒤 고를 수 있는 두 방향입니다. */
+    public static final String DIR_JAMSIL = "jamsil";
+    public static final String DIR_HONGDAE = "hongdae";
+    public static final String SUBWAY_DIRECTION_OPPOSITE = "홍대입구 방향";
+    /** 홍대입구 쪽으로 갈 때 다음 역. 방향 거르기에 씁니다. */
+    public static final String SUBWAY_NEXT_STATION_OPPOSITE = "대림";
     /** 서울 지하철 실시간 도착정보의 2호선 코드. */
     public static final String SUBWAY_LINE_ID = "1002";
 
@@ -79,10 +85,6 @@ public class TransitAlert {
     private static final String KEY_SUBWAY_KEY = "subway_key";
     private static final String KEY_ALERT_ON = "alert_on";
 
-    /** 같은 정보를 30초 안에 또 부르면 저장해 둔 답을 씁니다. 호출 한도를 아낍니다. */
-    private static final long CACHE_MS = 30_000L;
-    private static String cachedMessage;
-    private static long cachedAtMs;
 
     public interface Callback {
         /** 메인 스레드에서 불립니다. message를 말풍선·음성으로 알려 주세요. */
@@ -91,16 +93,19 @@ public class TransitAlert {
 
     // ================= 열쇠 저장 (기기 안에만) =================
 
-    public static void saveBusServiceKey(Context ctx, String key) {
-        prefs(ctx).edit().putString(KEY_BUS_SERVICE_KEY,
-                key == null ? "" : key.trim()).apply();
+    /** 빈 열쇠로는 저장하지 않습니다. 실수로 빈칸을 저장해 열쇠가 지워지지 않게요. */
+    public static boolean saveBusServiceKey(Context ctx, String key) {
+        if (key == null || key.trim().isEmpty()) return false;
+        prefs(ctx).edit().putString(KEY_BUS_SERVICE_KEY, key.trim()).commit();
         clearCache();
+        return true;
     }
 
-    public static void saveSubwayKey(Context ctx, String key) {
-        prefs(ctx).edit().putString(KEY_SUBWAY_KEY,
-                key == null ? "" : key.trim()).apply();
+    public static boolean saveSubwayKey(Context ctx, String key) {
+        if (key == null || key.trim().isEmpty()) return false;
+        prefs(ctx).edit().putString(KEY_SUBWAY_KEY, key.trim()).commit();
         clearCache();
+        return true;
     }
 
     public static boolean hasBusKey(Context ctx) {
@@ -116,8 +121,7 @@ public class TransitAlert {
     }
 
     private static void clearCache() {
-        cachedMessage = null;
-        cachedAtMs = 0L;
+        // 단계별 조회는 저장해 둔 옛 답을 쓰지 않습니다.
     }
 
     // ================= 말 알아듣기 (열쇠 없이 됨) =================
@@ -138,7 +142,75 @@ public class TransitAlert {
         boolean direction = flat.contains("방향") || flat.contains("어디로")
                 || flat.contains("어느쪽");
         return (bus && asksTime) || (subway && (asksTime || direction))
-                || (flat.contains("교통") && (asksTime || flat.contains("알려")));
+                || (flat.contains("교통") && (asksTime || flat.contains("알려")))
+                || isStationArrivalCommand(flat)
+                || directionFromText(flat) != null;
+    }
+
+    /**
+     * 버스를 타고 가까운 역에 도착했다고 말한 경우입니다.
+     * 이때 어느 방향 지하철을 탈지 묻고, 방향을 누르면 그 방향 도착을 알려 줍니다.
+     */
+    public static boolean isStationArrivalCommand(String flat) {
+        if (flat == null || flat.isEmpty()) return false;
+        boolean station = flat.contains("역에") || flat.contains("역전")
+                || flat.contains("역도착") || flat.contains("구로디지털")
+                || flat.contains("지하철역");
+        boolean arrived = flat.contains("도착") || flat.contains("왔어")
+                || flat.contains("왔어요") || flat.contains("내렸")
+                || flat.contains("어느방향") || flat.contains("어디방향")
+                || flat.contains("방향골라") || flat.contains("방향알려");
+        return station && arrived;
+    }
+
+    /**
+     * 말한 방향을 두 방향 중 하나로 바꿉니다. 방향을 말하지 않았으면 null입니다.
+     * 잠실·신림·강남·사당 쪽은 잠실 방향, 홍대·신도림·대림·시청 쪽은 반대 방향입니다.
+     */
+    public static String directionFromText(String flat) {
+        if (flat == null || flat.isEmpty()) return null;
+        boolean subwayContext = flat.contains("지하철") || flat.contains("방향")
+                || flat.contains("역") || flat.contains("몇분")
+                || flat.contains("언제") || flat.contains("도착");
+        if (!subwayContext) return null;
+        if (flat.contains("잠실") || flat.contains("신림")
+                || flat.contains("강남") || flat.contains("사당")) {
+            return DIR_JAMSIL;
+        }
+        if (flat.contains("홍대") || flat.contains("신도림")
+                || flat.contains("대림") || flat.contains("시청")) {
+            return DIR_HONGDAE;
+        }
+        return null;
+    }
+
+    public static String directionLabel(String direction) {
+        return DIR_HONGDAE.equals(direction)
+                ? SUBWAY_DIRECTION_OPPOSITE + " (대림 방면)"
+                : SUBWAY_DIRECTION + " (신림 방면)";
+    }
+
+    static String directionNextStation(String direction) {
+        return DIR_HONGDAE.equals(direction)
+                ? SUBWAY_NEXT_STATION_OPPOSITE : SUBWAY_NEXT_STATION;
+    }
+
+    /** 1단계: 가까운 정류장에서 가까운 역으로 가는 버스 안내입니다. */
+    public static String guideBusWithoutKey() {
+        return STOP_NAME + " 정류장(" + STOP_ARS_ID + ")에서 "
+                + BUS_NUMBER + "번 " + BUS_DIRECTION + " 버스를 타세요. "
+                + "실시간으로 몇 분 남았는지는 무료 공공데이터 열쇠를 "
+                + "설정에서 넣으면 바로 알려 드릴게요. 지금은 네이버 "
+                + "도착정보를 열어 드릴게요. 역에 도착하면 "
+                + "\"역 도착했어\"라고 말해 주세요. 어느 방향인지 물어볼게요.";
+    }
+
+    /** 2단계: 역에서 방향을 고른 뒤, 열쇠가 없을 때 하는 안내입니다. */
+    public static String guideSubwayWithoutKey(String direction) {
+        return "구로디지털단지역에서 " + directionLabel(direction)
+                + " 지하철을 타세요. 실시간으로 몇 분 남았는지는 "
+                + "무료 공공데이터 열쇠를 설정에서 넣으면 바로 알려 드릴게요. "
+                + "지금은 네이버 도착정보를 열어 드릴게요.";
     }
 
     /** 열쇠가 없을 때 지어내지 않고 하는 안내. */
@@ -162,7 +234,15 @@ public class TransitAlert {
 
     /** 열쇠가 없을 때 열어 줄 지하철 네이버 검색. */
     public static Intent naverSubwayIntent() {
-        String query = "구로디지털단지역 잠실 방향 지하철 도착정보";
+        return naverSubwayIntent(DIR_JAMSIL);
+    }
+
+    /** 고른 방향의 지하철 네이버 검색입니다. */
+    public static Intent naverSubwayIntent(String direction) {
+        String query = "구로디지털단지역 "
+                + (DIR_HONGDAE.equals(direction)
+                        ? SUBWAY_DIRECTION_OPPOSITE : SUBWAY_DIRECTION)
+                + " 지하철 도착정보";
         Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(
                 "https://search.naver.com/search.naver?query=" + Uri.encode(query)));
         intent.setPackage("com.nhn.android.search");
@@ -172,32 +252,24 @@ public class TransitAlert {
     // ================= 실시간 조회 (열쇠 필요) =================
 
     /**
-     * 버스·지하철 실시간 도착을 한 번에 묻습니다.
-     * 열쇠가 하나도 없으면 guideWithoutKey()를 그대로 돌려줍니다.
-     * 조회에 실패한 쪽은 시간을 지어내지 않고 "확인 안 됨"으로 말합니다.
+     * 1단계만 묻습니다. 가까운 정류장에서 가까운 역으로 가는 버스 도착입니다.
+     * 열쇠가 없으면 시간을 지어내지 않고 타는 곳과 열쇠 안내를 돌려줍니다.
      */
-    public static void ask(final Context ctx, final Callback callback) {
+    public static void askBus(final Context ctx, final Callback callback) {
         final Context app = ctx.getApplicationContext();
-        long now = System.currentTimeMillis();
-        if (cachedMessage != null && now - cachedAtMs < CACHE_MS) {
-            callback.onMessage(cachedMessage);
-            return;
-        }
         final String busKey = prefs(app).getString(KEY_BUS_SERVICE_KEY, "");
-        final String subwayKey = prefs(app).getString(KEY_SUBWAY_KEY, "");
-        if (busKey.isEmpty() && subwayKey.isEmpty()) {
-            callback.onMessage(guideWithoutKey());
+        if (busKey.isEmpty()) {
+            callback.onMessage(guideBusWithoutKey());
             return;
         }
         new Thread(new Runnable() {
             @Override
             public void run() {
-                String bus = busKey.isEmpty() ? null : fetchBusArrival(busKey);
-                String subway = subwayKey.isEmpty() ? null : fetchSubwayArrival(subwayKey);
-                final String message = buildMessage(bus, subway,
-                        !busKey.isEmpty(), !subwayKey.isEmpty());
-                cachedMessage = message;
-                cachedAtMs = System.currentTimeMillis();
+                String bus = fetchBusArrival(busKey);
+                final String message = (bus != null ? bus
+                        : BUS_NUMBER + "번 버스 도착 시간은 확인 안 됨이에요.")
+                        + " 역에 도착하면 \"역 도착했어\"라고 말해 주세요. "
+                        + "어느 방향인지 물어볼게요.";
                 new Handler(Looper.getMainLooper()).post(new Runnable() {
                     @Override
                     public void run() {
@@ -205,29 +277,36 @@ public class TransitAlert {
                     }
                 });
             }
-        }, "dongchimi-transit").start();
+        }, "dongchimi-transit-bus").start();
     }
 
-    static String buildMessage(String bus, String subway,
-                               boolean busKeySet, boolean subwayKeySet) {
-        StringBuilder sb = new StringBuilder();
-        if (busKeySet) {
-            sb.append(bus != null ? bus
-                    : BUS_NUMBER + "번 버스 도착 시간은 확인 안 됨이에요.");
+    /**
+     * 2단계만 묻습니다. 역에서 고른 방향의 지하철 도착입니다.
+     * 열쇠가 없으면 시간을 지어내지 않고 방향과 열쇠 안내를 돌려줍니다.
+     */
+    public static void askSubway(final Context ctx, final String direction,
+                                 final Callback callback) {
+        final Context app = ctx.getApplicationContext();
+        final String subwayKey = prefs(app).getString(KEY_SUBWAY_KEY, "");
+        if (subwayKey.isEmpty()) {
+            callback.onMessage(guideSubwayWithoutKey(direction));
+            return;
         }
-        if (subwayKeySet) {
-            if (sb.length() > 0) sb.append(' ');
-            sb.append(subway != null ? subway
-                    : SUBWAY_DIRECTION + " 지하철 도착 시간은 확인 안 됨이에요.");
-        }
-        if (!busKeySet || !subwayKeySet) {
-            if (sb.length() > 0) sb.append(' ');
-            sb.append("타는 곳은 ").append(STOP_NAME).append(" 정류장에서 ")
-                    .append(BUS_NUMBER).append("번 ").append(BUS_DIRECTION)
-                    .append(", 구로디지털단지역에서는 ").append(SUBWAY_DIRECTION)
-                    .append("이에요.");
-        }
-        return sb.toString();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                String subway = fetchSubwayArrival(subwayKey, direction);
+                final String message = subway != null ? subway
+                        : directionLabel(direction)
+                                + " 지하철 도착 시간은 확인 안 됨이에요.";
+                new Handler(Looper.getMainLooper()).post(new Runnable() {
+                    @Override
+                    public void run() {
+                        callback.onMessage(message);
+                    }
+                });
+            }
+        }, "dongchimi-transit-subway").start();
     }
 
     /**
@@ -328,6 +407,10 @@ public class TransitAlert {
      * arvlMsg2(도착 안내 문장), barvlDt(도착까지 남은 초).
      */
     static String fetchSubwayArrival(String key) {
+        return fetchSubwayArrival(key, DIR_JAMSIL);
+    }
+
+    static String fetchSubwayArrival(String key, String direction) {
         try {
             String url = "https://swopenapi.seoul.go.kr/api/subway/"
                     + URLEncoder.encode(key, "UTF-8")
@@ -346,8 +429,8 @@ public class TransitAlert {
                 if (item == null) continue;
                 if (!SUBWAY_LINE_ID.equals(item.optString("subwayId"))) continue;
                 String lineNm = item.optString("trainLineNm", "");
-                // 잠실 쪽으로 가는 열차는 다음 역이 신림입니다.
-                if (!lineNm.contains(SUBWAY_NEXT_STATION)) continue;
+                // 잠실 쪽은 다음 역이 신림, 홍대입구 쪽은 다음 역이 대림입니다.
+                if (!lineNm.contains(directionNextStation(direction))) continue;
                 String phrase = subwayPhrase(item.optString("arvlMsg2", ""),
                         item.optString("barvlDt", ""));
                 if (phrase == null) continue;
@@ -357,7 +440,7 @@ public class TransitAlert {
             }
             if (first == null) return null;
             StringBuilder sb = new StringBuilder();
-            sb.append("구로디지털단지역 ").append(SUBWAY_DIRECTION)
+            sb.append("구로디지털단지역 ").append(directionLabel(direction))
                     .append(" 지하철은 ").append(first);
             if (second != null) sb.append(" 다음 열차는 ").append(second);
             return sb.toString();
@@ -414,7 +497,7 @@ public class TransitAlert {
     }
 
     public static void setAlertOn(Context ctx, boolean on) {
-        prefs(ctx).edit().putBoolean(KEY_ALERT_ON, on).apply();
+        prefs(ctx).edit().putBoolean(KEY_ALERT_ON, on).commit();
         if (on) scheduleAll(ctx);
         else cancelAll(ctx);
     }

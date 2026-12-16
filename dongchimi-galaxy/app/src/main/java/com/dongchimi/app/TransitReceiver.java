@@ -31,7 +31,7 @@ public class TransitReceiver extends BroadcastReceiver {
         TransitAlert.scheduleAll(ctx);
 
         final PendingResult pending = goAsync();
-        TransitAlert.ask(ctx, new TransitAlert.Callback() {
+        TransitAlert.Callback callback = new TransitAlert.Callback() {
             @Override
             public void onMessage(String message) {
                 try {
@@ -40,7 +40,14 @@ public class TransitReceiver extends BroadcastReceiver {
                     pending.finish();
                 }
             }
-        });
+        };
+        // 버스 알림은 버스만, 지하철 알림은 잠실 방향 지하철만 알려 줍니다.
+        String kind = intent.getStringExtra("kind");
+        if ("subway".equals(kind)) {
+            TransitAlert.askSubway(ctx, TransitAlert.DIR_JAMSIL, callback);
+        } else {
+            TransitAlert.askBus(ctx, callback);
+        }
     }
 
     private void showNotification(Context ctx, String message) {
