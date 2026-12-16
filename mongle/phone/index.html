@@ -10,10 +10,10 @@
   <meta name="theme-color" content="#000000">
   <meta name="description" content="동치미 앱 안 화면을 함께 다니는 캐릭터 딸기가 앱을 열어 주고, 폴더와 아이콘을 옮겨 주는 살아 있는 AI 펫">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="apple-touch-icon" href="icon-180.png?v=80">
+  <link rel="apple-touch-icon" href="icon-180.png?v=81">
   <title>동치미</title>
   <meta name="claude:search" content="휴대폰 화면을 돌아다니는 캐릭터가 있는 동치미 앱. 앱 이름을 말하거나 입력하면 딸기가 그 아이콘 자리로 가서 앱을 열어 주고, 표정이 여섯 가지로 바뀐다. 검은 바탕에 코랄 후드와 딥그린 부츠. 데스크 펫, 음성 비서와 비슷한 장난감.">
-  <link rel="stylesheet" href="app.css?v=80">
+  <link rel="stylesheet" href="app.css?v=81">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -21,14 +21,24 @@
     // 옛 캐시·서비스 워커가 옛 화면을 주면 새 코드가 안 뜬다.
     // app.js보다 먼저 최신 버전을 확인해 다르면 캐시를 비우고 강제로 새로 받는다(세 번까지).
     (function () {
-      var CURRENT = 80;
+      var CURRENT = 81;
       // app.js가 이 약속을 보고, 새 버전으로 갈아타는 중이면 옛 코드가 마이크를 켜지 않게 기다린다.
+      window.__dongchimiUpdateChecking = true;   // 확인이 끝날 때까지 마이크를 켜지 않는다(주황 점 방지)
       window.__dongchimiUpdateCheck = new Promise(function (resolve) {
-        window.__dongchimiUpdateResolve = resolve;
-        setTimeout(function () { resolve(!!window.__dongchimiUpdatePending); }, 2500);
+        window.__dongchimiUpdateResolve = function (v) {
+          window.__dongchimiUpdateChecking = false;
+          resolve(v);
+        };
       });
       try {
-        fetch('index.html?check=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
+        // 확인이 느리다고 먼저 풀어 주면, 확인 중에 이름 호출을 켜 주황 점이 켜진다.
+        // 8초 안에 답이 없으면 확인 자체를 끊고 그때 푼다.
+        var ctrl = ('AbortController' in window) ? new AbortController() : null;
+        var abortTimer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) { /* 무시 */ } }, 8000)
+          : setTimeout(function () { window.__dongchimiUpdateResolve(false); }, 8000);   // 끊을 수 없는 옛 화면은 8초 뒤 확인을 포기한다
+        fetch('index.html?check=' + Date.now(), { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
+          .then(function (r) { return r.text(); }).then(function (t) {
+          if (abortTimer) clearTimeout(abortTimer);
           var m = t.match(/app\.js\?v=(\d+)/);
           if (!m || Number(m[1]) <= CURRENT) { window.__dongchimiUpdateResolve(false); return; }
           window.__dongchimiUpdatePending = true;   // 새 버전이 있다: 갈아타기 전에는 옛 코드가 마이크를 켜지 않는다
@@ -46,7 +56,7 @@
           if ('caches' in window) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
           if ('serviceWorker' in navigator) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
           Promise.all(jobs).then(done, done);
-        }).catch(function () { window.__dongchimiUpdateResolve(false); });
+        }).catch(function () { if (abortTimer) clearTimeout(abortTimer); window.__dongchimiUpdateResolve(false); });
       } catch (e) { window.__dongchimiUpdateResolve(false); }
     })();
   </script>
@@ -274,7 +284,7 @@
     </div>
   </section>
 
-  <script src="mongle-hood.js?v=80"></script>
-  <script type="module" src="app.js?v=80"></script>
+  <script src="mongle-hood.js?v=81"></script>
+  <script type="module" src="app.js?v=81"></script>
 </body>
 </html>

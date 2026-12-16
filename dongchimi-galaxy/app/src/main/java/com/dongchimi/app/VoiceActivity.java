@@ -58,6 +58,7 @@ public class VoiceActivity extends Activity {
     private boolean explicitListenArmed = false;
     private long explicitListenArmedAt = 0L;
     private boolean wentToMicSettings = false;
+    private long micPermissionRequestedAt = 0L;
     private long wentToMicSettingsAt = 0L;
     private boolean micGuideSpoken = false;
     private static final int REQ_MIC = 21;
@@ -239,6 +240,8 @@ public class VoiceActivity extends Activity {
         } else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
                 != PackageManager.PERMISSION_GRANTED) {
             showMicGuide();
+            micPermissionRequestedAt =
+                        System.currentTimeMillis();
             requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
         } else {
             // 사용자가 직접 연 음성 화면이라 처음 한 번만 듣기를 무장합니다.
@@ -366,6 +369,8 @@ public class VoiceActivity extends Activity {
             explicitListenArmed = false;
             if (foreground) {
                 showMicGuide();
+                micPermissionRequestedAt =
+                        System.currentTimeMillis();
                 requestPermissions(
                         new String[]{Manifest.permission.RECORD_AUDIO},
                         REQ_MIC);
@@ -466,7 +471,18 @@ public class VoiceActivity extends Activity {
                 && grantResults.length > 0
                 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
             // 사용자가 방금 허용한 경우에만 이어서 듣습니다.
-            if (foreground) startListening();
+            // 허용 창을 오래 띄워 둔 채 다른 앱을 거쳐 한참 뒤
+            // 돌아온 경우, 돌아온 것만으로 마이크를 켜지 않고
+            // 다시 말하기 버튼을 보여 줍니다.
+            boolean staleGrant = micPermissionRequestedAt > 0
+                    && System.currentTimeMillis()
+                            - micPermissionRequestedAt > 180000L;
+            if (staleGrant) {
+                explicitListenArmed = false;
+                retryShown = false;
+                showRetry("마이크가 켜졌어요. 다시 말하기를 "
+                        + "눌러 주세요.");
+            } else if (foreground) startListening();
             else armExplicitListen();
         } else if (requestCode == REQ_MIC) {
             showMicGuide();
@@ -1051,10 +1067,18 @@ public class VoiceActivity extends Activity {
         // onPause가 오지 않을 수 있어, 초점을 잃는 순간
         // 마이크를 끕니다. 돌아와도 저절로 켜지지 않고
         // 다시 말하기 버튼을 눌러야 듣습니다.
-        if (!hasFocus && listening && !handled && !isFinishing()) {
+        if (!hasFocus && !handled && !isFinishing()) {
             explicitListenArmed = false;
-            stopAlive();
-            showRetry("다시 말하려면 아래 버튼을 눌러 주세요.");
+            // 듣는 중이 아니어도 못 들음·일시 오류 재시도 타이머가
+            // 기다리고 있을 수 있습니다. 세대를 올려 그 타이머가
+            // 분할 화면 다른 앱·알림창 위에서 마이크를 되살리지
+            // 못하게 합니다. 글로 쓰는 화면(retryShown)은 건드리지
+            // 않습니다.
+            listenToken++;
+            if (listening || !retryShown) {
+                stopAlive();
+                showRetry("다시 말하려면 아래 버튼을 눌러 주세요.");
+            }
         }
     }
 

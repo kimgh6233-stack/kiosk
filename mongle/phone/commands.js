@@ -804,7 +804,7 @@ function koNumber(v) {
 // 타이머: "5분 뒤에 알려줘", "30초 타이머 맞춰줘", "타이머 취소", "타이머 몇 분 남았어"
 export function parseTimer(text) {
   const t = String(text || '').trim();
-  if (/타이머\s*(?:취소|꺼|끄|지워|없애)/.test(t) || /알림\s*(?:취소|꺼)/.test(t)) return { action: 'timer_cancel' };
+  if (/타이머\s*(?:취소|꺼|끄|지워|없애)/.test(t) || /알림\s*취소/.test(t)) return { action: 'timer_cancel' };   // 맨 "알림 꺼줘"는 기기 알림 안내다
   // 뽀모도로·집중 타이머: 25분 집중을 기본으로, 분을 말하면 그만큼 맞춘다.
   const pomo = t.match(/^(?:뽀모도로|집중\s*타이머)\s*(\d{1,3})?\s*분?\s*(?:시작해줘|시작해|시작|맞춰줘|맞춰|켜줘|켜|해줘)?$/);
   if (pomo) {
@@ -917,6 +917,17 @@ export function parseCalc(text) {
       return { action: 'calc', expr: `${nums.join(', ')}의 평균`, result: nums.reduce((a, b) => a + b, 0) / nums.length };
     }
   }
+  // "100에서 30을 빼면 얼마", "5에 3을 더하면" 같은 말투도 계산한다.
+  vm = t.match(new RegExp(`^(${CALC_NUM})\\s*(?:에서|에)\\s*(${CALC_NUM})\\s*(?:을|를)?\\s*(빼면|더하면|곱하면|나누면)(?:\\s*얼마)?$`));
+  if (vm) {
+    const a = calcNumber(vm[1]), b = calcNumber(vm[2]);
+    if (a !== null && b !== null) {
+      if (vm[3] === '나누면' && b === 0) return { action: 'calc', expr: t, result: null, error: '0으로 나눌 수 없어요' };
+      const opWord = { 빼면: '빼기', 더하면: '더하기', 곱하면: '곱하기', 나누면: '나누기' }[vm[3]];
+      const result = vm[3] === '빼면' ? a - b : vm[3] === '더하면' ? a + b : vm[3] === '곱하면' ? a * b : a / b;
+      return { action: 'calc', expr: `${vm[1]} ${opWord} ${vm[2]}`, result };
+    }
+  }
   // 할인: "5만원의 20퍼센트 할인하면", "50000원 20퍼센트 할인"
   let m = t.match(/^(\d[\d,]*)\s*(억|만|천)?\s*원?(?:의|에서)?\s*(\d+(?:\.\d+)?)\s*(?:퍼센트|%|프로)\s*할인/);
   if (m) {
@@ -1000,6 +1011,9 @@ export function parseDateTime(text) {
       || /^(?:지금\s*|현재\s*)?시간\s*(?:알려|말해)/.test(t))) return { action: 'datetime', kind: 'time', offsetDays: 0 };
   if (/무슨\s*요일|요일\s*(?:알려|말해|이야)/.test(t)) return { action: 'datetime', kind: 'weekday', offsetDays: rel, label: ['그제','어제','오늘','내일','모레'][rel + 2] };
   if (/(?:오늘|내일|모레|어제|그제)\s*(?:며칠|날짜)|날짜\s*(?:알려|말해)/.test(t)) return { action: 'datetime', kind: 'date', offsetDays: rel, label: ['그제','어제','오늘','내일','모레'][rel + 2] };
+  if (/^(?:지금\s*)?몇\s*월(?:이야|예요|인가요)?$/.test(t) || /^(?:이번\s*달은\s*)?몇\s*월(?:이야|예요|인가요)?$/.test(t)) return { action: 'datetime', kind: 'month', offsetDays: 0 };
+  if (/^(?:올해는?\s*)?몇\s*년도(?:야|예요|인가요)?$/.test(t)) return { action: 'datetime', kind: 'year', offsetDays: 0 };
+  if (/^(?:오늘은?\s*)?무슨\s*날(?:이야|예요|인가요)?$/.test(t)) return { action: 'datetime', kind: 'date', offsetDays: 0, label: '오늘' };
   return null;
 }
 // 다음 주 해당 요일까지 남은 날수: 다음 주 월요일을 기준으로 센다.
@@ -1022,6 +1036,8 @@ export function formatDateTime(date, kind, label = '') {
     return label ? `${label}는 ${ampm} ${h12}시 ${d.getMinutes()}분이에요.` : `지금은 ${ampm} ${h12}시 ${d.getMinutes()}분이에요.`;
   }
   if (kind === 'weekday') return `${label || '오늘'}은 ${days[d.getDay()]}이에요.`;
+  if (kind === 'month') return `지금은 ${d.getFullYear()}년 ${d.getMonth() + 1}월이에요.`;
+  if (kind === 'year') return `올해는 ${d.getFullYear()}년이에요.`;
   return `${label || '오늘'}은 ${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 ${days[d.getDay()]}이에요.`;
 }
 // 놀이: 주사위·동전·가위바위보
@@ -1096,6 +1112,18 @@ function unitByWord(w) {
 }
 export function parseUnit(text) {
   const t = String(text || '').trim();
+  // "1년은 몇 개월", "2년은 몇 개월이야"는 달력으로 정확히 센다.
+  const ym = t.match(/^(\d+(?:\.\d+)?)\s*년(?:은|는)?\s*(?:몇\s*)?개월(?:이야|예요|인가요|야)?\??$/);
+  if (ym) return { action: 'unit', text: `${ym[1]}년은 ${formatCalcResult(Number(ym[1]) * 12)}개월이에요.` };
+  const my = t.match(/^(\d+(?:\.\d+)?)\s*개월(?:은|는)?\s*(?:몇\s*)?년(?:이야|예요|인가요|야)?\??$/);
+  if (my) return { action: 'unit', text: `${my[1]}개월은 ${formatCalcResult(Number(my[1]) / 12)}년이에요.` };
+  // 복합 시간: "1시간 30분은 몇 분이야", "2시간 15분은 몇 초야"
+  const cm = t.match(/^(\d+)\s*시간\s*(\d+)\s*분(?:은|는)?\s*(?:몇\s*)?(분|초|시간)(?:이야|예요|인가요|야)?\??$/);
+  if (cm) {
+    const totalMin = Number(cm[1]) * 60 + Number(cm[2]);
+    const result = cm[3] === '분' ? totalMin : cm[3] === '초' ? totalMin * 60 : totalMin / 60;
+    return { action: 'unit', text: `${cm[1]}시간 ${cm[2]}분은 ${formatCalcResult(result)}${cm[3]}이에요.` };
+  }
   // 시간 단위: "1시간은 몇 분", "2주는 몇 일", "1년은 몇 일"(윤년은 해마다 달라 보통 365일로 안내)
   const tm = t.match(/^(\d+(?:\.\d+)?)\s*(시간|분|초|주|년)(?:은|는|이|가)?\s*(?:몇\s*)?(시간|분|초|일|주)(?:이야|예요|인가요|야)?\??$/);
   if (tm && tm[2] !== tm[3]) {
@@ -1117,7 +1145,7 @@ export function parseUnit(text) {
       return { action: 'unit', text: `${rev[2]}${rev[1]}는 ${formatCalcResult(Math.round(result * 10) / 10)}${rev[3]}예요.` }; } }
   const words = UNIT_DEFS.flatMap((u) => u.words).sort((a, b) => b.length - a.length)
     .map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
-  m = t.match(new RegExp(`(-?\\d+(?:\\.\\d+)?)\\s*(${words})(?:는|은|를|을|이|가)?\\s*(?:몇\\s*)?(${words})(?:로|으로|인가요|예요|이에요|야)?(?:\\s*(?:바꿔|변환해|알려)(?:줘|주세요)?)?\\??$`, 'i'));
+  m = t.match(new RegExp(`(-?\\d+(?:\\.\\d+)?)\\s*(${words})(?:는|은|를|을|이|가)?\\s*(?:몇\\s*)?(${words})(?:로|으로|인가요|예요|이에요|이야|야|니)?(?:\\s*(?:바꿔|변환해|알려)(?:줘|주세요)?)?\\??$`, 'i'));
   if (!m) return null;
   const from = unitByWord(m[2]), to = unitByWord(m[3]);
   if (!from || !to || from.group !== to.group || from.key === to.key) return null;
@@ -1137,8 +1165,9 @@ export function parseDday(text) {
     return { action: 'dday', label: `${month}월 ${day}일`, year: m[1] ? Number(m[1]) : 0, month, day };
   }
   for (const [name, [month, day]] of Object.entries(DDAY_NAMED)) {
-    if (t.includes(name) && /(디데이|며칠|몇\s*일|남았|까지)/.test(t)) {
-      return { action: 'dday', label: name, year: 0, month, day };
+    if (t.includes(name) && /(디데이|며칠|몇\s*일|남았|까지|무슨\s*요일|요일)/.test(t)) {
+      // "크리스마스 무슨 요일이야"를 오늘 요일로 답하지 않는다.
+      return { action: 'dday', label: name, year: 0, month, day, wantWeekday: /요일/.test(t) };
     }
   }
   return null;
@@ -1150,6 +1179,7 @@ export function formatDday(cmd, now = new Date()) {
   if (!cmd.year && target < base) target = new Date(now.getFullYear() + 1, cmd.month - 1, cmd.day);
   const diff = Math.round((target - base) / 86400000);
   const when = `${target.getFullYear()}년 ${target.getMonth() + 1}월 ${target.getDate()}일`;
+  if (cmd.wantWeekday) return `${cmd.label}(${when})은 ${['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'][target.getDay()]}이에요.`;
   if (diff === 0) return `오늘이 ${cmd.label}(${when})이에요. 디데이예요!`;
   if (diff > 0) return `${cmd.label}(${when})까지 ${diff}일 남았어요.`;
   return `${cmd.label}(${when})은 ${-diff}일 전이었어요.`;
@@ -1190,7 +1220,7 @@ export function parseShopping(text) {
   const t = String(text || '').trim();
   if (/^장보기\s*목록(?:에)?\s*(?:넣어|추가해|적어)(?:줘|주세요)?$/.test(t)) return { action: 'list_ask', kind: 'shopping' };
   if (/장보기\s*(?:목록\s*)?(?:다\s*|모두\s*|전부\s*)?(?:비워|지워|초기화)/.test(t)) return { action: 'shopping_clear' };
-  if (/장보기\s*(?:목록\s*)?(?:보여|알려|뭐|무엇)/.test(t)) return { action: 'shopping_list' };
+  if (/장보기\s*(?:목록\s*)?(?:보여|알려|뭐|무엇|몇\s*개)/.test(t)) return { action: 'shopping_list' };
   let m = t.match(/^장보기\s*목록(?:에서)?\s*(.+?)\s*(?:빼|지워|삭제해)(?:줘|주세요)?$/);
   if (m) { const item = tidyItem(m[1]); if (item) return { action: 'shopping_remove', item }; }
   m = t.match(/^(.+?)\s*장보기\s*목록(?:에서)?\s*(?:빼|지워|삭제해)(?:줘|주세요)?$/);
@@ -1209,7 +1239,7 @@ export function parseTodo(text) {
   const t = String(text || '').trim();
   if (/^할\s*일\s*(?:목록)?(?:에)?\s*(?:넣어|추가해|적어)(?:줘|주세요)?$/.test(t)) return { action: 'list_ask', kind: 'todo' };
   if (/할\s*일\s*(?:목록\s*)?(?:다\s*|모두\s*|전부\s*)?(?:비워|지워|초기화)/.test(t) && !/에서/.test(t)) return { action: 'todo_clear' };
-  if (/할\s*일\s*(?:목록\s*)?(?:보여|알려|뭐|무엇)/.test(t)) return { action: 'todo_list' };
+  if (/할\s*일\s*(?:목록\s*)?(?:보여|알려|뭐|무엇|몇\s*개)/.test(t)) return { action: 'todo_list' };
   let m = t.match(/^할\s*일\s*(?:목록)?(?:에서)\s*(.+?)\s*(?:빼|지워|삭제해|완료해|완료)(?:줘|주세요)?$/);
   if (m) { const item = tidyItem(m[1]); if (item) return { action: 'todo_remove', item }; }
   m = t.match(/^(.+?)\s*할\s*일\s*(?:목록)?(?:에서)?\s*(?:빼|지워|삭제해|완료했어|다\s*했어)(?:줘|주세요)?$/);
@@ -1268,8 +1298,8 @@ export function pickResult(cmd, rand = Math.random) {
 export function parseWeather(text) {
   const t = String(text || '').trim();
   if (/(열어|켜|실행|검색해|찾아)/.test(t)) return null;   // 앱 열기·검색 명령은 그쪽으로
-  let m = t.match(/^(오늘|내일|모레|지금)?\s*날씨\s*(?:어때|알려줘|알려|말해줘|말해|궁금해|봐줘)?$/);
-  if (m) return { action: 'weather_search', query: `${m[1] || '오늘'} 날씨` };
+  let m = t.match(/^(오늘|내일|모레|지금|주말|이번\s*주|다음\s*주)?\s*날씨\s*(?:어때|알려줘|알려|말해줘|말해|궁금해|봐줘)?$/);
+  if (m) return { action: 'weather_search', query: `${(m[1] || '오늘').replace(/\s+/g, ' ')} 날씨` };
   m = t.match(/^(오늘|내일|모레)\s*(?:비|눈)\s*(?:와|와요|올까|오나|내려|내릴까)/);
   if (m) return { action: 'weather_search', query: `${m[1]} 날씨` };
   if (/우산\s*(?:챙겨|필요|가져)/.test(t)) return { action: 'weather_search', query: '오늘 날씨' };
@@ -1280,6 +1310,8 @@ export function parseRest(text) {
   const t = String(text || '').trim();
   if (/(열어|켜|실행|검색해|찾아|습관|체크)/.test(t)) return null;
   if (/(?:야겠다|겠다|싶어|싶다)$/.test(t)) return null;   // "쉬어야겠다"는 혼잣말이라 명령이 아니다
+  if (/어깨\s*(?:풀|운동|스트레칭)/.test(t)) return { action: 'rest_guide', kind: 'shoulder' };
+  if (/목\s*(?:운동|풀|스트레칭)/.test(t)) return { action: 'rest_guide', kind: 'neck' };
   if (/스트레칭/.test(t)) return { action: 'rest_guide', kind: 'stretch' };
   if (/눈\s*운동|눈\s*쉬/.test(t)) return { action: 'rest_guide', kind: 'eyes' };
   if (/호흡|명상/.test(t)) return { action: 'rest_guide', kind: 'breath' };
@@ -1292,7 +1324,7 @@ export function parseRest(text) {
 export function parseCompanion(text) {
   const t = String(text || '').trim();
   if (!t) return null;
-  if (/(?:야겠다|겠다|싶어|싶다)$/.test(t)) return null;   // "생각해 봐야겠다" 같은 혼잣말은 명령이 아니다
+  if (/(?:야겠다|겠다|싶어|싶다)$/.test(t) && !/^보고\s*싶(?:어|다|었어)$/.test(t)) return null;   // "생각해 봐야겠다" 같은 혼잣말은 명령이 아니다(보고 싶어는 마음 말로 받는다)
   if (/^(?:도움말|사용법)(?:\s*(?:알려|보여)(?:줘|주세요|요)?)?$/.test(t)
     || /(?:뭐|무엇을|뭘|어떤\s*것을)\s*할\s*수\s*있/.test(t)
     || /^기능\s*(?:뭐\s*있어|알려|보여)/.test(t)
@@ -1314,6 +1346,12 @@ export function parseCompanion(text) {
   if (/^손\s*흔들어(?:줘|주세요)?$/.test(t)) return { action: 'action_request', kind: 'wave' };
   if (/^기지개(?:\s*켜줘|\s*켜|\s*켜\s*주세요)?$/.test(t)) return { action: 'action_request', kind: 'stretch' };
   if (/^(?:인사해줘|인사해|고개\s*숙여줘|꾸벅\s*인사해줘)$/.test(t)) return { action: 'action_request', kind: 'bow' };
+  if (/^박수\s*(?:쳐줘|쳐|쳐\s*주세요)?$/.test(t)) return { action: 'action_request', kind: 'clap' };
+  if (/^윙크(?:해줘|해)?$/.test(t)) return { action: 'action_request', kind: 'wink' };
+  if (/^하트\s*(?:보여줘|보여|만들어줘|해줘)$/.test(t)) return { action: 'action_request', kind: 'heart' };
+  if (/^(?:빙글빙글\s*)?(?:돌아줘|돌아|한\s*바퀴\s*돌아줘)$/.test(t)) return { action: 'action_request', kind: 'spin' };
+  if (/^(?:앉아줘|앉아|앉아\s*있어줘)$/.test(t)) return { action: 'action_request', kind: 'sit' };
+  if (/^(?:일어나줘|일어나|일어서줘|일어서)$/.test(t)) return { action: 'action_request', kind: 'stand' };
   // 응원·인사: 짧게 대답하고 춤추듯 반응한다(의료·투자 조언 없음).
   if (/^(?:응원해줘|응원해|힘내라고\s*해줘|힘내라고\s*말해줘)$/.test(t)) return { action: 'cheer', kind: 'cheer' };
   if (/^(?:잘\s*자|잘\s*자요|굿나잇)$/.test(t)) return { action: 'cheer', kind: 'night' };
@@ -1342,6 +1380,10 @@ export function parseCompanion(text) {
   if (/^(?:이야기|동화)(?:\s*(?:하나))?\s*(?:해줘|해|말해줘|들려줘)$/.test(t)) return { action: 'fun_line', kind: 'story' };
   if (/^노래\s*(?:불러줘|불러|해줘)$/.test(t)) return { action: 'fun_line', kind: 'song' };
   if (/^(?:혀\s*꼬이는\s*말|발음\s*연습|잰말놀이)(?:\s*(?:하나))?\s*(?:해줘|해|들려줘|하자)?$/.test(t)) return { action: 'fun_line', kind: 'tongue' };
+  if (/^(?:시|동시)(?:\s*(?:하나))?\s*(?:읽어줘|읽어|들려줘|해줘)$/.test(t)) return { action: 'fun_line', kind: 'poem' };
+  if (/^속담(?:\s*(?:하나))?\s*(?:해줘|해|들려줘|알려줘)$/.test(t)) return { action: 'fun_line', kind: 'proverb_line' };
+  if (/^사자성어(?:\s*(?:하나))?\s*(?:해줘|해|들려줘|알려줘)$/.test(t)) return { action: 'fun_line', kind: 'idiom_line' };
+  if (/^동요\s*(?:불러줘|불러|해줘)$/.test(t)) return { action: 'fun_line', kind: 'song' };
   if (/^(?:퀴즈|문제)(?:\s*(?:하나))?\s*(?:내줘|내|풀자|하자)?$/.test(t)) return { action: 'fun_line', kind: 'quiz' };
   if (/^(?:심심해|심심하다|심심해요)$/.test(t)) return { action: 'empathy', kind: 'bored' };
   if (/^(?:졸려|졸리다|졸려요|졸음\s*와)(?:\s*죽겠어)?$/.test(t)) return { action: 'empathy', kind: 'sleepy' };
@@ -1354,6 +1396,10 @@ export function parseCompanion(text) {
   if (/^(?:목말라|목마르다|목말라요|갈증\s*나)$/.test(t)) return { action: 'empathy', kind: 'thirsty' };
   if (/^(?:긴장돼|긴장된다|떨려|떨린다|불안해)$/.test(t)) return { action: 'empathy', kind: 'nervous' };
   if (/^(?:설레|설렌다|두근거려|기대돼)$/.test(t)) return { action: 'empathy', kind: 'excited' };
+  if (/^(?:기분\s*좋아|기분\s*좋다|행복해|행복하다|신나|신난다|뿌듯해|뿌듯하다|즐거워)$/.test(t)) return { action: 'empathy', kind: 'joyful' };
+  if (/^(?:미안해|미안해요|미안하다)$/.test(t)) return { action: 'cheer', kind: 'sorry' };
+  if (/^(?:사랑해|사랑해요)$/.test(t)) return { action: 'cheer', kind: 'love' };
+  if (/^(?:보고\s*싶어|보고\s*싶다|보고\s*싶었어)$/.test(t)) return { action: 'cheer', kind: 'miss' };
   if (/^끝말잇기\s*(?:하자|해줘|해|시작해줘)?$/.test(t)) return { action: 'fun_line', kind: 'wordchain' };
   if (/^(?:숫자\s*맞히기|숫자\s*맞추기)\s*(?:게임)?\s*(?:하자|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'numbergame' };
   // 마이크 끄기는 말로도 바로 끈다(주황 표시 사라짐). 켜기는 말로 무장하지 않는다:
@@ -1383,6 +1429,9 @@ export function parseCompanion(text) {
     || /^글자\s*크기\s*(?:바꿔줘|키워줘|줄여줘)$/.test(t)) return { action: 'device_guide', kind: 'textsize' };
   if (/^(?:돋보기|화면\s*확대)\s*(?:켜줘|켜|꺼줘|꺼)?$/.test(t)) return { action: 'device_guide', kind: 'magnifier' };
   if (/^(?:화면\s*(?:꺼줘|꺼|잠가줘|잠가)|잠금\s*화면으로\s*해줘)$/.test(t)) return { action: 'device_guide', kind: 'screenoff' };
+  if (/^알림\s*(?:을|를)?\s*(?:꺼줘|꺼|켜줘|켜)$/.test(t)) return { action: 'device_guide', kind: 'notifications' };
+  if (/^(?:벨소리|알림음)\s*(?:바꿔줘|바꿔|설정해줘)?$/.test(t)) return { action: 'device_guide', kind: 'ringtone' };
+  if (/^자동\s*잠금\s*(?:꺼줘|꺼|켜줘|켜|바꿔줘)?$/.test(t)) return { action: 'device_guide', kind: 'autolock' };
   if (/^(?:달러\s*)?환율\s*(?:알려줘|알려|얼마야|봐줘)?$/.test(t)) return { action: 'info_search', query: '달러 환율' };
   if (/^(?:오늘\s*)?뉴스\s*(?:보여줘|보여|알려줘|알려|들려줘)?$/.test(t)) return { action: 'info_search', query: '오늘 뉴스' };
   // 맞춤법·띄어쓰기는 지어내지 않고 검색 화면에서 확인한다.
@@ -1443,11 +1492,12 @@ export function parseCalendar(text) {
   if (/^(?:올해|금년)\s*(?:몇\s*일\s*)?(?:남았어|남았나요|남은\s*날|남은\s*일수)(?:\s*(?:알려줘|알려))?$/.test(t)) return { action: 'calendar', kind: 'year_left' };
   if (/^(?:올해|금년)\s*(?:몇\s*일\s*)?(?:지났어|지난\s*날|지난\s*일수)(?:\s*(?:알려줘|알려))?$/.test(t)) return { action: 'calendar', kind: 'year_passed' };
   if (/^이번\s*달\s*(?:며칠까지\s*있어|마지막\s*날(?:은|이)?\s*(?:며칠이야|언제야)?|며칠까지야)(?:\s*(?:알려줘|알려))?$/.test(t)) return { action: 'calendar', kind: 'month_last' };
+  if (/^다음\s*달\s*(?:며칠까지\s*있어|마지막\s*날(?:은|이)?\s*(?:며칠이야|언제야)?|며칠까지야)(?:\s*(?:알려줘|알려))?$/.test(t)) return { action: 'calendar', kind: 'month_last', monthOffset: 1 };
   if (/^이번\s*달\s*(?:며칠|몇\s*일)\s*남았어(?:\s*(?:알려줘|알려))?$/.test(t)) return { action: 'calendar', kind: 'month_left' };
   // 나이 계산: 태어난 해만으로 만 나이는 생일 전후가 갈리므로 둘 다 알려 준다.
   const age = t.match(/^((?:19|20)\d{2})\s*년생\s*(?:몇\s*살(?:이야|이에요|인가요)?|나이(?:가)?\s*(?:몇|얼마))?$/);
   if (age) return { action: 'calendar', kind: 'age', year: Number(age[1]) };
-  if (/^(?:올해|금년|내년)\s*윤년(?:이야|인가요|인지\s*알려줘)?$/.test(t)) return { action: 'calendar', kind: 'leap', next: /^내년/.test(t) };
+  if (/^(?:올해|금년|내년|작년)\s*윤년(?:이야|인가요|인지\s*알려줘)?$/.test(t)) return { action: 'calendar', kind: 'leap', next: /^내년/.test(t), yearOffset: /^내년/.test(t) ? 1 : /^작년/.test(t) ? -1 : 0 };
   return null;
 }
 export function formatCalendar(cmd, now = new Date()) {
@@ -1462,9 +1512,11 @@ export function formatCalendar(cmd, now = new Date()) {
       : `올해는 ${total}일 중 ${passed}일째예요.`;
   }
   if (cmd.kind === 'month_last' || cmd.kind === 'month_left') {
-    const last = new Date(y, mo + 1, 0).getDate();
+    const off = cmd.monthOffset || 0;
+    const last = new Date(y, mo + off + 1, 0).getDate();
+    const monthNo = new Date(y, mo + off, 1).getMonth() + 1;
     return cmd.kind === 'month_last'
-      ? `이번 달(${mo + 1}월)은 ${last}일까지 있어요.`
+      ? `${off ? '다음 달' : '이번 달'}(${monthNo}월)은 ${last}일까지 있어요.`
       : `이번 달은 ${last}일까지 있고, 오늘(${d}일)부터 ${last - d}일 남았어요.`;
   }
   if (cmd.kind === 'age') {
@@ -1472,7 +1524,7 @@ export function formatCalendar(cmd, now = new Date()) {
     return `${cmd.year}년생은 올해 생일이 지났으면 만 ${diff}세, 아직이면 만 ${diff - 1}세예요.`;
   }
   if (cmd.kind === 'leap') {
-    const yy = y + (cmd.next ? 1 : 0);
+    const yy = y + (Number.isFinite(cmd.yearOffset) ? cmd.yearOffset : cmd.next ? 1 : 0);
     const leap = (yy % 4 === 0 && yy % 100 !== 0) || yy % 400 === 0;
     return leap ? `${yy}년은 윤년이라 2월이 29일까지 있어요.` : `${yy}년은 윤년이 아니라 2월이 28일까지 있어요.`;
   }

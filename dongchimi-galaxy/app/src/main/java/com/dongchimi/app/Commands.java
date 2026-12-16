@@ -412,7 +412,18 @@ public class Commands {
                 || flat.matches(".*안(?!전).{0,6}해줘도.*")
                 || flat.matches(".*안(?!전).{0,6}(해도돼|어도돼|아도돼).*")
                 || flat.matches(".*지마(요|줘|세요|라)?")
-                || flat.matches(".*지말(아줘|아주세요|고|라)?")) {
+                || flat.matches(".*지말(아줘|아주세요|고|라|것|기)?")
+                // "확률 안 구해 줘", "안 열어 줘", "안 해도 된다",
+                // "안 해도 괜찮아"도 하지 말라는 말입니다. 안내·안전·
+                // 안심·안정·편안·미안·제안 같은 긍정문은 빼고 봅니다.
+                || flat.contains("안열어줘") || flat.contains("안틀어줘")
+                || flat.contains("안켜줘") || flat.contains("안보여줘")
+                || flat.contains("안알려줘") || flat.contains("안찾아줘")
+                || flat.contains("안구해줘") || flat.contains("안계산해줘")
+                || flat.matches(".*(?<![편불미제])안(?!전|녕|심|내|정)"
+                        + ".{0,4}해줘요?")
+                || flat.matches(".*안(?!전|녕|심|내|정).{0,6}"
+                        + "(해도된|어도된|아도된|해도괜찮|어도괜찮)")) {
             // "나눠 내지 마", "평균 내지 마", "알려 주지 마"도
             // 하지 말라는 말입니다. 계산으로 우회하지 않습니다.
             // "유튜브 틀지 마", "뉴스 보지 마"도 하지 말라는 말입니다.
@@ -1473,7 +1484,10 @@ public class Commands {
                 || flat.contains("할인율") || flat.contains("빗변")
                 || flat.contains("사다리꼴") || flat.contains("원기둥")
                 || flat.contains("원뿔") || flat.contains("피타고라스")
-                || flat.contains("삼각비") || flat.contains("확률");
+                || flat.contains("삼각비") || flat.contains("확률")
+                || flat.contains("농도") || flat.contains("헤론")
+                || flat.contains("외각") || flat.contains("작업시간")
+                || flat.contains("세변");
         if (um.find() && !unitGuarded && (flat.contains("바꿔")
                 || flat.contains("변환") || flat.contains("얼마")
                 || flat.contains("몇"))
@@ -3021,6 +3035,7 @@ public class Commands {
         // "밑변 6미터 높이 4미터 삼각형 넓이",
         // "가로 2미터 세로 3미터 높이 4미터 부피"를 읽습니다.
         if (flat.contains("삼각형") && flat.contains("넓이")
+                && !flat.contains("세변") && !flat.contains("헤론")
                 && !flat.contains("싫")) {
             java.util.regex.Matcher tri = java.util.regex.Pattern
                     .compile("밑변(\\d+(?:\\.\\d+)?)(센티미터|미터|cm)"
@@ -4344,6 +4359,130 @@ public class Commands {
             r.reply = "전체 " + round2(total) + "개 중 "
                     + round2(part) + "개 확률은 약 "
                     + round2(part * 100 / total) + "퍼센트예요.";
+            return r;
+        }
+        // 소금물·설탕물 농도(24차 추가): "소금 30 물 270 농도 얼마",
+        // "물 270에 소금 30 농도"를 계산만 합니다.
+        if (flat.contains("농도") && !flat.contains("싫")) {
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            java.util.regex.Matcher cm1 = java.util.regex.Pattern
+                    .compile("(?:소금|설탕)(\\d+(?:\\.\\d+)?)"
+                            + "(?:그램|g)?물(\\d+(?:\\.\\d+)?)")
+                    .matcher(flat);
+            java.util.regex.Matcher cm2 = java.util.regex.Pattern
+                    .compile("물(\\d+(?:\\.\\d+)?)(?:그램|g)?에?"
+                            + "(?:소금|설탕)(\\d+(?:\\.\\d+)?)")
+                    .matcher(flat);
+            double solute = -1;
+            double water = -1;
+            if (cm1.find()) {
+                solute = Double.parseDouble(cm1.group(1));
+                water = Double.parseDouble(cm1.group(2));
+            } else if (cm2.find()) {
+                water = Double.parseDouble(cm2.group(1));
+                solute = Double.parseDouble(cm2.group(2));
+            }
+            if (solute < 0 || water <= 0 || solute > 1e9
+                    || water > 1e9) {
+                r.reply = "소금 양과 물 양을 함께 말해 주세요. 예를 "
+                        + "들면 소금 30 물 270 농도 얼마예요.";
+                return r;
+            }
+            r.reply = "농도는 약 "
+                    + round2(solute * 100 / (solute + water))
+                    + "퍼센트예요.";
+            return r;
+        }
+        // 세 변으로 삼각형 넓이·헤론(24차 추가):
+        // "세 변 3 4 5 삼각형 넓이", "헤론 3 4 5"를 계산만 합니다.
+        if ((flat.contains("헤론")
+                || (flat.contains("세변") && flat.contains("넓이")))
+                && !flat.contains("싫")) {
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> sides = numberList(text);
+            if (sides.size() < 3 || sides.get(0) <= 0
+                    || sides.get(1) <= 0 || sides.get(2) <= 0) {
+                r.reply = "세 변 길이를 함께 말해 주세요. 예를 들면 "
+                        + "세 변 3 4 5 삼각형 넓이예요.";
+                return r;
+            }
+            double a = sides.get(0);
+            double b = sides.get(1);
+            double c = sides.get(2);
+            if (a + b <= c || a + c <= b || b + c <= a) {
+                r.reply = "그 세 변으로는 삼각형을 만들 수 없어요. "
+                        + "가장 긴 변이 나머지 두 변 합보다 짧아야 해요.";
+                return r;
+            }
+            double s = (a + b + c) / 2;
+            double area = Math.sqrt(s * (s - a) * (s - b) * (s - c));
+            r.reply = "세 변이 " + round2(a) + ", " + round2(b)
+                    + ", " + round2(c) + "인 삼각형 넓이는 약 "
+                    + round2(area) + "이에요.";
+            return r;
+        }
+        // 정다각형 한 외각(24차 추가): "정오각형 외각 얼마"는 72도,
+        // "정육각형 외각 하나"는 60도로 답합니다.
+        if (flat.contains("외각") && !flat.contains("싫")) {
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            int sides = 0;
+            java.util.regex.Matcher pg = java.util.regex.Pattern
+                    .compile("(\\d+)각형").matcher(flat);
+            if (pg.find() && pg.group(1).length() <= 3) {
+                sides = Integer.parseInt(pg.group(1));
+            } else {
+                String[][] names = {{"십이각형", "12"}, {"십일각형", "11"},
+                        {"삼각형", "3"}, {"사각형", "4"}, {"오각형", "5"},
+                        {"육각형", "6"}, {"칠각형", "7"}, {"팔각형", "8"},
+                        {"구각형", "9"}, {"십각형", "10"}};
+                for (String[] nm : names) {
+                    if (flat.contains(nm[0])) {
+                        sides = Integer.parseInt(nm[1]);
+                        break;
+                    }
+                }
+            }
+            if (sides < 3 || sides > 100) {
+                r.reply = "몇 각형인지 함께 말해 주세요. 예를 들면 "
+                        + "정오각형 외각 얼마예요.";
+                return r;
+            }
+            r.reply = "정" + sides + "각형 한 외각은 약 "
+                    + round2(360.0 / sides) + "도예요.";
+            return r;
+        }
+        // 함께 일하기 작업시간(24차 추가):
+        // "혼자 하면 6시간 걸리는 일 둘이 하면 몇 시간",
+        // "6시간 걸리는 일 3명이 하면 작업시간"을 계산만 합니다.
+        if ((flat.contains("작업시간")
+                || (flat.contains("걸리는일")
+                        && flat.contains("하면")))
+                && !flat.contains("싫")) {
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            java.util.regex.Matcher wh = java.util.regex.Pattern
+                    .compile("(\\d+(?:\\.\\d+)?)시간")
+                    .matcher(flat);
+            java.util.regex.Matcher wp = java.util.regex.Pattern
+                    .compile("(\\d+)명").matcher(flat);
+            double hours = wh.find()
+                    ? Double.parseDouble(wh.group(1)) : -1;
+            int people = wp.find() ? Integer.parseInt(wp.group(1))
+                    : flat.contains("둘이") ? 2
+                    : flat.contains("셋이") ? 3
+                    : flat.contains("넷이") ? 4 : -1;
+            if (hours <= 0 || hours > 1e6 || people <= 0
+                    || people > 1000) {
+                r.reply = "혼자 걸리는 시간과 몇 명이 하는지 함께 "
+                        + "말해 주세요. 예를 들면 혼자 하면 6시간 "
+                        + "걸리는 일 둘이 하면 몇 시간이에요.";
+                return r;
+            }
+            r.reply = people + "명이 함께 하면 약 "
+                    + round2(hours / people) + "시간 걸려요.";
             return r;
         }
         // 원 넓이·둘레만 말하고 반지름·지름을 안 말하면 안내합니다.

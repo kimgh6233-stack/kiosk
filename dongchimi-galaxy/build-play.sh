@@ -70,7 +70,7 @@ mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex" "$OUT/module"
   --manifest app/src/main/AndroidManifest.xml \
   --java "$OUT/gen" \
   --min-sdk-version 26 --target-sdk-version 36 \
-  --version-code "${VERSION_CODE:-84}" --version-name "${VERSION_NAME:-4.44}" \
+  --version-code "${VERSION_CODE:-85}" --version-name "${VERSION_NAME:-4.45}" \
   "$OUT/res.zip"
 
 find app/src/main/java "$OUT/gen" -name "*.java" > "$OUT/sources.txt"

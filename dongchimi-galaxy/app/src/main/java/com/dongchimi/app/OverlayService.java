@@ -263,7 +263,7 @@ public class OverlayService extends Service {
                 // 설정·음성 화면 뒤에서 듣기가 계속돼 명령이 실행되지 않게 합니다.
                 service.cancelInlineListening();
             } else {
-                service.handler.postDelayed(service::startWakeListening, 800);
+                service.scheduleWakeRetry(800);
             }
         });
     }
@@ -303,7 +303,7 @@ public class OverlayService extends Service {
             service.applyOverlayVisibility();
             if (wasHidden && !hidden && !service.foregroundHidden) {
                 service.breathe();
-                service.handler.postDelayed(service::startWakeListening, 800);
+                service.scheduleWakeRetry(800);
             }
         });
     }
@@ -3902,8 +3902,22 @@ public class OverlayService extends Service {
         return false;
     }
 
+    /** 들은 뒤 앞 앱이 바뀌었는지 봅니다. 접근성이 꺼져 있으면 이름
+     * 호출 자체가 켜지지 않으므로, 모르는 경우는 바뀐 것으로 보지 않습니다. */
+    private boolean appChangedSince(String heardPackage) {
+        if (!accessibilityAlive || heardPackage == null
+                || heardPackage.isEmpty()) return false;
+        String now = ChatTapService.foregroundPackage();
+        return now != null && !now.isEmpty()
+                && !now.equals(heardPackage)
+                && !now.equals(getPackageName());
+    }
+
     private boolean wakeHeard(ArrayList<String> heard, boolean isFinal) {
         if (micSuppressed || overlayBlocked() || !screenOn()) return false;
+        // 이름 호출을 들은 앱을 붙잡아 둡니다. 늦게 실행되는 명령·듣기가
+        // 그 사이 옮긴 다른 앱 위에서 마이크를 켜거나 실행되지 않게 합니다.
+        final String heardPackage = ChatTapService.foregroundPackage();
         String name = NameStore.name(this).replace(" ", "");
         for (int hi = 0; hi < heard.size(); hi++) {
             String text = heard.get(hi);
@@ -3926,7 +3940,8 @@ public class OverlayService extends Service {
                         // 늦게 온 명령은 숨김·종료·금융·화면 꺼짐 뒤에
                         // 실행하지 않습니다. 마이크도 되살리지 않습니다.
                         if (destroyed || micSuppressed || overlayBlocked()
-                                || !screenOn()) return;
+                                || !screenOn()
+                                || appChangedSince(heardPackage)) return;
                         inlineHandled = false;
                         inlineMissCount = 0;
                         handleInlineHeard(command);
@@ -3954,7 +3969,8 @@ public class OverlayService extends Service {
                     // 늦게 온 명령은 숨김·종료·금융·화면 꺼짐 뒤에
                     // 실행하지 않습니다. 마이크도 되살리지 않습니다.
                     if (destroyed || micSuppressed || overlayBlocked()
-                            || !screenOn()) return;
+                            || !screenOn()
+                            || appChangedSince(heardPackage)) return;
                     inlineHandled = false;
                     inlineMissCount = 0;
                     handleInlineHeard(command);
@@ -3964,7 +3980,17 @@ public class OverlayService extends Service {
             stopWakeListening();
             say("네!", true, 1800);
             setPetImage(R.drawable.listen);
-            handler.postDelayed(this::startInlineListening, 300);
+            handler.postDelayed(() -> {
+                // 이름만 부른 뒤 다른 앱으로 옮겼으면 그 앱 위에서
+                // 직접 듣기 마이크를 새로 켜지 않습니다.
+                if (destroyed || micSuppressed || overlayBlocked()
+                        || !screenOn()
+                        || appChangedSince(heardPackage)) {
+                    scheduleWakeRetry(1200);
+                    return;
+                }
+                startInlineListening();
+            }, 300);
             return true;
         }
         return false;

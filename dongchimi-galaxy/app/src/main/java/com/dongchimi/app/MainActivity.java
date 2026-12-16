@@ -137,7 +137,10 @@ public class MainActivity extends Activity {
             if (OverlayService.isRunning()) {
                 try {
                     Intent wakeSvc = new Intent(this, OverlayService.class);
-                    wakeSvc.putExtra("user_launch", true);
+                    // 켤 때만 사용자가 직접 띄운 것으로 봅니다. 끌 때
+                    // user_launch를 보내면 숨김·종료 억제가 풀려 늦은
+                    // 신호가 마이크를 되살릴 수 있습니다.
+                    if (now) wakeSvc.putExtra("user_launch", true);
                     startService(wakeSvc);
                 }
                 catch (Exception ignored) { }
