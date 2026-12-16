@@ -190,11 +190,46 @@ export function isSensitiveText(raw) {
   return false;
 }
 
+// 부정문 명령: "웃어주지 마", "버스 알려주지 마", "5분 타이머 맞추지 마"는
+// 그 일을 하지 말라는 뜻이라 어떤 기능으로도 실행하지 않는다.
+// 단, 그 자체가 명령인 말(가리지 마=비켜나기, 말 걸지 마·혼잣말 하지 마=조용히 하기,
+// 움직이지 마=여기 있기)은 부정문이 아니다. 카톡으로 보낼 문장 속 말도 아니다.
+export function isNegatedCommand(raw) {
+  const t = String(raw || '')
+    .replace(/가리지\s*(?:마|말아(?:줘|주세요)?)/g, ' ')
+    .replace(/말\s*걸지\s*마/g, ' ')
+    .replace(/혼잣말\s*(?:하지\s*마|그만)/g, ' ')
+    .replace(/움직이지\s*마/g, ' ')
+    .replace(/떠나지\s*마/g, ' ');
+  return /지\s*(?:마세요|마|말아(?:줘|주세요)?|말고)/.test(t);
+}
+
 export function parseLocal(raw, opts = {}) {
   const rawText = raw.trim().replace(/[.!?,]+$/, '');
   if (!rawText) return null;
   if (isWake(rawText, opts.petName)) return { action: 'wake' };
   if (isSensitiveText(rawText)) return { action: 'sensitive' };   // 검색·기억·앱 열기로 새지 않게 여기서도 막는다
+  const kakaoSend = /(카카오톡|카톡)/.test(rawText) && /(보내|전해|전송|남겨)/.test(rawText);
+  // "네이버 말고 카톡으로 엄마한테 … 보내줘"는 말고가 카톡보다 앞에 있어 뒤 명령만 한다.
+  // "카톡으로 엄마한테 김밥 말고 라면 먹자고 보내줘"는 보낼 문장 속 말이라 그대로 둔다.
+  const malgoAt = rawText.indexOf('말고');
+  const kakaoAt = Math.min(...['카카오톡', '카톡'].map((w) => { const i = rawText.indexOf(w); return i < 0 ? Infinity : i; }));
+  const malgoBeforeKakao = kakaoSend && malgoAt >= 0 && malgoAt < kakaoAt;
+  if ((!kakaoSend || malgoBeforeKakao) && !opts._tail) {
+    // "웃어주지 말고 슬픈 표정 지어줘", "도움말 말고 카톡 열어줘"는 뒤 명령만 한다.
+    const malgo = rawText.split(/\s*말고\s*/);
+    if (malgo.length > 1 && malgo[malgo.length - 1].trim()) {
+      return parseLocal(malgo[malgo.length - 1].trim(), { ...opts, _tail: true });
+    }
+    // "이리 와서 카톡 열어줘", "웃어줘 그리고 카톡 열어줘"는 뒤의 열기·검색을 먼저 한다.
+    const lead = kakaoSend ? null : (rawText.match(/^(?:이리\s*와서|이리\s*와|비켜줘|비켜|웃어줘|웃어)\s+(?:그리고\s*)?(.+)$/)
+      || rawText.match(/^.+?\s+그리고\s+(.+)$/));
+    if (lead) {
+      const tail = parseLocal(lead[1].trim(), { ...opts, _tail: true });
+      if (tail && ['open_app', 'web_search', 'transit', 'bus', 'subway', 'kakao_message'].includes(tail.action)) return tail;
+    }
+    if (!kakaoSend && isNegatedCommand(rawText)) return { action: 'negated' };
+  }
   // "딸기야 카톡 열어줘"처럼 한 번에 말해도 이름 뒤 명령을 알아듣는다.
   // 단, "딸기 열어줘"(자기 앱 열기)는 이름을 떼지 않는다.
   const text = /^(?:딸기|몽글이|동치미)\s*(?:앱)?\s*(?:좀\s*)?(?:열어|켜|실행|틀어|보여)/.test(rawText)
@@ -1061,7 +1096,12 @@ export function parsePick(text) {
   }
   m = t.match(/^(.+?)\s*(?:중에서|중에|중)\s*(?:하나\s*)?(?:뽑아|골라|정해)(?:줘|주세요)?$/);
   if (m) {
-    const options = m[1].replace(/^(?:점심|저녁|아침|오늘|내일)?\s*(?:메뉴|후보)\s+/, '').split(/\s*(?:,|·|이랑|랑|하고|또는|아니면)\s*/).map((x) => x.trim()).filter(Boolean);
+    let options = m[1].replace(/^(?:점심|저녁|아침|오늘|내일)?\s*(?:메뉴|후보)\s+/, '').split(/\s*(?:,|·|이랑|랑|하고|또는|아니면)\s*/).map((x) => x.trim()).filter(Boolean);
+    // "김밥 라면 중에 골라줘"처럼 쉼표 없이 띄어 말해도 후보로 본다(일상 낱말은 빼고).
+    if (options.length === 1) {
+      const spaced = options[0].split(/\s+/).filter(Boolean);
+      if (spaced.length >= 2 && spaced.length <= 4 && spaced.every((x) => x.length <= 10 && !/^(오늘|내일|점심|저녁|아침|메뉴|후보|뭐|것|거)$/.test(x))) options = spaced;
+    }
     if (options.length >= 2 && options.length <= 12 && options.every((x) => x.length <= 20)) {
       return { action: 'pick', options };
     }
@@ -1102,6 +1142,7 @@ export function parseWeather(text) {
 export function parseRest(text) {
   const t = String(text || '').trim();
   if (/(열어|켜|실행|검색해|찾아|습관|체크)/.test(t)) return null;
+  if (/(?:야겠다|겠다|싶어|싶다)$/.test(t)) return null;   // "쉬어야겠다"는 혼잣말이라 명령이 아니다
   if (/스트레칭/.test(t)) return { action: 'rest_guide', kind: 'stretch' };
   if (/눈\s*운동|눈\s*쉬/.test(t)) return { action: 'rest_guide', kind: 'eyes' };
   if (/호흡|명상/.test(t)) return { action: 'rest_guide', kind: 'breath' };
@@ -1114,26 +1155,48 @@ export function parseRest(text) {
 export function parseCompanion(text) {
   const t = String(text || '').trim();
   if (!t) return null;
+  if (/(?:야겠다|겠다|싶어|싶다)$/.test(t)) return null;   // "생각해 봐야겠다" 같은 혼잣말은 명령이 아니다
   if (/^(?:도움말|사용법)(?:\s*(?:알려|보여)(?:줘|주세요|요)?)?$/.test(t)
-    || /(?:뭐|무엇을|어떤\s*것을)\s*할\s*수\s*있/.test(t)
-    || /^기능\s*(?:알려|보여)/.test(t)) return { action: 'help' };
-  if (/^(?:이리|여기|이쪽으로|가까이|내\s*옆으로)\s*(?:와|와줘|와\s*주세요|오세요|와라)$/.test(t)
+    || /(?:뭐|무엇을|뭘|어떤\s*것을)\s*할\s*수\s*있/.test(t)
+    || /^기능\s*(?:뭐\s*있어|알려|보여)/.test(t)
+    || /^어떻게\s*(?:써|사용해|쓰는\s*거야|사용하는\s*거야)$/.test(t)) return { action: 'help' };
+  const comeSide = t.match(/^(왼쪽|오른쪽)(?:으로)?\s*(?:와|와줘|와\s*주세요)$/);
+  if (comeSide) return { action: 'come_here', side: comeSide[1] === '왼쪽' ? 'left' : 'right' };
+  if (/^(?:이리|여기|여기로|이쪽으로|가까이|내\s*옆으로|내\s*옆에|옆에)\s*(?:와|와줘|와\s*주세요|오세요|와라)$/.test(t)
     || /^옆으로\s*와(?:줘|주세요)?$/.test(t)) return { action: 'come_here' };
-  if (/^(?:좀\s*)?(?:비켜|비켜줘|비켜\s*주세요|저리\s*가|저리\s*가줘|구석으로\s*가|가리지\s*마|가리지\s*말아줘)$/.test(t)
-    || /^옆으로\s*(?:가|가줘|물러나|물러나줘)$/.test(t)) return { action: 'move_aside' };
+  const asideSide = t.match(/^(왼쪽|오른쪽)(?:으로)?\s*(?:가|가줘|비켜|비켜줘|물러나|물러나줘)$/);
+  if (asideSide) return { action: 'move_aside', side: asideSide[1] === '왼쪽' ? 'left' : 'right' };
+  if (/^(?:좀\s*)?(?:비켜|비켜줘|비켜\s*주세요|저리\s*가|저리\s*가줘|저쪽으로\s*가|저쪽으로\s*가줘|구석으로\s*가|구석에\s*있어|가리지\s*마|가리지\s*마줘|가리지\s*말아줘|화면\s*가리지\s*마)$/.test(t)
+    || /^옆으로\s*(?:가|가줘|비켜|비켜줘|물러나|물러나줘)$/.test(t)) return { action: 'move_aside' };
+  // 여기 있어 주기 / 자유롭게 다니기: 머물 자리와 자율 이동을 말로 정한다.
+  if (/^(?:움직이지\s*마|떠나지\s*마|가만히\s*있어(?:줘|주세요)?|기다려(?:줘|주세요)?|여기\s*있어(?:줘|주세요)?|옆에\s*있어(?:줘|주세요)?)$/.test(t)) return { action: 'stay_put' };
+  if (/^(?:이제\s*)?(?:움직여도\s*돼|자유롭게\s*다녀|돌아다녀도\s*돼|마음대로\s*다녀)$/.test(t)) return { action: 'free_roam' };
+  // 춤·점프·손 흔들기·기지개: 창을 열지 않고 몸으로 바로 보여 준다.
+  if (/^춤(?:춰|춰줘|춰\s*주세요|추자)$/.test(t)) return { action: 'action_request', kind: 'dance' };
+  if (/^(?:점프|뛰어)(?:해줘|해|해\s*주세요)?$/.test(t)) return { action: 'action_request', kind: 'jump' };
+  if (/^손\s*흔들어(?:줘|주세요)?$/.test(t)) return { action: 'action_request', kind: 'wave' };
+  if (/^기지개(?:\s*켜줘|\s*켜|\s*켜\s*주세요)?$/.test(t)) return { action: 'action_request', kind: 'stretch' };
+  // 응원·인사: 짧게 대답하고 춤추듯 반응한다(의료·투자 조언 없음).
+  if (/^(?:응원해줘|응원해|힘내라고\s*해줘|힘내라고\s*말해줘)$/.test(t)) return { action: 'cheer', kind: 'cheer' };
+  if (/^(?:잘\s*자|잘\s*자요|굿나잇)$/.test(t)) return { action: 'cheer', kind: 'night' };
+  if (/^(?:좋은\s*아침(?:이야|이에요)?|굿모닝|잘\s*잤어)$/.test(t)) return { action: 'cheer', kind: 'morning' };
+  if (/^(?:고마워(?:요)?|고맙다|감사해(?:요)?|수고했어|수고했어요)$/.test(t)) return { action: 'cheer', kind: 'thanks' };
   const faces = [
-    [/웃어|미소|기쁜\s*표정|행복한\s*표정/, 'happy'],
+    [/웃어|웃는\s*얼굴|미소|기쁜\s*표정|행복한\s*표정/, 'happy'],
     [/놀란\s*표정|놀라줘|깜짝/, 'surprised'],
     [/슬픈\s*표정|슬퍼해/, 'sad'],
     [/생각하는\s*표정|생각해\s*봐/, 'think'],
     [/듣는\s*표정|귀\s*기울여/, 'listen'],
   ];
   for (const [re, face] of faces) {
-    if (re.test(t) && /(표정|웃어|미소|놀라|슬퍼|생각|기울여|지어|해줘|해\s*봐)/.test(t)) return { action: 'face_request', face };
+    if (re.test(t) && /(표정|얼굴|웃어|미소|놀라|슬퍼|생각|기울여|지어|해줘|해\s*봐)/.test(t)) return { action: 'face_request', face };
   }
+  if (/^(?:아무\s*)?표정(?:이나)?\s*(?:지어줘|지어|보여줘|보여)$/.test(t)
+    || /^예쁜\s*표정\s*(?:지어줘|보여줘)$/.test(t)) return { action: 'face_request', face: 'happy' };
   return null;
 }
 export function parseDaepaFeature(text) {
+  if (isNegatedCommand(text)) return { action: 'negated' };   // 부정문은 어느 표면에서도 실행하지 않는다
   return parseCompanion(text) || parseShopping(text) || parseTodo(text) || parseHabit(text) || parseToday(text) || parseDday(text) || parseUnit(text)
     || parseTimer(text) || parseCalc(text) || parseDateTime(text) || parseWeather(text) || parseRest(text)
     || parsePick(text) || parsePlay(text) || parseQuiet(text);

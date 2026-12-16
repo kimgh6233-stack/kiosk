@@ -376,7 +376,13 @@ public class Commands {
                 || flat.contains("숨기지말") || flat.contains("틀지마")
                 || flat.contains("틀지말") || flat.contains("보지마")
                 || flat.contains("보지말") || flat.contains("듣지마")
-                || flat.contains("듣지말")) {
+                || flat.contains("듣지말") || flat.contains("내지마")
+                || flat.contains("내지말") || flat.contains("주지마")
+                || flat.contains("주지말") || flat.contains("구하지마")
+                || flat.contains("구하지말") || flat.contains("먹지마")
+                || flat.contains("먹지말")) {
+            // "나눠 내지 마", "평균 내지 마", "알려 주지 마"도
+            // 하지 말라는 말입니다. 계산으로 우회하지 않습니다.
             // "유튜브 틀지 마", "뉴스 보지 마"도 하지 말라는 말입니다.
             r.reply = "알겠어요. 하지 않을게요.";
             return r;
@@ -2033,62 +2039,144 @@ public class Commands {
             r.mode = FeatureCatalog.VOICE;
             return r;
         }
-        // 일주일·한 달 뒤 날짜(15차 추가)
-        if ((flat.contains("일주일뒤") || flat.contains("일주일후")
+        // 일주일·한 달·N주·N달 뒤 날짜(15차 추가, 16차 확장)
+        // "일주일 뒤 날짜 전해 줘"의 "전해"를 과거로 읽지 않습니다.
+        // 과거는 "일주일 전", "한달 전", "2주 전"처럼 붙은 때만입니다.
+        if ((flat.contains("날짜") || flat.contains("요일")
+                || flat.contains("며칠"))
+                && (flat.contains("일주일뒤") || flat.contains("일주일후")
                 || flat.contains("일주일전") || flat.contains("한달뒤")
-                || flat.contains("한달후") || flat.contains("한달전"))
-                && (flat.contains("날짜") || flat.contains("요일")
-                || flat.contains("며칠"))) {
-            boolean past = flat.contains("전");
-            java.util.Calendar target = java.util.Calendar.getInstance();
-            if (flat.contains("한달")) {
-                target.add(java.util.Calendar.MONTH, past ? -1 : 1);
+                || flat.contains("한달후") || flat.contains("한달전")
+                || flat.matches(".*\\d+(주|달)(뒤|후|전).*")
+                || flat.contains("두달뒤") || flat.contains("세달뒤")
+                || flat.contains("두주뒤") || flat.contains("세주뒤")
+                || flat.contains("두달전") || flat.contains("세달전")
+                || flat.contains("두주전") || flat.contains("세주전"))) {
+            int months = 0;
+            int weeks = 0;
+            boolean past = false;
+            String label;
+            java.util.regex.Matcher nd = java.util.regex.Pattern
+                    .compile("(\\d+)(주|달)(뒤|후|전)").matcher(flat);
+            if (flat.contains("일주일")) {
+                weeks = 1;
+                past = flat.contains("일주일전");
+                label = "일주일";
+            } else if (flat.contains("한달")) {
+                months = 1;
+                past = flat.contains("한달전");
+                label = "한 달";
+            } else if (nd.find()) {
+                int n = Integer.parseInt(nd.group(1));
+                past = nd.group(3).equals("전");
+                if (nd.group(2).equals("달")) {
+                    months = n;
+                    label = n + "달";
+                } else {
+                    weeks = n;
+                    label = n + "주";
+                }
             } else {
-                target.add(java.util.Calendar.DAY_OF_YEAR, past ? -7 : 7);
+                String[][] korean = {{"두달", "2", "달"}, {"세달", "3", "달"},
+                        {"두주", "2", "주"}, {"세주", "3", "주"}};
+                label = "";
+                for (String[] k : korean) {
+                    if (flat.contains(k[0] + "뒤")
+                            || flat.contains(k[0] + "전")) {
+                        past = flat.contains(k[0] + "전");
+                        if (k[2].equals("달")) months = Integer.parseInt(k[1]);
+                        else weeks = Integer.parseInt(k[1]);
+                        label = k[0].replace("달", " 달").replace("주", " 주");
+                        break;
+                    }
+                }
+            }
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            if (months > 24 || weeks > 52) {
+                r.reply = "날짜는 24달, 52주까지만 세어 드려요. "
+                        + "그 안으로 다시 말해 주세요.";
+                return r;
+            }
+            java.util.Calendar target = java.util.Calendar.getInstance();
+            if (months > 0) {
+                target.add(java.util.Calendar.MONTH, past ? -months : months);
+            } else {
+                target.add(java.util.Calendar.DAY_OF_YEAR,
+                        (past ? -7 : 7) * weeks);
             }
             java.text.SimpleDateFormat f = new java.text.SimpleDateFormat(
                     "yyyy년 M월 d일 E요일", java.util.Locale.KOREA);
-            Result r = new Result();
-            r.reply = (flat.contains("한달") ? "한 달" : "일주일")
-                    + (past ? " 전은 " : " 뒤는 ")
+            r.reply = label + (past ? " 전은 " : " 뒤는 ")
                     + f.format(target.getTime()) + "이에요.";
-            r.mode = FeatureCatalog.VOICE;
             return r;
         }
-        // 주 단위 변환(15차 추가): "2주 몇 일", "30일 몇 주"
+        // 주 단위 변환(15차 추가): "2주 몇 일", "30일 몇 주",
+        // "2주일 몇 일", "두 주 몇 일", "30일 몇 주 며칠"(16차 확장)
         {
             java.util.regex.Matcher week = java.util.regex.Pattern
-                    .compile("(\\d+(?:\\.\\d+)?)(주|일)몇(일|주)")
+                    .compile("(\\d+(?:\\.\\d+)?)(주일|주|일)몇(일|주)")
                     .matcher(flat);
             if (week.find() && !week.group(2).equals(week.group(3))) {
                 double v = Double.parseDouble(week.group(1));
                 Result r = new Result();
-                r.reply = week.group(2).equals("주")
-                        ? round2(v) + "주는 " + round2(v * 7) + "일이에요."
-                        : round2(v) + "일은 약 " + round2(v / 7) + "주예요.";
+                if (!week.group(2).equals("일")) {
+                    r.reply = round2(v) + "주는 " + round2(v * 7) + "일이에요.";
+                } else if ((flat.contains("몇주며칠")
+                        || flat.contains("몇주몇일"))
+                        && v == Math.floor(v)) {
+                    long days = (long) v;
+                    r.reply = days + "일은 " + (days / 7) + "주 "
+                            + (days % 7) + "일이에요.";
+                } else {
+                    r.reply = round2(v) + "일은 약 " + round2(v / 7)
+                            + "주예요.";
+                }
                 r.mode = FeatureCatalog.VOICE;
                 return r;
             }
-            if (flat.contains("일주일몇일")) {
+            String[][] koreanWeek = {{"한주몇일", "1"}, {"두주몇일", "2"},
+                    {"세주몇일", "3"}, {"네주몇일", "4"}};
+            for (String[] kw : koreanWeek) {
+                if (flat.contains(kw[0])) {
+                    int w = Integer.parseInt(kw[1]);
+                    Result r = new Result();
+                    r.reply = w + "주는 " + (w * 7) + "일이에요.";
+                    r.mode = FeatureCatalog.VOICE;
+                    return r;
+                }
+            }
+            if (flat.contains("일주일몇일") || flat.contains("일주일몇주")
+                    || flat.contains("일주일몇시간")) {
                 Result r = new Result();
-                r.reply = "일주일은 7일이에요.";
+                r.reply = flat.contains("일주일몇주")
+                        ? "일주일은 1주예요."
+                        : flat.contains("일주일몇시간")
+                        ? "일주일은 168시간이에요." : "일주일은 7일이에요.";
                 r.mode = FeatureCatalog.VOICE;
                 return r;
             }
         }
         // 나눠 내기 계산(15차 추가): 계산만 하고 결제·송금은 하지 않습니다.
-        if ((flat.contains("나눠") || flat.contains("더치페이")
-                || flat.contains("엔빵"))
+        // "빵 나눠 먹자"처럼 먹는 말은 나눠 내기가 아닙니다.
+        if ((flat.contains("나눠내") || flat.contains("나눠서내")
+                || flat.contains("더치페이") || flat.contains("엔빵")
+                || (flat.contains("나눠") && (flat.contains("얼마")
+                || flat.contains("몇원"))))
                 && !flat.contains("결제") && !flat.contains("주문")
                 && !flat.contains("송금") && !flat.contains("매수")
-                && !flat.contains("매도")) {
+                && !flat.contains("매도") && !flat.contains("싫")) {
             java.util.List<Long> amounts = wonAmounts(flat);
             int people = -1;
             java.util.regex.Matcher pm = java.util.regex.Pattern
                     .compile("(\\d+)명").matcher(flat);
             if (pm.find()) people = Integer.parseInt(pm.group(1));
-            String[][] koreanPeople = {{"두명", "2"}, {"세명", "3"},
-                    {"네명", "4"}, {"다섯명", "5"}, {"여섯명", "6"}};
+            // 긴 말부터 봅니다. "열한명" 속 "한명"으로 읽지 않습니다.
+            String[][] koreanPeople = {{"열한명", "11"}, {"열두명", "12"},
+                    {"다섯명", "5"}, {"여섯명", "6"}, {"일곱명", "7"},
+                    {"여덟명", "8"}, {"아홉명", "9"}, {"열명", "10"},
+                    {"두명", "2"}, {"세명", "3"}, {"네명", "4"},
+                    {"한명", "1"}};
             if (people < 0) {
                 for (String[] kp : koreanPeople) {
                     if (flat.contains(kp[0])) {
@@ -2099,11 +2187,15 @@ public class Commands {
             }
             Result r = new Result();
             r.mode = FeatureCatalog.VOICE;
-            if (!amounts.isEmpty() && people >= 2 && people <= 100) {
-                long total = amounts.get(0);
+            if (!amounts.isEmpty() && people >= 1 && people <= 100) {
+                // 금액을 여럿 말하면 합쳐서 나눕니다.
+                // "3만원이랑 2만원 4명 나눠 내면"은 5만원을 나눕니다.
+                long total = 0;
+                for (long a : amounts) total += a;
                 long each = total / people;
                 long rest = total - each * people;
-                r.reply = total + "원을 " + people + "명이 나누면 한 사람당 "
+                r.reply = (amounts.size() > 1 ? "합쳐서 " : "") + total
+                        + "원을 " + people + "명이 나누면 한 사람당 "
                         + each + "원이에요."
                         + (rest > 0 ? " " + rest + "원이 남아요." : "")
                         + " 계산만 해 드렸어요.";
@@ -2113,62 +2205,276 @@ public class Commands {
             }
             return r;
         }
-        // 평균 계산(15차 추가): "10, 20, 30 평균 얼마"처럼 쉼표나 띄어 말합니다.
-        if (flat.contains("평균") && text != null) {
-            java.util.regex.Matcher nums = java.util.regex.Pattern
-                    .compile("\\d+(?:\\.\\d+)?").matcher(text);
-            double sum = 0;
-            int count = 0;
-            while (nums.find() && count < 20) {
-                sum += Double.parseDouble(nums.group());
-                count++;
+        // 합계·가장 큰 수·가장 작은 수(16차 추가): 계산만 합니다.
+        // "10, 20, 30 합계 얼마", "10, 20, 30 가장 큰 수"에 답합니다.
+        // 합계와 평균을 함께 물으면 둘 다 답합니다.
+        if ((flat.contains("합계") || flat.contains("총합")
+                || flat.contains("다더하면") || flat.contains("가장큰수")
+                || flat.contains("가장작은수") || flat.contains("최댓값")
+                || flat.contains("최솟값") || flat.contains("최대값")
+                || flat.contains("최소값"))
+                && !flat.contains("결제") && !flat.contains("주문")
+                && !flat.contains("송금") && !flat.contains("싫")
+                && text != null) {
+            java.util.List<Double> values = numberList(text);
+            if (flat.contains("원") && wonAmounts(flat).size() >= 2) {
+                values = new java.util.ArrayList<>();
+                for (long a : wonAmounts(flat)) values.add((double) a);
             }
-            if (count >= 2) {
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            if (values.size() > 20) {
+                r.reply = "숫자는 20개까지만 세어 드려요. "
+                        + "줄여서 다시 말해 주세요.";
+                return r;
+            }
+            if (values.size() >= 2) {
+                double sum = 0;
+                double max = values.get(0);
+                double min = values.get(0);
+                for (double v : values) {
+                    sum += v;
+                    max = Math.max(max, v);
+                    min = Math.min(min, v);
+                }
+                StringBuilder sb = new StringBuilder();
+                sb.append(values.size()).append("개 숫자의 ");
+                boolean wrote = false;
+                if (flat.contains("합계") || flat.contains("총합")
+                        || flat.contains("다더하면")) {
+                    sb.append("합계는 ").append(round2(sum));
+                    wrote = true;
+                }
+                if (flat.contains("평균")) {
+                    if (wrote) sb.append(", ");
+                    sb.append("평균은 ")
+                            .append(round2(sum / values.size()));
+                    wrote = true;
+                }
+                if (flat.contains("가장큰수") || flat.contains("최댓값")
+                        || flat.contains("최대값")) {
+                    if (wrote) sb.append(", ");
+                    sb.append("가장 큰 수는 ").append(round2(max));
+                    wrote = true;
+                }
+                if (flat.contains("가장작은수") || flat.contains("최솟값")
+                        || flat.contains("최소값")) {
+                    if (wrote) sb.append(", ");
+                    sb.append("가장 작은 수는 ").append(round2(min));
+                }
+                sb.append("이에요.");
+                r.reply = sb.toString();
+                return r;
+            }
+            r.reply = "숫자를 두 개 이상 함께 말해 주세요. "
+                    + "예를 들면 10, 20, 30 합계 얼마예요.";
+            return r;
+        }
+        // 평균 계산(15차 추가): "10, 20, 30 평균 얼마"처럼 쉼표나 띄어 말합니다.
+        // "10년 평균 기온 20도" 같은 일반 질문은 평균 계산이 아닙니다.
+        if (flat.contains("평균") && text != null
+                && (flat.contains("평균얼마") || flat.contains("평균계산")
+                || flat.contains("평균내") || flat.contains("평균구")
+                || flat.contains("평균은") || flat.contains("평균이")
+                || flat.endsWith("평균") || text.contains(","))
+                && !flat.contains("기온") && !flat.contains("수명")
+                && !flat.contains("연봉") && !flat.contains("월급")
+                && !flat.contains("싫")) {
+            java.util.List<Double> values = numberList(text);
+            if (flat.contains("원") && wonAmounts(flat).size() >= 2) {
+                values = new java.util.ArrayList<>();
+                for (long a : wonAmounts(flat)) values.add((double) a);
+            }
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            if (values.size() > 20) {
+                // 20개를 넘는 숫자를 몰래 잘라서 세지 않습니다.
+                r.reply = "숫자는 20개까지만 세어 드려요. "
+                        + "줄여서 다시 말해 주세요.";
+                return r;
+            }
+            if (values.size() >= 2) {
+                double sum = 0;
+                for (double v : values) sum += v;
+                r.reply = values.size() + "개 숫자의 평균은 "
+                        + round2(sum / values.size()) + "이에요.";
+                return r;
+            }
+            r.reply = "숫자를 두 개 이상 함께 말해 주세요. "
+                    + "예를 들면 10, 20, 30 평균 얼마예요.";
+            return r;
+        }
+        // 나이 계산(15차 추가): 말한 연도만으로 계산하고 저장하지 않습니다.
+        // "99년생", "2000년 5월생", "2000년 5월 3일생"도 읽습니다(16차 확장).
+        // 월·일을 말해도 되읽지 않고 나이만 답합니다.
+        {
+            java.util.regex.Matcher birth = java.util.regex.Pattern
+                    .compile("(\\d{4}|\\d{2})년(?:(\\d{1,2})월"
+                            + "(?:(\\d{1,2})일)?)?생")
+                    .matcher(flat);
+            if (birth.find() && (flat.contains("몇살")
+                    || flat.contains("나이"))) {
+                int thisYear = java.util.Calendar.getInstance()
+                        .get(java.util.Calendar.YEAR);
+                int year = Integer.parseInt(birth.group(1));
+                if (birth.group(1).length() == 2) {
+                    year = year <= thisYear % 100 ? 2000 + year : 1900 + year;
+                }
                 Result r = new Result();
-                r.reply = count + "개 숫자의 평균은 "
-                        + round2(sum / count) + "이에요.";
                 r.mode = FeatureCatalog.VOICE;
+                if (year < 1900 || year > thisYear) {
+                    r.reply = "태어난 해를 다시 말해 주세요. "
+                            + "예를 들면 2000년생 몇 살이에요.";
+                    return r;
+                }
+                if (birth.group(2) != null) {
+                    int month = Integer.parseInt(birth.group(2));
+                    int day = birth.group(3) == null ? 1
+                            : Integer.parseInt(birth.group(3));
+                    java.util.Calendar born = java.util.Calendar.getInstance();
+                    born.setLenient(false);
+                    born.clear();
+                    born.set(year, month - 1, day);
+                    try {
+                        born.getTime();
+                    } catch (Exception e) {
+                        r.reply = "없는 날짜예요. 태어난 날을 다시 "
+                                + "말해 주세요.";
+                        return r;
+                    }
+                    java.util.Calendar now = java.util.Calendar.getInstance();
+                    if (born.after(now)) {
+                        r.reply = "아직 태어나지 않은 날짜예요. "
+                                + "다시 말해 주세요.";
+                        return r;
+                    }
+                    int age = thisYear - year;
+                    boolean birthdayPassed = now.get(java.util.Calendar.MONTH)
+                            > month - 1
+                            || (now.get(java.util.Calendar.MONTH) == month - 1
+                            && now.get(java.util.Calendar.DAY_OF_MONTH) >= day);
+                    if (!birthdayPassed) age = Math.max(0, age - 1);
+                    r.reply = birth.group(3) == null
+                            ? "그 달에 태어났으면 생일이 지났는지에 따라 만 "
+                            + Math.max(0, thisYear - year - 1) + "세에서 만 "
+                            + (thisYear - year) + "세예요. 저장하지 않았어요."
+                            : "만 " + age + "세예요. 저장하지 않았어요.";
+                    return r;
+                }
+                int age = thisYear - year;
+                r.reply = year + "년생은 올해 생일이 지났으면 만 "
+                        + age + "세, 아직이면 만 "
+                        + Math.max(0, age - 1)
+                        + "세예요. 저장하지 않았어요.";
                 return r;
             }
         }
-        // 나이 계산(15차 추가): 말한 연도만으로 계산하고 저장하지 않습니다.
-        {
-            java.util.regex.Matcher birth = java.util.regex.Pattern
-                    .compile("(\\d{4})년생").matcher(flat);
-            if (birth.find() && (flat.contains("몇살")
-                    || flat.contains("나이"))) {
-                int year = Integer.parseInt(birth.group(1));
-                int thisYear = java.util.Calendar.getInstance()
-                        .get(java.util.Calendar.YEAR);
-                if (year >= 1900 && year <= thisYear) {
-                    int age = thisYear - year;
-                    Result r = new Result();
-                    r.reply = year + "년생은 올해 생일이 지났으면 만 "
-                            + age + "세, 아직이면 만 "
-                            + Math.max(0, age - 1)
-                            + "세예요. 저장하지 않았어요.";
-                    r.mode = FeatureCatalog.VOICE;
-                    return r;
-                }
-            }
-        }
-        // 넓이 계산(15차 추가): "3미터 4미터 넓이 몇 평"
+        // 넓이·둘레 계산(15차 추가, 둘레는 16차 추가):
+        // "3미터 4미터 넓이 몇 평", "세로 4미터 가로 3미터 넓이",
+        // "가로 300센티미터 세로 400센티미터 넓이랑 둘레"를 읽습니다.
+        // 넓이와 둘레를 함께 물으면 둘 다 답합니다.
         {
             java.util.regex.Matcher area = java.util.regex.Pattern
-                    .compile("(?:가로)?(\\d+(?:\\.\\d+)?)미터(?:세로)?"
-                            + "(\\d+(?:\\.\\d+)?)미터")
+                    .compile("(?:가로|세로)?(\\d+(?:\\.\\d+)?)"
+                            + "(센티미터|미터|cm)(?:곱하기|×|x|\\*)?"
+                            + "(?:가로|세로)?(\\d+(?:\\.\\d+)?)"
+                            + "(센티미터|미터|cm)")
                     .matcher(flat);
-            if (area.find() && (flat.contains("넓이")
+            boolean wantArea = flat.contains("넓이")
                     || flat.contains("면적") || flat.contains("몇평")
-                    || flat.contains("제곱미터"))) {
-                double w = Double.parseDouble(area.group(1));
-                double h = Double.parseDouble(area.group(2));
-                double sqm = w * h;
+                    || flat.contains("제곱미터");
+            boolean wantRound = flat.contains("둘레");
+            if (area.find() && (wantArea || wantRound)) {
+                double w = Double.parseDouble(area.group(1))
+                        / ("미터".equals(area.group(2)) ? 1 : 100);
+                double h = Double.parseDouble(area.group(3))
+                        / ("미터".equals(area.group(4)) ? 1 : 100);
                 Result r = new Result();
-                r.reply = round2(w) + "미터 곱하기 " + round2(h)
-                        + "미터는 " + round2(sqm) + "제곱미터, 약 "
-                        + round2(sqm / 3.30579) + "평이에요.";
                 r.mode = FeatureCatalog.VOICE;
+                if (w <= 0 || h <= 0) {
+                    r.reply = "가로와 세로 길이를 다시 말해 주세요. "
+                            + "예를 들면 가로 3미터 세로 4미터 넓이예요.";
+                    return r;
+                }
+                StringBuilder sb = new StringBuilder();
+                sb.append("가로 ").append(round2(w)).append("미터, 세로 ")
+                        .append(round2(h)).append("미터의 ");
+                if (wantArea) {
+                    double sqm = w * h;
+                    sb.append("넓이는 ").append(round2(sqm))
+                            .append("제곱미터, 약 ")
+                            .append(round2(sqm / 3.30579)).append("평");
+                }
+                if (wantRound) {
+                    if (wantArea) sb.append(", ");
+                    sb.append("둘레는 ").append(round2(2 * (w + h)))
+                            .append("미터");
+                }
+                sb.append("예요.");
+                r.reply = sb.toString();
+                return r;
+            }
+        }
+        // 증감률 계산(16차 추가): "100에서 150으로 몇 퍼센트 늘었어"
+        // 계산만 하고 결제·주문·송금 문구와 섞이면 우회하지 않습니다.
+        if ((flat.contains("증감률") || flat.contains("변화율")
+                || flat.contains("몇퍼센트늘") || flat.contains("몇퍼센트줄")
+                || flat.contains("몇퍼센트증가")
+                || flat.contains("몇퍼센트감소"))
+                && !flat.contains("결제") && !flat.contains("주문")
+                && !flat.contains("송금") && !flat.contains("매수")
+                && !flat.contains("매도") && !flat.contains("싫")) {
+            java.util.regex.Matcher ch = java.util.regex.Pattern
+                    .compile("(\\d+(?:\\.\\d+)?)원?에서(\\d+(?:\\.\\d+)?)원?")
+                    .matcher(flat);
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            if (ch.find()) {
+                double from = Double.parseDouble(ch.group(1));
+                double to = Double.parseDouble(ch.group(2));
+                if (from == 0) {
+                    r.reply = "처음 값이 0이면 퍼센트로 셀 수 없어요. "
+                            + "다른 숫자로 말해 주세요.";
+                } else {
+                    double pct = (to - from) / from * 100;
+                    r.reply = round2(from) + "에서 " + round2(to)
+                            + (pct > 0 ? "으로 약 " + round2(pct)
+                            + "퍼센트 늘었어요."
+                            : pct < 0 ? "으로 약 " + round2(-pct)
+                            + "퍼센트 줄었어요."
+                            : "으로 그대로예요.")
+                            + " 계산만 해 드렸어요.";
+                }
+            } else {
+                r.reply = "처음 값과 나중 값을 함께 말해 주세요. "
+                        + "예를 들면 100에서 150으로 몇 퍼센트 늘었어요.";
+            }
+            return r;
+        }
+        // 속도 변환(16차 추가): "시속 60킬로미터 초속 몇 미터",
+        // "초속 10미터 시속 몇 킬로미터"에 바로 답합니다.
+        {
+            java.util.regex.Matcher sp = java.util.regex.Pattern
+                    .compile("(시속|초속)(\\d+(?:\\.\\d+)?)(킬로미터|km|미터|m)")
+                    .matcher(flat);
+            if (sp.find() && (flat.contains("초속") || flat.contains("시속"))
+                    && (flat.contains("몇미터") || flat.contains("몇킬로미터")
+                    || flat.contains("몇km")
+                    || flat.contains("바꿔") || flat.contains("얼마"))) {
+                double v = Double.parseDouble(sp.group(2));
+                Result r = new Result();
+                r.mode = FeatureCatalog.VOICE;
+                if (sp.group(1).equals("시속")) {
+                    double kmh = sp.group(3).equals("킬로미터")
+                            || sp.group(3).equals("km") ? v : v / 1000;
+                    r.reply = "시속 " + round2(kmh) + "킬로미터는 초속 약 "
+                            + round2(kmh / 3.6) + "미터예요.";
+                } else {
+                    double ms = sp.group(3).equals("미터")
+                            || sp.group(3).equals("m") ? v : v * 1000;
+                    r.reply = "초속 " + round2(ms) + "미터는 시속 약 "
+                            + round2(ms * 3.6) + "킬로미터예요.";
+                }
                 return r;
             }
         }
@@ -2193,6 +2499,25 @@ public class Commands {
             item = item.substring(0, item.length() - 1).trim();
         }
         return item;
+    }
+
+    /**
+     * 평균·합계용 숫자 목록입니다. 날짜(2026-12-16)와 연도(2026년)는
+     * 숫자로 세지 않고, "-10"과 "마이너스 10"은 음수로 읽습니다.
+     */
+    private static java.util.List<Double> numberList(String text) {
+        String cleaned = (text == null ? "" : text)
+                .replaceAll("\\d{4}-\\d{1,2}-\\d{1,2}", " ")
+                .replaceAll("\\d{4}년", " ");
+        java.util.List<Double> values = new java.util.ArrayList<>();
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("(마이너스\\s*|(?<!\\d)-)?(\\d+(?:\\.\\d+)?)")
+                .matcher(cleaned);
+        while (m.find()) {
+            double v = Double.parseDouble(m.group(2));
+            values.add(m.group(1) != null ? -v : v);
+        }
+        return values;
     }
 
     /** "3천5백원", "만3천5백원", "5백원" 같은 금액을 모두 읽습니다. */
