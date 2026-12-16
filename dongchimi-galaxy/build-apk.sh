@@ -34,7 +34,7 @@ mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex"
 "$BT/aapt2" link -o "$OUT/unsigned.apk" -I "$AJAR" \
   --manifest app/src/main/AndroidManifest.xml \
   --java "$OUT/gen" \
-  --min-sdk-version 26 --target-sdk-version 34 --version-code "${VERSION_CODE:-100}" --version-name "${VERSION_NAME:-4.60}" \
+  --min-sdk-version 26 --target-sdk-version 34 --version-code "${VERSION_CODE:-101}" --version-name "${VERSION_NAME:-4.61}" \
   "$OUT/res.zip"
 
 find app/src/main/java "$OUT/gen" -name "*.java" > "$OUT/sources.txt"
