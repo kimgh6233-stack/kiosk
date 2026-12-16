@@ -77,7 +77,11 @@ public class MainActivity extends Activity {
 
         petPreview = new ImageView(this);
         petPreview.setImageResource(R.drawable.idle);
-        root.addView(petPreview, new LinearLayout.LayoutParams(dp(150), dp(259)));
+        petPreview.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        int previewW = Math.min(dp(150),
+                Math.max(dp(80), screenW - dp(72)));
+        root.addView(petPreview, new LinearLayout.LayoutParams(
+                previewW, Math.round(previewW * 259f / 150f)));
 
         TextView title = new TextView(this);
         title.setText("동치미");
@@ -125,7 +129,7 @@ public class MainActivity extends Activity {
         final Button[] wakeButton = new Button[1];
         wakeButton[0] = bigButton(wakeLabel(), false, v -> {
             boolean now = !getSharedPreferences("dongchimi_pet", MODE_PRIVATE)
-                    .getBoolean("wake_listening", true);
+                    .getBoolean("wake_listening", !Flavor.PLAY);
             getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit()
                     .putBoolean("wake_listening", now).apply();
             if (OverlayService.isRunning()) {
@@ -337,8 +341,11 @@ public class MainActivity extends Activity {
 
         characterPreview = new ImageView(this);
         characterPreview.setImageResource(R.drawable.happy);
+        int charPreviewW = Math.min(dp(170), Math.max(dp(80),
+                getResources().getDisplayMetrics().widthPixels - dp(72)));
         LinearLayout.LayoutParams previewLp =
-                new LinearLayout.LayoutParams(dp(170), dp(294));
+                new LinearLayout.LayoutParams(charPreviewW,
+                        Math.round(charPreviewW * 294f / 170f));
         previewLp.gravity = Gravity.CENTER_HORIZONTAL;
         root.addView(characterPreview, previewLp);
 
@@ -464,8 +471,11 @@ public class MainActivity extends Activity {
                 guideTts.setPitch(1.35f);
                 guideTts.setSpeechRate(1.05f);
                 guideTtsReady = true;
-                if (pendingGuideSpeech != null && SpeechGate.shouldSpeak(this, false)) {
-                    guideTts.speak(pendingGuideSpeech, TextToSpeech.QUEUE_FLUSH, null, "guide");
+                if (pendingGuideSpeech != null) {
+                    if (SpeechGate.shouldSpeak(this, false)) {
+                        guideTts.speak(pendingGuideSpeech,
+                                TextToSpeech.QUEUE_FLUSH, null, "guide");
+                    }
                     pendingGuideSpeech = null;
                 }
             }
@@ -687,7 +697,7 @@ public class MainActivity extends Activity {
 
     private String wakeLabel() {
         boolean on = getSharedPreferences("dongchimi_pet", MODE_PRIVATE)
-                .getBoolean("wake_listening", true);
+                .getBoolean("wake_listening", !Flavor.PLAY);
         return on ? "이름 부르면 대답하기: 켜짐 (끄려면 누르기)"
                 : "이름 부르면 대답하기: 꺼짐 (켜려면 누르기)";
     }
@@ -787,7 +797,7 @@ public class MainActivity extends Activity {
         if (dialog.getWindow() != null) {
             int screenW = getResources().getDisplayMetrics().widthPixels;
             dialog.getWindow().setLayout(
-                    Math.min(screenW - dp(32), dp(640)),
+                    Math.max(dp(160), Math.min(screenW - dp(32), dp(640))),
                     android.view.WindowManager.LayoutParams.WRAP_CONTENT);
         }
     }

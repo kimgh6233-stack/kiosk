@@ -83,7 +83,10 @@ final class SpeechGate {
         String[] keys = {"youtube", "netflix", "instagram", "tiktok", "musically",
                 "twitch", "spotify", "wavve", "tving", "disney", "watcha",
                 "primevideo", "hbomax", "iloen.melon", "geniemusic",
-                "neowiz.android.bugs", "musicmate", "coupang.play"};
+                "neowiz.android.bugs", "musicmate", "coupang.play",
+                "facebook.katana", "barcelona", "afreecatv", "soop",
+                "chzzk", "sktelecom.minit", "naver.vibe", "skt.mp3",
+                "samsung.android.video"};
         for (String k : keys) if (p.contains(k)) return true;
         return false;
     }
@@ -132,8 +135,13 @@ final class SpeechGate {
      * ownTtsSpeaking이 참이면 딸기 목소리 때문에 소리가 나는 것으로 보고 막지 않습니다.
      */
     static boolean shouldSpeak(Context ctx, boolean ownTtsSpeaking) {
-        // 말하기 방식을 고르기 전에는 공공장소일 수 있어 말풍선으로만 말합니다.
-        if (placeMode(ctx).isEmpty()) return false;
+        // 말하기 방식을 묻기 전에는 공공장소일 수 있어 말풍선으로만 말합니다.
+        // 한 번 물어봤는데 고르지 않았으면 음성을 영원히 막지 않습니다.
+        // 하루 뒤에 다시 물어봅니다.
+        if (placeMode(ctx).isEmpty()
+                && !(placeChoiceAsked(ctx) && !placeChoiceDueAgain(ctx))) {
+            return false;
+        }
         if ("public".equals(placeMode(ctx))) return false;
         if (isSoundOff(ctx)) return false;
         String foreground = ChatTapService.foregroundPackage();

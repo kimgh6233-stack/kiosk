@@ -311,8 +311,9 @@ public class Commands {
         // 부르는 말이 앞에 붙어 있으면 떼고 명령만 봅니다.
         // 사용자가 지은 이름 뒤에 아·야를 붙인 형태도 포함합니다.
         String givenName = NameStore.name(ctx).replace(" ", "");
-        for (String wake : new String[]{"동치미야", "동치미아", "동치미", "동치야", "동치아", "몽글아",
-                "몽글이야", "몽글이", "딸기야", givenName + "야", givenName + "아"}) {
+        for (String wake : new String[]{"동치미야", "동치미아", "동치야", "동치아", "몽글아",
+                "몽글이야", "딸기야", "딸기아", givenName + "야", givenName + "아",
+                "동치미", "몽글이", "딸기", givenName}) {
             if (flat.startsWith(wake) && flat.length() > wake.length()) {
                 flat = flat.substring(wake.length());
                 break;
@@ -362,6 +363,8 @@ public class Commands {
             String who = flat.replace("한테전화걸어줘", "").replace("에게전화걸어줘", "")
                     .replace("전화걸어줘", "").replace("전화해줘", "")
                     .replace("딸기야", "").replace("동치미야", "").replace("동치야", "").replace("동치미", "").replace("동치아", "").replace("몽글아", "").replace("몽글이야", "").replace("몽글이", "").trim();
+            who = who.replace("한테", "").replace("에게", "")
+                    .replace("한테서", "").trim();
             if (who.isEmpty()) who = "엄마";
             String number = findContactNumber(ctx, who);
             r.needsConfirm = true;
@@ -378,6 +381,10 @@ public class Commands {
             if (flat.contains("알람") && hm.find()) {
                 int hour = Integer.parseInt(hm.group(1));
                 int minute = hm.group(2) == null ? 0 : Integer.parseInt(hm.group(2));
+                if (hour > 23 || minute > 59) {
+                    r.reply = "시간을 다시 말해 주세요. 예를 들면 아침 7시 30분 알람이에요.";
+                    return r;
+                }
                 if (flat.contains("오후") && hour < 12) hour += 12;
                 r.appName = "알람";
                 r.launchIntent = new Intent(AlarmClock.ACTION_SET_ALARM)
@@ -391,6 +398,10 @@ public class Commands {
                     .compile("(\\d{1,3})분").matcher(flat);
             if (tm.find()) {
                 int minutes = Integer.parseInt(tm.group(1));
+                if (minutes <= 0 || minutes > 1440) {
+                    r.reply = "타이머 시간을 다시 말해 주세요.";
+                    return r;
+                }
                 r.appName = "타이머";
                 r.launchIntent = new Intent(AlarmClock.ACTION_SET_TIMER)
                         .putExtra(AlarmClock.EXTRA_LENGTH, minutes * 60)
@@ -428,7 +439,7 @@ public class Commands {
                 || flat.contains("검색"))) {
             String given = NameStore.name(ctx).replace(" ", "");
             String who = flat.replace(given + "야", "").replace(given + "아", "")
-                    .replace("딸기야", "").replace("동치미야", "").replace("동치야", "").replace("동치미", "").replace("동치아", "").replace("몽글아", "").replace("몽글이야", "").replace("몽글이", "").replace("몽글아", "")
+                    .replace("딸기야", "").replace("딸기아", "").replace("동치미야", "").replace("동치야", "").replace("동치미", "").replace("동치아", "").replace("몽글아", "").replace("몽글이야", "").replace("몽글이", "").replace(given, "").replace("딸기", "")
                     .replace("카카오톡에서", "").replace("카톡에서", "")
                     .replace("카카오톡", "").replace("카톡", "")
                     .replace("채팅방", "").replace("채팅창", "").replace("채팅", "")
@@ -453,7 +464,7 @@ public class Commands {
         {
             String given2 = NameStore.name(ctx).replace(" ", "");
             String tapFlat = flat.replace(given2 + "야", "").replace(given2 + "아", "")
-                    .replace("딸기야", "").replace("동치미야", "").replace("동치야", "").replace("동치미", "").replace("동치아", "").replace("몽글아", "").replace("몽글이야", "").replace("몽글이", "").replace("몽글아", "");
+                    .replace("딸기야", "").replace("딸기아", "").replace("동치미야", "").replace("동치야", "").replace("동치미", "").replace("동치아", "").replace("몽글아", "").replace("몽글이야", "").replace("몽글이", "").replace(given2, "").replace("딸기", "");
             String tapName = null;
             for (String suffix : new String[]{"톡쳐줘", "톡쳐", "눌러줘", "눌러", "쳐줘"}) {
                 if (tapFlat.endsWith(suffix) && tapFlat.length() > suffix.length()) {
@@ -1006,7 +1017,10 @@ public class Commands {
         String wanted = flat.replace("열어줘", "").replace("열어", "").replace("켜줘", "")
                 .replace("켜", "").replace("실행해줘", "").replace("보여줘", "")
                 .replace("가줘", "").replace("좀", "").replace("딸기야", "")
-                .replace("동치미야", "").replace("딸기", "");
+                .replace("동치미야", "").replace("딸기", "")
+                .replace(NameStore.name(ctx).replace(" ", "") + "야", "")
+                .replace(NameStore.name(ctx).replace(" ", "") + "아", "")
+                .replace(NameStore.name(ctx).replace(" ", ""), "");
         if (!wanted.isEmpty()) {
             PackageManager pm = ctx.getPackageManager();
             Intent main = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
@@ -1052,11 +1066,13 @@ public class Commands {
             return r;
         }
         if (flat.contains("안녕")) {
-            r.reply = "안녕하세요. 저는 " + NameStore.name(ctx) + "예요.";
+            r.reply = "안녕하세요. 저는 " + NameStore.name(ctx)
+                    + copula(NameStore.name(ctx)) + ".";
             return r;
         }
         if (flat.contains("이름")) {
-            r.reply = "제 이름은 " + NameStore.name(ctx) + "예요. 동치미 앱에 살아요.";
+            r.reply = "제 이름은 " + NameStore.name(ctx)
+                    + copula(NameStore.name(ctx)) + ". 동치미 앱에 살아요.";
             return r;
         }
         if (flat.contains("고마워") || flat.contains("감사")) {

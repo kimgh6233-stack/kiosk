@@ -115,6 +115,7 @@ public class VoiceActivity extends Activity {
         texts.addView(heardView);
         retryButton = bigButton("다시 말하기", v -> {
             missCount = 0;
+            busyRetryCount = 0;
             startListening();
         });
         closeButton = bigButton("닫기", v -> finish());
@@ -156,7 +157,7 @@ public class VoiceActivity extends Activity {
 
         int screenW = getResources().getDisplayMetrics().widthPixels;
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                Math.min(screenW - dp(32), dp(380)),
+                Math.max(dp(120), Math.min(screenW - dp(32), dp(380))),
                 LinearLayout.LayoutParams.WRAP_CONTENT);
         root.addView(card, lp);
         setContentView(root);
@@ -167,8 +168,12 @@ public class VoiceActivity extends Activity {
                 tts.setPitch(1.35f);
                 tts.setSpeechRate(1.05f);
                 ttsReady = true;
-                if (pendingSpeech != null && SpeechGate.shouldSpeak(this, false)) {
-                    tts.speak(pendingSpeech, TextToSpeech.QUEUE_FLUSH, null, "voice");
+                if (pendingSpeech != null) {
+                    if (SpeechGate.shouldSpeak(this, false)
+                            && !SpeechGate.needsPlaceChoice(this)) {
+                        tts.speak(pendingSpeech, TextToSpeech.QUEUE_FLUSH,
+                                null, "voice");
+                    }
                     pendingSpeech = null;
                 }
             }
@@ -256,6 +261,7 @@ public class VoiceActivity extends Activity {
     }
 
     private void speak(String text) {
+        if (text == null || text.isEmpty()) return;
         if (ChatTapService.isSensitiveScreen()
                 || SensitiveGuard.containsSensitiveValue(text)) return;
         // 공공장소이거나 소리가 꺼져 있으면 음성으로 말하지 않고 글자로만 보여 줍니다.
@@ -471,7 +477,12 @@ public class VoiceActivity extends Activity {
                     listening = false;
                     if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
                         showMicGuide();
-                    } else if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY
+                    } else if ((error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY
+                            || error == SpeechRecognizer.ERROR_CLIENT
+                            || error == SpeechRecognizer.ERROR_AUDIO
+                            || error == SpeechRecognizer.ERROR_NETWORK
+                            || error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT
+                            || error == SpeechRecognizer.ERROR_SERVER)
                             && busyRetryCount < 3) {
                         busyRetryCount++;
                         handler.postDelayed(() -> {

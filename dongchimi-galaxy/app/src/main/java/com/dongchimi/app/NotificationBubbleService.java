@@ -54,6 +54,7 @@ public class NotificationBubbleService extends NotificationListenerService {
         say.putExtra(OverlayService.EXTRA_TEXT, message);
         // 말풍선으로만 보여 줍니다. 소리 내어 읽지 않습니다.
         say.putExtra("bubble_only", true);
+        say.putExtra("notification", true);
         try {
             startService(say);
         } catch (Exception ignored) {

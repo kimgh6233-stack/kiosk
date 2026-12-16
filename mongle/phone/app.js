@@ -1,8 +1,8 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, isSensitiveText, callName, wakeForms, CHARACTERS, assignCharacter, nextCharacter, parseLocal, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl } from './commands.js?v=60';
-import { FACE_3D } from './faces3d.js?v=60';
+import { isWake, isSensitiveText, callName, wakeForms, CHARACTERS, assignCharacter, nextCharacter, parseLocal, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl } from './commands.js?v=61';
+import { FACE_3D } from './faces3d.js?v=61';
 
-const VER = '60';             // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
+const VER = '61';             // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
 let lastErrorToastAt = 0;
 function showToast(message, ms = 4200) {
   try {
@@ -79,7 +79,7 @@ function setListenState(text, on = false) {
   if (blocked) {
     // 막힘 안내는 한 번만 크게 보여 주고, 곧 작은 점으로 줄여 화면을 가리지 않는다.
     listenState.classList.remove('quiet');
-    listenStateQuietTimer = setTimeout(() => listenState.classList.add('quiet'), 4500);
+    listenStateQuietTimer = setTimeout(() => listenState.classList.add('quiet'), 7000);
   } else {
     listenState.classList.remove('quiet');
   }
@@ -486,19 +486,34 @@ function normArea(a) {
   return { minX, maxX, minY, maxY };
 }
 let folderPanelRectCache = null;
+// 폴더 화면에서 딸기가 다닐 길: 패널 아래가 좁으면(가로 화면) 패널 옆 길로 간다.
+function folderLane() {
+  if (!folderPanelRectCache) {
+    const panel = document.querySelector('.folder-panel');
+    folderPanelRectCache = panel ? panel.getBoundingClientRect() : { top: 0, bottom: innerHeight * 0.72, left: 0, right: innerWidth, height: innerHeight * 0.72 };
+  }
+  const rect = folderPanelRectCache;
+  const visualH = H * 0.78;
+  const belowY = rect.bottom + 10 - (H - visualH);
+  if (innerHeight - 6 - (rect.bottom + 10) >= visualH) {
+    return { minX: 26, maxX: Math.max(26, innerWidth - W - 26), y: belowY };
+  }
+  const leftSpace = rect.left || 0, rightSpace = innerWidth - (rect.right || innerWidth);
+  if (Math.max(leftSpace, rightSpace) >= W + 36) {
+    const x = leftSpace >= rightSpace ? 18 : innerWidth - W - 18;
+    const y = clamp((rect.top || 0) + (rect.height || 0) / 2 - H / 2,
+      safeTop() + 2 - (H - visualH), Math.max(safeTop() + 2 - (H - visualH), innerHeight - H - 6));
+    return { minX: x, maxX: x, y };
+  }
+  return { minX: 26, maxX: Math.max(26, innerWidth - W - 26),
+    y: clamp(belowY, safeTop() + 2 - (H - visualH), Math.max(safeTop() + 2 - (H - visualH), innerHeight - H - 6)) };
+}
 function area() {
   const r = { width: innerWidth, height: innerHeight };
   // 폴더 화면: 패널 아래 길에서만 오간다. 패널 속 아이콘과 이름을 가리지 않는다.
   if (document.body.classList.contains('folder-open')) {
-    if (!folderPanelRectCache) {
-      const panel = document.querySelector('.folder-panel');
-      folderPanelRectCache = panel ? panel.getBoundingClientRect() : { bottom: r.height * 0.72 };
-    }
-    const rect = folderPanelRectCache;
-    const visualH = H * 0.78;
-    const laneY = clamp((rect ? rect.bottom + 8 : r.height * 0.72) - (H - visualH),
-      safeTop() + 2 - (H - visualH), Math.max(safeTop() + 2 - (H - visualH), r.height - visualH - 6));
-    return normArea({ minX: 26, maxX: Math.max(26, r.width - W - 26), minY: laneY, maxY: laneY });
+    const lane = folderLane();
+    return normArea({ minX: lane.minX, maxX: lane.maxX, minY: lane.y, maxY: lane.y });
   }
   // 옆 페이지: 동치미 아이콘(위 왼쪽)과 검색 표시·독 폴더(아래)를 피해 가운데 빈 곳을 돌아다닌다.
   if (document.body.dataset.homePage === '1') {
@@ -552,7 +567,7 @@ let nextLookAt = performance.now() + 5200 + Math.random() * 5200;
 let nextHopAt = performance.now() + 9000 + Math.random() * 9000;
 let lookUntil = 0, lookTilt = 0, lookShift = 0, doubleBlinkAt = 0;
 let danceStart = 0, danceUntil = 0, landUntil = 0;
-function dancePet() { st.act = null; danceStart = performance.now(); danceUntil = danceStart + 1050; if (!hearing()) setFace('happy', 1050); }
+function dancePet() { if (reducedMotion()) { if (!hearing()) setFace('happy', 900); return; } st.act = null; danceStart = performance.now(); danceUntil = danceStart + 1050; if (!hearing()) setFace('happy', 1050); }
 // 듣는 중(listening·cmdMode)에는 busy가 켜지지만, 그건 명령 실행 중이 아니라
 // 귀만 열어 둔 상태다. 듣는 동안에도 걷고·앉고·돌아보고·뛰게 움직임을 막지 않는다.
 function hearing() { return listening || !!cmdMode; }
@@ -779,7 +794,24 @@ function tickFrame(now) {
     bodyTilt += Math.sin(now / 620) * 1.6 * e;
     swayX += Math.sin(now / 620) * 1.2 * e;
   }
-  const petScale = petScaleNow();
+  const targetScale = petScaleNow();
+  displayScale = displayScale === null ? targetScale
+    : displayScale + (targetScale - displayScale) * Math.min(1, dt * 10);
+  if (Math.abs(targetScale - displayScale) < 0.001) displayScale = targetScale;
+  const petScale = displayScale;
+  const motionScale = reducedMotion() ? 0.25 : 1;
+  if (motionScale < 1) {
+    lift *= motionScale; swayX *= motionScale; bodyTilt *= motionScale;
+    sx = 1 + (sx - 1) * motionScale; sy = 1 + (sy - 1) * motionScale;
+  }
+  // 귀·몸통이 화면 위로, 발이 화면 아래로 잘리지 않게 뜀 높이를 남은 자리만큼만 쓴다.
+  let topRoom = st.y + (H - H * petScale) - safeTop() - 2;
+  if (document.body.classList.contains('folder-open') && folderPanelRectCache) {
+    topRoom = Math.min(topRoom, st.y + (H - H * petScale) - folderPanelRectCache.bottom - 2);
+  }
+  lift = Math.min(lift, Math.max(0, topRoom));
+  const bottomRoom = innerHeight - 4 - (st.y + H);
+  lift = Math.max(lift, -Math.max(0, bottomRoom));
   st.pageOffsetY = (st.pageOffsetY || 0) * 0.88;
   if (Math.abs(st.pageOffsetY) < 0.1) st.pageOffsetY = 0;
   if (keyboardInset > 80) {
@@ -791,8 +823,9 @@ function tickFrame(now) {
   const reach = reachableRange();   // 목표 고르기와 같은 도달 가능 범위
   st.x = clamp(st.x, reach.minX, reach.maxX);
   st.y = clamp(st.y, reach.minY, reach.maxY);
-  const aliveTilt = now < lookUntil ? lookTilt : 0;
-  const aliveShift = now < lookUntil ? lookShift : 0;
+  const aliveTilt = now < lookUntil && now >= danceUntil && !st.act ? lookTilt : 0;
+  const aliveShift = now < lookUntil && now >= danceUntil && !st.act ? lookShift : 0;
+  st.liftVisual = lift;
   setStyle(hop, 'transform', `translate(${((swayX + aliveShift) * petScale).toFixed(2)}px, ${(-lift * petScale).toFixed(2)}px) rotate(${(bodyTilt + aliveTilt).toFixed(2)}deg) scale(${(sx * petScale).toFixed(4)}, ${(sy * petScale).toFixed(4)})`);
   if (petShadow) {
     const air = Math.max(0, Math.min(1, lift / 24));
@@ -807,6 +840,7 @@ function tickFrame(now) {
   if (bubble.classList.contains('show')) placeBubble();
 }
 let tickStarted = false;
+let displayScale = null;
 function tick(now) {
   try { tickFrame(now); }
   catch { recoverFromError(); last = now; }
@@ -824,7 +858,7 @@ function stageRect() {
   return stageRectCache;
 }
 function bubbleSize() {
-  const key = `${bubbleText.textContent}|${bubbleActions.children.length}|${bubbleImg.hidden}|${bubble.classList.contains('has-field')}${bubble.classList.contains('long')}`;
+  const key = `${bubbleText.textContent}|${bubbleActions.textContent}|${bubbleImg.hidden}|${bubble.classList.contains('has-field')}${bubble.classList.contains('long')}|${innerWidth}x${innerHeight}`;
   if (!bubbleSizeCache || bubbleSizeCache.key !== key) {
     bubbleSizeCache = { key, w: bubble.offsetWidth, h: bubble.offsetHeight };
   }
@@ -851,13 +885,20 @@ function placeBubble() {
   // 말풍선은 딸기 쪽에 붙는다: 위 → 아래 → 옆 순으로 자리가 있는 쪽을 고르고,
   // 가장자리에서는 화면 안으로 접히며 꼬리가 딸기 중심을 따라간다.
   const cx = st.x + (st.pageOffsetX || 0) + W / 2;
-  const cy = st.y + (st.pageOffsetY || 0) + H / 2;
-  const aboveTop = st.y - bh - 8;
-  const belowTop = st.y + H + 10;
-  const fitsAbove = aboveTop >= topLimit;
+  const bScale = petScaleNow();
+  const liftPx = (st.liftVisual || 0) * bScale;
+  const visualTop = st.y + (st.pageOffsetY || 0) + (H - H * bScale) - liftPx;
+  const visualBottom = st.y + (st.pageOffsetY || 0) + H - liftPx;
+  const visualLeft = st.x + (st.pageOffsetX || 0) + (W - W * bScale) / 2;
+  const visualRight = st.x + (st.pageOffsetX || 0) + W - (W - W * bScale) / 2;
+  const cy = visualTop + (H * bScale) / 2;
+  const aboveTop = visualTop - bh - 10;
+  const belowTop = visualBottom + 10;
   const fitsBelow = belowTop + bh <= bottomLimit;
-  const sideRightLeft = st.x + W + 10;
-  const sideLeftLeft = st.x - bw - 10;
+  // 알림 배너가 뜨는 맨 위 자리에 말풍선이 가려지지 않게, 아래 자리가 있으면 아래에 붙는다.
+  const fitsAbove = aboveTop >= topLimit && (aboveTop >= safeTop() + 96 || !fitsBelow);
+  const sideRightLeft = visualRight + 10;
+  const sideLeftLeft = visualLeft - bw - 10;
   const fitsSideRight = sideRightLeft + bw <= r.width - 8;
   const fitsSideLeft = sideLeftLeft >= 8;
   let left, top, below = false, side = '';
@@ -870,7 +911,7 @@ function placeBubble() {
     left = side === 'side-right' ? sideRightLeft : sideLeftLeft;
     top = clamp(cy - bh / 2, topLimit, Math.max(topLimit, bottomLimit - bh));
   } else {
-    const spaceAbove = st.y - 8 - topLimit;
+    const spaceAbove = visualTop - 10 - topLimit;
     const spaceBelow = bottomLimit - belowTop;
     below = spaceBelow > spaceAbove;
     top = below ? Math.max(topLimit, Math.min(belowTop, bottomLimit - bh)) : Math.max(topLimit, aboveTop);
@@ -931,6 +972,9 @@ function stopMicTracks() {
 }
 function suspendMic() {
   micSuspended = true;
+  hideBubble();   // 카카오톡 등으로 나갈 때 보낼 문장·확인 말풍선을 남기지 않는다
+  talkSeq += 1;
+  if ('speechSynthesis' in window) { try { speechSynthesis.cancel(); } catch { /* 무시 */ } }
   clearTimeout(wakeRestartTimer); wakeRestartTimer = null;
   if (cmdMode) { clearTimeout(cmdMode.quiet); cmdMode = null; }
   const w = wakeRec; wakeRec = null; stopRecognition(w);
@@ -986,7 +1030,7 @@ function listen(auto = false) {
     if (/뭘 하고 싶|불러 주세요|듣고 있어요/.test(t)) return;
     heard = t;
     clearTimeout(quiet);
-    bubbleText.textContent = t || '듣고 있어요';
+    bubbleText.textContent = isSensitiveText(t) ? '민감한 내용은 가릴게요' : (t || '듣고 있어요');
     // "몽글아"만 들리고 잠깐 조용하면 말이 끝나기를 기다리지 않고 바로 대답
     clearTimeout(wakeTimer);
     if (isWake(t, petName())) wakeTimer = setTimeout(() => { finalText = t; rec.stop(); }, 700);
@@ -1020,8 +1064,14 @@ function wakeRe() {
   const stem = name.endsWith('이') && name.length > 1 ? name.slice(0, -1) : name;
   const call = [...new Set([callName(name), stem + '야', stem + '이야', name + '야', name + '아', '딸기야', '몽글아', '동치미야'])]
     .sort((a, b) => b.length - a.length).map(escRe).join('|');
-  const bare = [...new Set([name, stem, '딸기', '몽글이', '동치미'])].sort((a, b) => b.length - a.length).map(escRe).join('|');
-  return new RegExp('(?:헤이\s*)?(?:(?:' + call + ')(?=$|[\s,.!?~])|(?:' + bare + ')(?=[\s,.!?~]*$))');
+  const bare = [...new Set([name, stem, '딸기', '몽글이', '몽글', '동치미'])].sort((a, b) => b.length - a.length).map(escRe).join('|');
+  return new RegExp('^\\s*(?:헤이\\s*|안녕\\s+|야\\s+|저기\\s*)?(?:(?:' + call + ')(?=$|[\\s,.!?~])|(?:' + bare + ')(?=[\\s,.!?~]*$))');
+}
+let openFolderState = null;
+function sensitiveFolderOpen() {
+  if (!openFolderState) return false;
+  const text = [openFolderState.name || '', ...((openFolderState.folder.seed && openFolderState.folder.seed.apps) || [])].join(' ');
+  return /(금융|은행|증권|카드|토스|KB|mPOP|페이)/.test(text);
 }
 function wakeWanted() { return store.wake && wakeArmed && !wakeBlocked && !wakeDeaf && !diagRunning && !!Rec; }
 let wakeRestartTimer = null;
@@ -1043,7 +1093,7 @@ function setWakeState() {
 function startWake() {
   if (micSuspended || document.hidden) return;
   if (Date.now() < nextWakeAt - 5) return;   // 백오프 중
-  if (overlayOpen()) return;   // 설정·온보딩 중에는 기다리기를 시작하지 않는다
+  if (overlayOpen() || sensitiveFolderOpen()) return;   // 설정·온보딩·금융 폴더 중에는 기다리기를 시작하지 않는다
   if (!wakeWanted() || wakeRec || listening || recStarting || st.busy || pending || picking || learning || document.hidden) return;
   const r = new Rec();
   r.lang = 'ko-KR'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
@@ -1072,7 +1122,7 @@ function startWake() {
       c = c.replace(wakeRe(), '').replace(/^[\s,.!?~]+/, '').trim();
       if (!c) return;
       clearTimeout(cmdMode.quiet);
-      bubbleText.textContent = c;
+      bubbleText.textContent = isSensitiveText(c) ? '민감한 내용은 가릴게요' : c;
       if (res.isFinal) fire(c); else timer = setTimeout(() => fire(c), 1400);
       return;
     }
@@ -1168,6 +1218,8 @@ function stopWake() {
 }
 // 설정·온보딩이 열리면 이름 호출 대기를 멈추고, 닫히면 다시 시작한다
 function pauseVoiceForOverlay() {
+  talkSeq += 1;
+  if ('speechSynthesis' in window) { try { speechSynthesis.cancel(); } catch { /* 무시 */ } }
   exitCmdMode();
   stopWake();
   if ((listening || recStarting) && rec) { tapInterrupt = true; listening = false; recStarting = false; try { rec.abort(); } catch { /* 무시 */ } }
@@ -1180,7 +1232,7 @@ function resumeVoiceAfterOverlay() {
   else setWakeState();
 }
 function onWake(cmd) {
-  if (overlayOpen()) return;   // 설정·온보딩 중에는 음성 명령을 실행하지 않는다
+  if (overlayOpen() || sensitiveFolderOpen()) return;   // 설정·온보딩 중에는 음성 명령을 실행하지 않는다
   if (navigator.vibrate) navigator.vibrate(10);
   st.busy = false;
   if (cmd && !isWake(cmd, petName())) {
@@ -1299,14 +1351,15 @@ async function handle(text) {
     return;
   }
   // 기억 명령은 다른 명령보다 먼저 (앱 이름이 들어 있어도 기억으로)
+  const isKakaoSend = /(카카오톡|카톡)/.test(text) && /(보내|전해|전송|남겨)/.test(text);
   const memCmd = parseMemory(text);
   if (memCmd) {
-    if (!['memory_repeat', 'memory_last', 'memory_list'].includes(memCmd.action)) store.last = { text, at: Date.now() };
+    if (!isKakaoSend && !['memory_repeat', 'memory_last', 'memory_list'].includes(memCmd.action)) store.last = { text, at: Date.now() };
     run(memCmd, null);
     return;
   }
-  // 마지막으로 한 말 기억 ("아까 뭐라고 했어?"·"그거 다시 해줘"에 쓸)
-  store.last = { text, at: Date.now() };
+  // 마지막으로 한 말 기억 ("아까 뭐라고 했어?"·"그거 다시 해줘"에 쓸). 카톡 보낼 문장은 남기지 않는다.
+  if (!isKakaoSend) store.last = { text, at: Date.now() };
   // 주로 말하는 말 학습. 보내 달라고 한 문장은 기억하지 않는다.
   if (!/(보내|전해|전송|남겨|카톡|카카오톡|전화)/.test(text)) learnHabit('phrases', text);
   // "인스탸를 인스타로 바꿔줘" → 기억한 이름만 고치기 (다시 누를 필요 없음)
@@ -1371,7 +1424,8 @@ async function handle(text) {
     const { askClaude } = await import('./brain.js');
     history.push({ role: 'user', content: text });
     const out = await askClaude(store.key, history.slice(-8));
-    // 카톡 문장은 대화 기록에 남기지 않음
+    // 카톡 문장은 대화 기록에 남기지 않음 (보낸 말 자리도 가림으로 바꾼다)
+    if (out.action === 'kakao_message') history[history.length - 1] = { role: 'user', content: '(카카오톡 보내기 요청)' };
     history.push({ role: 'assistant', content: out.action === 'kakao_message' ? '(카카오톡 보내기 확인을 띄움)' : out.reply });
     run(out, out.reply);
   } catch (err) {
@@ -1928,7 +1982,7 @@ function iconPoint(key) {
 // 아이콘 위에 서고, 위쪽 자리가 모자라면(맨 윗줄 아이콘) 옆에 서서 가리지 않게
 function standBy(pt) {
   let x = pt.x - W / 2, y = pt.y - H - 36;
-  if (y < safeTop() + 2) {
+  if (y < safeTop() + 110) {   // 알림 배너가 뜨는 맨 위 자리 아래에서 옆으로 선다
     y = pt.y + 34 - H;
     x = pt.x + 38 + W <= innerWidth - 4 ? pt.x + 38 : pt.x - 38 - W;
   }
@@ -2983,7 +3037,7 @@ async function autoMatchLayout(items) {
   if (!miniGroups.length) return null;
   const known = await knownIconSignatures();
   if (!known.length) return null;
-  const { identifyFolderIcon } = await import('./scan.js?v=60');
+  const { identifyFolderIcon } = await import('./scan.js?v=61');
   const slots = [];
   for (const group of miniGroups) {
     for (const [index, it] of group.minis) {
@@ -3113,7 +3167,6 @@ function widgetNameAt(x, y, w, h, top) {
 const folderOverlay = $('#folder-overlay');
 const folderGrid = $('#folder-grid');
 const folderTitle = $('#folder-title');
-let openFolderState = null;
 
 function isMiniSlot(sl) {
   return !!(sl && (sl.mini || (sl.size && sl.size <= 26) || (sl.r && sl.r <= 15)));
@@ -3233,6 +3286,7 @@ function closeFolder() {
   openFolderState = null;
   folderOverlay.hidden = true;
   document.body.classList.remove('folder-open');
+  if (wasOpen) resumeVoiceAfterOverlay();
   showRing(null);
   if (!pending && !picking && !learning) st.busy = false;
   if (wasOpen && folderReturn) {
@@ -3245,10 +3299,9 @@ function closeFolder() {
 async function askFolderItemName(folder, item, btn) {
   const rect = btn.getBoundingClientRect();
   const pt = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-  placePetBelowFolder();
   ripple(pt.x, pt.y);
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=60'); img = await iconPreview(store.shot, innerWidth, item.source, { tight: true }); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=61'); img = await iconPreview(store.shot, innerWidth, item.source, { tight: true }); } catch { img = ''; }
   say(item.name ? `이 아이콘 이름이 '${item.name}'이 맞나요? 틀리면 고쳐 주세요.` : '이 아이콘 이름이 뭐예요? 한 번만 알려 주시면 기억할게요.', {
     speak: false,
     img,
@@ -3274,7 +3327,6 @@ async function tapFolderItem(folder, item, btn) {
   const rect = btn.getBoundingClientRect();
   const pt = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
   setFace('happy');
-  placePetBelowFolder();
   await wait(120);
   if (seq !== iconTapSeq || !openFolderState) return;
   if (navigator.vibrate) navigator.vibrate(12);
@@ -3292,13 +3344,14 @@ async function tapFolderItem(folder, item, btn) {
 function placePetBelowFolder() {
   const panel = folderOverlay.querySelector('.folder-panel');
   if (!panel || folderOverlay.hidden) return;
-  const rect = panel.getBoundingClientRect();
-  const visualH = H * 0.78;
-  st.jump = null; st.mode = 'rest'; st.until = performance.now() + 900;
-  st.x = clamp((innerWidth - W) / 2, 4, Math.max(4, innerWidth - W - 4));
-  const wantedY = rect.bottom + 10 - (H - visualH);
-  st.y = clamp(wantedY, safeTop() + 2, Math.max(safeTop() + 2, innerHeight - visualH - 4));
-  pet.style.transform = `translate(${st.x + (st.pageOffsetX || 0)}px, ${st.y}px) rotate(${st.tilt || 0}deg)`;
+  folderPanelRectCache = panel.getBoundingClientRect();
+  const lane = folderLane();
+  const x = clamp(st.x, lane.minX, Math.max(lane.minX, lane.maxX));
+  const y = lane.y;
+  st.mode = 'rest'; st.until = performance.now() + 1250;
+  st.tx = x; st.ty = y;
+  if (Math.hypot(x - st.x, y - st.y) > 4) jumpTo(x, y, 34, 320);   // 순간이동 없이 방향을 돌려 내려간다
+  else { st.x = x; st.y = y; }
 }
 let videoIconsCache = null;
 let videoIconsPromise = null;
@@ -3308,7 +3361,7 @@ async function loadVideoIcons() {
   if (videoIconsCache && Object.keys(videoIconsCache).length) return videoIconsCache;
   if (videoIconsPromise) return videoIconsPromise;
   videoIconsPromise = (async () => {
-    const urls = ['./icons.js?v=60', './icons.js', `./icons.js?v=60&r=${Date.now()}`, `./icons.js?t=${Date.now()}`];
+    const urls = ['./icons.js?v=61', './icons.js', `./icons.js?v=61&r=${Date.now()}`, `./icons.js?t=${Date.now()}`];
     for (const url of urls) {
       try {
         const icons = (await import(url)).VIDEO_ICONS || {};
@@ -3360,6 +3413,7 @@ function openRememberedFolderApp(name, ic) {
 }
 async function openFolder(folder, tapPt = null) {
   const seq = ++iconTapSeq;
+  if (!folderReturn) folderReturn = { x: st.x, y: st.y };
   closeKeyboard();
   clearPending(); cancelLearn();
   interruptListeningForTap();
@@ -3376,7 +3430,6 @@ async function openFolder(folder, tapPt = null) {
   tapPulse(folder.center, 40);
   st.bonk = performance.now() + 140;
   const name = folderName(folder);
-  if (!folderReturn) folderReturn = { x: st.x, y: st.y };
   openFolderState = { folder, name };
   folderTitle.textContent = name;
   folderTitle.closest('.folder-head').hidden = !name;
@@ -3529,12 +3582,12 @@ async function openFolder(folder, tapPt = null) {
     const sharpSrc = (item.name && (storedIconSrc(item.name) || sharpIcons[item.name])) || '';
     if (sharpSrc) { img.src = sharpSrc; btn.classList.add('has-img'); }
     else if (item.name) {
-      import('./scan.js?v=60')
+      import('./scan.js?v=61')
         .then(({ identifyFolderIcon }) => identifyFolderIcon(store.shot, innerWidth, item.source))
         .then(({ src }) => { if (src) { img.src = src; btn.classList.add('has-img'); } })
         .catch(() => {});
     } else {
-      import('./scan.js?v=60')
+      import('./scan.js?v=61')
         .then(({ identifyFolderIcon }) => identifyFolderIcon(store.shot, innerWidth, item.source))
         .then(({ src, name: foundName }) => {
           if (src) { img.src = src; btn.classList.add('has-img'); }
@@ -3557,6 +3610,7 @@ async function openFolder(folder, tapPt = null) {
   folderOverlay.hidden = false;
   folderPanelRectCache = null;
   document.body.classList.add('folder-open');
+  if (sensitiveFolderOpen()) { exitCmdMode(); stopWake(); }   // 금융 폴더에서는 이름 호출 듣기를 멈춘다
   hideBubble();
   st.busy = false;
   requestAnimationFrame(() => placePetBelowFolder());
@@ -3673,7 +3727,8 @@ async function sendKakao(recipient, message) {
 // 딸기를 두 번 누르면 그 자리에서 듣기 시작한다. 창은 열리지 않는다.
 // 세 번 눌러도 창은 열리지 않고, 듣기를 끊지도 않는다.
 // 4초 이상 꾹 누르면 설정이 열린다. 길게 눌러도 아이폰 사진 저장·공유 메뉴는 안 나옴.
-let pressTimer = null, pressHintTimer = null, pressFired = false;
+let pressTimer = null, pressHintTimer = null, pressFired = false, activePetPointer = null, pressMoved = false;
+const ignoredPetPointers = new Set();
 let petIconTapUntil = 0;   // 딸기 아래 아이콘을 여는 터치와 딸기 누르기가 겹치지 않게
 const DOUBLE_TAP_MS = 450;
 const LONG_PRESS_MS = 4000;
@@ -3705,6 +3760,8 @@ function listenPet() {
 pet.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   if (e.button && e.button !== 0) return;
+  if (activePetPointer !== null && e.pointerId !== activePetPointer) { ignoredPetPointers.add(e.pointerId); return; }   // 두 번째 손가락이 꾹 누르기를 깨지 않게
+  activePetPointer = e.pointerId; pressMoved = false;
   clearTimeout(pressTimer); clearTimeout(pressHintTimer);
   pressFired = false;
   const x0 = e.clientX, y0 = e.clientY;
@@ -3719,7 +3776,10 @@ pet.addEventListener('pointerdown', (e) => {
     openSettings();
   }, LONG_PRESS_MS);
   const stop = (ev) => {
+    if (ev && ev.pointerId !== undefined && activePetPointer !== null && ev.pointerId !== activePetPointer) return;
     if (ev && ev.type === 'pointermove' && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 14) return;
+    if (ev && ev.type === 'pointermove') pressMoved = true;
+    if (ev && ev.type !== 'pointermove') activePetPointer = null;
     clearTimeout(pressTimer); clearTimeout(pressHintTimer);
     pet.removeEventListener('pointermove', stop);
     pet.removeEventListener('pointerup', stop);
@@ -3730,6 +3790,8 @@ pet.addEventListener('pointerdown', (e) => {
   pet.addEventListener('pointercancel', stop);
 });
 pet.addEventListener('click', (e) => {
+  if (e.pointerId !== undefined && ignoredPetPointers.delete(e.pointerId)) { e.preventDefault(); return; }
+  if (pressMoved) { pressMoved = false; e.preventDefault(); return; }   // 끌고 간 뒤 놓은 것은 누르기로 치지 않는다
   if (Date.now() < suppressPetClickUntil) { e.preventDefault(); return; }   // 아이콘 터치 뒤 따라오는 클릭은 무시
   if (pressFired) { pressFired = false; e.preventDefault(); return; }   // 꾹 누른 뒤 따라오는 클릭은 무시
   e.preventDefault();
@@ -3975,6 +4037,7 @@ function refitToScreen() {
   st.x = clamp(st.x, 0, Math.max(0, innerWidth - W));
   st.y = clamp(st.y, 0, Math.max(0, innerHeight - H));
   updateKeyboardInset();
+  if (document.body.classList.contains('folder-open')) placePetBelowFolder();
   if (bubble.classList.contains('show')) placeBubble();
 }
 addEventListener('resize', refitToScreen);
@@ -4166,7 +4229,7 @@ async function startPicking({ all = false, auto = false } = {}) {
   say('아이콘 이름을 읽고 있어요', { speak: false });
   let items = [];
   try {
-    const { scanIcons } = await import('./scan.js?v=60');
+    const { scanIcons } = await import('./scan.js?v=61');
     items = await scanIcons(store.shot, innerWidth, shotH(), safeTop() + 6, (status, p) => {
       const first = /load|initializ/i.test(status);
       bubbleText.textContent = first ? `글자 읽는 도구 준비 중 ${Math.round(p * 100)}%\n(처음 한 번만 조금 걸려요)` : `아이콘 이름을 읽고 있어요 ${Math.round(p * 100)}%`;
@@ -4259,7 +4322,7 @@ async function askName(it, n) {
   picking.mode = 'name';
   setFace('listen');
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=60'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=61'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
   if (!picking) return;
   say(`이 아이콘 이름이 뭐예요? ${n}`, {
     speak: false,
@@ -4586,7 +4649,7 @@ function tapToListen(x, y) {
   const tx = clamp(x - W / 2, a.minX, a.maxX), ty = clamp(y - H - 6, a.minY, a.maxY);
   const dist = Math.hypot(tx - st.x, ty - st.y);
   if (!st.jump && dist > 28) {
-    st.tx = tx; st.ty = ty; st.run = dist > 190; st.speed = 0;
+    st.tx = tx; st.ty = ty; st.run = dist > 280; st.speed = 0;
     st.mode = 'walk'; pet.classList.add('walking');
   }
   listen();
@@ -4600,7 +4663,7 @@ async function showIconInfo(ic) {
   document.body.classList.add('naming');
   if (navigator.vibrate) navigator.vibrate(15);
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=60'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=61'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('think');
   say(`이 아이콘은 '${ic.name}' 이름으로 기억하고 있어요. 틀렸으면 고쳐 주세요.`, {
@@ -4678,7 +4741,7 @@ async function askSlotName(sl, tapPt = null) {
   if (seq !== iconTapSeq) return;
   document.body.classList.add('naming');
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=60'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=61'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('listen');
   say('이 아이콘 이름이 뭐예요? 한 번만 알려 주시면 기억할게요.', {
@@ -4925,8 +4988,8 @@ function renderPage() {
     btn.setAttribute('aria-label', '동치미');
     const icon = document.createElement('img');
     icon.alt = '';
-    icon.src = 'icon-180.png?v=60';
-    icon.addEventListener('error', () => { icon.src = 'faces/idle.png?v=60'; }, { once: true });
+    icon.src = 'icon-180.png?v=61';
+    icon.addEventListener('error', () => { icon.src = 'faces/idle.png?v=61'; }, { once: true });
     const label = document.createElement('span');
     label.textContent = '동치미';
     btn.append(icon, label);
@@ -5263,7 +5326,7 @@ async function importHomeVideo(file) {
     review.value = videoReviewText(store.videoFolders || VIDEO_HOME_FOLDERS);
     return false;
   }
-  const { readFrameLabels, layoutOfFrame, cropLargeFolderIcons } = await import('./scan.js?v=60');
+  const { readFrameLabels, layoutOfFrame, cropLargeFolderIcons } = await import('./scan.js?v=61');
   const beforeVideo = currentFolders();
   const found = currentFolders();
   let matchedFolders = 0;
@@ -5351,7 +5414,7 @@ async function importHomeVideo(file) {
   try {
     const entries = Object.entries(store.videoIcons);
     if (!entries.length) return;
-    const { removeBadgeFromIcon } = await import('./scan.js?v=60');
+    const { removeBadgeFromIcon } = await import('./scan.js?v=61');
     const out = {};
     let changed = false;
     for (const [name, src] of entries) {
@@ -5483,8 +5546,12 @@ const startCmd = new URLSearchParams(location.search).get('cmd');
 if (startCmd) {
   window.history.replaceState(null, '', location.pathname);   // 새로고침해도 다시 실행되지 않게
   const cleanCmd = startCmd.replace(/^(딸기야|몽글아|동치미야)[\s,.!?~]*/, '').trim().slice(0, 200);
-  setTimeout(() => { if (!isSensitiveText(cleanCmd)) say(`“${cleanCmd}”`, { speak: false }); }, 300);
-  setTimeout(() => handle(cleanCmd), 1100);
+  setTimeout(() => { if (!isSensitiveText(cleanCmd) && !overlayOpen()) say(`“${cleanCmd}”`, { speak: false }); }, 300);
+  const tryStartCmd = (attempts) => {
+    if (overlayOpen()) { if (attempts < 10) setTimeout(() => tryStartCmd(attempts + 1), 800); return; }   // cleanCmd는 설정·안내가 닫힌 뒤에 실행
+    handle(cleanCmd);
+  };
+  setTimeout(() => tryStartCmd(0), 1100);
 } else if (!restored) {
   // 시작 인사가 듣기 말풍선(듣고 있어요)을 덮지 않게, 이미 듣는 중이면 건너뛴다.
   setTimeout(() => { if (hearing() || bubble.classList.contains('show')) return; say(store.wake && Rec ? '계속 듣고 있어요. 아이콘을 눌러도 바로 열어 드릴게요.' : '아이콘을 누르면 바로 열어 드릴게요.', { ms: 3500, speak: false }); }, 600);
@@ -5557,12 +5624,12 @@ $('#diag-run').addEventListener('click', async () => {
       let got = '', err = '', started = false;
       const stop = setTimeout(() => { try { r.stop(); } catch { /* 무시 */ } }, 7000);
       r.onstart = () => { started = true; };
-      r.onresult = (e) => { got = [...e.results].map((x) => x[0].transcript).join(''); l2.textContent = `② 말 알아듣기: "${got}"`; };
+      r.onresult = (e) => { got = [...e.results].map((x) => x[0].transcript).join(''); l2.textContent = isSensitiveText(got) ? '② 말 알아듣기: 민감한 내용은 가렸어요' : `② 말 알아듣기: "${got}"`; };
       r.onerror = (e) => { err = e.error || 'error'; };
       r.onend = () => {
         if (diagRec === r) diagRec = null;
         clearTimeout(stop);
-        l2.textContent = got ? `② 말 알아듣기: "${got}" ✓` : `② 말 알아듣기: 글자가 안 왔어요 ✗ (${err || (started ? '시작은 됨, 결과 없음' : '시작 안 됨')})`;
+        l2.textContent = got ? (isSensitiveText(got) ? '② 말 알아듣기: 들렸어요 (민감한 내용은 가렸어요) ✓' : `② 말 알아듣기: "${got}" ✓`) : `② 말 알아듣기: 글자가 안 왔어요 ✗ (${err || (started ? '시작은 됨, 결과 없음' : '시작 안 됨')})`;
         resolve();
       };
       try { r.start(); } catch (e) { l2.textContent = `② 말 알아듣기: 시작 못 함 ✗ (${e.name || e})`; clearTimeout(stop); resolve(); }
@@ -5599,5 +5666,5 @@ document.addEventListener('keydown', (e) => {
 addEventListener('offline', () => showToast('인터넷이 끊겼어요. 저장된 화면으로 계속 쓸 수 있어요.'));
 addEventListener('online', () => showToast('인터넷이 다시 연결됐어요.'));
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  addEventListener('load', () => { navigator.serviceWorker.register('sw.js?v=60').catch(() => {}); });
+  addEventListener('load', () => { navigator.serviceWorker.register('sw.js?v=61').catch(() => {}); });
 }

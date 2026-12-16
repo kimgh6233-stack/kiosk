@@ -18,7 +18,7 @@ public final class SensitiveGuard {
             Pattern.compile("\\d[\\d\\- ]{2,}\\d|\\d{4,}");
     private static final String[] VALUE_LABELS = {
             "카드번호", "계좌번호", "계좌비밀번호", "결제비밀번호", "간편비밀번호",
-            "인증번호", "보안카드", "주민등록번호", "비밀번호", "otp", "cvc", "cvv"
+            "인증번호", "보안카드", "주민등록번호", "비밀번호"
     };
     // 혼자 있어도 금융·결제·비밀번호 화면으로 보는 강한 이름입니다.
     private static final String[] SCREEN_LABELS = {
@@ -63,6 +63,21 @@ public final class SensitiveGuard {
             if (digits.length() >= 12) return true;
         }
         String flat = compact(value);
+        // otp·cvc·cvv는 낱말로만 봅니다. "hotpot 1234" 같은 말에 반응하지 않게요.
+        for (String token : value.toLowerCase(java.util.Locale.US)
+                .split("[^a-z0-9]+")) {
+            if ((token.equals("otp") || token.equals("cvc")
+                    || token.equals("cvv"))
+                    && DIGIT_SEQUENCE.matcher(value).find()) {
+                return true;
+            }
+        }
+        // "인증번호는 123456"처럼 이름과 숫자가 함께 있으면 값으로 봅니다.
+        // 아래 이름 검사가 같은 일을 하지만, 띄어 쓴 숫자도 잡습니다.
+        if (flat.contains("인증번호")
+                && value.replaceAll("[^0-9]", "").length() >= 4) {
+            return true;
+        }
         for (String label : VALUE_LABELS) {
             if (flat.contains(label) && DIGIT_SEQUENCE.matcher(value).find()) {
                 return true;
@@ -82,7 +97,8 @@ public final class SensitiveGuard {
         if (pw >= 0) {
             String after = flat.substring(pw + "비밀번호".length());
             String[] topics = {"관리방법", "변경방법", "바꾸는방법", "설정방법",
-                    "재설정방법", "잊어버렸", "잊은", "입력", "화면"};
+                    "재설정방법", "잊어버렸", "잊은", "입력", "화면",
+                    "변경", "바꾸", "설정", "재설정", "관리", "찾기", "찾아"};
             boolean topic = false;
             for (String t : topics) if (after.contains(t)) topic = true;
             if (!topic && after.length() >= 3) return true;
@@ -124,9 +140,11 @@ public final class SensitiveGuard {
     /** 들은 말을 화면에 되보여 줄 때 민감한 값은 가립니다. */
     public static String safeEcho(String text) {
         if (text == null) return "";
-        return containsSensitiveValue(text)
-                ? "민감한 내용은 표시하지 않아요."
-                : text;
+        if (containsSensitiveValue(text)) {
+            return "민감한 내용은 표시하지 않아요.";
+        }
+        // 들은 말을 되보여 줄 때는 긴 숫자 덩어리만 가립니다.
+        return LONG_DIGITS.matcher(text).replaceAll("•••");
     }
 
     public static String refusalReply() {

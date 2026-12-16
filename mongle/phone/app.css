@@ -1209,3 +1209,30 @@ body.screen-mode #stage { position: fixed; inset: 0; }
 }
 #bubble.side-right { transform-origin: 0 var(--tail-y, 50%); }
 #bubble.side-left { transform-origin: 100% var(--tail-y, 50%); }
+
+/* v61: 동작 줄이기·키보드 위 설정·작은/가로 화면 */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+body.keyboard-open .sheet { max-height: calc(100dvh - var(--keyboard-inset, 0px) - 12px); }
+@media (orientation: landscape) and (max-height: 500px) {
+  .folder-panel { max-height: calc(100dvh - 56px); }
+  #bubble.long #bubble-text { max-height: 22dvh; }
+}
+
+/* v61 2차: 폴더 안에서도 듣기·확인 말풍선과 막힘 안내는 보인다 */
+body.folder-open #bubble.show:not(.has-field) {
+  opacity: 1 !important; visibility: visible !important; z-index: 8;
+}
+body.folder-open #listen-state.blocked {
+  display: block !important; opacity: 1 !important; visibility: visible !important;
+}
+body.keyboard-open.folder-open #bubble.has-field {
+  bottom: calc(var(--keyboard-inset, 0px) + 10px);
+}
+#bubble-actions { max-height: 28dvh; overflow-y: auto; overscroll-behavior: contain; }

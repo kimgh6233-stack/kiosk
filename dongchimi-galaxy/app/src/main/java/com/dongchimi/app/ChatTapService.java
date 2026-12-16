@@ -237,9 +237,12 @@ public class ChatTapService extends AccessibilityService {
                     if (!weak.isEmpty()) weakLabels.add(weak);
                 }
                 // 입력칸이 아닌 짧은 제목·버튼 이름만 봅니다. 값은 저장하거나 말하지 않습니다.
+                // 카카오톡 메시지처럼 긴 글 속 "인증번호" 같은 말만으로는 숨지 않습니다.
+                // 누를 수 있거나 아주 짧은 제목일 때만 화면 이름으로 봅니다.
                 if (!node.isEditable()) {
                     CharSequence text = node.getText();
-                    if (text != null && text.length() <= 80) {
+                    if (text != null && text.length() <= 80
+                            && (node.isClickable() || text.length() <= 24)) {
                         if (SensitiveGuard.isSensitiveScreenLabel(
                                 text.toString())) {
                             return true;
@@ -347,7 +350,10 @@ public class ChatTapService extends AccessibilityService {
             for (String k : contains) {
                 if (segment.contains(k)
                         && !segment.contains("game")
-                        && !segment.contains("photo")) return true;
+                        && !segment.contains("photo")
+                        && !segment.contains("piggy")
+                        && !segment.contains("riverbank")
+                        && !segment.contains("foodbank")) return true;
             }
         }
         return false;
@@ -541,7 +547,9 @@ public class ChatTapService extends AccessibilityService {
             int score = 0;
             if (text.equals(target)) score = 100;
             else if (text.contains(target)) score = 85;
-            else if (target.contains(text) && text.length() >= 3) score = 70;
+            // 화면 글자가 말한 이름보다 많이 짧으면 다른 사람일 수 있어 누르지 않습니다.
+            else if (target.contains(text) && text.length() >= 3
+                    && text.length() >= target.length() - 1) score = 70;
             // 앞부분만 같은 이름은 다른 사람일 수 있어 누르지 않습니다.
             if (isDangerous(cs.toString())) continue;
             if (score <= bestScore) continue;
@@ -659,12 +667,18 @@ public class ChatTapService extends AccessibilityService {
                     Rect r = new Rect();
                     node.getBoundsInScreen(r);
                     if (!Rect.intersects(r, bounds)) continue;
-                    if (nodeHasSensitiveValue(node)) return false;
+                    if (nodeHasSensitiveValue(node)) {
+                        recycleCollected(nodes, root);
+                        return false;
+                    }
                     String cs = nodeText(node);
                     if (cs == null) continue;
                     String t = cs;
                     // 화면이 바뀌어 위험한 버튼이 그 자리에 왔으면 누르지 않습니다.
-                    if (isDangerous(t)) return false;
+                    if (isDangerous(t)) {
+                        recycleCollected(nodes, root);
+                        return false;
+                    }
                     if (expectedName != null
                             && (normalize(t).contains(normalize(expectedName))
                             || ("재생".equals(expectedName)
@@ -672,6 +686,7 @@ public class ChatTapService extends AccessibilityService {
                         sameName = true;
                     }
                 }
+                recycleCollected(nodes, root);
                 if (!sameName) return false;
             } catch (Exception e) {
                 return false;
