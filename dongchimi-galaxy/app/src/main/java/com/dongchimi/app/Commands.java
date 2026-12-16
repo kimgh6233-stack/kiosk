@@ -597,7 +597,8 @@ public class Commands {
                 // "5627"만 말하거나 "5627 언제 와"라고 해도 1단계 안내입니다.
                 || flat.equals(TransitAlert.BUS_NUMBER)
                 || flat.equals(TransitAlert.BUS_NUMBER + "번")
-                || (flat.contains(TransitAlert.BUS_NUMBER)
+                || (flat.matches(".*(?<!\\d)" + TransitAlert.BUS_NUMBER
+                        + "(?!\\d).*")
                     && (flat.contains("언제") || flat.contains("몇분")
                         || flat.contains("도착")))) {
             // 번호를 말한 다른 버스는 아래 버스 검색이 맡습니다.
@@ -983,8 +984,10 @@ public class Commands {
         // "카카오톡 검색해 줘"처럼 앱 이름에 검색이 붙으면 네이버 검색 창을 띄우지 않고
         // 그 앱을 바로 엽니다. 불필요한 창이 뜨지 않게 하기 위해서입니다.
         if (flat.contains("검색")) {
+            String searchFlat = flat.replace("토스트", "")
+                    .replace("지도자", "").replace("지도력", "");
             for (Map.Entry<String, String> e : KNOWN.entrySet()) {
-                if (flat.contains(e.getKey())) {
+                if (searchFlat.contains(e.getKey())) {
                     return openPackage(ctx, displayName(e.getKey()), e.getValue());
                 }
             }
@@ -992,7 +995,7 @@ public class Commands {
 
         // 버스·위치·검색은 네이버, 일반 질문·대화는 제미나이, 구글/크롬 검색은 구글로 연결합니다.
         if (isSearchCommand(flat) || isQuestion(flat)) {
-            String query = searchQuery(text, flat);
+            String query = searchQuery(ctx, text, flat);
             boolean busOrPlace = flat.matches(".*\\d{3,5}.*") || flat.contains("버스")
                     || flat.contains("위치") || flat.contains("어디") || flat.contains("길")
                     || flat.contains("날씨") || flat.contains("네이버");
@@ -1038,8 +1041,11 @@ public class Commands {
 
         // 자주 쓰는 앱 먼저 찾기.
         // 앱 이름만 말해도 열고, "카카오톡에서 메시지 왔어"처럼 이야기만 하면 열지 않습니다.
+        // "토스트", "지도자"처럼 다른 낱말 속 조각으로는 앱을 열지 않습니다.
+        String knownFlat = flat.replace("토스트", "").replace("지도자", "")
+                .replace("지도력", "");
         for (Map.Entry<String, String> e : KNOWN.entrySet()) {
-            if (flat.contains(e.getKey())
+            if (knownFlat.contains(e.getKey())
                     && (wantsOpen || flat.length() <= e.getKey().length() + 4)) {
                 return openPackage(ctx, displayName(e.getKey()), e.getValue());
             }
@@ -1162,12 +1168,13 @@ public class Commands {
         boolean busContext = flat.contains("버스") || flat.contains("언제")
                 || flat.contains("도착") || flat.contains("어디까지")
                 || flat.contains("몇분") || flat.contains("정류장");
+        // "108번", "28번" 속 08·8을 금천08로 보지 않습니다.
         if (flat.contains("금천08") || flat.contains("금천8번")
                 || flat.contains("금천공팔") || flat.contains("금천팔")
                 || (flat.contains("공팔번") && busContext) || flat.equals("공팔번")
                 || flat.equals("08번") || flat.equals("08")
-                || (flat.contains("08번") && busContext)
-                || (flat.contains("8번") && busContext)) {
+                || (flat.matches(".*(?<!\\d)08번.*") && busContext)
+                || (flat.matches(".*(?<!\\d)8번.*") && busContext)) {
             // 단독 "8번"은 기능 8번(수면 챙기기)으로 둡니다.
             bus = "금천08";
         } else {
@@ -1256,19 +1263,38 @@ public class Commands {
 
 
     public static String findContactNumber(Context ctx, String who) {
+        if (who == null || who.trim().isEmpty()) return null;
+        String target = who.trim();
         try {
-            android.database.Cursor c = ctx.getContentResolver().query(
-                    ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-                    new String[]{ContactsContract.CommonDataKinds.Phone.NUMBER},
-                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " LIKE ?",
-                    new String[]{"%" + who + "%"}, null);
-            if (c == null) return null;
-            String number = null;
-            if (c.moveToFirst()) number = c.getString(0);
-            c.close();
-            return number;
+            // 이름이 똑같은 연락처를 먼저 찾습니다. "엄마"를 찾는데
+            // "엄마친구"가 먼저 걸려 엉뚱한 번호를 열지 않게 합니다.
+            String exact = queryContact(ctx,
+                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " = ?",
+                    new String[]{target});
+            if (exact != null) return exact;
+            // %·_ 같은 와일드카드로 아무 연락처나 걸리지 않게 합니다.
+            String escaped = target.replace("\\", "\\\\")
+                    .replace("%", "\\%").replace("_", "\\_");
+            return queryContact(ctx,
+                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME
+                            + " LIKE ? ESCAPE '\\'",
+                    new String[]{"%" + escaped + "%"});
         } catch (Exception e) {
             return null;
+        }
+    }
+
+    private static String queryContact(Context ctx, String selection,
+                                       String[] args) {
+        android.database.Cursor c = ctx.getContentResolver().query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                new String[]{ContactsContract.CommonDataKinds.Phone.NUMBER},
+                selection, args, null);
+        if (c == null) return null;
+        try {
+            return c.moveToFirst() ? c.getString(0) : null;
+        } finally {
+            c.close();
         }
     }
 
@@ -1293,7 +1319,7 @@ public class Commands {
         return false;
     }
 
-    private static String searchQuery(String text, String flat) {
+    private static String searchQuery(Context ctx, String text, String flat) {
         java.util.regex.Matcher m =
                 java.util.regex.Pattern.compile("(\\d{3,5})").matcher(flat);
         if (m.find() && !flat.contains("원") && !flat.contains("년")) {
@@ -1305,7 +1331,9 @@ public class Commands {
                 .replace("알려줘", "").replace("제미나이한테", "").replace("제미나이에게", "")
                 .replace("제미나이", "").replace("구글에서", "").replace("구글로", "")
                 .replace("크롬에서", "").replace("크롬으로", "").replace("딸기야", "")
-                .replace("동치미야", "").trim();
+                .replace("동치미야", "").replace("동치아", "")
+                .replace(NameStore.name(ctx) + "야", "")
+                .replace(NameStore.name(ctx) + "아", "").trim();
         if (q.isEmpty()) q = text.trim();
         if (q.contains("날씨") && !q.contains("오늘")) q = "오늘 " + q;
         return q;

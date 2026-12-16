@@ -314,8 +314,11 @@ public class VoiceActivity extends Activity {
             return;
         }
         OverlayService.setForegroundHidden(true, "voice");
-        // 다른 앱으로 나갔다가 음성 화면으로 돌아온 경우에만 다시 듣습니다.
-        if (resumeListening && !handled && !listening && !retryShown
+        // 처음 열렸을 때도 여기서 듣기 시작합니다. onCreate에서는 아직
+        // foreground가 아니라 startListening이 막히므로, onResume에서
+        // 시작해야 마이크가 켜집니다. 다른 앱으로 나갔다가 돌아온
+        // 경우에도 같은 자리에서 다시 듣습니다.
+        if (!handled && !listening && !retryShown
                 && checkSelfPermission(Manifest.permission.RECORD_AUDIO)
                         == PackageManager.PERMISSION_GRANTED) {
             resumeListening = false;
@@ -750,7 +753,7 @@ public class VoiceActivity extends Activity {
             }
             final Commands.Result launchResult = r;
             handler.postDelayed(() -> {
-                if (!isFinishing() && openDirectly(launchResult)) {
+                if (foreground && !isFinishing() && openDirectly(launchResult)) {
                     // 버스 검색이면 화면이 뜬 뒤 도착 예정 분을 읽어 음성으로 안내합니다.
                     if (launchResult.appName != null
                             && launchResult.appName.startsWith("__bus__:")) {
@@ -810,7 +813,7 @@ public class VoiceActivity extends Activity {
             if (!TransitAlert.hasBusKey(this) && r.launchIntent != null) {
                 final Commands.Result launch = r;
                 handler.postDelayed(() -> {
-                    if (openDirectly(launch)) {
+                    if (foreground && openDirectly(launch)) {
                         android.content.Context appCtx =
                                 getApplicationContext();
                         new android.os.Handler(
@@ -859,7 +862,9 @@ public class VoiceActivity extends Activity {
             Commands.Result launch = new Commands.Result();
             launch.appName = "__transit_subway__:" + direction;
             launch.launchIntent = TransitAlert.naverSubwayIntent(direction);
-            handler.postDelayed(() -> { openDirectly(launch); finish(); }, 900);
+            handler.postDelayed(() -> {
+                if (foreground) { openDirectly(launch); finish(); }
+            }, 900);
         } else {
             handler.postDelayed(this::finish, 8000);
         }

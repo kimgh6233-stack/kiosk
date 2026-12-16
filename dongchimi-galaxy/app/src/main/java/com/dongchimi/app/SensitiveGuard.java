@@ -199,12 +199,30 @@ public final class SensitiveGuard {
 
     /** 약한 결제 이름이 들어 있으면 그 이름을, 없으면 빈 글자를 돌려줍니다. */
     public static String weakSensitiveScreenLabel(String text) {
-        if (text == null || text.trim().isEmpty() || text.length() > 80) return "";
+        java.util.Set<String> found = weakSensitiveScreenLabels(text);
+        return found.isEmpty() ? "" : found.iterator().next();
+    }
+
+    /** 한 글자 덩어리 안에 약한 결제 이름이 여럿이면 모두 돌려줍니다.
+     *  "결제금액 결제하기" 한 줄만 보여도 결제 화면으로 보기 위해서입니다. */
+    public static java.util.Set<String> weakSensitiveScreenLabels(String text) {
+        java.util.Set<String> found = new java.util.HashSet<>();
+        if (text == null || text.trim().isEmpty() || text.length() > 80) {
+            return found;
+        }
         String flat = compact(text);
         for (String label : WEAK_SCREEN_LABELS) {
-            if (flat.contains(label)) return label;
+            if (flat.contains(label)) found.add(label);
         }
-        return "";
+        // "총결제금액" 속 "결제금액"처럼 겹치는 이름은 하나로 셉니다.
+        java.util.Set<String> overlapped = new java.util.HashSet<>();
+        for (String a : found) {
+            for (String b : found) {
+                if (!a.equals(b) && b.contains(a)) overlapped.add(a);
+            }
+        }
+        found.removeAll(overlapped);
+        return found;
     }
 
     /** 들은 말을 화면에 되보여 줄 때 민감한 값은 가립니다. */
@@ -275,8 +293,12 @@ public final class SensitiveGuard {
         }
         if (isSensitiveScreenLabel(text)) return true;
         String flat = compact(text);
+        // "카드뉴스 검색", "인증샷" 같은 일반 입력칸 이름으로 숨지 않습니다.
+        String cleaned = flat.replace("카드뉴스", "").replace("포토카드", "")
+                .replace("기프트카드", "").replace("인증샷", "");
         String[] keys = {"카드", "계좌", "비밀번호", "인증", "핀번호",
                 "보안문자", "주민등록"};
+        flat = cleaned;
         for (String key : keys) {
             if (flat.contains(key)) return true;
         }

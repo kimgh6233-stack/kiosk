@@ -387,9 +387,10 @@ public class ChatTapService extends AccessibilityService {
                     getResources().getDisplayMetrics();
             int footOffset = lastFootOffsetPx > 0 ? lastFootOffsetPx
                     : Math.round(232 * dm.density);
+            // "homework" 같은 일반 패키지를 바탕화면으로 보지 않습니다.
             boolean launcher = pkg.contains("launcher")
-                    || pkg.contains(".home")
-                    || pkg.endsWith("home");
+                    || pkg.endsWith(".home")
+                    || pkg.contains(".home.");
             java.util.List<TransparentBlocks.Block> blocks =
                     TransparentBlocks.filter(candidates, dm.widthPixels,
                             dm.heightPixels, dm.density, launcher,
@@ -522,8 +523,8 @@ public class ChatTapService extends AccessibilityService {
                     if (SensitiveGuard.isSensitiveScreenLabel(label)) {
                         return true;
                     }
-                    String weak = SensitiveGuard.weakSensitiveScreenLabel(label);
-                    if (!weak.isEmpty()) weakLabels.add(weak);
+                    weakLabels.addAll(
+                            SensitiveGuard.weakSensitiveScreenLabels(label));
                 }
                 // 입력칸 이름이 카드·계좌·인증·비밀번호면 바로 숨습니다.
                 if (node.isEditable()
@@ -572,9 +573,8 @@ public class ChatTapService extends AccessibilityService {
                                 text.toString())) {
                             return true;
                         }
-                        String weak = SensitiveGuard
-                                .weakSensitiveScreenLabel(text.toString());
-                        if (!weak.isEmpty()) weakLabels.add(weak);
+                        weakLabels.addAll(SensitiveGuard
+                                .weakSensitiveScreenLabels(text.toString()));
                     }
                 }
                 // 약한 결제 이름이 두 가지 이상 같이 보이면 결제 화면입니다.
@@ -659,11 +659,18 @@ public class ChatTapService extends AccessibilityService {
         String[] danger = {"보내기", "결제", "삭제", "송금", "이체", "전송", "매수", "매도",
                 "주문", "잔고", "거래내역", "구매", "출금", "환전", "대출", "비밀번호",
                 "확인", "승인", "동의", "완료", "신청", "가입", "해지", "제거", "지우기",
-                "납부", "체결", "매매", "인출", "충전", "구독", "입금", "상환", "인증번호",
-                "send", "pay", "delete", "transfer", "buy", "sell", "order", "confirm",
-                "approve", "checkout", "purchase", "submit", "withdraw", "remove",
-                "trade", "cancel", "unsubscribe"};
+                "납부", "체결", "매매", "인출", "충전", "구독", "입금", "상환", "인증번호"};
         for (String d : danger) if (flat.contains(d)) return true;
+        // 영문은 낱말 단위로 봅니다. "border" 속 order, "sender" 속 send,
+        // "seller" 속 sell 같은 일반 이름은 위험한 버튼이 아닙니다.
+        String[] dangerWords = {"send", "pay", "payment", "delete", "transfer",
+                "buy", "sell", "order", "confirm", "approve", "checkout",
+                "purchase", "submit", "withdraw", "remove", "trade",
+                "cancel", "unsubscribe"};
+        for (String token : name.toLowerCase(java.util.Locale.US)
+                .split("[^a-z]+")) {
+            for (String d : dangerWords) if (token.equals(d)) return true;
+        }
         return false;
     }
 
@@ -724,10 +731,17 @@ public class ChatTapService extends AccessibilityService {
                         && !segment.contains("piggy")
                         && !segment.contains("riverbank")
                         && !segment.contains("foodbank")
+                        && !segment.contains("embank")
                         && !segment.contains("flashcard")
                         && !segment.contains("postcard")
                         && !segment.contains("greetingcard")
-                        && !segment.contains("businesscard")) return true;
+                        && !segment.contains("businesscard")
+                        && !segment.contains("giftcard")
+                        && !segment.contains("scorecard")
+                        && !segment.contains("wildcard")
+                        && !segment.contains("discard")
+                        && !segment.contains("cardio")
+                        && !segment.contains("cardgame")) return true;
             }
         }
         return false;
@@ -761,11 +775,13 @@ public class ChatTapService extends AccessibilityService {
         if (name == null) return false;
         String flat = name.replace(" ", "");
         if (flat.isEmpty() || flat.contains("페이스북")) return false;
+        // "토스트"는 토스가 아닙니다.
+        String cleaned = flat.replace("토스트", "");
         String[] keys = {"은행", "뱅크", "증권", "보험", "캐피탈", "저축",
                 "자산운용", "거래소", "토스", "업비트", "빗썸", "코인원",
                 "키움", "미래에셋", "카카오페이", "네이버페이", "삼성페이",
                 "페이코", "엘페이", "신용협동조합", "새마을금고"};
-        for (String k : keys) if (flat.contains(k)) return true;
+        for (String k : keys) if (cleaned.contains(k)) return true;
         if (flat.endsWith("페이") || flat.contains("페이·")) return true;
         if (flat.contains("카드") && !flat.contains("게임")
                 && !flat.contains("카드뉴스") && !flat.contains("포토카드")
@@ -1011,19 +1027,29 @@ public class ChatTapService extends AccessibilityService {
             if (pkg == null || !"com.google.android.youtube".contentEquals(pkg)) return null;
             java.util.ArrayList<AccessibilityNodeInfo> nodes = new java.util.ArrayList<>();
             collect(root, nodes, 0);
+            Rect play = null;
             for (AccessibilityNodeInfo node : nodes) {
-                if (nodeHasSensitiveValue(node)) return null;
+                if (nodeHasSensitiveValue(node)) {
+                    recycleCollected(nodes, root);
+                    return null;
+                }
                 String cs = nodeText(node);
                 if (cs == null) continue;
                 String t = cs.trim();
-                if (t.equals("일시중지") || t.equalsIgnoreCase("Pause")) return null;
-                if (t.equals("재생") || t.equalsIgnoreCase("Play")) {
+                // 일시중지가 재생보다 뒤에 있어도 이미 재생 중이면 누르지 않습니다.
+                if (t.equals("일시중지") || t.equalsIgnoreCase("Pause")) {
+                    recycleCollected(nodes, root);
+                    return null;
+                }
+                if (play == null
+                        && (t.equals("재생") || t.equalsIgnoreCase("Play"))) {
                     Rect r = new Rect();
                     node.getBoundsInScreen(r);
-                    if (r.width() > 0 && r.height() > 0) return r;
+                    if (r.width() > 0 && r.height() > 0) play = r;
                 }
             }
-            return null;
+            recycleCollected(nodes, root);
+            return play;
         } catch (Exception e) {
             return null;
         } finally {

@@ -182,6 +182,40 @@ public class OverlayService extends Service {
             // 설정·음성 화면이 뜨는 동안 터치 종료 신호를 놓치면
             // touching이 남아 자율 이동이 영원히 멈춥니다. 여기서 풉니다.
             service.touching = false;
+            if (effectiveHidden) {
+                // 화면 뒤에서 이동이 끝나 채팅·재생·스크롤을 누르지 않게
+                // 진행 중 이동과 행동을 끊고, 말하던 음성도 멈춥니다.
+                service.moveGeneration++;
+                service.actionGeneration++;
+                service.danceGeneration++;
+                service.blockGeneration++;
+                service.moving = false;
+                service.dancing = false;
+                service.acting = false;
+                service.blockMoving = false;
+                service.onBlock = null;
+                if (service.pet != null) {
+                    service.pet.animate().cancel();
+                    service.pet.setRotation(0f);
+                    service.pet.setTranslationX(0f);
+                    service.pet.setTranslationY(0f);
+                    service.pet.setScaleX(1f);
+                    service.pet.setScaleY(1f);
+                }
+                if (service.tts != null) {
+                    try { service.tts.stop(); } catch (Exception ignored) { }
+                }
+                service.ownTtsSpeaking = false;
+                service.resetRootScale();
+                if (service.pet != null) {
+                    service.setPetImage(R.drawable.idle);
+                }
+            } else if (service.restUntil
+                    > System.currentTimeMillis() + 8000L) {
+                // 설정에서 돌아온 뒤 긴 쉼이 남아 자율 이동이 한참
+                // 멈춰 보이지 않게 쉼을 줄입니다.
+                service.restUntil = System.currentTimeMillis() + 3000L;
+            }
             service.applyOverlayVisibility();
             if (!effectiveHidden && !service.sensitiveHidden) {
                 service.breathe();
@@ -697,6 +731,8 @@ public class OverlayService extends Service {
         boolean compactChoice = getResources().getDisplayMetrics()
                 .heightPixels < dp(440);
         TextView choiceQuestion = new TextView(this);
+        choiceQuestion.setTextIsSelectable(false);
+        choiceQuestion.setLongClickable(false);
         choiceQuestion.setText("뭐 하고 계세요?\n지하철이나 공공장소이면 말풍선으로 말할게요!");
         choiceQuestion.setTextSize(compactChoice ? 16 : 19);
         choiceQuestion.setTextColor(Color.rgb(60, 40, 35));
@@ -708,6 +744,7 @@ public class OverlayService extends Service {
         choiceBox.addView(choiceButton("말풍선으로 해 줄까?", "public"));
         choiceBox.addView(choiceButton("음성으로 말해 줄까?", "voice"));
         Button later = new Button(this);
+        later.setLongClickable(false);
         later.setText("나중에 정할게요");
         later.setTextSize(compactChoice ? 15 : 17);
         later.setMinHeight(dp(compactChoice ? 44 : 52));
@@ -758,6 +795,7 @@ public class OverlayService extends Service {
         boolean compact = getResources().getDisplayMetrics()
                 .heightPixels < dp(440);
         Button b = new Button(this);
+        b.setLongClickable(false);
         b.setText(text);
         b.setTextSize(compact ? 16 : 19);
         b.setTextColor(Color.WHITE);
@@ -1082,8 +1120,11 @@ public class OverlayService extends Service {
                 }
             };
             private final Runnable longPress = () -> {
-                if (destroyed || moved) return;
+                // 4초를 채워도 그 사이에 숨거나 화면이 꺼졌으면 열지 않습니다.
+                if (destroyed || moved || !touching || overlayBlocked()
+                        || !screenOn()) return;
                 longPressed = true;
+                touching = false;
                 pet.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
                 say("설정 화면을 열게요.", false);
                 Intent i = new Intent(OverlayService.this, MainActivity.class);
@@ -1510,7 +1551,8 @@ public class OverlayService extends Service {
     }
 
     private void breathe() {
-        if (destroyed || pet == null || dancing || moving || acting || touching) return;
+        if (destroyed || pet == null || dancing || moving || acting || touching
+                || overlayBlocked() || !screenOn()) return;
         final int generation = ++breatheGeneration;
         float face = 1f; // 방향 그림이 방향을 나타내므로 뒤집지 않습니다.
         pet.animate().scaleX(face * 1.025f).scaleY(0.982f)
@@ -2268,7 +2310,8 @@ public class OverlayService extends Service {
         // 가장자리만이 아니라 바탕화면 전체를 자유롭게 다닙니다.
         int spanX = Math.max(1, w - petW - margin * 2);
         int top = dp(54);
-        int bottom = Math.max(top + 1, h - petH - dp(36));
+        // 발과 발 밑 번호가 아래 독·검색 띠(dp 104)를 가리지 않게 합니다.
+        int bottom = Math.max(top + 1, h - dp(104) - sdp(252));
         int targetX = margin + random.nextInt(spanX);
         int targetY = top + random.nextInt(Math.max(1, bottom - top));
         // 너무 가까운 곳이면 반대쪽으로 크게 이동합니다.
@@ -2565,9 +2608,12 @@ public class OverlayService extends Service {
         boolean toRight = random.nextBoolean();
         boolean corner = random.nextInt(100) < 40;
         int targetX = toRight ? clampX(w) : clampX(0);
+        // 모서리에 부딪혀도 아래 독·검색 띠 위에 서서 가리지는 않습니다.
+        int dockSafeY = Math.max(dp(8), h - dp(104) - sdp(252));
         int targetY = corner
-                ? clampY(random.nextBoolean() ? 0 : h)
-                : clampY(params.y + (random.nextBoolean() ? dp(60) : -dp(60)));
+                ? (random.nextBoolean() ? clampY(0) : dockSafeY)
+                : Math.min(dockSafeY,
+                        clampY(params.y + (random.nextBoolean() ? dp(60) : -dp(60))));
         animateTo(targetX, targetY, 800 + random.nextInt(600), dp(28),
                 () -> bumpPain(toRight));
     }
@@ -2773,6 +2819,11 @@ public class OverlayService extends Service {
             @Override
             public void run() {
                 if (destroyed || generation != moveGeneration || touching) return;
+                if (overlayBlocked() || !screenOn()) {
+                    // 숨은 뒤에 도착해 채팅·재생·스크롤을 누르지 않습니다.
+                    moving = false;
+                    return;
+                }
                 long elapsed = System.currentTimeMillis() - start;
                 // 방향 차이가 크면 먼저 돌고 이동합니다. 뒤로 걷는 것처럼 보이지 않게 합니다.
                 float t = Math.min(1f, Math.max(0L, elapsed - turnMs)
@@ -3041,8 +3092,8 @@ public class OverlayService extends Service {
 
     private void scheduleWakeRetry(long delayMs) {
         handler.removeCallbacks(wakeRetry);
-        // 숨긴 뒤에는 재시작 약속 자체를 걸지 않습니다.
-        if (destroyed || micSuppressed || petHidden()) return;
+        // 숨긴 뒤와 이름 부르기를 끈 뒤에는 재시작 약속 자체를 걸지 않습니다.
+        if (destroyed || micSuppressed || petHidden() || !wakeEnabled()) return;
         handler.postDelayed(wakeRetry, delayMs);
     }
 
@@ -3336,6 +3387,8 @@ public class OverlayService extends Service {
         choiceBox.setElevation(0f);
         choiceBox.setOutlineProvider(null);
         TextView q = new TextView(this);
+        q.setTextIsSelectable(false);
+        q.setLongClickable(false);
         q.setText("잘 못 들었어요.\n아래에서 골라 주시거나 글로 써 주세요.");
         q.setTextSize(18);
         q.setTextColor(Color.rgb(60, 40, 35));
@@ -3376,6 +3429,7 @@ public class OverlayService extends Service {
         boolean compact = getResources().getDisplayMetrics()
                 .heightPixels < dp(440);
         Button b = new Button(this);
+        b.setLongClickable(false);
         b.setText(text);
         b.setTextSize(compact ? 15 : 18);
         b.setTextColor(Color.WHITE);
@@ -3434,7 +3488,8 @@ public class OverlayService extends Service {
     }
 
     private void handleInlineHeard(ArrayList<String> heard) {
-        if (inlineHandled || heard == null || heard.isEmpty()
+        if (destroyed || micSuppressed || inlineHandled
+                || heard == null || heard.isEmpty()
                 || overlayBlocked()) return;
         inlineHandled = true;
         listenGeneration++;
@@ -3460,7 +3515,11 @@ public class OverlayService extends Service {
         finishInlineListening();
         if (r.action != null) {
             final String act = r.action;
-            handler.postDelayed(() -> performCharacterAction(act), 350);
+            handler.postDelayed(() -> {
+                if (!destroyed && !micSuppressed && !overlayBlocked()) {
+                    performCharacterAction(act);
+                }
+            }, 350);
         }
         if (r.appName != null && r.appName.startsWith("__transit")) {
             handleTransitResult(r);
@@ -3470,6 +3529,7 @@ public class OverlayService extends Service {
             final String bus = r.appName.substring("__bus__:".length());
             final Commands.Result launch = r;
             handler.postDelayed(() -> {
+                if (destroyed || micSuppressed || overlayBlocked()) return;
                 launch.launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 try {
                     startActivity(launch.launchIntent);
@@ -3518,12 +3578,20 @@ public class OverlayService extends Service {
                 return;
             }
             final String who = r.appName.substring("__chat_tap__:".length());
-            handler.postDelayed(() -> goTapChat(who), 500);
+            handler.postDelayed(() -> {
+                if (!destroyed && !micSuppressed && !overlayBlocked()) {
+                    goTapChat(who);
+                }
+            }, 500);
             return;
         }
         if (r.appName != null && r.appName.startsWith("__scroll__:")) {
             final boolean down = r.appName.endsWith("down");
-            handler.postDelayed(() -> goScroll(down), 500);
+            handler.postDelayed(() -> {
+                if (!destroyed && !micSuppressed && !overlayBlocked()) {
+                    goScroll(down);
+                }
+            }, 500);
             return;
         }
         if ("__hide__".equals(r.appName)) {
@@ -3537,6 +3605,8 @@ public class OverlayService extends Service {
         if (r.launchIntent != null) {
             final Commands.Result launch = r;
             handler.postDelayed(() -> {
+                // 그 사이에 숨겼거나 금융·설정 화면으로 갔으면 열지 않습니다.
+                if (destroyed || micSuppressed || overlayBlocked()) return;
                 // 금융 앱은 뜨기 전에 오버레이·말풍선·듣기를 먼저 멈춥니다.
                 String launchPkg = launch.launchPackage;
                 if (launchPkg == null
@@ -3599,6 +3669,7 @@ public class OverlayService extends Service {
     private void openTransitSearch(Intent intent) {
         if (intent == null) return;
         handler.postDelayed(() -> {
+            if (destroyed || micSuppressed || overlayBlocked()) return;
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             try { startActivity(intent); }
             catch (Exception e) {
@@ -3635,6 +3706,8 @@ public class OverlayService extends Service {
         choiceBox.setElevation(0f);
         choiceBox.setOutlineProvider(null);
         TextView q = new TextView(this);
+        q.setTextIsSelectable(false);
+        q.setLongClickable(false);
         q.setText("구로디지털단지역이에요.\n어느 방향으로 가세요?");
         q.setTextSize(18);
         q.setTextColor(Color.rgb(60, 40, 35));
@@ -3891,8 +3964,12 @@ public class OverlayService extends Service {
                 // 뒤에서 앱을 여는 제한에 걸리지 않게 하기 위해서입니다.
             }
         }
-        if (!wakeEnabled()) stopWakeListening();
-        else scheduleWakeRetry(800);
+        if (!wakeEnabled() || root == null || pet == null || petHidden()
+                || !Settings.canDrawOverlays(this)) {
+            stopWakeListening();
+        } else {
+            scheduleWakeRetry(800);
+        }
         // 시스템이 잠깐 멈춰도 딸기가 다시 뜨게 합니다.
         // 숨기기(ACTION_STOP)와 최근 앱에서 지우기는 명시 종료라 되살아나지 않습니다.
         return START_STICKY;
@@ -3918,6 +3995,14 @@ public class OverlayService extends Service {
                 if (destroyed || intent == null) return;
                 if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
                     touching = false;
+                    moveGeneration++;
+                    actionGeneration++;
+                    danceGeneration++;
+                    blockGeneration++;
+                    moving = false;
+                    dancing = false;
+                    acting = false;
+                    blockMoving = false;
                     handler.removeCallbacks(wakeRetry);
                     stopWakeListening();
                     cancelInlineListening();
