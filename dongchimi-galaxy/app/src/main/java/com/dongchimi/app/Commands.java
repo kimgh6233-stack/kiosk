@@ -3240,6 +3240,7 @@ public class Commands {
                 // 가로채면 숫자 안내만 하고 계산에 닿지 못합니다.
                 && !flat.contains("복소수제곱")
                 && !flat.contains("복소수세제곱")
+                && !flat.contains("복소수네제곱")
                 && !flat.contains("싫")) {
             java.util.regex.Matcher power = java.util.regex.Pattern
                     .compile("(마이너스)?(\\d+(?:\\.\\d+)?)의?"
@@ -5234,6 +5235,54 @@ public class Commands {
             double out = n.get(0) * n.get(0) + n.get(1) * n.get(1);
             r.reply = "복소수 켤레곱은 약 " + round2(out)
                     + "이에요.";
+            return r;
+        }
+        // 복소수 네제곱(38차 추가): "복소수네제곱 1 1"은
+        // (1+i)^4라 -4입니다.
+        if (flat.contains("복소수네제곱") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 2) { r.reply = "실수부와 허수부 두 개를 말해 주세요. 예를 들면 복소수네제곱 1 1이에요."; return r; }
+            double a = n.get(0);
+            double b = n.get(1);
+            double re = a * a * a * a - 6 * a * a * b * b
+                    + b * b * b * b;
+            double im = 4 * a * a * a * b - 4 * a * b * b * b;
+            r.reply = "복소수 네제곱은 약 " + round2(re)
+                    + (im < 0 ? " - " + round2(-im) : " + " + round2(im))
+                    + "i예요.";
+            return r;
+        }
+        // 벡터 성분곱(38차 추가): "벡터성분곱 1 2 3 4"는
+        // 성분끼리 곱해 3과 8입니다.
+        if (flat.contains("벡터성분곱") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 4) { r.reply = "벡터 성분 네 개를 말해 주세요. 예를 들면 벡터성분곱 1 2 3 4예요."; return r; }
+            r.reply = "벡터 성분곱은 약 "
+                    + round2(n.get(0) * n.get(2)) + "과 약 "
+                    + round2(n.get(1) * n.get(3)) + "이에요.";
+            return r;
+        }
+        // 행렬 대각차(38차 추가): "행렬대각차 1 2 3 4"는
+        // 주대각선 차 1-4=-3, 반대각선 차 2-3=-1입니다.
+        if (flat.contains("행렬대각차") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 4) { r.reply = "행렬 성분 네 개를 말해 주세요. 예를 들면 행렬대각차 1 2 3 4예요."; return r; }
+            r.reply = "행렬 대각차는 주대각선 약 "
+                    + round2(n.get(0) - n.get(3)) + ", 반대각선 약 "
+                    + round2(n.get(1) - n.get(2)) + "이에요.";
+            return r;
+        }
+        // 행렬 전체합(38차 추가): "행렬전체합 1 2 3 4"는
+        // 네 성분을 모두 더해 10입니다.
+        if (flat.contains("행렬전체합") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 4) { r.reply = "행렬 성분 네 개를 말해 주세요. 예를 들면 행렬전체합 1 2 3 4예요."; return r; }
+            double out = n.get(0) + n.get(1) + n.get(2) + n.get(3);
+            r.reply = "행렬 전체합은 약 " + round2(out) + "이에요.";
             return r;
         }
         // 원 넓이·둘레만 말하고 반지름·지름을 안 말하면 안내합니다.

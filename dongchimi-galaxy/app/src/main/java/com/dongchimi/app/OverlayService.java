@@ -545,11 +545,12 @@ public class OverlayService extends Service {
     /** 접근성이 켜지면 상시 듣기 자격을 돌려주고, 직접 켜 둔 경우에만 다시 시작합니다. */
     public static void onAccessibilityOn() {
         accessibilityAlive = true;
-        // 접근성이 새로 붙으면 곧바로 창 검사가 이어집니다. 옛
-        // 인스턴스가 남긴 확인 불가 표시를 먼저 내리고, 지금 창이
-        // 확인 불가면 그 검사가 다시 세웁니다. 검사가 끝나기 전에
-        // 예약된 재시작이 실행돼도 아래 검사 뒤라 막힙니다.
-        unverifiableHold = false;
+        // 접근성이 새로 붙으면 곧바로 창 검사가 이어집니다. 확인
+        // 불가 표시는 여기서 내리지 않습니다. 검사가 일반 창으로
+        // 밝혀낼 때만 내립니다. 표시를 먼저 내리면 검사가 끝나기
+        // 전에 예약된 재시작이 보안 창 옆에서 마이크를 켤 수
+        // 있습니다. 새 접근성 인스턴스가 옛 표시를 이어받아
+        // 일반 창이면 그 검사가 표시를 내리고 이름 호출만 잇습니다.
         OverlayService service = running;
         if (service == null || service.destroyed) return;
         service.handler.post(() -> {
@@ -4427,6 +4428,7 @@ public class OverlayService extends Service {
                         // 그 사이 이름 호출을 껐거나 권한·접근성이
                         // 사라졌어도 실행하지 않습니다.
                         if (destroyed || micSuppressed || overlayBlocked()
+                                || unverifiableHold
                                 || !screenOn() || !wakeEnabled()
                                 || !wakeArmedThisInstance
                                 || !accessibilityAlive
@@ -4466,6 +4468,7 @@ public class OverlayService extends Service {
                     // 그 사이 이름 호출을 껐거나 권한·접근성이
                     // 사라졌어도 실행하지 않습니다.
                     if (destroyed || micSuppressed || overlayBlocked()
+                            || unverifiableHold
                             || !screenOn() || !wakeEnabled()
                             || !wakeArmedThisInstance
                             || !accessibilityAlive
@@ -4490,6 +4493,7 @@ public class OverlayService extends Service {
                 // 직접 듣기 마이크를 새로 켜지 않습니다. 그 사이
                 // 이름 호출을 껐어도 이어 듣지 않습니다.
                 if (destroyed || micSuppressed || overlayBlocked()
+                        || unverifiableHold
                         || !screenOn() || !wakeEnabled()
                         || !wakeArmedThisInstance
                         || !accessibilityAlive
@@ -5146,13 +5150,14 @@ public class OverlayService extends Service {
                     ? false
                     : true;
             boolean sensitiveNow = sensitiveHidden
+                    || unverifiableHold
                     || ChatTapService.isSensitiveScreen()
                     || ChatTapService.isFinancePackageName(
                             ChatTapService.lastForegroundPackage());
             if (!petHidden() && action == null && formalStart
                     && sensitiveNow) {
-                // 금융·결제·비밀번호 창이 옆에 있거나 앞에 있는
-                // 동안 직접 열거나 이름 호출을 켜도 무장하지
+                // 금융·결제·비밀번호 창이나 확인할 수 없는 옆 창이
+                // 옆에 있거나 앞에 있는 동안 직접 열거나 이름 호출을 켜도 무장하지
                 // 않습니다. 그 창이 닫힌 뒤 예약된 재시작이
                 // 저절로 상시 마이크를 켜면 안 됩니다. 창이
                 // 사라진 뒤 동치미를 다시 열거나 이름 호출을

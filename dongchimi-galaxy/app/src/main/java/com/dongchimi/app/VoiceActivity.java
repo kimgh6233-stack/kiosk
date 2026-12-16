@@ -379,6 +379,16 @@ public class VoiceActivity extends Activity {
                     finish();
                     return;
                 }
+                // 확인할 수 없는 옆 창이 뜨면 신호를 놓쳐도 이
+                // 검사에서 마이크를 바로 끕니다. 돌아와도 저절로
+                // 다시 켜지지 않고 다시 말하기를 눌러야 합니다.
+                if (OverlayService.unverifiableHold()) {
+                    explicitListenArmed = false;
+                    stopRecognizerNow();
+                    stopAlive();
+                    showRetry("옆 창을 확인 중이에요. 잠깐 뒤 다시 말하기를 눌러 주세요.");
+                    return;
+                }
                 // 듣는 중 숨기거나 마이크 권한을 거두면 신호를
                 // 놓쳐도 이 검사에서 마이크를 바로 끕니다.
                 if (petHidden()) {
@@ -558,6 +568,15 @@ public class VoiceActivity extends Activity {
 
     /** 직접 연 표시를 남깁니다. 오래된 표시는 마이크를 켜지 않습니다. */
     private void armExplicitListen() {
+        // 확인할 수 없는 옆 창이 있는 동안 직접 열거나 권한을
+        // 허용해도 무장하지 않습니다. 무장해 두면 확인이 끝난
+        // 뒤 초점이 오는 것만으로 마이크가 저절로 켜집니다.
+        // 확인이 끝나면 다시 말하기를 직접 눌러야 합니다.
+        if (OverlayService.unverifiableHold()
+                || ChatTapService.isSensitiveScreen() || petHidden()) {
+            explicitListenArmed = false;
+            return;
+        }
         explicitListenArmed = true;
         explicitListenArmedAt = System.currentTimeMillis();
     }
@@ -661,9 +680,12 @@ public class VoiceActivity extends Activity {
             // 허용 창을 오래 띄워 둔 채 다른 앱을 거쳐 한참 뒤
             // 돌아온 경우, 돌아온 것만으로 마이크를 켜지 않고
             // 다시 말하기 버튼을 보여 줍니다.
-            if (petHidden() || ChatTapService.isSensitiveScreen()) {
+            if (petHidden() || ChatTapService.isSensitiveScreen()
+                    || OverlayService.unverifiableHold()) {
                 // 숨긴 뒤 늦게 허용돼도 마이크를 켜지 않습니다.
-                // 금융·결제·비밀번호 화면이 뜬 뒤도 같습니다.
+                // 금융·결제·비밀번호 화면이나 확인할 수 없는 옆
+                // 창이 뜬 뒤도 같습니다. 확인이 끝나면 다시
+                // 말하기를 직접 눌러야 합니다.
                 explicitListenArmed = false;
                 stopRecognizerNow();
                 finish();

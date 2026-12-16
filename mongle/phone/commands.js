@@ -1480,9 +1480,12 @@ export function parseCompanion(text) {
   if (/^학교\s*퀴즈\s*(?:내줘|내|하자|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'schoolquiz' };
   if (/^(?:명절|추석|설날)\s*인사\s*(?:해줘|해)?$/.test(t)) return { action: 'cheer', kind: 'holiday' };
   if (/^우주\s*퀴즈\s*(?:내줘|내|하자|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'spacequiz' };
+  if (/^모양\s*퀴즈\s*(?:내줘|내|하자|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'shapequiz' };
+  if (/^시간\s*퀴즈\s*(?:내줘|내|하자|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'timequiz' };
   if (/^옷\s*퀴즈\s*(?:내줘|내|하자|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'clothesquiz' };
   if (/^집\s*퀴즈\s*(?:내줘|내|하자|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'housequiz' };
   if (/^(?:행복한\s*하루\s*(?:보내|보내세요|되세요|되길)?|행복\s*인사\s*(?:해줘|해)?)$/.test(t)) return { action: 'cheer', kind: 'happyday' };
+  if (/^(?:건강한\s*하루\s*(?:보내|보내세요|되세요|되길)?|건강\s*인사\s*(?:해줘|해)?)$/.test(t)) return { action: 'cheer', kind: 'healthyday' };
   if (/^(?:동물\s*소리|동물\s*흉내)\s*(?:내줘|내|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'animal' };
   if (/^(?:커피|차|산책|운동|음악|책|영화|드라마)\s*(?:마실까|갈까|할까|들을까|읽을까|볼까|어때)$/.test(t)) return { action: 'fun_line', kind: 'suggest' };
   if (/^(?:간식\s*(?:추천해줘|추천|골라줘|뭐\s*먹지|뭐\s*먹을까))$/.test(t)) return { action: 'fun_line', kind: 'snack' };

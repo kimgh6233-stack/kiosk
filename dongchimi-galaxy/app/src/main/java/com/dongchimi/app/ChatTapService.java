@@ -228,6 +228,11 @@ public class ChatTapService extends AccessibilityService {
     protected void onServiceConnected() {
         super.onServiceConnected();
         running = this;
+        // 옛 인스턴스가 남긴 확인 불가 표시를 이어받습니다. 그래야
+        // 아래 창 검사가 일반 창으로 밝혀낼 때 표시를 내리고
+        // 이름 호출만 다시 이을 수 있습니다. 이어받지 않으면
+        // 표시가 영원히 남아 마이크가 다시 켜지지 않습니다.
+        unverifiableMicStopped = OverlayService.unverifiableHold();
         // 금융 화면 감지가 살아 있음을 알려, 직접 켜 둔 이름 부르기만
         // 다시 시작할 수 있게 합니다.
         OverlayService.onAccessibilityOn();
@@ -543,6 +548,10 @@ public class ChatTapService extends AccessibilityService {
             if (pkg.equals(getPackageName())) {
                 boolean other = otherSensitiveWindowVisible();
                 setSensitiveScreen(other);
+                if (!other && unverifiableMicStopped) {
+                    unverifiableMicStopped = false;
+                    OverlayService.resumeWakeAfterUnverifiableClear();
+                }
                 return other;
             }
             boolean sensitive = detectSensitiveScreen(root, pkg);
@@ -554,7 +563,10 @@ public class ChatTapService extends AccessibilityService {
             }
             return sensitive;
         } catch (Exception e) {
-            // 판정에 실패하면 기존 숨김 상태를 풀지 않습니다.
+            // 판정에 실패하면 기존 숨김 상태를 풀지 않고, 확인할
+            // 수 없는 창으로 보고 마이크도 바로 끕니다.
+            unverifiableMicStopped = true;
+            OverlayService.stopListeningForUnverifiableWindow();
             return sensitiveScreen;
         } finally {
             try { root.recycle(); } catch (Exception ignored) { }
@@ -629,7 +641,10 @@ public class ChatTapService extends AccessibilityService {
                 }
             }
         } catch (Exception ignored) {
-            // 판정에 실패하면 기존 숨김 상태를 풀지 않습니다.
+            // 판정에 실패하면 기존 숨김 상태를 풀지 않고, 확인할
+            // 수 없는 창으로 보고 마이크도 바로 끕니다.
+            unverifiableMicStopped = true;
+            OverlayService.stopListeningForUnverifiableWindow();
             return sensitiveScreen;
         }
         if (!unverifiableWindow) {
@@ -1284,12 +1299,16 @@ public class ChatTapService extends AccessibilityService {
                             // 무파 오버레이 창은 합성 터치 때 터치
                             // 통과로 바뀌므로 제외합니다. 설정·음성
                             // 화면은 팝업으로 작게 떠도 막습니다.
-                            // 화면 창 뿌리는 FrameLayout이라 오버레이
-                            // 뿌리(LinearLayout·TextView)와 구분됩니다.
+                            // 화면 창 뿌리는 DecorView(FrameLayout의
+                            // 자손)라 오버레이 뿌리(LinearLayout·
+                            // TextView)와 구분됩니다. 뿌리 이름이
+                            // DecorView로 오는 기기에서도 팝업으로
+                            // 작게 뜬 설정·음성 창을 막습니다.
                             CharSequence clsCs = root.getClassName();
                             String cls = clsCs == null ? ""
                                     : clsCs.toString();
-                            if (cls.contains("FrameLayout")) {
+                            if (cls.contains("FrameLayout")
+                                    || cls.contains("DecorView")) {
                                 return true;
                             }
                             android.util.DisplayMetrics dm =
@@ -1320,7 +1339,10 @@ public class ChatTapService extends AccessibilityService {
     }
 
     public boolean tapBounds(Rect bounds, String expectedName) {
-        if (bounds == null || evaluateSensitiveScreen(true)) return false;
+        // 확인할 수 없는 옆 창이 있으면 합성 터치를 보내지
+        // 않습니다. 옆 창이 보안 창인지 모르는 채 누르면 안 됩니다.
+        if (bounds == null || evaluateSensitiveScreen(true)
+                || OverlayService.unverifiableHold()) return false;
         // 키보드 아래에 가려진 자리는 누르지 않습니다. 키보드 글자가 눌리면 안 됩니다.
         if (keyboardTop > 0 && bounds.centerY() >= keyboardTop) return false;
         AccessibilityNodeInfo root = getRootInActiveWindow();
@@ -1396,7 +1418,8 @@ public class ChatTapService extends AccessibilityService {
      */
     public boolean scrollScreen(boolean down) {
         // 플레이판은 접근성을 이미 열린 화면에서 한 번 눌러 주기로 축소합니다.
-        if (Flavor.PLAY || evaluateSensitiveScreen(true)) return false;
+        if (Flavor.PLAY || evaluateSensitiveScreen(true)
+                || OverlayService.unverifiableHold()) return false;
         String pkg = currentPackage();
         if (pkg.equals(getPackageName()) || isFinancePackage(pkg)) return false;
         AccessibilityNodeInfo root = getRootInActiveWindow();
@@ -1490,7 +1513,8 @@ public class ChatTapService extends AccessibilityService {
 
     /** 요청한 버스 번호가 같은 화면에 보일 때만 도착 분을 읽습니다. */
     public String readBusArrivalText(String bus) {
-        if (evaluateSensitiveScreen(false)) return null;
+        if (evaluateSensitiveScreen(false)
+                || OverlayService.unverifiableHold()) return null;
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null) return null;
         try {
@@ -1567,7 +1591,8 @@ public class ChatTapService extends AccessibilityService {
      */
     public boolean openSearchAndType(String name) {
         // 플레이판에서는 검색·입력 연쇄를 하지 않습니다.
-        if (Flavor.PLAY || evaluateSensitiveScreen(true)) return false;
+        if (Flavor.PLAY || evaluateSensitiveScreen(true)
+                || OverlayService.unverifiableHold()) return false;
         if (name == null || name.trim().isEmpty() || isDangerous(name)
                 || SensitiveGuard.containsSensitiveValue(name)
                 || SensitiveGuard.longestDigitRun(name) >= 6) return false;
