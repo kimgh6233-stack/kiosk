@@ -68,6 +68,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        CharacterStore.registerPadRabbit(this);
         recreatedFirstResume = savedInstanceState != null;
 
         ScrollView scroll = new ScrollView(this);
@@ -117,7 +118,7 @@ public class MainActivity extends Activity {
 
 
         TextView steps = new TextView(this);
-        steps.setText("1. 아래 시작하기 버튼을 눌러요.\n2. 켜야 할 게 있으면 딸기가 말풍선과 음성으로 알려 주고, 켜는 화면으로 바로 데려가요.\n3. 마지막 켜기만 눌러 주세요. 다 켜지면 딸기가 바로 뜨고 이 화면은 자동으로 내려가요.");
+        steps.setText("1. 아래 시작하기 버튼을 눌러요.\n2. 켜야 할 게 있으면 " + petName() + "가 말풍선과 음성으로 알려 주고, 켜는 화면으로 바로 데려가요.\n3. 마지막 켜기만 눌러 주세요. 다 켜지면 " + petName() + "가 바로 뜨고 이 화면은 자동으로 내려가요.");
         steps.setTextSize(20);
         steps.setTextColor(Color.rgb(90, 60, 55));
         steps.setLineSpacing(dp(6), 1f);
@@ -160,8 +161,8 @@ public class MainActivity extends Activity {
             status.setText(now && !ChatTapService.isEnabled(this)
                     ? "이름 부르기 듣기를 켰어요. 다만 화면 눌러 주기(접근성)가 꺼져 있어, 금융 화면을 알아챌 수 있을 때까지 상시 마이크는 시작하지 않아요. 접근성을 켜면 그때부터 이름 부르기가 동작해요."
                     : now
-                    ? "이름 부르기 듣기를 켰어요. “동치미”, “동치아!”, 지은 이름에 아·야를 붙여 부르면 “네!” 대답하고 들을게요. 기기 안에서만 듣고 서버로 보내지 않아요. 듣는 중에는 딸기 옆에 표시가 떠요. 숨기거나 앱을 끄거나 화면이 꺼지면 마이크도 바로 꺼져요."
-                    : "이름 부르기 듣기를 껐어요. 마이크는 바로 꺼졌어요. 딸기를 두 번 누르면 그때만 들을게요.");
+                    ? "이름 부르기 듣기를 켰어요. “동치미”, “동치아!”, 지은 이름에 아·야를 붙여 부르면 “네!” 대답하고 들을게요. 기기 안에서만 듣고 서버로 보내지 않아요. 듣는 중에는 " + petName() + " 옆에 표시가 떠요. 숨기거나 앱을 끄거나 화면이 꺼지면 마이크도 바로 꺼져요."
+                    : "이름 부르기 듣기를 껐어요. 마이크는 바로 꺼졌어요. " + petName() + "를 두 번 누르면 그때만 들을게요.");
         });
         root.addView(wakeButton[0]);
         // 말하기 방식: 공공장소이면 말풍선으로만, 음성 가능이면 음성으로 말합니다.
@@ -174,7 +175,7 @@ public class MainActivity extends Activity {
             SpeechGate.setPlaceMode(this, next);
             placeButton[0].setText(placeLabel());
             status.setText("public".equals(next)
-                    ? "말풍선으로 해 줄게요. 딸기가 말풍선으로만 말할게요."
+                    ? "말풍선으로 해 줄게요. " + petName() + "가 말풍선으로만 말할게요."
                     : "음성으로 말해 줄게요. 소리 나는 앱을 쓰거나 소리가 꺼져 있으면 말풍선으로만 말할게요.");
         });
         root.addView(placeButton[0]);
@@ -220,7 +221,7 @@ public class MainActivity extends Activity {
         root.addView(bigButton("알림 말풍선 켜기 (카카오톡 등)", false, v -> {
             new AlertDialog.Builder(this)
                     .setTitle("알림 말풍선을 켜 주세요")
-                    .setMessage("카카오톡 같은 주요 알림이 오면 딸기가 옆에서 작은 말풍선으로 "
+                    .setMessage("카카오톡 같은 주요 알림이 오면 " + petName() + "가 옆에서 작은 말풍선으로 "
                             + "짧게 알려 드려요. 소리 내어 읽지 않아요.\n\n"
                             + "알림 내용은 저장하지 않고 밖으로 보내지 않아요. "
                             + "금융 앱 알림과 인증번호는 읽지 않아요.\n\n"
@@ -277,8 +278,8 @@ public class MainActivity extends Activity {
         chatTapTitle.setPadding(0, dp(26), 0, dp(8));
         root.addView(chatTapTitle);
         TextView chatTapHint = new TextView(this);
-        chatTapHint.setText("“딸기야 친누나 채팅 눌러”나 “토스증권 눌러줘”라고 말하면, "
-                + "딸기가 그 자리로 가서 “이거?” 하고 팔을 들어 톡 눌러 줘요. "
+        chatTapHint.setText("“" + petName() + "야 친누나 채팅 눌러”나 “토스증권 눌러줘”라고 말하면, "
+                + petName() + "가 그 자리로 가서 “이거?” 하고 팔을 들어 톡 눌러 줘요. "
                 + "그러려면 접근성 허용이 한 번 필요해요. 자주 누르는 이름과 자리만 이 기기 안에 기억해 다음에 더 빨리 찾고, 밖으로 보내지 않아요. "
                 + "보내기·결제·삭제·매수·매도는 누르지 않아요. 금융·결제·비밀번호 화면에서는 캐릭터·말풍선·음성·듣기·화면 읽기와 누르기가 멈추고, 잔고·거래 정보는 읽거나 말하지 않아요.");
         chatTapHint.setTextSize(19);
@@ -293,7 +294,7 @@ public class MainActivity extends Activity {
         root.addView(bigButton("화면 눌러 주기 켜기 (접근성)", true, v -> {
             new AlertDialog.Builder(this)
                     .setTitle("접근성을 켜 주세요")
-                    .setMessage("딸기가 화면에서 말한 이름과 같은 글자나 아이콘을 찾아 눌러 주려면 "
+                    .setMessage(petName() + "가 화면에서 말한 이름과 같은 글자나 아이콘을 찾아 눌러 주려면 "
                             + "접근성 허용이 필요해요.\n\n"
                             + "자주 누르는 이름과 자리만 이 기기 안에 기억하고 밖으로 보내지 않아요. "
                             + "보내기, 결제, 삭제, 매수, 매도는 누르지 않아요. "
@@ -431,16 +432,16 @@ public class MainActivity extends Activity {
 
         TextView guide = new TextView(this);
         guide.setText(
-                "· 딸기를 한 번 누르면 춤추고, 두 번 누르면 말을 들어요. “카카오톡 열어 줘”라고 말해 보세요.\n"
-                        + "· 딸기를 4초 이상 꾹 누르면 이 설정 화면이 열려요. 두 번 누르면 말을 들어요.\n"
-                        + "· 딸기를 끌면 원하는 자리로 옮겨져요.\n"
+                "· " + petName() + "를 한 번 누르면 춤추고, 두 번 누르면 말을 들어요. “카카오톡 열어 줘”라고 말해 보세요.\n"
+                        + "· " + petName() + "를 4초 이상 꾹 누르면 이 설정 화면이 열려요. 두 번 누르면 말을 들어요.\n"
+                        + "· " + petName() + "를 끌면 원하는 자리로 옮겨져요.\n"
                         + "· 버스 이름만 말해도 도착을 찾아 드려요. 역에 도착하면 \"역 도착했어\"라고 말해 주세요. 어느 방향인지 묻고, 방향을 누르면 그 방향 지하철 도착을 알려 드려요.\n"
-                        + "· 가만히 두면 딸기가 화면 가장자리와 아래쪽을 자유롭게 돌아다녀요.\n"
-                        + "· 보내기, 결제, 삭제는 딸기가 혼자 하지 않아요. 카드 번호·계좌 비밀번호·인증번호는 보거나 듣거나 기억하지 않아요.\n"
-                        + "· 알림창의 “딸기 숨기기”로도 숨길 수 있어요.\n"
+                        + "· 가만히 두면 " + petName() + "가 화면 가장자리와 아래쪽을 자유롭게 돌아다녀요.\n"
+                        + "· 보내기, 결제, 삭제는 " + petName() + "가 혼자 하지 않아요. 카드 번호·계좌 비밀번호·인증번호는 보거나 듣거나 기억하지 않아요.\n"
+                        + "· 알림창의 “" + petName() + " 숨기기”로도 숨길 수 있어요.\n"
                         + "· 생년월일을 넣으면 사주 성향에 맞는 캐릭터를 배정받아요. 원하는 캐릭터로 바꾸는 선택은 VIP 결제 시에만 열려요.\n\n"
                         + "처음 한 번은 “다른 앱 위에 표시” 허용이 필요해요. "
-                        + "허용 화면에서 동치미를 켜고 돌아오면 딸기가 바로 뜨고 이 화면은 자동으로 내려가요.");
+                        + "허용 화면에서 동치미를 켜고 돌아오면 " + petName() + "가 바로 뜨고 이 화면은 자동으로 내려가요.");
         guide.setTextSize(19);
         guide.setTextColor(Color.rgb(90, 60, 55));
         guide.setLineSpacing(dp(4), 1f);
@@ -455,10 +456,10 @@ public class MainActivity extends Activity {
 
         TextView privacy = new TextView(this);
         privacy.setText(
-                "· 다른 앱 위에 표시: 딸기를 바탕화면과 다른 앱 위에 띄우기 위해서만 써요. 허용하지 않으면 딸기가 뜨지 않아요.\n"
-                        + "· 마이크: 딸기를 두 번 누르면 바로 듣기 시작해요. 처음 한 번만 마이크 허용을 물어봐요. 음성은 기기 제공자의 음성 인식으로 처리될 수 있고, 동치미는 목소리를 저장하지 않아요. 앱을 끄면 오버레이와 음성 흐름도 함께 꺼져요.\n"
+                "· 다른 앱 위에 표시: " + petName() + "를 바탕화면과 다른 앱 위에 띄우기 위해서만 써요. 허용하지 않으면 " + petName() + "가 뜨지 않아요.\n"
+                        + "· 마이크: " + petName() + "를 두 번 누르면 바로 듣기 시작해요. 처음 한 번만 마이크 허용을 물어봐요. 음성은 기기 제공자의 음성 인식으로 처리될 수 있고, 동치미는 목소리를 저장하지 않아요. 앱을 끄면 오버레이와 음성 흐름도 함께 꺼져요.\n"
                         + "· 생년월일: 선택 입력이에요. 캐릭터 배정에만 쓰고 이 기기 안에만 저장해요. 위에서 지울 수 있어요.\n"
-                        + "· 보내기, 결제, 삭제, 송금은 딸기가 혼자 하지 않아요. 결제는 사용자가 결제 앱이나 비밀번호로 직접 확인해요.\n"
+                        + "· 보내기, 결제, 삭제, 송금은 " + petName() + "가 혼자 하지 않아요. 결제는 사용자가 결제 앱이나 비밀번호로 직접 확인해요.\n"
                         + "· 금융·결제·비밀번호 화면에서는 캐릭터·말풍선·음성·듣기·화면 읽기와 누르기가 멈춰요.\n"
                         + "· 연락처: 이름으로 전화 걸어 달라고 할 때만 그 이름의 번호를 찾아 전화 앱을 열어요. 연락처를 밖으로 보내지 않아요.\n"
                         + "· 접근성: 말한 글자나 아이콘을 찾아 눌러 줄 때와 금융·결제·비밀번호 화면을 감지해 멈출 때만 화면을 봐요. 화면 글자를 밖으로 보내지 않고, 자주 누르는 이름과 자리만 이 기기 안에 기억해요. 위 버튼으로 지울 수 있어요.\n"
@@ -497,8 +498,8 @@ public class MainActivity extends Activity {
         guideTts = new TextToSpeech(this, status -> {
             if (status == TextToSpeech.SUCCESS && guideTts != null) {
                 guideTts.setLanguage(Locale.KOREAN);
-                guideTts.setPitch(1.35f);
-                guideTts.setSpeechRate(1.05f);
+                guideTts.setPitch(1.32f);
+                guideTts.setSpeechRate(1.00f);
                 guideTtsReady = true;
                 if (pendingGuideSpeech != null) {
                     if (SpeechGate.shouldSpeak(this, false)) {
@@ -652,7 +653,7 @@ public class MainActivity extends Activity {
         if (character == null) {
             characterLine.setText("아직 배정받지 않았어요.");
             characterLine.setTextColor(Color.rgb(60, 40, 35));
-            characterTrait.setText("넣지 않아도 딸기로 그대로 쓸 수 있어요.");
+            characterTrait.setText("넣지 않아도 " + petName() + "로 그대로 쓸 수 있어요.");
             changeCharacterButton.setEnabled(true);
             changeCharacterButton.setText("캐릭터 바꾸기 (VIP)");
             changeCharacterButton.setAlpha(1f);
@@ -866,9 +867,9 @@ public class MainActivity extends Activity {
         if (!Settings.canDrawOverlays(this)) {
             showGuideBubble("1단계 / 3단계",
                     "이거 켜 주세요. 다른 앱 위에 표시예요.",
-                    "딸기가 바탕화면 위에 뜨려면 이 허용이 필요해요.\n"
+                    petName() + "가 바탕화면 위에 뜨려면 이 허용이 필요해요.\n"
                             + "다음 화면에서 동치미를 켜고 돌아와 주세요.\n"
-                            + "돌아오면 딸기가 다음 단계를 알려 줘요.",
+                            + "돌아오면 " + petName() + "가 다음 단계를 알려 줘요.",
                     "켜는 화면으로 가기",
                     () -> {
                         awaitingGuideReturn = true;
@@ -883,7 +884,7 @@ public class MainActivity extends Activity {
                     },
                     () -> {
                         pendingStart = false;
-                        status.setText("다른 앱 위에 표시를 켜야 딸기가 떠요. 준비되면 시작하기를 다시 눌러 주세요.");
+                        status.setText("다른 앱 위에 표시를 켜야 " + petName() + "가 떠요. 준비되면 시작하기를 다시 눌러 주세요.");
                     });
             return;
         }
@@ -893,7 +894,7 @@ public class MainActivity extends Activity {
                 != PackageManager.PERMISSION_GRANTED && !micAskedInGuide) {
             showGuideBubble("2단계 / 3단계",
                     "이거 켜 주세요. 마이크예요.",
-                    "딸기가 말을 들으려면 마이크 허용이 필요해요.\n"
+                    petName() + "가 말을 들으려면 마이크 허용이 필요해요.\n"
                             + "다음 창에서 허용을 눌러 주세요.\n"
                             + "목소리는 저장하지 않아요.",
                     "마이크 허용하기",
@@ -916,7 +917,7 @@ public class MainActivity extends Activity {
         if (!ChatTapService.isEnabled(this) && !accessibilitySkipped) {
             showGuideBubble("3단계 / 3단계",
                     "이거 켜 주세요. 화면 눌러 주기예요.",
-                    "딸기가 글씨를 찾아가서 톡 눌러 주려면 필요해요.\n\n"
+                    petName() + "가 글씨를 찾아가서 톡 눌러 주려면 필요해요.\n\n"
                             + "처음 한 번만 순서대로 해 주세요.\n"
                             + "1. 설정 → 애플리케이션 → 동치미\n"
                             + "2. 오른쪽 위 점 세 개 ⋮ 누르기\n"
@@ -924,7 +925,7 @@ public class MainActivity extends Activity {
                             + "4. 접근성 → 설치된 앱\n"
                             + "5. 동치미 채팅 눌러 주기 → 켜기\n\n"
                             + "처음 한 번만 하면 업데이트해도 그대로 유지돼요.\n"
-                            + "다 켜고 돌아오면 딸기가 바로 나와요.",
+                            + "다 켜고 돌아오면 " + petName() + "가 바로 나와요.",
                     "켜는 화면으로 가기",
                     () -> openAccessibilityFlow(),
                     () -> {
@@ -951,7 +952,7 @@ public class MainActivity extends Activity {
                         .getBoolean("notification_asked", false)) {
             getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit()
                     .putBoolean("notification_asked", true).apply();
-            status.setText("알림 허용을 물어볼게요. 허용하지 않아도 딸기는 떠요.");
+            status.setText("알림 허용을 물어볼게요. 허용하지 않아도 " + petName() + "는 떠요.");
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 3);
             return;
         }
@@ -1016,7 +1017,17 @@ public class MainActivity extends Activity {
             status.setText(petName() + "가 아직 화면에 안 보여요. "
                     + OverlayService.visibilityReason() + ".");
         } else {
-            status.setText("허용은 되어 있어요. 아래 큰 버튼을 누르면 " + petName() + "가 떠요.");
+            android.content.SharedPreferences prefs =
+                    getSharedPreferences("dongchimi_pet", MODE_PRIVATE);
+            long crashAt = prefs.getLong("last_crash_at", 0L);
+            String crashWhere = prefs.getString("last_crash_where", "");
+            if (crashAt > 0 && System.currentTimeMillis() - crashAt < 86400000L
+                    && crashWhere != null && !crashWhere.isEmpty()) {
+                status.setText("지난번 중단 이유를 기록했어요(" + crashWhere
+                        + "). 아래 시작하기를 다시 눌러 주세요.");
+            } else {
+                status.setText("허용은 되어 있어요. 아래 큰 버튼을 누르면 " + petName() + "가 떠요.");
+            }
         }
         if (hideButton != null) {
             hideButton.setEnabled(running);

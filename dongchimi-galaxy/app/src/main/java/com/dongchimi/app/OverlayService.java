@@ -52,17 +52,17 @@ import java.util.Random;
 
 /** 원래 바탕화면과 다른 앱 위에 딸기를 띄웁니다. */
 public class OverlayService extends Service {
-    /** 대파 AI 개성별 목소리 {높이, 속도}. 10대 개성 목소리. 루나 10대 후반 귀족 여성 고양이, 토끼 10대 귀여운 귀족 여성 등. */
+    /** 대파 AI 개성별 목소리 {높이, 속도}. 17살 여자 목소리 느낌. 무파는 토끼 망토 디자인이라 17살 토끼 목소리를 씁니다. */
     private float[] daepaVoiceProfile() {
         String n = "";
         try { n = NameStore.name(this); } catch (Exception ignored) { }
-        if ("루나".equals(n)) return new float[]{1.25f, 0.98f};
-        if ("토끼".equals(n)) return new float[]{1.55f, 1.02f};
-        if ("딸기".equals(n)) return new float[]{1.65f, 1.05f};
-        if ("햇결".equals(n)) return new float[]{1.45f, 1.00f};
-        if ("별결".equals(n)) return new float[]{1.35f, 0.96f};
-        if ("흙결".equals(n)) return new float[]{1.30f, 0.95f};
-        return new float[]{1.45f, 1.02f};   // 무파: 씩씩하고 따뜻한
+        if ("루나".equals(n)) return new float[]{1.22f, 0.96f};
+        if ("토끼".equals(n)) return new float[]{1.35f, 1.00f};
+        if ("딸기".equals(n)) return new float[]{1.40f, 1.05f};
+        if ("햇결".equals(n)) return new float[]{1.32f, 1.00f};
+        if ("별결".equals(n)) return new float[]{1.25f, 0.95f};
+        if ("흙결".equals(n)) return new float[]{1.20f, 0.94f};
+        return new float[]{1.32f, 1.02f};   // 무파: 17살 씩씩하고 따뜻한
     }
 
     public static final String ACTION_SAY = "com.dongchimi.app.SAY";
@@ -1048,6 +1048,7 @@ public class OverlayService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        CharacterStore.registerPadRabbit(this);
         // 포그라운드 서비스로 시작된 경우, 알림을 먼저 띄워야 앱이 멈추지 않습니다.
         try {
             startForegroundWithNotification();
@@ -2641,7 +2642,7 @@ public class OverlayService extends Service {
         lastSoleYawnAt = System.currentTimeMillis();
         final int generation = ++actionGeneration;
         stopBreathing();
-        setPetImage(R.drawable.think);
+        setPetImage(R.drawable.yawn);
         say("하암…", false, 2200);
         // 왼쪽 발바닥이 보이도록 몸을 왼쪽으로 기울이고 살짝 들어 올립니다.
         pet.animate().rotation(-9f).translationY(-dp(7)).scaleX(1.03f).scaleY(0.97f)

@@ -290,8 +290,8 @@ public class VoiceActivity extends Activity {
         tts = new TextToSpeech(this, st -> {
             if (st == TextToSpeech.SUCCESS && tts != null) {
                 tts.setLanguage(Locale.KOREAN);
-                tts.setPitch(1.35f);
-                tts.setSpeechRate(1.05f);
+                tts.setPitch(1.32f);
+                tts.setSpeechRate(1.00f);
                 ttsReady = true;
                 if (pendingSpeech != null) {
                     if (SpeechGate.shouldSpeak(this, false)
