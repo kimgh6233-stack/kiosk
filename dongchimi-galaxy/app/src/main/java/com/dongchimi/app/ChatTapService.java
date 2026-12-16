@@ -208,6 +208,27 @@ public class ChatTapService extends AccessibilityService {
     }
 
     public static boolean isEnabled(Context ctx) {
+        // 실제로 붙어 있으면 켜진 것입니다. 단축키 메뉴 표시가 늦어도
+        // 켜져 있는데 꺼졌다고 다시 안내하지 않습니다.
+        if (running != null && running.bound) return true;
+        try {
+            android.view.accessibility.AccessibilityManager am =
+                    (android.view.accessibility.AccessibilityManager)
+                            ctx.getSystemService(Context.ACCESSIBILITY_SERVICE);
+            if (am != null) {
+                for (android.accessibilityservice.AccessibilityServiceInfo info
+                        : am.getEnabledAccessibilityServiceList(
+                                android.accessibilityservice
+                                        .AccessibilityServiceInfo.FEEDBACK_ALL_MASK)) {
+                    if (info != null && info.getResolveInfo() != null
+                            && info.getResolveInfo().serviceInfo != null
+                            && ctx.getPackageName().equals(
+                                    info.getResolveInfo().serviceInfo.packageName)
+                            && info.getResolveInfo().serviceInfo.name
+                                    .contains("ChatTapService")) return true;
+                }
+            }
+        } catch (Exception ignored) { }
         String enabled = Settings.Secure.getString(ctx.getContentResolver(),
                 Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
         if (enabled == null) return false;
@@ -230,6 +251,14 @@ public class ChatTapService extends AccessibilityService {
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
+        try { onServiceConnectedInner(); }
+        catch (Throwable t) {
+            // 접근성 연결 오류가 앱 중단과 접근성 해제로 이어지지 않게 합니다.
+            OverlayService.recordCrash(this, "accessibility-connect", t);
+        }
+    }
+
+    private void onServiceConnectedInner() {
         bound = true;
         running = this;
         // 옛 인스턴스가 남긴 확인 불가 표시를 이어받습니다. 그래야
@@ -247,6 +276,15 @@ public class ChatTapService extends AccessibilityService {
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
+        try { onAccessibilityEventInner(event); }
+        catch (Throwable t) {
+            // 화면 검사 오류 하나로 앱이 중단되고 접근성이 꺼진 것처럼
+            // 보이지 않게 합니다. 다음 화면 변화에서 다시 검사합니다.
+            OverlayService.recordCrash(this, "accessibility-event", t);
+        }
+    }
+
+    private void onAccessibilityEventInner(AccessibilityEvent event) {
         if (event == null) return;
         int type = event.getEventType();
         if (type == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {

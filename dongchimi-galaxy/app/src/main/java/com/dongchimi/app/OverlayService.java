@@ -1062,6 +1062,10 @@ public class OverlayService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        try { onCreateInner(); }
+        catch (Throwable t) { recordCrash(this, "overlay-onCreate", t); try { stopSelf(); } catch (Throwable ignored) {} }
+    }
+    private void onCreateInner() {
         try { CharacterStore.registerPadRabbit(this); }
         catch (Throwable t) { recordCrash(this, "overlay-register", t); }
         // 알림을 먼저 띄웁니다. 실패해도 앱이 중단되지 않게
@@ -1400,6 +1404,10 @@ public class OverlayService extends Service {
     }
 
     private boolean startForegroundWithNotification() {
+        try { return startForegroundInner(); }
+        catch (Throwable t) { recordCrash(this, "startForeground-all", t); return false; }
+    }
+    private boolean startForegroundInner() {
         String channelId = "dongchimi";
         NotificationManager nm = getSystemService(NotificationManager.class);
         if (Build.VERSION.SDK_INT >= 26 && nm != null) {

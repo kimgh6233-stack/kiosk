@@ -241,11 +241,30 @@ public class UpdateManager {
                     out.write(apk);
                 }
                 // 동치미 앱이고, 지금보다 새 버전이고, 서명이 같을 때만 설치 화면을 엽니다.
-                if (!verifyApk(file, info.optInt("versionCode", 0))) {
+                int verify = verifyApk(file, info.optInt("versionCode", 0));
+                if (verify == VERIFY_SIGNATURE_MISMATCH) {
+                    throw new SignatureMismatchException();
+                }
+                if (verify != VERIFY_OK) {
                     throw new IllegalStateException("동치미 업데이트 파일이 아니에요.");
                 }
                 downloading = false;
                 activity.runOnUiThread(() -> launchInstaller(file));
+            } catch (SignatureMismatchException e) {
+                downloading = false;
+                String message = "서명이 달라 업데이트할 수 없어요. "
+                        + "동치미를 한 번 지우고 새로 설치해 주세요.";
+                status(message);
+                activity.runOnUiThread(() -> {
+                    Toast.makeText(activity, message, Toast.LENGTH_LONG).show();
+                    if (!activity.isFinishing() && !activity.isDestroyed()) {
+                        new AlertDialog.Builder(activity)
+                                .setTitle("새로 설치해 주세요")
+                                .setMessage(message)
+                                .setPositiveButton("알겠어요", null)
+                                .show();
+                    }
+                });
             } catch (Exception e) {
                 downloading = false;
                 status("업데이트를 받지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.");
@@ -270,7 +289,14 @@ public class UpdateManager {
         }
     }
 
-    private boolean verifyApk(File file, int expectedCode) {
+    private static final int VERIFY_OK = 0;
+    private static final int VERIFY_INVALID = 1;
+    private static final int VERIFY_SIGNATURE_MISMATCH = 2;
+
+    private static class SignatureMismatchException extends Exception {
+    }
+
+    private int verifyApk(File file, int expectedCode) {
         try {
             android.content.pm.PackageManager pm = activity.getPackageManager();
             int flags = Build.VERSION.SDK_INT >= 28
@@ -280,21 +306,22 @@ public class UpdateManager {
                     pm.getPackageArchiveInfo(file.getAbsolutePath(), flags);
             if (archive == null
                     || !activity.getPackageName().equals(archive.packageName)) {
-                return false;
+                return VERIFY_INVALID;
             }
             long archiveCode = Build.VERSION.SDK_INT >= 28
                     ? archive.getLongVersionCode() : archive.versionCode;
             if (archiveCode <= currentVersionCode()
                     || (expectedCode > 0 && archiveCode != expectedCode)) {
-                return false;
+                return VERIFY_INVALID;
             }
             android.content.pm.PackageInfo current =
                     pm.getPackageInfo(activity.getPackageName(), flags);
             java.util.Set<String> mine = signatureDigests(current);
             java.util.Set<String> theirs = signatureDigests(archive);
-            return !mine.isEmpty() && mine.equals(theirs);
+            if (mine.isEmpty() || theirs.isEmpty()) return VERIFY_INVALID;
+            return mine.equals(theirs) ? VERIFY_OK : VERIFY_SIGNATURE_MISMATCH;
         } catch (Exception e) {
-            return false;
+            return VERIFY_INVALID;
         }
     }
 

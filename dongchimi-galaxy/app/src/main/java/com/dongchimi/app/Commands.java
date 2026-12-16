@@ -353,7 +353,7 @@ public class Commands {
             if (flat.equals(wake)) {
                 // 이름만 부른 경우입니다. 다른 이름(무파 기기에서 딸기)으로
                 // 부른 말은 여기서 인정하지 않습니다.
-                r.reply = "네! 말해 주세요.";
+                r.reply = "네! 말씀하세요";
                 return r;
             }
             // "무파야채"처럼 다른 낱말의 앞부분이면 이름을 떼지 않습니다.
@@ -3576,31 +3576,31 @@ public class Commands {
                     {"기가바이트", "1000000000"}, {"기가", "1000000000"},
                     {"메가바이트", "1000000"}, {"메가", "1000000"},
                     {"킬로바이트", "1000"}, {"바이트", "1"}};
-            java.util.regex.Matcher dm = java.util.regex.Pattern
+            java.util.regex.Matcher dmData = java.util.regex.Pattern
                     .compile("(\\d+(?:\\.\\d+)?)"
                             + "(테라바이트|테라|기가바이트|기가|메가바이트|메가"
                             + "|킬로바이트|바이트)")
                     .matcher(flat);
-            if (dm.find()) {
-                String after = flat.substring(dm.end());
+            if (dmData.find()) {
+                String after = flat.substring(dmData.end());
                 String targetName = null;
                 double targetScale = 0;
                 double sourceScale = 0;
                 for (String[] u : dataUnits) {
-                    if (u[0].equals(dm.group(2))) {
+                    if (u[0].equals(dmData.group(2))) {
                         sourceScale = Double.parseDouble(u[1]);
                     }
                     if (targetName == null && after.contains(u[0])
-                            && !u[0].equals(dm.group(2))) {
+                            && !u[0].equals(dmData.group(2))) {
                         targetName = u[0];
                         targetScale = Double.parseDouble(u[1]);
                     }
                 }
                 if (targetName != null && sourceScale > 0) {
-                    double v = Double.parseDouble(dm.group(1));
+                    double v = Double.parseDouble(dmData.group(1));
                     Result r = new Result();
                     r.mode = FeatureCatalog.VOICE;
-                    r.reply = round2(v) + dm.group(2) + "는 약 "
+                    r.reply = round2(v) + dmData.group(2) + "는 약 "
                             + round2(v * sourceScale / targetScale)
                             + targetName + "예요. "
                             + "1000씩 나누는 표기 기준이에요.";

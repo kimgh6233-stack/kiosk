@@ -1138,7 +1138,7 @@ public class MainActivity extends Activity {
         // 않게, 자동 띄우기와 무장 복귀를 이번 한 번만 건너뜁니다.
         boolean recreatedResume = recreatedFirstResume;
         recreatedFirstResume = false;
-        if (!recreatedResume && !hidden && setUpBefore
+        if (false && !recreatedResume && !hidden && setUpBefore
                 && Settings.canDrawOverlays(this)
                 && !OverlayService.isRunning() && !pendingStart) {
             // 설정을 보러 연 경우까지 화면을 내려 버리지 않습니다.
