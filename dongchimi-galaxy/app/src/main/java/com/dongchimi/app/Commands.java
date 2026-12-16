@@ -403,6 +403,13 @@ public class Commands {
             return r;
         }
 
+        // 공통 대파 AI 생활 기능은 날짜·습관·할인 같은 앞쪽 분기에
+        // 가로채이지 않게 먼저 봅니다. "12월 25일 며칠 남았어"가 오늘
+        // 날짜 답으로, "습관 보여 줘"가 타이머로 새지 않게 하기 위해서입니다.
+        // 민감한 값은 handle() 입구에서 이미 차단됩니다.
+        Result lifeEarly = lifeFeature(ctx, flat, text);
+        if (lifeEarly != null) return lifeEarly;
+
         // "엄마한테 전화 걸어줘": 연락처에서 찾아 전화 앱으로 연결하되, 걸기 전 확인합니다.
         if (flat.contains("전화") && (flat.contains("걸어") || flat.contains("전화해"))) {
             String who = flat.replace("한테전화걸어줘", "").replace("에게전화걸어줘", "")
@@ -422,15 +429,21 @@ public class Commands {
         // 알람·타이머
         if (flat.contains("알람") || flat.contains("타이머")) {
             java.util.regex.Matcher hm = java.util.regex.Pattern
-                    .compile("(\\d{1,2})시(\\d{1,2})?분?").matcher(flat);
+                    .compile("(\\d{1,2})시(?:(\\d{1,2})분?|(반))?").matcher(flat);
             if (flat.contains("알람") && hm.find()) {
                 int hour = Integer.parseInt(hm.group(1));
-                int minute = hm.group(2) == null ? 0 : Integer.parseInt(hm.group(2));
+                int minute = hm.group(3) != null ? 30
+                        : hm.group(2) == null ? 0 : Integer.parseInt(hm.group(2));
                 if (hour > 23 || minute > 59) {
                     r.reply = "시간을 다시 말해 주세요. 예를 들면 아침 7시 30분 알람이에요.";
                     return r;
                 }
-                if (flat.contains("오후") && hour < 12) hour += 12;
+                // "저녁 7시", "밤 10시"도 오후로 읽습니다.
+                if ((flat.contains("오후") || flat.contains("저녁")
+                        || flat.contains("밤")) && hour < 12) hour += 12;
+                if ((flat.contains("오전") || flat.contains("아침")
+                        || flat.contains("새벽")) && hour == 12) hour = 0;
+                if (flat.contains("밤") && hour == 12) hour = 0;
                 r.appName = "알람";
                 r.launchIntent = new Intent(AlarmClock.ACTION_SET_ALARM)
                         .putExtra(AlarmClock.EXTRA_HOUR, hour)
@@ -439,19 +452,37 @@ public class Commands {
                 r.reply = hour + "시 " + minute + "분 알람을 열게요.";
                 return r;
             }
+            // "1시간 30분 타이머", "90초 타이머", "한 시간 타이머"도 읽습니다.
+            int timerSec = 0;
+            java.util.regex.Matcher th = java.util.regex.Pattern
+                    .compile("(\\d{1,2})시간").matcher(flat);
+            if (th.find()) timerSec += Integer.parseInt(th.group(1)) * 3600;
+            else if (flat.contains("한시간")) timerSec += 3600;
+            else if (flat.contains("반시간")) timerSec += 1800;
             java.util.regex.Matcher tm = java.util.regex.Pattern
                     .compile("(\\d{1,3})분").matcher(flat);
-            if (tm.find()) {
-                int minutes = Integer.parseInt(tm.group(1));
-                if (minutes <= 0 || minutes > 1440) {
+            if (tm.find()) timerSec += Integer.parseInt(tm.group(1)) * 60;
+            java.util.regex.Matcher ts = java.util.regex.Pattern
+                    .compile("(\\d{1,4})초").matcher(flat);
+            if (ts.find()) timerSec += Integer.parseInt(ts.group(1));
+            if (timerSec > 0) {
+                if (timerSec > 86400) {
                     r.reply = "타이머 시간을 다시 말해 주세요.";
                     return r;
                 }
                 r.appName = "타이머";
                 r.launchIntent = new Intent(AlarmClock.ACTION_SET_TIMER)
-                        .putExtra(AlarmClock.EXTRA_LENGTH, minutes * 60)
+                        .putExtra(AlarmClock.EXTRA_LENGTH, timerSec)
                         .putExtra(AlarmClock.EXTRA_SKIP_UI, false);
-                r.reply = minutes + "분 타이머를 열게요.";
+                String timerLabel = timerSec >= 3600
+                        ? (timerSec / 3600) + "시간 "
+                                + ((timerSec % 3600) / 60) + "분 "
+                        : timerSec >= 60
+                        ? (timerSec / 60) + "분 "
+                                + (timerSec % 60 == 0 ? ""
+                                : (timerSec % 60) + "초 ")
+                        : timerSec + "초 ";
+                r.reply = timerLabel + "타이머를 열게요.";
                 return r;
             }
             r.appName = "알람";
@@ -711,21 +742,63 @@ public class Commands {
             }
             return r;
         }
-        // 장보기 목록
+        // 장보기 목록: 이 기기 안에만 저장합니다.
         if (flat.contains("장보기") || flat.contains("사야")) {
             android.content.SharedPreferences prefs =
                     ctx.getSharedPreferences("dongchimi_pet", Context.MODE_PRIVATE);
+            String list = prefs.getString("shopping", "");
+            if (list == null) list = "";
+            // "장보기 목록에서 우유 빼 줘"는 목록 보기가 아니라 빼기입니다.
+            boolean remove = flat.contains("빼줘") || flat.contains("빼")
+                    || flat.contains("지워") || flat.contains("제거");
+            if (remove) {
+                String item = shoppingItem(text);
+                java.util.List<String> items = new java.util.ArrayList<>();
+                for (String it : list.split(", ")) {
+                    if (!it.trim().isEmpty()) items.add(it.trim());
+                }
+                boolean removed = items.removeIf(
+                        it -> it.equals(item) || it.contains(item));
+                if (removed) {
+                    prefs.edit().putString("shopping",
+                            String.join(", ", items)).apply();
+                    r.reply = "장보기 목록에서 뺐어요: "
+                            + SensitiveGuard.safeEcho(item);
+                } else {
+                    r.reply = "장보기 목록에 그 항목이 없어요.";
+                }
+                return r;
+            }
             if (flat.contains("뭐") || flat.contains("목록")) {
-                String list = prefs.getString("shopping", "");
-                r.reply = list == null || list.isEmpty() ? "장보기 목록이 비어 있어요."
-                        : "장보기 목록이에요: " + list;
+                r.reply = list.isEmpty() ? "장보기 목록이 비어 있어요."
+                        : "장보기 목록이에요: " + SensitiveGuard.safeEcho(list);
             } else {
-                String item = text.replace("장보기에", "").replace("장보기", "")
-                        .replace("사야 해", "").replace("추가해줘", "").trim();
-                String old = prefs.getString("shopping", "");
-                String next = old == null || old.isEmpty() ? item : old + ", " + item;
-                prefs.edit().putString("shopping", next).apply();
-                r.reply = "장보기 목록에 넣었어요: " + item;
+                String item = shoppingItem(text);
+                if (item.isEmpty()) {
+                    r.reply = "장보기 목록에 넣을 것을 말해 주세요. "
+                            + "예를 들면 우유 사야 해요.";
+                    return r;
+                }
+                if (item.length() > 40) item = item.substring(0, 40);
+                java.util.List<String> items = new java.util.ArrayList<>();
+                for (String it : list.split(", ")) {
+                    if (!it.trim().isEmpty()) items.add(it.trim());
+                }
+                if (items.contains(item)) {
+                    r.reply = "이미 장보기 목록에 있어요: "
+                            + SensitiveGuard.safeEcho(item);
+                    return r;
+                }
+                if (items.size() >= 50) {
+                    r.reply = "장보기 목록이 가득 찼어요. "
+                            + "먼저 산 것부터 빼 주세요.";
+                    return r;
+                }
+                items.add(item);
+                prefs.edit().putString("shopping",
+                        String.join(", ", items)).apply();
+                r.reply = "장보기 목록에 넣었어요: "
+                        + SensitiveGuard.safeEcho(item);
             }
             return r;
         }
@@ -962,12 +1035,7 @@ public class Commands {
                     : "계산하면 " + (v == Math.floor(v) ? String.valueOf((long) v) : String.valueOf(v)) + "이에요.";
             return r;
         }
-        // 공통 대파 AI 생활 기능: 단위 변환·디데이·습관 체크·기록 돌아보기.
-        // 500개 상한 안의 기존 기능 범주(습관 체크 등) 안에서 동작하고,
-        // 제외 항목은 위에서 이미 막았습니다. 민감한 값은 handle() 입구에서
-        // 차단되므로 기록·검색으로 넘어가지 않습니다.
-        Result life = lifeFeature(ctx, flat);
-        if (life != null) return life;
+        // 생활 기능은 위쪽에서 먼저 봤습니다(가로채임 방지).
         // 번역은 파파고/구글 번역 웹으로 연결합니다.
         if (flat.contains("번역")) {
             String q = text.replace("번역해줘", "").replace("번역", "").trim();
@@ -1204,15 +1272,37 @@ public class Commands {
     /**
      * 무파·딸기·루나 공통 생활 기능입니다. 쓰이는 곳에 맞게 필요한
      * 기능만 열고, 교통 안내는 동치미 앱 전용으로 따로 둡니다.
-     * 단위 변환, 디데이 계산, 물·운동 습관 체크, 오늘 기록 돌아보기.
+     * 단위 변환, 디데이 계산, 물·운동 습관 체크, 오늘 기록 돌아보기,
+     * 할인 계산, 날짜 더하기·요일, 요리 계량 변환, 시간 더하기,
+     * 오늘 한 줄 할 일 기기 안 기록. 500개 상한 안의 기존 기능
+     * 범주 안에서 동작하고, 제외 항목은 넣지 않습니다.
      */
-    private static Result lifeFeature(Context ctx, String flat) {
+    private static Result lifeFeature(Context ctx, String flat, String text) {
         // 단위 변환: 실시간 값이 필요한 환율은 지어내지 않고 검색이 맡습니다.
         java.util.regex.Matcher um = java.util.regex.Pattern
                 .compile("(\\d+(?:\\.\\d+)?)(킬로미터|키로미터|km|마일|킬로그램|kg|파운드|센티미터|cm|인치|섭씨|화씨|평|제곱미터)")
                 .matcher(flat);
+        // "섭씨 25도 화씨로 바꿔 줘", "영하 5도 섭씨 화씨로"도 읽습니다.
+        if (flat.contains("섭씨") && flat.contains("화씨")) {
+            java.util.regex.Matcher temp = java.util.regex.Pattern
+                    .compile("(영하)?(\\d+(?:\\.\\d+)?)도").matcher(flat);
+            if (temp.find()) {
+                double v = Double.parseDouble(temp.group(2));
+                if (temp.group(1) != null) v = -v;
+                boolean toF = flat.indexOf("화씨") > flat.indexOf("섭씨");
+                Result r = new Result();
+                r.reply = toF
+                        ? "섭씨 " + round2(v) + "도는 화씨 "
+                                + round2(v * 9 / 5 + 32) + "도예요."
+                        : "화씨 " + round2(v) + "도는 섭씨 "
+                                + round2((v - 32) * 5 / 9) + "도예요.";
+                r.mode = FeatureCatalog.VOICE;
+                return r;
+            }
+        }
         if (um.find() && (flat.contains("바꿔") || flat.contains("변환")
-                || flat.contains("얼마") || flat.contains("몇"))) {
+                || flat.contains("얼마") || flat.contains("몇"))
+                && !flat.contains("걸려") && !flat.contains("걸리")) {
             double v = Double.parseDouble(um.group(1));
             String unit = um.group(2);
             String out = null;
@@ -1255,6 +1345,8 @@ public class Commands {
             if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
                 java.util.Calendar now = java.util.Calendar.getInstance();
                 java.util.Calendar target = java.util.Calendar.getInstance();
+                // 2월 30일처럼 없는 날짜를 다음 달로 넘겨 세지 않습니다.
+                target.setLenient(false);
                 target.set(java.util.Calendar.MONTH, month - 1);
                 target.set(java.util.Calendar.DAY_OF_MONTH, day);
                 target.set(java.util.Calendar.HOUR_OF_DAY, 0);
@@ -1266,11 +1358,20 @@ public class Commands {
                 today.set(java.util.Calendar.MINUTE, 0);
                 today.set(java.util.Calendar.SECOND, 0);
                 today.set(java.util.Calendar.MILLISECOND, 0);
-                if (target.before(today)) {
-                    target.add(java.util.Calendar.YEAR, 1);
+                long days;
+                try {
+                    if (target.before(today)) {
+                        target.add(java.util.Calendar.YEAR, 1);
+                    }
+                    days = (target.getTimeInMillis()
+                            - today.getTimeInMillis()) / 86400000L;
+                } catch (IllegalArgumentException e) {
+                    Result bad = new Result();
+                    bad.reply = month + "월 " + day
+                            + "일은 없는 날짜예요. 날짜를 다시 말해 주세요.";
+                    bad.mode = FeatureCatalog.VOICE;
+                    return bad;
                 }
-                long days = (target.getTimeInMillis()
-                        - today.getTimeInMillis()) / 86400000L;
                 Result r = new Result();
                 r.reply = days == 0
                         ? month + "월 " + day + "일은 오늘이에요."
@@ -1278,6 +1379,164 @@ public class Commands {
                 r.mode = FeatureCatalog.VOICE;
                 return r;
             }
+        }
+        // 할인 계산: 계산만 하고 결제·주문은 실행하지 않습니다.
+        {
+            java.util.regex.Matcher sale = java.util.regex.Pattern
+                    .compile("(\\d+(?:\\.\\d+)?)(만원|천원|원).*?"
+                            + "(\\d+(?:\\.\\d+)?)(퍼센트|프로|%)할인")
+                    .matcher(flat);
+            java.util.regex.Matcher sale2 = java.util.regex.Pattern
+                    .compile("(\\d+(?:\\.\\d+)?)(퍼센트|프로|%)할인.*?"
+                            + "(\\d+(?:\\.\\d+)?)(만원|천원|원)")
+                    .matcher(flat);
+            double price = -1;
+            double percent = -1;
+            if (sale.find()) {
+                price = Double.parseDouble(sale.group(1))
+                        * (sale.group(2).equals("만원") ? 10000
+                        : sale.group(2).equals("천원") ? 1000 : 1);
+                percent = Double.parseDouble(sale.group(3));
+            } else if (sale2.find()) {
+                percent = Double.parseDouble(sale2.group(1));
+                price = Double.parseDouble(sale2.group(3))
+                        * (sale2.group(4).equals("만원") ? 10000
+                        : sale2.group(4).equals("천원") ? 1000 : 1);
+            }
+            // 결제·주문·송금 문구와 섞이면 계산으로 우회하지 않습니다.
+            boolean riskyWord = flat.contains("결제") || flat.contains("주문")
+                    || flat.contains("송금") || flat.contains("매수")
+                    || flat.contains("매도");
+            if (!riskyWord && price > 0 && percent >= 0 && percent <= 100) {
+                long pay = Math.round(price * (100 - percent) / 100.0);
+                long off = Math.round(price) - pay;
+                Result r = new Result();
+                r.reply = Math.round(price) + "원에서 " + round2(percent)
+                        + "퍼센트 할인하면 " + off + "원 빠져서 "
+                        + pay + "원이에요. 계산만 해 드렸어요.";
+                r.mode = FeatureCatalog.VOICE;
+                return r;
+            }
+        }
+        // 날짜 더하기·요일: "오늘부터 30일 뒤 날짜", "100일 뒤 무슨 요일"
+        {
+            java.util.regex.Matcher add = java.util.regex.Pattern
+                    .compile("(\\d{1,4})일(뒤|후)").matcher(flat);
+            if (add.find() && (flat.contains("날짜") || flat.contains("요일")
+                    || flat.contains("며칠") || flat.contains("무슨"))) {
+                int days = Integer.parseInt(add.group(1));
+                if (days <= 3650) {
+                    java.util.Calendar target =
+                            java.util.Calendar.getInstance();
+                    target.add(java.util.Calendar.DAY_OF_YEAR, days);
+                    java.text.SimpleDateFormat f =
+                            new java.text.SimpleDateFormat(
+                                    "yyyy년 M월 d일 E요일",
+                                    java.util.Locale.KOREA);
+                    Result r = new Result();
+                    r.reply = days + "일 뒤는 " + f.format(target.getTime())
+                            + "이에요.";
+                    r.mode = FeatureCatalog.VOICE;
+                    return r;
+                }
+            }
+        }
+        // 요리 계량 변환: 한국 계량컵 1컵=200밀리리터 기준입니다.
+        {
+            java.util.regex.Matcher cook = java.util.regex.Pattern
+                    .compile("(\\d+(?:\\.\\d+)?)(컵|큰술|작은술|테이블스푼|티스푼)")
+                    .matcher(flat);
+            if (cook.find() && (flat.contains("밀리리터") || flat.contains("ml")
+                    || flat.contains("바꿔") || flat.contains("변환"))) {
+                double v = Double.parseDouble(cook.group(1));
+                String unit = cook.group(2);
+                double ml = unit.equals("컵") ? v * 200
+                        : unit.equals("큰술") || unit.equals("테이블스푼")
+                        ? v * 15 : v * 5;
+                Result r = new Result();
+                r.reply = round2(v) + unit + "은 약 " + round2(ml)
+                        + "밀리리터예요. 계량컵 1컵은 200밀리리터 기준이에요.";
+                r.mode = FeatureCatalog.VOICE;
+                return r;
+            }
+            java.util.regex.Matcher cook2 = java.util.regex.Pattern
+                    .compile("(\\d+(?:\\.\\d+)?)밀리리터").matcher(flat);
+            if (cook2.find() && flat.contains("컵")) {
+                double v = Double.parseDouble(cook2.group(1));
+                Result r = new Result();
+                r.reply = round2(v) + "밀리리터는 약 " + round2(v / 200)
+                        + "컵이에요. 계량컵 1컵은 200밀리리터 기준이에요.";
+                r.mode = FeatureCatalog.VOICE;
+                return r;
+            }
+        }
+        // 시간 더하기: "90분 뒤 몇 시야", "2시간 뒤 몇 시"
+        {
+            java.util.regex.Matcher after = java.util.regex.Pattern
+                    .compile("(\\d{1,3})분뒤|(\\d{1,2})시간뒤").matcher(flat);
+            if (after.find() && (flat.contains("몇시")
+                    || flat.contains("몇시야") || flat.contains("시간이야"))) {
+                int minutes = after.group(1) != null
+                        ? Integer.parseInt(after.group(1))
+                        : Integer.parseInt(after.group(2)) * 60;
+                if (minutes > 0 && minutes <= 1440) {
+                    java.util.Calendar target =
+                            java.util.Calendar.getInstance();
+                    target.add(java.util.Calendar.MINUTE, minutes);
+                    java.text.SimpleDateFormat f =
+                            new java.text.SimpleDateFormat(
+                                    "a h시 m분", java.util.Locale.KOREA);
+                    Result r = new Result();
+                    r.reply = minutes + "분 뒤는 "
+                            + f.format(target.getTime()) + "이에요.";
+                    r.mode = FeatureCatalog.VOICE;
+                    return r;
+                }
+            }
+        }
+        // 오늘 한 줄 할 일: 이 기기 안에만 한 줄로 적어 둡니다.
+        if (flat.contains("한줄할일")) {
+            String key = "today_todo_"
+                    + ((System.currentTimeMillis() + 9L * 3600000L) / 86400000L);
+            android.content.SharedPreferences todoPrefs =
+                    ctx.getSharedPreferences("dongchimi_pet",
+                            Context.MODE_PRIVATE);
+            if (flat.contains("보여") || flat.contains("뭐")
+                    || flat.contains("알려")) {
+                String saved = todoPrefs.getString(key, "");
+                Result r = new Result();
+                r.reply = saved == null || saved.isEmpty()
+                        ? "오늘 한 줄 할 일이 아직 없어요. "
+                                + "오늘 한 줄 할 일로 적을 것을 말해 주세요."
+                        : "오늘 한 줄 할 일이에요. "
+                                + SensitiveGuard.safeEcho(saved);
+                r.mode = FeatureCatalog.VOICE;
+                return r;
+            }
+            String todo = (text == null ? "" : text)
+                    .replace("오늘 한 줄 할 일로", "")
+                    .replace("한 줄 할 일로", "")
+                    .replace("오늘 한 줄 할 일", "")
+                    .replace("한 줄 할 일", "")
+                    .replace("적어 줘", "").replace("적어줘", "")
+                    .replace("기록해 줘", "").replace("기록해줘", "")
+                    .replace("저장해 줘", "").replace("저장해줘", "")
+                    .trim();
+            while (todo.endsWith(".") || todo.endsWith("!")) {
+                todo = todo.substring(0, todo.length() - 1).trim();
+            }
+            Result r = new Result();
+            if (todo.isEmpty()) {
+                r.reply = "오늘 한 줄 할 일로 적을 것을 말해 주세요.";
+            } else {
+                if (todo.length() > 80) todo = todo.substring(0, 80);
+                todoPrefs.edit().putString(key, todo).apply();
+                r.reply = "오늘 한 줄 할 일로 적었어요. "
+                        + SensitiveGuard.safeEcho(todo)
+                        + " 이 기기 안에만 적어 뒀어요.";
+            }
+            r.mode = FeatureCatalog.VOICE;
+            return r;
         }
         // 습관 체크: 물·운동을 했는지 이 기기 안에만 세어 둡니다.
         String todayKey = String.valueOf(
@@ -1313,6 +1572,11 @@ public class Commands {
         if (flat.contains("오늘기록") || flat.contains("기록보여")
                 || flat.contains("기록알려")) {
             StringBuilder sb = new StringBuilder();
+            String todo = prefs.getString("today_todo_" + todayKey, "");
+            if (todo != null && !todo.isEmpty()) {
+                sb.append("한 줄 할 일: ")
+                        .append(SensitiveGuard.safeEcho(todo));
+            }
             for (int no = 481; no <= 497; no++) {
                 String saved = prefs.getString(
                         "record_" + no + "_" + todayKey, "");
@@ -1329,6 +1593,26 @@ public class Commands {
             return r;
         }
         return null;
+    }
+
+    /** 장보기 문장에서 항목만 떼어 냅니다. */
+    private static String shoppingItem(String text) {
+        String item = (text == null ? "" : text)
+                .replace("장보기 목록에서", "").replace("장보기 목록에", "")
+                .replace("장보기에서", "")
+                .replace("장보기에", "").replace("장보기", "")
+                .replace("사야 해요", "").replace("사야 해", "")
+                .replace("사야해요", "").replace("사야해", "")
+                .replace("추가해 줘", "").replace("추가해줘", "")
+                .replace("넣어 줘", "").replace("넣어줘", "")
+                .replace("적어 줘", "").replace("적어줘", "")
+                .replace("빼 줘", "").replace("빼줘", "")
+                .replace("지워 줘", "").replace("지워줘", "")
+                .trim();
+        while (item.endsWith(".") || item.endsWith("!")) {
+            item = item.substring(0, item.length() - 1).trim();
+        }
+        return item;
     }
 
     private static String round2(double v) {

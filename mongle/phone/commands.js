@@ -380,7 +380,9 @@ export function parseTransit(text) {
     || /정류장/.test(t) && /역/.test(t)
     || /버스\s*(?:타고|타서|타면)/.test(t)
     || (/타고|타서/.test(t) && /지하철|전철|역/.test(t) && !!noM)
-    || (/버스/.test(t) && /(언제|몇\s*분|도착|와)/.test(t) && !noM);
+    || (/버스/.test(t) && /(언제|몇\s*분|도착|와)/.test(t) && !noM)
+    || /(?:집|역|회사)(?:에|으로|로)?\s*가는\s*버스/.test(t)
+    || /버스\s*(?:언제\s*와|몇\s*분)/.test(t);
   if (!wantsFlow) return null;
   // 목적지가 집이면 반대 방향, 출발지가 집이면 역 방향이다("집에서 버스 타고 역"과 "버스 타고 집에"를 가른다).
   const dir = /(반대|퇴근|금천구청|독산동\s*방향|집\s*(?:에(?!서)|으로|로|까지|가|갈|가는|$))/.test(t) ? 'on' : 'guro';
@@ -490,8 +492,8 @@ export const BLOCK_STABLE_MS = 2500;
 export function isSensitiveName(text) {
   // 일상 낱말(토스트·페이지·페이스북·타로카드·인증샷)은 민감으로 보지 않는다.
   const t = String(text || '')
-    .replace(/토스트|토스카나|페이지|페이스북|페이스타임|페이퍼|페이징|페이크|페이튼|타로\s*카드|포토\s*카드|카드\s*뉴스|카드\s*게임|인증샷|은행나무/g, ' ');
-  return /(금융|은행|뱅크|뱅킹|증권|카드|결제|비밀번호|인증|보안|송금|이체|계좌|잔액|토스|mpop|페이|지갑|월렛|티머니|신분증|운전면허|여권|금고|농협|신협|수협|미래에셋|키움|업비트|빗썸|코인원|바이낸스|코인베이스|보험|연금|신한|원큐|우체국|캐피탈|자산운용|홈택스|정부24|패스앱|패스|생명보험|손해보험|삼성생명|교보생명|한화생명|미래에셋생명|동양생명|흥국생명|라이나생명|현대해상|메리츠화재|삼성화재|흥국화재|wallet|bank|payment|securities|\bpass\b|\bkb\b|kb국민|kb페이|kbpay)/i.test(t);
+    .replace(/토스트|토스카나|페이지|페이스북|페이스타임|페이퍼|페이징|페이크|페이튼|타로\s*카드|포토\s*카드|카드\s*뉴스|카드\s*게임|인증샷|은행나무|코인\s*노래|주식\s*회사/g, ' ');
+  return /(금융|은행|뱅크|뱅킹|증권|카드|결제|비밀번호|인증|보안|송금|이체|계좌|잔액|토스|mpop|페이|지갑|월렛|티머니|신분증|운전면허|여권|금고|농협|신협|수협|미래에셋|키움|업비트|빗썸|코인원|바이낸스|코인베이스|보험|연금|신한|원큐|우체국|캐피탈|자산운용|홈택스|정부24|패스앱|패스|생명보험|손해보험|삼성생명|교보생명|한화생명|미래에셋생명|동양생명|흥국생명|라이나생명|현대해상|메리츠화재|삼성화재|흥국화재|주식|코인|암호화폐|가상자산|키체인|패스워드|1password|wallet|bank|payment|securities|password|\bpass\b|\bkb\b|kb국민|kb페이|kbpay)/i.test(t);
 }
 
 // 발판 후보 거르기: 너무 작거나, 위에 설 여유(캐릭터 키 1.2배)가 없거나,
@@ -670,9 +672,9 @@ export function planTravel(dx, dy, { urgent = false } = {}) {
 // 같은 기능을 공통 핵심에 올리고, 표면(surface)마다 필요한 것만 연다.
 // mupa: 삼성 패드·폰 오버레이 / dalgi: 아이폰 화면 안 테스트 / luna: 웹 안내
 export const DAEPA_FEATURES = {
-  mupa: { timer: true, calc: true, datetime: true, play: true, quiet: true, transit: true, overlayTap: true, iconGuide: true, webGuide: false },
-  dalgi: { timer: true, calc: true, datetime: true, play: true, quiet: true, transit: true, overlayTap: false, iconGuide: true, webGuide: false },
-  luna: { timer: true, calc: true, datetime: true, play: true, quiet: true, transit: false, overlayTap: false, iconGuide: false, webGuide: true },
+  mupa: { timer: true, calc: true, datetime: true, play: true, quiet: true, unit: true, dday: true, habit: true, today: true, shopping: true, transit: true, overlayTap: true, iconGuide: true, webGuide: false },
+  dalgi: { timer: true, calc: true, datetime: true, play: true, quiet: true, unit: true, dday: true, habit: true, today: true, shopping: true, transit: true, overlayTap: false, iconGuide: true, webGuide: false },
+  luna: { timer: true, calc: true, datetime: true, play: true, quiet: true, unit: true, dday: true, habit: true, today: true, shopping: true, transit: false, overlayTap: false, iconGuide: false, webGuide: true },
 };
 export function featureEnabled(surface, feature) {
   return !!(DAEPA_FEATURES[surface] && DAEPA_FEATURES[surface][feature]);
@@ -762,6 +764,116 @@ export function parseQuiet(text) {
   if (/(다시\s*말해|말\s*걸어도\s*돼|혼잣말\s*(?:해도|다시))/.test(t)) return { action: 'quiet_off' };
   return null;
 }
+
+// 단위 변환: "3킬로미터는 몇 미터", "100센티미터를 미터로 바꿔줘", "72화씨는 섭씨로 몇 도", "10평은 몇 제곱미터"
+const UNIT_DEFS = [
+  { key: 'km', label: '킬로미터', words: ['킬로미터', '키로미터', 'km'], group: 'len', toBase: 1000 },
+  { key: 'm', label: '미터', words: ['미터', 'm'], group: 'len', toBase: 1 },
+  { key: 'cm', label: '센티미터', words: ['센티미터', '센치미터', '센치', 'cm'], group: 'len', toBase: 0.01 },
+  { key: 'mm', label: '밀리미터', words: ['밀리미터', 'mm'], group: 'len', toBase: 0.001 },
+  { key: 'inch', label: '인치', words: ['인치', 'inch'], group: 'len', toBase: 0.0254 },
+  { key: 'kg', label: '킬로그램', words: ['킬로그램', '키로그램', 'kg'], group: 'mass', toBase: 1 },
+  { key: 'g', label: '그램', words: ['그램', 'g'], group: 'mass', toBase: 0.001 },
+  { key: 'lb', label: '파운드', words: ['파운드', 'lb'], group: 'mass', toBase: 0.45359237 },
+  { key: 'l', label: '리터', words: ['리터', 'l'], group: 'vol', toBase: 1 },
+  { key: 'ml', label: '밀리리터', words: ['밀리리터', 'ml'], group: 'vol', toBase: 0.001 },
+  { key: 'pyeong', label: '평', words: ['평'], group: 'area', toBase: 3.305785 },
+  { key: 'sqm', label: '제곱미터', words: ['제곱미터', '헤베', '㎡', 'm2'], group: 'area', toBase: 1 },
+];
+function unitByWord(w) {
+  const s = String(w || '').toLowerCase();
+  return UNIT_DEFS.find((u) => u.words.some((x) => x.toLowerCase() === s)) || null;
+}
+export function parseUnit(text) {
+  const t = String(text || '').trim();
+  // 온도: "72화씨는 섭씨로", "25섭씨는 화씨로 몇 도"
+  let m = t.match(/(-?\d+(?:\.\d+)?)\s*(화씨|섭씨)(?:는|은|를|을)?\s*(화씨|섭씨)(?:로|으로)?/);
+  if (m && m[2] !== m[3]) {
+    const v = Number(m[1]);
+    const result = m[2] === '화씨' ? (v - 32) * 5 / 9 : v * 9 / 5 + 32;
+    return { action: 'unit', text: `${m[1]}${m[2]}는 ${formatCalcResult(Math.round(result * 10) / 10)}${m[3]}예요.` };
+  }
+  const words = UNIT_DEFS.flatMap((u) => u.words).sort((a, b) => b.length - a.length)
+    .map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+  m = t.match(new RegExp(`(-?\\d+(?:\\.\\d+)?)\\s*(${words})(?:는|은|를|을|이|가)?\\s*(?:몇\\s*)?(${words})(?:로|으로|인가요|예요|이에요|야)?(?:\\s*(?:바꿔|변환해|알려)(?:줘|주세요)?)?\\??$`, 'i'));
+  if (!m) return null;
+  const from = unitByWord(m[2]), to = unitByWord(m[3]);
+  if (!from || !to || from.group !== to.group || from.key === to.key) return null;
+  const result = Number(m[1]) * from.toBase / to.toBase;
+  const batchim = (from.label.charCodeAt(from.label.length - 1) - 0xac00) % 28 !== 0;
+  return { action: 'unit', text: `${m[1]}${from.label}${batchim ? '은' : '는'} ${formatCalcResult(result)}${to.label}예요.` };
+}
+// 디데이: "크리스마스까지 며칠 남았어", "12월 25일까지 며칠", "2027년 1월 1일 디데이"
+const DDAY_NAMED = { '크리스마스': [12, 25], '성탄절': [12, 25], '새해': [1, 1], '신정': [1, 1], '어린이날': [5, 5], '광복절': [8, 15], '개천절': [10, 3], '한글날': [10, 9], '현충일': [6, 6] };
+export function parseDday(text) {
+  const t = String(text || '').trim();
+  let m = t.match(/(?:(\d{4})년\s*)?(\d{1,2})월\s*(\d{1,2})일(?:까지)?\s*(?:디데이|며칠|몇\s*일|남았)/);
+  if (!m) m = t.match(/디데이\s*(?:(\d{4})년\s*)?(\d{1,2})월\s*(\d{1,2})일/);
+  if (m) {
+    const month = Number(m[2]), day = Number(m[3]);
+    if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+    return { action: 'dday', label: `${month}월 ${day}일`, year: m[1] ? Number(m[1]) : 0, month, day };
+  }
+  for (const [name, [month, day]] of Object.entries(DDAY_NAMED)) {
+    if (t.includes(name) && /(디데이|며칠|몇\s*일|남았|까지)/.test(t)) {
+      return { action: 'dday', label: name, year: 0, month, day };
+    }
+  }
+  return null;
+}
+export function formatDday(cmd, now = new Date()) {
+  const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  let target = new Date(cmd.year || now.getFullYear(), cmd.month - 1, cmd.day);
+  if (target.getMonth() !== cmd.month - 1 || target.getDate() !== cmd.day) return '그 날짜는 달력에 없어요. 다시 말해 주세요.';
+  if (!cmd.year && target < base) target = new Date(now.getFullYear() + 1, cmd.month - 1, cmd.day);
+  const diff = Math.round((target - base) / 86400000);
+  const when = `${target.getFullYear()}년 ${target.getMonth() + 1}월 ${target.getDate()}일`;
+  if (diff === 0) return `오늘이 ${cmd.label}(${when})이에요. 디데이예요!`;
+  if (diff > 0) return `${cmd.label}(${when})까지 ${diff}일 남았어요.`;
+  return `${cmd.label}(${when})은 ${-diff}일 전이었어요.`;
+}
+// 습관 체크·오늘 기록·장보기 목록: 이 기기 안에만 저장한다. 민감한 문장은 parseLocal 앞단에서 이미 막힌다.
+function tidyItem(s) {
+  return String(s || '').replace(/^(?:오늘|내일)\s*/, '').replace(/\s*(?:좀|꼭)\s*$/, '').trim().slice(0, 60);
+}
+export function parseHabit(text) {
+  const t = String(text || '').trim();
+  if (/습관\s*(?:목록|뭐|무엇|보여|알려|체크한\s*거)/.test(t) && !/체크해/.test(t)) return { action: 'habit_list' };
+  let m = t.match(/^(.+?)\s*습관\s*(?:체크|완료|했어|했다)(?:해줘|해|했어요)?$/);
+  if (m) { const item = tidyItem(m[1]); if (item) return { action: 'habit_check', item }; }
+  m = t.match(/^습관\s*(?:체크|완료)\s*[:：]?\s*(.+)$/);
+  if (m) { const item = tidyItem(m[1]); if (item) return { action: 'habit_check', item }; }
+  return null;
+}
+export function parseToday(text) {
+  const t = String(text || '').trim();
+  if (/오늘\s*(?:기록|한\s*일)\s*(?:보여|알려|뭐|무엇|목록)/.test(t)) return { action: 'today_list' };
+  let m = t.match(/^오늘\s*기록\s*[:：]\s*(.+)$/);
+  if (m) { const item = tidyItem(m[1]); if (item) return { action: 'today_add', item }; }
+  m = t.match(/^(.+?)\s*오늘\s*(?:기록|한\s*일)(?:에)?\s*(?:넣어|추가해|적어)(?:줘|주세요)?$/);
+  if (m) { const item = tidyItem(m[1]); if (item) return { action: 'today_add', item }; }
+  m = t.match(/^오늘\s*(?:한\s*일\s*)?기록해(?:줘|주세요)?\s*[:：]?\s*(.+)$/);
+  if (m) { const item = tidyItem(m[1]); if (item) return { action: 'today_add', item }; }
+  return null;
+}
+export function parseShopping(text) {
+  const t = String(text || '').trim();
+  if (/장보기\s*(?:목록\s*)?(?:비워|지워|초기화)/.test(t)) return { action: 'shopping_clear' };
+  if (/장보기\s*(?:목록\s*)?(?:보여|알려|뭐|무엇)/.test(t)) return { action: 'shopping_list' };
+  let m = t.match(/^장보기\s*목록(?:에서)?\s*(.+?)\s*(?:빼|지워|삭제해)(?:줘|주세요)?$/);
+  if (m) { const item = tidyItem(m[1]); if (item) return { action: 'shopping_remove', item }; }
+  m = t.match(/^(.+?)\s*장보기\s*목록(?:에서)?\s*(?:빼|지워|삭제해)(?:줘|주세요)?$/);
+  if (m) { const item = tidyItem(m[1]); if (item) return { action: 'shopping_remove', item }; }
+  m = t.match(/^장보기\s*목록(?:에)?\s*(.+?)\s*(?:넣어|추가해|적어)(?:줘|주세요)?$/);
+  if (m) { const item = tidyItem(m[1]); if (item) return { action: 'shopping_add', item }; }
+  m = t.match(/^(.+?)\s*장보기\s*목록(?:에)?\s*(?:넣어|추가해|적어)(?:줘|주세요)?$/);
+  if (m) { const item = tidyItem(m[1]); if (item) return { action: 'shopping_add', item }; }
+  m = t.match(/^장보기\s*[:：]\s*(.+)$/);
+  if (m) { const item = tidyItem(m[1]); if (item) return { action: 'shopping_add', item }; }
+  return null;
+}
+
 export function parseDaepaFeature(text) {
-  return parseTimer(text) || parseCalc(text) || parseDateTime(text) || parsePlay(text) || parseQuiet(text);
+  return parseShopping(text) || parseHabit(text) || parseToday(text) || parseDday(text) || parseUnit(text)
+    || parseTimer(text) || parseCalc(text) || parseDateTime(text) || parsePlay(text) || parseQuiet(text);
 }

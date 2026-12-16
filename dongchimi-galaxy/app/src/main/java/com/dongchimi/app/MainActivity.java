@@ -378,6 +378,8 @@ public class MainActivity extends Activity {
             for (String key : prefs.getAll().keySet()) {
                 if (key.startsWith("record_") || key.startsWith("mood_")
                         || key.startsWith("diary_") || key.equals("shopping")
+                        || key.startsWith("habit_")
+                        || key.startsWith("today_todo_")
                         || key.equals("parking")) {
                     editor.remove(key);
                 }
