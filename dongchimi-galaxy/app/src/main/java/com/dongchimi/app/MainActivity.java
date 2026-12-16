@@ -52,6 +52,10 @@ public class MainActivity extends Activity {
     // 설정 화면이 앞에 있을 때만 늦은 자동 시작 약속을 실행합니다.
     // 다른 앱으로 나간 뒤 늦게 실행돼 숨김·종료 억제를 풀지 않게 합니다.
     private boolean mainForeground = false;
+    // 글자 크기·화면 밀도·다크 모드·언어 변경으로 화면이 재생성된
+    // 첫 복귀입니다. 사용자가 동치미를 새로 연 것이 아니므로, 이
+    // 복귀만으로 딸기를 띄우거나 이름 호출 무장을 되돌리지 않습니다.
+    private boolean recreatedFirstResume = false;
     private boolean micAskedInGuide = false;
     private boolean accessibilitySkipped = false;
     private static final int REQ_MIC_GUIDE = 4;
@@ -63,6 +67,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        recreatedFirstResume = savedInstanceState != null;
 
         ScrollView scroll = new ScrollView(this);
         LinearLayout root = new LinearLayout(this);
@@ -1001,7 +1006,13 @@ public class MainActivity extends Activity {
                 .getBoolean("pet_hidden", false);
         boolean setUpBefore = getSharedPreferences("dongchimi_pet", MODE_PRIVATE)
                 .getBoolean("pet_started_once", false);
-        if (!hidden && setUpBefore && Settings.canDrawOverlays(this)
+        // 재생성된 첫 복귀는 사용자가 새로 연 것이 아닙니다. 권한을
+        // 다시 허용한 뒤 글자 크기만 바꿔도 상시 마이크가 되살아나지
+        // 않게, 자동 띄우기와 무장 복귀를 이번 한 번만 건너뜁니다.
+        boolean recreatedResume = recreatedFirstResume;
+        recreatedFirstResume = false;
+        if (!recreatedResume && !hidden && setUpBefore
+                && Settings.canDrawOverlays(this)
                 && !OverlayService.isRunning() && !pendingStart) {
             // 설정을 보러 연 경우까지 화면을 내려 버리지 않습니다.
             status.postDelayed(() -> {
@@ -1020,7 +1031,7 @@ public class MainActivity extends Activity {
         // 무장을 돌려줍니다. 권한을 다시 허용한 것만으로는 상시
         // 마이크가 되살아나지 않고, 직접 열어 확인한 뒤에만 켜집니다.
         // 숨긴 상태에서는 보내지 않습니다.
-        if (!hidden && OverlayService.isRunning()
+        if (!recreatedResume && !hidden && OverlayService.isRunning()
                 && getSharedPreferences("dongchimi_pet", MODE_PRIVATE)
                         .getBoolean("wake_listening", false)) {
             try {

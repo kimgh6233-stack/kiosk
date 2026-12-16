@@ -64,14 +64,31 @@ public class VoiceActivity extends Activity {
     private static final int REQ_MIC = 21;
     private static VoiceActivity runningVoice;
 
+    /**
+     * 마이크 끄기는 게시된 약속 뒤로 미루지 않습니다. 메인 스레드에서
+     * 온 숨김·금융 신호는 그 자리에서 인식기를 취소·파괴합니다.
+     * 화면 닫기만 게시해, 접근성 검사 도중에 화면이 닫히지 않게 합니다.
+     */
+    private static void stopMicNow(VoiceActivity v) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            v.explicitListenArmed = false;
+            v.stopRecognizerNow();
+            v.stopAlive();
+        } else {
+            v.handler.post(() -> {
+                v.explicitListenArmed = false;
+                v.stopRecognizerNow();
+                v.stopAlive();
+            });
+        }
+    }
+
     /** 숨기기가 정해지면 듣는 중 음성 화면을 바로 닫습니다. */
     public static void finishFromHide() {
         VoiceActivity v = runningVoice;
         if (v == null) return;
+        stopMicNow(v);
         v.handler.post(() -> {
-            v.explicitListenArmed = false;
-            v.stopRecognizerNow();
-            v.stopAlive();
             if (!v.isFinishing()) v.finish();
         });
     }
@@ -86,10 +103,8 @@ public class VoiceActivity extends Activity {
     public static void finishFromSensitive() {
         VoiceActivity v = runningVoice;
         if (v == null) return;
+        stopMicNow(v);
         v.handler.post(() -> {
-            v.explicitListenArmed = false;
-            v.stopRecognizerNow();
-            v.stopAlive();
             if (!v.handled && !v.isFinishing()) v.finish();
         });
     }
@@ -410,6 +425,21 @@ public class VoiceActivity extends Activity {
         }
         if (ChatTapService.isSensitiveScreen()) {
             finish();
+            return;
+        }
+        String pendingWho = intent == null ? null
+                : intent.getStringExtra("pending_call_who");
+        if (pendingWho != null && !pendingWho.isEmpty()) {
+            // 전화 요청으로 다시 열린 화면입니다. 일반 듣기로 취급해
+            // 마이크부터 켜지 않고, 새 화면으로 열어 연락처 흐름을
+            // 처음부터 타게 합니다.
+            explicitListenArmed = false;
+            stopRecognizerNow();
+            stopAlive();
+            Intent fresh = new Intent(this, VoiceActivity.class);
+            fresh.putExtra("pending_call_who", pendingWho);
+            finish();
+            try { startActivity(fresh); } catch (Exception ignored) { }
             return;
         }
         if (intent != null

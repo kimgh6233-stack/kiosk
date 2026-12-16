@@ -4967,6 +4967,60 @@ public class Commands {
             r.reply = "벡터 투영 길이는 약 " + round2(proj) + "이에요.";
             return r;
         }
+        // 행렬 차(33차 추가): "행렬차 1 2 3 4 5 6 7 8"은
+        // [[1,2],[3,4]]에서 [[5,6],[7,8]]을 뺀 [[-4,-4],[-4,-4]]입니다.
+        if (flat.contains("행렬차") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 8) { r.reply = "행렬 성분 여덟 개를 말해 주세요. 예를 들면 행렬차 1 2 3 4 5 6 7 8이에요."; return r; }
+            r.reply = "행렬 차는 ((" + round2(n.get(0) - n.get(4))
+                    + ", " + round2(n.get(1) - n.get(5)) + "), ("
+                    + round2(n.get(2) - n.get(6)) + ", "
+                    + round2(n.get(3) - n.get(7)) + "))이에요.";
+            return r;
+        }
+        // 역행렬(33차 추가): "역행렬 1 2 3 4"는 행렬식이 -2라
+        // [[-2,1],[1.5,-0.5]]입니다. 행렬식이 0이면 안내만 합니다.
+        if (flat.contains("역행렬") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            double det = n.size() < 4 ? 0
+                    : n.get(0) * n.get(3) - n.get(1) * n.get(2);
+            if (n.size() < 4 || det == 0) { r.reply = "행렬식이 0이 아닌 행렬 성분 네 개를 말해 주세요. 예를 들면 역행렬 1 2 3 4예요."; return r; }
+            r.reply = "역행렬은 약 ((" + round2(n.get(3) / det)
+                    + ", " + round2(-n.get(1) / det) + "), ("
+                    + round2(-n.get(2) / det) + ", "
+                    + round2(n.get(0) / det) + "))이에요.";
+            return r;
+        }
+        // 켤레복소수(33차 추가): "켤레복소수 3 4"는 3-4i입니다.
+        if (flat.contains("켤레복소수") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 2) { r.reply = "실수부와 허수부 두 개를 말해 주세요. 예를 들면 켤레복소수 3 4예요."; return r; }
+            double im = -n.get(1);
+            r.reply = "켤레복소수는 약 " + round2(n.get(0))
+                    + (im < 0 ? " - " + round2(-im) : " + " + round2(im))
+                    + "i예요.";
+            return r;
+        }
+        // 벡터 사이각(33차 추가): "벡터사이각 1 0 0 1"은 90도입니다.
+        // 한쪽이라도 0 벡터면 안내만 하고 계산하지 않습니다.
+        if (flat.contains("벡터사이각") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            double lenA = n.size() < 4 ? 0
+                    : Math.hypot(n.get(0), n.get(1));
+            double lenB = n.size() < 4 ? 0
+                    : Math.hypot(n.get(2), n.get(3));
+            if (n.size() < 4 || lenA == 0 || lenB == 0) { r.reply = "0이 아닌 벡터 성분 네 개를 말해 주세요. 예를 들면 벡터사이각 1 0 0 1이에요."; return r; }
+            double cos = (n.get(0) * n.get(2) + n.get(1) * n.get(3))
+                    / (lenA * lenB);
+            cos = Math.max(-1.0, Math.min(1.0, cos));
+            double deg = Math.toDegrees(Math.acos(cos));
+            r.reply = "벡터 사이각은 약 " + round2(deg) + "도예요.";
+            return r;
+        }
         // 원 넓이·둘레만 말하고 반지름·지름을 안 말하면 안내합니다.
         if ((flat.contains("원넓이") || flat.contains("원둘레"))
                 && !flat.contains("싫")) {

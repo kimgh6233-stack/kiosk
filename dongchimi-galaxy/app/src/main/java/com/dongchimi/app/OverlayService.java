@@ -289,6 +289,15 @@ public class OverlayService extends Service {
         OverlayService service = running;
         if (service == null || service.destroyed) return;
         service.foregroundHidden = hidden;
+        if (effectiveHidden) {
+            // 설정·음성 화면 뒤에서 오버레이 마이크가 게시된 약속을
+            // 기다리며 켜져 있지 않게 그 자리에서 끕니다.
+            runMicStopNow(service, () -> {
+                service.handler.removeCallbacks(service.wakeRetry);
+                service.stopWakeListening();
+                service.cancelInlineListening();
+            });
+        }
         service.handler.post(() -> {
             if (service.destroyed) return;
             // 설정·음성 화면이 뜨는 동안 터치 종료 신호를 놓치면
@@ -352,6 +361,15 @@ public class OverlayService extends Service {
         if (hidden) VoiceActivity.finishFromSensitive();
         OverlayService service = running;
         if (service == null || service.destroyed) return;
+        if (hidden) {
+            // 오버레이 마이크도 게시된 숨김 약속을 기다리지 않고
+            // 그 자리에서 끕니다. 상태 반영은 아래 약속이 마저 합니다.
+            runMicStopNow(service, () -> {
+                service.handler.removeCallbacks(service.wakeRetry);
+                service.stopWakeListening();
+                service.cancelInlineListening();
+            });
+        }
         service.handler.post(() -> {
             if (service.destroyed) return;
             boolean wasHidden = service.sensitiveHidden;
@@ -460,6 +478,22 @@ public class OverlayService extends Service {
                         ChatTapService.lastForegroundPackage());
     }
 
+    /**
+     * 마이크 끄기는 게시된 약속 뒤로 미루지 않습니다. 메인 스레드에서
+     * 온 신호(숨김·금융 화면·접근성 꺼짐·이름 호출 끄기)는 그 자리에서
+     * 인식기를 취소·파괴하고, 다른 스레드에서 온 신호만 게시합니다.
+     * 화면 전체를 훑는 검사가 메인 큐 앞에 쌓여 있어도 마이크가
+     * 그 검사가 끝날 때까지 켜져 있지 않게 하기 위해서입니다.
+     */
+    private static void runMicStopNow(OverlayService service,
+                                      Runnable stop) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            stop.run();
+        } else {
+            service.handler.post(stop);
+        }
+    }
+
     /** 숨기기·종료가 정해진 순간 이름 부르기와 직접 듣기를 모두 끕니다. */
     private void stopAllListeningNow() {
         wakeArmedThisInstance = false;
@@ -478,7 +512,7 @@ public class OverlayService extends Service {
         // 재시작 타이머가 먼저 실행돼도 막히도록 표시를 먼저 세웁니다.
         service.wakeArmedThisInstance = false;
         service.micSuppressed = true;
-        service.handler.post(service::stopAllListeningNow);
+        runMicStopNow(service, service::stopAllListeningNow);
     }
 
     /** 접근성이 켜지면 상시 듣기 자격을 돌려주고, 직접 켜 둔 경우에만 다시 시작합니다. */
@@ -508,7 +542,7 @@ public class OverlayService extends Service {
         // 다만 이름 호출을 켤 때부터 접근성이 꺼져 있던 경우는 이
         // 신호가 오지 않으므로, 접근성을 처음 켜면 그대로 이어집니다.
         service.wakeArmedThisInstance = false;
-        service.handler.post(() -> {
+        runMicStopNow(service, () -> {
             service.handler.removeCallbacks(service.wakeRetry);
             service.stopWakeListening();
             service.cancelInlineListening();
@@ -524,7 +558,7 @@ public class OverlayService extends Service {
         // 않게 하기 위해서입니다. 다시 켜려면 설정 버튼으로
         // 직접 켜야 합니다.
         service.wakeArmedThisInstance = false;
-        service.handler.post(() -> {
+        runMicStopNow(service, () -> {
             service.handler.removeCallbacks(service.wakeRetry);
             service.stopWakeListening();
         });

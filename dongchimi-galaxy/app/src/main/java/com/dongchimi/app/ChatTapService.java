@@ -46,6 +46,9 @@ public class ChatTapService extends AccessibilityService {
     private static volatile long foregroundAt = 0L;
     // 보안 창이라 내용을 못 읽는 상태가 이어진 시간입니다.
     private long rootNullSince = 0L;
+    // 분할 화면 옆 창이 보안 창이라 내용을 못 읽는 상태가 이어진
+    // 시간입니다. 옆 창을 확인할 수 없으면 숨김을 풀지 않습니다.
+    private long otherRootNullSince = 0L;
     private final Handler handler = new Handler(Looper.getMainLooper());
     // 투명 블록 상태입니다. 화면이 2.5초 이상 안정될 때만 확정합니다.
     private java.util.List<TransparentBlocks.Block> candidateBlocks =
@@ -549,9 +552,10 @@ public class ChatTapService extends AccessibilityService {
     }
 
     private boolean otherSensitiveWindowVisible(String excludePkg) {
+        boolean unverifiableWindow = false;
         try {
             java.util.List<AccessibilityWindowInfo> windows = getWindows();
-            if (windows == null) return false;
+            if (windows == null) return sensitiveScreen;
             for (AccessibilityWindowInfo w : windows) {
                 if (w == null) continue;
                 try {
@@ -560,13 +564,30 @@ public class ChatTapService extends AccessibilityService {
                         continue;
                     }
                     AccessibilityNodeInfo root = w.getRoot();
-                    if (root == null) continue;
+                    if (root == null) {
+                        // 분할 화면 옆의 보안 창(금융 앱 등)은 내용을
+                        // 못 읽어 뿌리가 없을 수 있습니다. 확인할 수
+                        // 없는 앱 창이 있으면 숨김을 풀지 않습니다.
+                        // 키보드·시스템·구분선 창은 앱 창이 아닙니다.
+                        if (w.getType()
+                                == AccessibilityWindowInfo.TYPE_APPLICATION) {
+                            unverifiableWindow = true;
+                        }
+                        continue;
+                    }
                     try {
                         CharSequence pkgCs = root.getPackageName();
                         String pkg = pkgCs == null ? ""
                                 : pkgCs.toString();
-                        if (pkg.isEmpty()
-                                || pkg.equals(getPackageName())
+                        if (pkg.isEmpty()) {
+                            if (w.getType()
+                                    == AccessibilityWindowInfo
+                                            .TYPE_APPLICATION) {
+                                unverifiableWindow = true;
+                            }
+                            continue;
+                        }
+                        if (pkg.equals(getPackageName())
                                 || pkg.equals(excludePkg)
                                 || pkg.contains("systemui")
                                 || pkg.contains("inputmethod")) {
@@ -574,6 +595,7 @@ public class ChatTapService extends AccessibilityService {
                         }
                         if (isFinancePackage(pkg)
                                 || detectSensitiveScreen(root, pkg)) {
+                            otherRootNullSince = 0L;
                             return true;
                         }
                     } finally {
@@ -587,7 +609,22 @@ public class ChatTapService extends AccessibilityService {
             // 판정에 실패하면 기존 숨김 상태를 풀지 않습니다.
             return sensitiveScreen;
         }
-        return false;
+        if (!unverifiableWindow) {
+            otherRootNullSince = 0L;
+            return false;
+        }
+        // 창이 뜨는 순간의 일시적인 빈 뿌리로 바로 숨지는 않되,
+        // 확인할 수 없는 옆 창이 이어지면 보안 창으로 보고 숨습니다.
+        // 그 사이에는 기존 숨김 상태를 풀지 않고 다시 검사합니다.
+        long now = System.currentTimeMillis();
+        if (otherRootNullSince == 0L) {
+            otherRootNullSince = now;
+            handler.postDelayed(
+                    () -> evaluateSensitiveScreen(true), 900L);
+            return sensitiveScreen;
+        }
+        if (now - otherRootNullSince > 800L) return true;
+        return sensitiveScreen;
     }
 
     /** 옆 창이 민감하지 않을 때만 숨김을 풉니다. */
