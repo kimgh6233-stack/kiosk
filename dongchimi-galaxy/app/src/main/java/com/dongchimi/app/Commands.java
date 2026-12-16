@@ -705,6 +705,11 @@ public class Commands {
             r.reply = "알겠어요. 얌전히 있을게요.";
             return r;
         }
+        if (flat.contains("발바닥보여")) {
+            r.action = "sole";
+            r.reply = "여기 있어요. 왼쪽 발바닥 고유번호예요.";
+            return r;
+        }
         if (flat.contains("애교")) {
             r.action = "play";
             r.reply = "헤헤, 여기 있어요. 저랑 같이 놀아요. 사랑해요!";

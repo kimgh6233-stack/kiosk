@@ -1440,7 +1440,7 @@ public class OverlayService extends Service {
         CharacterStore.applyCharacter(pet, savedCharacter, R.drawable.idle);
         root.addView(pet, new LinearLayout.LayoutParams(sdp(PET_W_DP), sdp(PET_H_DP)));
 
-        // 고유번호는 발목 스프라이트 이미지 자체에 새겨져 있습니다.
+        // 고유번호는 왼쪽 발바닥 스프라이트 이미지 자체에 등급 색으로 새겨져 있습니다.
 
         int type = Build.VERSION.SDK_INT >= 26
                 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -4452,6 +4452,7 @@ public class OverlayService extends Service {
                 && (flat.contains("내려줘") || flat.contains("올려줘"))) {
             return true;
         }
+        if (flat.contains("발바닥보여")) return true;
         if (flat.contains("춤춰줘") || flat.contains("춤춰봐")) return true;
         if (flat.contains("몇시야") || flat.contains("오늘며칠")) return true;
         if (flat.contains("주차") && flat.contains("어디")) return true;
@@ -5080,6 +5081,11 @@ public class OverlayService extends Service {
     /** 캐릭터 행동·움직임형 기능을 딸기가 직접 몸으로 보여 줍니다. */
     private void performCharacterAction(String act) {
         if (destroyed || pet == null) return;
+        if ("sole".equals(act)) {
+            // 음성 "발바닥 보여 줘": 금융·결제·비밀번호 화면에서는 실행하지 않습니다.
+            if (!sensitiveHidden && !overlayBlocked()) soleYawn();
+            return;
+        }
         if ("dance".equals(act) || "sing".equals(act) || "play".equals(act)) {
             danceAndMutter();
         } else if ("walk".equals(act)) {

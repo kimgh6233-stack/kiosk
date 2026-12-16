@@ -7757,3 +7757,7 @@ setInterval(function(){var now=Date.now();if(document.hidden)return;
  e.style.transform='rotate(-9deg) translateY(-7px) scale(1.03,.97)';
  setTimeout(function(){if(Date.now()-last>=60000)stop();},2600);
 },5000);})();
+
+// 음성 명령: "발바닥 보여 줘" 하면 왼쪽 발바닥 고유번호를 보여 줍니다. 금융·결제·비밀번호 화면에서는 실행하지 않습니다.
+window.__daepaShowSole=function(){if(document.querySelector('.dc-hidden'))return false;var e=document.querySelector('#pet img')||document.querySelector('#pet svg')||document.querySelector('#pet');if(!e)return false;e.style.transition='transform .9s ease-in-out';e.style.transformOrigin='50% 92%';e.style.transform='rotate(-12deg) translateY(-10px) scale(1.08,.94)';setTimeout(function(){e.style.transform='';},3200);return true;};
+document.addEventListener('daepa-voice',function(ev){var t=String((ev&&ev.detail)||'').replace(/\s+/g,'');if(t.indexOf('발바닥보여')>=0)window.__daepaShowSole();});
