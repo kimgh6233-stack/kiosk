@@ -1,0 +1,1157 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1E4340">
+<meta name="description" content="동물 타로 · 매일 아침 7시 행운, 밤 10시 그 사람의 속마음. 가입 없이 무료 3장 뽑기, 크몽 1:1 심층 리딩.">
+<title>kingcarrot타로 · 오늘 밤, 당신의 마음을 읽는 수호 동물</title>
+<style>
+@font-face{font-family:'Hahmlet';src:url('fonts/Hahmlet-500.woff') format('woff');font-weight:500;font-style:normal;font-display:swap}
+@font-face{font-family:'Hahmlet';src:url('fonts/Hahmlet-700.woff') format('woff');font-weight:700;font-style:normal;font-display:swap}
+:root{
+  /* 자연 색감 (IMG_1089: 예당호 청록 · 숲 모스 · 꽃기린 로즈 · 꽃사과 앰버) */
+  --teal-deep:#1F4E56;
+  --teal:#2D6B6E;
+  --teal-ink:#0E2A2C;
+  --moss:#3D5A3C;
+  --olive:#566B36;
+  --rose:#8F4455;
+  --amber:#C89248;
+  --cream:#F7F0E2;
+  --cream-2:#EAE0CC;
+  --cream-3:#CFC6AE;
+  --gold:#E2C285;
+  --gold-2:#F5E2B4;
+  --gold-deep:#B48D4A;
+  --mute:#A9BCB6;
+  --glass:rgba(247,240,226,.10);
+  --glass-2:rgba(12,44,44,.34);
+  --line:rgba(245,226,180,.30);
+  --line-soft:rgba(245,226,180,.16);
+  --f-serif:'Hahmlet','Noto Serif CJK KR','Apple SD Gothic Neo',serif;
+  --f-sans:'Pretendard',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans CJK KR',sans-serif;
+  --pad:clamp(18px,5vw,48px);
+  --r:18px;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth;color-scheme:dark}
+body{
+  margin:0;min-height:100%;overflow-x:hidden;
+  font-family:var(--f-sans);font-size:16px;line-height:1.72;color:var(--cream);
+  background:#1E4340;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+}
+::selection{background:rgba(226,194,133,.32);color:#fff}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
+img{display:block;max-width:100%}
+:focus-visible{outline:1px solid var(--gold-2);outline-offset:4px}
+
+/* ───────────────── 자연 메시 그라데이션 배경 ───────────────── */
+.bg{
+  position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;
+  background:
+    radial-gradient(70% 50% at 12% 0%,rgba(56,148,156,1) 0%,rgba(31,78,86,0) 64%),
+    radial-gradient(54% 36% at 98% -6%,rgba(248,204,140,.88) 0%,rgba(200,146,72,0) 64%),
+    radial-gradient(58% 32% at -10% 40%,rgba(178,116,146,.8) 0%,rgba(143,68,85,0) 66%),
+    radial-gradient(52% 28% at -14% 62%,rgba(150,92,116,.62) 0%,rgba(122,90,120,0) 68%),
+    radial-gradient(56% 30% at 108% 52%,rgba(160,194,104,.72) 0%,rgba(86,107,54,0) 64%),
+    radial-gradient(74% 42% at 14% 106%,rgba(104,142,86,.92) 0%,rgba(61,90,60,0) 66%),
+    radial-gradient(66% 40% at 100% 104%,rgba(248,204,140,.85) 0%,rgba(200,146,72,0) 64%),
+    linear-gradient(168deg,#14454E 0%,#1C4C44 40%,#214636 74%,#1E4440 100%);
+}
+.blob{position:absolute;border-radius:50%;filter:blur(46px);will-change:transform;opacity:.5;mix-blend-mode:screen}
+.b-teal{width:44vmax;height:44vmax;left:-16vmax;top:-14vmax;
+  background:radial-gradient(circle at 50% 50%,rgba(70,160,170,.8) 0%,rgba(31,78,86,0) 70%);
+  animation:drift-a 42s ease-in-out infinite alternate}
+.b-moss{width:38vmax;height:38vmax;left:-6vmax;bottom:-14vmax;opacity:.55;
+  background:radial-gradient(circle at 50% 50%,rgba(120,158,96,.8) 0%,rgba(61,90,60,0) 70%);
+  animation:drift-b 50s ease-in-out infinite alternate}
+.b-olive{width:34vmax;height:34vmax;right:-12vmax;top:34vmax;opacity:.5;
+  background:radial-gradient(circle at 50% 50%,rgba(160,192,104,.75) 0%,rgba(86,107,54,0) 70%);
+  animation:drift-c 46s ease-in-out infinite alternate}
+.b-rose{width:34vmax;height:34vmax;left:-12vmax;top:24vmax;opacity:.45;
+  background:radial-gradient(circle at 50% 50%,rgba(214,136,156,.8) 0%,rgba(143,68,85,0) 70%);
+  animation:drift-d 58s ease-in-out infinite alternate}
+.b-amber{width:36vmax;height:36vmax;right:-14vmax;bottom:-8vmax;opacity:.55;
+  background:radial-gradient(circle at 50% 50%,rgba(250,206,142,.8) 0%,rgba(200,146,72,0) 70%);
+  animation:drift-e 40s ease-in-out infinite alternate}
+.b-cream{width:26vmax;height:26vmax;left:34vmax;top:-4vmax;opacity:.4;
+  background:radial-gradient(circle at 50% 50%,rgba(255,242,214,.7) 0%,rgba(240,220,180,0) 68%);
+  animation:drift-f 36s ease-in-out infinite alternate}
+.b-deep{width:40vmax;height:40vmax;right:-20vmax;bottom:-16vmax;opacity:.45;mix-blend-mode:normal;
+  background:radial-gradient(circle at 50% 50%,rgba(24,76,88,.6) 0%,rgba(31,78,86,0) 72%);
+  animation:drift-a 54s ease-in-out infinite alternate-reverse}
+@keyframes drift-a{0%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(6vmax,4vmax,0) scale(1.08)}100%{transform:translate3d(-3vmax,7vmax,0) scale(.96)}}
+@keyframes drift-b{0%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(8vmax,-3vmax,0) scale(1.1)}100%{transform:translate3d(2vmax,-8vmax,0) scale(.94)}}
+@keyframes drift-c{0%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(-6vmax,5vmax,0) scale(1.06)}100%{transform:translate3d(-9vmax,-2vmax,0) scale(.98)}}
+@keyframes drift-d{0%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(-5vmax,-6vmax,0) scale(1.12)}100%{transform:translate3d(4vmax,-3vmax,0) scale(.95)}}
+@keyframes drift-e{0%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(-7vmax,-4vmax,0) scale(1.09)}100%{transform:translate3d(3vmax,-7vmax,0) scale(.97)}}
+@keyframes drift-f{0%{transform:translate3d(0,0,0) scale(1)}100%{transform:translate3d(-4vmax,6vmax,0) scale(1.14)}}
+.veil{
+  position:absolute;inset:0;
+  background:
+    radial-gradient(130% 76% at 50% 6%,rgba(12,42,44,0) 0%,rgba(12,42,44,.1) 62%,rgba(10,32,34,.28) 100%),
+    linear-gradient(180deg,rgba(10,34,36,.16) 0%,rgba(10,34,36,0) 28%,rgba(10,34,36,0) 74%,rgba(9,30,31,.28) 100%);
+}
+.grain{
+  position:fixed;inset:0;z-index:3;pointer-events:none;opacity:.045;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ───────────────── 공통 ───────────────── */
+.wrap{width:100%;max-width:1140px;margin:0 auto;padding:0 var(--pad);position:relative;z-index:1}
+.glass{
+  background:linear-gradient(158deg,rgba(247,240,226,.14),rgba(247,240,226,.055) 46%,rgba(14,52,50,.22));
+  border:1px solid var(--line);
+  border-radius:var(--r);
+  backdrop-filter:blur(18px) saturate(1.2);
+  -webkit-backdrop-filter:blur(18px) saturate(1.2);
+  box-shadow:0 34px 60px -40px rgba(4,22,22,.9),inset 0 1px 0 rgba(255,255,255,.22);
+}
+.kicker{
+  margin:0 0 14px;font-size:10px;letter-spacing:.38em;text-transform:uppercase;
+  color:rgba(245,226,180,.82);font-weight:600;
+}
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  padding:14px 22px;border-radius:999px;font-size:13.5px;letter-spacing:.02em;
+  border:1px solid var(--line);background:var(--glass);color:var(--cream);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  cursor:pointer;transition:transform .35s cubic-bezier(.2,.8,.2,1),background .35s,border-color .35s,box-shadow .35s;
+  white-space:nowrap;
+}
+.btn:hover{transform:translateY(-2px);background:rgba(247,240,226,.18);border-color:rgba(245,226,180,.55)}
+.btn.solid{
+  border-color:rgba(255,255,255,.42);color:#17322E;font-weight:700;
+  background:linear-gradient(168deg,#FBEECB 0%,#EDCF92 46%,#D0A45F 100%);
+  box-shadow:0 18px 38px -20px rgba(9,40,38,.85),inset 0 1px 0 rgba(255,255,255,.7);
+}
+.btn.solid:hover{background:linear-gradient(168deg,#FFF6DC 0%,#F3D89E 46%,#D8AE69 100%);border-color:#fff}
+.btn .arw{width:14px;height:14px;flex:none}
+
+/* nav */
+.nav{
+  position:fixed;top:0;left:0;right:0;z-index:40;
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:calc(12px + env(safe-area-inset-top)) var(--pad) 12px;
+  transition:background .5s,border-color .5s,backdrop-filter .5s;border-bottom:1px solid transparent;
+}
+.nav.solid{
+  background:rgba(16,52,52,.82);border-bottom-color:var(--line-soft);
+  backdrop-filter:blur(16px) saturate(1.15);-webkit-backdrop-filter:blur(16px) saturate(1.15);
+}
+.brand{display:flex;align-items:center;gap:9px;min-width:0}
+.brand svg{width:22px;height:22px;flex:none}
+.brand b{font-size:13.5px;letter-spacing:.02em;color:var(--cream);font-weight:700;white-space:nowrap}
+.brand b em{font-style:normal;color:var(--gold-2);font-weight:500}
+.nav-links{display:none;gap:26px;align-items:center}
+.nav-links a{font-size:12px;letter-spacing:.06em;color:rgba(247,240,226,.78);display:flex;align-items:baseline;gap:6px;transition:color .3s}
+.nav-links a b{font-size:9.5px;color:var(--gold);opacity:.85;font-weight:600;letter-spacing:.1em}
+.nav-links a:hover{color:#fff}
+.nav-cta{display:none;padding:10px 18px;font-size:12px}
+@media(min-width:820px){.nav-links{display:flex}.nav-cta{display:inline-flex}}
+
+/* ───────────────── HERO ───────────────── */
+.bokeh{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.bokeh i{position:absolute;display:block;border-radius:50%;filter:blur(7px);opacity:.5;animation:flutter 26s ease-in-out infinite alternate}
+.bokeh i:nth-child(1){width:26px;height:26px;left:12%;top:16%;background:radial-gradient(circle,rgba(250,206,150,.9),rgba(250,206,150,0) 70%)}
+.bokeh i:nth-child(2){width:14px;height:14px;left:78%;top:26%;background:radial-gradient(circle,rgba(255,238,206,.85),rgba(255,238,206,0) 70%);animation-duration:31s}
+.bokeh i:nth-child(3){width:34px;height:34px;left:64%;top:52%;background:radial-gradient(circle,rgba(214,136,156,.7),rgba(214,136,156,0) 70%);animation-duration:36s}
+.bokeh i:nth-child(4){width:18px;height:18px;left:22%;top:64%;background:radial-gradient(circle,rgba(196,226,190,.6),rgba(196,226,190,0) 70%);animation-duration:29s}
+.bokeh i:nth-child(5){width:10px;height:10px;left:46%;top:8%;background:radial-gradient(circle,rgba(255,246,224,.9),rgba(255,246,224,0) 70%);animation-duration:23s}
+.bokeh i:nth-child(6){width:22px;height:22px;left:86%;top:72%;background:radial-gradient(circle,rgba(246,196,128,.75),rgba(246,196,128,0) 70%);animation-duration:33s}
+.bokeh i:nth-child(7){width:12px;height:12px;left:34%;top:38%;background:radial-gradient(circle,rgba(255,244,216,.7),rgba(255,244,216,0) 70%);animation-duration:27s}
+@keyframes flutter{0%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(10px,-16px,0) scale(1.12)}100%{transform:translate3d(-8px,12px,0) scale(.94)}}
+.hero{
+  position:relative;z-index:1;min-height:100svh;display:flex;flex-direction:column;justify-content:center;
+  padding:calc(72px + env(safe-area-inset-top)) 0 calc(20px + env(safe-area-inset-bottom));
+  overflow:hidden;
+}
+.hero-copy{text-align:center;padding:0 var(--pad);max-width:760px;margin:0 auto;position:relative}
+.hero-copy::before{
+  content:"";position:absolute;left:50%;top:-18%;width:min(170vw,1000px);height:140%;transform:translateX(-50%);
+  background:
+    radial-gradient(34% 40% at 30% 28%,rgba(214,140,110,.34),transparent 68%),
+    radial-gradient(38% 42% at 70% 66%,rgba(180,86,110,.3),transparent 70%),
+    radial-gradient(40% 34% at 52% 96%,rgba(240,196,130,.22),transparent 72%);
+  filter:blur(26px);pointer-events:none;z-index:-1;
+}
+.hero h1{
+  margin:0;font-family:var(--f-serif);font-weight:400;
+  font-size:clamp(29px,7.9vw,62px);line-height:1.32;letter-spacing:-.012em;
+  display:flex;flex-direction:column;align-items:center;gap:.1em;
+  text-wrap:balance;
+}
+.hero h1 span{display:block;animation:rise 1.3s cubic-bezier(.16,.84,.3,1) both}
+.hero h1 .ln-1{color:rgba(247,240,226,.9);font-size:.8em;letter-spacing:.02em;font-weight:500;animation-delay:.06s}
+.hero h1 .ln-2{color:#FCF7EA;font-weight:700;animation-delay:.16s}
+.hero h1 .ln-3{
+  padding-top:.02em;font-weight:700;
+  background:linear-gradient(172deg,#FFF8E2 0%,#F2D79F 44%,#CFA25C 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 12px 30px rgba(8,36,34,.5));animation-delay:.26s;
+}
+@keyframes rise{from{opacity:0;transform:translateY(22px);filter:blur(5px)}to{opacity:1;transform:none;filter:blur(0)}}
+.hero-sub{
+  margin:clamp(14px,2.6vw,20px) auto 0;max-width:34ch;
+  font-size:clamp(13px,3.5vw,16.5px);line-height:1.8;color:rgba(247,240,226,.86);word-break:keep-all;
+  animation:rise 1.2s .38s cubic-bezier(.16,.84,.3,1) both;
+}
+.hero-sub b{color:var(--gold-2);font-weight:600;letter-spacing:.01em;white-space:nowrap}
+.hero-actions{
+  display:flex;gap:9px;justify-content:center;flex-wrap:wrap;
+  margin-top:clamp(18px,3vw,26px);animation:rise 1.2s .48s cubic-bezier(.16,.84,.3,1) both;
+}
+
+.hero-stage{
+  position:relative;z-index:1;margin:clamp(16px,3vw,30px) auto 0;
+  display:flex;justify-content:center;align-items:center;
+  perspective:1400px;perspective-origin:50% 40%;
+  transform-style:preserve-3d;pointer-events:none;
+  animation:rise 1.5s .34s cubic-bezier(.16,.84,.3,1) both;
+  padding:0 var(--pad);
+}
+.hero-stage::after{
+  content:"";position:absolute;left:50%;top:52%;width:min(560px,104vw);height:min(340px,60vw);
+  transform:translate(-50%,-50%);pointer-events:none;
+  background:radial-gradient(50% 50% at 50% 50%,rgba(245,226,180,.24),rgba(200,146,72,.1) 46%,transparent 74%);
+  filter:blur(16px);
+}
+.hcard{
+  position:relative;width:clamp(92px,27vw,150px);aspect-ratio:2/3;flex:none;
+  border-radius:10px;overflow:hidden;transform-style:preserve-3d;
+  border:1px solid rgba(245,226,180,.5);
+  box-shadow:0 30px 52px -28px rgba(4,24,24,.95),0 0 0 3px rgba(12,40,40,.24);
+}
+.hcard img{width:100%;height:100%;object-fit:cover}
+.hcard.c1{transform:translateX(11%) rotateY(20deg) rotateX(4deg) translateZ(-56px);z-index:1}
+.hcard.c2{transform:translateY(-2%) rotateX(3deg) translateZ(44px);z-index:3;box-shadow:0 40px 66px -26px rgba(4,24,24,.95),0 0 0 4px rgba(20,58,56,.3),0 0 44px -6px rgba(245,226,180,.35)}
+.hcard.c3{transform:translateX(-11%) rotateY(-20deg) rotateX(4deg) translateZ(-56px);z-index:2}
+.hfloat{width:100%;height:100%;animation:breathe 8.4s ease-in-out infinite}
+.hcard.c1 .hfloat{animation-delay:-1.6s}
+.hcard.c2 .hfloat{animation-delay:-3.4s;animation-duration:7.4s}
+.hcard.c3 .hfloat{animation-delay:-5.2s}
+@keyframes breathe{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+.hcard .peek{
+  position:absolute;inset:0;pointer-events:none;
+  background-image:url(cards/2.jpg);background-size:cover;background-position:50% 52%;
+  -webkit-mask-image:radial-gradient(44% 34% at 50% 52%,#000 0%,rgba(0,0,0,.55) 52%,transparent 78%);
+  mask-image:radial-gradient(44% 34% at 50% 52%,#000 0%,rgba(0,0,0,.55) 52%,transparent 78%);
+  opacity:.45;filter:saturate(.9) brightness(1.05) blur(.4px);mix-blend-mode:screen;
+}
+.hcard .sheen{
+  position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(130deg,rgba(255,255,255,.3),rgba(255,255,255,0) 34%,rgba(255,255,255,0) 64%,rgba(245,226,180,.26));
+  mix-blend-mode:screen;
+}
+.hero-foot{
+  position:relative;z-index:2;margin-top:clamp(18px,4vh,34px);padding-top:0;
+  display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:center;
+  font-size:10.5px;letter-spacing:.1em;color:rgba(247,240,226,.66);
+}
+.hero-foot .dot{width:3px;height:3px;border-radius:50%;background:rgba(245,226,180,.6)}
+.hero-foot .cue{display:inline-flex;align-items:center;gap:7px;letter-spacing:.24em;font-size:9.5px}
+.hero-foot .cue i{display:block;width:26px;height:1px;background:linear-gradient(90deg,rgba(245,226,180,.8),transparent);animation:cue 2.6s ease-in-out infinite}
+@keyframes cue{0%,100%{opacity:.35}50%{opacity:1}}
+
+@media(max-width:480px){
+  .hero{padding-bottom:calc(98px + env(safe-area-inset-bottom))}
+  .hero-foot{position:absolute;left:0;right:0;bottom:calc(18px + env(safe-area-inset-bottom));margin:0;padding:0 12px}
+}
+
+/* ───────────────── SECTION 공통 ───────────────── */
+.sec{position:relative;z-index:1;padding:clamp(56px,8vw,104px) 0}
+.sec-head{display:grid;grid-template-columns:1fr auto;align-items:end;gap:6px 16px;padding-bottom:16px;border-bottom:1px solid var(--line-soft)}
+.sec-head .idx{grid-column:1/-1;margin:0;font-size:10px;letter-spacing:.34em;color:rgba(245,226,180,.72);font-weight:600}
+.sec-head h2{margin:0;font-family:var(--f-serif);font-weight:400;font-size:clamp(23px,5.4vw,42px);line-height:1.18;letter-spacing:-.005em;color:#F8F1E3}
+.sec-head .ko{justify-self:end;font-size:11.5px;letter-spacing:.04em;color:rgba(247,240,226,.6);padding-bottom:.4em;white-space:nowrap}
+.lead{
+  margin:clamp(16px,2.6vw,22px) 0 0;font-size:clamp(13.5px,3.6vw,16px);line-height:1.9;
+  color:rgba(247,240,226,.84);max-width:52ch;word-break:keep-all;
+}
+.lead b{color:var(--gold-2);font-weight:600}
+
+/* ───────────────── 01 무료 3장 뽑기 ───────────────── */
+#sanctuary .hint{
+  margin:clamp(18px,3vw,26px) 0 0;text-align:center;font-size:13.5px;line-height:1.95;
+  color:rgba(247,240,226,.82);word-break:keep-all;
+}
+#sanctuary .hint b{color:var(--gold-2);letter-spacing:.14em;font-weight:600}
+.draw{
+  margin-top:clamp(20px,3.6vw,34px);
+  display:grid;grid-template-columns:1fr;gap:clamp(20px,3.2vw,32px);align-items:start;
+}
+@media(min-width:900px){.draw{grid-template-columns:1.02fr .98fr;gap:clamp(28px,4vw,52px)}}
+.draw-stage{
+  position:relative;display:flex;justify-content:center;align-items:flex-start;
+  gap:clamp(8px,2.4vw,20px);perspective:1300px;
+  padding:4px 0 6px;
+}
+.draw-stage::after{
+  content:"";position:absolute;left:50%;bottom:-14px;width:min(420px,92%);height:44px;transform:translateX(-50%);
+  background:radial-gradient(50% 50% at 50% 50%,rgba(245,226,180,.22),transparent 72%);
+  filter:blur(10px);pointer-events:none;
+}
+.pick{
+  -webkit-appearance:none;appearance:none;background:none;border:0;padding:0;cursor:pointer;
+  flex:1 1 0;min-width:0;max-width:168px;
+  display:flex;flex-direction:column;align-items:center;gap:10px;
+  transition:transform .5s cubic-bezier(.22,.78,.24,1);
+}
+.pick-card{display:block;width:100%;aspect-ratio:2/3;perspective:1100px}
+.pick:hover{transform:translateY(-6px)}
+.tilt{display:block;width:100%;height:100%;transform-style:preserve-3d;-webkit-transform-style:preserve-3d}
+.card3d{
+  display:block;position:relative;width:100%;height:100%;
+  transform-style:preserve-3d;-webkit-transform-style:preserve-3d;
+  transition:transform 1.05s cubic-bezier(.22,.78,.24,1);
+}
+.face{
+  position:absolute;inset:0;border-radius:8px;overflow:hidden;
+  backface-visibility:hidden;-webkit-backface-visibility:hidden;
+  box-shadow:0 26px 44px -22px rgba(4,22,22,.95),0 0 0 1px rgba(245,226,180,.44);
+}
+.face img{width:100%;height:100%;object-fit:cover}
+.face::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(128deg,rgba(255,255,255,.22),rgba(255,255,255,0) 36%,rgba(255,255,255,0) 64%,rgba(245,226,180,.18));
+  mix-blend-mode:screen;
+}
+.face.front{transform:rotateY(180deg)}
+.pick-num{
+  display:grid;place-items:center;width:28px;height:28px;border-radius:50%;
+  border:1px solid rgba(245,226,180,.5);font-size:12.5px;color:var(--gold-2);
+  background:rgba(14,48,48,.4);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  transition:background .45s,color .45s,border-color .45s,box-shadow .45s;
+}
+.pick:hover .pick-num{border-color:var(--gold-2);box-shadow:0 0 16px -4px rgba(245,226,180,.7)}
+.pick.is-picked .pick-num{background:linear-gradient(180deg,#F7E7BE,#CFA662);color:#1B332F;border-color:transparent;font-weight:700}
+.pick.is-picked .card3d{transform:rotateY(180deg)}
+.pick.is-dim .face{opacity:.72}
+
+/* 리딩 패널 (루나 상시 버튼 자리 확보: padding-bottom 크게) */
+.panel{
+  position:relative;padding:clamp(20px,3.4vw,30px) clamp(18px,3.2vw,30px) clamp(54px,8vw,40px);
+  border-radius:var(--r);overflow:hidden;
+  background:linear-gradient(158deg,rgba(247,240,226,.16),rgba(247,240,226,.06) 46%,rgba(14,52,50,.24));
+  border:1px solid var(--line);
+  backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);
+  box-shadow:0 34px 60px -40px rgba(4,22,22,.9),inset 0 1px 0 rgba(255,255,255,.22);
+}
+.panel::before{
+  content:"";position:absolute;left:0;top:0;width:2px;height:58px;
+  background:linear-gradient(180deg,var(--gold-2),transparent);
+}
+.panel-k{margin:0 0 10px;font-size:9.5px;letter-spacing:.32em;text-transform:uppercase;color:rgba(245,226,180,.78);font-weight:600}
+.panel-q{margin:0;font-family:var(--f-serif);font-size:clamp(16px,4.2vw,20px);line-height:1.6;color:#F6EFE1}
+.panel-a{margin:10px 0 0;font-size:12.8px;line-height:1.9;color:rgba(247,240,226,.7);word-break:keep-all}
+.panel-full[hidden]{display:none}
+.panel-full{animation:fadeUp .6s cubic-bezier(.2,.8,.2,1) both}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.r-name{margin:0;font-family:var(--f-serif);font-size:clamp(22px,5.6vw,30px);color:#FFF8E9;line-height:1.3}
+.r-latin{margin:4px 0 0;font-size:10px;letter-spacing:.3em;color:rgba(245,226,180,.7);text-transform:uppercase}
+.r-key{
+  margin:12px 0 0;padding-top:10px;border-top:1px solid var(--line-soft);
+  font-size:12px;letter-spacing:.08em;color:var(--gold-2);
+}
+.r-body{margin:11px 0 0;font-size:13.8px;line-height:1.95;color:rgba(247,240,226,.9);word-break:keep-all}
+.r-do{margin:14px 0 0;display:flex;gap:9px;align-items:baseline;font-size:12.3px;color:rgba(247,240,226,.72)}
+.r-do span{font-size:9px;letter-spacing:.24em;color:rgba(245,226,180,.8);white-space:nowrap;font-weight:600}
+.r-do b{font-weight:500;color:var(--cream)}
+
+/* 전환 박스 */
+.conv{margin:18px 0 0;padding-top:16px;border-top:1px solid var(--line-soft)}
+.conv-k{margin:0;font-size:9.5px;letter-spacing:.3em;color:rgba(245,226,180,.78);font-weight:600}
+.conv-t{margin:6px 0 0;font-family:var(--f-serif);font-size:15.5px;line-height:1.62;color:#FFF6E4;word-break:keep-all}
+.conv-d{margin:7px 0 0;font-size:12.2px;line-height:1.8;color:rgba(247,240,226,.7);word-break:keep-all}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+.chip-btn{
+  display:inline-flex;align-items:center;gap:5px;padding:9px 13px;border-radius:999px;
+  border:1px solid rgba(245,226,180,.38);background:rgba(247,240,226,.09);
+  font-size:12.3px;color:#F8F1E3;cursor:pointer;
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  transition:background .3s,border-color .3s,transform .3s;
+}
+.chip-btn:hover,.chip-btn:active{background:rgba(245,226,180,.2);border-color:var(--gold-2);transform:translateY(-1px)}
+.again{
+  margin-top:16px;background:none;border:0;padding:0;cursor:pointer;
+  font-size:12px;letter-spacing:.04em;color:rgba(247,240,226,.66);
+  display:inline-flex;align-items:center;gap:7px;border-bottom:1px solid transparent;transition:color .3s,border-color .3s;
+}
+.again:hover{color:var(--gold-2);border-bottom-color:rgba(245,226,180,.5)}
+.again[hidden]{display:none}
+.again svg{width:12px;height:12px}
+
+/* ───────────────── 02 리딩 맛보기 (실제 답변 예시) ───────────────── */
+.sample{margin-top:clamp(20px,3.4vw,32px);display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.sample{grid-template-columns:1.06fr .94fr;gap:clamp(24px,3.4vw,40px);align-items:start}}
+.msg{
+  position:relative;padding:clamp(20px,3.2vw,30px);border-radius:var(--r);
+  background:linear-gradient(160deg,rgba(247,240,226,.2),rgba(247,240,226,.08) 50%,rgba(14,52,50,.26));
+  border:1px solid var(--line);
+  backdrop-filter:blur(18px) saturate(1.15);-webkit-backdrop-filter:blur(18px) saturate(1.15);
+  box-shadow:0 34px 60px -40px rgba(4,22,22,.9),inset 0 1px 0 rgba(255,255,255,.24);
+}
+.msg-head{display:flex;align-items:center;gap:10px;padding-bottom:12px;border-bottom:1px solid var(--line-soft)}
+.msg-dot{width:7px;height:7px;border-radius:50%;background:#9AD7C0;box-shadow:0 0 10px #9AD7C0;flex:none}
+.msg-head b{font-size:11.5px;letter-spacing:.06em;color:var(--cream);font-weight:600}
+.msg-head i{margin-left:auto;font-style:normal;font-size:10px;letter-spacing:.14em;color:rgba(247,240,226,.6)}
+.msg-q{
+  margin:14px 0 0;padding:12px 14px;border-radius:12px;border:1px solid rgba(245,226,180,.22);
+  background:rgba(12,44,44,.34);font-size:12.8px;line-height:1.8;color:rgba(247,240,226,.88);word-break:keep-all;
+}
+.msg-q span{display:block;font-size:9.5px;letter-spacing:.24em;color:rgba(245,226,180,.75);margin-bottom:5px}
+.part{margin-top:16px}
+.part-h{display:flex;align-items:baseline;gap:8px;margin:0}
+.part-h b{font-size:10px;letter-spacing:.22em;color:rgba(245,226,180,.82);font-weight:600}
+.part-h span{font-family:var(--f-serif);font-size:14.5px;color:#FFF7E7}
+.part p{margin:6px 0 0;font-size:13.2px;line-height:1.92;color:rgba(247,240,226,.88);word-break:keep-all}
+.part p b{color:var(--gold-2);font-weight:600}
+.msg-foot{margin:16px 0 0;padding-top:12px;border-top:1px solid var(--line-soft);font-size:11.5px;line-height:1.8;color:rgba(247,240,226,.6);word-break:keep-all}
+
+.why{display:flex;flex-direction:column;gap:12px;margin-top:4px}
+@media(min-width:900px){.why{margin-top:0}}
+.why-card{
+  padding:18px 20px;border-radius:16px;border:1px solid var(--line-soft);
+  background:linear-gradient(160deg,rgba(247,240,226,.1),rgba(14,52,50,.2));
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+}
+.why-card b{display:block;font-family:var(--f-serif);font-size:15px;color:#FFF7E7;line-height:1.5}
+.why-card p{margin:5px 0 0;font-size:12.4px;line-height:1.85;color:rgba(247,240,226,.74);word-break:keep-all}
+.why-n{margin:0 0 6px;font-size:9.5px;letter-spacing:.28em;color:rgba(245,226,180,.7);font-weight:600}
+
+/* ───────────────── 03 1:1 리딩 · 크몽 ───────────────── */
+.concern{
+  margin-top:clamp(18px,3vw,24px);padding:16px 18px;border-radius:16px;
+  border:1px solid rgba(245,226,180,.4);border-left:3px solid var(--gold-2);
+  background:linear-gradient(120deg,rgba(245,226,180,.16),rgba(14,52,50,.24));
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  animation:fadeUp .5s cubic-bezier(.2,.8,.2,1) both;
+}
+.concern[hidden]{display:none}
+.concern .c-k{margin:0;font-size:9.5px;letter-spacing:.28em;color:rgba(245,226,180,.85);font-weight:600}
+.concern .c-t{margin:4px 0 0;font-family:var(--f-serif);font-size:17px;color:#FFF8E9}
+.concern .c-d{margin:5px 0 0;font-size:12.6px;line-height:1.85;color:rgba(247,240,226,.82);word-break:keep-all}
+.concern .c-rec{margin:9px 0 0;display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;
+  background:rgba(245,226,180,.2);border:1px solid rgba(245,226,180,.45);font-size:11.5px;color:#FFF6E0}
+
+.prods{display:grid;grid-template-columns:1fr;gap:12px;margin-top:clamp(16px,2.8vw,22px)}
+@media(min-width:720px){.prods{grid-template-columns:repeat(3,1fr);gap:14px;align-items:stretch}}
+.prod{
+  position:relative;display:flex;flex-direction:column;padding:20px 18px;border-radius:16px;
+  border:1px solid var(--line-soft);
+  background:linear-gradient(165deg,rgba(247,240,226,.11),rgba(14,52,50,.22));
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  transition:border-color .4s,transform .4s,background .4s,box-shadow .4s;
+}
+.prod:hover{transform:translateY(-3px);border-color:rgba(245,226,180,.5)}
+.prod.rec{
+  border-color:rgba(245,226,180,.62);
+  background:linear-gradient(165deg,rgba(245,226,180,.22),rgba(20,64,60,.3));
+  box-shadow:0 26px 50px -34px rgba(4,22,22,.9),inset 0 1px 0 rgba(255,255,255,.3);
+}
+.prod.rec::after{
+  content:"가장 많이 골라요";position:absolute;top:-10px;left:16px;
+  padding:4px 10px;border-radius:999px;font-size:9.5px;letter-spacing:.1em;
+  background:linear-gradient(180deg,#F9ECCC,#D6AE68);color:#22322A;font-weight:700;
+}
+.prod .p-kicker{margin:0;font-size:9.5px;letter-spacing:.26em;color:rgba(245,226,180,.75);font-weight:600}
+.prod h3{margin:6px 0 0;font-family:var(--f-serif);font-size:19px;color:#FFF8E9;font-weight:500}
+.prod .p-price{display:flex;align-items:baseline;gap:6px;margin:8px 0 0}
+.prod .p-price b{font-family:var(--f-serif);font-size:25px;color:var(--gold-2);letter-spacing:-.01em}
+.prod .p-price span{font-size:11px;color:rgba(247,240,226,.6)}
+.prod ul{list-style:none;margin:11px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.prod li{position:relative;padding-left:13px;font-size:12.4px;line-height:1.7;color:rgba(247,240,226,.84);word-break:keep-all}
+.prod li::before{content:"";position:absolute;left:0;top:.62em;width:4px;height:4px;border-radius:50%;background:rgba(245,226,180,.75)}
+.prod .p-fit{margin:12px 0 0;padding-top:10px;border-top:1px solid var(--line-soft);font-size:11.3px;line-height:1.7;color:rgba(247,240,226,.6)}
+
+.pay{
+  margin-top:clamp(16px,2.8vw,22px);padding:clamp(18px,3vw,26px);border-radius:16px;
+  border:1px solid var(--line-soft);background:linear-gradient(160deg,rgba(247,240,226,.1),rgba(14,52,50,.2));
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  display:grid;grid-template-columns:1fr;gap:12px 26px;
+}
+@media(min-width:820px){.pay{grid-template-columns:1.1fr .9fr}}
+.pay-k{margin:0;font-size:9.5px;letter-spacing:.3em;color:rgba(245,226,180,.78);font-weight:600}
+.pay p{margin:0;font-size:12.8px;line-height:1.9;color:rgba(247,240,226,.84);word-break:keep-all}
+.pay p b{color:var(--cream);font-weight:600}
+.pay .steps{display:flex; flex-direction:column; gap:7px;margin-top:8px;padding:0;list-style:none}
+.pay .steps li{display:flex;gap:9px;font-size:12.4px;line-height:1.7;color:rgba(247,240,226,.82)}
+.pay .steps li span{flex:none;width:17px;height:17px;border-radius:50%;border:1px solid rgba(245,226,180,.5);display:grid;place-items:center;font-size:9.5px;color:var(--gold-2)}
+.status{
+  display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;
+  border:1px solid rgba(245,226,180,.42);background:rgba(12,44,44,.4);
+  font-size:11px;letter-spacing:.04em;color:var(--gold-2);
+}
+.status i{width:6px;height:6px;border-radius:50%;background:var(--gold-2);box-shadow:0 0 9px var(--gold-2);animation:pulse 2.4s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:.35}50%{opacity:1}}
+
+.notify-wrap{margin-top:clamp(16px,2.8vw,22px);padding:clamp(18px,3vw,26px);border-radius:18px;
+  border:1px solid rgba(245,226,180,.4);
+  background:linear-gradient(120deg,rgba(143,68,85,.26),rgba(20,64,60,.34));
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);}
+.notify-wrap h3{margin:0;font-family:var(--f-serif);font-size:clamp(16px,4.2vw,20px);color:#FFF8E9;font-weight:500;line-height:1.5}
+.notify-wrap p{margin:7px 0 0;font-size:12.6px;line-height:1.85;color:rgba(247,240,226,.82);word-break:keep-all}
+.notify-btn{margin-top:14px;display:inline-flex;align-items:center;gap:8px;padding:13px clamp(10px,3.3vw,20px);border-radius:999px;
+  border:1px solid rgba(255,255,255,.4);background:linear-gradient(170deg,#FBEECB,#E7C789 52%,#C9A05E);
+  color:#1E302C;font-size:clamp(10px,3.15vw,12.8px);font-weight:700;white-space:nowrap;cursor:pointer;transition:transform .35s,box-shadow .35s;
+  box-shadow:0 16px 34px -22px rgba(6,30,30,.9)}
+.notify-btn:hover{transform:translateY(-2px)}
+.notify-note{
+  margin:12px 0 0;padding:11px 13px;border:1px solid rgba(245,226,180,.36);border-left:2px solid var(--gold-2);
+  border-radius:10px;background:rgba(12,44,44,.42);
+  font-size:12.2px;line-height:1.85;color:rgba(247,240,226,.9);word-break:keep-all;
+  animation:fadeUp .5s cubic-bezier(.2,.8,.2,1) both;
+}
+.notify-note[hidden]{display:none}
+.tiny{margin:14px 0 0;font-size:11.3px;line-height:1.8;color:rgba(247,240,226,.58);word-break:keep-all}
+
+/* ───────────────── 04 시리즈 ───────────────── */
+.rows{margin-top:clamp(10px,2vw,16px)}
+.row{
+  display:grid;grid-template-columns:1fr auto;grid-template-areas:"t g" "m m";row-gap:8px;column-gap:12px;
+  align-items:start;padding:18px 2px;border-bottom:1px solid var(--line-soft);position:relative;
+  transition:background .4s,padding .4s;
+}
+@media(min-width:760px){.row{grid-template-columns:132px 1fr 44px;grid-template-areas:"t m g";align-items:center;padding:24px 8px}}
+.row:hover{background:rgba(247,240,226,.07)}
+.row-time{grid-area:t;display:flex;align-items:baseline;gap:9px}
+@media(min-width:760px){.row-time{flex-direction:column;gap:3px}}
+.row-time b{font-family:var(--f-serif);font-size:clamp(16px,4vw,21px);color:var(--gold-2);letter-spacing:.02em}
+.row-time i{font-style:normal;font-size:9px;letter-spacing:.2em;color:rgba(247,240,226,.55);text-transform:uppercase}
+.row-main{grid-area:m;display:flex;flex-direction:column;gap:4px;min-width:0}
+.row-main b{font-family:var(--f-serif);font-size:clamp(14.5px,3.9vw,18px);color:#FBF5E7;font-weight:500}
+.row-main i{font-style:normal;font-size:12.2px;line-height:1.75;color:rgba(247,240,226,.66);word-break:keep-all}
+.row-go{grid-area:g;justify-self:end;display:inline-flex;align-items:center;gap:4px;font-size:10px;letter-spacing:.16em;color:rgba(247,240,226,.55);white-space:nowrap;transition:color .35s,transform .35s}
+.row-go svg{width:12px;height:12px}
+.row:hover .row-go{color:var(--gold-2);transform:translateX(2px)}
+.sns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+@media(min-width:760px){.sns{grid-template-columns:1fr 1fr;gap:14px}}
+.sns-card{
+  position:relative;display:flex;flex-direction:column;gap:4px;padding:16px 18px;border-radius:14px;
+  border:1px solid var(--line-soft);background:linear-gradient(160deg,rgba(247,240,226,.1),rgba(14,52,50,.18));
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  transition:border-color .4s,transform .4s,background .4s;
+}
+.sns-card:hover{border-color:rgba(245,226,180,.5);transform:translateY(-2px);background:rgba(247,240,226,.14)}
+.sns-k{font-size:9px;letter-spacing:.3em;color:rgba(245,226,180,.7);text-transform:uppercase;font-weight:600}
+.sns-h{font-size:13px;color:#FBF5E7;font-weight:600;overflow-wrap:anywhere}
+.sns-d{font-size:11px;line-height:1.6;color:rgba(247,240,226,.6)}
+
+/* footer */
+.foot{position:relative;z-index:1;border-top:1px solid var(--line-soft);
+  padding:clamp(32px,5vw,52px) 0 calc(210px + env(safe-area-inset-bottom));}
+.foot-top{display:flex;flex-wrap:wrap;gap:12px 22px;justify-content:space-between;align-items:baseline}
+.foot-brand{font-size:11px;letter-spacing:.24em;color:rgba(245,226,180,.75);font-weight:600}
+.foot-links{display:flex;gap:16px;flex-wrap:wrap}
+.foot-links a{font-size:11.5px;color:rgba(247,240,226,.66);transition:color .3s}
+.foot-links a:hover{color:var(--gold-2)}
+.disclaimer{margin:18px 0 0;font-size:11.3px;line-height:1.9;color:rgba(247,240,226,.52);max-width:60ch;word-break:keep-all}
+.copy{margin:12px 0 0;font-size:10px;letter-spacing:.14em;color:rgba(247,240,226,.38);text-transform:uppercase}
+
+[data-reveal]{opacity:0;transform:translateY(18px);transition:opacity .9s cubic-bezier(.2,.8,.2,1),transform .9s cubic-bezier(.2,.8,.2,1)}
+[data-reveal].in{opacity:1;transform:none}
+
+@media(max-width:759px){
+  .sec-head{grid-template-columns:1fr}
+  .sec-head .ko{justify-self:start;padding-bottom:0;margin-top:2px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
+  [data-reveal]{opacity:1;transform:none}
+  html{scroll-behavior:auto}
+}
+
+/* ───────────────── 루나 테마 (자연 틸·크림 글래스) ───────────────── */
+#luna-ask{
+  border-color:rgba(245,226,180,.55)!important;
+  background:rgba(14,46,46,.86)!important;color:#F7E7BE!important;
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  box-shadow:0 12px 28px -18px rgba(0,0,0,.9)!important;
+}
+#luna-ask i{background:#F0D49B!important;box-shadow:0 0 8px #F0D49B!important}
+#luna-guide .lg-bubble{
+  background:rgba(13,44,44,.95)!important;border-color:rgba(245,226,180,.5)!important;color:#F8F1E3!important;
+}
+#luna-guide .lg-pet img{
+  filter:drop-shadow(0 6px 14px rgba(0,0,0,.5)) drop-shadow(0 0 12px rgba(240,212,155,.28))!important;
+}
+#luna-sheet{
+  background:linear-gradient(180deg,#12393A 0%,#0E2E30 60%,#0B2628 100%)!important;
+  border-top-color:rgba(245,226,180,.45)!important;
+}
+@media(min-width:760px){#luna-sheet{border-color:rgba(245,226,180,.45)!important}}
+#luna-sheet .lg-k{color:rgba(245,226,180,.8)!important}
+#luna-sheet .lg-t{color:#FFF8E9!important}
+#luna-sheet .lg-answer{
+  border-color:rgba(245,226,180,.32)!important;border-left-color:#F0D49B!important;
+  background:rgba(245,226,180,.1)!important;color:#F4EEE0!important;
+}
+#luna-sheet .lg-item{border-color:rgba(245,226,180,.24)!important;color:#F4EEE0!important}
+#luna-sheet .lg-item:hover,#luna-sheet .lg-item:active{border-color:rgba(245,226,180,.62)!important;background:rgba(245,226,180,.1)!important}
+#luna-sheet .lg-mic{border-color:rgba(245,226,180,.45)!important;background:rgba(245,226,180,.12)!important;color:#F7E7BE!important}
+#luna-sheet .lg-form button{background:linear-gradient(180deg,#F9ECCC,#D6AE68)!important;color:#1E302C!important}
+#luna-sheet .lg-form input:focus{border-color:rgba(245,226,180,.7)!important}
+#luna-sheet .lg-chips button{border-color:rgba(245,226,180,.28)!important;color:#D8D2C2!important}
+</style>
+</head>
+<body>
+
+<div class="bg" aria-hidden="true">
+  <span class="blob b-teal"></span>
+  <span class="blob b-moss"></span>
+  <span class="blob b-olive"></span>
+  <span class="blob b-rose"></span>
+  <span class="blob b-amber"></span>
+  <span class="blob b-cream"></span>
+  <span class="blob b-deep"></span>
+  <div class="veil"></div>
+</div>
+<div class="grain" aria-hidden="true"></div>
+
+<header class="nav" id="nav">
+  <a class="brand" href="#top" aria-label="맨 위로">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="10.2" fill="none" stroke="#F5E2B4" stroke-opacity=".6" stroke-width=".9"/>
+      <path d="M13.6 6.4a5.9 5.9 0 1 0 0 11.2 4.6 4.6 0 1 1 0-11.2z" fill="#F0D49B" fill-opacity=".95"/>
+    </svg>
+    <b>kingcarrot<em>타로</em></b>
+  </a>
+  <nav class="nav-links" aria-label="섹션">
+    <a href="#sanctuary"><b>01</b>무료 3장 뽑기</a>
+    <a href="#sample"><b>02</b>리딩 맛보기</a>
+    <a href="#reading"><b>03</b>1:1 리딩</a>
+    <a href="#series"><b>04</b>시리즈</a>
+  </nav>
+  <a class="btn solid nav-cta" href="#sanctuary">무료로 뽑아 보기</a>
+</header>
+
+<main id="top">
+
+  <!-- ───────── HERO ───────── -->
+  <section class="hero">
+    <div class="bokeh" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="hero-copy">
+      <p class="kicker">Animal Tarot · Seoul</p>
+      <h1>
+        <span class="ln-1">오늘 밤,</span>
+        <span class="ln-2">당신의 마음을 읽는</span>
+        <span class="ln-3">수호 동물</span>
+      </h1>
+      <p class="hero-sub">매일 <b>아침 7시 행운</b> · <b>밤 10시 그 사람의 속마음</b></p>
+      <div class="hero-actions">
+        <a class="btn solid" href="#sanctuary">✨ 무료 3장 카드 뽑기</a>
+        <a class="btn" href="#reading">🔮 1:1 심층 리딩 보기</a>
+      </div>
+    </div>
+
+    <div class="hero-stage" data-luna-block aria-hidden="true">
+      <div class="hcard c1"><div class="hfloat"><img src="cards/back.jpg" alt=""><span class="sheen"></span></div></div>
+      <div class="hcard c2"><div class="hfloat"><img src="cards/back.jpg" alt=""><span class="peek"></span><span class="sheen"></span></div></div>
+      <div class="hcard c3"><div class="hfloat"><img src="cards/back.jpg" alt=""><span class="sheen"></span></div></div>
+    </div>
+
+    <div class="hero-foot">
+      <span class="cue"><i></i>SCROLL</span>
+      <span class="dot"></span>
+      <span>가입 없이 30초 · 무료</span>
+      <span class="dot"></span>
+      <span>카드 앞면은 직접 뒤집어요</span>
+    </div>
+  </section>
+
+  <!-- ───────── 01 무료 3장 뽑기 ───────── -->
+  <section class="sec" id="sanctuary">
+    <div class="wrap">
+      <div class="sec-head" data-reveal>
+        <p class="idx">01 — TODAY&rsquo;S CARDS</p>
+        <h2>무료 3장 뽑기</h2>
+        <span class="ko">지금 30초면 끝나요</span>
+      </div>
+
+      <p class="hint" data-reveal>
+        숨을 한 번 고르고, 지금 마음에 걸리는 질문 하나를 떠올려 보세요.<br>
+        <b>1 · 2 · 3</b> 중 손이 가는 카드를 누르면 앞면이 열려요.
+      </p>
+
+      <div class="draw" data-reveal>
+        <div class="draw-stage" id="drawStage" data-luna-block>
+          <button class="pick" type="button" data-i="0" aria-label="1번 카드 뽑기" aria-pressed="false">
+            <span class="pick-card"><span class="tilt"><span class="card3d">
+              <span class="face back"><img src="cards/back.jpg" alt=""></span>
+              <span class="face front"><img src="cards/1.jpg" alt="황금 잉어 카드"></span>
+            </span></span></span>
+            <span class="pick-num">1</span>
+          </button>
+          <button class="pick" type="button" data-i="1" aria-label="2번 카드 뽑기" aria-pressed="false">
+            <span class="pick-card"><span class="tilt"><span class="card3d">
+              <span class="face back"><img src="cards/back.jpg" alt=""></span>
+              <span class="face front"><img src="cards/2.jpg" alt="파랑새 카드"></span>
+            </span></span></span>
+            <span class="pick-num">2</span>
+          </button>
+          <button class="pick" type="button" data-i="2" aria-label="3번 카드 뽑기" aria-pressed="false">
+            <span class="pick-card"><span class="tilt"><span class="card3d">
+              <span class="face back"><img src="cards/back.jpg" alt=""></span>
+              <span class="face front"><img src="cards/3.jpg" alt="흰 코끼리 카드"></span>
+            </span></span></span>
+            <span class="pick-num">3</span>
+          </button>
+        </div>
+
+        <aside class="panel" id="panel" data-luna-block aria-live="polite">
+          <div id="panelEmpty">
+            <p class="panel-k">Reading</p>
+            <p class="panel-q">아직 카드를 고르지 않았어요.</p>
+            <p class="panel-a">세 장 중 한 장이 오늘 당신의 카드예요.<br>누르면 카드가 뒤집히고, 그 자리에서 바로 읽어 드려요.</p>
+          </div>
+
+          <div class="panel-full" id="panelFull" hidden>
+            <p class="panel-k">오늘 뽑은 카드 · <span id="rNum">1</span>번</p>
+            <h3 class="r-name" id="rName">황금 잉어</h3>
+            <p class="r-latin" id="rLatin">Golden Koi</p>
+            <p class="r-key" id="rKey">재물 · 뜻밖의 이득</p>
+            <p class="r-body" id="rBody"></p>
+            <p class="r-do"><span>TODAY</span><b id="rDo"></b></p>
+
+            <div class="conv">
+              <p class="conv-k">한 걸음 더</p>
+              <p class="conv-t">이 카드의 숨은 속마음·타이밍까지 1:1로 더 깊게 풀어드려요</p>
+              <p class="conv-d">방금 나온 카드는 오늘의 흐름이에요. 진짜 궁금한 건 그다음이니까요. 아래에서 고민을 골라 두시면 맞는 리딩으로 바로 안내해 드릴게요.</p>
+              <div class="chips" id="concernChips">
+                <button class="chip-btn" type="button" data-concern="love">💕 그 사람 속마음</button>
+                <button class="chip-btn" type="button" data-concern="reunion">🔄 재회 타이밍</button>
+                <button class="chip-btn" type="button" data-concern="money">💼 일·금전운</button>
+              </div>
+            </div>
+          </div>
+
+          <button class="again" id="again" type="button" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5"/></svg>
+            처음부터 다시 뽑기
+          </button>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────── 02 리딩 맛보기 ───────── -->
+  <section class="sec" id="sample">
+    <div class="wrap">
+      <div class="sec-head" data-reveal>
+        <p class="idx">02 — WHAT YOU GET</p>
+        <h2>돈 내면 뭐가 오나요?</h2>
+        <span class="ko">실제 3장 리딩 예시</span>
+      </div>
+
+      <p class="lead" data-reveal>말로 설명하는 것보다 한 번 보시는 게 빨라요. <b>3장 리딩 답변</b>이 크몽 메시지로 이렇게 도착합니다. (예시라 사연은 지웠어요)</p>
+
+      <div class="sample">
+        <article class="msg" data-luna-block data-reveal>
+          <div class="msg-head">
+            <span class="msg-dot"></span>
+            <b>크몽 메시지 · 3장 리딩</b>
+            <i>24시간 안에 도착</i>
+          </div>
+          <p class="msg-q">
+            <span>질문</span>
+            &ldquo;그 사람이 지금 저를 어떻게 생각하는지, 연락은 언제 오면 좋을지 궁금해요.&rdquo;
+          </p>
+
+          <div class="part">
+            <p class="part-h"><b>1</b><span>오늘의 흐름 — 파랑새</span></p>
+            <p>기다리던 소식이 <b>움직이는 날</b>이에요. 다만 조급하게 재촉하면 흐름이 끊겨요. 지금은 먼저 손대는 쪽보다, 한 박자 두고 받는 쪽이 유리한 자리예요.</p>
+          </div>
+
+          <div class="part">
+            <p class="part-h"><b>2</b><span>상대 속마음 — 흰 코끼리</span></p>
+            <p>마음이 없는 게 아니라, <b>말을 꺼내는 걸 무겁게 느끼고 있어요.</b> 최근 대화에서 그쪽이 화제를 돌린 건 밀어내는 신호가 아니라 &lsquo;지금은 아니야&rsquo;에 가까워요. 아직 정리 중인 감정이 남아 있는 카드예요.</p>
+          </div>
+
+          <div class="part">
+            <p class="part-h"><b>3</b><span>행동 타이밍 — 황금 잉어</span></p>
+            <p><b>이번 주 목요일 저녁 8~10시</b>, 짧은 안부 한 줄이 좋아요. 길게 쓰지 말고 한두 문장. 답이 늦어도 <b>48시간은 기다려</b> 주세요. 그 사이 그쪽에서 먼저 움직이는 흐름도 같이 보여요.</p>
+          </div>
+
+          <p class="msg-foot">정리하면 — 먼저 연락은 목요일 저녁, 한 줄만. 이번 주는 확인보다 <b style="color:var(--gold-2);font-weight:600">여백</b>이 유리해요.</p>
+        </article>
+
+        <div class="why">
+          <div class="why-card" data-reveal>
+            <p class="why-n">01</p>
+            <b>사연에 맞춰 씁니다</b>
+            <p>같은 카드라도 질문이 다르면 답이 달라져요. 사연을 읽고, 질문 하나에 맞춰 카드 세 장을 이어서 풀어 드려요.</p>
+          </div>
+          <div class="why-card" data-reveal>
+            <p class="why-n">02</p>
+            <b>1~10번 중 직접 고릅니다</b>
+            <p>번호를 고르시면 그 카드로 읽어요. 제가 카드를 끼워 맞추는 게 아니라, 고르신 카드 그대로 보여 드려요.</p>
+          </div>
+          <div class="why-card" data-reveal>
+            <p class="why-n">03</p>
+            <b>24시간 안에 메시지로</b>
+            <p>영상에서는 못 다 한 이야기까지 크몽 메시지로 보내 드려요. 급하게 결정하지 않아도 되게, 근거까지 같이 적어 드립니다.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────── 03 1:1 리딩 ───────── -->
+  <section class="sec" id="reading">
+    <div class="wrap">
+      <div class="sec-head" data-reveal>
+        <p class="idx">03 — PRIVATE READING</p>
+        <h2>1:1 심층 리딩</h2>
+        <span class="ko">크몽 안전결제</span>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-top:14px" data-reveal>
+        <span class="status"><i></i>크몽 심사 중 · 오픈 준비</span>
+        <span style="font-size:12px;color:rgba(247,240,226,.62)">지금은 무료 3장 뽑기로 먼저 만나 보세요</span>
+      </div>
+
+      <div class="concern" id="concern" hidden>
+        <p class="c-k">고르신 고민</p>
+        <p class="c-t" id="cTitle">💕 그 사람 속마음</p>
+        <p class="c-d" id="cDesc"></p>
+        <p class="c-rec" id="cRec">추천 · 3장 리딩 8,000원</p>
+      </div>
+
+      <div class="prods" id="price">
+        <div class="prod" data-prod="1">
+          <p class="p-kicker">LIGHT</p>
+          <h3>1장 리딩</h3>
+          <p class="p-price"><b>5,000</b><span>원</span></p>
+          <ul>
+            <li>질문 하나, 카드 한 장</li>
+            <li>가볍게 지금 상태만</li>
+            <li>24시간 안에 메시지</li>
+          </ul>
+          <p class="p-fit">이런 분께 · 결정은 이미 했고 마지막 확인만 필요할 때</p>
+        </div>
+
+        <div class="prod rec" data-prod="3">
+          <p class="p-kicker">RECOMMENDED</p>
+          <h3>3장 리딩</h3>
+          <p class="p-price"><b>8,000</b><span>원</span></p>
+          <ul>
+            <li>오늘의 흐름 · 상대 속마음</li>
+            <li>행동 타이밍과 한 줄 조언</li>
+            <li>카드 3장, 24시간 안에</li>
+          </ul>
+          <p class="p-fit">이런 분께 · 지금 이 사람 마음과 내가 뭘 해야 할지 같이 알고 싶을 때</p>
+        </div>
+
+        <div class="prod" data-prod="5">
+          <p class="p-kicker">DEEP</p>
+          <h3>5장 리딩</h3>
+          <p class="p-price"><b>12,000</b><span>원</span></p>
+          <ul>
+            <li>연애 · 재회 · 시기까지</li>
+            <li>두 사람 사이 흐름 전체</li>
+            <li>가장 길고 자세한 리딩</li>
+          </ul>
+          <p class="p-fit">이런 분께 · 헤어진 사람, 또는 오래 고민한 관계를 한 번에 정리하고 싶을 때</p>
+        </div>
+      </div>
+
+      <div class="pay" id="pay">
+        <div>
+          <p class="pay-k">주문 방법</p>
+          <p style="margin-top:8px">크몽 <b>안전결제</b>로만 받아요. 계좌 이체나 따로 입금받는 일은 없어요.</p>
+          <ul class="steps">
+            <li><span>1</span>크몽에서 장수(1·3·5장)를 고르고 결제</li>
+            <li><span>2</span>사연과 질문 하나를 적어 주세요</li>
+            <li><span>3</span><b>1~10번</b> 중 마음이 가는 번호를 고르기</li>
+            <li><span>4</span>고른 카드로 읽어 <b>24시간 안에</b> 크몽 메시지로</li>
+          </ul>
+        </div>
+        <div>
+          <p class="pay-k">이런 건 못 해요</p>
+          <p style="margin-top:8px">의료·법률·투자 판단은 봐 드리지 않아요. 대신 오늘 어떻게 움직이면 좋을지까지는 구체적으로 적어 드려요. 결제 전에 질문이 맞는지 먼저 물어보셔도 괜찮아요.</p>
+          <p class="tiny" style="margin-top:10px">※ 재미로 보는 타로예요. 의료·법률·투자 조언이 아니에요. 중요한 결정은 스스로, 전문가와 함께하세요.</p>
+        </div>
+      </div>
+
+      <div class="notify-wrap" data-luna-block>
+        <h3>지금은 심사 중이에요. 열리면 가장 먼저 알려드릴게요.</h3>
+        <p>인스타 <b>@tonight.animaltarot</b>을 팔로우해 두시면 크몽 1:1 리딩이 열리는 즉시 피드·스토리로 알려드려요. 이 게시물에 <b>댓글로 참여</b>해 주신 선착순 25분께는 오픈 DM도 따로 드려요.</p>
+        <a class="notify-btn" id="notifyBtn" href="https://www.instagram.com/tonight.animaltarot/" target="_blank" rel="noopener" data-luna="off">
+          🔔 오픈 소식 받기 (@tonight.animaltarot 팔로우)
+        </a>
+        <p class="notify-note" id="notifyNote" hidden>새 탭에서 인스타가 열렸어요. 팔로우하고, 고정 게시물 댓글에 &lsquo;오픈 알림&rsquo;이라고 한 마디 남겨 주세요. 열리면 순서대로 DM 드릴게요.</p>
+        <p class="tiny">※ 댓글은 오픈 알림용으로만 쓰고, 다른 곳에는 남기지 않아요.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────── 04 시리즈 ───────── -->
+  <section class="sec" id="series">
+    <div class="wrap">
+      <div class="sec-head" data-reveal>
+        <p class="idx">04 — THE SERIES</p>
+        <h2>매일 두 번, 카드 한 장</h2>
+        <span class="ko">인스타 · 유튜브</span>
+      </div>
+
+      <div class="rows" data-reveal>
+        <a class="row" href="https://www.instagram.com/tonight.animaltarot/" target="_blank" rel="noopener">
+          <span class="row-time"><b>07:00</b><i>Morning</i></span>
+          <span class="row-main"><b>오늘의 행운타로</b><i>오늘 나에게 찾아올 작은 행운. 1 · 2 · 3번 중 하나만 고르면 돼요.</i></span>
+          <span class="row-go">보기<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></span>
+        </a>
+        <a class="row" href="https://www.instagram.com/tonight.animaltarot/" target="_blank" rel="noopener">
+          <span class="row-time"><b>22:00</b><i>Night</i></span>
+          <span class="row-main"><b>오늘밤 연애 · 인연 타로</b><i>그 사람의 지금 마음, 그리고 오늘 이어질 인연.</i></span>
+          <span class="row-go">보기<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></span>
+        </a>
+        <a class="row" href="https://www.youtube.com/@tonight.animaltarot" target="_blank" rel="noopener">
+          <span class="row-time"><b>Replay</b><i>YouTube</i></span>
+          <span class="row-main"><b>지난 편 다시 보기</b><i>놓친 편은 유튜브 kingcarrot타로에 모여 있어요. 아침 행운타로부터 밤 연애·인연 타로까지.</i></span>
+          <span class="row-go">보기<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></span>
+        </a>
+      </div>
+
+      <div class="sns" data-reveal>
+        <a class="sns-card" href="https://www.instagram.com/tonight.animaltarot/" target="_blank" rel="noopener">
+          <span class="sns-k">Instagram</span>
+          <span class="sns-h">@tonight.animaltarot</span>
+          <span class="sns-d">매일 아침·밤 가장 먼저 올라가는 곳</span>
+        </a>
+        <a class="sns-card" href="https://www.youtube.com/@tonight.animaltarot" target="_blank" rel="noopener">
+          <span class="sns-k">YouTube</span>
+          <span class="sns-h">kingcarrot타로</span>
+          <span class="sns-d">쇼츠로 다시 보기</span>
+        </a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot-top">
+      <span class="foot-brand">KINGCARROT TAROT</span>
+      <div class="foot-links">
+        <a href="https://www.instagram.com/tonight.animaltarot/" target="_blank" rel="noopener">Instagram</a>
+        <a href="https://www.youtube.com/@tonight.animaltarot" target="_blank" rel="noopener">YouTube</a>
+        <a href="#top">맨 위로</a>
+      </div>
+    </div>
+    <p class="disclaimer">※ 재미로 보는 타로예요. 의료·법률·투자 조언이 아니에요. 중요한 결정은 스스로, 전문가와 함께하세요.<br>카드 이미지는 AI로 만들었고, 모든 리딩은 오락을 위한 콘텐츠입니다.</p>
+    <p class="copy">© 2026 Kingcarrot Tarot · Seoul</p>
+  </div>
+</footer>
+
+<script>
+(function(){
+  "use strict";
+  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* ── nav ── */
+  var nav = document.getElementById("nav");
+  var ticking = false;
+  function onScroll(){
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(function(){
+      nav.classList.toggle("solid", (window.pageYOffset || 0) > 20);
+      ticking = false;
+    });
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+
+  /* ── reveal ── */
+  var reveals = document.querySelectorAll("[data-reveal]");
+  if ("IntersectionObserver" in window){
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(en){
+        if (en.isIntersecting){ en.target.classList.add("in"); io.unobserve(en.target); }
+      });
+    }, { rootMargin: "0px 0px -8% 0px", threshold: .06 });
+    Array.prototype.forEach.call(reveals, function(el){ io.observe(el); });
+  } else {
+    Array.prototype.forEach.call(reveals, function(el){ el.classList.add("in"); });
+  }
+
+  /* ── 카드 ── */
+  var CARDS = [
+    {
+      name: "황금 잉어", latin: "Golden Koi", num: 1,
+      key: "재물 · 뜻밖의 이득",
+      body: "물빛이 금빛으로 번지는 날이에요. 잊고 있던 돈이 돌아오거나, 생각지 못한 곳에서 작은 이득이 생겨요. 오늘은 미뤄 둔 연락 하나를 먼저 해 보세요. 그게 물길을 열어요.",
+      todo: "미뤄 둔 연락 하나 보내 보기"
+    },
+    {
+      name: "파랑새", latin: "Blue Bird", num: 2,
+      key: "반가운 소식 · 연락",
+      body: "기다리던 답장이 오늘 도착할지 몰라요. 오래 연락 못 한 사람의 안부일 수도 있어요. 오늘 온 알림 하나는 그냥 넘기지 마세요. 그 안에 오늘의 기회가 들어 있어요.",
+      todo: "온 알림은 한 번 더 읽어 보기"
+    },
+    {
+      name: "흰 코끼리", latin: "White Elephant", num: 3,
+      key: "귀인 · 든든한 도움",
+      body: "혼자 버티지 않아도 되는 날이에요. 말 한마디만 꺼내면 생각보다 큰 도움이 나타나요. 오늘은 부탁하는 쪽이 더 좋은 선택이에요.",
+      todo: "도움을 청할 사람 한 명 떠올려 보기"
+    }
+  ];
+
+  var picks = document.querySelectorAll(".pick");
+  var panelEmpty = document.getElementById("panelEmpty");
+  var panelFull = document.getElementById("panelFull");
+  var againBtn = document.getElementById("again");
+  var chosen = -1;
+
+  function todayKey(){
+    var d = new Date();
+    return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+  }
+  function store(k, v){ try { localStorage.setItem(k, v); } catch(e){} }
+  function read(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
+
+  function render(i, instant){
+    var c = CARDS[i];
+    document.getElementById("rNum").textContent = c.num;
+    document.getElementById("rName").textContent = c.name;
+    document.getElementById("rLatin").textContent = c.latin;
+    document.getElementById("rKey").textContent = c.key;
+    document.getElementById("rBody").textContent = c.body;
+    document.getElementById("rDo").textContent = c.todo;
+    panelFull.hidden = false;
+    panelEmpty.hidden = true;
+    againBtn.hidden = false;
+    if (instant){ panelFull.style.animation = "none"; }
+  }
+
+  function choose(i, instant){
+    chosen = i;
+    Array.prototype.forEach.call(picks, function(p, j){
+      p.classList.toggle("is-picked", j === i);
+      p.classList.toggle("is-dim", j !== i);
+      p.setAttribute("aria-pressed", j === i ? "true" : "false");
+    });
+    render(i, instant);
+  }
+
+  function reset(){
+    chosen = -1;
+    Array.prototype.forEach.call(picks, function(p){
+      p.classList.remove("is-picked", "is-dim");
+      p.setAttribute("aria-pressed", "false");
+    });
+    panelFull.hidden = true;
+    panelEmpty.hidden = false;
+    againBtn.hidden = true;
+    store("kc2-pick-date", "");
+    store("kc2-pick-index", "");
+  }
+
+  Array.prototype.forEach.call(picks, function(p){
+    p.addEventListener("click", function(){
+      var i = parseInt(p.getAttribute("data-i"), 10);
+      if (i === chosen) return;
+      choose(i, false);
+      store("kc2-pick-date", todayKey());
+      store("kc2-pick-index", String(i));
+    });
+  });
+  againBtn.addEventListener("click", reset);
+
+  (function restore(){
+    var d = read("kc2-pick-date"), idx = read("kc2-pick-index");
+    if (d === todayKey() && idx !== null && idx !== "" && CARDS[parseInt(idx, 10)]){
+      choose(parseInt(idx, 10), true);
+    }
+  })();
+
+  /* ── 고민 칩 → 맞춤 1:1 안내 ── */
+  var CONCERN = {
+    love: {
+      title: "💕 그 사람 속마음",
+      desc: "지금 그 사람이 나를 어떻게 보고 있는지, 마음이 어디쯤 움직이는지. 3장으로 오늘의 흐름·상대 속마음·알맞은 연락 타이밍을 한 번에 봐 드려요.",
+      rec: "추천 · 3장 리딩 8,000원",
+      prod: "3"
+    },
+    reunion: {
+      title: "🔄 재회 타이밍",
+      desc: "헤어진 그 사람과 다시 이어질 흐름인지, 이어진다면 언제가 그때인지. 5장으로 두 사람 사이 전체와 시기를 깊게 봐 드려요.",
+      rec: "추천 · 5장 리딩 12,000원",
+      prod: "5"
+    },
+    money: {
+      title: "💼 일 · 금전운",
+      desc: "지금 붙잡아야 할 흐름과 잠시 피해야 할 시기. 3장으로 일의 흐름과 결정을 미룰지 당길지 같이 봐 드려요.",
+      rec: "추천 · 3장 리딩 8,000원",
+      prod: "3"
+    }
+  };
+
+  var cbox = document.getElementById("concern");
+  var cTitle = document.getElementById("cTitle");
+  var cDesc = document.getElementById("cDesc");
+  var cRec = document.getElementById("cRec");
+  var prods = document.querySelectorAll(".prod");
+
+  function goTo(el){
+    if (!el) return;
+    var top = el.getBoundingClientRect().top + window.pageYOffset - 78;
+    window.scrollTo({ top: top, behavior: reduce ? "auto" : "smooth" });
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll("#concernChips .chip-btn"), function(btn){
+    btn.addEventListener("click", function(){
+      var key = btn.getAttribute("data-concern");
+      var c = CONCERN[key];
+      if (!c) return;
+      cTitle.textContent = c.title;
+      cDesc.textContent = c.desc;
+      cRec.textContent = c.rec;
+      cbox.hidden = false;
+      Array.prototype.forEach.call(prods, function(p){
+        p.classList.toggle("rec", p.getAttribute("data-prod") === c.prod);
+      });
+      goTo(cbox);
+    });
+  });
+
+  /* ── 오픈 알림 ── */
+  (function notify(){
+    var btn = document.getElementById("notifyBtn");
+    var note = document.getElementById("notifyNote");
+    if (!btn || !note) return;
+    btn.addEventListener("click", function(){
+      note.hidden = false;
+      btn.setAttribute("aria-expanded", "true");
+    });
+  })();
+
+  /* ── 앵커 스크롤(고정 내비 보정) ── */
+  Array.prototype.forEach.call(document.querySelectorAll('a[href^="#"]'), function(a){
+    a.addEventListener("click", function(e){
+      var id = a.getAttribute("href");
+      if (!id || id.length < 2) return;
+      var el = document.querySelector(id);
+      if (!el) return;
+      e.preventDefault();
+      var top = el.getBoundingClientRect().top + window.pageYOffset - 62;
+      window.scrollTo({ top: top, behavior: reduce ? "auto" : "smooth" });
+    });
+  });
+
+  /* ── 히어로 카드 미세 시차(포인터) ── */
+  if (!reduce && window.matchMedia("(pointer:fine)").matches){
+    var stage = document.querySelector(".hero-stage");
+    window.addEventListener("pointermove", function(e){
+      var x = (e.clientX / window.innerWidth - .5), y = (e.clientY / window.innerHeight - .5);
+      stage.style.transform = "translate3d(" + (x * 10).toFixed(1) + "px," + (y * 8).toFixed(1) + "px,0)";
+    }, { passive: true });
+  }
+})();
+</script>
+<script src="luna-tarot.js"></script>
+</body>
+</html>
