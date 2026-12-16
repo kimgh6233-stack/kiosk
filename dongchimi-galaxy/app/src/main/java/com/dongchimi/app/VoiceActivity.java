@@ -530,7 +530,10 @@ public class VoiceActivity extends Activity {
             return;
         }
         armExplicitListen();
-        if (foreground) {
+        // 분할 화면 옆 창에 초점이 있으면 그 창 위에서 마이크를
+        // 켜지 않습니다. 초점이 이 화면으로 오면 그때 시작하고,
+        // 옆 창을 눌러 초점을 잃으면 무장도 풀립니다.
+        if (foreground && hasWindowFocus()) {
             explicitListenArmed = false;
             startListening();
         }
@@ -575,12 +578,16 @@ public class VoiceActivity extends Activity {
             explicitListenArmed = false;
         }
         if (explicitListenArmed && !handled && !listening && !retryShown
+                && hasWindowFocus()
                 && checkSelfPermission(Manifest.permission.RECORD_AUDIO)
                         == PackageManager.PERMISSION_GRANTED) {
             explicitListenArmed = false;
             resumeListening = false;
             startListening();
         }
+        // 초점이 아직 오지 않았으면 무장을 남겨 초점이 오는
+        // 순간 시작합니다. 분할 화면 옆 창에 초점이 있는 동안은
+        // 마이크를 켜지 않습니다.
         // 마이크 켜는 화면에 다녀와도 돌아온 것만으로 마이크를
         // 저절로 켜지 않습니다. 다른 앱을 거쳐 돌아온 것과 바로
         // 돌아온 것을 구분할 수 없기 때문입니다. 켜졌으면 다시
@@ -653,7 +660,7 @@ public class VoiceActivity extends Activity {
                 retryShown = false;
                 showRetry("마이크가 켜졌어요. 다시 말하기를 "
                         + "눌러 주세요.");
-            } else if (foreground) startListening();
+            } else if (foreground && hasWindowFocus()) startListening();
             else armExplicitListen();
         } else if (requestCode == REQ_MIC) {
             showMicGuide();
@@ -767,9 +774,15 @@ public class VoiceActivity extends Activity {
             return;
         }
         // 화면 뒤에서는 재시도 타이머가 와도 마이크를 켜지 않습니다.
+        // 분할 화면 옆 창(금융 앱 등)에 초점이 있어도 켜지 않고
+        // 다시 말하기 버튼을 보여 줍니다.
         if (!foreground || isFinishing() || isDestroyed()
                 || listening || handled
                 || ChatTapService.isSensitiveScreen()) return;
+        if (!hasWindowFocus()) {
+            showRetry("다시 말하려면 아래 버튼을 눌러 주세요.");
+            return;
+        }
         // 권한 없이 인식기를 만들지 않습니다. 권한을 거뒀다가 다시
         // 허용해도 이 자리에서 저절로 켜지지 않고 안내만 보여 줍니다.
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
@@ -1269,6 +1282,27 @@ public class VoiceActivity extends Activity {
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            // 직접 연 화면에 초점이 도착한 순간에만 처음 듣기를
+            // 시작합니다. 무장이 오래됐으면 저절로 켜지 않습니다.
+            if (explicitListenArmed && foreground && !handled
+                    && !listening && !retryShown && !isFinishing()) {
+                boolean fresh = System.currentTimeMillis()
+                        - explicitListenArmedAt <= 15000L;
+                explicitListenArmed = false;
+                if (fresh && !petHidden()
+                        && !ChatTapService.isSensitiveScreen()
+                        && checkSelfPermission(
+                                Manifest.permission.RECORD_AUDIO)
+                                == PackageManager.PERMISSION_GRANTED) {
+                    resumeListening = false;
+                    startListening();
+                } else if (!handled && !listening) {
+                    showRetry("다시 말하려면 아래 버튼을 눌러 주세요.");
+                }
+            }
+            return;
+        }
         // 분할 화면에서 다른 앱을 누르거나 알림창을 내리면
         // onPause가 오지 않을 수 있어, 초점을 잃는 순간
         // 마이크를 끕니다. 돌아와도 저절로 켜지지 않고

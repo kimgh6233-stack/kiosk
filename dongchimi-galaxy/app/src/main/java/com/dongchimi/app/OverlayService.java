@@ -3801,6 +3801,14 @@ public class OverlayService extends Service {
             }
             return;
         }
+        if (!Settings.canDrawOverlays(this)) {
+            // 다른 앱 위에 표시 권한을 거둔 뒤에는 무파가 보이지
+            // 않으므로, 이름만 부른 뒤 이어지는 듣기도 열지 않고
+            // 무장까지 풉니다. 다시 허용한 것만으로 되살아나지
+            // 않고 동치미를 직접 열어야 합니다.
+            wakeArmedThisInstance = false;
+            return;
+        }
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
             say("이 기기에서는 음성 인식을 열지 못했어요. 글로 써 주세요.", true, 4000);
             showVoiceFallbackChoice();
@@ -3855,6 +3863,27 @@ public class OverlayService extends Service {
             refreshListenBadge();
             say("다시 두 번 눌러 주세요.", true, 4000);
             scheduleWakeRetry(1200);
+            return;
+        }
+        // 듣기 시작 약속(450ms·재시도) 사이에 마이크 권한이나
+        // 다른 앱 위에 표시 권한을 거뒀으면, 접근성이 꺼져 앞 앱
+        // 변화를 못 받았어도 그 자리에서 마이크를 새로 켜지
+        // 않습니다. 권한을 거둔 것이 확인되면 무장도 풀어, 다시
+        // 허용한 것만으로 상시 마이크가 되살아나지 않게 합니다.
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                        != PackageManager.PERMISSION_GRANTED
+                || !Settings.canDrawOverlays(this)) {
+            wakeArmedThisInstance = false;
+            inlinePending = false;
+            inlineListening = false;
+            inlineHandled = true;
+            inlineStartPackage = "";
+            refreshListenBadge();
+            long nowGuide = System.currentTimeMillis();
+            if (nowGuide - lastMicShortGuideAt >= 120000L) {
+                lastMicShortGuideAt = nowGuide;
+                say("마이크가 꺼져 있어요.", false, 2600);
+            }
             return;
         }
         String fgNow = ChatTapService.foregroundPackage();
@@ -5074,6 +5103,9 @@ public class OverlayService extends Service {
         // 업데이트·재실행 뒤에도 딸기가 다시 뜰 수 있게 하기 위해서입니다.
         // 최근 앱에서 지운 순간 이름 부르기와 직접 듣기를 바로 끕니다.
         wakeArmedThisInstance = false;
+        // 최근 앱에서 지우는 것은 앱 종료입니다. 음성 화면이
+        // 따로 떠서 듣고 있어도 마이크까지 함께 끄고 닫습니다.
+        VoiceActivity.finishFromHide();
         stopAllListeningNow();
         stopSelf();
         super.onTaskRemoved(rootIntent);
@@ -5134,6 +5166,8 @@ public class OverlayService extends Service {
         wakeArmedThisInstance = false;
         micSuppressed = true;
         destroyed = true;
+        // 서비스가 종료되면 음성 화면 마이크도 남기지 않습니다.
+        VoiceActivity.finishFromHide();
         handler.removeCallbacks(wakeRetry);
         if (screenReceiver != null) {
             try { unregisterReceiver(screenReceiver); }

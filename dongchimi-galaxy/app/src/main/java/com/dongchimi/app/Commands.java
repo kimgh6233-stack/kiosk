@@ -5070,6 +5070,61 @@ public class Commands {
                             + round2(dot) + "이에요.";
             return r;
         }
+        // 벡터 평행(35차 추가): "벡터평행 1 2 2 4"는 외적이
+        // 0이라 평행입니다. 한쪽이라도 0 벡터면 안내만 합니다.
+        if (flat.contains("벡터평행") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            double lenA = n.size() < 4 ? 0
+                    : Math.hypot(n.get(0), n.get(1));
+            double lenB = n.size() < 4 ? 0
+                    : Math.hypot(n.get(2), n.get(3));
+            if (n.size() < 4 || lenA == 0 || lenB == 0) { r.reply = "0이 아닌 벡터 성분 네 개를 말해 주세요. 예를 들면 벡터평행 1 2 2 4예요."; return r; }
+            double cross = n.get(0) * n.get(3) - n.get(1) * n.get(2);
+            r.reply = Math.abs(cross) < 0.000001
+                    ? "두 벡터는 평행이에요. 외적이 0이에요."
+                    : "두 벡터는 평행이 아니에요. 외적은 약 "
+                            + round2(cross) + "이에요.";
+            return r;
+        }
+        // 복소수 역수(35차 추가): "복소수역수 1 1"은
+        // 1/(1+i)라 0.5-0.5i입니다. 0이면 안내만 합니다.
+        if (flat.contains("복소수역수") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            double denom = n.size() < 2 ? 0
+                    : n.get(0) * n.get(0) + n.get(1) * n.get(1);
+            if (n.size() < 2 || denom == 0) { r.reply = "0이 아닌 복소수의 실수부와 허수부를 말해 주세요. 예를 들면 복소수역수 1 1이에요."; return r; }
+            double re = n.get(0) / denom;
+            double im = -n.get(1) / denom;
+            r.reply = "복소수 역수는 약 " + round2(re)
+                    + (im < 0 ? " - " + round2(-im) : " + " + round2(im))
+                    + "i예요.";
+            return r;
+        }
+        // 복소수 극형식(35차 추가): "복소수극형식 1 1"은 크기
+        // 약 1.41, 각 약 45도입니다. 0이면 안내만 합니다.
+        if (flat.contains("복소수극형식") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 2 || (n.get(0) == 0 && n.get(1) == 0)) { r.reply = "0이 아닌 복소수의 실수부와 허수부를 말해 주세요. 예를 들면 복소수극형식 1 1이에요."; return r; }
+            double size = Math.hypot(n.get(0), n.get(1));
+            double deg = Math.toDegrees(Math.atan2(n.get(1), n.get(0)));
+            r.reply = "복소수 극형식은 크기 약 " + round2(size)
+                    + ", 각 약 " + round2(deg) + "도예요.";
+            return r;
+        }
+        // 행렬 대각곱(35차 추가): "행렬대각곱 1 2 3 4"는
+        // 주대각선 곱 1*4=4, 반대각선 곱 2*3=6입니다.
+        if (flat.contains("행렬대각곱") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 4) { r.reply = "행렬 성분 네 개를 말해 주세요. 예를 들면 행렬대각곱 1 2 3 4예요."; return r; }
+            r.reply = "행렬 대각곱은 주대각선 약 "
+                    + round2(n.get(0) * n.get(3)) + ", 반대각선 약 "
+                    + round2(n.get(1) * n.get(2)) + "이에요.";
+            return r;
+        }
         // 원 넓이·둘레만 말하고 반지름·지름을 안 말하면 안내합니다.
         if ((flat.contains("원넓이") || flat.contains("원둘레"))
                 && !flat.contains("싫")) {

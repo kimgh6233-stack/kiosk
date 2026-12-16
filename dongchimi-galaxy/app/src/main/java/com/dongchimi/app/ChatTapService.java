@@ -1332,6 +1332,29 @@ public class ChatTapService extends AccessibilityService {
         String pkg = currentPackage();
         if (pkg.equals(getPackageName()) || isFinancePackage(pkg)) return false;
         AccessibilityNodeInfo root = getRootInActiveWindow();
+        // 내용을 못 읽는 보안·확인 불가 창에서는 손가락 쓸기
+        // 흉내도 보내지 않습니다. 금융·결제 화면 위에서 쓸기가
+        // 닿으면 안 되고, 앞 앱 기록이 옛 값일 수 있습니다.
+        if (root == null) return false;
+        {
+            try {
+                CharSequence rootPkgCs = root.getPackageName();
+                String rootPkg = rootPkgCs == null ? ""
+                        : rootPkgCs.toString();
+                if (rootPkg.equals(getPackageName())
+                        || isFinancePackage(rootPkg)
+                        || detectSensitiveScreen(root, rootPkg)) {
+                    if (!rootPkg.equals(getPackageName())) {
+                        setSensitiveScreen(true);
+                    }
+                    try { root.recycle(); } catch (Exception ignored) { }
+                    return false;
+                }
+            } catch (Exception e) {
+                try { root.recycle(); } catch (Exception ignored) { }
+                return false;
+            }
+        }
         if (root != null) {
             try {
                 java.util.ArrayList<AccessibilityNodeInfo> nodes = new java.util.ArrayList<>();
