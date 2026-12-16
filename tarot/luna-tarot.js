@@ -67,7 +67,7 @@
     /* 캐릭터 */
     '#luna-guide{position:fixed;right:10px;bottom:12px;width:176px;height:176px;z-index:99990;pointer-events:none;transition:transform .55s ease-out;will-change:transform}',
     '#luna-guide .lg-pet{pointer-events:auto;position:absolute;right:12px;bottom:2px;width:116px;height:116px;padding:0;margin:0;border:0;background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent;border-radius:50%}',
-    '#luna-guide .lg-pet img{pointer-events:none;position:absolute;left:50%;bottom:0;margin-left:-108px;width:216px;max-width:none;height:208px;object-fit:contain;object-position:50% 100%;display:block;filter:drop-shadow(0 6px 14px rgba(0,0,0,.55));animation:lg-breathe 2.8s ease-in-out infinite;transform-origin:50% 92%}',
+    '#luna-guide .lg-pet img{pointer-events:none;position:absolute;left:auto;right:8px;margin-left:0;width:216px;max-width:none;height:208px;object-fit:contain;object-position:50% 100%;display:block;filter:drop-shadow(0 6px 14px rgba(0,0,0,.55));animation:lg-breathe 2.8s ease-in-out infinite;transform-origin:50% 92%}',
     '#luna-guide.lg-blink .lg-pet img{animation:lg-blink .18s ease-in-out}',
     '#luna-guide.lg-tap .lg-pet img{animation:lg-tap .32s ease-out}',
     '#luna-guide.lg-walk .lg-pet img{animation:lg-walk .34s ease-in-out infinite}',
@@ -162,9 +162,9 @@
     '@keyframes lunaSpot{0%{box-shadow:0 0 0 0 rgba(223,189,105,.42)}100%{box-shadow:0 0 0 18px rgba(223,189,105,0)}}',
     '.lg-ripple{position:fixed;z-index:99989;width:18px;height:18px;margin:-9px 0 0 -9px;border:2px solid rgba(216,178,106,.95);border-radius:50%;pointer-events:none;animation:lg-ripple .5s ease-out forwards}',
     '@keyframes lg-ripple{from{transform:scale(.4);opacity:1}to{transform:scale(2.6);opacity:0}}',
-    '@media(max-width:759px){#luna-guide{right:4px;bottom:calc(10px + env(safe-area-inset-bottom));width:168px;height:168px}#luna-guide .lg-pet{right:4px;bottom:0;width:96px;height:96px}#luna-guide .lg-pet img{margin-left:-86px;width:172px;max-width:none;height:172px}#luna-guide .lg-bubble{bottom:164px;max-width:min(74vw,262px)}#luna-ask{right:8px;bottom:calc(176px + env(safe-area-inset-bottom));font-size:11.5px;padding:7px 12px}}',
+    '@media(max-width:759px){#luna-guide{right:4px;bottom:calc(10px + env(safe-area-inset-bottom));width:168px;height:168px}#luna-guide .lg-pet{right:4px;bottom:0;width:96px;height:96px}#luna-guide .lg-pet img{left:auto;right:6px;margin-left:0;width:150px;max-width:none;height:150px}#luna-guide .lg-bubble{bottom:152px;max-width:min(74vw,262px)}#luna-ask{right:8px;bottom:calc(162px + env(safe-area-inset-bottom));font-size:11.5px;padding:7px 12px}}',
     /* 루나가 커진 만큼 모바일 하단 스크롤 문구가 캐릭터 뒤로 숨지 않게 오른쪽 여백 확보 */
-    '@media(max-width:480px){.hero-foot{padding:0 106px 0 12px}}',
+    '@media(max-width:480px){.hero-foot{padding:0 168px 0 12px}}',
     '@media(prefers-reduced-motion:reduce){#luna-sheet{transition:none}.luna-spot{animation:none}}'
   ].join('\n');
 
