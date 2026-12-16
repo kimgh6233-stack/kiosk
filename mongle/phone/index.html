@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="동치미">
   <meta name="theme-color" content="#000000">
-  <meta name="description" content="동치미 앱 안 화면을 함께 다니는 햇결 호랑이가 앱을 열어 주고, 폴더와 아이콘을 옮겨 주는 살아 있는 AI 펫">
+  <meta name="description" content="동치미 앱 안 화면을 함께 다니는 캐릭터 딸기가 앱을 열어 주고, 폴더와 아이콘을 옮겨 주는 살아 있는 AI 펫">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-180.png?v=97">
   <title>동치미</title>
@@ -21,7 +21,7 @@
     // 옛 캐시·서비스 워커가 옛 화면을 주면 새 코드가 안 뜬다.
     // app.js보다 먼저 최신 버전을 확인해 다르면 캐시를 비우고 강제로 새로 받는다(세 번까지).
     (function () {
-      var CURRENT = 102;
+      var CURRENT = 104;
       // app.js가 이 약속을 보고, 새 버전으로 갈아타는 중이면 옛 코드가 마이크를 켜지 않게 기다린다.
       window.__dongchimiUpdateChecking = true;   // 확인이 끝날 때까지 마이크를 켜지 않는다(주황 점 방지)
       window.__dongchimiUpdateCheck = new Promise(function (resolve) {
@@ -69,10 +69,10 @@
   </div>
   <div id="folder-thumbs" aria-hidden="true"></div>
   <header class="top">
-    <span class="name">동치미 <small id="pet-name-label" class="pet-name-label">호랑이 · 햇결 · 000003</small></span>
+    <span class="name">동치미 <small id="pet-name-label" class="pet-name-label">딸기 · 달결 · 000003</small></span>
   </header>
 
-  <div id="listen-state" role="status">마이크 꺼져 있어요 · 호랑이를 두 번 누르면 들어요</div>
+  <div id="listen-state" role="status">마이크 꺼져 있어요 · 딸기를 두 번 누르면 들어요</div>
   <main id="stage">
     <div id="device-frame" aria-label="기기 화면 테스트" hidden></div>
     <section id="folder-overlay" aria-label="폴더" hidden>
@@ -98,7 +98,7 @@
   </main>
 
   <form id="ask" autocomplete="off">
-    <input id="ask-input" type="text" enterkeyhint="send" placeholder="호랑이에게 말하기" aria-label="캐릭터에게 말하기">
+    <input id="ask-input" type="text" enterkeyhint="send" placeholder="딸기에게 말하기" aria-label="캐릭터에게 말하기">
     <button id="mic" class="round" type="button" aria-label="말로 하기">
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>
     </button>
@@ -107,15 +107,15 @@
   <section id="onboarding" aria-label="처음 안내" hidden>
     <div class="onboarding-card" role="dialog" aria-modal="true" aria-labelledby="onboarding-title">
       <h2 id="onboarding-title">동치미에 오신 것을 환영해요</h2>
-      <p>호랑이가 홈 화면을 함께 다니며 앱을 열어 줘요. 처음에는 홈 화면 사진이나 폴더를 여는 영상을 넣어 주세요.</p>
+      <p>딸기가 홈 화면을 함께 다니며 앱을 열어 줘요. 처음에는 홈 화면 사진이나 폴더를 여는 영상을 넣어 주세요.</p>
       <ol class="guide-steps">
         <li><b>사진 넣기</b><span>홈 화면 캡처를 고르면 앱 자리를 맞춰요.</span></li>
         <li><b>영상 넣기</b><span>폴더를 여는 영상을 고르면 폴더 속 순서까지 맞춰요.</span></li>
-        <li><b>호랑이 부르기</b><span>“호랑이야, 카카오톡 열어줘”처럼 말해 보세요.</span></li>
-        <li><b>아이콘 누르기</b><span>호랑이가 빠르게 가서 앱을 열어 줘요.</span></li>
+        <li><b>딸기 부르기</b><span>“딸기야, 카카오톡 열어줘”처럼 말해 보세요.</span></li>
+        <li><b>아이콘 누르기</b><span>딸기가 빠르게 가서 앱을 열어 줘요.</span></li>
         <li><b>꾹 눌러 옮기기</b><span>폴더와 아이콘을 끌어 새 자리에 놓을 수 있어요.</span></li>
-        <li><b>두 번 눌러 듣기</b><span>호랑이를 두 번 누르면 그 자리에서 듣기 시작해요.</span></li>
-        <li><b>4초 꾹 눌러 설정</b><span>호랑이를 4초 이상 꾹 누르면 사진, 영상, 기억 지우기를 찾을 수 있어요.</span></li>
+        <li><b>두 번 눌러 듣기</b><span>딸기를 두 번 누르면 그 자리에서 듣기 시작해요.</span></li>
+        <li><b>4초 꾹 눌러 설정</b><span>딸기를 4초 이상 꾹 누르면 사진, 영상, 기억 지우기를 찾을 수 있어요.</span></li>
       </ol>
       <p class="hint">사진과 영상은 이 기기 안에서만 처리하고 밖으로 보내지 않아요. 마이크는 말로 부를 때 필요하며, 음성 인식은 기기나 브라우저 제공자의 서버로 전송될 수 있어요. 허용하지 않아도 아이콘을 눌러 쓸 수 있어요.</p>
       <div class="row">
@@ -133,7 +133,7 @@
         <h2>설정 <small id="ver" class="ver"></small></h2>
         <button id="close-settings" type="button" class="text-btn">닫기</button>
       </div>
-      <p class="hint">아이콘을 누르면 캐릭터가 빠르게 가서 열어 줘요. 폴더를 누르면 크게 열리고, 날짜 위젯은 캘린더로, 시간 위젯은 시계로 연결해요. 빈 곳을 누르면 호랑이가 그쪽으로 가서 머물고, 호랑이를 두 번 누르면 그 자리에서 한 번 듣고, 4초 이상 꾹 누르면 설정이 열려요. 마이크는 기본으로 꺼져 있어요.</p>
+      <p class="hint">아이콘을 누르면 캐릭터가 빠르게 가서 열어 줘요. 폴더를 누르면 크게 열리고, 날짜 위젯은 캘린더로, 시간 위젯은 시계로 연결해요. 빈 곳을 누르면 딸기가 그쪽으로 가서 머물고, 딸기를 두 번 누르면 그 자리에서 한 번 듣고, 4초 이상 꾹 누르면 설정이 열려요. 마이크는 기본으로 꺼져 있어요.</p>
       <div class="quick-actions" aria-label="빠른 설정">
         <button class="file-btn primary" type="button" data-file-target="shot-file">사진 넣기</button>
         <button class="file-btn" type="button" data-file-target="video-file">영상 넣기</button>
@@ -177,9 +177,9 @@
       </div>
 
       <p class="field-label">내 캐릭터</p>
-      <p class="hint">동치미는 앱 이름이에요. 캐릭터 이름 기본값은 햇결 호랑이예요. "호랑이야"나 "호랑이아"라고 부르면 대답해요. "몽글아"와 "동치미야", "동치아"도 계속 알아들어요.</p>
+      <p class="hint">동치미는 앱 이름이에요. 캐릭터 이름 기본값은 딸기예요. "딸기야"나 "딸기아"라고 부르면 대답해요. "몽글아"와 "동치미야", "동치아"도 계속 알아들어요.</p>
       <div class="row">
-        <input id="pet-name" class="text-field grow" type="text" maxlength="12" placeholder="캐릭터 이름 (기본: 호랑이)" autocomplete="off">
+        <input id="pet-name" class="text-field grow" type="text" maxlength="12" placeholder="캐릭터 이름 (기본: 딸기)" autocomplete="off">
         <button id="save-pet-name" type="button" class="primary">이름 저장</button>
       </div>
       <span id="pet-name-state" class="hint"></span>
@@ -227,7 +227,7 @@
 
       <label class="switch"><input id="voice" type="checkbox"> 캐릭터 목소리로 대답</label>
       <label class="switch"><input id="wake" type="checkbox"> 이름 부르면 대답 (이름 호출, 기본 꺼짐)</label>
-      <p class="hint">기본은 꺼짐이에요. 앱을 열 때마다 꺼진 상태로 시작하고, 여기서 직접 켠 경우에만 이름 호출을 들어요. 앱을 나가거나 다른 앱으로 가면 마이크가 바로 꺼지고, 돌아와도 저절로 다시 켜지지 않아요. 다시 쓰려면 여기서 다시 켜거나 호랑이를 두 번 눌러 주세요. 켠 동안에는 위쪽 마이크 표시(주황 점)가 켜져 있어요. 끄면 두 번 눌러 듣기만 돼요.</p>
+      <p class="hint">기본은 꺼짐이에요. 앱을 열 때마다 꺼진 상태로 시작하고, 여기서 직접 켠 경우에만 이름 호출을 들어요. 앱을 나가거나 다른 앱으로 가면 마이크가 바로 꺼지고, 돌아와도 저절로 다시 켜지지 않아요. 다시 쓰려면 여기서 다시 켜거나 딸기를 두 번 눌러 주세요. 켠 동안에는 위쪽 마이크 표시(주황 점)가 켜져 있어요. 끄면 두 번 눌러 듣기만 돼요.</p>
       <div class="row">
         <button id="mic-off" type="button">마이크 완전히 끄기</button>
         <span id="mic-off-state" class="hint">주황 점이 켜져 있으면 눌러 주세요. 이름 호출도 함께 꺼져요.</span>
@@ -238,21 +238,21 @@
       </div>
       <ul id="diag" class="hint diag"></ul>
 
-      <p id="siri" class="field-label section-gap">"시리야, 호랑이야"로 부르기</p>
+      <p id="siri" class="field-label section-gap">"시리야, 딸기야"로 부르기</p>
       <p class="hint">지금 웹앱에서는 단축어를 한 번 직접 만들어야 해요. 판매용 아이폰 앱에서는 시리 연결을 앱 안에 넣어, 사용자가 단축어를 만들지 않아도 바로 부를 수 있게 준비하고 있어요. 갤럭시 앱도 음성 연결을 앱 안에 넣는 방향이에요.</p>
       <ol class="hint steps">
         <li>단축어 앱 → + → 동작 <b>텍스트 받아쓰기</b> 추가</li>
         <li>동작 <b>URL 인코딩</b> 추가 (받아쓴 텍스트가 들어가요)</li>
         <li>동작 <b>텍스트</b> 추가 → 아래 '주소 복사'로 복사한 주소 붙여 넣고, 바로 뒤에 'URL 인코딩된 텍스트' 넣기</li>
         <li>동작 <b>URL 열기</b> 추가</li>
-        <li>단축어 이름을 <b>호랑이야</b>로 저장</li>
+        <li>단축어 이름을 <b>딸기야</b>로 저장</li>
       </ol>
       <div class="row">
         <button id="siri-copy" type="button">주소 복사</button>
         <span id="siri-state" class="hint"></span>
       </div>
-      <p class="hint">이제 앱 밖에서 "시리야, 호랑이야"라고 부르면 시리가 듣고, 이어서 "카카오톡 열어줘"라고 말하면 동치미가 열리고 호랑이가 카카오톡을 열어 줘요. 홈 화면 딸기의 마이크가 안 될 때도 시리는 잘 알아들어요.</p>
-      <p class="hint">한 번에 열고 싶으면 단축어를 하나 더 만들어 이름을 <b>호랑이 카톡</b>으로 저장하고, 동작은 <b>URL 열기</b> 하나만 넣어 아래 주소로 연결하세요. 그러면 "시리야, 딸기 카톡"이라고만 해도 동치미가 열리고 호랑이가 카카오톡을 열어 줘요.</p>
+      <p class="hint">이제 앱 밖에서 "시리야, 딸기야"라고 부르면 시리가 듣고, 이어서 "카카오톡 열어줘"라고 말하면 동치미가 열리고 딸기가 카카오톡을 열어 줘요. 홈 화면 딸기의 마이크가 안 될 때도 시리는 잘 알아들어요.</p>
+      <p class="hint">한 번에 열고 싶으면 단축어를 하나 더 만들어 이름을 <b>딸기 카톡</b>으로 저장하고, 동작은 <b>URL 열기</b> 하나만 넣어 아래 주소로 연결하세요. 그러면 "시리야, 딸기 카톡"이라고만 해도 동치미가 열리고 딸기가 카카오톡을 열어 줘요.</p>
       <div class="row">
         <button id="siri-kakao-copy" type="button">카카오톡 바로 열기 주소 복사</button>
         <span id="siri-kakao-state" class="hint"></span>
@@ -285,6 +285,6 @@
   </section>
 
   <script src="mongle-hood.js?v=97"></script>
-  <script type="module" src="app.js?v=103"></script>
+  <script type="module" src="app.js?v=104"></script>
 </body>
 </html>
