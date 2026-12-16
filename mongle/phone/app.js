@@ -1,6 +1,6 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
 import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=97';
-import { FACE_3D } from './faces3d.js?v=97';
+import { FACE_3D } from './faces3d.js?v=102';
 
 const VER = '97';             // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
 let lastErrorToastAt = 0;
@@ -276,13 +276,14 @@ const store = {
   // 캐릭터 이름 기본값은 딸기다. 동치미는 앱 이름이다.
   get petName() {
     const saved = localStorage.getItem('dongchimi.petName');
-    if (saved === '몽글이' && !localStorage.getItem('dongchimi.petNameV29')) {
-      safeSet('dongchimi.petName', '딸기');
-      safeSet('dongchimi.petNameV29', '1');
-      return '딸기';
+    if ((saved === '몽글이' || saved === '딸기' || !saved) && !localStorage.getItem('dongchimi.haetgyeolV102')) {
+      safeSet('dongchimi.petName', '호랑이');
+      safeSet('dongchimi.haetgyeolV102', '1');
+      safeSet('dongchimi.character', JSON.stringify({ id: 'haetgyeol-tiger', freeChangeUsed: false }));
+      return '호랑이';
     }
     const name = typeof saved === 'string' ? saved.trim().slice(0, 12) : '';
-    return name || '딸기';
+    return name || '호랑이';
   },
   set petName(v) { v ? safeSet('dongchimi.petName', v) : safeRemove('dongchimi.petName'); },
   // 생년월일은 이 기기 안에만 저장한다. 밖으로 보내지 않는다.
@@ -319,7 +320,7 @@ const petName = () => store.petName;
 const petCall = () => callName(petName());
 function applyPetName() {
   const label = $('#pet-name-label');
-  if (label) label.textContent = petName();
+  if (label) label.textContent = petName() + ' · 햇결 · 000003';
   input.placeholder = `${petName()}에게 말하기`;
   pet.setAttribute('aria-label', `${petName()} 부르기`);
   document.title = '동치미';
@@ -521,7 +522,7 @@ function daepaVoice() {
   const ch = (store.character && store.character.id) || '';
   if (/cat|고양이/.test(ch)) return DAEPA_VOICES['루나'];
   if (/rabbit|토끼/.test(ch)) return DAEPA_VOICES['토끼'];
-  return DAEPA_VOICES['딸기'];
+  return DAEPA_VOICES['햇결'];
 }
 function pickVoice() {
   const vs = speechSynthesis.getVoices().filter((v) => v.lang && v.lang.startsWith('ko'));
@@ -799,7 +800,7 @@ const OPEN_LINES = ['열어 드릴게요.', '이쪽으로 갈게요.', '찾았�
 const pickOne = (a) => a[Math.floor(Math.random() * a.length)];
 let lastChatter = 0;
 let nextChatterAt = performance.now() + 16000 + Math.random() * 12000;
-const DAEPA_SURFACE = 'dalgi';   // 딸기는 아이폰 화면 안 테스트 역할
+const DAEPA_SURFACE = 'haetgyeol-tiger';   // 햇결 호랑이는 아이폰 화면 안 테스트 역할
 let quietUntil = 0;   // 조용히 하기: 혼잣말만 멈추고 직접 부르면 대답한다
 let nextLookAt = performance.now() + 5200 + Math.random() * 5200;
 let nextHopAt = performance.now() + 9000 + Math.random() * 9000;
@@ -1613,12 +1614,12 @@ function suspendMic() {
   clearSwitchGesture();   // 스위치를 누른 채 앱을 벗어나면 동작 기록을 버린다. 돌아온 뒤 합성 클릭이 그 기록으로 이름 호출을 켜지 못한다
   pendingDirectListen = null;   // 앱을 벗어나면 확인 중 예약한 듣기도 버린다(돌아와도 자동 재시작 없음)
   // 앱을 벗어나면 계속 듣기 무장까지 해제한다. 돌아왔을 때 저절로 다시 켜지지 않고,
-  // 다시 쓰려면 설정에서 이름 호출을 직접 켜거나 딸기를 두 번 눌러 한 번 듣는다.
+  // 다시 쓰려면 설정에서 이름 호출을 직접 켜거나 호랑이를 두 번 눌러 한 번 듣는다.
   disarmWake();
   stopAllMic({ suspend: true });
   hideBubble();   // 카카오톡 등으로 나갈 때 보낼 문장·확인 말풍선을 남기지 않는다
   st.busy = false;
-  setListenState('마이크 꺼져 있어요 · 딸기를 두 번 누르면 들어요');
+  setListenState('마이크 꺼져 있어요 · 호랑이를 두 번 누르면 들어요');
 }
 function resumeMic() {
   if (window.__dongchimiUpdatePending) return;   // 새 버전으로 갈아타는 중에는 옛 코드가 다시 듣지 않는다
@@ -1778,8 +1779,8 @@ function scheduleWake(ms = 250) {
 // 듣고 있는지, 막혔는지 화면 위쪽에 분명히 보여 준다
 function setWakeState() {
   if (listening || cmdMode) return;
-  if (!Rec) { setListenState('이 화면에서는 바로 듣기가 안 돼요 · 딸기를 두 번 눌러 주세요'); return; }
-  if (!wakeArmed) { setListenState('마이크 꺼져 있어요 · 딸기를 두 번 누르면 들어요'); return; }
+  if (!Rec) { setListenState('이 화면에서는 바로 듣기가 안 돼요 · 호랑이를 두 번 눌러 주세요'); return; }
+  if (!wakeArmed) { setListenState('마이크 꺼져 있어요 · 호랑이를 두 번 누르면 들어요'); return; }
   if (wakeBlocked || wakeDeaf) { setListenState('마이크가 막혔어요 · 화면을 한 번 눌러 주세요'); return; }
   if (wakeRec) setListenState(`계속 듣고 있어요 · "${petCall()}" 하고 불러 주세요`, true);
 }
@@ -1920,7 +1921,7 @@ function deafHelp() {
   setListenState('마이크가 막혔어요 · 화면을 한 번 눌러 주세요');
   if (!micHintDue()) return;   // 같은 안내는 1분에 한 번만 크게
 
-  say(`이 폰의 홈 화면 딸기는 마이크로 말을 받지 못하고 있어요.\n화면을 한 번 누르면 다시 듣기를 시도해요.\n· 시리로 부르기: "시리야, ${petCall()}" (설정에 만드는 법)\n· 아래 버튼으로 키보드 마이크 말하기`, {
+  say(`이 폰의 홈 화면 호랑이는 마이크로 말을 받지 못하고 있어요.\n화면을 한 번 누르면 다시 듣기를 시도해요.\n· 시리로 부르기: "시리야, ${petCall()}" (설정에 만드는 법)\n· 아래 버튼으로 키보드 마이크 말하기`, {
     ms: 9000, speak: false,
     actions: [
       { label: '키보드로 말하기', primary: true, run: () => useKeyboardMic() },
@@ -2086,7 +2087,7 @@ function voiceFallback(blocked, code = '') {
   st.busy = false;
   if (!micForeground()) return;   // 숨은 상태에서는 안내 말풍선도, 재시작 예약도 하지 않는다
   voiceFails += 1;   // 듣기·이름 호출 어느 길로 실패해도 같은 기준으로 센다
-  setListenState(blocked ? '마이크가 막혔어요 · 딸기를 두 번 눌러 주세요' : (wakeArmed ? '잘 못 들었어요 · 계속 듣고 있어요' : '잘 못 들었어요 · 딸기를 두 번 누르면 다시 들어요'), !blocked && wakeArmed);
+  setListenState(blocked ? '마이크가 막혔어요 · 호랑이를 두 번 눌러 주세요' : (wakeArmed ? '잘 못 들었어요 · 계속 듣고 있어요' : '잘 못 들었어요 · 호랑이를 두 번 누르면 다시 들어요'), !blocked && wakeArmed);
   if (!blocked) scheduleWake(250);   // 못 들어도 멈추지 않고 다시 듣는다
   setFace('sad', 1800);
   // 못 들었을 때: 주변 소리 안내 (API 키 안내는 반복하지 않음)
@@ -2283,7 +2284,7 @@ async function handle(text) {
 // 다른 앱으로 나간 뒤에는 타이머로 마이크를 되살리지 않는다.
 // 숨김·초점 신호를 놓친 기기에서는 그 타이머가 다른 앱 화면에서 마이크를 다시 켤 수 있다.
 // 돌아와도 마이크는 저절로 다시 켜지지 않는다. 설정에서 이름 호출을 직접 켜거나
-// 딸기를 두 번 눌러 한 번 듣는 경우에만 다시 시작한다.
+// 호랑이를 두 번 눌러 한 번 듣는 경우에만 다시 시작한다.
 function go(url, fallback = '') {
   suspendMic();   // 다른 앱으로 나가기 전에 인식기·스트림을 먼저 끈다(주황 점이 남지 않게)
   try { sessionStorage.setItem('mongle.pos', JSON.stringify({ x: st.x, y: st.y, t: Date.now() })); } catch { /* 저장 실패 무시 */ }
@@ -5298,7 +5299,7 @@ async function sendKakao(recipient, message) {
 }
 
 // ---------- 입력 ----------
-// 딸기를 두 번 누르면 그 자리에서 듣기 시작한다. 창은 열리지 않는다.
+// 호랑이를 두 번 누르면 그 자리에서 듣기 시작한다. 창은 열리지 않는다.
 // 세 번 눌러도 창은 열리지 않고, 듣기를 끊지도 않는다.
 // 4초 이상 꾹 누르면 설정이 열린다. 길게 눌러도 아이폰 사진 저장·공유 메뉴는 안 나옴.
 let pressTimer = null, pressHintTimer = null, pressFired = false, activePetPointer = null, pressMoved = false, pressHeldLong = false;
@@ -6571,7 +6572,7 @@ document.addEventListener('pointerdown', (e) => {
 }, { capture: true });
 
 // 빈 화면을 한 번 누르면 마이크를 켜지 않고 그쪽으로 가서 머물기만 한다.
-// 듣기는 딸기를 두 번 누르거나, 설정에서 이름 호출을 켠 경우에만 시작한다.
+// 듣기는 호랑이를 두 번 누르거나, 설정에서 이름 호출을 켠 경우에만 시작한다.
 function tapToListen(x, y) {
   if (st.busy || pending || picking || learning) return;
   // 누른 쪽으로 살짝 점프해서 살아 있는 느낌을 냄
@@ -6584,7 +6585,7 @@ function tapToListen(x, y) {
     st.speed = Math.min(st.speed || 0, st.run ? 285 : 102);
     st.mode = 'walk'; pet.classList.add('walking');
   }
-  if (!wakeArmed) setListenState('마이크 꺼져 있어요 · 딸기를 두 번 누르면 들어요');
+  if (!wakeArmed) setListenState('마이크 꺼져 있어요 · 호랑이를 두 번 누르면 들어요');
 }
 
 // 길게 누른 아이콘: 기억한 이름 보여 주고 고치기·지우기
@@ -6733,7 +6734,7 @@ $('#shot-file').addEventListener('change', async (e) => {
   const ok = await importShot(f).catch(() => false);
   applyScreenMode();
   if (!ok) { const msg = '사진을 저장하지 못했어요. 더 작은 캡처 사진으로 다시 골라 주세요.'; $('#shot-state').textContent = msg; showToast(msg); return; }
-  showToast('사진을 넣었어요. 딸기가 앱 자리를 맞추고 있어요.');
+  showToast('사진을 넣었어요. 호랑이가 앱 자리를 맞추고 있어요.');
   startPicking({ auto: true });
 });
 $('#pick-icons').addEventListener('click', (e) => { if (!e.isTrusted) return; startPicking({ all: true }); });
@@ -6754,7 +6755,7 @@ $('#video-file').addEventListener('change', async (e) => {
   $('#video-state').textContent = '영상을 읽고 있어요. 잠시만 기다려 주세요.';
   try {
     const ok = await importHomeVideo(f);
-    if (ok) showToast('영상을 넣었어요. 딸기가 폴더 순서를 맞추고 있어요.');
+    if (ok) showToast('영상을 넣었어요. 호랑이가 폴더 순서를 맞추고 있어요.');
     // 읽지 못해도 큰 실패 문구를 띄우지 않는다. 설정 안 안내만 남기고 기존 기억으로 계속 쓴다.
   }
   catch { $('#video-state').textContent = '영상을 읽지 못했어요. 기존 기억으로 계속 쓸게요. 폴더를 천천히 여는 짧은 영상이면 다시 골라 주세요.'; }
@@ -6944,7 +6945,7 @@ function renderPage() {
       if (!e.isTrusted) return;   // 합성 클릭은 손가락이 아니다
       if (Date.now() < suppressPageClickUntil) return;
       setFace('happy', 1800);
-      say('여기 있어요. 딸기예요.', { ms: 2600 });
+      say('여기 있어요. 햇결 호랑이예요.', { ms: 2600 });
     });
     const search = document.createElement('button');
     search.type = 'button';
@@ -7498,7 +7499,7 @@ repairKnownDockFolder();
 applyPetName();
 renderCharacter();
 document.body.classList.remove('show-ask', 'typing');
-setListenState('마이크 꺼져 있어요 · 딸기를 두 번 누르면 들어요');   // 앱을 열 때는 마이크가 꺼진 상태로 시작한다
+setListenState('마이크 꺼져 있어요 · 호랑이를 두 번 누르면 들어요');   // 앱을 열 때는 마이크가 꺼진 상태로 시작한다
 let restored = false;
 try {
   const pos = JSON.parse(sessionStorage.getItem('mongle.pos') || 'null');
@@ -7715,7 +7716,7 @@ $('#diag-run').addEventListener('click', async (e) => {
   if (!('speechSynthesis' in window)) l3.textContent = '③ 목소리: 기능 없음 ✗';
   else {
     await new Promise((resolve) => {
-      const u = new SpeechSynthesisUtterance('안녕하세요, 딸기예요');
+      const u = new SpeechSynthesisUtterance('안녕하세요, 햇결 호랑이예요');
       u.lang = 'ko-KR';
       const to = setTimeout(() => { clearInterval(bail); l3.textContent = '③ 목소리: 시작 안 됨 ✗ (무음 모드면 안 들려요)'; resolve(); }, 6000);
       const bail = setInterval(() => { if (!diagAlive()) { clearInterval(bail); clearTimeout(to); try { speechSynthesis.cancel(); } catch { /* 무시 */ } resolve(); } }, 200);   // 점검 중 숨기거나 금융 폴더로 바뀌면 목소리도 바로 멈춘다
