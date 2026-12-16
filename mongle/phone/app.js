@@ -508,13 +508,13 @@ function hideBubble() {
 let koVoice = null;
 // 대파 AI 개성별 목소리: 기기 안내음 그대로 쓰지 않고 이름·등급에 맞는 높이·속도·여성 음성을 고른다.
 const DAEPA_VOICES = {
-  '루나': { pitch: 1.25, rate: 0.98, label: '17살 귀족 여성 고양이' },
-  '토끼': { pitch: 1.55, rate: 1.02, label: '17살 귀여운 귀족 여성' },
-  '딸기': { pitch: 1.65, rate: 1.05, label: '17살 밝고 귀여운' },
-  '무파': { pitch: 1.45, rate: 1.02, label: '17살 씩씩하고 따뜻한' },
-  '햇결': { pitch: 1.45, rate: 1.0, label: '17살 햇빛처럼 밝은' },
-  '별결': { pitch: 1.35, rate: 0.96, label: '17살 밤하늘처럼 차분한' },
-  '흙결': { pitch: 1.3, rate: 0.95, label: '17살 흙처럼 편안한' },
+  '루나': { pitch: 1.22, rate: 0.96, label: '17살 귀족 여성 고양이' },
+  '토끼': { pitch: 1.35, rate: 1.0, label: '17살 귀여운 귀족 여성' },
+  '딸기': { pitch: 1.4, rate: 1.05, label: '17살 밝고 귀여운' },
+  '무파': { pitch: 1.32, rate: 1.02, label: '17살 씩씩하고 따뜻한' },
+  '햇결': { pitch: 1.32, rate: 1.0, label: '17살 햇빛처럼 밝은' },
+  '별결': { pitch: 1.25, rate: 0.95, label: '17살 밤하늘처럼 차분한' },
+  '흙결': { pitch: 1.2, rate: 0.94, label: '17살 흙처럼 편안한' },
 };
 function daepaVoice() {
   const name = (typeof petName === 'function' ? petName() : '') || '';
