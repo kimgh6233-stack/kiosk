@@ -1498,7 +1498,9 @@ public class Commands {
                 || flat.contains("닮음비") || flat.contains("두점거리")
                 || flat.contains("연립방정식") || flat.contains("원주각")
                 || flat.contains("판별식") || flat.contains("점과직선")
-                || flat.contains("내적") || flat.contains("행렬식");
+                || flat.contains("내적") || flat.contains("행렬식")
+                || flat.contains("벡터크기") || flat.contains("직선방정식")
+                || flat.contains("포물선") || flat.contains("벡터합");
         if (um.find() && !unitGuarded && (flat.contains("바꿔")
                 || flat.contains("변환") || flat.contains("얼마")
                 || flat.contains("몇"))
@@ -4812,6 +4814,101 @@ public class Commands {
             r.reply = "행렬식은 약 "
                     + round2(v.get(0) * v.get(3) - v.get(1) * v.get(2))
                     + "이에요.";
+            return r;
+        }
+        // 벡터 크기(28차 추가): "벡터크기 3 4"는 5입니다.
+        if (flat.contains("벡터크기") && !flat.contains("싫")) {
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> v = numberList(text);
+            boolean bad = v.size() < 2;
+            if (!bad) {
+                for (int i = 0; i < 2; i++) {
+                    if (Math.abs(v.get(i)) > 1e6) bad = true;
+                }
+            }
+            if (bad) {
+                r.reply = "벡터 성분 두 개를 함께 말해 주세요. "
+                        + "예를 들면 벡터크기 3 4예요.";
+                return r;
+            }
+            r.reply = "벡터 크기는 약 "
+                    + round2(Math.sqrt(v.get(0) * v.get(0)
+                            + v.get(1) * v.get(1)))
+                    + "이에요.";
+            return r;
+        }
+        // 직선 방정식(28차 추가): "직선방정식 0 1 2 5"는
+        // 기울기 2, 절편 1이라 y=2x+1입니다. 세로선도 구분합니다.
+        if (flat.contains("직선방정식") && !flat.contains("싫")) {
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> v = numberList(text);
+            boolean bad = v.size() < 4;
+            if (!bad) {
+                for (int i = 0; i < 4; i++) {
+                    if (Math.abs(v.get(i)) > 1e6) bad = true;
+                }
+            }
+            if (bad) {
+                r.reply = "두 점 좌표 네 개를 함께 말해 주세요. "
+                        + "예를 들면 직선방정식 0 1 2 5예요.";
+                return r;
+            }
+            if (v.get(2).equals(v.get(0))) {
+                r.reply = "세로선이라 식은 x=" + round2(v.get(0))
+                        + "이에요.";
+                return r;
+            }
+            double slope = (v.get(3) - v.get(1)) / (v.get(2) - v.get(0));
+            double intercept = v.get(1) - slope * v.get(0);
+            r.reply = "직선 방정식은 y=" + round2(slope) + "x"
+                    + (intercept >= 0 ? "+" : "") + round2(intercept)
+                    + "이에요.";
+            return r;
+        }
+        // 포물선 꼭짓점(28차 추가): "포물선꼭짓점 1 -4 3"은
+        // x=2에서 y=-1이라 꼭짓점이 (2, -1)입니다.
+        if (flat.contains("포물선") && !flat.contains("싫")) {
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> v = numberList(text);
+            boolean bad = v.size() < 3;
+            if (!bad && v.get(0) == 0) bad = true;
+            if (!bad) {
+                for (int i = 0; i < 3; i++) {
+                    if (Math.abs(v.get(i)) > 1e6) bad = true;
+                }
+            }
+            if (bad) {
+                r.reply = "이차항 계수가 0이 아닌 계수 세 개를 함께 "
+                        + "말해 주세요. 예를 들면 포물선꼭짓점 1 -4 3이에요.";
+                return r;
+            }
+            double vx = -v.get(1) / (2 * v.get(0));
+            double vy = v.get(0) * vx * vx + v.get(1) * vx + v.get(2);
+            r.reply = "포물선 꼭짓점은 (" + round2(vx) + ", "
+                    + round2(vy) + ")이에요.";
+            return r;
+        }
+        // 벡터 합(28차 추가): "벡터합 1 2 3 4"는 (4, 6)입니다.
+        if (flat.contains("벡터합") && !flat.contains("싫")) {
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> v = numberList(text);
+            boolean bad = v.size() < 4;
+            if (!bad) {
+                for (int i = 0; i < 4; i++) {
+                    if (Math.abs(v.get(i)) > 1e6) bad = true;
+                }
+            }
+            if (bad) {
+                r.reply = "두 벡터 성분 네 개를 함께 말해 주세요. "
+                        + "예를 들면 벡터합 1 2 3 4예요.";
+                return r;
+            }
+            r.reply = "벡터 합은 (" + round2(v.get(0) + v.get(2))
+                    + ", " + round2(v.get(1) + v.get(3)) + ")이에요.";
             return r;
         }
         // 원 넓이·둘레만 말하고 반지름·지름을 안 말하면 안내합니다.

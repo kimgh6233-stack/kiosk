@@ -550,7 +550,10 @@ public class OverlayService extends Service {
                 // 잠금만 걸리고 화면은 켜진 경우, 금융·비밀번호
                 // 화면으로 바뀐 신호를 놓친 경우에도 여기서 끕니다.
                 // 돌아와도 이 감시가 마이크를 다시 켜지는 않습니다.
+                // 다른 앱 위에 표시 권한이 취소됐는데도 마이크만
+                // 남아 있으면 안 됩니다. 감시가 여기서 바로 끕니다.
                 if (micSuppressed || petHidden() || overlayBlocked()
+                        || !Settings.canDrawOverlays(this)
                         || !screenOn()
                         || checkSelfPermission(
                                 Manifest.permission.RECORD_AUDIO)
@@ -566,6 +569,7 @@ public class OverlayService extends Service {
                 // 접근성이 꺼져 있어도 짧은 시간만 그대로 둡니다.
                 if (wakeListening && (!wakeEnabled()
                         || !accessibilityAlive
+                        || ChatTapService.running() == null
                         || !wakeArmedThisInstance)) {
                     stopWakeListening();
                     if (!inlineListening && !inlinePending) {
@@ -3589,6 +3593,7 @@ public class OverlayService extends Service {
     /** 두 번 누르면 큰 창 없이 딸기 자리 말풍선으로 바로 듣습니다. */
     private void startInlineListening() {
         if (destroyed || pet == null || micSuppressed || overlayBlocked()
+                || !Settings.canDrawOverlays(this)
                 || !screenOn()) return;
         resetRootScale();
         moving = false;
@@ -3851,7 +3856,9 @@ public class OverlayService extends Service {
         // 상시 마이크를 켜지 않습니다.
         if (!wakeArmedThisInstance) return;
         // 금융 화면 감지가 죽은 상태에서는 상시 마이크를 켜지 않습니다.
-        if (!accessibilityAlive) return;
+        // 살아 있다는 옛 표시만 믿지 않고 실제 서비스도 봅니다.
+        if (!accessibilityAlive || ChatTapService.running() == null) return;
+        if (!Settings.canDrawOverlays(this)) return;
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
                 != PackageManager.PERMISSION_GRANTED) return;
         PowerManager pm = getSystemService(PowerManager.class);

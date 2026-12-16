@@ -743,6 +743,20 @@ public class ChatTapService extends AccessibilityService {
     }
 
     @Override
+    public void onDestroy() {
+        // 접근성 서비스가 죽는 순간에도 상시 마이크 자격을
+        // 거둡니다. onUnbind가 오지 않는 종료 경로에서도
+        // 옛 살아 있음 표시로 마이크가 남지 않게 합니다.
+        handler.removeCallbacks(sensitiveRecheck);
+        handler.removeCallbacks(scrollSettleRefresh);
+        OverlayService.onAccessibilityOff();
+        if (running == this) running = null;
+        keyboardTop = -1;
+        clearBlocks();
+        super.onDestroy();
+    }
+
+    @Override
     public void onInterrupt() {
         keyboardTop = -1;
     }

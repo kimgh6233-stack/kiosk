@@ -265,6 +265,24 @@ public class VoiceActivity extends Activity {
                     finish();
                     return;
                 }
+                // 음성 화면이 떠 있는 채 알림에서 숨기거나 설정에서
+                // 마이크 권한을 끄면, 오버레이만 멈추고 이 화면의
+                // 마이크가 남으면 안 됩니다. 여기서 바로 끕니다.
+                if (petHidden()) {
+                    explicitListenArmed = false;
+                    stopRecognizerNow();
+                    stopAlive();
+                    finish();
+                    return;
+                }
+                if (checkSelfPermission(
+                        Manifest.permission.RECORD_AUDIO)
+                        != PackageManager.PERMISSION_GRANTED) {
+                    explicitListenArmed = false;
+                    stopAlive();
+                    showMicGuide();
+                    return;
+                }
                 android.os.PowerManager pm = getSystemService(
                         android.os.PowerManager.class);
                 android.app.KeyguardManager km = getSystemService(

@@ -157,7 +157,9 @@ export function isSensitiveText(raw) {
   // 아파트 동·호까지 말한 주소는 기억·검색·되읽기에서 막는다("행복아파트 101동 202호").
   if (/\d{1,4}\s*동\s*\d{1,4}\s*호/.test(t)) return true;
   if (/\bpin\s*(?:번호|number|code)?\b/i.test(t) && /(번호|알려|기억|검색|뭐)/.test(t)) return true;   // PIN 번호
-  if (/(?:우리\s*집|내|집)\s*주소를?\s*(?:알려|기억|검색|뭐|는|은|:)/.test(t)) return true;   // 집 주소는 기억·검색·되읽기에서 막는다
+  if (/(?:^|\s)(?:우리\s*집|내|집)\s*주소를?\s*(?:알려|기억|검색|뭐|는|은|:)/.test(t)) return true;   // 맛집 주소는 집 주소가 아니다   // 집 주소는 기억·검색·되읽기에서 막는다
+  if (/^.+?\s*(?:집\s*)?주소를?\s*(?:알려|기억|검색|뭐야|뭐예요)/.test(t) && !/(?:맛집|가게|병원|학교|역|버스|정류장)\s*주소/.test(t)) return true;   // 남의 집 주소도 묻지·기억하지 않는다(가게 주소는 제외)
+  if (/(?:내\s*위치|현재\s*위치|위치\s*공유|위치\s*추적)/.test(t) && /(알려|공유|보내|기억|검색|뭐|어디)/.test(t)) return true;   // 위치는 기억·공유하지 않는다
   // 생년월일을 연·월·일로 풀어 말해도 막는다("생일은 1990년 3월 5일").
   if (/(생일|생년월일|출생)/.test(t) && (/\d{4}\s*년/.test(t) || /\d{1,2}\s*월\s*\d{1,2}\s*일/.test(t))) return true;
   // 한글 숫자로 풀어 말한 생년월일("천구백구십년 삼월 오일")도 막는다.
@@ -279,13 +281,17 @@ export function parseLocal(raw, opts = {}) {
   if ((/(?:돈|\d[\d,]*\s*(?:원|만원|억원))\s*(?:을|를)?\s*(?:보내줘|보내|송금)/.test(text) && !/라고\s*(?:보내|전해)/.test(text))
     || (!inKakaoMsg && (/(?:결제|송금|이체|계좌이체)\s*(?:해|해줘|해주세요|좀)/.test(text)
     // 위험 버튼은 대신 누르지 않는다. "결제·확인·동의·구매 버튼 눌러줘"가 모르는 앱 열기로 새지 않게 막는다.
-    || /^(?:결제|송금|이체|전송|보내기|주문|매수|매도|삭제|구매|동의|확인|가입|탈퇴|승인|허용|인증)\s*(?:버튼\s*)?(?:을|를)?\s*(?:눌러줘|눌러|눌러\s*주세요)$/.test(text)
+    || /^(?:결제|송금|이체|전송|보내기|주문|매수|매도|삭제|구매|동의|확인|가입|회원\s*가입|탈퇴|승인|허용|인증|로그인|로그아웃|구독\s*취소|구독\s*해지|해지|자동\s*결제)\s*(?:버튼\s*)?(?:을|를)?\s*(?:눌러줘|눌러|눌러\s*주세요)$/.test(text)
+    || /^(?:회원\s*가입|가입|탈퇴|로그인|로그아웃|구독\s*(?:취소|해지)|자동\s*결제\s*(?:해지|취소)|해지)(?:해줘|해|해주세요)?$/.test(text)   // 로그인·가입·탈퇴·구독 해지는 대신 누르지 않는다
     || /^(?:주식|코인|암호화폐|가상자산)\s*(?:을|를)?\s*(?:사줘|사|팔아줘|팔아)$/.test(text)
-    || /^(?:매수|매도)(?:해줘|해|해주세요)?$/.test(text)))) {
+    || /^(?:매수|매도)(?:해줘|해|해주세요)?$/.test(text)
+    || /^(?:주식|코인|암호화폐|가상자산|종목)\s*(?:추천해줘|추천|사도\s*돼|사도\s*될까|팔아도\s*돼)$/.test(text)   // 투자 추천은 하지 않는다
+    || /^(?:대출|보험)\s*(?:받아줘|가입해줘|가입해|신청해줘|신청해)$/.test(text)))) {
     return { action: 'finance_guard' };
   }
   // 주문·예약·배달도 대신 누르지 않는다. 모르는 앱 열기나 대화로 새지 않게 안내한다.
   if (!inKakaoMsg && /^(?:배달\s*)?(?:주문|예약)(?:해줘|해|해주세요)?$/.test(text)
+    || !inKakaoMsg && /^.+?\s*예약\s*(?:해줘|해|해주세요|잡아줘|잡아)$/.test(text)   // 병원 예약 등도 대신 잡지 않는다
     || !inKakaoMsg && /^배달\s*(?:시켜줘|시켜|해줘|해)$/.test(text)
     || !inKakaoMsg && /^택시\s*(?:불러줘|불러|잡아줘|잡아)$/.test(text)) {
     return { action: 'order_guard' };
@@ -357,8 +363,8 @@ export function parseLocal(raw, opts = {}) {
   }
 
   // 2-2) 번역 묻기: "영어로 사과가 뭐야"는 검색 화면에서 확인한다(지어내지 않음).
-  m = text.match(/^(영어|일본어|중국어|프랑스어|스페인어)로\s*(.+?)(?:가|이|은|는)?\s*(?:뭐야|뭐예요|뭐라고\s*해|어떻게\s*말해)\??$/);
-  if (m) return { action: 'web_search', app: 'naver', query: `${m[2].trim()} ${m[1]} 번역` };
+  m = text.match(/^(영어|일본어|중국어|프랑스어|스페인어)로\s*(.+?)(?:가|이|은|는)?\s*(?:뭐야|뭐예요|뭐라고\s*해|어떻게\s*말해)?\??$/);
+  if (m && m[2].trim() && m[2].trim().length <= 20 && !/(싶어|싶다|하겠다)$/.test(m[2].trim())) return { action: 'web_search', app: 'naver', query: `${m[2].trim()} ${m[1]} 번역` };   // "영어로 말하고 싶어"는 혼잣말이라 검색하지 않는다
 
   // 3-0) 자기 이름으로 앱 열기: "몽글이 열어줘" (이름이 흔한 낱말이라 따로 처리)
   if (/^(?:딸기|몽글이|동치미)\s*(?:앱)?\s*(?:좀\s*)?(?:열어|켜|실행|틀어|보여)/.test(text)) return { action: 'open_app', app: 'mongle' };
@@ -1208,7 +1214,7 @@ export function parseHabit(text) {
   const t = String(text || '').trim();
   if (/^습관\s*(?:체크|완료)(?:해줘|해|했어요)?$/.test(t)) return { action: 'list_ask', kind: 'habit' };
   if (/^(?:오늘\s*)?습관\s*(?:기록\s*)?(?:지워|비워|초기화)(?:줘|주세요)?$/.test(t)) return { action: 'habit_clear' };
-  if (/습관\s*(?:목록|뭐|무엇|보여|알려|체크한\s*거)/.test(t) && !/체크해/.test(t)) return { action: 'habit_list' };
+  if (/습관\s*(?:목록|뭐|무엇|보여|알려|체크한\s*거|몇\s*개)/.test(t) && !/체크해/.test(t)) return { action: 'habit_list' };
   let m = t.match(/^(.+?)\s*습관\s*(?:체크|완료|했어|했다)(?:해줘|해|했어요)?$/);
   if (m) { const item = tidyItem(m[1]); if (item) return { action: 'habit_check', item }; }
   m = t.match(/^습관\s*(?:체크|완료)\s*[:：]?\s*(.+)$/);
@@ -1328,7 +1334,8 @@ export function parseRest(text) {
   if (/(?:야겠다|겠다|싶어|싶다)$/.test(t)) return null;   // "쉬어야겠다"는 혼잣말이라 명령이 아니다
   if (/어깨\s*(?:풀|운동|스트레칭)/.test(t)) return { action: 'rest_guide', kind: 'shoulder' };
   if (/손가락\s*(?:운동|풀|스트레칭)/.test(t)) return { action: 'rest_guide', kind: 'finger' };
-  if (/(?:손목|발목)\s*(?:운동|풀|스트레칭|돌리기)/.test(t)) return { action: 'rest_guide', kind: 'wrist' };
+  if (/발목\s*(?:운동|풀|스트레칭|돌리기)/.test(t)) return { action: 'rest_guide', kind: 'ankle' };
+  if (/손목\s*(?:운동|풀|스트레칭|돌리기)/.test(t)) return { action: 'rest_guide', kind: 'wrist' };
   if (/허리\s*(?:운동|풀|스트레칭)/.test(t)) return { action: 'rest_guide', kind: 'waist' };
   if (/다리\s*(?:운동|풀|스트레칭)/.test(t)) return { action: 'rest_guide', kind: 'legs' };
   if (/(?:^|\s)목\s*(?:운동|풀|스트레칭)/.test(t)) return { action: 'rest_guide', kind: 'neck' };   // 손목·발목의 목으로 새지 않게
@@ -1381,16 +1388,19 @@ export function parseCompanion(text) {
   if (/^(?:잘\s*자|잘\s*자요|굿나잇)$/.test(t)) return { action: 'cheer', kind: 'night' };
   if (/^(?:좋은\s*아침(?:이야|이에요)?|굿모닝|잘\s*잤어)$/.test(t)) return { action: 'cheer', kind: 'morning' };
   if (/^(?:좋은\s*저녁(?:이야|이에요)?|저녁\s*인사\s*(?:해줘|해)?)$/.test(t)) return { action: 'cheer', kind: 'evening' };
+  if (/^(?:밤\s*인사\s*(?:해줘|해)?|좋은\s*밤(?:이야|이에요)?)$/.test(t)) return { action: 'cheer', kind: 'night' };
+  if (/^(?:새해\s*인사\s*(?:해줘|해)?|새해\s*복\s*많이\s*받아(?:요)?)$/.test(t)) return { action: 'cheer', kind: 'newyear' };
   if (/^(?:고마워(?:요)?|고맙다|감사해(?:요)?|수고했어|수고했어요)$/.test(t)) return { action: 'cheer', kind: 'thanks' };
   const faces = [
     [/웃어|웃는\s*얼굴|미소|기쁜\s*표정|행복한\s*표정/, 'happy'],
     [/놀란\s*표정|놀라줘|깜짝/, 'surprised'],
-    [/슬픈\s*표정|슬퍼해/, 'sad'],
+    [/슬픈\s*표정|슬퍼해|울어줘|울어\s*봐/, 'sad'],
+    [/화난\s*표정|화내줘|화내\s*봐/, 'sad'],
     [/생각하는\s*표정|생각해\s*봐/, 'think'],
     [/듣는\s*표정|귀\s*기울여/, 'listen'],
   ];
   for (const [re, face] of faces) {
-    if (re.test(t) && /(표정|얼굴|웃어|미소|놀라|슬퍼|생각|기울여|지어|해줘|해\s*봐)/.test(t)) return { action: 'face_request', face };
+    if (re.test(t) && /(표정|얼굴|웃어|미소|놀라|슬퍼|울어|화내|생각|기울여|지어|해줘|해\s*봐)/.test(t)) return { action: 'face_request', face };
   }
   if (/^(?:칭찬해줘|칭찬해|칭찬\s*해줘|칭찬\s*한마디(?:\s*해줘)?|좋은\s*말\s*한마디(?:\s*해줘)?)$/.test(t)) return { action: 'cheer', kind: 'praise' };
   if (/^(?:위로해줘|위로해|위로\s*해줘)$/.test(t)) return { action: 'cheer', kind: 'comfort' };
@@ -1421,6 +1431,7 @@ export function parseCompanion(text) {
   if (/^(?:외로워|외롭다|외로워요|혼자\s*있기\s*싫어)$/.test(t)) return { action: 'empathy', kind: 'lonely' };
   if (/^(?:화나|화난다|짜증나|짜증난다|열받아)$/.test(t)) return { action: 'empathy', kind: 'angry' };
   if (/^(?:목말라|목마르다|목말라요|갈증\s*나)$/.test(t)) return { action: 'empathy', kind: 'thirsty' };
+  if (/^(?:아파|아프다|아파요|몸이\s*안\s*좋아|열이\s*나)$/.test(t)) return { action: 'empathy', kind: 'sick' };   // 의료 조언 없이 쉬기 안내만
   if (/^(?:긴장돼|긴장된다|떨려|떨린다|불안해)$/.test(t)) return { action: 'empathy', kind: 'nervous' };
   if (/^(?:설레|설렌다|두근거려|기대돼)$/.test(t)) return { action: 'empathy', kind: 'excited' };
   if (/^(?:기분\s*좋아|기분\s*좋다|행복해|행복하다|신나|신난다|뿌듯해|뿌듯하다|즐거워)$/.test(t)) return { action: 'empathy', kind: 'joyful' };
@@ -1429,6 +1440,7 @@ export function parseCompanion(text) {
   if (/^(?:보고\s*싶어|보고\s*싶다|보고\s*싶었어)$/.test(t)) return { action: 'cheer', kind: 'miss' };
   if (/^반대말\s*(?:퀴즈|놀이)?\s*(?:내줘|내|하자|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'antonym' };
   if (/^(?:동물\s*소리|동물\s*흉내)\s*(?:내줘|내|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'animal' };
+  if (/^(?:커피|차|산책|운동)\s*(?:마실까|갈까|할까|어때)$/.test(t)) return { action: 'fun_line', kind: 'suggest' };
   if (/^끝말잇기\s*(?:하자|해줘|해|시작해줘)?$/.test(t)) return { action: 'fun_line', kind: 'wordchain' };
   if (/^(?:숫자\s*맞히기|숫자\s*맞추기)\s*(?:게임)?\s*(?:하자|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'numbergame' };
   // 마이크 끄기는 말로도 바로 끈다(주황 표시 사라짐). 켜기는 말로 무장하지 않는다:
@@ -1488,6 +1500,7 @@ export function parseCompanion(text) {
   const flower = t.match(/^(.+?)\s*꽃말(?:이|은)?\s*(?:뭐야|뭐예요|알려줘|알려)?$/);
   if (flower && flower[1].trim() && flower[1].trim().length <= 12) return { action: 'info_search', query: `${flower[1].trim()} 꽃말` };
   if (/^(?:생일\s*)?선물\s*(?:추천해줘|추천|뭐가\s*좋아|골라줘|알려줘|알려)$/.test(t)) return { action: 'info_search', query: '생일 선물 추천' };
+  if (/^(영화|책|노래|음악|드라마)\s*(?:추천해줘|추천|골라줘|뭐\s*볼까|뭐\s*읽을까|뭐\s*들을까)$/.test(t)) return { action: 'info_search', query: `${t.split(/\s/)[0]} 추천` };   // 실제 순위는 지어내지 않고 검색 화면에서 확인
   if (/^(?:아무\s*)?표정(?:이나)?\s*(?:지어줘|지어|보여줘|보여)$/.test(t)
     || /^예쁜\s*표정\s*(?:지어줘|보여줘)$/.test(t)) return { action: 'face_request', face: 'happy' };
   return null;

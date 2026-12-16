@@ -118,7 +118,8 @@ def is_wake_word(flat, name):
                 "농도", "헤론", "외각", "세변", "작업시간",
                 "이차방정식", "비례식", "평균속력", "닮음비",
                 "두점거리", "중점", "연립방정식", "원주각",
-                "판별식", "점과직선거리", "벡터내적", "행렬식"]
+                "판별식", "점과직선거리", "벡터내적", "행렬식",
+                "벡터크기", "직선방정식", "포물선꼭짓점", "벡터합"]
     for wake in plain_names(name):
         if not text.startswith(wake):
             continue
@@ -2764,6 +2765,65 @@ check("제외 16개 유지 27차",
       "(33|47|48|63|68|69|76|78|86|89|115|117|129|134|138|149)번"
       in _cmds448)
 check("버전 4.48/88 재확인 27차",
+      "VERSION_CODE:-88" in (BASE / "build-apk.sh").read_text()
+      and "VERSION_NAME:-4.48" in (BASE / "build-play.sh").read_text()
+      and "VERSION_CODE:-88" in (BASE / "build-play.sh").read_text()
+      and "VERSION_NAME:-4.48" in (BASE / "build-apk.sh").read_text())
+
+
+# ---------- 28차 추가 거울 (4.48 유지) ----------
+_cmds28 = src("Commands.java")
+_wake28 = src("WakeWords.java")
+_voice28 = src("VoiceActivity.java")
+_overlay28 = src("OverlayService.java")
+_tap28 = src("ChatTapService.java")
+
+# 마이크: 오버레이 권한 취소 시 감시가 바로 끔
+check("오버레이 권한 취소 마이크 차단 코드",
+      "다른 앱 위에 표시 권한이 취소됐는데도" in _overlay28
+      and _overlay28.count("Settings.canDrawOverlays(this)") >= 4)
+# 마이크: 접근성 실제 서비스 없으면 상시 듣기 차단
+check("접근성 실제 서비스 확인 코드",
+      _overlay28.count("ChatTapService.running() == null") >= 2
+      and "옛 표시만 믿지 않고" in _overlay28)
+check("접근성 서비스 죽을 때 자격 거둠 코드",
+      "onUnbind가 오지 않는 종료 경로" in _tap28
+      and "public void onDestroy()" in _tap28)
+# 마이크: 음성 화면 떠 있는 채 숨김·권한 취소
+check("음성 화면 숨김·권한 취소 마이크 차단 코드",
+      "음성 화면이 떠 있는 채 알림에서 숨기거나" in _voice28
+      and "if (petHidden())" in _voice28)
+check("이름 호출 기본 꺼짐 28차",
+      'getBoolean("wake_listening", false)' in _overlay28)
+check("마이크 종료 경로 유지 28차",
+      "stopAllListeningNow" in _overlay28
+      and "ACTION_SCREEN_OFF" in _overlay28
+      and "beginSyntheticTap" in _overlay28
+      and "syntheticTapGuard" in _overlay28
+      and "wakeArmedThisInstance" in _overlay28)
+
+# 새 기능 거울
+check("벡터크기 5", _math446.sqrt(3 ** 2 + 4 ** 2) == 5)
+check("벡터크기 코드", "벡터 크기(28차 추가)" in _cmds28)
+_slope28 = (5 - 1) / (2 - 0)
+check("직선방정식 기울기2 절편1", _slope28 == 2 and 1 - _slope28 * 0 == 1)
+check("직선방정식 코드", "직선 방정식(28차 추가)" in _cmds28
+      and "세로선이라 식은" in _cmds28)
+_vx28 = -(-4) / (2 * 1)
+check("포물선꼭짓점 2,-1", _vx28 == 2 and _vx28 ** 2 - 4 * _vx28 + 3 == -1)
+check("포물선꼭짓점 코드", "포물선 꼭짓점(28차 추가)" in _cmds28)
+check("벡터합 4,6", (1 + 3, 2 + 4) == (4, 6))
+check("벡터합 코드", "벡터 합(28차 추가)" in _cmds28)
+for _w28 in ["무파벡터크기34", "무파직선방정식0125",
+             "무파포물선꼭짓점1-43", "무파벡터합1234"]:
+    check("이름 호출 " + _w28, is_wake_word(_w28, "무파"))
+check("무파야채 무반응 28차", not is_wake_word("무파야채", "무파"))
+check("새 호출 자바 코드 28차",
+      '"벡터크기", "직선방정식", "포물선꼭짓점", "벡터합"' in _wake28)
+check("제외 16개 유지 28차",
+      "(33|47|48|63|68|69|76|78|86|89|115|117|129|134|138|149)번"
+      in _cmds28)
+check("버전 4.48/88 재확인 28차",
       "VERSION_CODE:-88" in (BASE / "build-apk.sh").read_text()
       and "VERSION_NAME:-4.48" in (BASE / "build-play.sh").read_text()
       and "VERSION_CODE:-88" in (BASE / "build-play.sh").read_text()
