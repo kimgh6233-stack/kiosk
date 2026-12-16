@@ -1,7 +1,7 @@
 {
-  "versionCode": 63,
-  "versionName": "4.23",
-  "notes": "새 버전을 받을 수 있어요. 금융·결제·비밀번호 화면에서는 무파가 사라지고 음성과 듣기가 멈춰요. 카드 번호·계좌 비밀번호·인증번호는 보거나 듣거나 기억하지 않아요.",
+  "versionCode": 103,
+  "versionName": "4.63",
+  "notes": "새 버전을 받을 수 있어요. 캐릭터가 실제로 보이는지 확인한 뒤에만 떴다고 말하고, 중단됨이 나지 않게 고쳤어요.",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "8091edf7dbcaf005b3db3070f05e0e3a124ce8e97be0924072ca31663039f9f2"
+  "sha256": "5664d8c3f65e5b3321567851c741503d597670bb8691e9e49769baff38f28905"
 }
