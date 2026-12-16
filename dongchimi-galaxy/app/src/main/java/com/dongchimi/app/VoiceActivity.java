@@ -314,6 +314,51 @@ public class VoiceActivity extends Activity {
         }
     }
 
+    /**
+     * 이미 만들어진 음성 화면을 사용자가 다시 직접 연 경우입니다.
+     * singleTop이라 onCreate가 다시 오지 않으므로, 여기서 새 요청을
+     * 받아 처음 한 번만 듣기를 무장합니다. 그냥 돌아온 것과는 다릅니다.
+     * 글로 쓰는 화면으로 넘어온 요청이면 마이크를 켜지 않습니다.
+     */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (ChatTapService.isSensitiveScreen()) {
+            finish();
+            return;
+        }
+        if (intent != null
+                && intent.getBooleanExtra("text_fallback", false)) {
+            explicitListenArmed = false;
+            handled = false;
+            retryShown = false;
+            if (foreground) showTextFallback();
+            return;
+        }
+        if (listening) return;
+        handled = false;
+        retryShown = false;
+        missCount = 0;
+        busyRetryCount = 0;
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) {
+            explicitListenArmed = false;
+            if (foreground) {
+                showMicGuide();
+                requestPermissions(
+                        new String[]{Manifest.permission.RECORD_AUDIO},
+                        REQ_MIC);
+            }
+            return;
+        }
+        explicitListenArmed = true;
+        if (foreground) {
+            explicitListenArmed = false;
+            startListening();
+        }
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
@@ -489,6 +534,16 @@ public class VoiceActivity extends Activity {
         if (!foreground || isFinishing() || isDestroyed()
                 || listening || handled
                 || ChatTapService.isSensitiveScreen()) return;
+        // 화면이 꺼졌거나 잠긴 상태에서는 늦은 신호로도 켜지 않습니다.
+        android.os.PowerManager pm =
+                getSystemService(android.os.PowerManager.class);
+        android.app.KeyguardManager km =
+                getSystemService(android.app.KeyguardManager.class);
+        if ((pm != null && !pm.isInteractive())
+                || (km != null && km.isKeyguardLocked())) {
+            showRetry("화면 잠금을 풀고 다시 말하기를 눌러 주세요.");
+            return;
+        }
         retryShown = false;
         retryButton.setVisibility(View.GONE);
         closeButton.setVisibility(View.GONE);

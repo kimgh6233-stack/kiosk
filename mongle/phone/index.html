@@ -64,6 +64,7 @@
 
   <div id="listen-state" role="status">마이크 꺼져 있어요 · 딸기를 두 번 누르면 들어요</div>
   <main id="stage">
+    <div id="device-frame" aria-label="기기 화면 테스트" hidden></div>
     <section id="folder-overlay" aria-label="폴더" hidden>
       <div class="folder-backdrop" data-folder-close></div>
       <div class="folder-panel" role="dialog" aria-modal="true" aria-labelledby="folder-title">
@@ -143,6 +144,16 @@
       </div>
       <p class="hint">홈 화면을 캡처해 고르면 그 화면 그대로 바탕이 돼요. 위치를 바꾼 뒤에는 사진 한 장이나 영상만 다시 넣어 주세요. 아이폰이 실제 바탕화면을 스스로 보여 주지 않아서예요. 기억한 아이콘 그림과 이름으로 알아보고 자리만 자동으로 맞추고, 이름을 다시 묻지 않아요. 동치미 안에서는 폴더와 아이콘을 꾹 눌러 끌어 옮길 수 있어요. 폴더 속 아이콘을 밖으로 끌면 홈 화면에 단일 아이콘으로 놓고, 단일 아이콘을 폴더 위로 끌면 폴더에 넣어요.</p>
 
+      <p class="field-label section-gap">삼성 화면처럼 보기 (테스트)</p>
+      <p class="hint">실제 삼성 패드·폰·노트북이 없을 때, 동치미 화면 안에 그 기기처럼 보이는 틀을 그려 딸기가 그 안에서 다니는 모습을 확인해요. "패드 화면으로 보여줘", "삼성 폰처럼", "노트북 화면", "기기 화면 꺼줘"라고 말해도 돼요. 틀 안 아이콘은 테스트용이라 실제 앱이 열리지는 않아요.</p>
+      <div class="row" role="group" aria-label="기기 화면 고르기">
+        <button type="button" data-device-frame="galaxy-phone">삼성 폰</button>
+        <button type="button" data-device-frame="galaxy-pad">삼성 패드</button>
+        <button type="button" data-device-frame="laptop">노트북</button>
+        <button type="button" data-device-frame="">끄기</button>
+        <span id="device-frame-state" class="hint"></span>
+      </div>
+
       <p class="field-label section-gap">바탕화면 영상 가져오기</p>
       <p class="hint">동치미 앱 안 화면이 아니라 실제 바탕화면을 찍은 영상을 고르면, 폴더가 열린 큰 화면에서 아이콘을 선명하게 잘라 기억하고 폴더 이름과 앱 순서를 읽어 자동으로 맞춰요. 영상은 이 기기 안에서만 처리하고 밖으로 보내지 않아요. 읽은 내용은 아래에서 확인하고 고칠 수 있어요.</p>
       <div class="row">
@@ -206,7 +217,7 @@
 
       <label class="switch"><input id="voice" type="checkbox"> 캐릭터 목소리로 대답</label>
       <label class="switch"><input id="wake" type="checkbox"> 이름 부르면 대답 (이름 호출, 기본 꺼짐)</label>
-      <p class="hint">기본은 꺼짐이에요. 앱을 열 때마다 꺼진 상태로 시작하고, 여기서 직접 켠 경우에만 이름 호출을 들어요. 앱을 나가거나 다른 앱으로 가면 마이크가 바로 꺼져요. 켠 동안에는 위쪽 마이크 표시(주황 점)가 켜져 있어요. 끄면 두 번 눌러 듣기만 돼요.</p>
+      <p class="hint">기본은 꺼짐이에요. 앱을 열 때마다 꺼진 상태로 시작하고, 여기서 직접 켠 경우에만 이름 호출을 들어요. 앱을 나가거나 다른 앱으로 가면 마이크가 바로 꺼지고, 돌아와도 저절로 다시 켜지지 않아요. 다시 쓰려면 여기서 다시 켜거나 딸기를 두 번 눌러 주세요. 켠 동안에는 위쪽 마이크 표시(주황 점)가 켜져 있어요. 끄면 두 번 눌러 듣기만 돼요.</p>
       <div class="row">
         <button id="mic-off" type="button">마이크 완전히 끄기</button>
         <span id="mic-off-state" class="hint">주황 점이 켜져 있으면 눌러 주세요. 이름 호출도 함께 꺼져요.</span>

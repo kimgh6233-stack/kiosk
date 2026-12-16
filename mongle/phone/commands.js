@@ -236,6 +236,12 @@ export function parseLocal(raw, opts = {}) {
   // 단, "딸기 열어줘"(자기 앱 열기)는 이름을 떼지 않는다.
   const text = /^(?:딸기|몽글이|동치미)\s*(?:앱)?\s*(?:좀\s*)?(?:열어|켜|실행|틀어|보여)/.test(rawText)
     ? rawText : stripWakePrefix(rawText, opts.petName);
+  // 기기 틀은 아이폰 화면 안 테스트(딸기) 전용이다. 실제 삼성 무파·웹 루나에서는 열지 않는다.
+  const frameCmd = parseDeviceFrame(text);
+  if (frameCmd) {
+    if (opts.surface && opts.surface !== 'dalgi') return { action: 'feature_off', feature: 'deviceFrame' };
+    return frameCmd;
+  }
   // 카톡으로 보낼 문장 속 숫자·말은 타이머·계산으로 오인하지 않는다.
   const feat = /(카카오톡|카톡)/.test(text) && /(보내|전해|전송|남겨)/.test(text) ? null : parseDaepaFeature(text);
   // 목록 지우기·빼기는 기억 지우기로 새지 않게 목록 기능을 먼저 본다.
@@ -746,9 +752,9 @@ export function planTravel(dx, dy, { urgent = false } = {}) {
 // 같은 기능을 공통 핵심에 올리고, 표면(surface)마다 필요한 것만 연다.
 // mupa: 삼성 패드·폰 오버레이 / dalgi: 아이폰 화면 안 테스트 / luna: 웹 안내
 export const DAEPA_FEATURES = {
-  mupa: { worldclock: true, calendar: true, timer: true, calc: true, datetime: true, play: true, quiet: true, unit: true, dday: true, habit: true, today: true, shopping: true, todo: true, pick: true, weather: true, rest: true, companion: true, transit: true, overlayTap: true, iconGuide: true, webGuide: false },
-  dalgi: { worldclock: true, calendar: true, timer: true, calc: true, datetime: true, play: true, quiet: true, unit: true, dday: true, habit: true, today: true, shopping: true, todo: true, pick: true, weather: true, rest: true, companion: true, transit: true, overlayTap: false, iconGuide: true, webGuide: false },
-  luna: { worldclock: true, calendar: true, timer: true, calc: true, datetime: true, play: true, quiet: true, unit: true, dday: true, habit: true, today: true, shopping: true, todo: true, pick: true, weather: true, rest: true, companion: true, transit: false, overlayTap: false, iconGuide: false, webGuide: true },
+  mupa: { worldclock: true, calendar: true, timer: true, calc: true, datetime: true, play: true, quiet: true, unit: true, dday: true, habit: true, today: true, shopping: true, todo: true, pick: true, weather: true, rest: true, companion: true, transit: true, overlayTap: true, iconGuide: true, webGuide: false, deviceFrame: false },
+  dalgi: { worldclock: true, calendar: true, timer: true, calc: true, datetime: true, play: true, quiet: true, unit: true, dday: true, habit: true, today: true, shopping: true, todo: true, pick: true, weather: true, rest: true, companion: true, transit: true, overlayTap: false, iconGuide: true, webGuide: false, deviceFrame: true },
+  luna: { worldclock: true, calendar: true, timer: true, calc: true, datetime: true, play: true, quiet: true, unit: true, dday: true, habit: true, today: true, shopping: true, todo: true, pick: true, weather: true, rest: true, companion: true, transit: false, overlayTap: false, iconGuide: false, webGuide: true, deviceFrame: false },
 };
 export function featureEnabled(surface, feature) {
   return !!(DAEPA_FEATURES[surface] && DAEPA_FEATURES[surface][feature]);
@@ -1336,4 +1342,73 @@ export function parseDaepaFeature(text) {
     || parseWorldClock(text) || parseCalendar(text) || parseTimeDiff(text)
     || parseTimer(text) || parseCalc(text) || parseDateTime(text) || parseWeather(text) || parseRest(text)
     || parsePick(text) || parsePlay(text) || parseQuiet(text);
+}
+
+// ---------- 아이폰 화면 안 기기 틀(딸기 전용 테스트) ----------
+// 실제 삼성 패드·폰·노트북이 없을 때, 아이폰 동치미 화면 안에 그 기기처럼
+// 보이는 틀을 그려 딸기가 그 안에서 다니게 한다. 무파(실제 삼성 오버레이)와
+// 루나(웹 안내)에서는 켜지 않는다.
+export const DEVICE_FRAMES = {
+  'galaxy-phone': { label: '삼성 폰', aspect: 0.462, cols: 4, rows: 5, dock: 4, top: 124, bottom: 108, radius: 36 },
+  'galaxy-pad': { label: '삼성 패드', aspect: 0.64, cols: 6, rows: 5, dock: 6, top: 110, bottom: 100, radius: 28 },
+  laptop: { label: '노트북', aspect: 1.55, cols: 7, rows: 4, dock: 7, top: 66, bottom: 82, radius: 18 },
+};
+// 틀을 화면 안에 비율대로 맞춘다. 위쪽 제목·듣기 표시와 아래 여백은 비워 둔다.
+export function deviceFrameRect(mode, vw, vh, { topReserve = 92, bottomReserve = 18, sideReserve = 10 } = {}) {
+  const f = DEVICE_FRAMES[mode];
+  if (!f || !(vw > 0) || !(vh > 0)) return null;
+  const availW = Math.max(120, vw - sideReserve * 2);
+  const availH = Math.max(160, vh - topReserve - bottomReserve);
+  let w = availW, h = w / f.aspect;
+  if (h > availH) { h = availH; w = h * f.aspect; }
+  return { x: Math.round((vw - w) / 2), y: Math.round(topReserve + (availH - h) / 2), w: Math.round(w), h: Math.round(h) };
+}
+// 틀 안에서 딸기가 다닐 수 있는 자리: 상태 표시줄·검색·독(작업 표시줄)을
+// 가리지 않게 위·아래를 비우고, 키보드가 올라오면 키보드 위로 당긴다.
+export function deviceSafeArea(mode, rect, petW = 88, petH = 146, { keyboardInset = 0, viewportH = 0 } = {}) {
+  const f = DEVICE_FRAMES[mode];
+  if (!f || !rect) return null;
+  const minX = rect.x + 8;
+  const maxX = Math.max(minX, rect.x + rect.w - petW - 8);
+  const minY = rect.y + Math.min(f.top, Math.max(40, rect.h * 0.32));
+  let maxY = rect.y + rect.h - f.bottom - petH;
+  if (keyboardInset > 80 && viewportH > 0) maxY = Math.min(maxY, viewportH - keyboardInset - petH - 66);
+  if (maxY < minY) maxY = minY;
+  return { minX, maxX, minY, maxY };
+}
+// "패드 화면으로 보여줘", "삼성 폰처럼", "노트북 화면", "기기 화면 꺼줘".
+// 앱 열기("패드 열어줘")와 헷갈리지 않게 화면·처럼·모드·틀 말이 있을 때만 받는다.
+export function parseDeviceFrame(raw) {
+  const t = String(raw || '').trim().replace(/[.!?,]+$/, '');
+  if (!t) return null;
+  if (/(?:기기|삼성|패드|태블릿|노트북|폰|핸드폰)?\s*(?:화면|틀|모드)\s*(?:을|를)?\s*(?:꺼|끄|닫|없애|치워|종료)/.test(t)
+    || /^(?:기기|삼성)?\s*(?:화면|틀|모드)\s*(?:끄기|종료)$/.test(t)) return { action: 'device_frame', mode: '' };
+  const want = /(화면|처럼|모드|틀|보여|바꿔|전환)/.test(t);
+  if (!want) return null;
+  if (/(패드|태블릿|갤럭시\s*탭|탭\s*화면)/.test(t)) return { action: 'device_frame', mode: 'galaxy-pad' };
+  if (/(노트북|랩탑|컴퓨터\s*화면|pc\s*화면)/i.test(t)) return { action: 'device_frame', mode: 'laptop' };
+  if (/(삼성\s*폰|갤럭시\s*폰|핸드폰|휴대폰|폰\s*화면|폰처럼)/.test(t)) return { action: 'device_frame', mode: 'galaxy-phone' };
+  return null;
+}
+
+// ---------- 45도 여덟 방향 그림 연결 ----------
+// 한쪽 45도 그림이 없거나 깨지면 반대쪽 그림을 거울로 뒤집어 쓴다.
+// 여섯 표정 그림이 하나 깨졌다고 전체가 코드 그림으로 돌아가지 않게 한다.
+export const VIEW_MIRROR = {
+  front_left_45: 'front_right_45', front_right_45: 'front_left_45',
+  sideLeft: 'sideRight', sideRight: 'sideLeft',
+  back_left_45: 'back_right_45', back_right_45: 'back_left_45',
+};
+export function resolveViewImage(view, available) {
+  const has = (k) => {
+    if (!k) return false;
+    if (available instanceof Set) return available.has(k);
+    if (Array.isArray(available)) return available.includes(k);
+    return !!(available && available[k]);
+  };
+  if (has(view)) return { key: view, mirror: false };
+  const m = VIEW_MIRROR[view];
+  if (has(m)) return { key: m, mirror: true };
+  if (has('idle')) return { key: 'idle', mirror: false };
+  return { key: '', mirror: false };
 }

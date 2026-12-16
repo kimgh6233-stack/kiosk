@@ -205,6 +205,9 @@ public class ChatTapService extends AccessibilityService {
     protected void onServiceConnected() {
         super.onServiceConnected();
         running = this;
+        // 금융 화면 감지가 살아 있음을 알려, 직접 켜 둔 이름 부르기만
+        // 다시 시작할 수 있게 합니다.
+        OverlayService.onAccessibilityOn();
         clearBlocks();
         evaluateSensitiveScreen(true);
         refreshBlocks(false, false);
@@ -667,6 +670,9 @@ public class ChatTapService extends AccessibilityService {
     public boolean onUnbind(android.content.Intent intent) {
         handler.removeCallbacks(sensitiveRecheck);
         handler.removeCallbacks(scrollSettleRefresh);
+        // 금융 화면을 알아채지 못하는 상태에서는 상시 마이크를 바로
+        // 끄고, 접근성이 다시 켜질 때까지 되살리지 않습니다.
+        OverlayService.onAccessibilityOff();
         if (running == this) running = null;
         keyboardTop = -1;
         // 접근성이 꺼지면 블록은 없습니다.

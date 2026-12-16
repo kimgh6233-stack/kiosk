@@ -1,5 +1,5 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays } from './commands.js?v=76';
+import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=76';
 import { FACE_3D } from './faces3d.js?v=76';
 
 const VER = '76';             // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
@@ -38,13 +38,26 @@ const hop = $('#hop');
 const flip = $('#flip');
 const petShadow = pet.querySelector('.shadow');
 let facingLeft = false;
+let faceImgActive = false;   // 45도 방향 그림을 쓰는 중인지. 방향 그림은 다시 거울로 뒤집지 않는다
 function setFacing(left) {
   left = !!left;
   if (left === facingLeft) return;
   const from = facingLeft ? -1 : 1;
   const to = left ? -1 : 1;
   facingLeft = left;
-  flip.classList.toggle('left', left);
+  // 여덟 방향 그림(front_left_45 등)이 이미 방향을 보여 주므로, 여기에 거울 뒤집기를
+  // 또 걸면 왼쪽으로 걸으면서 오른쪽을 보는 뒤로 걷기가 된다. 거울은 코드 그림일 때만 쓴다.
+  flip.classList.toggle('left', left && !faceImgActive);
+  if (faceImgActive) {
+    if (flip.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      flip.animate([
+        { transform: 'scaleX(1) rotate(0deg)' },
+        { transform: `scaleX(0.82) rotate(${to * -3}deg)`, offset: 0.45 },
+        { transform: 'scaleX(1) rotate(0deg)' },
+      ], { duration: 300, easing: 'cubic-bezier(0.34, 1.3, 0.64, 1)' });
+    }
+    return;
+  }
   // 종이처럼 얇아지지 않게, 어깨를 돌리듯 몸통만 살짝 좁히며 방향을 바꾼다.
   if (flip.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     flip.animate([
@@ -111,19 +124,36 @@ let faceImg = null;
 (() => {
   const probe = new Image();
   probe.onload = () => {
-    FACES.concat(VIEWS).forEach((f) => { new Image().src = FACE_3D[f]; });   // 3D 표정과 여덟 방향 미리 받아 두기
+    // 없는 그림 주소(undefined)를 받으러 가지 않는다. 45도 그림이 빠져 있으면 거울 대체를 쓴다.
+    FACES.concat(VIEWS).forEach((f) => { if (FACE_3D[f]) new Image().src = FACE_3D[f]; });
     faceImg = document.createElement('img');
     faceImg.className = 'mongle-img';
     faceImg.alt = ''; faceImg.draggable = false; faceImg.addEventListener('contextmenu', (e) => e.preventDefault());
+    faceImg.dataset.key = 'idle';
     faceImg.src = FACE_3D.idle;
-    // 그림이 깨지면 코드 그림(SVG)으로 돌아감
-    faceImg.onerror = () => { const broken = faceImg; faceImg = null; faceImgFailed = true; if (broken) broken.remove(); svg.style.display = ''; };
+    // 그림 하나가 깨져도 전체를 버리지 않는다: 그 그림만 빼고 반대쪽 거울·기본 그림으로 바꾼다.
+    // 기본 그림까지 깨졌을 때만 코드 그림(SVG)으로 돌아간다.
+    faceImg.onerror = () => {
+      const brokenKey = faceImg && faceImg.dataset.key;
+      if (brokenKey) brokenFaceKeys.add(brokenKey);
+      if (!brokenKey || brokenKey === 'idle' || !FACE_3D.idle || brokenFaceKeys.has('idle')) {
+        const broken = faceImg; faceImg = null; faceImgActive = false; faceImgFailed = true;
+        flip.classList.toggle('left', facingLeft);
+        if (broken) broken.remove(); svg.style.display = '';
+        return;
+      }
+      applyPetImage();
+    };
+    faceImgActive = true;
+    flip.classList.remove('left');   // 방향 그림과 거울 뒤집기를 겹치지 않는다
     svg.style.display = 'none';
     hop.appendChild(faceImg);
+    applyPetImage();
   };
   probe.src = FACE_3D.idle;
 })();
 let faceImgFailed = false;
+const brokenFaceKeys = new Set();   // 깨진 표정·45도 그림만 따로 기억한다
 
 // ---------- 설정 (이 폰에만 저장) ----------
 // 저장 공간이 가득 차도 명령과 초기화가 멈추지 않게, 모든 저장은 실패를 삼킨다.
@@ -311,8 +341,13 @@ function viewTurnDiff(from, to) {
 function applyPetImage() {
   if (!faceImg) return;
   const key = currentView === 'front' ? currentFace : currentView;
-  const src = FACE_3D[key] || FACE_3D.idle;
-  if (faceImg.getAttribute('src') !== src) faceImg.src = src;
+  const available = Object.keys(FACE_3D).filter((k) => FACE_3D[k] && !brokenFaceKeys.has(k));
+  const resolved = resolveViewImage(key, available);
+  const src = resolved.key ? FACE_3D[resolved.key] : FACE_3D.idle;
+  faceImg.dataset.key = resolved.key || 'idle';
+  // 반대쪽 45도 그림을 쓸 때만 거울로 뒤집는다. face-pop 애니메이션이 끝나면 이 값이 남는다.
+  faceImg.style.transform = resolved.mirror ? 'scaleX(-1)' : '';
+  if (src && faceImg.getAttribute('src') !== src) faceImg.src = src;
   faceImg.style.display = ''; svg.style.display = 'none';
 }
 function setView(view) {
@@ -321,6 +356,25 @@ function setView(view) {
   currentView = view;
   pet.dataset.view = view;
   applyPetImage();
+}
+// 방향을 바꿀 때는 한 번에 튀지 않고 45도씩 한 장씩 돌려 보여 준다.
+// 몸 크기·귀·후드·발 방향이 이어져 보이게, 모든 방향 그림은 같은 상자·같은 발 위치를 쓴다.
+let viewTurnTimer = null, viewTurnTarget = '';
+function requestView(view) {
+  if (!VIEWS.includes(view)) view = 'front';
+  viewTurnTarget = view;
+  if (view === currentView || viewTurnTimer) return;
+  const step = () => {
+    viewTurnTimer = null;
+    if (document.hidden || viewTurnTarget === currentView) return;   // 숨은 동안에는 돌리지 않는다
+    const diff = viewTurnDiff(VIEWS.indexOf(currentView), VIEWS.indexOf(viewTurnTarget));
+    if (!diff) return;
+    setView(VIEWS[(VIEWS.indexOf(currentView) + Math.sign(diff) + 8) % 8]);
+    if (viewTurnTarget !== currentView) viewTurnTimer = setTimeout(step, 78);
+  };
+  // 한 칸(45도) 차이는 바로, 두 칸 이상은 단계로 돈다.
+  if (Math.abs(viewTurnDiff(VIEWS.indexOf(currentView), VIEWS.indexOf(view))) <= 1) setView(view);
+  else viewTurnTimer = setTimeout(step, 40);
 }
 let explicitFaceUntil = 0;   // 안내·터치처럼 일부러 정한 표정은 행동 표정보다 먼저다
 function setFace(name, holdMs = 0) {
@@ -542,6 +596,12 @@ function area() {
     const lane = folderLane();
     return normArea({ minX: lane.minX, maxX: lane.maxX, minY: lane.y, maxY: lane.y });
   }
+  // 기기 틀(삼성 폰·패드·노트북 테스트): 틀 안에서만, 상태 표시줄·검색·독을 피해 다닌다.
+  if (deviceMode) {
+    const rect = deviceFrameRect(deviceMode, r.width, r.height);
+    const safe = deviceSafeArea(deviceMode, rect, W, H, { keyboardInset, viewportH: r.height });
+    if (safe) return normArea(safe);
+  }
   // 옆 페이지: 동치미 아이콘(위 왼쪽)과 검색 표시·독 폴더(아래)를 피해 가운데 빈 곳을 돌아다닌다.
   if (document.body.dataset.homePage === '1') {
     return normArea({ minX: 10, maxX: Math.max(10, r.width - W - 10),
@@ -675,7 +735,7 @@ let blockTripSeq = 0;
 let stableBlockSig = '';
 let nextBlockTripAt = 0;   // 등반 뒤에는 한동안 쉬어 아이콘을 오래 가리지 않는다
 function blocksEligible() {
-  return screenMode() && homePage === 0 && !document.hidden && keyboardInset <= 80
+  return !deviceMode && screenMode() && homePage === 0 && !document.hidden && keyboardInset <= 80
     && !document.body.classList.contains('folder-open')
     && !document.body.classList.contains('page-open')
     && !document.body.classList.contains('carrying')
@@ -990,13 +1050,13 @@ function tickFrame(now) {
     if (want !== currentFace) setFace(want);
   }
   // 걷는 방향에 맞는 몸을 보여 준다. 45도마다 여덟 방향(앞·앞좌·왼쪽·뒤좌·뒤·뒤우·오른쪽·앞우), 멈추면 앞모습.
-  if (now < danceUntil || now < st.bonk) setView('front');
+  if (now < danceUntil || now < st.bonk) requestView('front');
   else if (st.jump) {
-    setView(viewFor(st.jump.tx - st.jump.fx, st.jump.ty - st.jump.fy));
+    requestView(viewFor(st.jump.tx - st.jump.fx, st.jump.ty - st.jump.fy));
   } else if (st.mode === 'walk' && alive()) {
     // 걷기 블록에서 방향 전환까지 처리한다. 여기서 한 번에 바꾸면 뒤로 걷는 것처럼 보인다.
-  } else if (st.act && st.act.kind === 'look') setView(st.act.dir < 0 ? 'sideLeft' : 'sideRight');
-  else if (st.mode === 'rest' || (st.act && (st.act.kind === 'sit' || st.act.kind === 'wave' || st.act.kind === 'sleep' || st.act.kind === 'stretch'))) setView('front');
+  } else if (st.act && st.act.kind === 'look') requestView(st.act.dir < 0 ? 'sideLeft' : 'sideRight');
+  else if (st.mode === 'rest' || (st.act && (st.act.kind === 'sit' || st.act.kind === 'wave' || st.act.kind === 'sleep' || st.act.kind === 'stretch'))) requestView('front');
   // 가만히 있을 때도 숨 쉬듯 부드럽게 움직이고, 가끔 눈을 깜빡인다
   if (!st.jump && !(now < st.bonk)) {
     // 호흡은 여기서만 만든다(CSS 호흡과 겹치면 두 박자가 어긋나 흔들린다).
@@ -1171,6 +1231,13 @@ function bubbleProtectedRects(r) {
     const panel = folderPanelRectCache
       || (document.querySelector('.folder-panel') || {}).getBoundingClientRect?.();
     if (panel) add(panel.left, panel.top, panel.width, panel.height);
+  } else if (deviceMode) {
+    const rect = deviceFrameRect(deviceMode, innerWidth, innerHeight);
+    if (rect) {
+      const f = DEVICE_FRAMES[deviceMode];
+      add(rect.x, rect.y + rect.h - f.bottom + 18, rect.w, f.bottom - 18);   // 독·작업 표시줄
+      add(rect.x + rect.w * 0.18, rect.y + f.top - 52, rect.w * 0.64, 40);   // 검색 표시
+    }
   } else if (screenMode() && homePage === 0) {
     add(0, shotH() * 0.885, innerWidth, innerHeight - shotH() * 0.885);   // 독
     add(innerWidth / 2 - 27, shotH() * 0.885 - 38, 54, 30);   // 독 위 검색 표시
@@ -1350,10 +1417,15 @@ function stopAllMic({ suspend = false } = {}) {
   micBtn.classList.remove('on');
 }
 function suspendMic() {
+  // 앱을 벗어나면 계속 듣기 무장까지 해제한다. 돌아왔을 때 저절로 다시 켜지지 않고,
+  // 다시 쓰려면 설정에서 이름 호출을 직접 켜거나 딸기를 두 번 눌러 한 번 듣는다.
+  wakeArmed = false;
+  const wakeBox = document.querySelector('#wake');
+  if (wakeBox) wakeBox.checked = false;
   stopAllMic({ suspend: true });
   hideBubble();   // 카카오톡 등으로 나갈 때 보낼 문장·확인 말풍선을 남기지 않는다
   st.busy = false;
-  setListenState('앱을 벗어나 마이크를 껐어요 · 돌아오면 다시 들어요');
+  setListenState('마이크 꺼져 있어요 · 딸기를 두 번 누르면 들어요');
 }
 function resumeMic() {
   if (window.__dongchimiUpdatePending) return;   // 새 버전으로 갈아타는 중에는 옛 코드가 다시 듣지 않는다
@@ -1361,9 +1433,9 @@ function resumeMic() {
   if (!micWindowFocused) return;   // 초점이 돌아온 뒤에만 재시작한다(hasFocus는 믿지 않는다)
   const was = micSuspended;
   micSuspended = false;
-  // 사용자가 설정에서 끈 상태(store.wake=false)와 막힌 상태는 그대로 존중한다.
-  if (was && store.wake && wakeArmed && !wakeBlocked && !wakeDeaf) scheduleWake(250);
-  else if (was) setWakeState();
+  // 돌아온 것만으로는 마이크를 다시 켜지 않는다(자동 재시작 없음).
+  // 이름 호출은 설정에서 직접 켠 경우에만, 한 번 듣기는 두 번 누르기·버튼으로만 시작한다.
+  if (was) setWakeState();
 }
 let tapInterrupt = false;   // 아이콘 터치가 듣기를 끊었을 때 안내가 다시 뜨지 않게
 function listen(auto = false) {
@@ -1821,7 +1893,7 @@ async function handle(text) {
   // 도움말·이리 와·비켜줘·표정·부정문·새 기능은 기억·아이콘 이름 찾기보다 먼저 본다.
   // ("옆으로 비켜줘"의 "켜줘"를 앱 열기로, "기억 목록 보여주지 마"를 기억 목록으로 오인하지 않게)
   const preCmd = parseLocal(text, { petName: petName() });
-  if (preCmd && ['help', 'come_here', 'move_aside', 'face_request', 'negated', 'cheer', 'action_request', 'stay_put', 'free_roam'].includes(preCmd.action)) {
+  if (preCmd && ['help', 'come_here', 'move_aside', 'face_request', 'negated', 'cheer', 'action_request', 'stay_put', 'free_roam', 'device_frame'].includes(preCmd.action)) {
     run(preCmd, null);
     return;
   }
@@ -1918,8 +1990,8 @@ async function handle(text) {
 
 // 다른 앱으로 나간 뒤에는 타이머로 마이크를 되살리지 않는다.
 // 숨김·초점 신호를 놓친 기기에서는 그 타이머가 다른 앱 화면에서 마이크를 다시 켤 수 있다.
-// 다시 듣기는 돌아왔을 때(focus·pageshow·다시 보임)나 화면을 직접 눌렀을 때만 시작한다.
-// 앱이 안 열리고 이 화면에 남았으면 화면을 한 번 누르면 바로 다시 듣는다.
+// 돌아와도 마이크는 저절로 다시 켜지지 않는다. 설정에서 이름 호출을 직접 켜거나
+// 딸기를 두 번 눌러 한 번 듣는 경우에만 다시 시작한다.
 function go(url, fallback = '') {
   suspendMic();   // 다른 앱으로 나가기 전에 인식기·스트림을 먼저 끈다(주황 점이 남지 않게)
   try { sessionStorage.setItem('mongle.pos', JSON.stringify({ x: st.x, y: st.y, t: Date.now() })); } catch { /* 저장 실패 무시 */ }
@@ -2211,6 +2283,12 @@ function run(cmd, reply) {
     case 'memory_clear': clearMemory(); break;
     case 'memory_last': showLast(); break;
     case 'memory_repeat': repeatLast(); break;
+    case 'device_frame': {
+      if (!featureEnabled(DAEPA_SURFACE, 'deviceFrame')) { done(); break; }
+      setDeviceFrame(cmd.mode || '');
+      done();
+      break;
+    }
     case 'feature_off':
       setFace('think', 2000);
       say('그 기능은 이 화면에서는 열려 있지 않아요.', { ms: 3500, speak: false });
@@ -5178,11 +5256,12 @@ function screenMode() { return document.body.classList.contains('screen-mode'); 
 function applyScreenMode() {
   invalidateLayoutCache();
   const shot = store.shot;
-  document.body.classList.toggle('screen-mode', !!shot);
+  // 기기 틀을 켜면 사진 바탕보다 틀을 먼저 보여 준다(사진 기억은 지우지 않는다).
+  document.body.classList.toggle('screen-mode', !!shot && !deviceMode);
   fitShot();
-  $('#shot').style.backgroundImage = shot ? `url("${shot}")` : '';
-  // 사진 모드에서는 몽글이를 아이콘 크기에 맞게 작게
-  [W, H] = shot ? [44, 74] : [88, 146];
+  $('#shot').style.backgroundImage = shot && !deviceMode ? `url("${shot}")` : '';
+  // 사진 모드·기기 틀에서는 몽글이를 아이콘 크기에 맞게 작게
+  [W, H] = (shot || deviceMode) ? [44, 74] : [88, 146];
   pet.style.width = W + 'px'; pet.style.height = H + 'px';
   st.x = clamp(st.x, 4, innerWidth - W - 4); st.y = clamp(st.y, 40, innerHeight - H - 4);
   $('#shot-state').textContent = shot ? '사진 바탕 사용 중' : '';
@@ -5201,6 +5280,88 @@ function fitShot() {
   else { root.style.minHeight = ''; document.body.style.minHeight = ''; }
 }
 addEventListener('resize', fitShot);
+
+// ---------- 기기 틀: 삼성 폰·패드·노트북처럼 보이는 테스트 화면 ----------
+// 실제 기기가 없을 때 아이폰 화면 안에서 딸기가 그 화면 위를 다니는 모습을 본다.
+// 틀 안 아이콘은 테스트용 그림이라 실제 앱을 열지 않고, 딸기가 가서 톡 누르는 모습만 보여 준다.
+let deviceMode = '';
+const DEVICE_APPS = [
+  ['전화', '전', '#3f7d5a'], ['메시지', '메', '#5b8a72'], ['카메라', '카', '#4a5568'], ['사진', '사', '#b7794c'],
+  ['시계', '시', '#374151'], ['캘린더', '캘', '#a85751'], ['메모', '메', '#c2a15c'], ['지도', '지', '#5f7f5a'],
+  ['음악', '음', '#8a5a6b'], ['날씨', '날', '#5b7a99'], ['파일', '파', '#7a6a53'], ['설정', '설', '#6b7280'],
+  ['브라우저', '브', '#4f6f8f'], ['계산기', '계', '#555f6b'], ['동치미', '동', '#ee8a72'], ['노트', '노', '#7d8a5a'],
+];
+const DEVICE_DOCK = ['전화', '메시지', '브라우저', '카메라', '음악', '사진', '설정'];
+function deviceAppTile([name, glyph, color]) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'device-app'; b.dataset.appName = name;
+  b.setAttribute('aria-label', name);
+  b.innerHTML = `<span class="device-app-icon" style="background:${color}">${glyph}</span><span class="device-app-name">${name}</span>`;
+  return b;
+}
+function renderDeviceFrame() {
+  const el = $('#device-frame');
+  if (!el) return;
+  if (!deviceMode || !DEVICE_FRAMES[deviceMode]) { el.hidden = true; el.innerHTML = ''; return; }
+  const f = DEVICE_FRAMES[deviceMode];
+  const rect = deviceFrameRect(deviceMode, innerWidth, innerHeight);
+  el.hidden = false;
+  el.className = 'device-frame device-' + deviceMode;
+  el.style.left = rect.x + 'px'; el.style.top = rect.y + 'px';
+  el.style.width = rect.w + 'px'; el.style.height = rect.h + 'px';
+  el.style.borderRadius = f.radius + 'px';
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, '0'), mm = String(now.getMinutes()).padStart(2, '0');
+  const dateLine = `${now.getMonth() + 1}월 ${now.getDate()}일 ${'일월화수목금토'[now.getDay()]}요일`;
+  const gridApps = DEVICE_APPS.slice(0, f.cols * Math.min(f.rows, 4));
+  el.innerHTML = `
+    <div class="device-status"><span>${hh}:${mm}</span><span class="device-status-right">${deviceMode === 'laptop' ? '동치미 테스트' : '▂▄▆ ▭'}</span></div>
+    ${deviceMode === 'laptop'
+      ? '<div class="device-windowbar"><span class="device-dot"></span><span class="device-dot"></span><span class="device-dot"></span><span class="device-window-title">동치미</span></div>'
+      : `<div class="device-widget"><div class="device-clock">${hh}:${mm}</div><div class="device-date">${dateLine}</div></div>
+         <div class="device-search">검색</div>`}
+    <div class="device-grid" style="grid-template-columns:repeat(${f.cols},1fr)"></div>
+    <div class="device-dock"></div>
+    <div class="device-homebar"></div>`;
+  const grid = el.querySelector('.device-grid');
+  gridApps.forEach((a) => grid.appendChild(deviceAppTile(a)));
+  const dock = el.querySelector('.device-dock');
+  DEVICE_DOCK.slice(0, f.dock).forEach((name) => {
+    const app = DEVICE_APPS.find((a) => a[0] === name);
+    if (app) dock.appendChild(deviceAppTile(app));
+  });
+}
+function setDeviceFrame(mode, { announce = true } = {}) {
+  deviceMode = DEVICE_FRAMES[mode] ? mode : '';
+  document.body.classList.toggle('device-frame-on', !!deviceMode);
+  document.body.dataset.deviceFrame = deviceMode;
+  safeSet('dongchimi.deviceFrame', deviceMode);
+  disturbBlocks({ descend: false });
+  renderDeviceFrame();
+  applyScreenMode();
+  const a = area();
+  st.x = clamp(st.x, a.minX, a.maxX); st.y = clamp(st.y, a.minY, a.maxY);
+  st.tx = st.x; st.ty = st.y; st.mode = 'rest'; st.until = performance.now() + 900;
+  const state = $('#device-frame-state');
+  if (state) state.textContent = deviceMode ? `${DEVICE_FRAMES[deviceMode].label} 화면으로 보는 중` : '';
+  document.querySelectorAll('[data-device-frame]').forEach((b) => {
+    b.classList.toggle('primary', b.dataset.deviceFrame === deviceMode);
+  });
+  if (announce) {
+    setFace('happy', 1800);
+    say(deviceMode
+      ? `${DEVICE_FRAMES[deviceMode].label} 화면처럼 보여 드릴게요. 이 안에서 다녀 볼게요.`
+      : '기기 화면을 껐어요.', { ms: 3200, speak: false });
+  }
+}
+addEventListener('resize', () => { if (deviceMode) renderDeviceFrame(); });
+setInterval(() => {
+  if (!deviceMode || document.hidden) return;
+  const now = new Date();
+  const t = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  document.querySelectorAll('#device-frame .device-status span:first-child, #device-frame .device-clock')
+    .forEach((el) => { if (el.textContent !== t) el.textContent = t; });
+}, 30000);
 
 let safeTopCache = null;
 function safeTop() {
@@ -5609,6 +5770,25 @@ document.addEventListener('pointerdown', (e) => {
   if (e.target.closest('#settings, #ask, .top, #bubble-actions, #folder-overlay, #page-overlay, #onboarding')) return;
   // 입력창 밖을 누르면 입력창과 키보드를 닫는다 (딸기 두 번 누르기는 따로 처리)
   if (!e.target.closest('#pet') && (document.body.classList.contains('typing') || document.body.classList.contains('show-ask'))) closeKeyboard();
+  // 기기 틀 안: 아이콘을 누르면 딸기가 가서 톡 누르는 모습만 보여 준다(실제 앱은 열지 않음).
+  // 빈 곳을 누르면 마이크를 켜지 않고 그쪽으로 가서 머문다.
+  if (deviceMode && !e.target.closest('#pet')) {
+    e.preventDefault();
+    const tile = e.target.closest('.device-app');
+    if (tile) {
+      const r = tile.getBoundingClientRect();
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      ripple(cx, cy);
+      stayAtPlace();
+      travelTo(cx - W / 2, cy - H - 8).then(() => {
+        setFace('happy', 1600);
+        say(`${tile.dataset.appName} 아이콘을 눌러 봤어요. 테스트 화면이라 실제 앱은 열리지 않아요.`, { ms: 3200, speak: false });
+      });
+    } else {
+      deferTap(e, () => tapToListen(e.clientX, e.clientY));
+    }
+    return;
+  }
   // 처음 듣는 앱 배우기: 누른 아이콘을 그 이름으로 기억
   if (learning && screenMode()) {
     e.preventDefault();
@@ -5990,6 +6170,9 @@ $('#shot-file').addEventListener('change', async (e) => {
 $('#pick-icons').addEventListener('click', () => startPicking({ all: true }));
 $('#pick-more').addEventListener('click', () => startPicking());
 $('#shot-off').addEventListener('click', () => { store.shot = ''; applyScreenMode(); });
+document.querySelectorAll('[data-device-frame]').forEach((b) => {
+  b.addEventListener('click', () => setDeviceFrame(b.dataset.deviceFrame || ''));
+});
 const videoReviewEl = $('#video-review');
 if (videoReviewEl && !videoReviewEl.value) videoReviewEl.value = videoReviewText(store.videoFolders || VIDEO_HOME_FOLDERS);
 $('#video-file').addEventListener('change', async (e) => {
@@ -6685,7 +6868,8 @@ if (clearAllBtn) clearAllBtn.addEventListener('click', () => {
   } catch { /* 지우기가 막혀도 화면은 새로 시작한다 */ }
   location.reload();
 });
-applyScreenMode();
+// 기기 틀은 화면 모습만 기억한다. 마이크는 이 기억으로 켜지지 않는다.
+setDeviceFrame(localStorage.getItem('dongchimi.deviceFrame') || '', { announce: false });
 startPet();
 setupOnboarding();
 migrateLayoutV33();

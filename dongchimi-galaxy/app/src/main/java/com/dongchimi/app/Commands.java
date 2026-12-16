@@ -3184,6 +3184,438 @@ public class Commands {
             r.reply = "숫자와 함께 말해 주세요. 예를 들면 5의 제곱 얼마예요.";
             return r;
         }
+        // 최빈값·범위(19차 추가): "1, 2, 2, 3 최빈값 얼마",
+        // "10, 30, 20 범위 얼마"를 읽고, 둘 다 물으면 둘 다 답합니다.
+        // 기온·수명 같은 일반 질문은 계산으로 보지 않습니다.
+        if ((flat.contains("최빈값")
+                || (flat.contains("범위") && (flat.contains("범위얼마")
+                    || flat.contains("범위계산") || flat.contains("범위는"))))
+                && !flat.contains("기온") && !flat.contains("수명")
+                && !flat.contains("싫") && text != null) {
+            java.util.List<Double> values = numberList(text);
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            if (values.size() > 20) {
+                r.reply = "숫자는 20개까지만 세어 드려요. "
+                        + "줄여서 다시 말해 주세요.";
+                return r;
+            }
+            if (values.size() < 2) {
+                r.reply = "숫자를 두 개 이상 함께 말해 주세요. "
+                        + "예를 들면 1, 2, 2, 3 최빈값 얼마예요.";
+                return r;
+            }
+            StringBuilder sb = new StringBuilder();
+            sb.append(values.size()).append("개 숫자의 ");
+            boolean wrote = false;
+            if (flat.contains("최빈값")) {
+                java.util.Map<Double, Integer> counts =
+                        new java.util.LinkedHashMap<>();
+                for (double v : values) {
+                    counts.put(v, counts.getOrDefault(v, 0) + 1);
+                }
+                int best = 0;
+                for (int c : counts.values()) best = Math.max(best, c);
+                java.util.List<String> modes =
+                        new java.util.ArrayList<>();
+                for (java.util.Map.Entry<Double, Integer> e
+                        : counts.entrySet()) {
+                    if (e.getValue() == best) {
+                        modes.add(round2(e.getKey()));
+                    }
+                }
+                sb.append(best == 1
+                        ? "최빈값은 없어요. 모두 한 번씩 나와요"
+                        : "최빈값은 " + String.join(", ", modes)
+                                + "(" + best + "번)");
+                wrote = true;
+            }
+            if (flat.contains("범위")) {
+                double max = values.get(0);
+                double min = values.get(0);
+                for (double v : values) {
+                    max = Math.max(max, v);
+                    min = Math.min(min, v);
+                }
+                if (wrote) sb.append(", ");
+                sb.append("범위는 ").append(round2(max - min));
+            }
+            sb.append("이에요.");
+            r.reply = sb.toString();
+            return r;
+        }
+        // 분수 계산·약분(19차 추가): "2분의 1 더하기 3분의 1 얼마",
+        // "6분의 4 약분"을 읽습니다. 분모가 0이면 안내만 합니다.
+        if (flat.contains("분의") && !flat.contains("싫")) {
+            java.util.regex.Matcher fm = java.util.regex.Pattern
+                    .compile("(\\d+)분의(\\d+)").matcher(flat);
+            java.util.List<long[]> fractions =
+                    new java.util.ArrayList<>();
+            while (fm.find()) {
+                fractions.add(new long[]{
+                        Long.parseLong(fm.group(1)),
+                        Long.parseLong(fm.group(2))});
+            }
+            boolean reduce = flat.contains("약분");
+            boolean hasOp = flat.contains("더하기") || flat.contains("빼기")
+                    || flat.contains("곱하기") || flat.contains("나누기")
+                    || flat.contains("더하면") || flat.contains("빼면")
+                    || flat.contains("곱하면") || flat.contains("나누면");
+            if (!fractions.isEmpty() && (reduce || hasOp)) {
+                Result r = new Result();
+                r.mode = FeatureCatalog.VOICE;
+                for (long[] f : fractions) {
+                    if (f[0] == 0 || f[0] > 100000 || f[1] > 100000) {
+                        r.reply = "분모는 0이 아닌 숫자로 말해 주세요. "
+                                + "예를 들면 2분의 1 더하기 3분의 1이에요.";
+                        return r;
+                    }
+                }
+                if (reduce && fractions.size() == 1) {
+                    long den = fractions.get(0)[0];
+                    long num = fractions.get(0)[1];
+                    long g = gcdLong(den, num);
+                    r.reply = den + "분의 " + num + "을 약분하면 "
+                            + (den / g) + "분의 " + (num / g) + "이에요.";
+                    return r;
+                }
+                if (fractions.size() >= 2 && hasOp) {
+                    long d1 = fractions.get(0)[0];
+                    long n1 = fractions.get(0)[1];
+                    long d2 = fractions.get(1)[0];
+                    long n2 = fractions.get(1)[1];
+                    long den;
+                    long num;
+                    String op;
+                    if (flat.contains("더하기") || flat.contains("더하면")) {
+                        den = d1 * d2; num = n1 * d2 + n2 * d1; op = "더하기";
+                    } else if (flat.contains("빼기")
+                            || flat.contains("빼면")) {
+                        den = d1 * d2; num = n1 * d2 - n2 * d1; op = "빼기";
+                    } else if (flat.contains("곱하기")
+                            || flat.contains("곱하면")) {
+                        den = d1 * d2; num = n1 * n2; op = "곱하기";
+                    } else {
+                        if (n2 == 0) {
+                            r.reply = "0인 분수로는 나눌 수 없어요. "
+                                    + "다른 숫자로 말해 주세요.";
+                            return r;
+                        }
+                        den = d1 * n2; num = n1 * d2; op = "나누기";
+                    }
+                    long g = gcdLong(Math.abs(den), Math.abs(num));
+                    if (g > 1) { den /= g; num /= g; }
+                    r.reply = d1 + "분의 " + n1 + " " + op + " "
+                            + d2 + "분의 " + n2 + "은 "
+                            + (num == 0 ? "0이에요."
+                                    : den + "분의 " + num + ", 약 "
+                                            + round2((double) num / den)
+                                            + "이에요.");
+                    return r;
+                }
+                r.reply = "분수를 두 개와 더하기·빼기·곱하기·나누기 중 "
+                        + "하나를 함께 말해 주세요. 예를 들면 2분의 1 "
+                        + "더하기 3분의 1이에요.";
+                return r;
+            }
+        }
+        // 여각·보각·삼각형 나머지 각(19차 추가): 각도 계산만 합니다.
+        if ((flat.contains("여각") || flat.contains("보각")
+                || (flat.contains("삼각형")
+                    && (flat.contains("나머지각")
+                        || flat.contains("세번째각")
+                        || flat.contains("세번째각도"))))
+                && !flat.contains("싫")) {
+            java.util.regex.Matcher am = java.util.regex.Pattern
+                    .compile("(\\d+(?:\\.\\d+)?)도").matcher(flat);
+            java.util.List<Double> angles = new java.util.ArrayList<>();
+            while (am.find()) angles.add(Double.parseDouble(am.group(1)));
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            if (flat.contains("삼각형") && angles.size() >= 2) {
+                double rest = 180 - angles.get(0) - angles.get(1);
+                r.reply = rest > 0
+                        ? "삼각형 두 각이 " + round2(angles.get(0))
+                                + "도와 " + round2(angles.get(1))
+                                + "도이면 나머지 각은 " + round2(rest)
+                                + "도예요."
+                        : "두 각의 합이 180도보다 작아야 해요. "
+                                + "각도를 다시 말해 주세요.";
+                return r;
+            }
+            if (!angles.isEmpty() && angles.get(0) > 0) {
+                double a = angles.get(0);
+                if (flat.contains("여각")) {
+                    r.reply = a < 90
+                            ? round2(a) + "도의 여각은 "
+                                    + round2(90 - a) + "도예요."
+                            : "여각은 90도보다 작은 각에서 구해요. "
+                                    + "각도를 다시 말해 주세요.";
+                    return r;
+                }
+                if (flat.contains("보각")) {
+                    r.reply = a < 180
+                            ? round2(a) + "도의 보각은 "
+                                    + round2(180 - a) + "도예요."
+                            : "보각은 180도보다 작은 각에서 구해요. "
+                                    + "각도를 다시 말해 주세요.";
+                    return r;
+                }
+            }
+            r.reply = "각도와 함께 말해 주세요. 예를 들면 30도 여각 "
+                    + "얼마, 삼각형 두 각 50도 60도 나머지 각이에요.";
+            return r;
+        }
+        // 거듭제곱(19차 추가): "2의 10승 얼마"를 읽습니다.
+        // 제곱·세제곱은 앞 분기가 맡습니다.
+        if (flat.contains("승") && !flat.contains("싫")
+                && !flat.contains("승객") && !flat.contains("승리")
+                && !flat.contains("승인")) {
+            java.util.regex.Matcher pm = java.util.regex.Pattern
+                    .compile("(마이너스)?(\\d+(?:\\.\\d+)?)의(\\d+)승")
+                    .matcher(flat);
+            if (pm.find()) {
+                double base = Double.parseDouble(pm.group(2));
+                if (pm.group(1) != null) base = -base;
+                int exp = Integer.parseInt(pm.group(3));
+                Result r = new Result();
+                r.mode = FeatureCatalog.VOICE;
+                double out = Math.pow(base, exp);
+                r.reply = exp > 30 || Math.abs(base) > 1000
+                        || !Double.isFinite(out)
+                        ? "숫자가 너무 커요. 지수는 30까지로 말해 주세요. "
+                                + "예를 들면 2의 10승 얼마예요."
+                        : round2(base) + "의 " + exp + "승은 "
+                                + round2(out) + "이에요.";
+                return r;
+            }
+        }
+        // 진법 변환(19차 추가): "2진수 1010을 10진수로",
+        // "255를 16진수로 바꿔 줘"를 읽습니다.
+        if (flat.contains("진수") && !flat.contains("싫")) {
+            java.util.regex.Matcher bm = java.util.regex.Pattern
+                    .compile("(2|8|10|16)진수([0-9a-f]+)(?:을|를)?"
+                            + "(2|8|10|16)진수")
+                    .matcher(flat);
+            java.util.regex.Matcher bm2 = java.util.regex.Pattern
+                    .compile("(\\d+)(?:을|를)?(2|8|16)진수로")
+                    .matcher(flat);
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            int fromBase = -1;
+            int toBase = -1;
+            String digits = null;
+            if (bm.find()) {
+                fromBase = Integer.parseInt(bm.group(1));
+                digits = bm.group(2);
+                toBase = Integer.parseInt(bm.group(3));
+            } else if (bm2.find()) {
+                fromBase = 10;
+                digits = bm2.group(1);
+                toBase = Integer.parseInt(bm2.group(2));
+            }
+            if (digits != null) {
+                try {
+                    long value = Long.parseLong(digits, fromBase);
+                    if (value > Integer.MAX_VALUE) {
+                        r.reply = "숫자가 너무 커요. 더 작은 숫자로 "
+                                + "말해 주세요.";
+                    } else {
+                        r.reply = fromBase + "진수 "
+                                + digits.toUpperCase(java.util.Locale.US)
+                                + "은 " + toBase + "진수로 "
+                                + Long.toString(value, toBase)
+                                        .toUpperCase(java.util.Locale.US)
+                                + "이에요.";
+                    }
+                } catch (NumberFormatException e) {
+                    r.reply = fromBase + "진수에 없는 숫자가 있어요. "
+                            + "예를 들면 2진수 1010을 10진수로예요.";
+                }
+                return r;
+            }
+            r.reply = "진법과 숫자를 함께 말해 주세요. 예를 들면 "
+                    + "2진수 1010을 10진수로, 255를 16진수로 바꿔 줘예요.";
+            return r;
+        }
+        // 부가세 계산(19차 추가): 10퍼센트 계산만 합니다.
+        // 결제·주문·송금 문구와 섞이면 계산으로 우회하지 않습니다.
+        if (flat.contains("부가세") && !flat.contains("싫")
+                && !flat.contains("결제") && !flat.contains("주문")
+                && !flat.contains("송금") && !flat.contains("매수")
+                && !flat.contains("매도")) {
+            java.util.List<Long> amounts = wonAmounts(flat);
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            if (amounts.isEmpty()) {
+                r.reply = "금액과 함께 말해 주세요. 예를 들면 만원 "
+                        + "부가세 얼마, 11000원 부가세 빼면 얼마예요.";
+                return r;
+            }
+            long amount = amounts.get(0);
+            // "부가세 포함 만원"은 합계에서 빼고, "만원에 부가세
+            // 포함하면 얼마"는 더합니다.
+            if (flat.contains("빼면") || flat.contains("제외")
+                    || flat.contains("포함금액") || flat.contains("포함된")
+                    || (flat.contains("포함") && !flat.contains("포함하면")
+                        && !flat.contains("포함해"))) {
+                long supply = Math.round(amount / 1.1);
+                r.reply = amount + "원에서 부가세를 빼면 공급가액은 약 "
+                        + supply + "원, 부가세는 약 "
+                        + (amount - supply) + "원이에요. "
+                        + "10퍼센트 기준 계산만 해 드렸어요.";
+            } else {
+                long tax = Math.round(amount * 0.1);
+                r.reply = amount + "원의 부가세는 " + tax
+                        + "원, 합치면 " + (amount + tax)
+                        + "원이에요. 10퍼센트 기준 계산만 해 드렸어요.";
+            }
+            return r;
+        }
+        // 데이터 단위 변환(19차 추가): "1기가 몇 메가",
+        // "500메가 몇 기가"를 1000 기준으로 읽습니다.
+        if ((flat.contains("기가") || flat.contains("메가")
+                || flat.contains("테라") || flat.contains("킬로바이트"))
+                && (flat.contains("몇") || flat.contains("바꿔")
+                    || flat.contains("얼마"))
+                && !flat.contains("싫")) {
+            String[][] dataUnits = {
+                    {"테라바이트", "1000000000000"}, {"테라", "1000000000000"},
+                    {"기가바이트", "1000000000"}, {"기가", "1000000000"},
+                    {"메가바이트", "1000000"}, {"메가", "1000000"},
+                    {"킬로바이트", "1000"}, {"바이트", "1"}};
+            java.util.regex.Matcher dm = java.util.regex.Pattern
+                    .compile("(\\d+(?:\\.\\d+)?)"
+                            + "(테라바이트|테라|기가바이트|기가|메가바이트|메가"
+                            + "|킬로바이트|바이트)")
+                    .matcher(flat);
+            if (dm.find()) {
+                String after = flat.substring(dm.end());
+                String targetName = null;
+                double targetScale = 0;
+                double sourceScale = 0;
+                for (String[] u : dataUnits) {
+                    if (u[0].equals(dm.group(2))) {
+                        sourceScale = Double.parseDouble(u[1]);
+                    }
+                    if (targetName == null && after.contains(u[0])
+                            && !u[0].equals(dm.group(2))) {
+                        targetName = u[0];
+                        targetScale = Double.parseDouble(u[1]);
+                    }
+                }
+                if (targetName != null && sourceScale > 0) {
+                    double v = Double.parseDouble(dm.group(1));
+                    Result r = new Result();
+                    r.mode = FeatureCatalog.VOICE;
+                    r.reply = round2(v) + dm.group(2) + "는 약 "
+                            + round2(v * sourceScale / targetScale)
+                            + targetName + "예요. "
+                            + "1000씩 나누는 표기 기준이에요.";
+                    return r;
+                }
+            }
+        }
+        // 두 시각 사이 시간(19차 추가):
+        // "3시 20분에서 5시 10분까지 몇 분"을 읽습니다.
+        if ((flat.contains("에서") || flat.contains("부터"))
+                && flat.contains("까지")
+                && (flat.contains("몇분") || flat.contains("몇시간")
+                    || flat.contains("얼마나"))
+                && !flat.contains("알람") && !flat.contains("싫")) {
+            java.util.regex.Matcher tm = java.util.regex.Pattern
+                    .compile("(\\d{1,2})시(?:(\\d{1,2})분)?(?:에서|부터)"
+                            + "(\\d{1,2})시(?:(\\d{1,2})분)?까지")
+                    .matcher(flat);
+            if (tm.find()) {
+                int startMin = Integer.parseInt(tm.group(1)) * 60
+                        + (tm.group(2) == null ? 0
+                                : Integer.parseInt(tm.group(2)));
+                int endMin = Integer.parseInt(tm.group(3)) * 60
+                        + (tm.group(4) == null ? 0
+                                : Integer.parseInt(tm.group(4)));
+                Result r = new Result();
+                r.mode = FeatureCatalog.VOICE;
+                if (Integer.parseInt(tm.group(1)) > 24
+                        || Integer.parseInt(tm.group(3)) > 24
+                        || (tm.group(2) != null
+                            && Integer.parseInt(tm.group(2)) > 59)
+                        || (tm.group(4) != null
+                            && Integer.parseInt(tm.group(4)) > 59)) {
+                    r.reply = "시각을 다시 말해 주세요. 예를 들면 "
+                            + "3시 20분에서 5시 10분까지 몇 분이에요.";
+                    return r;
+                }
+                int diff = endMin - startMin;
+                boolean nextHalfDay = false;
+                if (diff < 0) {
+                    diff += 12 * 60;
+                    nextHalfDay = true;
+                }
+                r.reply = "두 시각 사이는 " + (diff / 60) + "시간 "
+                        + (diff % 60) + "분, 모두 " + diff + "분이에요."
+                        + (nextHalfDay
+                                ? " 끝 시각이 더 빨라 12시간 뒤로 봤어요."
+                                : "");
+                return r;
+            }
+        }
+        // 조합·순열 경우의 수(19차 추가): 계산만 합니다.
+        if ((flat.contains("경우의수")
+                || (flat.contains("조합") && !flat.contains("조합원")
+                    && !flat.contains("조합장"))
+                || flat.contains("순열"))
+                && !flat.contains("싫")) {
+            java.util.regex.Matcher cm = java.util.regex.Pattern
+                    .compile("(\\d+)(?:개|명)?중(\\d+)(?:개|명)?")
+                    .matcher(flat);
+            java.util.regex.Matcher cm2 = java.util.regex.Pattern
+                    .compile("(\\d+)(?:개|명)?(?:줄서|줄세우|순열)")
+                    .matcher(flat);
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            if (cm.find()) {
+                int n = Integer.parseInt(cm.group(1));
+                int k = Integer.parseInt(cm.group(2));
+                boolean order = flat.contains("순열")
+                        || flat.contains("줄세우") || flat.contains("순서");
+                if (n > 20 || k > n || k < 0) {
+                    r.reply = "전체는 20개까지, 고르는 수는 전체보다 "
+                            + "크지 않게 말해 주세요. 예를 들면 5개 중 "
+                            + "2개 고르는 경우의 수예요.";
+                    return r;
+                }
+                long out = 1;
+                if (order) {
+                    for (int i = 0; i < k; i++) out *= (n - i);
+                } else {
+                    int kk = Math.min(k, n - k);
+                    for (int i = 1; i <= kk; i++) {
+                        out = out * (n - kk + i) / i;
+                    }
+                }
+                r.reply = n + "개 중 " + k + "개를 "
+                        + (order ? "순서까지 정해 고르는" : "고르는")
+                        + " 경우의 수는 " + out + "가지예요.";
+                return r;
+            }
+            if (cm2.find()) {
+                int n = Integer.parseInt(cm2.group(1));
+                if (n > 20) {
+                    r.reply = "20개까지만 계산할 수 있어요. "
+                            + "예를 들면 5명 줄 서는 경우의 수예요.";
+                    return r;
+                }
+                long out = 1;
+                for (int i = 2; i <= n; i++) out *= i;
+                r.reply = n + "개를 줄 세우는 경우의 수는 "
+                        + out + "가지예요.";
+                return r;
+            }
+            r.reply = "전체 수와 고르는 수를 함께 말해 주세요. "
+                    + "예를 들면 5개 중 2개 고르는 경우의 수예요.";
+            return r;
+        }
         // 원 넓이·둘레만 말하고 반지름·지름을 안 말하면 안내합니다.
         if ((flat.contains("원넓이") || flat.contains("원둘레"))
                 && !flat.contains("싫")) {
@@ -3220,6 +3652,15 @@ public class Commands {
      * 평균·합계용 숫자 목록입니다. 날짜(2026-12-16)와 연도(2026년)는
      * 숫자로 세지 않고, "-10"과 "마이너스 10"은 음수로 읽습니다.
      */
+    private static long gcdLong(long a, long b) {
+        while (b != 0) {
+            long t = a % b;
+            a = b;
+            b = t;
+        }
+        return Math.max(1L, a);
+    }
+
     private static java.util.List<Double> numberList(String text) {
         String cleaned = (text == null ? "" : text)
                 .replaceAll("\\d{4}-\\d{1,2}-\\d{1,2}", " ")

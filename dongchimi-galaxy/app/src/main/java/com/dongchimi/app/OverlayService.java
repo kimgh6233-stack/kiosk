@@ -148,6 +148,11 @@ public class OverlayService extends Service {
     // 숨기기·종료가 정해지면 이 서비스 인스턴스에서는 마이크를 다시 켜지 않습니다.
     // 재시작 타이머·주기 감시·늦은 콜백이 숨은 뒤에 마이크를 되살리지 못하게 합니다.
     private volatile boolean micSuppressed = false;
+    // 이름 부르기 상시 듣기는 금융·결제·비밀번호 화면을 알아채는
+    // 접근성이 살아 있을 때만 켭니다. 접근성이 꺼지면 상시 마이크를
+    // 바로 끄고, 다시 켜질 때까지 재시작 약속도 걸지 않습니다.
+    // 두 번 눌러 직접 듣는 것은 사용자가 그때 직접 켠 것이라 그대로 둡니다.
+    private static volatile boolean accessibilityAlive = false;
     private long touchDownAt = 0L;
     private long placeChoiceSnoozeUntil = 0;
     private long choiceShownAt = 0;
@@ -384,6 +389,31 @@ public class OverlayService extends Service {
         // 재시작 타이머가 먼저 실행돼도 막히도록 표시를 먼저 세웁니다.
         service.micSuppressed = true;
         service.handler.post(service::stopAllListeningNow);
+    }
+
+    /** 접근성이 켜지면 상시 듣기 자격을 돌려주고, 직접 켜 둔 경우에만 다시 시작합니다. */
+    public static void onAccessibilityOn() {
+        accessibilityAlive = true;
+        OverlayService service = running;
+        if (service == null || service.destroyed) return;
+        service.handler.post(() -> {
+            if (!service.destroyed && !service.micSuppressed
+                    && !service.overlayBlocked() && service.screenOn()) {
+                service.scheduleWakeRetry(800);
+            }
+        });
+    }
+
+    /** 접근성이 꺼지는 순간 상시 듣기와 직접 듣기를 모두 바로 끕니다. */
+    public static void onAccessibilityOff() {
+        accessibilityAlive = false;
+        OverlayService service = running;
+        if (service == null) return;
+        service.handler.post(() -> {
+            service.handler.removeCallbacks(service.wakeRetry);
+            service.stopWakeListening();
+            service.cancelInlineListening();
+        });
     }
 
     /** 설정에서 이름 부르기를 끈 순간 바로 마이크를 끕니다. */
@@ -3216,6 +3246,34 @@ public class OverlayService extends Service {
         }
     }
 
+    /**
+     * 도착한 방향에서 앞모습으로 45도씩 돌아옵니다.
+     * 새 이동·터치·숨김이 생기면 그만둡니다.
+     */
+    private void turnFacingToFront(int generation) {
+        if (destroyed || pet == null || generation != moveGeneration
+                || moving || touching || overlayBlocked()
+                || !screenOn()) return;
+        double diff = 90.0 - facingAngleDeg;
+        while (diff >= 180) diff -= 360;
+        while (diff < -180) diff += 360;
+        if (Math.abs(diff) <= 22.5) {
+            facingAngleDeg = 90.0;
+            setPetImage(R.drawable.idle);
+            pet.setAlpha(1f);
+            return;
+        }
+        facingAngleDeg += Math.signum(diff) * 45.0;
+        while (facingAngleDeg >= 180) facingAngleDeg -= 360;
+        while (facingAngleDeg < -180) facingAngleDeg += 360;
+        setPetImage(directionImageFromAngle(facingAngleDeg));
+        pet.setAlpha(0.86f);
+        handler.postDelayed(() -> {
+            if (pet != null && !destroyed) pet.setAlpha(1f);
+            turnFacingToFront(generation);
+        }, 140);
+    }
+
     private void animateTo(int targetX, int targetY, long durationMs) {
         animateTo(targetX, targetY, durationMs, dp(16), null);
     }
@@ -3278,8 +3336,10 @@ public class OverlayService extends Service {
         double startTurnDiff = Math.abs(targetAngle - facingAngleDeg);
         // 정확히 180도(앞에서 뒤로)일 때 무한 반복하지 않게 합니다.
         while (startTurnDiff > 180) startTurnDiff = Math.abs(startTurnDiff - 360);
-        final long turnMs = Math.min(350L,
-                Math.round(startTurnDiff / 540.0 * 1000.0));
+        // 45도 그림 한 장이 약 125ms씩 보이게 천천히 돌립니다.
+        // 너무 빠르면 8방향이 한 번에 튀어 보입니다.
+        final long turnMs = Math.min(500L,
+                Math.round(startTurnDiff / 360.0 * 1000.0));
         Runnable step = new Runnable() {
             @Override
             public void run() {
@@ -3302,13 +3362,19 @@ public class OverlayService extends Service {
                 long nowMs = System.currentTimeMillis();
                 long frameMs = Math.max(1L, Math.min(80L, nowMs - lastStepAt[0]));
                 lastStepAt[0] = nowMs;
-                double maxTurn = 540.0 * frameMs / 1000.0;
+                double maxTurn = 360.0 * frameMs / 1000.0;
                 if (Math.abs(diff) <= maxTurn) facingAngleDeg = targetAngle;
                 else facingAngleDeg += Math.signum(diff) * maxTurn;
                 int image = directionImageFromAngle(facingAngleDeg);
                 if (pet != null && image != lastImage[0]) {
                     lastImage[0] = image;
                     setPetImage(image);
+                    // 45도 그림이 바뀔 때 몸 너비가 갑자기 튀지 않게
+                    // 아주 짧게 흐려졌다가 돌아옵니다.
+                    pet.setAlpha(0.86f);
+                    handler.postDelayed(() -> {
+                        if (pet != null && !destroyed) pet.setAlpha(1f);
+                    }, 70);
                 }
                 int hops = Math.max(2, Math.min(7, (int) (distance / Math.max(1, dp(62)))));
                 float phase = (t * hops) % 1f;
@@ -3350,11 +3416,13 @@ public class OverlayService extends Service {
                                             if (onDone != null) {
                                                 onDone.run();
                                             } else {
-                                                // 멈추면 앞모습으로 천천히 돌아옵니다.
-                                                facingAngleDeg = 90.0;
-                                                setPetImage(R.drawable.idle);
+                                                // 뒷모습·옆모습에서 앞모습으로
+                                                // 갑자기 튀지 않게 45도씩
+                                                // 돌아온 뒤 표정으로 갑니다.
                                                 pet.setScaleX(1f);
+                                                pet.setAlpha(1f);
                                                 breathe();
+                                                turnFacingToFront(generation);
                                             }
                                         }
                                     }).start()).start();
@@ -3585,7 +3653,8 @@ public class OverlayService extends Service {
     private void scheduleWakeRetry(long delayMs) {
         handler.removeCallbacks(wakeRetry);
         // 숨긴 뒤와 이름 부르기를 끈 뒤에는 재시작 약속 자체를 걸지 않습니다.
-        if (destroyed || micSuppressed || petHidden() || !wakeEnabled()) return;
+        if (destroyed || micSuppressed || petHidden() || !wakeEnabled()
+                || !accessibilityAlive) return;
         handler.postDelayed(wakeRetry, delayMs);
     }
 
@@ -3597,6 +3666,8 @@ public class OverlayService extends Service {
             return;
         }
         if (!wakeEnabled()) return;
+        // 금융 화면 감지가 죽은 상태에서는 상시 마이크를 켜지 않습니다.
+        if (!accessibilityAlive) return;
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
                 != PackageManager.PERMISSION_GRANTED) return;
         PowerManager pm = getSystemService(PowerManager.class);
