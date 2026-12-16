@@ -29,7 +29,8 @@ public final class SensitiveGuard {
             "결제창", "cardnumber", "cardno", "핀번호", "간편인증", "생체인증",
             "지문인증", "얼굴인증", "보안키패드", "결제수단", "카드정보입력",
             "계좌정보입력", "송금비밀번호", "이체비밀번호", "출금비밀번호",
-            "카드등록", "계좌등록", "보안문자입력"
+            "카드등록", "계좌등록", "보안문자입력", "보안코드", "인증코드",
+            "일회용비밀번호", "임시비밀번호", "securitycode", "passcode"
     };
     // 일반 앱 메뉴·버튼에도 흔한 약한 이름입니다. 하나만으로는 숨지 않고,
     // 서로 다른 약한 이름이 두 개 이상 같이 보일 때만 결제 화면으로 봅니다.
@@ -42,7 +43,7 @@ public final class SensitiveGuard {
     };
     // 영문 약자는 단어 조각으로만 봅니다. "hotpot" 속 otp, "footprint" 같은
     // 일반 글자에 반응해 일반 앱에서 사라지지 않게 하기 위해서입니다.
-    private static final String[] TOKEN_LABELS = {"cvv", "cvc", "otp", "password"};
+    private static final String[] TOKEN_LABELS = {"cvv", "cvc", "otp", "password", "passcode"};
 
     private SensitiveGuard() {
     }
@@ -127,8 +128,9 @@ public final class SensitiveGuard {
                 .split("[^a-z0-9]+")) {
             // "otp123456"처럼 붙여 말해도 같은 값입니다.
             boolean otpToken = token.equals("otp") || token.equals("cvc")
-                    || token.equals("cvv")
-                    || token.matches("(otp|cvc|cvv)\\d+");
+                    || token.equals("cvv") || token.equals("pin")
+                    || token.equals("passcode")
+                    || token.matches("(otp|cvc|cvv|pin)\\d+");
             if (otpToken && DIGIT_SEQUENCE.matcher(value).find()) {
                 return true;
             }
@@ -182,7 +184,7 @@ public final class SensitiveGuard {
      * 누르기·읽기 단계에서 따로 막고, 화면 숨김은 이름으로만 정합니다.
      */
     public static boolean isSensitiveScreenLabel(String text) {
-        if (text == null || text.trim().isEmpty() || text.length() > 80) return false;
+        if (text == null || text.trim().isEmpty() || text.length() > 300) return false;
         String flat = compact(text);
         for (String label : SCREEN_LABELS) {
             if (flat.contains(label)) return true;
@@ -193,6 +195,9 @@ public final class SensitiveGuard {
             for (String label : TOKEN_LABELS) {
                 if (token.equals(label)) return true;
             }
+            // "password123"처럼 붙은 이름도 비밀번호 칸입니다.
+            if (token.startsWith("password")
+                    || token.startsWith("passcode")) return true;
         }
         return false;
     }

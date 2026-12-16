@@ -339,6 +339,8 @@ public class VoiceActivity extends Activity {
 
     private Button bigButton(String text, View.OnClickListener click) {
         Button b = new Button(this);
+        // 꾹 눌러도 돋보기·텍스트 선택이 뜨지 않게 합니다.
+        b.setLongClickable(false);
         b.setText(text);
         b.setTextSize(20);
         b.setAllCaps(false);
@@ -513,6 +515,8 @@ public class VoiceActivity extends Activity {
                     }
                 }
                 @Override public void onResults(Bundle results) {
+                    // 다른 앱으로 나간 뒤 늦게 온 결과로 앱을 열지 않습니다.
+                    if (!foreground || handled || isFinishing()) return;
                     ArrayList<String> heard = results.getStringArrayList(
                             SpeechRecognizer.RESULTS_RECOGNITION);
                     if (heard == null || heard.isEmpty()) {
@@ -591,7 +595,8 @@ public class VoiceActivity extends Activity {
     }
 
     private void handleHeard(ArrayList<String> heard) {
-        if (handled || ChatTapService.isSensitiveScreen()) return;
+        if (handled || !foreground
+                || ChatTapService.isSensitiveScreen()) return;
         listening = false;
         stopAlive();
         // 명령을 실행하는 동안에도 인식기가 마이크를 잡고 있지 않게 합니다.
@@ -720,6 +725,9 @@ public class VoiceActivity extends Activity {
             } else {
                 final boolean scrollDown = r.appName.endsWith("down");
                 mainHandler.postDelayed(() -> {
+                    boolean hidden = getSharedPreferences("dongchimi_pet",
+                            MODE_PRIVATE).getBoolean("pet_hidden", false);
+                    if (hidden) return;
                     ChatTapService tapper = ChatTapService.running();
                     if (tapper != null) {
                         if (isScroll) tapper.scrollScreen(scrollDown);
@@ -773,6 +781,9 @@ public class VoiceActivity extends Activity {
                                 }, 4200);
                     }
                     finish();
+                } else if (!foreground) {
+                    // 다른 앱으로 나갔으면 늦게 앱을 열지 않고 창을 닫습니다.
+                    finish();
                 }
             }, 250);
             return;
@@ -806,7 +817,8 @@ public class VoiceActivity extends Activity {
         }
         if ("__transit_bus__".equals(r.appName)) {
             TransitAlert.askBus(this, message -> {
-                if (isFinishing()) return;
+                if (isFinishing() || !foreground
+                        || ChatTapService.isSensitiveScreen()) return;
                 status.setText(message);
                 speak(message);
             });
@@ -838,6 +850,8 @@ public class VoiceActivity extends Activity {
                                     catch (Exception ignored) { }
                                 }, 4200);
                         finish();
+                    } else if (!foreground) {
+                        finish();
                     }
                 }, 900);
             } else {
@@ -854,7 +868,8 @@ public class VoiceActivity extends Activity {
 
     private void answerSubwayDirection(String direction) {
         TransitAlert.askSubway(this, direction, message -> {
-            if (isFinishing()) return;
+            if (isFinishing() || !foreground
+                    || ChatTapService.isSensitiveScreen()) return;
             status.setText(message);
             speak(message);
         });
@@ -864,6 +879,7 @@ public class VoiceActivity extends Activity {
             launch.launchIntent = TransitAlert.naverSubwayIntent(direction);
             handler.postDelayed(() -> {
                 if (foreground) { openDirectly(launch); finish(); }
+                else finish();
             }, 900);
         } else {
             handler.postDelayed(this::finish, 8000);

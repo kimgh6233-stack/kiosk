@@ -673,6 +673,7 @@ public class MainActivity extends Activity {
 
     private Button bigButton(String text, boolean primary, android.view.View.OnClickListener click) {
         Button b = new Button(this);
+        b.setLongClickable(false);
         b.setText(text);
         b.setTextSize(22);
         b.setAllCaps(false);

@@ -37,6 +37,7 @@ public class ChatTapService extends AccessibilityService {
         if (evaluateSensitiveScreen(true)) clearBlocks();
     };
     private long lastKeyboardCheckAt = 0L;
+    private boolean keyboardCheckPending = false;
     // 키보드 위쪽 자리입니다. 딸기가 키보드를 가리지 않게 비켜날 때 씁니다.
     private static volatile int keyboardTop = -1;
     private static volatile long foregroundAt = 0L;
@@ -94,7 +95,17 @@ public class ChatTapService extends AccessibilityService {
     /** 키보드 창이 떠 있으면 그 위쪽 자리를 재서 오버레이에 알립니다. */
     private void updateKeyboardTop() {
         long now = System.currentTimeMillis();
-        if (now - lastKeyboardCheckAt < 300L) return;
+        if (now - lastKeyboardCheckAt < 300L) {
+            // 창이 뜨는 중이라 자리가 아직 안 잡혔을 수 있어 한 번 더 봅니다.
+            if (!keyboardCheckPending) {
+                keyboardCheckPending = true;
+                handler.postDelayed(() -> {
+                    keyboardCheckPending = false;
+                    updateKeyboardTop();
+                }, 320L);
+            }
+            return;
+        }
         lastKeyboardCheckAt = now;
         int top = -1;
         try {
@@ -121,7 +132,10 @@ public class ChatTapService extends AccessibilityService {
                                 && r.height() > dm.heightPixels * 0.18f
                                 && r.height() < dm.heightPixels * 0.65f
                                 && r.width() > dm.widthPixels * 0.40f;
-                        if (docked || floating) top = r.top;
+                        if ((docked || floating)
+                                && (top < 0 || r.top < top)) {
+                            top = r.top;
+                        }
                     }
                     if (w != null) {
                         try { w.recycle(); } catch (Exception ignored) { }
@@ -134,6 +148,7 @@ public class ChatTapService extends AccessibilityService {
             keyboardTop = top;
             // 키보드가 뜨거나 닫히면 옛 블록은 버립니다.
             markScreenChanged();
+            OverlayService.refreshForKeyboard();
             if (top > 0) {
                 clearBlocks();
                 OverlayService.dodgeKeyboard(top);
@@ -245,6 +260,9 @@ public class ChatTapService extends AccessibilityService {
         if (!pkg.isEmpty()) {
             foregroundPackage = pkg;
             foregroundAt = System.currentTimeMillis();
+            if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+                OverlayService.onForegroundAppChanged(pkg);
+            }
         }
         // 화면이 바뀌었으니 확정 블록은 버리고 안정 시간을 다시 셉니다.
         markScreenChanged();
@@ -372,8 +390,9 @@ public class ChatTapService extends AccessibilityService {
                 CharSequence text = node.getText();
                 CharSequence desc = node.getContentDescription();
                 // 이름은 발판 판정에만 쓰고 저장하지 않습니다.
-                c.text = text != null ? text.toString()
-                        : desc == null ? "" : desc.toString();
+                // 글자와 설명 한쪽에만 광고·검색 이름이 있어도 놓치지 않습니다.
+                c.text = ((text == null ? "" : text.toString()) + " "
+                        + (desc == null ? "" : desc.toString())).trim();
                 c.clickable = node.isClickable();
                 c.editable = node.isEditable();
                 c.password = node.isPassword();
@@ -542,12 +561,13 @@ public class ChatTapService extends AccessibilityService {
                     String key = raw.isEmpty()
                             ? (desc == null ? "" : desc.toString().trim())
                             : raw;
-                    if (key.length() == 1
-                            && key.charAt(0) >= '0' && key.charAt(0) <= '9') {
-                        digitKeys.add(key);
+                    if (key.matches("\\d(번)?")) {
+                        digitKeys.add(key.substring(0, 1));
                     }
                     String flatKey = key.replace(" ", "");
                     if (flatKey.contains("전체삭제") || flatKey.contains("지우기")
+                            || flatKey.contains("전체지우기")
+                            || flatKey.equals("⌫") || flatKey.equals("←")
                             || flatKey.equalsIgnoreCase("delete")
                             || flatKey.equalsIgnoreCase("backspace")) {
                         hasDeleteKey = true;
@@ -666,7 +686,10 @@ public class ChatTapService extends AccessibilityService {
         String[] dangerWords = {"send", "pay", "payment", "delete", "transfer",
                 "buy", "sell", "order", "confirm", "approve", "checkout",
                 "purchase", "submit", "withdraw", "remove", "trade",
-                "cancel", "unsubscribe"};
+                "cancel", "unsubscribe", "verify", "authorize",
+                "authenticate", "agree", "subscribe", "register",
+                "charge", "deposit", "loan", "password", "passcode",
+                "otp", "pin"};
         for (String token : name.toLowerCase(java.util.Locale.US)
                 .split("[^a-z]+")) {
             for (String d : dangerWords) if (token.equals(d)) return true;
@@ -741,6 +764,9 @@ public class ChatTapService extends AccessibilityService {
                         && !segment.contains("wildcard")
                         && !segment.contains("discard")
                         && !segment.contains("cardio")
+                        && !segment.contains("cardnews")
+                        && !segment.contains("banknote")
+                        && !segment.contains("bankrupt")
                         && !segment.contains("cardgame")) return true;
             }
         }
@@ -869,7 +895,7 @@ public class ChatTapService extends AccessibilityService {
                 if (text == null) continue;
                 String t = text.trim();
                 if (isDangerous(t)) continue;
-                int score = t.equals(name.trim()) ? 2 : (t.contains(name.trim()) ? 1 : 0);
+                int score = t.equals(name.trim()) ? 4 : (t.contains(name.trim()) ? 1 : 0);
                 if (score == 0) continue;
                 Rect r = new Rect();
                 node.getBoundsInScreen(r);

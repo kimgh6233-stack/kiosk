@@ -374,8 +374,14 @@ public class TransitAlert {
 
     /** "3분 후 도착" 같은 문장을 만듭니다. 정보가 없으면 null입니다. */
     private static String arrivalPhrase(String arrmsg, String traTimeSec) {
-        if (arrmsg != null && !arrmsg.isEmpty()
-                && !arrmsg.contains("운행종료") && !arrmsg.contains("출발대기")) {
+        // 운행종료·출발대기는 남은 초가 같이 와도 분으로 말하지 않습니다.
+        if (arrmsg != null && arrmsg.contains("운행종료")) {
+            return "오늘 운행이 끝났어요.";
+        }
+        if (arrmsg != null && arrmsg.contains("출발대기")) {
+            return "아직 출발 대기 중이에요.";
+        }
+        if (arrmsg != null && !arrmsg.isEmpty()) {
             // 예: "3분21초후[2번째 전]" → "약 3분 뒤에 와요."
             java.util.regex.Matcher m = java.util.regex.Pattern
                     .compile("(\\d+)분").matcher(arrmsg);
@@ -395,12 +401,6 @@ public class TransitAlert {
                 return "약 " + min + "분 뒤에 와요.";
             }
         } catch (Exception ignored) {
-        }
-        if (arrmsg != null && arrmsg.contains("출발대기")) {
-            return "아직 출발 대기 중이에요.";
-        }
-        if (arrmsg != null && arrmsg.contains("운행종료")) {
-            return "오늘 운행이 끝났어요.";
         }
         return null;
     }

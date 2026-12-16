@@ -129,6 +129,7 @@ public class OverlayService extends Service {
     private int inlineMissCount = 0;
     private int inlineRetryCount = 0;
     private int listenGeneration = 0;
+    private String inlineStartPackage = "";
     private SpeechRecognizer wakeRecognizer;
     private boolean wakeListening = false;
     private int wakeGeneration = 0;
@@ -146,6 +147,11 @@ public class OverlayService extends Service {
     private boolean blockMoving = false;
     private int blockGeneration = 0;
     private long sensitiveHiddenAt = 0L;
+    // 키보드 때문에 작아진 상태와 영상 모서리에서 작아진 상태를 구분합니다.
+    private boolean keyboardScaled = false;
+    // 행동 상태가 오래 그대로면 자율 이동이 멈춘 것으로 보고 풉니다.
+    private long watchdogStateKey = -1L;
+    private long watchdogStateSince = 0L;
     private long lastExpressionAt = 0L;
     private int lastExpressionRes = 0;
     private int lastScreenW = 0;
@@ -463,11 +469,15 @@ public class OverlayService extends Service {
         if (bubble != null) {
             bubble.setMaxWidth(Math.max(dp(40), Math.min(dp(220),
                     getResources().getDisplayMetrics().widthPixels - dp(16))));
+            // 화면을 돌리거나 접으면 줄 수도 새 높이에 맞춥니다.
+            bubble.setMaxLines(getResources().getDisplayMetrics().heightPixels
+                    < dp(440) ? 4 : 7);
         }
     }
 
     /** 영상 앱 모서리에서 작아진 크기를 원래대로 돌립니다. */
     private void resetRootScale() {
+        keyboardScaled = false;
         if (root != null && (root.getScaleX() != 1f
                 || root.getScaleY() != 1f)) {
             root.animate().cancel();
@@ -532,6 +542,7 @@ public class OverlayService extends Service {
                                 service.root.setPivotX(
                                         service.params.width / 2f);
                                 service.root.setPivotY(0f);
+                                service.keyboardScaled = true;
                                 service.root.animate().scaleX(scale)
                                         .scaleY(scale).setDuration(250).start();
                                 // 작아진 뒤 말풍선이 머리에 다시 붙게 합니다.
@@ -546,6 +557,51 @@ public class OverlayService extends Service {
             if (targetY == service.params.y) return;
             service.animateTo(service.params.x, targetY, 450,
                     service.sdp(18), null);
+        });
+    }
+
+    /**
+     * 직접 듣는 중 다른 앱으로 옮기면 마이크를 끊습니다.
+     * 이름 부르기 듣기는 다른 앱 위에서도 이어지는 기본 동작이라 그대로 둡니다.
+     * 금융·민감 화면에서는 이름 부르기도 따로 멈춥니다.
+     */
+    public static void onForegroundAppChanged(String pkg) {
+        OverlayService service = running;
+        if (service == null || service.destroyed || pkg == null
+                || pkg.isEmpty()) return;
+        service.handler.post(() -> {
+            if (service.destroyed) return;
+            if ((service.inlineListening || service.inlinePending)
+                    && !service.inlineStartPackage.isEmpty()
+                    && !pkg.equals(service.inlineStartPackage)
+                    && !pkg.equals(service.getPackageName())) {
+                service.cancelInlineListening();
+                service.acting = false;
+                service.inlineStartPackage = "";
+                if (!service.overlayBlocked()) {
+                    service.setPetImage(R.drawable.idle);
+                    service.breathe();
+                    service.scheduleWakeRetry(1200);
+                }
+            }
+        });
+    }
+
+    /** 키보드가 뜨거나 닫히면 말풍선·선택지 자리도 다시 맞춥니다. */
+    public static void refreshForKeyboard() {
+        OverlayService service = running;
+        if (service == null || service.destroyed) return;
+        service.handler.post(() -> {
+            if (service.destroyed || service.overlayBlocked()) return;
+            if (service.bubble != null
+                    && service.bubble.getVisibility() == View.VISIBLE) {
+                service.positionBubble();
+            }
+            if (service.choiceBox != null
+                    && service.choiceBox.getVisibility() == View.VISIBLE) {
+                service.positionChoice();
+            }
+            service.refreshListenBadge();
         });
     }
 
@@ -755,8 +811,10 @@ public class OverlayService extends Service {
         choiceShownAt = System.currentTimeMillis();
         positionChoice();
         // 고르지 않아도 화면을 계속 막지 않게 45초 뒤 자동으로 닫습니다.
+        // 그 사이에 교통 방향·음성 폴백 선택지가 떴으면 그쪽을 닫지 않습니다.
+        final long placeShownAt = choiceShownAt;
         handler.postDelayed(() -> {
-            if (choiceBox != null
+            if (choiceBox != null && placeShownAt == choiceShownAt
                     && choiceBox.getVisibility() == View.VISIBLE
                     && SpeechGate.placeMode(this).isEmpty()) {
                 dismissPlaceChoice();
@@ -858,6 +916,8 @@ public class OverlayService extends Service {
         if (y < dp(8)) y = params.y + visualY(252);
         // 독·검색 띠를 가리지 않게, 아래에 붙을 때는 띠 위에서 끝냅니다.
         int dockLimit = dm.heightPixels - dp(104);
+        int kbTop = ChatTapService.keyboardTop();
+        if (kbTop > 0) dockLimit = Math.min(dockLimit, kbTop - dp(8));
         if (y + ch > dockLimit && dockLimit - ch >= dp(8)) {
             y = dockLimit - ch;
         }
@@ -1236,6 +1296,9 @@ public class OverlayService extends Service {
                             // 옮긴 자리에서 한동안 쉬고, 자리도 기억합니다.
                             restUntil = System.currentTimeMillis() + REST_AFTER_DRAG_MS;
                             savePosition();
+                            // 키보드 위에 옮겨 놓았으면 손을 뗀 뒤 바로 비켜납니다.
+                            int kb = ChatTapService.keyboardTop();
+                            if (kb > 0) dodgeKeyboard(kb);
                         } else if (!longPressed) {
                             long now = System.currentTimeMillis();
                             if (secondTap) {
@@ -1303,7 +1366,8 @@ public class OverlayService extends Service {
     /** 빈 공간을 터치한 자리로 옆모습으로 달려갑니다. */
     private void runToTouch(float rawX, float rawY) {
         if (destroyed || pet == null || params == null || touching
-                || overlayBlocked()) return;
+                || overlayBlocked()
+                || ChatTapService.keyboardTop() > 0) return;
         // 다른 앱(카카오톡 검색·키보드 등) 사용 중에는 달려가 가리지 않습니다.
         String fg = ChatTapService.foregroundPackage();
         boolean home = fg != null && !fg.isEmpty() && (fg.contains("launcher")
@@ -1435,6 +1499,12 @@ public class OverlayService extends Service {
         return Math.max(min, Math.min(y, Math.max(min, max)));
     }
 
+    /** 발과 발 밑 번호가 아래 독·검색 띠를 가리지 않는 가장 아래 창 자리입니다. */
+    private int dockSafeY() {
+        int h = getResources().getDisplayMetrics().heightPixels;
+        return Math.max(dp(8), h - dp(104) - sdp(252));
+    }
+
     private void safeUpdate() {
         if (destroyed || root == null || wm == null) return;
         try {
@@ -1476,8 +1546,12 @@ public class OverlayService extends Service {
         // 발 아래에 붙일 때는 발밑 번호까지 가리지 않게 번호 아래에 붙입니다.
         int belowY = params.y + visualY(252);
         // 아래에 붙을 때도 독·검색 띠(dp 104)를 가리지 않게 합니다.
+        int kbTop = ChatTapService.keyboardTop();
+        int bottomMargin = kbTop > 0
+                ? Math.max(dp(104), dm.heightPixels - kbTop + dp(8))
+                : dp(104);
         boolean above = PetMotion.bubbleAbove(aboveY, belowY, bh,
-                dm.heightPixels, dp(96), dp(104));
+                dm.heightPixels, dp(96), bottomMargin);
         int y = above ? aboveY : belowY;
         if (y < dp(8)) y = dp(8);
         if (y + bh > dm.heightPixels - dp(8)) {
@@ -1558,7 +1632,9 @@ public class OverlayService extends Service {
         pet.animate().scaleX(face * 1.025f).scaleY(0.982f)
                 .translationY(-dp(1)).rotation(0.4f).setDuration(1500)
                 .withEndAction(() -> {
-                    if (destroyed || generation != breatheGeneration || dancing || moving) return;
+                    if (destroyed || generation != breatheGeneration || dancing || moving
+                            || acting || touching || overlayBlocked()
+                            || !screenOn()) return;
                     pet.animate().scaleX(face).scaleY(1f)
                             .translationY(0f).rotation(-0.4f).setDuration(1500)
                             .withEndAction(() -> {
@@ -1585,14 +1661,18 @@ public class OverlayService extends Service {
                 setPetImage(faces[random.nextInt(faces.length)]);
                 pet.animate().rotation(dir * 2.5f).translationX(dir * dp(3))
                         .scaleX(face * 0.99f).scaleY(0.965f).setDuration(260)
-                        .withEndAction(() -> pet.animate().rotation(0f).translationX(0f)
+                        .withEndAction(() -> {
+                            if (destroyed || generation != lookGeneration
+                                    || moving || dancing || touching) return;
+                            pet.animate().rotation(0f).translationX(0f)
                                 .scaleX(face).scaleY(1f).setDuration(340)
                                 .withEndAction(() -> {
                                     if (destroyed || generation != lookGeneration
                                             || moving || dancing || touching) return;
                                     setPetImage(R.drawable.idle);
                                     breathe();
-                                }).start()).start();
+                                }).start();
+                        }).start();
             }
             scheduleLookAround();
         }, 9000 + random.nextInt(7000));
@@ -1655,13 +1735,54 @@ public class OverlayService extends Service {
                         && ChatTapService.foregroundAt() > sensitiveHiddenAt;
                 if (leftSensitive) setSensitiveHidden(false);
             }
-            if (ChatTapService.keyboardTop() <= 0) resetRootScale();
+            // 키보드 때문에 작아진 경우에만 키보드가 닫히면 원래 크기로 돌립니다.
+            // 영상 앱 모서리에서 작아진 크기는 여기서 풀지 않습니다.
+            if (keyboardScaled && ChatTapService.keyboardTop() <= 0) {
+                resetRootScale();
+            }
+            // 행동·이동·춤 상태가 세대 변화 없이 15초 넘게 그대로면
+            // 중간에 끊겨 남은 상태로 보고 풀어 자율 이동을 다시 시작합니다.
+            long stateKey = ((long) moveGeneration << 42)
+                    ^ ((long) actionGeneration << 21) ^ danceGeneration
+                    ^ (acting ? 1L : 0L) ^ (moving ? 2L : 0L)
+                    ^ (dancing ? 4L : 0L);
+            if ((acting || moving || dancing) && !touching
+                    && !inlineListening && !inlinePending) {
+                if (stateKey != watchdogStateKey) {
+                    watchdogStateKey = stateKey;
+                    watchdogStateSince = System.currentTimeMillis();
+                } else if (System.currentTimeMillis()
+                        - watchdogStateSince > 15000L) {
+                    acting = false;
+                    moving = false;
+                    dancing = false;
+                    actionGeneration++;
+                    moveGeneration++;
+                    danceGeneration++;
+                    blockGeneration++;
+                    blockMoving = false;
+                    onBlock = null;
+                    if (pet != null) {
+                        pet.animate().cancel();
+                        pet.setRotation(0f);
+                        pet.setTranslationX(0f);
+                        pet.setTranslationY(0f);
+                        pet.setScaleX(1f);
+                        pet.setScaleY(1f);
+                        setPetImage(R.drawable.idle);
+                    }
+                    watchdogStateKey = -1L;
+                    breathe();
+                }
+            } else {
+                watchdogStateKey = -1L;
+            }
             if (overlayBlocked()) {
                 applyOverlayVisibility();
             } else if (!touching && !dancing && !moving && !acting
                     && screenOn() && System.currentTimeMillis() >= restUntil) {
                 int kb = ChatTapService.keyboardTop();
-                if (kb <= 0) resetRootScale();
+                if (kb <= 0 && keyboardScaled) resetRootScale();
                 if (kb > 0 && params != null
                         && params.y + params.height > kb - dp(4)) {
                     dodgeKeyboard(kb);
@@ -1692,6 +1813,17 @@ public class OverlayService extends Service {
         }
         String pkg = fg == null ? "" : fg.toLowerCase(Locale.US);
         boolean home = isHomeOrUnknown();
+        if (ChatTapService.keyboardTop() > 0) {
+            // 키보드가 떠 있으면 돌아다니며 글자를 가리지 않고
+            // 제자리에서 작게 반응만 합니다.
+            contextMode = "keyboard";
+            contextPackage = pkg;
+            restUntil = System.currentTimeMillis() + 12000
+                    + random.nextInt(8000);
+            if (random.nextInt(100) < 45) lookAroundNow();
+            else sitForAWhile();
+            return;
+        }
         if (!home && isVideoPackage(pkg)) {
             settleInCorner("video", pkg, "조용히 같이 볼게요.");
             return;
@@ -2200,7 +2332,8 @@ public class OverlayService extends Service {
         int rightX = clampX(block.right + dp(8));
         final int startX = toRight ? leftX : rightX;
         final int landX = toRight ? rightX : leftX;
-        final int startY = clampY(block.top - footOffsetPx() + dp(70));
+        final int startY = Math.min(dockSafeY(),
+                clampY(block.top - footOffsetPx() + dp(70)));
         final int generation = blockGeneration;
         animateTo(startX, startY, 800 + random.nextInt(500), dp(18), () -> {
             if (generation != blockGeneration || overlayBlocked()) return;
@@ -2228,7 +2361,8 @@ public class OverlayService extends Service {
         int nearX = clampX(pushRight
                 ? block.left - sdp(WIN_W_DP) + dp(30)
                 : block.right - dp(30));
-        int nearY = clampY(block.top - footOffsetPx() + dp(60));
+        int nearY = Math.min(dockSafeY(),
+                clampY(block.top - footOffsetPx() + dp(60)));
         final int blockGen = blockGeneration;
         animateTo(nearX, nearY, 900 + random.nextInt(600), dp(18), () -> {
             if (destroyed || pet == null || touching
@@ -2287,7 +2421,8 @@ public class OverlayService extends Service {
         int nearX = clampX(passLeft
                 ? block.left - sdp(WIN_W_DP) - dp(24)
                 : block.right + dp(24));
-        int nearY = clampY(block.top - footOffsetPx() + dp(60));
+        int nearY = Math.min(dockSafeY(),
+                clampY(block.top - footOffsetPx() + dp(60)));
         final int blockGen = blockGeneration;
         animateTo(nearX, nearY, 900 + random.nextInt(700), dp(18), () -> {
             if (blockGen != blockGeneration || overlayBlocked()) return;
@@ -2353,8 +2488,8 @@ public class OverlayService extends Service {
         int targetX = clampX(fromLeft
                 ? block.left - petVisualRight - dp(10)
                 : block.right - petVisualLeft + dp(10));
-        int targetY = clampY(iconCenterY - sdp(PAD_TOP_DP)
-                - sdp(PET_H_DP) / 2);
+        int targetY = Math.min(dockSafeY(), clampY(iconCenterY
+                - sdp(PAD_TOP_DP) - sdp(PET_H_DP) / 2));
         int distanceDp = Math.round((float) Math.hypot(
                 targetX - params.x, targetY - params.y)
                 / getResources().getDisplayMetrics().density);
@@ -2405,7 +2540,8 @@ public class OverlayService extends Service {
     }
 
     private void goTapChat(String name, int attempt) {
-        if (destroyed || pet == null || name == null || name.trim().isEmpty()) return;
+        if (destroyed || pet == null || name == null || name.trim().isEmpty()
+                || micSuppressed || overlayBlocked() || !screenOn()) return;
         ChatTapService tapper = ChatTapService.running();
         if (tapper == null) {
             say("화면 눌러 주기를 먼저 켜 주세요. 설정에서 접근성을 켜면 돼요.", true, 4200);
@@ -2470,7 +2606,13 @@ public class OverlayService extends Service {
                             pet.animate().rotation(7f).translationY(dp(7))
                                     .scaleX(face * 1.08f).scaleY(0.91f).setDuration(130)
                                     .withEndAction(() -> {
-                                        if (generation != actionGeneration) return;
+                                        if (generation != actionGeneration
+                                                || micSuppressed
+                                                || overlayBlocked()
+                                                || !screenOn()) {
+                                            acting = false;
+                                            return;
+                                        }
                                         ChatTapService tapper = ChatTapService.running();
                                         boolean tapped = tapper != null
                                                 && tapper.tapBounds(bounds, name.trim());
@@ -2512,13 +2654,16 @@ public class OverlayService extends Service {
             int targetX = clampX(play.centerX() - sdp(WIN_W_DP) / 2);
             int targetY = clampY(play.centerY() - sdp(PAD_TOP_DP) - sdp(PET_H_DP) / 2);
             animateTo(targetX, targetY, 800, dp(22), () -> {
-                if (destroyed || pet == null) return;
+                if (destroyed || pet == null || micSuppressed
+                        || overlayBlocked() || !screenOn()) return;
                 float face = 1f; // 방향 그림이 방향을 나타내므로 뒤집지 않습니다.
                 pet.animate().rotation(-8f).translationY(-dp(10))
                         .scaleX(face * 0.94f).scaleY(1.09f).setDuration(300)
                         .withEndAction(() -> pet.animate().rotation(7f).translationY(dp(7))
                                 .scaleX(face * 1.08f).scaleY(0.91f).setDuration(130)
                                 .withEndAction(() -> {
+                                    if (micSuppressed || overlayBlocked()
+                                            || !screenOn()) return;
                                     ChatTapService t2 = ChatTapService.running();
                                     android.graphics.Rect playNow = t2 == null ? null : t2.findPlayBounds();
                                     boolean ok = playNow != null
@@ -2579,7 +2724,11 @@ public class OverlayService extends Service {
                                         .withEndAction(() -> {
                                             if (generation != actionGeneration) return;
                                             ChatTapService tapper = ChatTapService.running();
-                                            if (tapper != null) tapper.scrollScreen(down);
+                                            if (tapper != null && !micSuppressed
+                                                    && !overlayBlocked()
+                                                    && screenOn()) {
+                                                tapper.scrollScreen(down);
+                                            }
                                             say(down ? "점프! 내려가요." : "점프! 올라가요.",
                                                     false, 900);
                                             pet.animate().scaleX(face).scaleY(1f)
@@ -2783,6 +2932,10 @@ public class OverlayService extends Service {
     private void animateTo(int targetX, int targetY, long durationMs, int hopHeightPx, Runnable onDone) {
         // 움직이기 시작하면 모서리 축소 크기는 원래대로 돌아옵니다.
         resetRootScale();
+        // 화면 밖 목표는 먼저 화면 안으로 줄여야 이동 방향과
+        // 바라보는 방향이 어긋나 뒤로 걷는 것처럼 보이지 않습니다.
+        targetX = clampX(targetX);
+        targetY = clampY(targetY);
         final int fromX = params.x;
         final int fromY = params.y;
         final long start = System.currentTimeMillis();
@@ -2873,7 +3026,12 @@ public class OverlayService extends Service {
                             .withEndAction(() -> pet.animate()
                                     .scaleX(1f).scaleY(1f).setDuration(190)
                                     .withEndAction(() -> {
-                                        if (!destroyed && !dancing && !touching) {
+                                        // 착지 애니메이션 사이에 숨거나 금융·설정
+                                        // 화면으로 가면 도착 동작을 실행하지 않습니다.
+                                        if (!destroyed && !dancing && !touching
+                                                && !micSuppressed
+                                                && !overlayBlocked()
+                                                && screenOn()) {
                                             if (onDone != null) {
                                                 onDone.run();
                                             } else {
@@ -2930,6 +3088,8 @@ public class OverlayService extends Service {
         inlineHandled = false;
         inlineMissCount = 0;
         inlineRetryCount = 0;
+        String fg = ChatTapService.foregroundPackage();
+        inlineStartPackage = fg == null ? "" : fg;
         // 이름 부르기 인식기가 완전히 멈춘 뒤에 듣기 시작해야
         // 인식기가 바쁘다는 오류로 음성 인식이 실패하지 않습니다.
         handler.postDelayed(this::listenInlineOnce, 450);
@@ -3556,6 +3716,8 @@ public class OverlayService extends Service {
                         android.net.Uri.parse("tel:" + parts[2]));
                 dial.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 handler.postDelayed(() -> {
+                    if (destroyed || micSuppressed || overlayBlocked()
+                            || !screenOn()) return;
                     try { startActivity(dial); } catch (Exception ignored) { }
                 }, 900);
             } else if (isCall) {
@@ -3567,6 +3729,8 @@ public class OverlayService extends Service {
                 voice.putExtra("pending_call_who", who);
                 voice.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 handler.postDelayed(() -> {
+                    if (destroyed || micSuppressed || overlayBlocked()
+                            || !screenOn()) return;
                     try { startActivity(voice); } catch (Exception ignored) { }
                 }, 700);
             }
@@ -3743,7 +3907,8 @@ public class OverlayService extends Service {
     }
 
     private void readBusArrival(String bus, int attempt) {
-        if (destroyed || overlayBlocked()) return;
+        if (destroyed || micSuppressed || overlayBlocked()
+                || !screenOn()) return;
         ChatTapService svc = ChatTapService.running();
         String arrival = svc == null ? null : svc.readBusArrivalText(bus);
         if (arrival != null) {
@@ -4006,6 +4171,13 @@ public class OverlayService extends Service {
                     handler.removeCallbacks(wakeRetry);
                     stopWakeListening();
                     cancelInlineListening();
+                    // 화면이 꺼진 뒤에도 목소리가 이어지지 않게 합니다.
+                    sayGeneration++;
+                    if (tts != null) {
+                        try { tts.stop(); } catch (Exception ignored) { }
+                    }
+                    ownTtsSpeaking = false;
+                    if (bubble != null) bubble.setVisibility(View.GONE);
                 } else if (Intent.ACTION_SCREEN_ON.equals(
                         intent.getAction())
                         || Intent.ACTION_USER_PRESENT.equals(

@@ -54,7 +54,8 @@ public final class WakeWords {
 
     private static String clean(String flat) {
         if (flat == null) return "";
-        return flat.replace(" ", "").replaceAll("[.!?~,…]", "");
+        return flat.replaceAll("[\\s]+", "")
+                .replaceAll("[.!?~,…:;]", "");
     }
 
     private static final String[] NOT_CALL = {"채", "줌마", "저씨", "이스크림",
@@ -140,6 +141,7 @@ public final class WakeWords {
                     "손전등", "교통", "숨겨", "춤", "놀아", "이리와", "와봐",
                     "뭐해", "어디", "날씨", "토스", "인스타", "넷플릭스",
                     "지도", "크롬", "배민", "당근", "주차", "몇시", "며칠",
+                    "방향", "역", "도착", "잠실", "홍대", "지하철", "정류장",
                     "타이머", "운세", "타로", "사진", "카메라", "설정",
                     "메모", "일정", "캘린더", "꿀꿀", "톡쳐", "스크롤",
                     "화면", "은행", "증권", "카드", "엄마", "아빠"};

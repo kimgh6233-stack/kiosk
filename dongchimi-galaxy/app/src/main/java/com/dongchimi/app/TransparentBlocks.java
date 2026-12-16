@@ -97,6 +97,33 @@ public final class TransparentBlocks {
         float d = Math.max(0.5f, density);
         int dockBand = Math.round(104 * d);   // 독·검색 알약 띠
         int topBand = Math.round(64 * d);     // 상태바·위쪽 검색 띠
+        // 광고·검색·위험 이름이 자식 글자에만 있고 부모 칸 이름이 비어 있어도
+        // 그 부모 자리를 발판으로 쓰지 않게, 금지 이름 자리를 먼저 모아 둡니다.
+        List<Candidate> banned = new ArrayList<>();
+        for (Candidate c : candidates) {
+            if (c == null || !c.visible) continue;
+            String label = c.text == null ? "" : c.text.trim();
+            String flatLabel = label.replace(" ", "")
+                    .toLowerCase(java.util.Locale.US);
+            if (SensitiveGuard.isSensitiveScreenLabel(label)
+                    || !SensitiveGuard.weakSensitiveScreenLabel(label).isEmpty()
+                    || SensitiveGuard.containsSensitiveValue(label)
+                    || flatLabel.contains("광고")
+                    || flatLabel.contains("sponsored")
+                    || flatLabel.contains("프로모션")
+                    || flatLabel.equals("ad")
+                    || flatLabel.contains("검색")
+                    || flatLabel.contains("search")
+                    || flatLabel.contains("구매")
+                    || flatLabel.contains("주문")
+                    || flatLabel.contains("송금")
+                    || flatLabel.contains("이체")
+                    || flatLabel.contains("결제")
+                    || flatLabel.contains("삭제")
+                    || flatLabel.contains("보내기")) {
+                banned.add(c);
+            }
+        }
         for (Candidate c : candidates) {
             if (c == null || !c.visible || c.editable || c.password
                     || c.checkable || c.scrollable) {
@@ -104,6 +131,24 @@ public final class TransparentBlocks {
             }
             int w = c.width();
             int h = c.height();
+            boolean overlapsBanned = false;
+            for (Candidate b : banned) {
+                if (b == c) continue;
+                int ix = Math.min(c.right, b.right)
+                        - Math.max(c.left, b.left);
+                int iy = Math.min(c.bottom, b.bottom)
+                        - Math.max(c.top, b.top);
+                if (ix > 0 && iy > 0) {
+                    long inter = (long) ix * iy;
+                    long smaller = Math.min((long) w * h,
+                            (long) b.width() * b.height());
+                    if (smaller > 0 && inter > smaller * 0.55f) {
+                        overlapsBanned = true;
+                        break;
+                    }
+                }
+            }
+            if (overlapsBanned) continue;
             if (w < Math.round(44 * d) || h < Math.round(28 * d)) continue;
             // 화면 전체를 덮는 덩어리는 발판이 아닙니다.
             if (w > screenW * 0.94f && h > screenH * 0.40f) continue;
@@ -136,6 +181,7 @@ public final class TransparentBlocks {
             String flatLabel = label.replace(" ", "")
                     .toLowerCase(java.util.Locale.US);
             if (flatLabel.contains("광고") || flatLabel.contains("sponsored")
+                    || flatLabel.contains("프로모션")
                     || flatLabel.equals("ad")
                     || flatLabel.contains("검색") || flatLabel.contains("search")
                     || flatLabel.contains("구매") || flatLabel.contains("주문")
@@ -312,9 +358,10 @@ public final class TransparentBlocks {
 
     private static boolean standingOn(int footX, int footY, Block b,
                                       float density) {
-        return footX >= b.left - Math.round(24 * density)
-                && footX <= b.right + Math.round(24 * density)
-                && Math.abs(footY - b.top) <= Math.round(36 * density);
+        // 옆 아이콘까지 지금 서 있는 블록으로 보면 옆으로 점프하지 못합니다.
+        return footX >= b.left - Math.round(4 * density)
+                && footX <= b.right + Math.round(4 * density)
+                && Math.abs(footY - b.top) <= Math.round(18 * density);
     }
 
     private static boolean canStep(int fromX, int fromY, Block to,

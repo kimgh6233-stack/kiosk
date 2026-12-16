@@ -65,6 +65,20 @@ public class Commands {
         // 버스 번호를 묻는 말은 예외입니다.
         // 여섯 자리 이상 이어진 숫자는 인증번호일 수 있어 어느 경로로도
         // 넘기지 않습니다. 버스 번호는 다섯 자리까지라 막히지 않습니다.
+        // 기록 기능으로 저장될 말은 다섯 자리 숫자도 저장하지 않습니다.
+        String flatForRecord = normalizeNumbers(
+                (raw == null ? "" : raw).replace(" ", ""));
+        String[] recordItem = FeatureCatalog.find(flatForRecord);
+        if (recordItem != null) {
+            int no = Integer.parseInt(recordItem[0]);
+            if (((no >= 481 && no <= 497))
+                    && SensitiveGuard.longestDigitRun(raw) >= 5) {
+                Result blocked = new Result();
+                blocked.reply = SensitiveGuard.refusalReply();
+                blocked.mode = FeatureCatalog.VOICE;
+                return blocked;
+            }
+        }
         if (SensitiveGuard.longestDigitRun(raw) >= 6) {
             Result blocked = new Result();
             blocked.reply = SensitiveGuard.refusalReply();
@@ -339,7 +353,9 @@ public class Commands {
                 r.reply = "네! 말해 주세요.";
                 return r;
             }
-            if (flat.startsWith(wake) && flat.length() > wake.length()) {
+            // "무파야채"처럼 다른 낱말의 앞부분이면 이름을 떼지 않습니다.
+            if (flat.startsWith(wake) && flat.length() > wake.length()
+                    && WakeWords.isWakeWord(flat, givenName)) {
                 flat = flat.substring(wake.length());
                 break;
             }
@@ -350,7 +366,11 @@ public class Commands {
             return r;
         }
         // "열지 마"처럼 하지 말라는 말이면 열지 않습니다.
-        if (flat.contains("열지마") || flat.contains("켜지마") || flat.contains("하지마")) {
+        if (flat.contains("열지마") || flat.contains("켜지마") || flat.contains("하지마")
+                || flat.contains("열지말") || flat.contains("켜지말")
+                || flat.contains("하지말") || flat.contains("걸지마")
+                || flat.contains("걸지말") || flat.contains("숨기지마")
+                || flat.contains("숨기지말")) {
             r.reply = "알겠어요. 열지 않을게요.";
             return r;
         }

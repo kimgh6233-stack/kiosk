@@ -1,9 +1,10 @@
 // 동치미 오프라인 껍데기: 새 파일이 있으면 먼저 받고, 인터넷이 없을 때만 저장된 화면을 쓴다.
-const CACHE = 'dongchimi-v67';
-const SHELL = ['./', './index.html', './app.css?v=67', './app.js?v=67', './commands.js?v=67', './icons.js?v=67', './scan.js?v=67', './mongle-hood.js?v=67', './manifest.webmanifest', './faces3d.js?v=67'];
+const CACHE = 'dongchimi-v68';
+const SHELL = ['./', './index.html', './app.css?v=68', './app.js?v=68', './commands.js?v=68', './icons.js?v=68', './scan.js?v=68', './mongle-hood.js?v=68', './manifest.webmanifest', './faces3d.js?v=68'];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => Promise.allSettled(SHELL.map((path) => cache.add(path)))).then(() => self.skipWaiting()).catch(() => {}));
+  // 설치 때 HTTP 캐시에 남은 옛 index/app.js를 새 캐시에 넣지 않게 reload로 받는다.
+  event.waitUntil(caches.open(CACHE).then((cache) => Promise.allSettled(SHELL.map((path) => cache.add(new Request(path, { cache: 'reload' }))))).then(() => self.skipWaiting()).catch(() => {}));
 });
 
 self.addEventListener('activate', (event) => {
@@ -17,10 +18,13 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
+  const isDoc = event.request.mode === 'navigate' || url.pathname.endsWith('/index.html') || url.pathname.endsWith('/');
   event.respondWith(
-    fetch(event.request)
+    // 문서(index)는 HTTP 캐시를 거치지 않는다. 옛 index가 오면 옛 코드가 마이크를 켠다.
+    fetch(event.request, isDoc ? { cache: 'no-store' } : undefined)
       .then(async (response) => {
-        if (response && response.ok && url.origin === self.location.origin && !url.searchParams.has('t')) {
+        if (response && response.ok && url.origin === self.location.origin
+            && !url.searchParams.has('t') && !url.searchParams.has('check') && !url.searchParams.has('u')) {
           const copy = response.clone();
           caches.open(CACHE).then((cache) => cache.put(event.request, copy)).catch(() => {});
           return response;
