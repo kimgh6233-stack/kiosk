@@ -305,10 +305,21 @@ body:has(#pet.walking) #hop img.mongle-img { animation-duration: 1.5s; }
   #hop img.mongle-img, #hop svg.mongle { animation: none; }
 }
 
-/* 아이폰 길게 누르기(사진 저장·공유) 메뉴 막기 */
-html, body, #pet, #hop img.mongle-img, #hop svg {
+/* 아이폰 길게 누르기(사진 저장·공유) 메뉴와 텍스트 선택 돋보기 막기.
+   딸기는 버튼이라 자식 요소까지 선택 금지를 직접 걸어야 돋보기가 안 뜬다.
+   입력칸 안 글자 선택은 그대로 둔다. */
+html, body, #pet, #pet *, #hop img.mongle-img, #hop svg {
   -webkit-touch-callout: none;
   -webkit-user-drag: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+*:not(input):not(textarea) {
+  -webkit-touch-callout: none;
+}
+#stage, #bubble, #folder-overlay, #page-overlay, .top, #listen-state {
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 /* 설정 창: 동치미 기억 목록 */

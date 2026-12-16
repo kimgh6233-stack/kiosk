@@ -78,6 +78,19 @@ public class ChatTapService extends AccessibilityService {
         return foregroundPackage;
     }
 
+    /** 동치미 설정 화면이 앞에 왔으면 옛 금융 앱 기록과 숨김을 풉니다. */
+    public static void noteOwnMainForeground(String ownPackage) {
+        foregroundPackage = ownPackage == null ? "" : ownPackage;
+        foregroundAt = System.currentTimeMillis();
+        ChatTapService service = running;
+        if (service != null) {
+            service.setSensitiveScreen(false);
+        } else {
+            sensitiveScreen = false;
+            OverlayService.setSensitiveHidden(false);
+        }
+    }
+
     /** 키보드 창이 떠 있으면 그 위쪽 자리를 재서 오버레이에 알립니다. */
     private void updateKeyboardTop() {
         long now = System.currentTimeMillis();
@@ -100,9 +113,15 @@ public class ChatTapService extends AccessibilityService {
                         boolean docked = r.top > dm.heightPixels * 0.20f
                                 && r.height() > dm.heightPixels * 0.12f
                                 && r.height() < dm.heightPixels * 0.65f
-                                && r.width() > dm.widthPixels * 0.35f
-                                && r.bottom > dm.heightPixels * 0.75f;
-                        if (docked) top = r.top;
+                                && r.width() > dm.widthPixels * 0.45f
+                                && r.bottom > dm.heightPixels * 0.80f;
+                        // 떠다니는 키보드도 비켜납니다. 클립보드·작은
+                        // 이모티콘 창은 높이·너비 기준으로 제외합니다.
+                        boolean floating = r.top > dm.heightPixels * 0.15f
+                                && r.height() > dm.heightPixels * 0.18f
+                                && r.height() < dm.heightPixels * 0.65f
+                                && r.width() > dm.widthPixels * 0.40f;
+                        if (docked || floating) top = r.top;
                     }
                     if (w != null) {
                         try { w.recycle(); } catch (Exception ignored) { }
@@ -517,7 +536,7 @@ public class ChatTapService extends AccessibilityService {
                 CharSequence rawText = node.getText();
                 String raw = rawText == null ? "" : rawText.toString().trim();
                 // 가려진 비밀번호 점(●●●)이 보이면 입력 중인 민감 화면입니다.
-                if (raw.matches("[●•\\*]{4,12}")) return true;
+                if (raw.matches("[●•\\*]{3,}")) return true;
                 if (node.isClickable()) {
                     String key = raw.isEmpty()
                             ? (desc == null ? "" : desc.toString().trim())
@@ -585,13 +604,13 @@ public class ChatTapService extends AccessibilityService {
         String[] contains = {"password", "passwd",
                 "cardnumber", "card_number", "accountnumber",
                 "account_number", "securekeypad", "pinpad", "authcode",
-                "auth_code", "billingpassword"};
+                "auth_code", "certification", "billingpassword"};
         for (String key : contains) {
             if (id.contains(key)) return true;
         }
+        // otp·cvv·cvc·pin·pwd는 낱말로만 봅니다. "hotpot" 속 otp,
+        // 운동 앱 "cardio" 같은 일반 이름으로 숨지 않게 하기 위해서입니다.
         for (String token : id.split("[^a-z0-9]+")) {
-            // otp·cvv·cvc는 낱말 조각일 때만 봅니다.
-            // "hotpot", "footprint" 같은 일반 부품 이름에서 숨지 않게요.
             if (token.equals("pin") || token.equals("pwd")
                     || token.equals("otp") || token.equals("cvv")
                     || token.equals("cvc")
@@ -622,11 +641,14 @@ public class ChatTapService extends AccessibilityService {
         handler.removeCallbacks(sensitiveRecheck);
         handler.removeCallbacks(scrollSettleRefresh);
         if (running == this) running = null;
-        foregroundPackage = "";
         keyboardTop = -1;
-        // 접근성이 꺼지면 블록은 없습니다. 기존 오버레이 이동만 합니다.
+        // 접근성이 꺼지면 블록은 없습니다.
         clearBlocks();
-        setSensitiveScreen(false);
+        // 금융 화면에서 접근성이 꺼졌으면 숨김을 풀지 않습니다.
+        // 동치미 설정을 열면 noteOwnMainForeground가 풉니다.
+        if (!sensitiveScreen) {
+            foregroundPackage = "";
+        }
         return super.onUnbind(intent);
     }
 
@@ -696,11 +718,7 @@ public class ChatTapService extends AccessibilityService {
             for (String k : exact) if (segment.equals(k)) return true;
             for (String k : prefix) if (segment.startsWith(k)) return true;
             for (String k : contains) {
-                // "cardio"(운동), "discard" 같은 일반 앱에서 사라지지 않게
-                // 조각의 끝이나 시작에 붙은 경우만 봅니다.
-                boolean attached = segment.equals(k)
-                        || segment.endsWith(k) || segment.startsWith(k);
-                if (attached
+                if (segment.contains(k)
                         && !segment.contains("game")
                         && !segment.contains("photo")
                         && !segment.contains("piggy")
@@ -709,9 +727,7 @@ public class ChatTapService extends AccessibilityService {
                         && !segment.contains("flashcard")
                         && !segment.contains("postcard")
                         && !segment.contains("greetingcard")
-                        && !segment.contains("businesscard")
-                        && !segment.contains("cardio")
-                        && !segment.contains("discard")) return true;
+                        && !segment.contains("businesscard")) return true;
             }
         }
         return false;
@@ -1000,17 +1016,11 @@ public class ChatTapService extends AccessibilityService {
                 String cs = nodeText(node);
                 if (cs == null) continue;
                 String t = cs.trim();
-                if (t.equals("일시중지") || t.equalsIgnoreCase("Pause")) {
-                    recycleCollected(nodes, root);
-                    return null;
-                }
+                if (t.equals("일시중지") || t.equalsIgnoreCase("Pause")) return null;
                 if (t.equals("재생") || t.equalsIgnoreCase("Play")) {
                     Rect r = new Rect();
                     node.getBoundsInScreen(r);
-                    if (r.width() > 0 && r.height() > 0) {
-                        recycleCollected(nodes, root);
-                        return r;
-                    }
+                    if (r.width() > 0 && r.height() > 0) return r;
                 }
             }
             return null;
@@ -1213,7 +1223,6 @@ public class ChatTapService extends AccessibilityService {
                     best = t;
                 }
             }
-            recycleCollected(nodes, root);
             return best;
         } catch (Exception e) {
             return null;

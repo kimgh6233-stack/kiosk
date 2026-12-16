@@ -135,7 +135,8 @@ public final class TransparentBlocks {
             // 검색 자리와 위험한 이름의 자리는 발판으로 쓰지 않습니다.
             String flatLabel = label.replace(" ", "")
                     .toLowerCase(java.util.Locale.US);
-            if (flatLabel.contains("광고") || flatLabel.equals("ad")
+            if (flatLabel.contains("광고") || flatLabel.contains("sponsored")
+                    || flatLabel.equals("ad")
                     || flatLabel.contains("검색") || flatLabel.contains("search")
                     || flatLabel.contains("구매") || flatLabel.contains("주문")
                     || flatLabel.contains("송금") || flatLabel.contains("이체")

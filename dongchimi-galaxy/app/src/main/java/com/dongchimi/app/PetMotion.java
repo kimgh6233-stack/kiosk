@@ -29,10 +29,7 @@ public final class PetMotion {
     /** 걷는 박자의 통통 튀는 높이입니다. 멀리 뛸수록 조금씩 높아집니다. */
     public static int hopPx(int distanceDp, float density) {
         float d = Math.max(0.5f, density);
-        int dist = Math.max(0, distanceDp);
-        // 아주 가까운 이동에서는 크게 튀지 않고 살짝만 통통거립니다.
-        double hopDp = dist < 40 ? 5.0 + dist / 8.0
-                : 12.0 + Math.min(20.0, dist / 16.0);
+        double hopDp = 12.0 + Math.min(20.0, Math.max(0, distanceDp) / 16.0);
         return Math.round((float) hopDp * d);
     }
 
@@ -74,19 +71,10 @@ public final class PetMotion {
     public static boolean bubbleAbove(int aboveY, int belowY, int bubbleH,
                                       int screenH, int topBand,
                                       int bottomMargin) {
-        return bubbleAbove(aboveY, belowY, bubbleH, screenH, topBand,
-                bottomMargin, 0);
-    }
-
-    /** 아래 말풍선이 독·검색 띠(dockBand)를 가리면 머리 위에 붙입니다. */
-    public static boolean bubbleAbove(int aboveY, int belowY, int bubbleH,
-                                      int screenH, int topBand,
-                                      int bottomMargin, int dockBand) {
         if (aboveY >= topBand) return true;
-        boolean belowCoversDock = dockBand > 0
-                && belowY + bubbleH > screenH - dockBand;
-        if (!belowCoversDock
-                && belowY + bubbleH <= screenH - bottomMargin) return false;
-        return aboveY >= bottomMargin;
+        if (belowY + bubbleH <= screenH - bottomMargin) return false;
+        // 아래가 독·검색 띠를 가리면 몸을 가리는 자리로 끌어내리지 않고
+        // 머리 위에 붙입니다. 화면 위쪽 넘침은 위치 계산이 막습니다.
+        return true;
     }
 }

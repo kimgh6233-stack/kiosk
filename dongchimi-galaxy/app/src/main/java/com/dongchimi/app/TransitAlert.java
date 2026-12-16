@@ -174,19 +174,14 @@ public class TransitAlert {
                 || flat.contains("언제") || flat.contains("도착");
         if (!subwayContext) return null;
         // 두 방향을 모두 말하면 나중에 말한 방향을 고릅니다.
-        // 예: "홍대 방향 말고 잠실 방향"은 잠실 방향입니다.
-        int jamsilAt = lastIndexOfAny(flat,
-                new String[]{"잠실", "신림", "강남", "사당"});
-        int hongdaeAt = lastIndexOfAny(flat,
-                new String[]{"홍대", "신도림", "대림", "시청"});
+        int jamsilAt = Math.max(Math.max(flat.lastIndexOf("잠실"),
+                flat.lastIndexOf("신림")),
+                Math.max(flat.lastIndexOf("강남"), flat.lastIndexOf("사당")));
+        int hongdaeAt = Math.max(Math.max(flat.lastIndexOf("홍대"),
+                flat.lastIndexOf("신도림")),
+                Math.max(flat.lastIndexOf("대림"), flat.lastIndexOf("시청")));
         if (jamsilAt < 0 && hongdaeAt < 0) return null;
         return jamsilAt > hongdaeAt ? DIR_JAMSIL : DIR_HONGDAE;
-    }
-
-    private static int lastIndexOfAny(String text, String[] words) {
-        int best = -1;
-        for (String w : words) best = Math.max(best, text.lastIndexOf(w));
-        return best;
     }
 
     public static String directionLabel(String direction) {
@@ -386,9 +381,10 @@ public class TransitAlert {
                     .compile("(\\d+)분").matcher(arrmsg);
             if (arrmsg.contains("곧 도착")) return "곧 도착해요.";
             if (m.find()) {
-                // "0분30초후"를 "약 0분 뒤"라고 말하지 않습니다.
-                if ("0".equals(m.group(1))) return "곧 도착해요.";
-                return "약 " + m.group(1) + "분 뒤에 와요.";
+                int min = Integer.parseInt(m.group(1));
+                // "0분30초후"는 "약 0분"이 아니라 곧 도착입니다.
+                if (min <= 0) return "곧 도착해요.";
+                return "약 " + min + "분 뒤에 와요.";
             }
             return arrmsg + "예요.";
         }
@@ -465,7 +461,7 @@ public class TransitAlert {
                 long min = Math.max(1, Math.round(sec / 60.0));
                 return "약 " + min + "분 뒤에 와요.";
             }
-            if (sec <= 0 && arvlMsg2 != null && !arvlMsg2.isEmpty()) {
+            if (sec == 0 && arvlMsg2 != null && !arvlMsg2.isEmpty()) {
                 return arvlMsg2 + "예요.";
             }
         } catch (Exception ignored) {

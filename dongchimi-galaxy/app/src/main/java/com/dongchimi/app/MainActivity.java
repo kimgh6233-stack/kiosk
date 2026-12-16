@@ -117,6 +117,7 @@ public class MainActivity extends Activity {
         root.addView(bigButton("시작하기", true, v -> startPet()));
         hideButton = bigButton(NameStore.name(this) + " 숨기기", false, v -> {
             getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit().putBoolean("pet_hidden", true).commit();
+            OverlayService.stopListeningNow();
             stopService(new Intent(this, OverlayService.class));
             // 서비스가 실제로 멈춘 뒤에 상태를 다시 봅니다.
             status.postDelayed(this::refreshStatus, 300);
@@ -132,6 +133,7 @@ public class MainActivity extends Activity {
                     .getBoolean("wake_listening", !Flavor.PLAY);
             getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit()
                     .putBoolean("wake_listening", now).commit();
+            if (!now) OverlayService.stopWakeListeningNow();
             if (OverlayService.isRunning()) {
                 try { startService(new Intent(this, OverlayService.class)); }
                 catch (Exception ignored) { }
@@ -962,6 +964,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         // 동치미 앱을 열었으면 금융 화면을 떠난 것으로 보고 딸기가 다시 나타납니다.
+        ChatTapService.noteOwnMainForeground(getPackageName());
         OverlayService.clearFinanceGuard();
         // 설정 화면에서는 오버레이 딸기가 창을 가리지 않게 숨깁니다.
         OverlayService.setForegroundHidden(true, "main");

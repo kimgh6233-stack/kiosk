@@ -230,6 +230,9 @@ export function parseLocal(raw, opts = {}) {
   m = text.match(/^(?:카카오톡|카톡)\s*(?:에서|으로|로)?\s*(.*?)\s*(?:좀\s*)?(?:검색해|검색 해|찾아)(?:줘|주세요|요)?$/);
   if (m) return { action: 'kakao_search', query: (m[1] || '').replace(/\s*(?:을|를)$/, '').trim() };
 
+  // 2-1) 검색어 없이 "검색해줘"만 말하면 앱 열기로 새지 않게 빈 검색으로 돌려준다.
+  if (/^(?:좀\s*)?(?:검색해|검색 해|찾아)(?:줘|주세요|요)?$/.test(text)) return { action: 'web_search', app: 'safari', query: '' };
+
   // 2) 검색: "유튜브에서 고양이 영상 검색해줘", "오늘 날씨 찾아줘"
   m = text.match(/^(?:(크롬|사파리|유튜브|네이버)\s*(?:에서|으로|로)\s*)?(.+?)\s*(?:좀\s*)?(?:검색해|검색 해|찾아)/);
   if (m) {
@@ -299,7 +302,7 @@ export function spacedWakePattern(form) {
 }
 // 호출형 뒤에 바로 붙어도 명령으로 보는 시작 낱말 ("딸기야카톡 열어줘").
 // "채소" 같은 일상 낱말은 여기 없어서 "딸기야채"는 깨지 않는다.
-const WAKE_CMD_STARTERS = '카카오톡|카톡|네이버|유튜브|크롬|인스타그램|인스타|교통|버스|지하철|검색|열어|켜줘';
+const WAKE_CMD_STARTERS = '카카오톡|카톡|네이버|유튜브|크롬|인스타그램|인스타|교통|버스|지하철|검색|열어|켜줘|사진|카메라|날씨|시계|메모|지도|음악|설정|넷플릭스|컬리|전화|문자|메일|달력|캘린더|알람';
 export function wakeRegexSource(name) {
   const call = wakeCallForms(name).map(spacedWakePattern).join('|');
   const bare = wakeBareForms(name).map(spacedWakePattern).join('|');
@@ -478,8 +481,8 @@ export const BLOCK_STABLE_MS = 2500;
 export function isSensitiveName(text) {
   // 일상 낱말(토스트·페이지·페이스북·타로카드·인증샷)은 민감으로 보지 않는다.
   const t = String(text || '')
-    .replace(/토스트|토스카나|페이지|페이스북|페이스타임|페이퍼|타로\s*카드|포토\s*카드|카드\s*뉴스|카드\s*게임|인증샷|은행나무/g, ' ');
-  return /(금융|은행|뱅크|뱅킹|증권|카드|결제|비밀번호|인증|보안|송금|이체|계좌|잔액|토스|mpop|페이|지갑|월렛|티머니|신분증|운전면허|여권|금고|농협|신협|수협|미래에셋|키움|업비트|빗썸|코인원|바이낸스|코인베이스|보험|연금|신한|원큐|우체국|캐피탈|자산운용|홈택스|정부24|패스앱|wallet|bank|payment|securities|\bpass\b|\bkb\b|kb국민|kb페이|kbpay)/i.test(t);
+    .replace(/토스트|토스카나|페이지|페이스북|페이스타임|페이퍼|페이징|페이크|페이튼|타로\s*카드|포토\s*카드|카드\s*뉴스|카드\s*게임|인증샷|은행나무/g, ' ');
+  return /(금융|은행|뱅크|뱅킹|증권|카드|결제|비밀번호|인증|보안|송금|이체|계좌|잔액|토스|mpop|페이|지갑|월렛|티머니|신분증|운전면허|여권|금고|농협|신협|수협|미래에셋|키움|업비트|빗썸|코인원|바이낸스|코인베이스|보험|연금|신한|원큐|우체국|캐피탈|자산운용|홈택스|정부24|패스앱|패스|생명보험|손해보험|삼성생명|교보생명|한화생명|미래에셋생명|동양생명|흥국생명|라이나생명|현대해상|메리츠화재|삼성화재|흥국화재|wallet|bank|payment|securities|\bpass\b|\bkb\b|kb국민|kb페이|kbpay)/i.test(t);
 }
 
 // 발판 후보 거르기: 너무 작거나, 위에 설 여유(캐릭터 키 1.2배)가 없거나,
