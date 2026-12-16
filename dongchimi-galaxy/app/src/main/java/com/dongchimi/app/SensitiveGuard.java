@@ -21,7 +21,8 @@ public final class SensitiveGuard {
             "카드번호", "계좌번호", "계좌비밀번호", "결제비밀번호", "간편비밀번호",
             "인증번호", "보안카드", "주민등록번호", "비밀번호",
             "보안코드", "인증코드", "일회용비밀번호", "임시비밀번호",
-            "카드비밀번호"
+            "카드비밀번호", "승인번호", "보안키", "인증키", "접속코드",
+            "확인코드", "일회용코드"
     };
     // 혼자 있어도 금융·결제·비밀번호 화면으로 보는 강한 이름입니다.
     private static final String[] SCREEN_LABELS = {
@@ -31,6 +32,7 @@ public final class SensitiveGuard {
             "결제창", "cardnumber", "cardno", "핀번호", "간편인증", "생체인증",
             "지문인증", "얼굴인증", "보안키패드", "결제수단", "카드정보입력",
             "계좌정보입력", "송금비밀번호", "이체비밀번호", "출금비밀번호",
+            "승인번호", "보안키", "인증키",
             "카드등록", "계좌등록", "보안문자입력", "보안코드", "인증코드",
             "일회용비밀번호", "임시비밀번호", "securitycode", "passcode"
     };
@@ -70,6 +72,7 @@ public final class SensitiveGuard {
         for (int i = 0; i < text.length(); i++) {
             char c = text.charAt(i);
             boolean digit = (c >= '0' && c <= '9')
+                    || (c >= '０' && c <= '９')
                     || "영공일이삼사오육칠팔구".indexOf(c) >= 0;
             if (digit) {
                 run++;
@@ -124,7 +127,8 @@ public final class SensitiveGuard {
                     "계좌비밀번호", "결제비밀번호", "간편비밀번호", "보안카드",
                     "주민등록번호", "비밀번호", "계좌", "카드", "핀번호",
                     "보안코드", "인증코드", "일회용비밀번호", "임시비밀번호",
-                    "카드비밀번호"};
+                    "카드비밀번호", "승인번호", "보안키", "인증키",
+                    "접속코드", "확인코드", "일회용코드"};
             for (String label : spokenLabels) {
                 if (flatEarly.contains(label)) return true;
             }
@@ -145,11 +149,10 @@ public final class SensitiveGuard {
         for (String token : value.toLowerCase(java.util.Locale.US)
                 .split("[^a-z0-9]+")) {
             // "otp123456"처럼 붙여 말해도 같은 값입니다.
-            // "password 1234"처럼 영문으로 말한 값도 같은 값입니다.
             boolean otpToken = token.equals("otp") || token.equals("cvc")
                     || token.equals("cvv") || token.equals("pin")
-                    || token.equals("passcode") || token.equals("password")
-                    || token.matches("(otp|cvc|cvv|pin|password|passcode)\\d+");
+                    || token.equals("passcode")
+                    || token.matches("(otp|cvc|cvv|pin)\\d+");
             if (otpToken && DIGIT_SEQUENCE.matcher(value).find()) {
                 return true;
             }
@@ -260,6 +263,17 @@ public final class SensitiveGuard {
         // 네 자리 버스 번호(5627)는 그대로 보여 줍니다.
         String masked = text.replaceAll(
                 "\\d(?:[\\d\\- .,/]*\\d){4,}", "•••");
+        // "1 2 3 4", "1.2.3.4"처럼 한 자리씩 나눠 말한 네 자리도
+        // 비밀번호일 수 있어 가립니다. 붙여 쓴 버스 번호(5627)는
+        // 그대로 보여 줍니다.
+        masked = masked.replaceAll(
+                "\\d(?:[ \\-.,/]\\d){3,}", "•••");
+        masked = masked.replaceAll(
+                "[０-９](?:[ \\-.,/][０-９]){3,}", "•••");
+        masked = masked.replaceAll(
+                "[영공일이삼사오육칠팔구]"
+                        + "(?:[ \\-][영공일이삼사오육칠팔구]){3,}",
+                "•••");
         masked = PHONE_NUMBER.matcher(masked).replaceAll("•••");
         masked = masked.replaceAll(
                 "[０-９](?:[０-９\\- .,/]*[０-９]){4,}", "•••");

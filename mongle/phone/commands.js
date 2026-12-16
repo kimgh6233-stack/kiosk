@@ -140,6 +140,13 @@ export function isSensitiveText(raw) {
   if (/(?:공|영|일|이|삼|사|오|육|륙|칠|팔|구){8,}/.test(t.replace(/[\s,]/g, ''))) return true;
   if (/(주민\s*등록\s*번호|주민\s*번호|사업자\s*등록\s*번호|건강보험증\s*번호)/.test(t)) return true;
   if (/(?:전화|핸드폰|휴대폰|휴대전화)\s*번호\s*(?:알려|기억|검색|뭐|는|은)/.test(t)) return true;   // 누구 전화번호든 묻는 말은 기억·검색·되읽기에서 막는다
+  // 숫자 없이 물어도 민감하다: 내 생일·차량번호·계좌·잔액·카드 한도·신용등급은 기억·검색·되읽기에서 막는다.
+  // "생일 축하해줘" 같은 축하 인사는 막지 않는다.
+  if (/(?:내|제|나의)\s*생일\s*(?:이|은|는)?\s*(?:알려|뭐|언제|기억|검색)/.test(t)) return true;
+  if (/(?:차량\s*번호|차\s*번호|자동차\s*번호)\s*(?:알려|뭐|기억|검색|는|은)?/.test(t) && /(알려|뭐|기억|검색|번호\s*(?:는|은))/.test(t)) return true;
+  if (/(?:은행\s*)?계좌\s*(?:번호\s*)?(?:알려|뭐|기억|검색)/.test(t)) return true;
+  if (/(?:잔액|잔고|카드\s*한도|신용\s*(?:등급|점수)|대출\s*한도)\s*(?:알려|뭐|얼마|기억|검색|는|은)?/.test(t)
+    && /(잔액|잔고|한도|신용)/.test(t)) return true;
   // 띄어 말한 비밀번호("비 밀 번 호")와 다른 이름으로 부른 비밀값도 같은 것으로 막는다.
   if (/(비\s*밀\s*번\s*호|비밀번호|패스워드|패스\s*코드|암호|인증\s*(?:번호|코드)|보안\s*(?:코드|카드|키|토큰)|접근\s*토큰|비밀\s*키|복구\s*(?:문구|코드)|백업\s*코드|2단계\s*인증|오티피|일회용\s*코드|주민\s*등록|계좌\s*번호|카드\s*번호|카드\s*(?:유효\s*기간|만료)|신분증\s*번호|핀\s*번호|api\s*키|api\s*key|otp|cvc|cvv|시드\s*문구|니모닉|개인\s*키|seed\s*phrase|private\s*key|여권\s*번호|운전면허\s*번호)/i.test(t)) return true;
   // 도어락·현관·공동현관·금고·화면 잠금 번호는 비밀번호라는 말이 없어도 막는다.
@@ -260,6 +267,15 @@ export function parseLocal(raw, opts = {}) {
   const feat = /(카카오톡|카톡)/.test(text) && /(보내|전해|전송|남겨)/.test(text) ? null : parseDaepaFeature(text);
   // 목록 지우기·빼기는 기억 지우기로 새지 않게 목록 기능을 먼저 본다.
   if (feat && /^(?:habit|today|shopping|todo)_/.test(feat.action)) return feat;
+  // 삭제·결제·송금은 대신 누르지 않는다. "카톡 삭제해줘"가 기억 지우기로 새지 않게 먼저 막는다.
+  // 목록 지우기(장보기·할 일·습관)는 위에서 이미 목록 기능으로 돌아갔다.
+  if (!inKakaoMsg && /(?:앱|어플|카카오톡|카톡|사진|연락처|파일|메시지|문자|계정|아이디|동영상|녹음)\s*(?:을|를)?\s*(?:삭제|지워|없애|초기화)/.test(text)) {
+    return { action: 'destructive_guard' };
+  }
+  if (!inKakaoMsg && (/(?:결제|송금|이체|계좌이체)\s*(?:해|해줘|해주세요|좀)/.test(text)
+    || /(?:돈|\d[\d,]*\s*(?:원|만원|억원))\s*(?:을|를)?\s*(?:보내줘|보내|송금)/.test(text))) {
+    return { action: 'finance_guard' };
+  }
   // 기억 명령은 앱 이름보다 먼저 ("카톡은 자주 써 기억해줘"가 앱 열기로 새지 않게)
   const memo = inKakaoMsg ? null : parseMemory(text);
   if (memo) return memo;
@@ -847,6 +863,20 @@ function amountWon(v, unit) {
 }
 export function parseCalc(text) {
   const t = String(text || '').trim().replace(/(?:은|는|이|가)?\s*(?:얼마|몇|뭐)?\s*(?:야|예요|이에요|인가요)?\s*\??$/, '').trim();
+  // 부가세: "10만원 부가세 얼마"는 10퍼센트를 계산해 준다(세금 신고 안내는 하지 않는다).
+  let vm = t.match(/^(\d[\d,]*)\s*(억|만|천)?\s*원?(?:의)?\s*부가세(?:는|가)?\s*(?:얼마|알려줘|계산해줘)?$/);
+  if (vm) {
+    const base = amountWon(vm[1], vm[2] || '');
+    return { action: 'calc', expr: `${vm[1]}${vm[2] || ''}원의 부가세(10퍼센트)`, result: base * 0.1, resultLabel: `${formatCalcResult(base * 0.1)}원 (합계 ${formatCalcResult(base * 1.1)}원)` };
+  }
+  // BMI는 숫자만 계산해 준다(건강 판단·조언은 하지 않는다). 키는 센티미터로 본다.
+  vm = t.match(/^키\s*(\d{2,3}(?:\.\d+)?)\s*(?:센티|cm)?\s*몸무게\s*(\d{2,3}(?:\.\d+)?)\s*(?:킬로|kg)?\s*(?:bmi|비엠아이)?$/i);
+  if (vm) {
+    const h = Number(vm[1]) / 100, w = Number(vm[2]);
+    if (h > 0.5 && h < 2.5 && w > 10 && w < 400) {
+      return { action: 'calc', expr: `키 ${vm[1]}센티, 몸무게 ${vm[2]}킬로의 BMI`, result: Math.round((w / (h * h)) * 10) / 10 };
+    }
+  }
   // 제곱·제곱근·평균: "2의 10제곱", "5의 제곱", "루트 16", "10, 20, 30 평균"
   let pm = t.match(/^(-?\d+(?:\.\d+)?)\s*의\s*(\d+)\s*제곱$/);
   if (pm && Number(pm[2]) <= 30) return { action: 'calc', expr: `${pm[1]}의 ${pm[2]}제곱`, result: Math.pow(Number(pm[1]), Number(pm[2])) };
@@ -917,6 +947,11 @@ export function parseDateTime(text) {
   if (off) {
     const n = Number(off[1]);
     return { action: 'datetime', kind: 'time', offsetDays: 0, offsetMs: n * (off[2] === '시간' ? 3600000 : 60000), label: `${n}${off[2]} 뒤` };
+  }
+  // "오늘부터 100일째 되는 날"은 오늘을 1일째로 센다.
+  const nth = t.match(/^(?:오늘부터\s*)?(\d{1,4})\s*일째(?:\s*되는\s*날)?(?:은|는)?\s*(?:언제야|며칠이야|언제|며칠)?$/);
+  if (nth && Number(nth[1]) >= 1 && Number(nth[1]) <= 3650) {
+    return { action: 'datetime', kind: 'date', offsetDays: Number(nth[1]) - 1, label: `${nth[1]}일째 되는 날` };
   }
   // "30일 후 날짜", "100일 뒤는 며칠", "2주 뒤 며칠이야" — 오늘 날짜로 답하면 틀리므로 간격을 함께 돌려준다.
   let m = t.match(/(\d+)\s*(일|주)\s*(?:뒤|후)(?:는|은)?\s*(?:며칠|날짜|무슨\s*요일|요일)?/);
@@ -1290,6 +1325,13 @@ export function parseCompanion(text) {
   if (/^(?:더워|덥다|더워요)$/.test(t)) return { action: 'empathy', kind: 'hot' };
   if (/^(?:외로워|외롭다|외로워요|혼자\s*있기\s*싫어)$/.test(t)) return { action: 'empathy', kind: 'lonely' };
   if (/^(?:화나|화난다|짜증나|짜증난다|열받아)$/.test(t)) return { action: 'empathy', kind: 'angry' };
+  // 마이크 끄기는 말로도 바로 끈다(주황 표시 사라짐). 켜기는 말로 무장하지 않는다:
+  // 이름 호출은 설정에서 직접 켠 경우에만, 한 번 듣기는 두 번 누르기·버튼으로만 시작한다.
+  if (/^(?:마이크|이름\s*호출|계속\s*듣기)\s*(?:를|을)?\s*(?:꺼줘|꺼|끄기|멈춰줘|멈춰|중지해줘|중지)$/.test(t)
+    || /^(?:그만\s*들어줘|듣기\s*멈춰줘|듣지\s*마)$/.test(t)) return { action: 'mic_off' };
+  if (/^(?:마이크|이름\s*호출|계속\s*듣기)\s*(?:를|을)?\s*(?:켜줘|켜|시작해줘|시작해)$/.test(t)) return { action: 'mic_on_guide' };
+  if (/^(?:무음\s*모드|무음|진동\s*모드|진동)\s*(?:으로)?\s*(?:켜줘|켜|해줘|해|바꿔줘|바꿔)$/.test(t)) return { action: 'device_guide', kind: 'silent' };
+  if (/^(?:화면\s*회전|자동\s*회전|회전)\s*(?:을|를)?\s*(?:잠가줘|잠가|꺼줘|꺼|켜줘|켜|풀어줘|풀어)$/.test(t)) return { action: 'device_guide', kind: 'rotate' };
   if (/^스톱워치\s*(?:시작해줘|시작해|켜줘|켜|해줘)?$/.test(t)) return { action: 'device_guide', kind: 'stopwatch' };
   if (/^(?:손전등|후레시|플래시)\s*(?:켜줘|켜|꺼줘|꺼)$/.test(t)) return { action: 'device_guide', kind: 'flashlight' };
   if (/^(?:와이파이|wifi)\s*(?:켜줘|켜|꺼줘|꺼)$/i.test(t)) return { action: 'device_guide', kind: 'wifi' };
@@ -1310,6 +1352,17 @@ export function parseCompanion(text) {
   if (/^(?:맞춤법|띄어쓰기)\s*(?:알려줘|알려|검사해줘|검사)?$/.test(t)) return { action: 'info_search', query: '맞춤법 검사' };
   const spell = t.match(/^(.+?)\s*(?:맞춤법|띄어쓰기)\s*(?:알려줘|알려|맞아|뭐야)?$/);
   if (spell && spell[1].trim() && spell[1].trim().length <= 20) return { action: 'info_search', query: `${spell[1].trim()} 맞춤법` };
+  // 미세먼지·공기질·자외선은 실제 값을 지어내지 않고 검색 화면에서 확인한다.
+  if (/^(?:오늘\s*)?(?:미세먼지|초미세먼지|공기질|자외선\s*지수|자외선)\s*(?:어때|알려줘|알려|봐줘)?$/.test(t)) {
+    return { action: 'info_search', query: t.replace(/\s*(?:어때|알려줘|알려|봐줘)$/, '') };
+  }
+  // 금액 환율은 실제 환율을 지어내지 않고 검색 화면에서 확인한다.
+  const fx = t.match(/^(\d[\d,]*)\s*(달러|엔|유로|위안|파운드)\s*(?:몇\s*원이야|몇\s*원|얼마야|환율)?$/);
+  if (fx) return { action: 'info_search', query: `${fx[1]}${fx[2]} 환율` };
+  if (/^(?:엔화|유로|위안|파운드)\s*환율\s*(?:알려줘|알려|얼마야)?$/.test(t)) return { action: 'info_search', query: t.replace(/\s*(?:알려줘|알려|얼마야)$/, '') };
+  // 번역 표현: "안녕 영어로 뭐야"는 검색 화면에서 확인한다(지어내지 않음).
+  const tr = t.match(/^(.+?)\s+(영어|일본어|중국어|프랑스어|스페인어)로\s*(?:뭐야|뭐예요|뭐라고\s*해|어떻게\s*말해)?$/);
+  if (tr && tr[1].trim().length <= 30) return { action: 'info_search', query: `${tr[1].trim()} ${tr[2]} 번역` };
   if (/^(?:아무\s*)?표정(?:이나)?\s*(?:지어줘|지어|보여줘|보여)$/.test(t)
     || /^예쁜\s*표정\s*(?:지어줘|보여줘)$/.test(t)) return { action: 'face_request', face: 'happy' };
   return null;

@@ -620,8 +620,10 @@ public class OverlayService extends Service {
                 || pkg.isEmpty()) return;
         service.handler.post(() -> {
             if (service.destroyed) return;
+            // 듣기 시작 앱을 모르는 경우(접근성이 꺼져 있던 경우)에도
+            // 다른 앱으로 옮긴 신호가 오면 직접 듣기를 끊습니다.
+            // 같은 앱인지 증명할 수 없으면 마이크를 이어 켜지 않습니다.
             if ((service.inlineListening || service.inlinePending)
-                    && !service.inlineStartPackage.isEmpty()
                     && !pkg.equals(service.inlineStartPackage)
                     && !pkg.equals(service.getPackageName())) {
                 service.cancelInlineListening();
@@ -634,20 +636,6 @@ public class OverlayService extends Service {
                 }
             }
         });
-    }
-
-    /**
-     * 늦은 신호가 실행될 때 앞 앱이 그대로인지 봅니다.
-     * 이름을 부른 뒤 다른 앱으로 옮겼으면 그 앱 위에서 마이크를
-     * 새로 켜거나 명령을 실행하지 않습니다. 앞 앱을 알 수 없는
-     * 경우(접근성 꺼짐)는 기존 검사가 맡습니다.
-     */
-    private boolean sameForegroundAs(String captured) {
-        if (captured == null || captured.isEmpty()) return true;
-        String fgNow = ChatTapService.foregroundPackage();
-        return fgNow == null || fgNow.isEmpty()
-                || fgNow.equals(captured)
-                || fgNow.equals(getPackageName());
     }
 
     /** 키보드가 뜨거나 닫히면 말풍선·선택지 자리도 다시 맞춥니다. */
@@ -3505,7 +3493,10 @@ public class OverlayService extends Service {
         // 듣기 시작 약속 뒤 다른 앱으로 옮겼으면 그 앱 위에서 마이크를
         // 새로 켜지 않습니다. 접근성이 꺼져 있어 이동 알림을 못 받았을 때도요.
         String fgNow = ChatTapService.foregroundPackage();
-        if (!inlineStartPackage.isEmpty() && fgNow != null
+        // 듣기 시작 앱을 몰랐는데 지금 앱이 보이면, 그 사이 옮긴
+        // 것인지 알 수 없어 새 앱 위에서 마이크를 켜지 않습니다.
+        // 다시 두 번 누르면 그 앱에서 바로 듣습니다.
+        if (fgNow != null
                 && !fgNow.isEmpty() && !fgNow.equals(inlineStartPackage)
                 && !fgNow.equals(getPackageName())) {
             inlinePending = false;
@@ -3876,15 +3867,11 @@ public class OverlayService extends Service {
                     stopWakeListening();
                     ArrayList<String> command = new ArrayList<>();
                     command.add(text);
-                    final String fgAtCall =
-                            ChatTapService.foregroundPackage();
                     handler.postDelayed(() -> {
                         // 늦게 온 명령은 숨김·종료·금융·화면 꺼짐 뒤에
                         // 실행하지 않습니다. 마이크도 되살리지 않습니다.
-                        // 다른 앱으로 옮긴 뒤에도 실행하지 않습니다.
                         if (destroyed || micSuppressed || overlayBlocked()
-                                || !screenOn()
-                                || !sameForegroundAs(fgAtCall)) return;
+                                || !screenOn()) return;
                         inlineHandled = false;
                         inlineMissCount = 0;
                         handleInlineHeard(command);
@@ -3908,15 +3895,11 @@ public class OverlayService extends Service {
                 setPetImage(R.drawable.listen);
                 ArrayList<String> command = new ArrayList<>();
                 command.add(rest);
-                final String fgAtCall =
-                        ChatTapService.foregroundPackage();
                 handler.postDelayed(() -> {
                     // 늦게 온 명령은 숨김·종료·금융·화면 꺼짐 뒤에
                     // 실행하지 않습니다. 마이크도 되살리지 않습니다.
-                    // 다른 앱으로 옮긴 뒤에도 실행하지 않습니다.
                     if (destroyed || micSuppressed || overlayBlocked()
-                            || !screenOn()
-                            || !sameForegroundAs(fgAtCall)) return;
+                            || !screenOn()) return;
                     inlineHandled = false;
                     inlineMissCount = 0;
                     handleInlineHeard(command);
@@ -3926,19 +3909,7 @@ public class OverlayService extends Service {
             stopWakeListening();
             say("네!", true, 1800);
             setPetImage(R.drawable.listen);
-            final String fgAtCall =
-                    ChatTapService.foregroundPackage();
-            handler.postDelayed(() -> {
-                // 이름을 부른 뒤 다른 앱으로 옮겼으면 그 앱 위에서
-                // 직접 듣기 마이크를 새로 켜지 않습니다.
-                if (destroyed || micSuppressed || overlayBlocked()
-                        || !screenOn()
-                        || !sameForegroundAs(fgAtCall)) {
-                    scheduleWakeRetry(1200);
-                    return;
-                }
-                startInlineListening();
-            }, 300);
+            handler.postDelayed(this::startInlineListening, 300);
             return true;
         }
         return false;
