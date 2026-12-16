@@ -809,7 +809,9 @@ export function planTravel(dx, dy, { urgent = false } = {}) {
   if (dist < 10) return { mode: 'stay', ground: 'none', jump: false, fly: false, dist };
   const fly = dist > 420 || (urgent && dist > 200);
   if (fly) return { mode: 'fly', ground: 'none', jump: false, fly: true, dist };
-  const ground = adx < 10 ? 'none' : (urgent || adx > 200) ? 'run' : 'walk';
+  // 세로로 멀리 갈 때도 점프(날기)로 가지 않는다. 거리 전체로 걷기·뛰기를 정해야
+  // 위로 갈 때 뒷모습으로 느리게 걷거나, 세로 이동만 날아가 버리지 않는다.
+  const ground = (adx < 10 && ady <= 40) ? 'none' : (urgent || dist > 200) ? 'run' : 'walk';
   const jump = ady > 40;
   return { mode: ground === 'none' ? 'jump' : ground, ground, jump, fly: false, dist };
 }
@@ -1477,6 +1479,10 @@ export function parseCompanion(text) {
   if (/^운동\s*퀴즈\s*(?:내줘|내|하자|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'sportquiz' };
   if (/^학교\s*퀴즈\s*(?:내줘|내|하자|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'schoolquiz' };
   if (/^(?:명절|추석|설날)\s*인사\s*(?:해줘|해)?$/.test(t)) return { action: 'cheer', kind: 'holiday' };
+  if (/^우주\s*퀴즈\s*(?:내줘|내|하자|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'spacequiz' };
+  if (/^옷\s*퀴즈\s*(?:내줘|내|하자|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'clothesquiz' };
+  if (/^집\s*퀴즈\s*(?:내줘|내|하자|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'housequiz' };
+  if (/^(?:행복한\s*하루\s*(?:보내|보내세요|되세요|되길)?|행복\s*인사\s*(?:해줘|해)?)$/.test(t)) return { action: 'cheer', kind: 'happyday' };
   if (/^(?:동물\s*소리|동물\s*흉내)\s*(?:내줘|내|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'animal' };
   if (/^(?:커피|차|산책|운동|음악|책|영화|드라마)\s*(?:마실까|갈까|할까|들을까|읽을까|볼까|어때)$/.test(t)) return { action: 'fun_line', kind: 'suggest' };
   if (/^(?:간식\s*(?:추천해줘|추천|골라줘|뭐\s*먹지|뭐\s*먹을까))$/.test(t)) return { action: 'fun_line', kind: 'snack' };

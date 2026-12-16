@@ -1283,7 +1283,15 @@ public class ChatTapService extends AccessibilityService {
                         if (pkg.equals(getPackageName())) {
                             // 무파 오버레이 창은 합성 터치 때 터치
                             // 통과로 바뀌므로 제외합니다. 설정·음성
-                            // 화면처럼 큰 동치미 창만 막습니다.
+                            // 화면은 팝업으로 작게 떠도 막습니다.
+                            // 화면 창 뿌리는 FrameLayout이라 오버레이
+                            // 뿌리(LinearLayout·TextView)와 구분됩니다.
+                            CharSequence clsCs = root.getClassName();
+                            String cls = clsCs == null ? ""
+                                    : clsCs.toString();
+                            if (cls.contains("FrameLayout")) {
+                                return true;
+                            }
                             android.util.DisplayMetrics dm =
                                     getResources()
                                             .getDisplayMetrics();

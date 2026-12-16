@@ -3052,6 +3052,8 @@ public class Commands {
         // "가로 2미터 세로 3미터 높이 4미터 부피"를 읽습니다.
         if (flat.contains("삼각형") && flat.contains("넓이")
                 && !flat.contains("세변") && !flat.contains("헤론")
+                // 벡터 삼각형 넓이는 뒤 분기가 맡습니다.
+                && !flat.contains("벡터삼각형넓이")
                 && !flat.contains("싫")) {
             java.util.regex.Matcher tri = java.util.regex.Pattern
                     .compile("밑변(\\d+(?:\\.\\d+)?)(센티미터|미터|cm)"
@@ -3234,6 +3236,10 @@ public class Commands {
         if ((flat.contains("제곱") || flat.contains("세제곱"))
                 && !flat.contains("제곱미터") && !flat.contains("세제곱미터")
                 && !flat.contains("제곱근")
+                // 복소수 제곱·세제곱은 뒤 분기가 맡습니다. 여기서
+                // 가로채면 숫자 안내만 하고 계산에 닿지 못합니다.
+                && !flat.contains("복소수제곱")
+                && !flat.contains("복소수세제곱")
                 && !flat.contains("싫")) {
             java.util.regex.Matcher power = java.util.regex.Pattern
                     .compile("(마이너스)?(\\d+(?:\\.\\d+)?)의?"
@@ -5173,6 +5179,60 @@ public class Commands {
             double area = Math.abs(n.get(0) * n.get(3)
                     - n.get(1) * n.get(2));
             r.reply = "벡터 평행사변형 넓이는 약 " + round2(area)
+                    + "이에요.";
+            return r;
+        }
+        // 복소수 세제곱(37차 추가): "복소수세제곱 1 1"은
+        // (1+i)^3이라 -2+2i입니다.
+        if (flat.contains("복소수세제곱") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 2) { r.reply = "실수부와 허수부 두 개를 말해 주세요. 예를 들면 복소수세제곱 1 1이에요."; return r; }
+            double a = n.get(0);
+            double b = n.get(1);
+            double re = a * a * a - 3 * a * b * b;
+            double im = 3 * a * a * b - b * b * b;
+            r.reply = "복소수 세제곱은 약 " + round2(re)
+                    + (im < 0 ? " - " + round2(-im) : " + " + round2(im))
+                    + "i예요.";
+            return r;
+        }
+        // 벡터 삼각형 넓이(37차 추가):
+        // "벡터삼각형넓이 1 0 0 1"은 외적 절댓값의 절반인
+        // 0.5입니다. 한쪽이라도 0 벡터면 안내만 합니다.
+        if (flat.contains("벡터삼각형넓이") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            double lenA = n.size() < 4 ? 0
+                    : Math.hypot(n.get(0), n.get(1));
+            double lenB = n.size() < 4 ? 0
+                    : Math.hypot(n.get(2), n.get(3));
+            if (n.size() < 4 || lenA == 0 || lenB == 0) { r.reply = "0이 아닌 벡터 성분 네 개를 말해 주세요. 예를 들면 벡터삼각형넓이 1 0 0 1이에요."; return r; }
+            double area = Math.abs(n.get(0) * n.get(3)
+                    - n.get(1) * n.get(2)) / 2;
+            r.reply = "벡터 삼각형 넓이는 약 " + round2(area)
+                    + "이에요.";
+            return r;
+        }
+        // 행렬 행합(37차 추가): "행렬행합 1 2 3 4"는 첫 행
+        // 1+2=3, 둘째 행 3+4=7입니다.
+        if (flat.contains("행렬행합") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 4) { r.reply = "행렬 성분 네 개를 말해 주세요. 예를 들면 행렬행합 1 2 3 4예요."; return r; }
+            r.reply = "행렬 행합은 첫 행 약 "
+                    + round2(n.get(0) + n.get(1)) + ", 둘째 행 약 "
+                    + round2(n.get(2) + n.get(3)) + "이에요.";
+            return r;
+        }
+        // 복소수 켤레곱(37차 추가): "복소수켤레곱 1 1"은
+        // (1+i)(1-i)라 2입니다.
+        if (flat.contains("복소수켤레곱") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 2) { r.reply = "실수부와 허수부 두 개를 말해 주세요. 예를 들면 복소수켤레곱 1 1이에요."; return r; }
+            double out = n.get(0) * n.get(0) + n.get(1) * n.get(1);
+            r.reply = "복소수 켤레곱은 약 " + round2(out)
                     + "이에요.";
             return r;
         }

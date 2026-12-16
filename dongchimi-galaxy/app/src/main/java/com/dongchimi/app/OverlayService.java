@@ -165,6 +165,16 @@ public class OverlayService extends Service {
     // 알림 말풍선·앱 열기·채팅 누르기·스크롤 신호가 서비스를 새로
     // 만들어도 상시 마이크는 켜지지 않습니다.
     private volatile boolean wakeArmedThisInstance = false;
+    // 확인할 수 없는 옆 창(보안 창일 수 있음)이 있는 동안은 마이크를
+    // 새로 켜지 않습니다. 끄는 신호만으로는 부족합니다. 그 뒤에
+    // 예약된 재시작·감시·다시 말하기·두 번 누르기가 확인이 끝나기
+    // 전에 마이크를 다시 켤 수 있기 때문입니다. 일반 창으로
+    // 밝혀졌다는 신호나 민감 숨김이 실제로 풀릴 때만 내립니다.
+    private static volatile boolean unverifiableHold = false;
+
+    static boolean unverifiableHold() {
+        return unverifiableHold;
+    }
     private long touchDownAt = 0L;
     private long placeChoiceSnoozeUntil = 0;
     private long choiceShownAt = 0;
@@ -406,6 +416,12 @@ public class OverlayService extends Service {
                 service.ownTtsSpeaking = false;
             }
             service.applyOverlayVisibility();
+            if (wasHidden && !hidden) {
+                // 민감 숨김이 실제로 풀린 경우에만 확인 불가 표시를
+                // 내립니다. 숨김이 없던 상태에서 온 풀림 신호로는
+                // 옆 보안 창 확인을 건너뛰지 않습니다.
+                unverifiableHold = false;
+            }
             if (wasHidden && !hidden && !service.foregroundHidden) {
                 service.breathe();
                 if (PetMotion.directionSector(
@@ -529,6 +545,11 @@ public class OverlayService extends Service {
     /** 접근성이 켜지면 상시 듣기 자격을 돌려주고, 직접 켜 둔 경우에만 다시 시작합니다. */
     public static void onAccessibilityOn() {
         accessibilityAlive = true;
+        // 접근성이 새로 붙으면 곧바로 창 검사가 이어집니다. 옛
+        // 인스턴스가 남긴 확인 불가 표시를 먼저 내리고, 지금 창이
+        // 확인 불가면 그 검사가 다시 세웁니다. 검사가 끝나기 전에
+        // 예약된 재시작이 실행돼도 아래 검사 뒤라 막힙니다.
+        unverifiableHold = false;
         OverlayService service = running;
         if (service == null || service.destroyed) return;
         service.handler.post(() -> {
@@ -642,6 +663,7 @@ public class OverlayService extends Service {
                     wakeArmedThisInstance = false;
                 }
                 if (micSuppressed || petHidden() || overlayBlocked()
+                        || unverifiableHold
                         || !screenOn() || permissionGone) {
                     stopWakeListening();
                     cancelInlineListening();
@@ -865,6 +887,10 @@ public class OverlayService extends Service {
      * 다시 이어지고 직접 듣기는 저절로 다시 켜지지 않습니다.
      */
     public static void stopListeningForUnverifiableWindow() {
+        // 끄는 것만으로는 부족합니다. 확인이 끝나기 전에 예약된
+        // 재시작·감시·다시 말하기가 마이크를 되살리지 않게
+        // 표시를 먼저 세웁니다.
+        unverifiableHold = true;
         VoiceActivity.stopMicForUnverifiableWindow();
         OverlayService service = running;
         if (service == null || service.destroyed) return;
@@ -877,6 +903,7 @@ public class OverlayService extends Service {
 
     /** 확인 불가 창이 일반 창으로 밝혀진 뒤 이름 호출만 잇습니다. */
     public static void resumeWakeAfterUnverifiableClear() {
+        unverifiableHold = false;
         OverlayService service = running;
         if (service == null || service.destroyed) return;
         service.handler.post(() -> {
@@ -3826,6 +3853,13 @@ public class OverlayService extends Service {
     private void startInlineListening() {
         if (destroyed || pet == null || micSuppressed || overlayBlocked()
                 || !screenOn()) return;
+        if (unverifiableHold) {
+            // 옆 창이 보안 창인지 확인 중이면 두 번 눌러도
+            // 마이크를 켜지 않습니다. 확인이 끝나면 다시 눌러
+            // 주세요.
+            say("옆 창을 확인 중이에요. 잠깐만 기다려 주세요.", false, 2600);
+            return;
+        }
         resetRootScale();
         moving = false;
         dancing = false;
@@ -3890,7 +3924,7 @@ public class OverlayService extends Service {
 
     private void listenInlineOnce() {
         if (destroyed || inlineHandled || micSuppressed || overlayBlocked()
-                || !screenOn()) {
+                || unverifiableHold || !screenOn()) {
             // 듣기 표시와 대기 상태가 영원히 남지 않게 풉니다.
             inlinePending = false;
             inlineListening = false;
@@ -4110,6 +4144,7 @@ public class OverlayService extends Service {
                     wakeArmedThisInstance = false;
                 }
                 if (!wakeListening && !inlineListening && !micSuppressed
+                        && !unverifiableHold
                         && wakeArmedThisInstance && accessibilityAlive
                         && !permissionGone
                         && wakeEnabled() && !overlayBlocked() && screenOn()) {
@@ -4125,6 +4160,7 @@ public class OverlayService extends Service {
         handler.removeCallbacks(wakeRetry);
         // 숨긴 뒤와 이름 부르기를 끈 뒤에는 재시작 약속 자체를 걸지 않습니다.
         if (destroyed || micSuppressed || petHidden() || !wakeEnabled()
+                || unverifiableHold
                 || !accessibilityAlive || !wakeArmedThisInstance) return;
         if (!Settings.canDrawOverlays(this)
                 || checkSelfPermission(Manifest.permission.RECORD_AUDIO)
@@ -4139,7 +4175,8 @@ public class OverlayService extends Service {
 
     private void startWakeListening() {
         if (destroyed || micSuppressed || wakeListening || inlineListening
-                || inlinePending || overlayBlocked()) return;
+                || inlinePending || overlayBlocked()
+                || unverifiableHold) return;
         if (ownTtsSpeaking) {
             scheduleWakeRetry(1000);
             return;
@@ -4357,6 +4394,7 @@ public class OverlayService extends Service {
         // 늦게 온 결과는 숨김·종료·이름 호출 끔·접근성 죽음·권한
         // 거둠 뒤에 명령을 실행하거나 마이크를 되살리지 않습니다.
         if (destroyed || micSuppressed || overlayBlocked() || !screenOn()
+                || unverifiableHold
                 || !wakeEnabled() || !accessibilityAlive
                 || !wakeArmedThisInstance
                 || !Settings.canDrawOverlays(this)
@@ -4637,6 +4675,7 @@ public class OverlayService extends Service {
     private void handleInlineHeard(ArrayList<String> heard) {
         if (destroyed || micSuppressed || inlineHandled
                 || heard == null || heard.isEmpty()
+                || unverifiableHold
                 || overlayBlocked() || !screenOn()) return;
         inlineHandled = true;
         listenGeneration++;
@@ -5106,7 +5145,21 @@ public class OverlayService extends Service {
                     && !ACTION_SCROLL.equals(action)
                     ? false
                     : true;
-            if (!petHidden() && action == null && formalStart) {
+            boolean sensitiveNow = sensitiveHidden
+                    || ChatTapService.isSensitiveScreen()
+                    || ChatTapService.isFinancePackageName(
+                            ChatTapService.lastForegroundPackage());
+            if (!petHidden() && action == null && formalStart
+                    && sensitiveNow) {
+                // 금융·결제·비밀번호 창이 옆에 있거나 앞에 있는
+                // 동안 직접 열거나 이름 호출을 켜도 무장하지
+                // 않습니다. 그 창이 닫힌 뒤 예약된 재시작이
+                // 저절로 상시 마이크를 켜면 안 됩니다. 창이
+                // 사라진 뒤 동치미를 다시 열거나 이름 호출을
+                // 다시 켜야 합니다.
+                micSuppressed = false;
+                wakeArmedThisInstance = false;
+            } else if (!petHidden() && action == null && formalStart) {
                 // 사용자가 직접 다시 띄운 경우에만 억제를 풉니다.
                 // 알림 말풍선·교통 안내·부팅·업데이트 같은 늦은 신호가
                 // 숨김·종료 뒤 마이크를 되살리지 않습니다.

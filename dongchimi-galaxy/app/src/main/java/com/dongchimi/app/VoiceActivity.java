@@ -795,7 +795,17 @@ public class VoiceActivity extends Activity {
         // 다시 말하기 버튼을 보여 줍니다.
         if (!foreground || isFinishing() || isDestroyed()
                 || listening || handled
-                || ChatTapService.isSensitiveScreen()) return;
+                || OverlayService.unverifiableHold()
+                || ChatTapService.isSensitiveScreen()) {
+            // 옆 창이 보안 창인지 확인 중이면 다시 말하기를
+            // 눌러도 마이크를 켜지 않습니다.
+            if (OverlayService.unverifiableHold() && foreground
+                    && !handled && !isFinishing()) {
+                retryShown = false;
+                showRetry("옆 창을 확인 중이에요. 잠깐 뒤 다시 말하기를 눌러 주세요.");
+            }
+            return;
+        }
         if (!hasWindowFocus()) {
             showRetry("다시 말하려면 아래 버튼을 눌러 주세요.");
             return;
@@ -962,6 +972,7 @@ public class VoiceActivity extends Activity {
 
     private void handleHeard(ArrayList<String> heard) {
         if (handled || !foreground
+                || OverlayService.unverifiableHold()
                 || ChatTapService.isSensitiveScreen()) return;
         listening = false;
         stopAlive();
