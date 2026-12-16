@@ -34,7 +34,8 @@ public class NotificationBubbleService extends NotificationListenerService {
         if (body.isEmpty() && head.isEmpty()) return;
         // 인증번호·금융 내용은 말풍선에도 띄우지 않습니다.
         String flat = (head + body).replace(" ", "");
-        if (flat.contains("인증번호") || flat.contains("비밀번호")
+        if (SensitiveGuard.containsSensitiveValue(head + " " + body)
+                || flat.contains("인증번호") || flat.contains("비밀번호")
                 || flat.contains("잔고") || flat.contains("출금")
                 || flat.contains("입금") || flat.contains("결제")) return;
         String key = pkg + "|" + head + "|" + body;

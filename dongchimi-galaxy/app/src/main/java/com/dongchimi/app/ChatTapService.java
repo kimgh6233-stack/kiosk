@@ -24,6 +24,19 @@ public class ChatTapService extends AccessibilityService {
     private static ChatTapService running;
     // 지금 앞에 있는 앱입니다. 딸기가 음성으로 말할지 말풍선으로 말할지 정할 때 씁니다.
     private static volatile String foregroundPackage = "";
+    // 금융·결제·비밀번호 화면에서는 캐릭터와 음성, 화면 읽기와 누르기를 모두 멈춥니다.
+    private static volatile boolean sensitiveScreen = false;
+    private long lastSensitiveCheckAt = 0L;
+
+    public static boolean isSensitiveScreen() {
+        return sensitiveScreen;
+    }
+
+    private void setSensitiveScreen(boolean sensitive) {
+        if (sensitiveScreen == sensitive) return;
+        sensitiveScreen = sensitive;
+        OverlayService.setSensitiveHidden(sensitive);
+    }
 
     public static String foregroundPackage() {
         ChatTapService service = running;
@@ -63,22 +76,87 @@ public class ChatTapService extends AccessibilityService {
     protected void onServiceConnected() {
         super.onServiceConnected();
         running = this;
+        evaluateSensitiveScreen(true);
     }
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
-        // 화면 내용을 모으지 않습니다. 앞에 있는 앱 이름만 기억해
-        // 유튜브·넷플릭스 같은 앱에서는 딸기가 말풍선으로만 말하게 합니다.
-        if (event != null
-                && event.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-            CharSequence pkg = event.getPackageName();
-            if (pkg != null && pkg.length() > 0
-                    && !pkg.toString().equals(getPackageName())
-                    && !pkg.toString().contains("systemui")
-                    && !pkg.toString().contains("inputmethod")) {
-                foregroundPackage = pkg.toString();
+        if (event == null) return;
+        int type = event.getEventType();
+        if (type != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+                && type != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) return;
+        CharSequence pkgCs = event.getPackageName();
+        String pkg = pkgCs == null ? "" : pkgCs.toString();
+        // 키보드와 시스템 창이 떠도 그 아래 금융·결제 화면 상태는 유지합니다.
+        if (pkg.contains("systemui") || pkg.contains("inputmethod")) return;
+        if (pkg.equals(getPackageName())) {
+            setSensitiveScreen(false);
+            return;
+        }
+        if (!pkg.isEmpty()) foregroundPackage = pkg;
+        // 화면 글자를 모으거나 저장하지 않고, 민감한 화면인지 여부만 판정합니다.
+        evaluateSensitiveScreen(
+                type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED);
+    }
+
+    /** 현재 창이 금융·결제·비밀번호 화면인지 판정해 오버레이에 알립니다. */
+    private boolean evaluateSensitiveScreen(boolean force) {
+        long now = System.currentTimeMillis();
+        if (!force && now - lastSensitiveCheckAt < 250L) {
+            return sensitiveScreen;
+        }
+        lastSensitiveCheckAt = now;
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null) return sensitiveScreen;
+        try {
+            CharSequence pkgCs = root.getPackageName();
+            String pkg = pkgCs == null ? foregroundPackage : pkgCs.toString();
+            if (pkg.contains("systemui") || pkg.contains("inputmethod")) {
+                return sensitiveScreen;
+            }
+            if (pkg.equals(getPackageName())) {
+                setSensitiveScreen(false);
+                return false;
+            }
+            boolean sensitive = detectSensitiveScreen(root, pkg);
+            setSensitiveScreen(sensitive);
+            return sensitive;
+        } catch (Exception e) {
+            // 판정에 실패하면 기존 숨김 상태를 풀지 않습니다.
+            return sensitiveScreen;
+        } finally {
+            try { root.recycle(); } catch (Exception ignored) { }
+        }
+    }
+
+    private boolean detectSensitiveScreen(AccessibilityNodeInfo root, String pkg) {
+        if (isFinancePackage(pkg)) return true;
+        java.util.ArrayList<AccessibilityNodeInfo> nodes =
+                new java.util.ArrayList<>();
+        collect(root, nodes, 0);
+        for (AccessibilityNodeInfo node : nodes) {
+            if (node.isPassword()) return true;
+            CharSequence hint = node.getHintText();
+            CharSequence desc = node.getContentDescription();
+            CharSequence viewId = node.getViewIdResourceName();
+            if (SensitiveGuard.isSensitiveScreenLabel(
+                    hint == null ? null : hint.toString())
+                    || SensitiveGuard.isSensitiveScreenLabel(
+                            desc == null ? null : desc.toString())
+                    || SensitiveGuard.isSensitiveScreenLabel(
+                            viewId == null ? null : viewId.toString())) {
+                return true;
+            }
+            // 입력칸이 아닌 짧은 제목·버튼 이름만 봅니다. 값은 저장하거나 말하지 않습니다.
+            if (!node.isEditable()) {
+                CharSequence text = node.getText();
+                if (text != null && text.length() <= 80
+                        && SensitiveGuard.isSensitiveScreenLabel(text.toString())) {
+                    return true;
+                }
             }
         }
+        return false;
     }
 
     @Override
@@ -89,6 +167,7 @@ public class ChatTapService extends AccessibilityService {
     public boolean onUnbind(android.content.Intent intent) {
         if (running == this) running = null;
         foregroundPackage = "";
+        setSensitiveScreen(false);
         return super.onUnbind(intent);
     }
 
@@ -113,11 +192,24 @@ public class ChatTapService extends AccessibilityService {
         CharSequence t = node.getText();
         CharSequence d = node.getContentDescription();
         if (t == null && d == null) return null;
-        return (t == null ? "" : t.toString()) + " " + (d == null ? "" : d.toString());
+        String text = (t == null ? "" : t.toString()) + " "
+                + (d == null ? "" : d.toString());
+        return SensitiveGuard.containsSensitiveValue(text) ? null : text;
     }
 
-    // 금융 앱 안에서는 열어만 주고, 안쪽 버튼은 누르지 않습니다.
-    private boolean isFinancePackage(String pkg) {
+    private static boolean nodeHasSensitiveValue(AccessibilityNodeInfo node) {
+        if (node == null) return false;
+        if (node.isPassword()) return true;
+        CharSequence t = node.getText();
+        CharSequence d = node.getContentDescription();
+        return SensitiveGuard.containsSensitiveValue(
+                t == null ? null : t.toString())
+                || SensitiveGuard.containsSensitiveValue(
+                        d == null ? null : d.toString());
+    }
+
+    /** 패키지 이름만으로 금융·결제 앱인지 봅니다. 오버레이도 같은 기준을 씁니다. */
+    public static boolean isFinancePackageName(String pkg) {
         if (pkg == null) return false;
         String p = pkg.toLowerCase(java.util.Locale.US);
         String[] keys = {"toss", "bank", "securities", "stock", "kbstar", "shinhan",
@@ -128,6 +220,13 @@ public class ChatTapService extends AccessibilityService {
                 "daishin", "eugene", "nhqv", "kbsec", "crypto", "coin",
                 "hanaw", "dbfi", "lssec", "sks"};
         for (String k : keys) if (p.contains(k)) return true;
+        return false;
+    }
+
+    // 금융 앱 안에서는 열어만 주고, 안쪽 버튼은 누르지 않습니다.
+    private boolean isFinancePackage(String pkg) {
+        if (isFinancePackageName(pkg)) return true;
+        if (pkg == null) return false;
         // 패키지명으로 못 잡는 금융 앱은 앱 이름으로 한 번 더 봅니다.
         try {
             CharSequence label = getPackageManager().getApplicationLabel(
@@ -142,6 +241,9 @@ public class ChatTapService extends AccessibilityService {
 
     /** 자주 누르는 이름과 자리를 이 기기 안에만 기억합니다. 밖으로 보내지 않습니다. */
     private void learn(String name, String pkg, Rect bounds) {
+        if (name == null || isDangerous(name)
+                || SensitiveGuard.containsSensitiveValue(name)
+                || sensitiveScreen || isFinancePackage(pkg)) return;
         try {
             android.content.SharedPreferences prefs =
                     getSharedPreferences("dongchimi_tap_learn", MODE_PRIVATE);
@@ -177,7 +279,9 @@ public class ChatTapService extends AccessibilityService {
      * 찾지 못하면 null입니다. 자주 누른 이름은 기억한 자리로 더 빨리 찾습니다.
      */
     public Rect findChatBounds(String name) {
-        if (name == null || name.trim().isEmpty() || isDangerous(name)) return null;
+        if (name == null || name.trim().isEmpty() || isDangerous(name)
+                || SensitiveGuard.containsSensitiveValue(name)
+                || evaluateSensitiveScreen(false)) return null;
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null) return null;
         try {
@@ -185,7 +289,10 @@ public class ChatTapService extends AccessibilityService {
             String pkg = pkgCs == null ? "" : pkgCs.toString();
             if (pkg.equals(getPackageName())) return null;
             // 금융 앱 안쪽에서는 잔고·거래를 읽거나 버튼을 누르지 않습니다.
-            if (isFinancePackage(pkg)) return null;
+            if (isFinancePackage(pkg) || detectSensitiveScreen(root, pkg)) {
+                setSensitiveScreen(true);
+                return null;
+            }
             List<AccessibilityNodeInfo> found = root.findAccessibilityNodeInfosByText(name.trim());
             if (found == null || found.isEmpty()) {
                 // 제목이 길거나 일부만 보여도, 띄어쓰기를 빼고 비슷한 글자를 찾습니다.
@@ -336,6 +443,7 @@ public class ChatTapService extends AccessibilityService {
      * 이미 재생 중이라 일시중지 버튼이 보이면 누르지 않습니다.
      */
     public Rect findPlayBounds() {
+        if (evaluateSensitiveScreen(false)) return null;
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null) return null;
         try {
@@ -344,10 +452,10 @@ public class ChatTapService extends AccessibilityService {
             java.util.ArrayList<AccessibilityNodeInfo> nodes = new java.util.ArrayList<>();
             collect(root, nodes, 0);
             for (AccessibilityNodeInfo node : nodes) {
-                CharSequence cs = node.getContentDescription();
-                if (cs == null) cs = node.getText();
+                if (nodeHasSensitiveValue(node)) return null;
+                String cs = nodeText(node);
                 if (cs == null) continue;
-                String t = cs.toString().trim();
+                String t = cs.trim();
                 if (t.equals("일시중지") || t.equalsIgnoreCase("Pause")) return null;
                 if (t.equals("재생") || t.equalsIgnoreCase("Play")) {
                     Rect r = new Rect();
@@ -369,7 +477,7 @@ public class ChatTapService extends AccessibilityService {
     }
 
     public boolean tapBounds(Rect bounds, String expectedName) {
-        if (bounds == null) return false;
+        if (bounds == null || evaluateSensitiveScreen(true)) return false;
         AccessibilityNodeInfo root = getRootInActiveWindow();
         // 현재 화면을 확인하지 못하면 누르지 않습니다.
         if (root == null) return false;
@@ -377,19 +485,23 @@ public class ChatTapService extends AccessibilityService {
             try {
                 CharSequence pkgCs = root.getPackageName();
                 String pkg = pkgCs == null ? "" : pkgCs.toString();
-                if (pkg.equals(getPackageName()) || isFinancePackage(pkg)) return false;
+                if (pkg.equals(getPackageName()) || isFinancePackage(pkg)
+                        || detectSensitiveScreen(root, pkg)) {
+                    if (!pkg.equals(getPackageName())) setSensitiveScreen(true);
+                    return false;
+                }
                 java.util.ArrayList<AccessibilityNodeInfo> nodes =
                         new java.util.ArrayList<>();
                 collect(root, nodes, 0);
                 boolean sameName = expectedName == null;
                 for (AccessibilityNodeInfo node : nodes) {
-                    CharSequence cs = node.getText();
-                    if (cs == null) cs = node.getContentDescription();
-                    if (cs == null) continue;
                     Rect r = new Rect();
                     node.getBoundsInScreen(r);
                     if (!Rect.intersects(r, bounds)) continue;
-                    String t = cs.toString();
+                    if (nodeHasSensitiveValue(node)) return false;
+                    String cs = nodeText(node);
+                    if (cs == null) continue;
+                    String t = cs;
                     // 화면이 바뀌어 위험한 버튼이 그 자리에 왔으면 누르지 않습니다.
                     if (isDangerous(t)) return false;
                     if (expectedName != null
@@ -426,7 +538,7 @@ public class ChatTapService extends AccessibilityService {
      */
     public boolean scrollScreen(boolean down) {
         // 플레이판은 접근성을 이미 열린 화면에서 한 번 눌러 주기로 축소합니다.
-        if (Flavor.PLAY) return false;
+        if (Flavor.PLAY || evaluateSensitiveScreen(true)) return false;
         String pkg = currentPackage();
         if (pkg.equals(getPackageName()) || isFinancePackage(pkg)) return false;
         AccessibilityNodeInfo root = getRootInActiveWindow();
@@ -483,12 +595,16 @@ public class ChatTapService extends AccessibilityService {
 
     /** 요청한 버스 번호가 같은 화면에 보일 때만 도착 분을 읽습니다. */
     public String readBusArrivalText(String bus) {
+        if (evaluateSensitiveScreen(false)) return null;
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null) return null;
         try {
             CharSequence pkgCs = root.getPackageName();
             String pkg = pkgCs == null ? "" : pkgCs.toString();
-            if (isFinancePackage(pkg)) return null;
+            if (isFinancePackage(pkg) || detectSensitiveScreen(root, pkg)) {
+                setSensitiveScreen(true);
+                return null;
+            }
             boolean naverOrMap = pkg.contains("nhn") || pkg.contains("naver")
                     || pkg.contains("kakao") && pkg.contains("map")
                     || pkg.contains("daum") || pkg.contains("chrome");
@@ -535,22 +651,32 @@ public class ChatTapService extends AccessibilityService {
      */
     public boolean openSearchAndType(String name) {
         // 플레이판에서는 검색·입력 연쇄를 하지 않습니다.
-        if (Flavor.PLAY) return false;
-        if (name == null || name.trim().isEmpty() || isDangerous(name)) return false;
+        if (Flavor.PLAY || evaluateSensitiveScreen(true)) return false;
+        if (name == null || name.trim().isEmpty() || isDangerous(name)
+                || SensitiveGuard.containsSensitiveValue(name)) return false;
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null) return false;
         try {
             CharSequence pkgCs = root.getPackageName();
             String pkg = pkgCs == null ? "" : pkgCs.toString();
-            if (!"com.kakao.talk".equals(pkg)) return false;
+            if (!"com.kakao.talk".equals(pkg)
+                    || detectSensitiveScreen(root, pkg)) {
+                if ("com.kakao.talk".equals(pkg)) setSensitiveScreen(true);
+                return false;
+            }
             java.util.ArrayList<AccessibilityNodeInfo> nodes = new java.util.ArrayList<>();
             collect(root, nodes, 0);
             // 검색 입력칸임이 분명할 때만 입력합니다.
             // 채팅방 메시지 입력칸의 초안을 덮어쓰지 않기 위해서입니다.
             for (AccessibilityNodeInfo node : nodes) {
+                if (nodeHasSensitiveValue(node)) continue;
                 CharSequence cls = node.getClassName();
                 CharSequence hint = node.getHintText();
                 CharSequence desc = node.getContentDescription();
+                if (SensitiveGuard.isSensitiveScreenLabel(
+                        hint == null ? null : hint.toString())
+                        || SensitiveGuard.isSensitiveScreenLabel(
+                                desc == null ? null : desc.toString())) continue;
                 boolean searchField = (hint != null
                         && (hint.toString().contains("검색")
                         || hint.toString().toLowerCase(java.util.Locale.US)
@@ -567,10 +693,10 @@ public class ChatTapService extends AccessibilityService {
             }
             // 검색 버튼을 눌러 입력칸을 엽니다. 다음 시도에서 입력합니다.
             for (AccessibilityNodeInfo node : nodes) {
-                CharSequence cs = node.getContentDescription();
-                if (cs == null) cs = node.getText();
+                if (nodeHasSensitiveValue(node)) continue;
+                String cs = nodeText(node);
                 if (cs == null) continue;
-                String t = cs.toString().trim();
+                String t = cs.trim();
                 if ((t.equals("검색") || t.equalsIgnoreCase("Search"))
                         && !isDangerous(t)) {
                     AccessibilityNodeInfo target = node;

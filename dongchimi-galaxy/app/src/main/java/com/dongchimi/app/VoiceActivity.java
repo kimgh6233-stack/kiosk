@@ -62,6 +62,11 @@ public class VoiceActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // 금융·결제·비밀번호 화면에서는 음성 창도 열지 않습니다.
+        if (ChatTapService.isSensitiveScreen()) {
+            finish();
+            return;
+        }
         // 음성 창이 떠 있는 동안 오버레이 딸기와 말풍선은 숨깁니다. 겹쳐 보이지 않게요.
         OverlayService.setForegroundHidden(true, "voice");
         LinearLayout root = new LinearLayout(this);
@@ -130,6 +135,7 @@ public class VoiceActivity extends Activity {
         texts.addView(textInput);
         textSubmitButton = bigButton("이대로 해 줘", v -> {
             String typed = textInput.getText().toString().trim();
+            textInput.setText("");
             if (typed.isEmpty()) return;
             java.util.ArrayList<String> list = new java.util.ArrayList<>();
             list.add(typed);
@@ -249,6 +255,8 @@ public class VoiceActivity extends Activity {
     }
 
     private void speak(String text) {
+        if (ChatTapService.isSensitiveScreen()
+                || SensitiveGuard.containsSensitiveValue(text)) return;
         // 공공장소이거나 소리가 꺼져 있으면 음성으로 말하지 않고 글자로만 보여 줍니다.
         // 유튜브·넷플릭스·인스타 같은 영상 앱에서 온 경우도 말풍선(글자)으로만 말합니다.
         if (!SpeechGate.shouldSpeak(this, false)
@@ -283,6 +291,10 @@ public class VoiceActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (ChatTapService.isSensitiveScreen()) {
+            finish();
+            return;
+        }
         OverlayService.setForegroundHidden(true, "voice");
         // 마이크 켜는 화면에서 돌아오면 바로 듣기 시작합니다.
         if (!handled && !listening
@@ -352,7 +364,7 @@ public class VoiceActivity extends Activity {
 
     /** 두 번 이상 못 들으면 텍스트로 써 달라고 창을 띄웁니다. */
     private void showTextFallback() {
-        if (handled || isFinishing()) return;
+        if (handled || isFinishing() || ChatTapService.isSensitiveScreen()) return;
         retryShown = true;
         listening = false;
         stopAlive();
@@ -418,7 +430,7 @@ public class VoiceActivity extends Activity {
     }
 
     private void startListening() {
-        if (listening || handled) return;
+        if (listening || handled || ChatTapService.isSensitiveScreen()) return;
         retryShown = false;
         retryButton.setVisibility(View.GONE);
         closeButton.setVisibility(View.GONE);
@@ -487,7 +499,8 @@ public class VoiceActivity extends Activity {
                         } else {
                             status.setText("듣고 있어요…");
                             heardView.setTextSize(18);
-                            heardView.setText("“" + partialText + "”");
+                            heardView.setText("“"
+                                    + SensitiveGuard.safeEcho(partialText) + "”");
                             heardView.setVisibility(View.VISIBLE);
                         }
                         // 버스 번호도 최종 결과에서만 확정합니다.
@@ -542,7 +555,7 @@ public class VoiceActivity extends Activity {
     }
 
     private void handleHeard(ArrayList<String> heard) {
-        if (handled) return;
+        if (handled || ChatTapService.isSensitiveScreen()) return;
         listening = false;
         stopAlive();
         // 들린 후보 중 명령으로 맞는 것을 고릅니다. 앱 이름이 있는 후보를 먼저 봅니다.
@@ -571,7 +584,7 @@ public class VoiceActivity extends Activity {
                 .withEndAction(() -> pet.animate().translationY(0f).scaleX(1f).scaleY(1f)
                         .setDuration(220).start()).start();
         heardView.setTextSize(18);
-        heardView.setText("“" + text + "”");
+        heardView.setText("“" + SensitiveGuard.safeEcho(text) + "”");
         heardView.setVisibility(View.VISIBLE);
         CharacterStore.applyCharacter(pet, CharacterStore.saved(this), R.drawable.happy);
 
@@ -581,7 +594,9 @@ public class VoiceActivity extends Activity {
             String[] callParts = isCall ? r.appName.split(":", 3) : new String[0];
             new AlertDialog.Builder(this)
                     .setTitle("확인이 필요해요")
-                    .setMessage(isCall ? r.reply : "“" + text + "”\n보내기, 결제, 삭제, 송금은 딸기가 혼자 실행하지 않아요. 내용을 직접 확인해 주세요.")
+                    .setMessage(isCall ? r.reply : "“"
+                            + SensitiveGuard.safeEcho(text)
+                            + "”\n보내기, 결제, 삭제, 송금은 딸기가 혼자 실행하지 않아요. 내용을 직접 확인해 주세요.")
                     .setPositiveButton(isCall ? "전화 앱 열기" : "알겠어요", (d, w) -> {
                         if (isCall && callParts.length == 3 && !callParts[2].isEmpty()) {
                             Intent dial = new Intent(Intent.ACTION_DIAL,

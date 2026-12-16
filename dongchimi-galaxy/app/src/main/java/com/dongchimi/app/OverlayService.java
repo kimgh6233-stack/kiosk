@@ -113,6 +113,8 @@ public class OverlayService extends Service {
     private boolean forceSideView = false;
     private int breatheGeneration = 0;
     private boolean foregroundHidden = false;
+    // 금융·결제·비밀번호 화면에서는 캐릭터·말풍선·음성·듣기를 모두 멈춥니다.
+    private boolean sensitiveHidden = false;
     private SpeechRecognizer inlineRecognizer;
     private boolean inlineListening = false;
     private boolean inlinePending = false;
@@ -159,26 +161,74 @@ public class OverlayService extends Service {
         service.foregroundHidden = hidden;
         service.handler.post(() -> {
             if (service.destroyed) return;
-            if (service.root != null) {
-                service.root.setVisibility(effectiveHidden ? View.GONE : View.VISIBLE);
-            }
-            if (service.bubble != null && effectiveHidden) {
-                service.bubble.setVisibility(View.GONE);
-            }
-            if (service.choiceBox != null && effectiveHidden) {
-                service.choiceBox.setVisibility(View.GONE);
-            }
-            if (service.listenBadge != null && effectiveHidden) {
-                service.listenBadge.setVisibility(View.GONE);
-            }
+            service.applyOverlayVisibility();
             // 설정·음성 화면을 닫고 돌아오면 이름 부르기 듣기를 다시 시작합니다.
             // 이게 없으면 두 번 터치해야만 음성이 켜집니다.
-            if (effectiveHidden) {
+            if (effectiveHidden || service.sensitiveHidden) {
                 service.stopWakeListening();
             } else {
                 service.handler.postDelayed(service::startWakeListening, 800);
             }
         });
+    }
+
+    /** 접근성 서비스가 금융·결제·비밀번호 화면을 감지하면 즉시 숨고 조용해집니다. */
+    public static void setSensitiveHidden(boolean hidden) {
+        OverlayService service = running;
+        if (service == null || service.destroyed) return;
+        service.handler.post(() -> {
+            if (service.destroyed) return;
+            boolean wasHidden = service.sensitiveHidden;
+            service.sensitiveHidden = hidden;
+            if (hidden) {
+                service.sayGeneration++;
+                service.moveGeneration++;
+                service.actionGeneration++;
+                service.moving = false;
+                service.dancing = false;
+                service.acting = false;
+                service.stopWakeListening();
+                service.cancelInlineListening();
+                if (service.tts != null) {
+                    try { service.tts.stop(); } catch (Exception ignored) { }
+                }
+                service.ownTtsSpeaking = false;
+            }
+            service.applyOverlayVisibility();
+            if (wasHidden && !hidden && !service.foregroundHidden) {
+                service.handler.postDelayed(service::startWakeListening, 800);
+            }
+        });
+    }
+
+    private boolean overlayBlocked() {
+        return foregroundHidden || sensitiveHidden
+                || ChatTapService.isSensitiveScreen();
+    }
+
+    private void applyOverlayVisibility() {
+        boolean hidden = overlayBlocked();
+        if (root != null) root.setVisibility(hidden ? View.GONE : View.VISIBLE);
+        if (hidden) {
+            if (bubble != null) bubble.setVisibility(View.GONE);
+            if (choiceBox != null) choiceBox.setVisibility(View.GONE);
+            if (listenBadge != null) listenBadge.setVisibility(View.GONE);
+        } else {
+            refreshListenBadge();
+        }
+    }
+
+    private void cancelInlineListening() {
+        listenGeneration++;
+        inlineListening = false;
+        inlinePending = false;
+        inlineHandled = true;
+        refreshListenBadge();
+        if (inlineRecognizer != null) {
+            try { inlineRecognizer.cancel(); } catch (Exception ignored) { }
+            try { inlineRecognizer.destroy(); } catch (Exception ignored) { }
+            inlineRecognizer = null;
+        }
     }
 
     private final String[] mutters = {
@@ -251,7 +301,8 @@ public class OverlayService extends Service {
         running = this;
         try {
             buildOverlay();
-            if (foregroundHidden && root != null) root.setVisibility(View.GONE);
+            sensitiveHidden = ChatTapService.isSensitiveScreen();
+            applyOverlayVisibility();
         } catch (Exception e) {
             // 다른 앱 위에 띄우지 못하면 조용히 멈춥니다. 설정 화면에서 다시 켤 수 있어요.
             stopSelf();
@@ -319,7 +370,7 @@ public class OverlayService extends Service {
 
     private void checkPlaceChoice() {
         if (destroyed) return;
-        if (!foregroundHidden && !inlineListening
+        if (!overlayBlocked() && !inlineListening
                 && System.currentTimeMillis() >= placeChoiceSnoozeUntil
                 && SpeechGate.needsPlaceChoice(this)) {
             showPlaceChoice();
@@ -330,7 +381,7 @@ public class OverlayService extends Service {
     }
 
     public void showPlaceChoice() {
-        if (destroyed || choiceBox == null || foregroundHidden) return;
+        if (destroyed || choiceBox == null || overlayBlocked()) return;
         if (SpeechGate.placeChoiceAsked(this)
                 && !SpeechGate.placeChoiceDueAgain(this)) return;
         if (choiceBox.getVisibility() == View.VISIBLE) return;
@@ -421,7 +472,7 @@ public class OverlayService extends Service {
     private void refreshListenBadge() {
         if (listenBadge == null || badgeParams == null || wm == null) return;
         boolean listening = (wakeListening || inlineListening || inlinePending)
-                && !foregroundHidden && !destroyed;
+                && !overlayBlocked() && !destroyed;
         listenBadge.setVisibility(listening ? View.VISIBLE : View.GONE);
         if (!listening || params == null) return;
         listenBadge.measure(
@@ -815,7 +866,8 @@ public class OverlayService extends Service {
 
     /** 빈 공간을 터치한 자리로 옆모습으로 달려갑니다. */
     private void runToTouch(float rawX, float rawY) {
-        if (destroyed || pet == null || params == null || touching) return;
+        if (destroyed || pet == null || params == null || touching
+                || overlayBlocked()) return;
         // 다른 앱(카카오톡 검색·키보드 등) 사용 중에는 달려가 가리지 않습니다.
         String fg = ChatTapService.foregroundPackage();
         boolean home = fg != null && !fg.isEmpty() && (fg.contains("launcher")
@@ -981,7 +1033,7 @@ public class OverlayService extends Service {
     private void scheduleLookAround() {
         handler.postDelayed(() -> {
             if (!destroyed && pet != null && !touching && !dancing && !moving && !acting
-                    && !inlineListening && !foregroundHidden && screenOn()) {
+                    && !inlineListening && !overlayBlocked() && screenOn()) {
                 float face = facingLeft ? -1f : 1f;
                 float dir = random.nextBoolean() ? 1f : -1f;
                 final int generation = ++lookGeneration;
@@ -1012,7 +1064,7 @@ public class OverlayService extends Service {
     private void scheduleWander() {
         handler.postDelayed(() -> {
             if (destroyed) return;
-            if (!touching && !dancing && !moving && !acting && !foregroundHidden
+            if (!touching && !dancing && !moving && !acting && !overlayBlocked()
                     && screenOn() && System.currentTimeMillis() >= restUntil) {
                 chooseContextAction();
             }
@@ -1028,7 +1080,15 @@ public class OverlayService extends Service {
      * 법·보안·개인정보·사용자 방해 금지 안에서는 자유롭게 움직입니다.
      */
     private void chooseContextAction() {
+        if (overlayBlocked()) {
+            applyOverlayVisibility();
+            return;
+        }
         String fg = ChatTapService.foregroundPackage();
+        if (ChatTapService.isFinancePackageName(fg)) {
+            setSensitiveHidden(true);
+            return;
+        }
         String pkg = fg == null ? "" : fg.toLowerCase(Locale.US);
         boolean home = isHomeOrUnknown();
         if (!home && isVideoPackage(pkg)) {
@@ -1846,7 +1906,7 @@ public class OverlayService extends Service {
     private void scheduleMutter() {
         handler.postDelayed(() -> {
             if (destroyed) return;
-            if (!touching && !dancing && !foregroundHidden && screenOn()
+            if (!touching && !dancing && !overlayBlocked() && screenOn()
                     && bubble.getVisibility() != View.VISIBLE
                     && isHomeOrUnknown() && !isNightOrCharging()) {
                 say(mutters[random.nextInt(mutters.length)], false, 2600);
@@ -1984,7 +2044,7 @@ public class OverlayService extends Service {
 
     /** 두 번 누르면 큰 창 없이 딸기 자리 말풍선으로 바로 듣습니다. */
     private void startInlineListening() {
-        if (destroyed || pet == null) return;
+        if (destroyed || pet == null || overlayBlocked()) return;
         moving = false;
         dancing = false;
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
@@ -2009,7 +2069,7 @@ public class OverlayService extends Service {
     }
 
     private void listenInlineOnce() {
-        if (destroyed || inlineHandled) return;
+        if (destroyed || inlineHandled || overlayBlocked()) return;
         final int generation = ++listenGeneration;
         moving = false;
         dancing = false;
@@ -2085,8 +2145,10 @@ public class OverlayService extends Service {
                     if (isWakeWord(flat,
                             NameStore.name(OverlayService.this).replace(" ", ""))) {
                         say("네! 말해 주세요.", false, 12000);
-                    } else {
+                    } else if (!SensitiveGuard.containsSensitiveValue(text)) {
                         say("“" + text + "”", false, 12000);
+                    } else {
+                        say("민감한 내용은 표시하지 않아요.", false, 12000);
                     }
                     // 버스 번호도 최종 결과에서만 확정합니다.
                 }
@@ -2134,7 +2196,7 @@ public class OverlayService extends Service {
         Runnable tick = new Runnable() {
             @Override public void run() {
                 if (destroyed) { wakeWatchdogOn = false; return; }
-                if (!wakeListening && !inlineListening && !foregroundHidden) {
+                if (!wakeListening && !inlineListening && !overlayBlocked()) {
                     startWakeListening();
                 }
                 handler.postDelayed(this, 60000);
@@ -2149,7 +2211,7 @@ public class OverlayService extends Service {
     }
 
     private void startWakeListening() {
-        if (destroyed || wakeListening || inlineListening || foregroundHidden) return;
+        if (destroyed || wakeListening || inlineListening || overlayBlocked()) return;
         if (ownTtsSpeaking) {
             scheduleWakeRetry(1000);
             return;
@@ -2308,6 +2370,7 @@ public class OverlayService extends Service {
     }
 
     private boolean wakeHeard(ArrayList<String> heard, boolean isFinal) {
+        if (overlayBlocked()) return false;
         String name = NameStore.name(this).replace(" ", "");
         String[] wakes = {"동치미야", "동치아", "동치야", "동치미", "몽글이야",
                 "몽글아", "몽글이", "딸기야", name + "야", name + "아"};
@@ -2390,7 +2453,7 @@ public class OverlayService extends Service {
 
     /** 음성을 못 알아들으면 자주 묻는 질문 버튼과 텍스트 입력을 보여 줍니다. */
     private void showVoiceFallbackChoice() {
-        if (destroyed || choiceBox == null || foregroundHidden) return;
+        if (destroyed || choiceBox == null || overlayBlocked()) return;
         bubble.setVisibility(View.GONE);
         choiceBox.removeAllViews();
         choiceBox.setPadding(dp(16), dp(14), dp(16), dp(16));
@@ -2493,7 +2556,8 @@ public class OverlayService extends Service {
     }
 
     private void handleInlineHeard(ArrayList<String> heard) {
-        if (inlineHandled || heard == null || heard.isEmpty()) return;
+        if (inlineHandled || heard == null || heard.isEmpty()
+                || overlayBlocked()) return;
         inlineHandled = true;
         listenGeneration++;
         // 후보를 모두 실행하면 기록이 중복 저장됩니다.
@@ -2630,7 +2694,7 @@ public class OverlayService extends Service {
 
 
     private void readBusArrival(String bus, int attempt) {
-        if (destroyed) return;
+        if (destroyed || overlayBlocked()) return;
         ChatTapService svc = ChatTapService.running();
         String arrival = svc == null ? null : svc.readBusArrivalText(bus);
         if (arrival != null) {
@@ -2715,8 +2779,12 @@ public class OverlayService extends Service {
     }
 
     public void say(String text, boolean speak, long durationMs) {
-        if (foregroundHidden) return;
+        if (overlayBlocked()) return;
         if (bubble == null || pet == null || text == null || text.isEmpty()) return;
+        if (SensitiveGuard.containsSensitiveValue(text)) {
+            text = SensitiveGuard.refusalReply();
+            speak = false;
+        }
         final int generation = ++sayGeneration;
         bubble.setText(text);
         bubble.setVisibility(View.VISIBLE);
@@ -2757,6 +2825,9 @@ public class OverlayService extends Service {
             }
             if (root == null || pet == null) {
                 // 딸기를 띄우지 못한 상태에서는 명령을 받지 않습니다.
+                return START_NOT_STICKY;
+            }
+            if (overlayBlocked()) {
                 return START_NOT_STICKY;
             }
             if (ACTION_SCROLL.equals(action)) {

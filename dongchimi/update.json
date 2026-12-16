@@ -1,7 +1,7 @@
 {
-  "versionCode": 62,
-  "versionName": "4.22",
-  "notes": "새 버전을 받을 수 있어요. 재부팅·업데이트 뒤에도 딸기가 뜨게 고치고, 전화 걸기와 오늘의 운세 실행을 연결했어요. 영상 볼 때는 모서리에 조용히 앉고, 카카오톡 알림은 말풍선으로 알려 줘요.",
+  "versionCode": 63,
+  "versionName": "4.23",
+  "notes": "새 버전을 받을 수 있어요. 금융·결제·비밀번호 화면에서는 무파가 사라지고 음성과 듣기가 멈춰요. 카드 번호·계좌 비밀번호·인증번호는 보거나 듣거나 기억하지 않아요.",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "e726ed0d9f740c9e5e7aefa3d474b60c492698a6991473a2e3068433ecbf7263"
+  "sha256": "8091edf7dbcaf005b3db3070f05e0e3a124ce8e97be0924072ca31663039f9f2"
 }

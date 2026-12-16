@@ -51,6 +51,13 @@ public class Commands {
     }
 
     public static Result handle(Context ctx, String raw) {
+        // 민감한 값은 검색·기록·낭독·앱 실행 어느 경로로도 넘기지 않습니다.
+        if (SensitiveGuard.containsSensitiveValue(raw)) {
+            Result blocked = new Result();
+            blocked.reply = SensitiveGuard.refusalReply();
+            blocked.mode = FeatureCatalog.VOICE;
+            return blocked;
+        }
         Result r = handleInternal(ctx, raw);
         return applyFeatureMode(ctx, raw, r);
     }
