@@ -1691,7 +1691,7 @@ function listen(auto = false) {
     if (performance.now() < talkMuteUntil) return;   // 딸기 자기 목소리는 명령으로 듣지 않는다
     let t = '';
     for (const r of e.results) { t += r[0].transcript; if (r.isFinal) finalText = t; }
-    if (/뭘 하고 싶|불러 주세요|듣고 있어요/.test(t)) return;
+    if (/뭘 하고 싶|불러 주세요|듣고 있어요|말씀하세요/.test(t)) return;
     heard = t;
     clearTimeout(quiet);
     bubbleText.textContent = isSensitiveText(t) ? '****' : (t || '듣고 있어요');   // 민감한 말은 ****로만 보여 준다
@@ -1822,7 +1822,7 @@ function startWake() {
     if (!t) return;
     const prevT = wakeLast; wakeLast = t;
     if (overlayOpen()) return;
-    if (performance.now() < wakeMuteUntil || performance.now() < talkMuteUntil || /뭘 하고 싶|불러 주세요|듣고 있어요/.test(t)) return;   // 몽글이 자기 목소리는 무시
+    if (performance.now() < wakeMuteUntil || performance.now() < talkMuteUntil || /뭘 하고 싶|불러 주세요|듣고 있어요|말씀하세요/.test(t)) return;   // 몽글이 자기 목소리는 무시
     clearTimeout(timer);
     if (cmdMode && (idx >= cmdMode.base || t !== cmdMode.prev)) {
       // "듣고 있어요" 중: "몽글아" 없이 한 말 전체가 명령 (명령 듣기 전에 들린 말은 빼고)
@@ -2160,6 +2160,16 @@ async function handle(text) {
   // 단, "딸기 열어줘"(자기 앱 열기)는 이름을 떼지 않는다.
   if (!/^(?:딸기|몽글이|동치미)\s*(?:앱)?\s*(?:좀\s*)?(?:열어|켜|실행|틀어|보여)/.test(text)) {
     text = stripWakePrefix(text, petName());
+  }
+  // "발바닥 보여 줘": 왼쪽 발바닥 고유번호(달결 000003)를 보여 준다.
+  // 금융·결제·비밀번호 폴더와 숨은 상태에서는 실행하지 않는다.
+  if (/발바닥|발밑/.test(text.replace(/\s+/g, '')) && /(보여|봐|확인|알려)/.test(text) && !isNegatedCommand(text)) {
+    st.busy = false;
+    if (!document.hidden && !sensitiveFolderOpen() && showSole()) {
+      setFace('happy', 2600);
+      say('네, 왼쪽 발바닥이에요. 달결 000003이에요.', { ms: 3400 });
+    }
+    return;
   }
   // 교통 안내 중 방향만 말하면 그 방향 지하철로 이어 준다 ("잠실 방향", "반대 방향").
   const transitWait = readTransit();
@@ -5398,7 +5408,7 @@ function listenPet() {
   if (pending || picking || learning) return;
   if (listening || cmdMode) { setFace('listen', 1200); say('듣고 있어요', { speak: false }); return; }   // 이미 듣는 중이면 두 번 눌러도 끊지 않는다
   if (wakeDeaf && !listening) { useKeyboardMic(); return; }
-  if (!listening) { micWindowFocused = true; micSuspended = false; setFace('listen', 1200); say('네!', { ms: 1200, speak: false }); listen(); return; }   // 두 번 누른 그 순간 바로 듣는다. 음성 뒤 늦게 시작하면 아이폰이 사용자 동작으로 보지 않아 안 들을 수 있다
+  if (!listening) { micWindowFocused = true; micSuspended = false; setFace('listen', 1600); say('네! 말씀하세요', { ms: 1600 }); listen(); return; }   // 17살 목소리로 말하고, 두 번 누른 그 순간 바로 듣는다. 음성이 끝나길 기다리면 아이폰이 사용자 동작으로 보지 않아 안 들을 수 있고, 자기 목소리는 talkMuteUntil이 막는다
   listen();
 }
 pet.addEventListener('pointerdown', (e) => {
@@ -7760,23 +7770,56 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   });
 }
 
-// 대파 AI 기본 모션: 1분 이상 터치가 없으면 왼쪽 발바닥을 들고 하품합니다.
-// 고유번호는 왼쪽 발바닥 이미지에 새겨져 있어 들었을 때 보입니다.
-// 터치하면 즉시 멈춥니다. 마이크를 켜지 않습니다.
-(function(){var last=Date.now(),lastYawn=0;
-function el(){return document.querySelector('#dongchimi-web .dc-pet img')||document.querySelector('#pet img')||document.querySelector('#pet svg')||document.querySelector('#pet');}
-function stop(){var e=el();if(e){e.style.transition='transform .25s ease-out';e.style.transform='';}}
-['pointerdown','touchstart','keydown'].forEach(function(t){document.addEventListener(t,function(){last=Date.now();stop();},{passive:true});});
-setInterval(function(){var now=Date.now();if(document.hidden)return;
- if(now-last<60000||now-lastYawn<60000)return;
- var root=document.querySelector('#dongchimi-web');
- if(root&&(root.classList.contains('dc-hidden')||root.classList.contains('dc-open')))return;
- var e=el();if(!e)return;lastYawn=now;
- e.style.transition='transform .9s ease-in-out';e.style.transformOrigin='50% 92%';
- e.style.transform='rotate(-9deg) translateY(-7px) scale(1.03,.97)';
- setTimeout(function(){if(Date.now()-last>=60000)stop();},2600);
-},5000);})();
-
-// 음성 명령: "발바닥 보여 줘" 하면 왼쪽 발바닥 고유번호를 보여 줍니다. 금융·결제·비밀번호 화면에서는 실행하지 않습니다.
-window.__daepaShowSole=function(){if(document.querySelector('.dc-hidden'))return false;var e=document.querySelector('#pet img')||document.querySelector('#pet svg')||document.querySelector('#pet');if(!e)return false;e.style.transition='transform .9s ease-in-out';e.style.transformOrigin='50% 92%';e.style.transform='rotate(-12deg) translateY(-10px) scale(1.08,.94)';setTimeout(function(){e.style.transform='';},3200);return true;};
-document.addEventListener('daepa-voice',function(ev){var t=String((ev&&ev.detail)||'').replace(/\s+/g,'');if(t.indexOf('발바닥보여')>=0)window.__daepaShowSole();});
+// 대파 AI 기본 모션: 1분 이상 터치가 없으면 왼쪽 발바닥을 들고 하품하며 고유번호를 보여 준다.
+// 음성 "발바닥 보여 줘"도 같은 동작이다. 금융·결제·비밀번호 폴더·숨김·설정 중에는 실행하지 않는다.
+// 터치하면 즉시 멈춘다. 마이크를 켜지 않는다.
+let soleBadge = null, soleUntil = 0, soleRaf = 0;
+function hideSole() {
+  soleUntil = 0;
+  if (soleBadge) soleBadge.style.display = 'none';
+  if (soleRaf) { cancelAnimationFrame(soleRaf); soleRaf = 0; }
+  if (!document.body.classList.contains('carrying')) st.tilt = 0;
+}
+function placeSoleBadge() {
+  if (!soleBadge || performance.now() >= soleUntil) { hideSole(); return; }
+  if (document.hidden || sensitiveFolderOpen()) { hideSole(); return; }   // 숨기거나 금융 폴더가 열리면 그 자리에서 감춘다
+  const r = pet.getBoundingClientRect();
+  // 왼쪽 발 자리(화면 기준 왼쪽 아래)에 고유번호를 작게 새긴 것처럼 붙인다.
+  soleBadge.style.left = Math.max(2, r.left + r.width * 0.10) + 'px';
+  soleBadge.style.top = Math.min(innerHeight - 22, r.bottom - 20) + 'px';
+  soleRaf = requestAnimationFrame(placeSoleBadge);
+}
+function showSole(ms = 3400) {
+  if (document.hidden || sensitiveFolderOpen() || overlayOpen()) return false;
+  if (!soleBadge) {
+    soleBadge = document.createElement('span');
+    soleBadge.textContent = '000003';
+    soleBadge.setAttribute('aria-hidden', 'true');
+    soleBadge.style.cssText = 'position:fixed;z-index:60;pointer-events:none;display:none;'
+      + 'padding:1px 5px;border-radius:999px;background:rgba(255,248,238,.92);color:#7a5a3a;'
+      + 'font:700 10px/1.5 system-ui,sans-serif;letter-spacing:.08em;box-shadow:0 1px 4px rgba(0,0,0,.18);transform:rotate(-9deg)';
+    document.body.appendChild(soleBadge);
+  }
+  soleBadge.style.display = 'block';
+  soleUntil = performance.now() + ms;
+  st.tilt = -9;   // 왼쪽 발을 든 것처럼 몸을 기울인다(tick이 pet transform에 반영)
+  if (!soleRaf) soleRaf = requestAnimationFrame(placeSoleBadge);
+  return true;
+}
+window.__daepaShowSole = () => showSole();
+(function () {
+  let lastTouchAt = Date.now(), lastYawnAt = 0;
+  for (const t of ['pointerdown', 'touchstart', 'keydown']) {
+    document.addEventListener(t, (e) => { if (!e.isTrusted) return; lastTouchAt = Date.now(); hideSole(); }, { passive: true });
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) hideSole(); });
+  addEventListener('pagehide', hideSole);
+  setInterval(() => {
+    const now = Date.now();
+    if (document.hidden || sensitiveFolderOpen() || overlayOpen()) return;
+    if (now - lastTouchAt < 60000 || now - lastYawnAt < 60000) return;
+    if (hearing() || pending || picking || learning || st.jump || blockTrip) return;   // 듣기·업무 중에는 하품으로 끊지 않는다
+    lastYawnAt = now;
+    if (showSole(3000)) { setFace('sad', 1800); say('하암… 왼쪽 발바닥 000003이에요.', { ms: 3000, speak: false }); }
+  }, 5000);
+})();

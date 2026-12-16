@@ -1,7 +1,7 @@
 {
-  "versionCode": 104,
-  "versionName": "4.64",
-  "notes": "새 버전을 받을 수 있어요. 패드 무파가 루나와 같은 토끼 망토 디자인으로 등록됐어요.",
+  "versionCode": 105,
+  "versionName": "4.65",
+  "notes": "새 버전을 받을 수 있어요. 두 번 누르면 무파가 \"네! 말씀하세요\" 대답하고 바로 들어요.",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "2fe6e194464914528263ae5862d685d6493390c13c62ec20eadbfed47262931a"
+  "sha256": "51199c4375ca1d7665b165ba6af6a823a83145647e36694f47d7cf8f860c0d68"
 }
