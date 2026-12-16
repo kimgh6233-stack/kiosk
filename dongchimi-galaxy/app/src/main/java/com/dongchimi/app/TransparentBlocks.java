@@ -264,6 +264,84 @@ public final class TransparentBlocks {
         return kept;
     }
 
+    /**
+     * 접근성 권한 없이 쓰는 발판입니다(플레이스토어 출시본).
+     *
+     * 표준 홈 화면 격자 — 휴대폰 4×5, 패드 6×4 — 를 화면 크기만으로 계산해
+     * 아이콘 자리마다 발판을 만들고, 위·아래에 화면 모서리 발판을 둡니다.
+     * 화면에 무엇이 있는지 읽지 않고, 누를 수 있는 것을 대신 누르지도 않습니다.
+     * 순수 좌표와 타이머만 쓰므로 크래시 위험이 없습니다.
+     *
+     * @param screenW      화면 폭(px)
+     * @param screenH      화면 높이(px)
+     * @param density      dp를 px로 바꾸는 비율
+     * @param footOffsetPx 창 위쪽에서 발까지의 거리. 이보다 위는 머리가 잘립니다
+     */
+    public static List<Block> gridBlocks(int screenW, int screenH,
+                                         float density, int footOffsetPx) {
+        List<Block> out = new ArrayList<>();
+        if (screenW <= 0 || screenH <= 0) return out;
+        float d = Math.max(0.5f, density);
+        int cols = PetMotion.gridColumns(screenW / d);
+        int rows = PetMotion.gridRows(screenW / d);
+        int side = Math.round(14 * d);
+        int dockBand = Math.round(104 * d);          // 아래 독·검색 띠
+        int shelfH = Math.round(46 * d);             // 화면 모서리 발판 높이
+        int headroom = Math.max(footOffsetPx + Math.round(6 * d),
+                Math.round(26 * d));                 // 상태바·머리 자리
+        int gridTop = headroom + shelfH;             // 모서리 발판 아래에서 격자 시작
+        int gridBottom = screenH - dockBand;
+        int cellH = Math.round(84 * d);
+        if (gridBottom - gridTop < rows * Math.round(46 * d)) {
+            rows = Math.max(2, (gridBottom - gridTop) / Math.round(70 * d));
+            cellH = Math.round(66 * d);
+        }
+        cellH = Math.min(cellH, Math.max(Math.round(52 * d),
+                (gridBottom - gridTop) / Math.max(1, rows)));
+        int gapX = Math.max(Math.round(4 * d), Math.round(cellH * 0.10f));
+        int gapY = Math.max(Math.round(4 * d), Math.round(cellH * 0.12f));
+        int cellW = (screenW - side * 2) / cols;
+        if (cellW - gapX < Math.round(40 * d)) return out;
+
+        /* 위·아래 모서리 발판 — 여백이 넓은 자리라 가장 안전한 발판입니다. */
+        int shelfW = Math.max(Math.round(96 * d),
+                Math.round((screenW - side * 2) * 0.42f));
+        out.add(new Block(side, headroom, side + shelfW, headroom + shelfH,
+                KIND_WIDGET));
+        out.add(new Block(screenW - side - shelfW, headroom,
+                screenW - side, headroom + shelfH, KIND_WIDGET));
+        int lowTop = Math.max(gridTop, gridBottom - shelfH);
+        if (lowTop - (headroom + shelfH) > shelfH) {
+            out.add(new Block(side, lowTop, side + shelfW, lowTop + shelfH,
+                    KIND_WIDGET));
+            out.add(new Block(screenW - side - shelfW, lowTop,
+                    screenW - side, lowTop + shelfH, KIND_WIDGET));
+        }
+
+        /* 아이콘 격자 — 칸 전체가 아니라 아이콘이 놓이는 윗부분을 발판으로 씁니다. */
+        for (int r = 0; r < rows; r++) {
+            for (int c = 0; c < cols; c++) {
+                int left = side + c * cellW + gapX / 2;
+                int right = side + (c + 1) * cellW - gapX / 2;
+                int top = gridTop + r * cellH + gapY / 2;
+                int bottom = gridTop + r * cellH + cellH - gapY;
+                if (bottom > gridBottom) continue;
+                if (top < headroom + shelfH) continue;
+                if (right - left < Math.round(40 * d)) continue;
+                if (bottom - top < Math.round(26 * d)) continue;
+                out.add(new Block(left, top, right, bottom, KIND_ICON));
+            }
+        }
+        out.sort(new Comparator<Block>() {
+            @Override
+            public int compare(Block a, Block b) {
+                if (a.top != b.top) return a.top - b.top;
+                return a.left - b.left;
+            }
+        });
+        return out;
+    }
+
     /** 블록 배치의 지문입니다. 배치가 바뀌면 화면이 바뀐 것으로 봅니다. */
     public static String signature(String pkg, List<Block> blocks) {
         StringBuilder sb = new StringBuilder(pkg == null ? "" : pkg);

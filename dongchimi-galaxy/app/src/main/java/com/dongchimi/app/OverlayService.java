@@ -3185,17 +3185,27 @@ public class OverlayService extends Service {
     }
 
     /**
-     * 지금 확정된 투명 블록입니다.
-     * 접근성이 꺼져 있거나 화면이 아직 안정되지 않았으면 빈 목록이고,
-     * 그때는 기존 오버레이 이동만 합니다.
+     * 지금 쓸 발판입니다.
+     *
+     * 1) 접근성이 켜져 있고 화면이 안정됐으면 그때 확인한 아이콘·위젯·큰 글자 자리
+     * 2) 아니면(플레이스토어 출시본처럼 접근성 권한이 없는 경우) 화면 크기만으로
+     *    계산한 표준 홈 화면 격자(휴대폰 4×5 · 패드 6×4)와 화면 모서리
+     *
+     * 2번은 좌표와 타이머만 쓰므로 권한도, 화면 읽기도 필요 없습니다.
      */
     private java.util.List<TransparentBlocks.Block> currentBlocks() {
         if (overlayBlocked() || ChatTapService.keyboardTop() > 0) {
             return new java.util.ArrayList<>();
         }
+        DisplayMetrics dm = getResources().getDisplayMetrics();
         ChatTapService tapper = ChatTapService.running();
-        if (tapper == null) return new java.util.ArrayList<>();
-        return tapper.refreshBlocksNow(footOffsetPx());
+        if (tapper != null) {
+            java.util.List<TransparentBlocks.Block> blocks =
+                    tapper.refreshBlocksNow(footOffsetPx());
+            if (blocks != null && !blocks.isEmpty()) return blocks;
+        }
+        return TransparentBlocks.gridBlocks(dm.widthPixels, dm.heightPixels,
+                dm.density, footOffsetPx());
     }
 
     private TransparentBlocks.Block pickBlock() {
@@ -3289,7 +3299,7 @@ public class OverlayService extends Service {
         });
     }
 
-    /** 블록 위에 앉아 쉬고, 둘러보거나 작은 점프를 한 뒤 내려옵니다. */
+    /** 블록 위에 앉아 쉬고, 노래를 부르거나 둘러보거나 작은 점프를 한 뒤 내려옵니다. */
     private void sitOnBlock(int generation) {
         if (destroyed || pet == null || touching
                 || generation != blockGeneration) {
@@ -3309,14 +3319,65 @@ public class OverlayService extends Service {
                         return;
                     }
                     int roll = random.nextInt(100);
-                    if (roll < 35) {
+                    if (PetMotion.humsOnBlock(roll)) {
+                        humOnBlock(generation);
+                    } else if (roll < 75) {
                         lookOnBlock(generation);
-                    } else if (roll < 60) {
+                    } else if (roll < 90) {
                         smallJumpOnBlock(generation);
                     } else {
                         descendFromBlock(generation);
                     }
                 }, 2300 + random.nextInt(2600))).start();
+    }
+
+    /**
+     * 블록 위에 걸터앉아 콧노래를 흥얼거립니다.
+     *
+     * 소리(TTS)는 내지 않고 말풍선과 몸 흔들기로만 표현합니다. 아이콘·카드 위에
+     * 앉아 있는 동안 사용자의 화면을 가리지 않도록 말풍선은 짧게 보여 주고,
+     * 두어 소절 뒤에는 다른 블록으로 건너뛰거나 바닥으로 내려옵니다.
+     */
+    private void humOnBlock(int generation) {
+        if (destroyed || pet == null || touching
+                || generation != blockGeneration) {
+            return;
+        }
+        acting = true;
+        stopBreathing();
+        autonomousExpression(R.drawable.happy);
+        humLineOnBlock(generation, 0);
+    }
+
+    private void humLineOnBlock(final int generation, final int line) {
+        if (destroyed || pet == null || touching
+                || generation != blockGeneration) {
+            return;
+        }
+        if (line >= 3) {
+            if (random.nextInt(100) < 55 && goBlockPath()) return;
+            descendFromBlock(generation);
+            return;
+        }
+        autonomousExpression(R.drawable.happy);
+        say(PetMotion.humLine(line * 7 + random.nextInt(7)), false, 2300);
+        // 노래에 맞춰 몸을 좌우로 살짝 흔듭니다.
+        float tilt = line % 2 == 0 ? 2.6f : -2.6f;
+        pet.animate().rotation(tilt).translationY(dp(1))
+                .scaleX(1.02f).scaleY(0.97f)
+                .setDuration(520)
+                .withEndAction(() -> handler.postDelayed(() -> {
+                    if (destroyed || generation != blockGeneration
+                            || touching) {
+                        return;
+                    }
+                    pet.animate().rotation(tilt * -0.8f)
+                            .setDuration(460)
+                            .withEndAction(() -> handler.postDelayed(() ->
+                                    humLineOnBlock(generation, line + 1),
+                                    PetMotion.humStepMs(random.nextInt(700))))
+                            .start();
+                }, PetMotion.humStepMs(random.nextInt(700)))).start();
     }
 
     /** 높은 곳에서 둘러봅니다. 생각 표정과 몸 기울임으로 표현합니다. */

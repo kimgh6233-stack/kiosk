@@ -19,6 +19,16 @@
   · 블록 위 테두리에 폴짝 올라가 걸터앉기 · 위를 사뿐히 걸어가기 · 옆에 톡 부딪혀 깜짝(surprised)
   · 표정 전환: 카드 뽑기 → happy + 반짝, 스크롤 멈춤 → think 로 갸웃, 한동안 손이 없으면 → 꾸벅(💤)
   · 본문 글자 자리에는 앉지 않고, 버튼·입력 위에도 올라가지 않습니다(터치 통과 유지)
+
+  2026-12-17 v5 (블록 발판 · 점프 · 노래)
+  · 발판 자동 인식: data-luna-block 뿐 아니라 h1·h2·h3·큰 제목·카드·버튼·입력 덩어리의
+    getBoundingClientRect()를 주기적으로 모아 물리 발판으로 씁니다(작은 요소·화면 밖 제외).
+  · 중력 물리: 블록 윗면으로 포물선을 그리며 뛰어올라 착지하고, 내려올 때는 자유낙하(거리 ∝ 시간²)로
+    점점 빨라집니다. 착지 순간 몸이 살짝 눌립니다.
+  · 블록 위에서 걸터앉아 콧노래(♪ ♫ 말풍선 + 싱글벙글 표정 + 몸 흔들기). 터치 전에는 무음으로
+    말풍선만, 첫 터치 뒤에는 짧은 차임 소리를 곁들입니다.
+  · 블록과 블록 사이를 뛰어 건너고, 측면에 닿으면 깜짝 놀란 표정 0.6초 뒤 방향을 바꿉니다.
+  · 기존 기능은 그대로: 발바닥 고유번호 000001 · 몸 크기 · 만세/손 핥기/하품 · 두 번 터치 듣기
 */
 (function () {
   'use strict';
@@ -88,6 +98,18 @@
     '@keyframes lg-bump{0%{transform:translate(0,0) rotate(0)}30%{transform:translate(-7px,-4px) rotate(-9deg)}60%{transform:translate(5px,0) rotate(6deg)}100%{transform:translate(0,0) rotate(0)}}',
     '#luna-guide.lg-sit .lg-pet img{animation:lg-sit 3.6s ease-in-out infinite}',
     '@keyframes lg-sit{0%,100%{transform:translateY(0) scale(1,1)}50%{transform:translateY(-1px) scale(1.01,.99)}}',
+    /* 블록 발판: 착지 반동 · 뛰는 자세 · 낙하 · 노래 흔들기 */
+    '#luna-guide.lg-land .lg-pet img{animation:lg-land .42s cubic-bezier(.3,.8,.4,1)}',
+    '@keyframes lg-land{0%{transform:scale(1.07,.9) translateY(3px)}55%{transform:scale(.97,1.05) translateY(-3px)}100%{transform:scale(1,1) translateY(0)}}',
+    '#luna-guide.lg-hop .lg-pet img{animation:lg-hop .5s ease-in-out infinite}',
+    '@keyframes lg-hop{0%,100%{transform:scale(1.02,.97) rotate(-2deg)}50%{transform:scale(.97,1.05) rotate(2deg)}}',
+    '#luna-guide.lg-fall .lg-pet img{animation:lg-fall .48s ease-in infinite}',
+    '@keyframes lg-fall{0%,100%{transform:scale(.99,1.035)}50%{transform:scale(1.035,.96)}}',
+    '#luna-guide.lg-sing .lg-pet img{animation:lg-sing 1.15s ease-in-out infinite}',
+    '@keyframes lg-sing{0%,100%{transform:translateY(0) rotate(-2.4deg) scale(1,1)}30%{transform:translateY(-4px) rotate(1.8deg) scale(.985,1.02)}62%{transform:translateY(1px) rotate(2.6deg) scale(1.01,.99)}}',
+    '#luna-guide.lg-sing .lg-bubble{border-color:rgba(223,189,105,.72)}',
+    '#luna-guide.lg-sing .lg-pet::before{content:"\u266A";position:absolute;right:4px;top:0;font-size:15px;line-height:1;color:#F2DEA9;pointer-events:none;animation:lg-note 1.7s ease-in-out infinite}',
+    '@keyframes lg-note{0%{opacity:0;transform:translateY(5px) rotate(-9deg)}28%{opacity:.95}100%{opacity:0;transform:translateY(-22px) rotate(12deg)}}',
     /* 공통 모델 자율 모션: 만세 · 손 핥기 · 하품 */
     '#luna-guide.lg-manse .lg-pet img{animation:lg-manse 1.15s ease-in-out}',
     '@keyframes lg-manse{0%,100%{transform:translateY(0) scale(1,1)}18%{transform:translateY(-4px) scale(.94,1.1)}44%{transform:translateY(-18px) scale(.96,1.09)}68%{transform:translateY(0) scale(1.07,.93)}86%{transform:translateY(-5px) scale(.99,1.02)}}',
@@ -109,6 +131,8 @@
     /* 말풍선 */
     '#luna-guide .lg-bubble{position:absolute;right:6px;bottom:186px;width:max-content;max-width:min(74vw,272px);padding:9px 12px;border:1px solid rgba(223,189,105,.55);border-radius:14px 14px 4px 14px;background:rgba(9,11,24,.94);color:#f3e7cf;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-size:12.5px;line-height:1.55;letter-spacing:0;opacity:0;transform:translateY(5px);transition:opacity .25s ease-out,transform .25s ease-out;pointer-events:none;white-space:normal;word-break:keep-all;box-shadow:0 14px 30px -18px #000}',
     '#luna-guide.lg-say .lg-bubble{opacity:1;transform:translateY(0)}',
+    /* 블록 위에 높이 올라가 머리 위가 막히면 말풍선을 옆(왼쪽)으로 붙입니다 */
+    '#luna-guide.lg-bub-low .lg-bubble{top:24px;bottom:auto;right:calc(100% - 26px);max-width:min(52vw,206px);border-radius:14px 4px 14px 14px;text-align:right}',
     /* 상시 버튼 */
     '#luna-ask{position:fixed;right:10px;bottom:calc(194px + env(safe-area-inset-bottom));z-index:99992;display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border:1px solid rgba(223,189,105,.52);border-radius:999px;background:rgba(9,11,24,.9);color:#F2DEA9;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-size:12px;letter-spacing:.02em;cursor:pointer;-webkit-tap-highlight-color:transparent;box-shadow:0 10px 26px -16px #000;transition:opacity .3s,transform .3s,border-color .3s}',
     '#luna-ask:active,#luna-ask:hover{border-color:rgba(223,189,105,.9);transform:translateY(-1px)}',
@@ -209,6 +233,9 @@
 
   function say(text, ms) {
     bubble.textContent = text;
+    /* 머리 위가 화면 밖이면 말풍선을 아래로 내립니다 */
+    var rt = root.getBoundingClientRect().top;
+    root.classList.toggle('lg-bub-low', rt < (bubble.offsetHeight || 44) + 24);
     root.classList.add('lg-say');
     document.body.classList.add('luna-talking');
     clearTimeout(sayTimer);
@@ -220,6 +247,7 @@
 
   var walkTimer = null;
   var FOOT = 8;                     /* 발끝 보정(px) */
+  var PERCH = 29;                   /* 그림 아래 투명 여백 — 블록에 올라설 때 이만큼 더 내려야 발이 윗면에 닿습니다 */
 
   function baseRect() {
     var r = root.getBoundingClientRect();
@@ -237,6 +265,9 @@
   }
 
   function moveTo(x, y, ms) {
+    if (typeof stopArc === 'function') stopArc();   /* 뛰는 중이면 궤도를 멈춥니다 */
+    if (typeof stopSing === 'function') stopSing();
+    onBlock = null;
     var c = clampXY({ x: x, y: y });
     x = c.x; y = c.y;
     var dx = x - pos.x;
@@ -396,6 +427,7 @@
   function state(t) { stateEl.textContent = t || ''; }
 
   function openSheet() {
+    if (typeof stopSing === 'function') stopSing();
     sheetOpen = true;
     document.body.classList.add('luna-open');
     setFace('listen');
@@ -661,60 +693,123 @@
     root.classList.add('lg-blink');
   }, 3400);
 
-  /* ───────────────────────── 블록(발판) 인식 · 자율 행동 ───────────────────────── */
-  /* 페이지의 모든 요소가 아니라 data-luna-block 이 붙은 핵심 블록만 발판으로 씁니다. */
+  /* ───────────────────────── 블록(발판) 자동 인식 · 중력 점프 · 노래 ───────────────────────── */
   var actTimer = null, jumpTimer = null, calmTimer = null, idleTimer = null, scrollSettle = null;
   var lastAct = 0;
+  var arcRaf = 0, singTimer = null, singLine = 0, onBlock = null, actSeq = 0;
+  var paused = false;               /* 자율 행동을 잠시 멈춥니다(검수·데모용) */
+  var userTouched = false;          /* 첫 터치 전에는 소리를 내지 않습니다 */
 
-  function lunaBlocks() {
-    var out = [], els = document.querySelectorAll('[data-luna-block]');
+  ['pointerdown', 'touchstart', 'keydown'].forEach(function (ev) {
+    window.addEventListener(ev, function () { userTouched = true; }, { passive: true });
+  });
+
+  /* ── 발판 후보 ──
+     data-luna-block 으로 표시한 핵심 블록과, 화면에 실제로 보이는 큰 제목·카드·버튼 덩어리를
+     함께 모읍니다. 작은 요소·화면 밖·화면 전체를 덮는 덩어리는 발판이 아닙니다. */
+  var BLOCK_SEL = '[data-luna-block], h1, h2, h3, .btn, .card, .tarot-card, .pick, .panel,' +
+    ' .draw-stage, .hero-stage, .msg, .prod, .why-card, .sns-card, .row, .pay, .notify-wrap';
+  var blockList = [], blockAt = 0;
+
+  function samePlace(a, b) {
+    var ix = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+    var iy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+    if (ix <= 0 || iy <= 0) return false;
+    var inter = ix * iy;
+    var smaller = Math.min(a.w * a.h, b.w * b.h);
+    return smaller > 0 && inter > smaller * 0.6;
+  }
+
+  function collectBlocks() {
+    var out = [], els = document.querySelectorAll(BLOCK_SEL);
     for (var i = 0; i < els.length; i++) {
-      var r = els[i].getBoundingClientRect();
-      if (r.width < 90 || r.height < 36) continue;
-      if (r.bottom < 90 || r.top > window.innerHeight - 60) continue;   /* 지금 화면에 보이는 블록만 */
-      out.push({ left: r.left, right: r.right, top: r.top, bottom: r.bottom, w: r.width, h: r.height });
+      var el = els[i];
+      if (el.closest && el.closest('#luna-guide,#luna-ask,#luna-sheet,#luna-dim')) continue;
+      if (el.closest && el.closest('[hidden]')) continue;
+      if (el.closest && el.closest('[data-luna="off"]')
+          && !el.hasAttribute('data-luna-block')) continue;
+      var r = el.getBoundingClientRect();
+      if (r.width < 90 || r.height < 34) continue;                       /* 너무 작은 요소 제외 */
+      if (r.top < 64 || r.bottom < 130) continue;                        /* 화면 위로 반쯤 나간 것 제외 */
+      if (r.top > window.innerHeight - 56) continue;                     /* 지금 화면에 보이는 것만 */
+      if (r.width > window.innerWidth * 0.97 && r.height > window.innerHeight * 0.72) continue;
+      var bl = {
+        el: el, left: r.left, right: r.right, top: r.top, bottom: r.bottom,
+        w: r.width, h: r.height,
+        /* 카드·패널처럼 면이 있는 덩어리를 먼저 고릅니다. 글자만 있는 제목은 뒤로. */
+        solid: !/^(H1|H2|H3|P|SPAN|EM|B|SMALL)$/.test(el.tagName)
+      };
+      var dup = false;
+      for (var k = 0; k < out.length; k++) {
+        if (samePlace(bl, out[k])) { dup = true; break; }                /* 겹치면 바깥 덩어리 하나만 */
+      }
+      if (!dup) out.push(bl);
+      if (out.length >= 14) break;
     }
+    out.sort(function (a, b) { return a.top - b.top; });
     return out;
   }
 
-  /* 본문 글자 위인지 확인 — 글이 있는 자리에는 앉지 않습니다 */
-  function textNear(px, py) {
-    var pts = [[px, py - 10], [px, py - 52], [px - 24, py - 28], [px + 24, py - 28]];
-    for (var i = 0; i < pts.length; i++) {
-      var els = document.elementsFromPoint(pts[i][0], pts[i][1]) || [];
-      for (var j = 0; j < els.length; j++) {
-        var el = els[j];
-        if (!el || !el.tagName) continue;
-        if (el.closest && el.closest('#luna-guide,#luna-ask,#luna-sheet,#luna-dim')) continue;
-        if (/^(P|H1|H2|H3|H4|LI|SPAN|B|I|EM|STRONG|A|BUTTON|LABEL|INPUT|TEXTAREA|SMALL)$/.test(el.tagName)) return true;
-      }
-    }
-    return false;
+  function blocks() {
+    if (Date.now() - blockAt < 1300) return blockList;
+    blockAt = Date.now();
+    blockList = collectBlocks();
+    return blockList;
+  }
+  function lunaBlocks() { return blocks(); }
+  function randomOf(list) { return list[Math.floor(Math.random() * list.length)]; }
+
+  /* 몸통이 차지할 사각형이 화면 안에 들어오는지 + 글자·버튼을 얼마나 가리는지 잽니다.
+     ownEl 을 주면 그 발판(자기가 앉은 블록) 안의 글자는 가려도 되는 것으로 봅니다. */
+  /* 요소의 상자(넓게 잡힌 블록) 대신 실제 글자가 놓인 줄 자리를 돌려줍니다. */
+  function textBoxes(el) {
+    try {
+      var rg = document.createRange();
+      rg.selectNodeContents(el);
+      var rs = rg.getClientRects();
+      if (rs && rs.length) return rs;
+    } catch (e) {}
+    return [el.getBoundingClientRect()];
   }
 
-  /* 캐릭터 몸통이 차지할 사각형이 본문 글자·버튼과 겹치는지 (정확 판정) */
-  function bodyClear(cx, feetY, allowArea) {
+  function coverAt(cx, feetY, ownEl) {
     var b = baseRect();
-    var w = b.w * 0.72, h = b.h * 0.86;
-    var left = cx - w / 2, right = cx + w / 2, top = feetY - h, bottom = feetY - 2;
-    if (right > window.innerWidth - 4 || left < 4) return false;
-    var lim = allowArea || 1000;
-    var els = document.querySelectorAll('main p, main li, main h1, main h2, main h3, main b, main a, main button, main span.chip-btn, footer p, footer a');
+    var bw = b.w * 0.72, bh = b.h * 0.86;
+    var left = cx - bw / 2, right = cx + bw / 2;
+    var top = feetY - bh, bottom = feetY - 2;
+    var res = { text: 0, ctl: 0, off: false };
+    if (right > window.innerWidth - 4 || left < 4) { res.off = true; return res; }
+    /* 본문뿐 아니라 위에 고정된 머리말(로고·버튼)과 아래 푸터도 가리면 안 됩니다. */
+    var els = document.querySelectorAll('main p, main li, main h1, main h2, main h3, main b, main a, main button, main span.chip-btn, header a, header button, header span, footer p, footer a');
     for (var i = 0; i < els.length; i++) {
       var el = els[i];
       if (el.closest('#luna-guide,#luna-ask,#luna-sheet')) continue;
       if (el.closest('[hidden]')) continue;
+      if (ownEl && ownEl.contains && ownEl.contains(el)) continue;
       if (!el.innerText || !el.innerText.trim()) continue;
-      var r = el.getBoundingClientRect();
-      if (r.width < 6 || r.height < 6) continue;
-      if (r.bottom < top || r.top > bottom || r.right < left || r.left > right) continue;
-      var ix = Math.min(r.right, right) - Math.max(r.left, left);
-      var iy = Math.min(r.bottom, bottom) - Math.max(r.top, top);
-      var isCtl = (el.tagName === 'A' || el.tagName === 'BUTTON' || el.classList.contains('chip-btn'));
-      if (ix * iy > (isCtl ? 240 : lim)) return false;
+      var isCtl = (el.tagName === 'A' || el.tagName === 'BUTTON'
+        || el.classList.contains('chip-btn'));
+      var rects = textBoxes(el);
+      for (var q = 0; q < rects.length; q++) {
+        var r = rects[q];
+        if (r.width < 6 || r.height < 6) continue;
+        if (r.bottom < top || r.top > bottom || r.right < left || r.left > right) continue;
+        var ix = Math.min(r.right, right) - Math.max(r.left, left);
+        var iy = Math.min(r.bottom, bottom) - Math.max(r.top, top);
+        if (isCtl) res.ctl += ix * iy; else res.text += ix * iy;
+      }
     }
-    return true;
+    return res;
   }
+
+  function bodyClear(cx, feetY, allowArea, ownEl) {
+    var c = coverAt(cx, feetY, ownEl);
+    if (c.off || c.ctl > 240) return false;
+    return c.text <= (allowArea || 1000);
+  }
+
+  /* 몸통 너비의 절반 — 이만큼은 화면 가장자리에서 떨어져야 몸이 잘리지 않습니다. */
+  function bodyHalfW() { return baseRect().w * 0.36 + 4; }
 
   function jump(ms) {
     root.classList.remove('lg-jump');
@@ -730,73 +825,324 @@
     setTimeout(function () { root.classList.remove('lg-sparkle'); }, 960);
   }
 
-  /* 블록 위에 폴짝 뛰어올라 걸터앉기 */
-  function clearAbove(px, topY) {         /* 블록 위 테두리에 앉았을 때 몸통이 가릴 자리에 글이 없는지 */
-    return !textNear(px, topY - 34) && !textNear(px, topY - 90);
+  /* ── 중력 이동 ──
+     뛰어오를 때는 포물선(위로 솟았다 내려앉는 궤적), 내려올 때는 자유낙하(거리 ∝ 시간²).
+     블록 윗면이 발판이고, 바닥으로 내려오면 다시 바닥입니다. */
+  function stopArc() {
+    if (arcRaf) { cancelAnimationFrame(arcRaf); arcRaf = 0; }
+    root.classList.remove('lg-hop', 'lg-fall');
   }
-  function sitOn(bl) {
-    var cands = [0.18, 0.82, 0.5, 0.34, 0.66, 0.12, 0.88];
+
+  function applyPos(x, y) {
+    pos = { x: x, y: y };
+    root.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+  }
+
+  function landFx() {                       /* 착지 반동 */
+    root.classList.remove('lg-land');
+    void root.offsetWidth;
+    root.classList.add('lg-land');
+    setTimeout(function () { root.classList.remove('lg-land'); }, 440);
+  }
+
+  function curFeet() {
+    var b = baseRect();
+    return { x: b.left + pos.x + b.w / 2, y: b.top + pos.y + b.h - FOOT };
+  }
+
+  /* 블록 윗면으로 뛰어오릅니다(포물선). */
+  function arcTo(px, py, apex, ms, done) {
+    stopArc();
+    clearTimeout(walkTimer);
+    var from = { x: pos.x, y: pos.y };
+    var to = clampXY(feetXY(px, py));
+    var dx = to.x - from.x, dy = to.y - from.y;
+    var dur = Math.max(160, ms || 640);
+    var up = apex == null ? Math.max(46, Math.abs(dy) * 0.4 + 30) : apex;
+    root.style.transitionDuration = '0ms';
+    root.classList.remove('lg-walk');
+    root.classList.add('lg-hop');
+    var t0 = 0;
+    function frame(ts) {
+      if (!t0) t0 = ts;
+      var p = Math.min(1, (ts - t0) / dur);
+      var e = p * p * (3 - 2 * p);                       /* 가속·감속 */
+      var y = from.y + dy * e - up * 4 * p * (1 - p);    /* 포물선 = 중력 궤적 */
+      applyPos(from.x + dx * e, y);
+      if (p < 1) { arcRaf = requestAnimationFrame(frame); return; }
+      arcRaf = 0;
+      root.classList.remove('lg-hop');
+      applyPos(to.x, to.y);
+      landFx();
+      if (done) done();
+    }
+    arcRaf = requestAnimationFrame(frame);
+  }
+
+  /* 아래로 자유낙하합니다(점점 빨라짐). */
+  function fallTo(px, py, done) {
+    stopArc();
+    clearTimeout(walkTimer);
+    var from = { x: pos.x, y: pos.y };
+    var to = clampXY(feetXY(px, py));
+    var dx = to.x - from.x, dy = to.y - from.y;
+    var dur = Math.max(240, Math.min(900, Math.sqrt(Math.max(40, dy)) * 30));
+    root.style.transitionDuration = '0ms';
+    root.classList.add('lg-fall');
+    var t0 = 0;
+    function frame(ts) {
+      if (!t0) t0 = ts;
+      var p = Math.min(1, (ts - t0) / dur);
+      applyPos(from.x + dx * p, from.y + dy * p * p);
+      if (p < 1) { arcRaf = requestAnimationFrame(frame); return; }
+      arcRaf = 0;
+      root.classList.remove('lg-fall');
+      applyPos(to.x, to.y);
+      landFx();
+      if (done) done();
+    }
+    arcRaf = requestAnimationFrame(frame);
+  }
+
+  /* 블록 윗면에 앉을 자리 — 가운데를 가리지 않고 테두리·모서리에 착지합니다. */
+  function seatOn(bl) {
+    /* 블록 윗면의 양쪽 모서리부터 봅니다. 가운데는 본문을 가리므로 쓰지 않습니다. */
+    var cands = [0.10, 0.90, 0.18, 0.82, 0.5];
+    var lim = bl.solid ? 2000 : 900;
+    var half = bodyHalfW();
+    var best = null;
+    var top = bl.top + 3 + PERCH;          /* 발 그림이 윗면에 닿는 자리 */
     for (var i = 0; i < cands.length; i++) {
       var cx = bl.left + bl.w * cands[i];
-      cx = Math.max(46, Math.min(window.innerWidth - 46, cx));
-      if (!bodyClear(cx, bl.top + 4, 6000)) continue;
-      var p = clampXY(feetXY(cx, bl.top + 4));
-      setFace('happy');
-      jump(620);
-      moveTo(p.x, p.y, 760);
-      setTimeout(function () {
-        if (busy || sheetOpen) return;
-        setFace(Math.random() < 0.5 ? 'idle' : 'happy');
-        root.classList.add('lg-sit');
-      }, 800);
-      clearTimeout(calmTimer);
-      calmTimer = setTimeout(function () { root.classList.remove('lg-sit'); }, 5400);
-      return true;
+      cx = Math.max(half, Math.min(window.innerWidth - half, cx));
+      var c = coverAt(cx, top, bl.el);
+      if (c.off || c.ctl > 240) continue;         /* 버튼·입력은 절대 가리지 않습니다 */
+      if (c.text <= lim) return { x: cx, y: top };
+      if (!best || c.text < best.text) best = { x: cx, y: top, text: c.text };
     }
-    return false;
+    /* 아주 붐비는 자리만 아니면 가장 덜 가리는 모서리에 내려앉습니다. */
+    if (best && best.text <= 5200) return { x: best.x, y: best.y };
+    return null;
+  }
+
+  /* 면이 있는 덩어리를 먼저, 없으면 글자 덩어리라도 씁니다. 순서는 화면 위에서 아래로. */
+  function bySolid(list) {
+    var solid = list.filter(function (b) { return b.solid; });
+    return solid.length ? solid : list.slice();
+  }
+
+  function shuffled(list) {
+    var a = list.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
+  /* 블록 위에 폴짝 뛰어올라 걸터앉기 */
+  function sitOn(bl) {
+    var p = seatOn(bl);
+    if (!p) return false;
+    onBlock = bl;
+    setFace('happy');
+    arcTo(p.x, p.y, 72, 620, function () {
+      if (busy || sheetOpen) return;
+      root.classList.add('lg-sit');
+      setFace(Math.random() < 0.5 ? 'idle' : 'happy');
+      clearTimeout(calmTimer);
+      calmTimer = setTimeout(function () {
+        root.classList.remove('lg-sit');
+        if (!busy && !sheetOpen) setFace('idle');
+      }, 5400);
+    });
+    return true;
+  }
+
+  /* ── 노래 ── */
+  var LYRICS = [
+    '♪ ♫ 흥얼흥얼~',
+    '♪ 라라라, 오늘의 카드는 사랑이야 ♫',
+    '♫ 냥, 냥냥 ♪',
+    '♪ 달빛 아래서 한 소절 ♫',
+    '♪ ♫ 음~ 흥~ (콧노래)'
+  ];
+  var audioCtx = null;
+
+  /* 터치 뒤에만, 아주 짧고 작게 곁들이는 차임 */
+  function chime(step) {
+    if (!soundOn || !userTouched) return;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      var c = audioCtx;
+      if (c.state === 'suspended' && c.resume) c.resume();
+      var o = c.createOscillator();
+      var g = c.createGain();
+      o.type = 'sine';
+      o.frequency.value = [659.25, 783.99, 880, 1046.5][step % 4];
+      g.gain.setValueAtTime(0.0001, c.currentTime);
+      g.gain.linearRampToValueAtTime(0.045, c.currentTime + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 0.3);
+      o.connect(g);
+      g.connect(c.destination);
+      o.start();
+      o.stop(c.currentTime + 0.32);
+    } catch (e) {}
+  }
+
+  function stopSing() {
+    clearTimeout(singTimer);
+    singTimer = null;
+    root.classList.remove('lg-sing', 'lg-sit');
+  }
+
+  function humStep() {
+    if (busy || sheetOpen || document.hidden) { stopSing(); return; }
+    var line = LYRICS[singLine % LYRICS.length];
+    singLine++;
+    setFace(singLine % 3 === 0 ? 'happy' : 'idle');
+    say(line, 2100);
+    chime(singLine);
+    singTimer = setTimeout(humStep, 2200);
+  }
+
+  /* 블록 위에 걸터앉아 콧노래를 부르고, 마치면 다른 블록으로 뛰거나 바닥으로 내려옵니다. */
+  function sitAndSing(bl) {
+    var p = seatOn(bl);
+    if (!p) return false;
+    var my = ++actSeq;
+    stopSing();
+    onBlock = bl;
+    setFace('happy');
+    arcTo(p.x, p.y, 74, 620, function () {
+      if (my !== actSeq || busy || sheetOpen) return;
+      root.classList.add('lg-sit');
+      clearTimeout(calmTimer);
+      calmTimer = setTimeout(function () {
+        root.classList.remove('lg-sit');
+        if (!busy && !sheetOpen && !root.classList.contains('lg-sing')) setFace('idle');
+      }, 14000);
+      setTimeout(function () {
+        if (my !== actSeq || busy || sheetOpen || document.hidden) return;
+        root.classList.add('lg-sing');
+        singLine = Math.floor(Math.random() * LYRICS.length);
+        singTimer = setTimeout(humStep, 240);
+      }, reduceMotion ? 0 : 520);
+      setTimeout(function () {
+        if (my !== actSeq) return;
+        stopSing();
+        if (busy || sheetOpen) return;
+        var others = blocks().filter(function (b) { return b !== bl && b.solid; });
+        if (others.length && Math.random() < 0.55 && hopTo(shuffled(bySolid(others))[0])) return;
+        fallDown();
+      }, 7200 + Math.random() * 3000);
+    });
+    return true;
+  }
+
+  /* 블록과 블록 사이를 뛰어 건너갑니다. 너무 먼 곳은 무리하지 않습니다. */
+  function hopTo(bl) {
+    if (!bl) return false;
+    var p = seatOn(bl);
+    if (!p) return false;
+    var my = ++actSeq;
+    stopSing();
+    var f = curFeet();
+    var dist = Math.sqrt(Math.pow(p.x - f.x, 2) + Math.pow(p.y - f.y, 2));
+    if (dist > Math.max(380, window.innerHeight * 0.58)) return false;
+    var rise = Math.max(0, f.y - p.y);
+    onBlock = bl;
+    setFace(p.x > f.x ? 'right' : 'left');
+    arcTo(p.x, p.y, Math.max(58, rise * 0.45 + 48),
+      Math.max(420, Math.min(900, dist * 1.45)), function () {
+        if (my !== actSeq) return;
+        onBlock = bl;
+        if (busy || sheetOpen) return;
+        setFace(Math.random() < 0.6 ? 'happy' : 'idle');
+        root.classList.add('lg-sit');
+        clearTimeout(calmTimer);
+        calmTimer = setTimeout(function () {
+          root.classList.remove('lg-sit');
+          if (!busy && !sheetOpen) setFace('idle');
+        }, 3400);
+      });
+    return true;
+  }
+
+  /* 블록에서 바닥으로 내려옵니다(자유낙하). */
+  function fallDown() {
+    stopSing();
+    var f = curFeet();
+    var side = Math.random() < 0.5 ? -72 : 72;
+    var px = Math.max(46, Math.min(window.innerWidth - 46, f.x + side));
+    var floorY = window.innerHeight - 10;
+    onBlock = null;
+    setFace('surprised');
+    fallTo(px, floorY, function () {
+      if (busy || sheetOpen) return;
+      setFace('happy');
+      setTimeout(function () { if (!busy && !sheetOpen) setFace('idle'); }, 900);
+    });
   }
 
   /* 블록 위 테두리를 사뿐히 걸어가기 */
   function walkAcross(bl) {
+    stopSing();
     root.classList.remove('lg-sit', 'lg-sleep');
+    if (!bl) return;
     var dir = Math.random() < 0.5 ? 1 : -1;
+    var topY = bl.top + 3 + PERCH;
     var startX = dir > 0 ? bl.left + 34 : bl.right - 34;
     var endX = dir > 0 ? bl.right - 34 : bl.left + 34;
     if (Math.abs(endX - startX) < 90) return;
-    if (!bodyClear(startX, bl.top + 4, 1800) && !bodyClear(endX, bl.top + 4, 1800)) return;
-    var p0 = clampXY(feetXY(startX, bl.top + 4));
-    setFace(dir > 0 ? 'right' : 'left');
-    moveTo(p0.x, p0.y, 460);
-    root.classList.add('lg-walk');
-    var steps = 3;
-    for (var i = 1; i <= steps; i++) {
-      (function (i) {
-        setTimeout(function () {
-          if (busy || sheetOpen) { root.classList.remove('lg-walk'); return; }
-          var px = startX + (endX - startX) * (i / steps);
-          if (!bodyClear(px, bl.top + 4, 1800)) { root.classList.remove('lg-walk'); return; }
-          var p = clampXY(feetXY(px, bl.top + 4));
-          setFace(dir > 0 ? 'right' : 'left');
-          moveTo(p.x, p.y, 600);
-          if (i === steps) {
-            setTimeout(function () {
+    if (!bodyClear(startX, topY, 1800, bl.el)
+        && !bodyClear(endX, topY, 1800, bl.el)) return;
+    onBlock = bl;
+    arcTo(startX, topY, 40, 480, function () {
+      root.classList.add('lg-walk');
+      var steps = 3;
+      for (var i = 1; i <= steps; i++) {
+        (function (i) {
+          setTimeout(function () {
+            if (busy || sheetOpen) { root.classList.remove('lg-walk'); return; }
+            var px = startX + (endX - startX) * (i / steps);
+            if (!bodyClear(px, topY, 1800, bl.el)) {
               root.classList.remove('lg-walk');
-              if (!busy) setFace('happy');
-            }, 640);
-          }
-        }, 520 + i * 620);
-      })(i);
-    }
+              return;
+            }
+            var p = clampXY(feetXY(px, topY));
+            setFace(dir > 0 ? 'right' : 'left');
+            moveTo(p.x, p.y, 600);
+            if (i === steps) {
+              setTimeout(function () {
+                root.classList.remove('lg-walk');
+                if (!busy) setFace('happy');
+              }, 640);
+            }
+          }, 260 + i * 600);
+        })(i);
+      }
+    });
   }
 
-  /* 블록 옆에 톡 부딪혀 깜짝 놀라고 방향 바꾸기 */
+  /* 블록 옆에 톡 부딪혀 깜짝 놀라고(0.6초) 방향 바꾸기 */
   function bumpInto(bl) {
+    stopSing();
+    var half = bodyHalfW();
+    /* 몸이 화면 안에 들어오는 쪽부터 보고, 글자를 가리지 않는 쪽으로 다가갑니다. */
     var fromLeft = bl.left > window.innerWidth * 0.42;
-    var px = fromLeft ? bl.left - 44 : bl.right + 44;
-    px = Math.max(44, Math.min(window.innerWidth - 44, px));
+    var cand = fromLeft ? [bl.left - 40, bl.right + 40] : [bl.right + 40, bl.left - 40];
+    var px = null;
     var py = Math.max(120, Math.min(window.innerHeight - 46, bl.top + bl.h * 0.45));
+    for (var i = 0; i < cand.length; i++) {
+      var tx = Math.max(half, Math.min(window.innerWidth - half, cand[i]));
+      if (bodyClear(tx, py, 1500)) { px = tx; fromLeft = cand[i] < bl.left; break; }
+    }
+    if (px === null) { roam(); return; }
     var p = clampXY(feetXY(px, py));
-    if (!bodyClear(px, py, 1500)) { roam(); return; }
+    onBlock = null;
     moveTo(p.x, p.y, 800);
     setTimeout(function () {
       if (busy || sheetOpen) return;
@@ -810,12 +1156,14 @@
         setFace(fromLeft ? 'left' : 'right');
         moveTo(back.x, back.y, 460);
         setTimeout(function () { if (!busy) setFace('idle'); }, 520);
-      }, 540);
+      }, 620);
     }, 860);
   }
 
   /* 빈 자리로 자유롭게 산책 */
   function roam() {
+    stopSing();
+    onBlock = null;
     for (var t = 0; t < 16; t++) {
       var px = 40 + Math.random() * (window.innerWidth - 80);
       var py = 120 + Math.random() * (window.innerHeight - 230);
@@ -829,35 +1177,40 @@
 
   function act() {
     lastAct = Date.now();
-    root.classList.remove('lg-sleep', 'lg-sit');
-    var bl = lunaBlocks();
+    root.classList.remove('lg-sleep');
+    var bl = blocks();
     var r = Math.random();
-    if (bl.length && r < 0.40) {
-      /* 위에 글이 없는 블록을 골라 앉기, 없으면 산책 */
-      for (var i = 0; i < bl.length; i++) {
-        var pick = bl[(Math.floor(Math.random() * bl.length) + i) % bl.length];
-        if (sitOn(pick)) return;
-      }
-      roam();
-      return;
+    if (bl.length && r < 0.30) {           /* 블록 위에 올라앉아 콧노래 */
+      var order = shuffled(bySolid(bl));
+      for (var i = 0; i < order.length; i++) if (sitAndSing(order[i])) return;
     }
-    if (bl.length && r < 0.58) { walkAcross(bl[Math.floor(Math.random() * bl.length)]); return; }
-    if (bl.length && r < 0.74) { bumpInto(bl[Math.floor(Math.random() * bl.length)]); return; }
+    if (bl.length && r < 0.38) {           /* 올라앉아 조용히 쉬기 */
+      var quiet = shuffled(bySolid(bl));
+      for (var q = 0; q < quiet.length; q++) if (sitOn(quiet[q])) return;
+    }
+    if (bl.length && r < 0.52) {           /* 블록에서 블록으로 점프 */
+      var list = shuffled(bySolid(bl));
+      for (var k = 0; k < list.length; k++) if (hopTo(list[k])) return;
+    }
+    if (bl.length && r < 0.64) { walkAcross(bySolid(bl)[0]); return; }
+    if (bl.length && r < 0.74) { bumpInto(randomOf(bl)); return; }
     if (r < 0.88) {
       /* 게임 캐릭터처럼 점프 · 만세 · 손 핥기 · 하품 · 갸웃을 자율로 섞습니다. */
       var kinds = ['jump', 'manse', 'lick', 'yawn', 'tilt'];
-      var k = kinds[Math.floor(Math.random() * kinds.length)];
-      if (k === 'jump') { setFace(Math.random() < 0.5 ? 'happy' : 'idle'); jump(620); return; }
-      motion(k);
+      var kk = kinds[Math.floor(Math.random() * kinds.length)];
+      if (kk === 'jump') { setFace(Math.random() < 0.5 ? 'happy' : 'idle'); jump(620); return; }
+      motion(kk);
       return;
     }
+    if (onBlock) { fallDown(); return; }
     roam();
   }
 
   function scheduleAct() {
     clearTimeout(actTimer);
     actTimer = setTimeout(function () {
-      if (!document.hidden && !busy && !sheetOpen && !reduceMotion && Date.now() - lastAct > 2600) act();
+      if (!paused && !document.hidden && !busy && !sheetOpen && !reduceMotion
+          && Date.now() - lastAct > 2600) act();
       scheduleAct();
     }, 4200 + Math.random() * 4400);
   }
@@ -866,7 +1219,8 @@
   /* 혹시 글자 위에 서 있으면 스스로 비켜서기 */
   setInterval(function () {
     if (document.hidden || busy || sheetOpen || reduceMotion) return;
-    if (root.classList.contains('lg-walk') || root.classList.contains('lg-jump') || root.classList.contains('lg-sit')) return;
+    if (arcRaf || root.classList.contains('lg-walk') || root.classList.contains('lg-jump')
+        || root.classList.contains('lg-sit') || root.classList.contains('lg-sing')) return;
     var b = baseRect();
     var cx = b.left + pos.x + b.w / 2;
     var feet = b.top + pos.y + b.h - FOOT;
@@ -879,6 +1233,7 @@
 
   /* 스크롤이 멈추면 갸웃 — "여기 볼 게 있나?" */
   window.addEventListener('scroll', function () {
+    blockAt = 0;                       /* 스크롤하면 발판 자리를 다시 잽니다 */
     clearTimeout(scrollSettle);
     if (root.classList.contains('lg-say')) return;
     scrollSettle = setTimeout(function () {
@@ -932,7 +1287,7 @@
     if (Math.random() < 0.6) say(mutters[Math.floor(Math.random() * mutters.length)], 2800);
   }, 15000);
 
-  window.addEventListener('resize', function () { home(200); });
+  window.addEventListener('resize', function () { blockAt = 0; home(200); });
 
   /* 리딩 영역에 처음 닿으면 먼저 말을 걸어 봅니다 */
   var greetedReading = false;
@@ -1035,6 +1390,20 @@
     guard: pillGuard,
     blocks: lunaBlocks,
     act: act,
+    singOn: sitAndSing,
+    hopTo: hopTo,
+    walkOn: walkAcross,
+    bump: bumpInto,
+    sing: function (i) {
+      var list = blocks();
+      if (!list.length) return false;
+      return sitAndSing(list[i == null ? 0 : i % list.length]);
+    },
+    onBlock: function () { return onBlock; },
+    pause: function (v) {
+      paused = !!v;
+      if (paused) { stopArc(); stopSing(); }
+    },
     hide: function () { root.style.display = 'none'; pill.style.display = 'none'; },
     show: function () { root.style.display = ''; pill.style.display = ''; }
   };
