@@ -168,7 +168,7 @@ export function isSensitiveText(raw) {
   const digits = t.replace(/[^0-9]/g, '');
   if (/(생년월일|주민번호)/.test(t) && digits.length >= 6) return true;
   // 카드 뒷자리·끝자리만 말해도 막는다 (부분 카드번호)
-  if (/(카드|card)/i.test(t) && /(뒷자리|끝자리|뒷면|마지막|last)/i.test(t) && digits.length >= 3) return true;
+  if (/(카드|card)/i.test(t) && /(뒷자리|끝자리|뒷면|마지막|last)/i.test(t) && (digits.length >= 3 || /(알려|뭐|숫자|번호|기억|검색)/.test(t))) return true;   // 숫자 없이 "카드 뒷면 숫자 알려줘"라고 물어도 막는다
   if (/(?:\*{2,}[\s.-]?\d{4}|\d{4}[\s.-]?\*{2,})/.test(t)) return true;   // 가려진 카드번호 조각
   // 전화번호: 점·하이픈·띄어쓰기 구분 모두 (010.1234.5678, 02-123-4567 등)
   if (/(?:\+?82[\s.-]?)?0?1[016789][\s.-]?\d{3,4}[\s.-]\d{4}(?!\d)/.test(t)) return true;
@@ -247,8 +247,11 @@ export function parseLocal(raw, opts = {}) {
   // 단, "딸기 열어줘"(자기 앱 열기)는 이름을 떼지 않는다.
   const text = /^(?:딸기|몽글이|동치미)\s*(?:앱)?\s*(?:좀\s*)?(?:열어|켜|실행|틀어|보여)/.test(rawText)
     ? rawText : stripWakePrefix(rawText, opts.petName);
+  // 카톡으로 보낼 문장 속 말은 명령이 아니다. "엄마한테 버스 언제 와냐고 보내줘"를
+  // 교통 안내로, "패드 화면 보여줘라고 보내줘"를 기기 틀로 실행하지 않는다.
+  const inKakaoMsg = kakaoSend && !malgoBeforeKakao;
   // 기기 틀은 아이폰 화면 안 테스트(딸기) 전용이다. 실제 삼성 무파·웹 루나에서는 열지 않는다.
-  const frameCmd = parseDeviceFrame(text);
+  const frameCmd = inKakaoMsg ? null : parseDeviceFrame(text);
   if (frameCmd) {
     if (opts.surface && opts.surface !== 'dalgi') return { action: 'feature_off', feature: 'deviceFrame' };
     return frameCmd;
@@ -258,16 +261,16 @@ export function parseLocal(raw, opts = {}) {
   // 목록 지우기·빼기는 기억 지우기로 새지 않게 목록 기능을 먼저 본다.
   if (feat && /^(?:habit|today|shopping|todo)_/.test(feat.action)) return feat;
   // 기억 명령은 앱 이름보다 먼저 ("카톡은 자주 써 기억해줘"가 앱 열기로 새지 않게)
-  const memo = parseMemory(text);
+  const memo = inKakaoMsg ? null : parseMemory(text);
   if (memo) return memo;
   // 로또·복권 당첨 번호는 예측하지 않는다. 버스 번호로 오인하지도 않는다.
-  if (/(로또|복권|당첨\s*번호)/.test(text) && /(번호|뽑|예측|당첨|알려|추천)/.test(text)) return { action: 'lotto_guard' };
+  if (!inKakaoMsg && /(로또|복권|당첨\s*번호)/.test(text) && /(번호|뽑|예측|당첨|알려|추천)/.test(text)) return { action: 'lotto_guard' };
   if (feat) return feat;
   // 교통 안내는 동치미 앱(무파·딸기) 전용이다. 웹 안내 루나에서는 열지 않는다.
   if (opts.surface === 'luna' && (parseTransit(text) || parseBus(text) || parseSubway(text))) {
     return { action: 'feature_off', feature: 'transit' };
   }
-  if (opts.surface !== 'luna') {
+  if (!inKakaoMsg && opts.surface !== 'luna') {
     const transit = parseTransit(text);
     if (transit) return transit;
     const bus = parseBus(text);
@@ -276,19 +279,19 @@ export function parseLocal(raw, opts = {}) {
     if (sub) return sub;
   }
 
-  const later = text.match(/^(\d+)\s*(시간|분|초)\s*(?:뒤|후)에\s*(.+)$/);
+  const later = inKakaoMsg ? null : text.match(/^(\d+)\s*(시간|분|초)\s*(?:뒤|후)에\s*(.+)$/);
   if (later && !/(알려|깨워|말해)/.test(later[3])) {
     const ms = Number(later[1]) * (later[2] === '시간' ? 3600000 : later[2] === '분' ? 60000 : 1000);
     if (ms >= 3000 && ms <= 12 * 3600000) return { action: 'later_guide', ms, label: `${later[1]}${later[2]}`, task: later[3].trim().slice(0, 40) };
   }
   // 0-1) 전화: "엄마에게 전화해줘", "엄마한테 전화 걸어줘"
-  let pm = text.match(/^(.+?)\s*(?:에게|한테|께)\s*(?:전화|통화)\s*(?:를\s*)?(?:걸어|해|연결해)/);
+  let pm = inKakaoMsg ? null : text.match(/^(.+?)\s*(?:에게|한테|께)\s*(?:전화|통화)\s*(?:를\s*)?(?:걸어|해|연결해)/);
   if (pm && pm[1].trim()) return { action: 'phone_call', recipient: pm[1].trim() };
 
   // 0-2) 단축어: "주차등록 단축어 있어", "주차등록 단축어 실행해줘"
-  let sm = text.match(/^(.+?)\s*단축어\s*(?:가\s*)?(?:있어|만들었어|등록했어|기억해)/);
+  let sm = inKakaoMsg ? null : text.match(/^(.+?)\s*단축어\s*(?:가\s*)?(?:있어|만들었어|등록했어|기억해)/);
   if (sm && sm[1].trim()) return { action: 'register_shortcut', name: sm[1].trim() };
-  sm = text.match(/^(.+?)\s*단축어\s*(?:를\s*)?(?:실행|눌러|열어|켜)/);
+  sm = inKakaoMsg ? null : text.match(/^(.+?)\s*단축어\s*(?:를\s*)?(?:실행|눌러|열어|켜)/);
   if (sm && sm[1].trim()) return { action: 'shortcut_run', name: sm[1].trim() };
 
   // 1) 카카오톡 보내기: "카톡으로 엄마한테 오늘 늦는다고 보내줘", "엄마한테 카톡으로 ~ 보내줘"
@@ -447,6 +450,9 @@ export const SUBWAY_DIRECTIONS = ['잠실', '신도림'];
 export function parseTransit(text) {
   const t = String(text || '').trim();
   if (!t) return null;
+  // 버스·지하철 이름만 말해도 안내로 이어진다(실제 도착 분은 지어내지 않는다).
+  if (/^(?:버스|버스\s*안내|교통\s*안내)$/.test(t)) return { action: 'transit', step: 'bus', no: '5627', dir: 'guro', station: TRANSIT_STATION, subDir: '' };
+  if (/^(?:지하철|전철|지하철\s*안내)$/.test(t)) return { action: 'transit', step: 'direction', station: TRANSIT_STATION, subDir: '' };
   const subDir = /(잠실|사당|강남)/.test(t) ? '잠실' : (/(신도림|홍대|성수)/.test(t) ? '신도림' : '');
   // 역에 도착했다고 하면 방향부터 묻는다.
   if (/(역에|역\s|구로디지털단지)/.test(t) && /(도착했|도착\s*했|왔어|내렸|도착이야|도착\s*$)/.test(t)) {
@@ -478,6 +484,9 @@ export function parseTransit(text) {
 // 버스 도착: "5627 언제 도착해?", "5627번 버스 몇 분 남았어", "143번 언제 와"
 export function parseBus(raw) {
   const text = raw.trim();
+  // 버스 번호만 말해도(5627, 143) 노선 검색·도착 화면으로 이어진다.
+  const bareNo = text.match(/^([A-Za-z]?[0-9]{3,4}(?:-[0-9]{1,2})?)$/);
+  if (bareNo) return { action: 'bus', no: bareNo[1], dir: '' };
   if (!/(언제|몇\s*분|도착|남았|방향|정류장|타고|오(?:냐|니|나|는지|고\s*있)|와\??$|버스|번)/.test(text)) return null;
   const m = text.match(/(?:^|[^0-9A-Za-z])((?:[A-Za-z])?[0-9]{2,4}(?:-[0-9]{1,2})?)(?![0-9]|\s*(?:년|월|일|시|원|개|살|층|호|분))\s*번?\s*(?:버스)?/);
   if (!m) return null;
@@ -1243,6 +1252,7 @@ export function parseCompanion(text) {
   if (/^(?:점프|뛰어)(?:해줘|해|해\s*주세요)?$/.test(t)) return { action: 'action_request', kind: 'jump' };
   if (/^손\s*흔들어(?:줘|주세요)?$/.test(t)) return { action: 'action_request', kind: 'wave' };
   if (/^기지개(?:\s*켜줘|\s*켜|\s*켜\s*주세요)?$/.test(t)) return { action: 'action_request', kind: 'stretch' };
+  if (/^(?:인사해줘|인사해|고개\s*숙여줘|꾸벅\s*인사해줘)$/.test(t)) return { action: 'action_request', kind: 'bow' };
   // 응원·인사: 짧게 대답하고 춤추듯 반응한다(의료·투자 조언 없음).
   if (/^(?:응원해줘|응원해|힘내라고\s*해줘|힘내라고\s*말해줘)$/.test(t)) return { action: 'cheer', kind: 'cheer' };
   if (/^(?:잘\s*자|잘\s*자요|굿나잇)$/.test(t)) return { action: 'cheer', kind: 'night' };
@@ -1260,6 +1270,8 @@ export function parseCompanion(text) {
   }
   if (/^(?:칭찬해줘|칭찬해|칭찬\s*해줘)$/.test(t)) return { action: 'cheer', kind: 'praise' };
   if (/^(?:위로해줘|위로해|위로\s*해줘)$/.test(t)) return { action: 'cheer', kind: 'comfort' };
+  if (/^(?:생일\s*축하해줘|생일\s*축하해|생일\s*축하\s*노래\s*불러줘)$/.test(t)) return { action: 'cheer', kind: 'birthday' };
+  if (/^(?:축하해줘|축하해|축하\s*인사해줘)$/.test(t)) return { action: 'cheer', kind: 'congrats' };
   if (/^(?:명언|좋은\s*말|격언)(?:\s*(?:하나|한\s*마디))?\s*(?:해줘|해|말해줘|들려줘)?$/.test(t)) return { action: 'fun_line', kind: 'quote' };
   if (/^(?:농담|웃긴\s*이야기|재밌는\s*이야기)(?:\s*(?:하나))?\s*(?:해줘|해|말해줘|들려줘)?$/.test(t)) return { action: 'fun_line', kind: 'joke' };
   if (/^초성\s*퀴즈(?:\s*(?:하나))?\s*(?:내줘|내|풀자|하자)?$/.test(t)) return { action: 'fun_line', kind: 'chosung' };
@@ -1268,6 +1280,7 @@ export function parseCompanion(text) {
   if (/^(?:수수께끼)(?:\s*(?:하나))?\s*(?:내줘|내|풀자|하자)?$/.test(t)) return { action: 'fun_line', kind: 'riddle' };
   if (/^(?:이야기|동화)(?:\s*(?:하나))?\s*(?:해줘|해|말해줘|들려줘)$/.test(t)) return { action: 'fun_line', kind: 'story' };
   if (/^노래\s*(?:불러줘|불러|해줘)$/.test(t)) return { action: 'fun_line', kind: 'song' };
+  if (/^(?:혀\s*꼬이는\s*말|발음\s*연습|잰말놀이)(?:\s*(?:하나))?\s*(?:해줘|해|들려줘|하자)?$/.test(t)) return { action: 'fun_line', kind: 'tongue' };
   if (/^(?:퀴즈|문제)(?:\s*(?:하나))?\s*(?:내줘|내|풀자|하자)?$/.test(t)) return { action: 'fun_line', kind: 'quiz' };
   if (/^(?:심심해|심심하다|심심해요)$/.test(t)) return { action: 'empathy', kind: 'bored' };
   if (/^(?:졸려|졸리다|졸려요|졸음\s*와)(?:\s*죽겠어)?$/.test(t)) return { action: 'empathy', kind: 'sleepy' };
@@ -1275,6 +1288,8 @@ export function parseCompanion(text) {
   if (/^(?:배고파|배고프다|배고파요)$/.test(t)) return { action: 'empathy', kind: 'hungry' };
   if (/^(?:추워|춥다|추워요)$/.test(t)) return { action: 'empathy', kind: 'cold' };
   if (/^(?:더워|덥다|더워요)$/.test(t)) return { action: 'empathy', kind: 'hot' };
+  if (/^(?:외로워|외롭다|외로워요|혼자\s*있기\s*싫어)$/.test(t)) return { action: 'empathy', kind: 'lonely' };
+  if (/^(?:화나|화난다|짜증나|짜증난다|열받아)$/.test(t)) return { action: 'empathy', kind: 'angry' };
   if (/^스톱워치\s*(?:시작해줘|시작해|켜줘|켜|해줘)?$/.test(t)) return { action: 'device_guide', kind: 'stopwatch' };
   if (/^(?:손전등|후레시|플래시)\s*(?:켜줘|켜|꺼줘|꺼)$/.test(t)) return { action: 'device_guide', kind: 'flashlight' };
   if (/^(?:와이파이|wifi)\s*(?:켜줘|켜|꺼줘|꺼)$/i.test(t)) return { action: 'device_guide', kind: 'wifi' };
@@ -1285,6 +1300,8 @@ export function parseCompanion(text) {
   if (/^(?:핫스팟|개인용\s*핫스팟)\s*(?:켜줘|켜|꺼줘|꺼)$/.test(t)) return { action: 'device_guide', kind: 'hotspot' };
   if (/^(?:캡처|스크린샷|화면\s*캡처)\s*(?:어떻게\s*(?:해|찍어|하는\s*거야)|해줘|찍어줘)?$/.test(t)) return { action: 'device_guide', kind: 'screenshot' };
   if (/^(?:데이터|모바일\s*데이터)\s*(?:켜줘|켜|꺼줘|꺼)$/.test(t)) return { action: 'device_guide', kind: 'data' };
+  if (/^(?:다크\s*모드|어두운\s*화면)\s*(?:켜줘|켜|꺼줘|꺼)$/.test(t)) return { action: 'device_guide', kind: 'darkmode' };
+  if (/^(?:방해금지(?:\s*모드)?)\s*(?:켜줘|켜|꺼줘|꺼)?$/.test(t)) return { action: 'device_guide', kind: 'dnd' };
   if (/^(?:볼륨|소리)\s*(?:올려줘|올려|내려줘|내려|줄여줘|줄여|키워줘|키워)$/.test(t)) return { action: 'device_guide', kind: 'volume' };
   if (/^(?:배터리|배터리\s*잔량)\s*(?:몇\s*퍼센트야|얼마나\s*남았어|알려줘|알려)?$/.test(t)) return { action: 'device_guide', kind: 'battery' };
   if (/^(?:달러\s*)?환율\s*(?:알려줘|알려|얼마야|봐줘)?$/.test(t)) return { action: 'info_search', query: '달러 환율' };

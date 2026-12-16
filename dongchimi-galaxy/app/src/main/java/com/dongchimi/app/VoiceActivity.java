@@ -61,6 +61,8 @@ public class VoiceActivity extends Activity {
     private boolean micGuideSpoken = false;
     private static final int REQ_MIC = 21;
     private String pendingCallWho;
+    private boolean pendingTextFallback = false;
+    private boolean pendingCallWaiting = false;
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     private int dp(float v) {
@@ -194,44 +196,7 @@ public class VoiceActivity extends Activity {
         String pendingWho = getIntent() == null ? null
                 : getIntent().getStringExtra("pending_call_who");
         if (pendingWho != null && !pendingWho.isEmpty()) {
-            // 플로팅에서 "엄마한테 전화 걸어줘"를 듣고 넘어온 경우입니다.
-            // 연락처 허용을 물어보고, 허용하면 바로 다시 찾아 전화 앱을 엽니다.
-            handled = true;
-            pendingCallWho = pendingWho;
-            status.setText(pendingWho + " 연락처를 찾을게요.");
-            if (checkSelfPermission(Manifest.permission.READ_CONTACTS)
-                    != PackageManager.PERMISSION_GRANTED) {
-                new AlertDialog.Builder(this)
-                        .setTitle("연락처 허용이 필요해요")
-                        .setMessage(pendingWho + " 번호를 찾아 전화 앱을 열려면 "
-                                + "연락처 허용이 필요해요. 연락처는 밖으로 보내지 않아요.")
-                        .setPositiveButton("허용 물어보기", (d, w) ->
-                                requestPermissions(new String[]{
-                                        Manifest.permission.READ_CONTACTS}, 22))
-                        .setNegativeButton("연락처에서 고르기", (d, w) -> {
-                            try {
-                                startActivity(new Intent(Intent.ACTION_PICK,
-                                        android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI));
-                            } catch (Exception ignored) { }
-                            finish();
-                        })
-                        .setOnCancelListener(d -> finish())
-                        .show();
-            } else {
-                String number = Commands.findContactNumber(this, pendingWho);
-                if (number != null && !number.isEmpty()) {
-                    Intent dial = new Intent(Intent.ACTION_DIAL,
-                            android.net.Uri.parse("tel:" + number));
-                    dial.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    try { startActivity(dial); } catch (Exception ignored) { }
-                } else {
-                    try {
-                        startActivity(new Intent(Intent.ACTION_PICK,
-                                android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI));
-                    } catch (Exception ignored) { }
-                }
-                finish();
-            }
+            startPendingCall(pendingWho);
         } else if (getIntent() != null && getIntent().getBooleanExtra("text_fallback", false)) {
             // 음성을 못 알아들어 글로 쓰는 화면으로 바로 넘어온 경우입니다.
             showTextFallback();
@@ -243,6 +208,48 @@ public class VoiceActivity extends Activity {
             // 사용자가 직접 연 음성 화면이라 처음 한 번만 듣기를 무장합니다.
             explicitListenArmed = true;
             startListening();
+        }
+    }
+
+    /** 전화 걸어 달라는 요청을 연락처 확인으로 이어 줍니다. 전화는 걸지 않고 전화 앱만 엽니다. */
+    private void startPendingCall(String pendingWho) {
+        // 플로팅에서 "엄마한테 전화 걸어줘"를 듣고 넘어온 경우입니다.
+        // 연락처 허용을 물어보고, 허용하면 바로 다시 찾아 전화 앱을 엽니다.
+        handled = true;
+        pendingCallWho = pendingWho;
+        status.setText(pendingWho + " 연락처를 찾을게요.");
+        if (checkSelfPermission(Manifest.permission.READ_CONTACTS)
+                != PackageManager.PERMISSION_GRANTED) {
+            new AlertDialog.Builder(this)
+                    .setTitle("연락처 허용이 필요해요")
+                    .setMessage(pendingWho + " 번호를 찾아 전화 앱을 열려면 "
+                            + "연락처 허용이 필요해요. 연락처는 밖으로 보내지 않아요.")
+                    .setPositiveButton("허용 물어보기", (d, w) ->
+                            requestPermissions(new String[]{
+                                    Manifest.permission.READ_CONTACTS}, 22))
+                    .setNegativeButton("연락처에서 고르기", (d, w) -> {
+                        try {
+                            startActivity(new Intent(Intent.ACTION_PICK,
+                                    android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI));
+                        } catch (Exception ignored) { }
+                        finish();
+                    })
+                    .setOnCancelListener(d -> finish())
+                    .show();
+        } else {
+            String number = Commands.findContactNumber(this, pendingWho);
+            if (number != null && !number.isEmpty()) {
+                Intent dial = new Intent(Intent.ACTION_DIAL,
+                        android.net.Uri.parse("tel:" + number));
+                dial.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                try { startActivity(dial); } catch (Exception ignored) { }
+            } else {
+                try {
+                    startActivity(new Intent(Intent.ACTION_PICK,
+                            android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI));
+                } catch (Exception ignored) { }
+            }
+            finish();
         }
     }
 
@@ -328,12 +335,31 @@ public class VoiceActivity extends Activity {
             finish();
             return;
         }
+        String pendingWho = intent == null ? null
+                : intent.getStringExtra("pending_call_who");
+        if (pendingWho != null && !pendingWho.isEmpty()) {
+            // 이미 만들어진 음성 화면으로 전화 요청이 다시 오면
+            // 듣기를 무장하지 않고 전화 연결부터 합니다.
+            explicitListenArmed = false;
+            pendingTextFallback = false;
+            stopRecognizerNow();
+            if (foreground) startPendingCall(pendingWho);
+            else {
+                handled = true;
+                pendingCallWho = pendingWho;
+                pendingCallWaiting = true;
+            }
+            return;
+        }
         if (intent != null
                 && intent.getBooleanExtra("text_fallback", false)) {
             explicitListenArmed = false;
             handled = false;
             retryShown = false;
+            // 뒤에 있을 때 온 글로 쓰기 요청은 돌아왔을 때 보여 줍니다.
+            // 마이크는 켜지 않습니다.
             if (foreground) showTextFallback();
+            else pendingTextFallback = true;
             return;
         }
         if (listening) return;
@@ -368,6 +394,17 @@ public class VoiceActivity extends Activity {
             return;
         }
         OverlayService.setForegroundHidden(true, "voice");
+        if (pendingCallWaiting && pendingCallWho != null
+                && !pendingCallWho.isEmpty() && !listening) {
+            pendingCallWaiting = false;
+            startPendingCall(pendingCallWho);
+            return;
+        }
+        if (pendingTextFallback) {
+            pendingTextFallback = false;
+            showTextFallback();
+            return;
+        }
         // 처음 열렸을 때도 여기서 듣기 시작합니다. onCreate에서는 아직
         // foreground가 아니라 startListening이 막히므로, onResume에서
         // 시작해야 마이크가 켜집니다. 다만 사용자가 직접 연 처음 한

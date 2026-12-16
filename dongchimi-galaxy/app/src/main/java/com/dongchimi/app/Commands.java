@@ -395,7 +395,15 @@ public class Commands {
                 || flat.contains("켜지않아도") || flat.contains("틀지않아도")
                 || flat.contains("주지않아도")
                 || flat.contains("안틀어도") || flat.contains("안열어도")
-                || flat.contains("안켜도")) {
+                || flat.contains("안켜도")
+                || flat.contains("만들지마") || flat.contains("만들지말")
+                || flat.contains("맞추지마") || flat.contains("맞추지말")
+                || flat.contains("울리지마") || flat.contains("울리지말")
+                || flat.contains("읽지마") || flat.contains("읽지말")
+                || flat.contains("구하지마") || flat.contains("구하지말")
+                || flat.contains("안알려줘도") || flat.contains("안계산해도")
+                || flat.contains("안적어도") || flat.contains("안보여줘도")
+                || flat.contains("안만들어도") || flat.contains("안구해도")) {
             // "나눠 내지 마", "평균 내지 마", "알려 주지 마"도
             // 하지 말라는 말입니다. 계산으로 우회하지 않습니다.
             // "유튜브 틀지 마", "뉴스 보지 마"도 하지 말라는 말입니다.
@@ -3654,7 +3662,14 @@ public class Commands {
             java.util.List<Double> values = numberList(text);
             Result r = new Result();
             r.mode = FeatureCatalog.VOICE;
-            if (values.size() < 2 || values.size() > 20) {
+            boolean tooBigValue = false;
+            for (double v : values) {
+                if (!Double.isFinite(v) || Math.abs(v) > 1e12) {
+                    tooBigValue = true;
+                }
+            }
+            if (values.size() < 2 || values.size() > 20
+                    || tooBigValue) {
                 r.reply = "숫자를 두 개에서 스무 개까지 함께 말해 주세요. "
                         + "예를 들면 2, 4, 4, 4, 5, 5, 7, 9 "
                         + "표준편차 얼마예요.";
@@ -3778,7 +3793,17 @@ public class Commands {
                     .matcher(flat);
             Result r = new Result();
             r.mode = FeatureCatalog.VOICE;
-            if (ab.find()) {
+            boolean abFound = ab.find();
+            if (abFound && ((ab.group(2) != null
+                    && ab.group(2).length() > 15)
+                    || (ab.group(4) != null
+                        && ab.group(4).length() > 15))) {
+                r.reply = "숫자가 너무 커요. 더 작은 숫자로 "
+                        + "말해 주세요. 예를 들면 마이너스 5 절댓값 "
+                        + "얼마예요.";
+                return r;
+            }
+            if (abFound) {
                 boolean negative = ab.group(1) != null
                         || ab.group(3) != null;
                 double v = Double.parseDouble(ab.group(2) != null
@@ -3819,7 +3844,9 @@ public class Commands {
                     break;
                 }
             }
-            if (!rd.find() || place == null) {
+            boolean rdFound = rd.find();
+            if (!rdFound || place == null
+                    || rd.group(2).length() > 15) {
                 r.reply = "숫자와 자리를 함께 말해 주세요. 예를 들면 "
                         + "3.14159 소수 둘째 자리에서 반올림이에요.";
                 return r;
@@ -3841,6 +3868,191 @@ public class Commands {
             }
             r.reply = round2(v) + "을 " + place + "에서 " + how
                     + "하면 " + round2(out) + "이에요.";
+            return r;
+        }
+        // 다각형 내각(21차 추가): "오각형 내각 합", "육각형 한 내각"을
+        // 읽습니다. 정다각형 기준이며 계산만 합니다.
+        if (flat.contains("내각") && !flat.contains("싫")
+                && (flat.contains("각형") || flat.contains("내각합")
+                    || flat.contains("한내각"))) {
+            String[][] polygons = {
+                    {"삼각형", "3"}, {"사각형", "4"}, {"오각형", "5"},
+                    {"육각형", "6"}, {"칠각형", "7"}, {"팔각형", "8"},
+                    {"구각형", "9"}, {"십각형", "10"}};
+            int sides = 0;
+            String polygonName = null;
+            for (String[] pg : polygons) {
+                if (flat.contains(pg[0])) {
+                    polygonName = pg[0];
+                    sides = Integer.parseInt(pg[1]);
+                    break;
+                }
+            }
+            java.util.regex.Matcher pgm = java.util.regex.Pattern
+                    .compile("(\\d+)각형").matcher(flat);
+            if (sides == 0 && pgm.find()
+                    && pgm.group(1).length() <= 3) {
+                sides = Integer.parseInt(pgm.group(1));
+                polygonName = sides + "각형";
+            }
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            if (sides < 3 || sides > 100) {
+                r.reply = "삼각형부터 100각형까지 말해 주세요. "
+                        + "예를 들면 오각형 내각 합, 육각형 한 "
+                        + "내각이에요.";
+                return r;
+            }
+            double sum = (sides - 2) * 180.0;
+            r.reply = polygonName + " 내각의 합은 " + round2(sum)
+                    + "도, 정" + polygonName + " 한 내각은 "
+                    + round2(sum / sides) + "도예요.";
+            return r;
+        }
+        // 두 점 거리·기울기(21차 추가): "두 점 1, 2와 3, 6 사이 거리",
+        // "두 점 1, 2와 3, 6 기울기"를 읽습니다. 계산만 합니다.
+        if ((flat.contains("두점")
+                && (flat.contains("거리") || flat.contains("기울기")))
+                && !flat.contains("싫") && text != null) {
+            java.util.List<Double> pts = numberList(text);
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            boolean tooBigPoint = false;
+            for (double v : pts) {
+                if (!Double.isFinite(v) || Math.abs(v) > 1e9) {
+                    tooBigPoint = true;
+                }
+            }
+            if (pts.size() != 4 || tooBigPoint) {
+                r.reply = "두 점의 좌표 네 숫자를 함께 말해 주세요. "
+                        + "예를 들면 두 점 1, 2와 3, 6 사이 "
+                        + "거리예요.";
+                return r;
+            }
+            double dx = pts.get(2) - pts.get(0);
+            double dy = pts.get(3) - pts.get(1);
+            StringBuilder sb = new StringBuilder();
+            if (flat.contains("거리")) {
+                sb.append("두 점 사이 거리는 약 ")
+                        .append(round2(Math.hypot(dx, dy)));
+            }
+            if (flat.contains("기울기")) {
+                if (sb.length() > 0) sb.append(", ");
+                sb.append(dx == 0
+                        ? "기울기는 세로선이라 정할 수 없어요"
+                        : "기울기는 " + round2(dy / dx));
+            }
+            sb.append("이에요.");
+            r.reply = sb.toString();
+            return r;
+        }
+        // 삼각비(21차 추가): "30도 사인값", "45도 탄젠트 얼마"를
+        // 읽습니다. "사인"만으로는 보지 않고 각도와 함께 봅니다.
+        if ((flat.contains("사인값") || flat.contains("코사인값")
+                || flat.contains("탄젠트")
+                || ((flat.contains("사인") || flat.contains("코사인"))
+                    && flat.contains("도")))
+                && !flat.contains("싫")
+                && !flat.contains("사인펜") && !flat.contains("디자인")) {
+            java.util.regex.Matcher trm = java.util.regex.Pattern
+                    .compile("(마이너스)?(\\d+(?:\\.\\d+)?)도")
+                    .matcher(flat);
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            if (!trm.find() || trm.group(2).length() > 10) {
+                r.reply = "각도와 함께 말해 주세요. 예를 들면 "
+                        + "30도 사인값, 45도 탄젠트 얼마예요.";
+                return r;
+            }
+            double deg = Double.parseDouble(trm.group(2));
+            if (trm.group(1) != null) deg = -deg;
+            if (Math.abs(deg) > 3600) {
+                r.reply = "각도는 3600도 안으로 말해 주세요. "
+                        + "예를 들면 30도 사인값이에요.";
+                return r;
+            }
+            double rad = Math.toRadians(deg);
+            StringBuilder sb = new StringBuilder();
+            sb.append(round2(deg)).append("도");
+            boolean wrote = false;
+            if (flat.contains("코사인")) {
+                sb.append(" 코사인값은 약 ")
+                        .append(round2(Math.cos(rad)));
+                wrote = true;
+            } else if (flat.contains("사인")) {
+                sb.append(" 사인값은 약 ")
+                        .append(round2(Math.sin(rad)));
+                wrote = true;
+            }
+            if (flat.contains("탄젠트")) {
+                if (wrote) sb.append(",");
+                double cos = Math.cos(rad);
+                sb.append(Math.abs(cos) < 1e-9
+                        ? " 탄젠트값은 정할 수 없어요"
+                        : " 탄젠트값은 약 "
+                                + round2(Math.tan(rad)));
+            }
+            sb.append("이에요.");
+            r.reply = sb.toString();
+            return r;
+        }
+        // 로그(21차 추가): "100 상용로그 얼마", "자연로그 2.718"을
+        // 읽습니다. 계산만 합니다.
+        if ((flat.contains("상용로그") || flat.contains("자연로그")
+                || (flat.contains("로그")
+                    && (flat.contains("얼마") || flat.contains("계산")
+                        || flat.contains("구해"))))
+                && !flat.contains("싫") && !flat.contains("로그인")
+                && !flat.contains("블로그") && !flat.contains("카탈로그")) {
+            java.util.regex.Matcher lgm = java.util.regex.Pattern
+                    .compile("(\\d+(?:\\.\\d+)?)").matcher(flat);
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            if (!lgm.find() || lgm.group(1).length() > 15) {
+                r.reply = "양수와 함께 말해 주세요. 예를 들면 "
+                        + "100 상용로그 얼마예요.";
+                return r;
+            }
+            double v = Double.parseDouble(lgm.group(1));
+            if (v <= 0 || !Double.isFinite(v)) {
+                r.reply = "로그는 양수에서만 구해요. 예를 들면 "
+                        + "100 상용로그 얼마예요.";
+                return r;
+            }
+            r.reply = flat.contains("자연로그")
+                    ? round2(v) + "의 자연로그는 약 "
+                            + round2(Math.log(v)) + "이에요."
+                    : round2(v) + "의 상용로그는 약 "
+                            + round2(Math.log10(v)) + "이에요.";
+            return r;
+        }
+        // 확률(21차 추가): "전체 5개 중 2개 확률 얼마"를 읽습니다.
+        // 계산만 하고, 도박·복권 번호 고르기는 하지 않습니다.
+        if (flat.contains("확률") && !flat.contains("싫")
+                && !flat.contains("로또") && !flat.contains("복권")) {
+            java.util.regex.Matcher prm = java.util.regex.Pattern
+                    .compile("(\\d+)(?:개|명)?중(\\d+)(?:개|명)?")
+                    .matcher(flat);
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            if (!prm.find() || prm.group(1).length() > 9
+                    || prm.group(2).length() > 9) {
+                r.reply = "전체와 해당 수를 함께 말해 주세요. "
+                        + "예를 들면 전체 5개 중 2개 확률 얼마예요.";
+                return r;
+            }
+            long total = Long.parseLong(prm.group(1));
+            long hit = Long.parseLong(prm.group(2));
+            if (total <= 0 || hit < 0 || hit > total) {
+                r.reply = "해당 수는 전체보다 크지 않게 말해 주세요. "
+                        + "예를 들면 전체 5개 중 2개 확률 얼마예요.";
+                return r;
+            }
+            long g = gcdLong(hit, total);
+            r.reply = "전체 " + total + "개 중 " + hit
+                    + "개일 확률은 " + (hit / g) + "분의 "
+                    + (total / g) + ", 약 "
+                    + round2(hit * 100.0 / total) + "퍼센트예요.";
             return r;
         }
         // 원 넓이·둘레만 말하고 반지름·지름을 안 말하면 안내합니다.

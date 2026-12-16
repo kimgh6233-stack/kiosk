@@ -268,9 +268,16 @@ public class ChatTapService extends AccessibilityService {
             return;
         }
         if (!pkg.isEmpty()) {
+            String previousPackage = foregroundPackage;
             foregroundPackage = pkg;
             foregroundAt = System.currentTimeMillis();
-            if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            // 창 전환 신호를 놓쳐도, 다른 앱 내용 변화가 오면 옮긴 것으로
+            // 보고 직접 듣기를 끕니다. 분할 화면에서 다른 앱을 만지는
+            // 경우에도 직접 듣기가 그 앱 위에서 이어지지 않게 합니다.
+            if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+                    || (previousPackage != null
+                        && !previousPackage.isEmpty()
+                        && !pkg.equals(previousPackage))) {
                 OverlayService.onForegroundAppChanged(pkg);
             }
         }
@@ -667,6 +674,23 @@ public class ChatTapService extends AccessibilityService {
     }
 
     @Override
+    public void onDestroy() {
+        // 접근성 서비스가 비정상 종료돼도 상시 마이크 자격이 남지 않게
+        // 합니다. 금융 화면을 알아채지 못하는 동안에는 이름 호출
+        // 마이크를 켜지 않고, 직접 듣기도 바로 끕니다.
+        handler.removeCallbacks(sensitiveRecheck);
+        handler.removeCallbacks(scrollSettleRefresh);
+        OverlayService.onAccessibilityOff();
+        if (running == this) running = null;
+        keyboardTop = -1;
+        clearBlocks();
+        if (!sensitiveScreen) {
+            foregroundPackage = "";
+        }
+        super.onDestroy();
+    }
+
+    @Override
     public boolean onUnbind(android.content.Intent intent) {
         handler.removeCallbacks(sensitiveRecheck);
         handler.removeCallbacks(scrollSettleRefresh);
@@ -703,7 +727,10 @@ public class ChatTapService extends AccessibilityService {
                 "authenticate", "agree", "subscribe", "register",
                 "charge", "deposit", "loan", "password", "passcode",
                 "otp", "pin"};
-        for (String token : name.toLowerCase(java.util.Locale.US)
+        // "sendMessage"처럼 붙여 쓴 영문 이름도 낱말로 나눠 봅니다.
+        String spacedName = name.replaceAll(
+                "([a-z])([A-Z])", "$1 $2");
+        for (String token : spacedName.toLowerCase(java.util.Locale.US)
                 .split("[^a-z]+")) {
             for (String d : dangerWords) if (token.equals(d)) return true;
         }

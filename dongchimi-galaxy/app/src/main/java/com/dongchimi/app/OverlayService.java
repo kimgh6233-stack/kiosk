@@ -636,6 +636,20 @@ public class OverlayService extends Service {
         });
     }
 
+    /**
+     * 늦은 신호가 실행될 때 앞 앱이 그대로인지 봅니다.
+     * 이름을 부른 뒤 다른 앱으로 옮겼으면 그 앱 위에서 마이크를
+     * 새로 켜거나 명령을 실행하지 않습니다. 앞 앱을 알 수 없는
+     * 경우(접근성 꺼짐)는 기존 검사가 맡습니다.
+     */
+    private boolean sameForegroundAs(String captured) {
+        if (captured == null || captured.isEmpty()) return true;
+        String fgNow = ChatTapService.foregroundPackage();
+        return fgNow == null || fgNow.isEmpty()
+                || fgNow.equals(captured)
+                || fgNow.equals(getPackageName());
+    }
+
     /** 키보드가 뜨거나 닫히면 말풍선·선택지 자리도 다시 맞춥니다. */
     public static void refreshForKeyboard() {
         OverlayService service = running;
@@ -3862,11 +3876,15 @@ public class OverlayService extends Service {
                     stopWakeListening();
                     ArrayList<String> command = new ArrayList<>();
                     command.add(text);
+                    final String fgAtCall =
+                            ChatTapService.foregroundPackage();
                     handler.postDelayed(() -> {
                         // 늦게 온 명령은 숨김·종료·금융·화면 꺼짐 뒤에
                         // 실행하지 않습니다. 마이크도 되살리지 않습니다.
+                        // 다른 앱으로 옮긴 뒤에도 실행하지 않습니다.
                         if (destroyed || micSuppressed || overlayBlocked()
-                                || !screenOn()) return;
+                                || !screenOn()
+                                || !sameForegroundAs(fgAtCall)) return;
                         inlineHandled = false;
                         inlineMissCount = 0;
                         handleInlineHeard(command);
@@ -3890,11 +3908,15 @@ public class OverlayService extends Service {
                 setPetImage(R.drawable.listen);
                 ArrayList<String> command = new ArrayList<>();
                 command.add(rest);
+                final String fgAtCall =
+                        ChatTapService.foregroundPackage();
                 handler.postDelayed(() -> {
                     // 늦게 온 명령은 숨김·종료·금융·화면 꺼짐 뒤에
                     // 실행하지 않습니다. 마이크도 되살리지 않습니다.
+                    // 다른 앱으로 옮긴 뒤에도 실행하지 않습니다.
                     if (destroyed || micSuppressed || overlayBlocked()
-                            || !screenOn()) return;
+                            || !screenOn()
+                            || !sameForegroundAs(fgAtCall)) return;
                     inlineHandled = false;
                     inlineMissCount = 0;
                     handleInlineHeard(command);
@@ -3904,7 +3926,19 @@ public class OverlayService extends Service {
             stopWakeListening();
             say("네!", true, 1800);
             setPetImage(R.drawable.listen);
-            handler.postDelayed(this::startInlineListening, 300);
+            final String fgAtCall =
+                    ChatTapService.foregroundPackage();
+            handler.postDelayed(() -> {
+                // 이름을 부른 뒤 다른 앱으로 옮겼으면 그 앱 위에서
+                // 직접 듣기 마이크를 새로 켜지 않습니다.
+                if (destroyed || micSuppressed || overlayBlocked()
+                        || !screenOn()
+                        || !sameForegroundAs(fgAtCall)) {
+                    scheduleWakeRetry(1200);
+                    return;
+                }
+                startInlineListening();
+            }, 300);
             return true;
         }
         return false;

@@ -145,10 +145,11 @@ public final class SensitiveGuard {
         for (String token : value.toLowerCase(java.util.Locale.US)
                 .split("[^a-z0-9]+")) {
             // "otp123456"처럼 붙여 말해도 같은 값입니다.
+            // "password 1234"처럼 영문으로 말한 값도 같은 값입니다.
             boolean otpToken = token.equals("otp") || token.equals("cvc")
                     || token.equals("cvv") || token.equals("pin")
-                    || token.equals("passcode")
-                    || token.matches("(otp|cvc|cvv|pin)\\d+");
+                    || token.equals("passcode") || token.equals("password")
+                    || token.matches("(otp|cvc|cvv|pin|password|passcode)\\d+");
             if (otpToken && DIGIT_SEQUENCE.matcher(value).find()) {
                 return true;
             }
