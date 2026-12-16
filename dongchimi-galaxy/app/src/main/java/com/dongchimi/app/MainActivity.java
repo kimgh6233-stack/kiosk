@@ -58,6 +58,7 @@ public class MainActivity extends Activity {
     private boolean recreatedFirstResume = false;
     private boolean micAskedInGuide = false;
     private boolean accessibilitySkipped = false;
+    private int accessibilityStage = 0; // 1=앱 정보(제한된 설정), 2=접근성 화면
     private static final int REQ_MIC_GUIDE = 4;
 
     private int dp(float v) {
@@ -158,8 +159,6 @@ public class MainActivity extends Activity {
             wakeButton[0].setText(wakeLabel());
             status.setText(now && !ChatTapService.isEnabled(this)
                     ? "이름 부르기 듣기를 켰어요. 다만 화면 눌러 주기(접근성)가 꺼져 있어, 금융 화면을 알아챌 수 있을 때까지 상시 마이크는 시작하지 않아요. 접근성을 켜면 그때부터 이름 부르기가 동작해요."
-                    : now && !wakeOnDeviceAvailable()
-                    ? "이름 부르기 듣기를 켰어요. 다만 이 기기에는 기기 안 음성 인식이 없어 이름 부르기가 동작하지 않을 수 있어요. 딸기를 두 번 눌러 그때그때 듣기를 써 주세요."
                     : now
                     ? "이름 부르기 듣기를 켰어요. “동치미”, “동치아!”, 지은 이름에 아·야를 붙여 부르면 “네!” 대답하고 들을게요. 기기 안에서만 듣고 서버로 보내지 않아요. 듣는 중에는 딸기 옆에 표시가 떠요. 숨기거나 앱을 끄거나 화면이 꺼지면 마이크도 바로 꺼져요."
                     : "이름 부르기 듣기를 껐어요. 마이크는 바로 꺼졌어요. 딸기를 두 번 누르면 그때만 들을게요.");
@@ -306,11 +305,7 @@ public class MainActivity extends Activity {
                             + "4. 접근성 → 설치된 앱\n"
                             + "5. 동치미 채팅 눌러 주기 → 켜기\n\n"
                             + "처음 한 번만 하면 업데이트해도 그대로 유지돼요.")
-                    .setPositiveButton("설정 열기", (d, w) -> {
-                        try {
-                            startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
-                        } catch (Exception ignored) { }
-                    })
+                    .setPositiveButton("제한된 설정 화면으로 가기", (d, w) -> openAccessibilityFlow())
                     .setNegativeButton("취소", null)
                     .show();
         }));
@@ -522,16 +517,6 @@ public class MainActivity extends Activity {
         if (!Flavor.PLAY) updateManager.checkOnStart();
     }
 
-
-    /** 이름 부르기 상시 듣기는 안드로이드 12 이상의 기기 안 음성 인식이 있어야 동작합니다. */
-    private boolean wakeOnDeviceAvailable() {
-        if (android.os.Build.VERSION.SDK_INT < 31) return false;
-        try {
-            return android.speech.SpeechRecognizer.isOnDeviceRecognitionAvailable(this);
-        } catch (Throwable t) {
-            return false;
-        }
-    }
 
     private void refreshName() {
         if (nameLine == null) return;
@@ -847,6 +832,32 @@ public class MainActivity extends Activity {
         }
     }
 
+    private String petName() { return NameStore.name(this); }
+
+    /** 버튼 하나로 앱 정보(제한된 설정 허용) → 접근성 화면까지 이어서 엽니다. */
+    private void openAccessibilityFlow() {
+        if (ChatTapService.isEnabled(this)) {
+            status.setText("화면 눌러 주기가 이미 켜져 있어요. 업데이트해도 그대로 유지돼요.");
+            return;
+        }
+        accessibilityStage = 1;
+        awaitingGuideReturn = true;
+        status.setText("앱 정보 화면을 열게요. 오른쪽 위 점 세 개에서 제한된 설정 허용을 누르고 돌아와 주세요. 돌아오면 접근성 화면을 바로 열게요.");
+        try {
+            startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:" + getPackageName())));
+        } catch (Exception e) {
+            accessibilityStage = 2;
+            try {
+                startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+            } catch (Exception ignored) {
+                accessibilityStage = 0;
+                awaitingGuideReturn = false;
+                status.setText("설정 화면을 열지 못했어요. 다시 눌러 주세요.");
+            }
+        }
+    }
+
     private void startPet() {
         pendingStart = true;
         getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit().putBoolean("pet_hidden", false).commit();
@@ -915,15 +926,7 @@ public class MainActivity extends Activity {
                             + "처음 한 번만 하면 업데이트해도 그대로 유지돼요.\n"
                             + "다 켜고 돌아오면 딸기가 바로 나와요.",
                     "켜는 화면으로 가기",
-                    () -> {
-                        awaitingGuideReturn = true;
-                        try {
-                            startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
-                        } catch (Exception e) {
-                            awaitingGuideReturn = false;
-                            status.setText("설정 화면을 열지 못했어요. 다시 눌러 주세요.");
-                        }
-                    },
+                    () -> openAccessibilityFlow(),
                     () -> {
                         accessibilitySkipped = true;
                         getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit()
@@ -961,7 +964,7 @@ public class MainActivity extends Activity {
                 startService(svc);
             }
         } catch (Exception e) {
-            status.setText("딸기를 띄우지 못했어요. 잠시 뒤에 다시 눌러 주세요.");
+            status.setText(petName() + "를 띄우지 못했어요. 잠시 뒤에 다시 눌러 주세요.");
             return;
         }
         pendingStart = false;
@@ -972,10 +975,33 @@ public class MainActivity extends Activity {
             status.postDelayed(this::refreshStatus, 800);
         }
         // 안내 완료 상태는 지우지 않습니다. 업데이트할 때마다 다시 켜라고 하지 않기 위해서입니다.
-        status.setText("다 켜졌어요. 딸기가 화면 위에 떴어요.");
-        speakGuide("다 켜졌어요. 저 왔어요.");
-        Toast.makeText(this, "딸기가 화면 위에 떴어요.", Toast.LENGTH_SHORT).show();
+        status.setText(petName() + "를 띄우는 중이에요. 실제로 보이는지 확인할게요.");
         if (moveBack) status.postDelayed(() -> moveTaskToBack(true), 600);
+        // 실제로 보일 때만 떴다고 말합니다. 안 보이면 한 번 복구하고,
+        // 그래도 안 보이면 이유를 짧게 보여 줍니다.
+        status.postDelayed(() -> {
+            if (OverlayService.isVisibleOnScreen()) {
+                status.setText("다 켜졌어요. " + petName() + "가 화면 위에 떴어요.");
+                speakGuide("다 켜졌어요. 저 왔어요.");
+                Toast.makeText(this, petName() + "가 화면 위에 떴어요.",
+                        Toast.LENGTH_SHORT).show();
+                return;
+            }
+            OverlayService.recoverVisibility();
+            status.postDelayed(() -> {
+                if (OverlayService.isVisibleOnScreen()) {
+                    status.setText("다 켜졌어요. " + petName() + "가 화면 위에 떴어요.");
+                    Toast.makeText(this, petName() + "가 화면 위에 떴어요.",
+                            Toast.LENGTH_SHORT).show();
+                } else {
+                    String reason = OverlayService.visibilityReason();
+                    status.setText(petName() + "가 아직 화면에 안 보여요. " + reason
+                            + ". 아래 시작하기를 다시 눌러 주세요.");
+                    Toast.makeText(this, petName() + "가 아직 안 보여요. " + reason,
+                            Toast.LENGTH_LONG).show();
+                }
+            }, 800);
+        }, 1500);
     }
 
     private void refreshStatus() {
@@ -984,10 +1010,13 @@ public class MainActivity extends Activity {
         boolean running = OverlayService.isRunning();
         if (!allowed) {
             status.setText("아직 허용이 필요해요. 아래 큰 버튼을 눌러 주세요.");
+        } else if (running && OverlayService.isVisibleOnScreen()) {
+            status.setText(petName() + "가 화면 위에 떠 있어요.");
         } else if (running) {
-            status.setText("딸기가 화면 위에 떠 있어요.");
+            status.setText(petName() + "가 아직 화면에 안 보여요. "
+                    + OverlayService.visibilityReason() + ".");
         } else {
-            status.setText("허용은 되어 있어요. 아래 큰 버튼을 누르면 딸기가 떠요.");
+            status.setText("허용은 되어 있어요. 아래 큰 버튼을 누르면 " + petName() + "가 떠요.");
         }
         if (hideButton != null) {
             hideButton.setEnabled(running);
@@ -1008,6 +1037,24 @@ public class MainActivity extends Activity {
         // 설정 화면에서는 오버레이 딸기가 창을 가리지 않게 숨깁니다.
         OverlayService.setForegroundHidden(true, "main");
         refreshStatus();
+        if (accessibilityStage == 1 && !ChatTapService.isEnabled(this)) {
+            // 제한된 설정을 허용하고 돌아오면 접근성 화면을 바로 엽니다.
+            accessibilityStage = 2;
+            status.setText("이제 접근성 화면을 열게요. 설치된 앱에서 동치미 채팅 눌러 주기를 켜 주세요.");
+            status.postDelayed(() -> {
+                try {
+                    startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+                } catch (Exception ignored) {
+                    accessibilityStage = 0;
+                }
+            }, 500);
+        } else if (accessibilityStage == 2) {
+            accessibilityStage = 0;
+            if (ChatTapService.isEnabled(this)) {
+                status.setText("화면 눌러 주기가 켜졌어요. 업데이트해도 그대로 유지돼요.");
+                if (pendingStart) status.postDelayed(this::startPet, 400);
+            }
+        }
         if (chatTapStatus != null) {
             chatTapStatus.setText(ChatTapService.isEnabled(this)
                     ? "화면 눌러 주기가 켜져 있어요."

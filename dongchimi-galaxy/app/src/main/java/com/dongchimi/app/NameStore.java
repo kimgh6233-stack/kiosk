@@ -15,7 +15,11 @@ public final class NameStore {
         // 동치미는 앱 이름이고, 삼성 패드 대파 AI 000002의 이름은 무파입니다.
         if (DaepaRegistry.isPadMupa(c)) return DaepaRegistry.PAD_NAME;
         String n = prefs(c).getString("pet_name", "");
-        return n == null || n.trim().isEmpty() ? "딸기" : n.trim();
+        if (n != null && !n.trim().isEmpty()) return n.trim();
+        // 삼성 패드처럼 큰 화면에서는 배정 번호를 아직 저장하지 않았어도
+        // 무파가 기준입니다. 아이폰 딸기와 섞지 않습니다.
+        int smallestDp = c.getResources().getConfiguration().smallestScreenWidthDp;
+        return smallestDp >= 600 ? DaepaRegistry.PAD_NAME : "딸기";
     }
 
     public static boolean isSet(Context c) {

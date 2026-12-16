@@ -96,7 +96,6 @@ public class OverlayService extends Service {
     private boolean ownTtsSpeaking = false;
     private String ownTtsId = "";
     private android.content.BroadcastReceiver screenReceiver;
-    private TextView daepaIdView;
     private Boolean bubbleAbove;
     private WindowManager.LayoutParams params;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -751,16 +750,6 @@ public class OverlayService extends Service {
             params.x = clampX(params.x);
             params.y = clampY(params.y);
         }
-        if (daepaIdView != null) {
-            // 작은 화면에서 발밑 번호가 창보다 넓어져 잘리지 않게 줄입니다.
-            daepaIdView.setTextSize(Math.max(7f, 10f * petScale));
-            android.view.ViewGroup.LayoutParams lp =
-                    daepaIdView.getLayoutParams();
-            if (lp instanceof LinearLayout.LayoutParams) {
-                ((LinearLayout.LayoutParams) lp).topMargin = -sdp(52);
-                daepaIdView.setLayoutParams(lp);
-            }
-        }
         if (bubble != null) {
             bubble.setMaxWidth(Math.max(dp(40), Math.min(dp(220),
                     getResources().getDisplayMetrics().widthPixels - dp(16))));
@@ -945,6 +934,73 @@ public class OverlayService extends Service {
     public static boolean isRunning() {
         OverlayService service = running;
         return service != null && !service.destroyed && service.root != null;
+    }
+
+    /** 캐릭터가 실제로 화면에 보이는지 확인합니다. 떴다고 말하기 전 검사입니다. */
+    public static boolean isVisibleOnScreen() {
+        OverlayService service = running;
+        if (service == null || service.destroyed || service.root == null
+                || service.pet == null || service.params == null) return false;
+        if (!Settings.canDrawOverlays(service) || service.overlayBlocked()) return false;
+        if (service.root.getVisibility() != View.VISIBLE
+                || service.pet.getVisibility() != View.VISIBLE
+                || service.pet.getAlpha() <= 0.05f
+                || service.pet.getDrawable() == null) return false;
+        android.util.DisplayMetrics dm =
+                service.getResources().getDisplayMetrics();
+        return service.params.x + service.params.width > 0
+                && service.params.y + service.params.height > 0
+                && service.params.x < dm.widthPixels
+                && service.params.y < dm.heightPixels;
+    }
+
+    /** 보이지 않는 이유를 짧게 돌려줍니다. */
+    public static String visibilityReason() {
+        OverlayService service = running;
+        if (service == null || service.destroyed) return "아직 시작되지 않았어요";
+        if (!Settings.canDrawOverlays(service)) return "다른 앱 위에 표시가 꺼져 있어요";
+        if (service.petHidden()) return "숨김 상태예요";
+        if (service.sensitiveHidden) return "금융·결제·비밀번호 화면이라 숨었어요";
+        if (service.foregroundHidden) return "설정 화면 뒤에 숨었어요";
+        if (service.root == null || service.pet == null
+                || service.pet.getDrawable() == null) return "캐릭터 그림을 불러오지 못했어요";
+        return "화면 표시를 확인하지 못했어요";
+    }
+
+    /** 표시 실패 시 숨김을 풀고 화면 안쪽 자리로 되돌립니다. */
+    public static void recoverVisibility() {
+        OverlayService service = running;
+        if (service == null || service.destroyed) return;
+        synchronized (hiddenOwners) { hiddenOwners.remove("main"); }
+        service.handler.post(() -> {
+            if (service.destroyed || service.root == null) return;
+            synchronized (hiddenOwners) {
+                service.foregroundHidden = !hiddenOwners.isEmpty();
+            }
+            if (service.pet != null) {
+                service.pet.setVisibility(View.VISIBLE);
+                service.pet.setAlpha(1f);
+                service.pet.setScaleX(1f);
+                service.pet.setScaleY(1f);
+                service.pet.setTranslationX(0f);
+                service.pet.setTranslationY(0f);
+                if (service.pet.getDrawable() == null) {
+                    service.setPetImage(R.drawable.idle);
+                }
+            }
+            if (service.params != null) {
+                android.util.DisplayMetrics dm =
+                        service.getResources().getDisplayMetrics();
+                service.params.x = service.clampX(
+                        dm.widthPixels - service.params.width - service.dp(32));
+                service.params.y = service.clampY(
+                        dm.heightPixels - service.params.height - service.dp(96));
+                try {
+                    service.wm.updateViewLayout(service.root, service.params);
+                } catch (Exception ignored) { }
+            }
+            service.applyOverlayVisibility();
+        });
     }
 
     @Override
@@ -1381,28 +1437,7 @@ public class OverlayService extends Service {
         CharacterStore.applyCharacter(pet, savedCharacter, R.drawable.idle);
         root.addView(pet, new LinearLayout.LayoutParams(sdp(PET_W_DP), sdp(PET_H_DP)));
 
-        // 대파 AI 고유 번호를 발 밑에 작게 적습니다.
-        // 배정 저장된 번호가 있는 기기에서만 나오고, 터치는 막지 않습니다.
-        String daepaLabel = DaepaRegistry.footLabel(this);
-        if (!daepaLabel.isEmpty()) {
-            TextView daepaId = new TextView(this);
-            daepaIdView = daepaId;
-            daepaId.setText(daepaLabel);
-            daepaId.setTextSize(10);
-            daepaId.setTextColor(Color.argb(220, 90, 60, 50));
-            daepaId.setGravity(Gravity.CENTER);
-            daepaId.setClickable(false);
-            daepaId.setFocusable(false);
-            daepaId.setTextIsSelectable(false);
-            daepaId.setLongClickable(false);
-            daepaId.setContentDescription(
-                    "대파 AI 고유 번호 " + DaepaRegistry.assignedId(this));
-            LinearLayout.LayoutParams idLp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT);
-            idLp.topMargin = -sdp(52);
-            root.addView(daepaId, idLp);
-        }
+        // 고유번호는 발목 스프라이트 이미지 자체에 새겨져 있습니다.
 
         int type = Build.VERSION.SDK_INT >= 26
                 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
