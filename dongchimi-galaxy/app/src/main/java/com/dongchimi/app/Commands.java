@@ -1496,11 +1496,10 @@ public class Commands {
                 || flat.contains("세변") || flat.contains("이차방정식")
                 || flat.contains("비례식") || flat.contains("평균속력")
                 || flat.contains("닮음비") || flat.contains("두점거리")
-                || flat.contains("연립방정식") || flat.contains("원주각")
-                || flat.contains("판별식") || flat.contains("점과직선")
-                || flat.contains("내적") || flat.contains("행렬식")
-                || flat.contains("벡터크기") || flat.contains("직선방정식")
-                || flat.contains("포물선") || flat.contains("벡터합");
+                || flat.contains("판별식") || flat.contains("벡터")
+                || flat.contains("행렬식") || flat.contains("무게중심")
+                || flat.contains("내분점") || flat.contains("원방정식")
+                || flat.contains("복소수곱") || flat.contains("포물선");
         if (um.find() && !unitGuarded && (flat.contains("바꿔")
                 || flat.contains("변환") || flat.contains("얼마")
                 || flat.contains("몇"))
@@ -4629,286 +4628,197 @@ public class Commands {
         }
         // 두 점 거리(26차 추가): "두점거리 0 0 3 4"는 5입니다.
         if (flat.contains("두점거리") && !flat.contains("싫")) {
-            Result r = new Result();
-            r.mode = FeatureCatalog.VOICE;
-            java.util.List<Double> pts = numberList(text);
-            if (pts.size() < 4 || Math.abs(pts.get(0)) > 1e6
-                    || Math.abs(pts.get(1)) > 1e6
-                    || Math.abs(pts.get(2)) > 1e6
-                    || Math.abs(pts.get(3)) > 1e6) {
-                r.reply = "두 점 좌표 네 개를 함께 말해 주세요. 예를 들면 "
-                        + "두점거리 0 0 3 4예요.";
-                return r;
-            }
-            double dx = pts.get(2) - pts.get(0);
-            double dy = pts.get(3) - pts.get(1);
-            r.reply = "두 점 거리는 약 "
-                    + round2(Math.sqrt(dx * dx + dy * dy)) + "이에요.";
-            return r;
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 4) { r.reply = "두 점 좌표 네 개를 말해 주세요. 예를 들면 두점거리 0 0 3 4예요."; return r; }
+            double d = Math.hypot(n.get(2) - n.get(0), n.get(3) - n.get(1));
+            r.reply = "두 점 거리는 약 " + round2(d) + "이에요."; return r;
         }
         // 중점 좌표(26차 추가): "중점 0 0 4 6"은 (2, 3)입니다.
         if (flat.contains("중점") && !flat.contains("싫")) {
-            Result r = new Result();
-            r.mode = FeatureCatalog.VOICE;
-            java.util.List<Double> pts = numberList(text);
-            if (pts.size() < 4 || Math.abs(pts.get(0)) > 1e6
-                    || Math.abs(pts.get(1)) > 1e6
-                    || Math.abs(pts.get(2)) > 1e6
-                    || Math.abs(pts.get(3)) > 1e6) {
-                r.reply = "두 점 좌표 네 개를 함께 말해 주세요. 예를 들면 "
-                        + "중점 0 0 4 6예요.";
-                return r;
-            }
-            r.reply = "중점은 (" + round2((pts.get(0) + pts.get(2)) / 2)
-                    + ", " + round2((pts.get(1) + pts.get(3)) / 2)
-                    + ")이에요.";
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 4) { r.reply = "두 점 좌표 네 개를 말해 주세요. 예를 들면 중점 0 0 4 6이에요."; return r; }
+            r.reply = "중점은 (" + round2((n.get(0) + n.get(2)) / 2)
+                    + ", " + round2((n.get(1) + n.get(3)) / 2) + ")이에요.";
             return r;
         }
-        // 연립방정식(26차 추가): 계수 여섯 개 a b c d e f는
-        // ax+by=c, dx+ey=f입니다. "연립방정식 2 1 7 1 -1 2"는
-        // x=3, y=1입니다. 해가 없거나 무수히 많으면 그렇게 말합니다.
+        // 연립방정식(26차 추가): "연립방정식 2 1 7 1 -1 2"는 x=3, y=1입니다.
         if (flat.contains("연립방정식") && !flat.contains("싫")) {
-            Result r = new Result();
-            r.mode = FeatureCatalog.VOICE;
-            java.util.List<Double> cf = numberList(text);
-            boolean bad = cf.size() < 6;
-            if (!bad) {
-                for (int i = 0; i < 6; i++) {
-                    if (Math.abs(cf.get(i)) > 1e6) bad = true;
-                }
-            }
-            if (bad) {
-                r.reply = "계수 여섯 개를 함께 말해 주세요. 예를 들면 "
-                        + "연립방정식 2 1 7 1 -1 2예요.";
-                return r;
-            }
-            double det = cf.get(0) * cf.get(4) - cf.get(3) * cf.get(1);
-            if (Math.abs(det) < 1e-9) {
-                r.reply = "두 식이 평행해 해가 하나가 아니에요. "
-                        + "해가 없거나 무수히 많아요.";
-                return r;
-            }
-            double sx = (cf.get(2) * cf.get(4)
-                    - cf.get(5) * cf.get(1)) / det;
-            double sy = (cf.get(0) * cf.get(5)
-                    - cf.get(3) * cf.get(2)) / det;
-            r.reply = "해는 x가 약 " + round2(sx) + ", y가 약 "
-                    + round2(sy) + "이에요.";
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 6) { r.reply = "계수 여섯 개를 말해 주세요. 예를 들면 연립방정식 2 1 7 1 -1 2예요."; return r; }
+            double det = n.get(0) * n.get(4) - n.get(1) * n.get(3);
+            if (det == 0) { r.reply = "해가 없거나 무수히 많아요. 두 식이 평행하거나 같은 식이에요."; return r; }
+            double x = (n.get(2) * n.get(4) - n.get(1) * n.get(5)) / det;
+            double y = (n.get(0) * n.get(5) - n.get(2) * n.get(3)) / det;
+            r.reply = "해는 x가 약 " + round2(x) + ", y가 약 " + round2(y) + "이에요.";
             return r;
         }
-        // 원주각·중심각(26차 추가): "원주각 중심각 80"은 40도,
-        // "중심각 원주각 40"은 80도입니다.
+        // 원주각·중심각(26차 추가): "원주각 중심각 80"은 40도입니다.
         if ((flat.contains("원주각") || flat.contains("중심각"))
                 && !flat.contains("싫")) {
-            Result r = new Result();
-            r.mode = FeatureCatalog.VOICE;
-            java.util.List<Double> ang = numberList(text);
-            // 한쪽만 말하면 어느 각을 구하는지 알 수 없어 안내합니다.
-            if (flat.contains("원주각") != flat.contains("중심각")
-                    || ang.isEmpty() || ang.get(0) < 0
-                    || ang.get(0) > 360) {
-                r.reply = "각도를 함께 말해 주세요. 예를 들면 "
-                        + "원주각 중심각 80이에요.";
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.isEmpty() || n.get(0) <= 0 || n.get(0) >= 360) {
+                r.reply = "각도를 함께 말해 주세요. 예를 들면 원주각 중심각 80이에요.";
                 return r;
             }
-            boolean wantInscribed = flat.indexOf("원주각") >= 0
+            boolean askInscribed = flat.indexOf("원주각") >= 0
                     && (flat.indexOf("중심각") < 0
                     || flat.indexOf("원주각") < flat.indexOf("중심각"));
-            double out = wantInscribed ? ang.get(0) / 2 : ang.get(0) * 2;
-            if (out > 360) {
-                r.reply = "각도가 너무 커요. 360도 안에서 말해 주세요.";
-                return r;
-            }
-            r.reply = (wantInscribed ? "원주각은 약 " : "중심각은 약 ")
-                    + round2(out) + "도예요.";
+            r.reply = askInscribed
+                    ? "중심각 " + round2(n.get(0)) + "도의 원주각은 약 "
+                            + round2(n.get(0) / 2) + "도예요."
+                    : "원주각 " + round2(n.get(0)) + "도의 중심각은 약 "
+                            + round2(n.get(0) * 2) + "도예요.";
             return r;
         }
-        // 판별식(27차 추가): "판별식 1 -5 6"은 25-24=1이라
-        // 서로 다른 두 실근이 있습니다.
+        // 판별식(27차 추가): "판별식 1 -5 6"은 1이고 서로 다른 두 실근입니다.
         if (flat.contains("판별식") && !flat.contains("싫")) {
-            Result r = new Result();
-            r.mode = FeatureCatalog.VOICE;
-            java.util.List<Double> cf = numberList(text);
-            boolean bad = cf.size() < 3;
-            if (!bad && cf.get(0) == 0) bad = true;
-            if (!bad) {
-                for (int i = 0; i < 3; i++) {
-                    if (Math.abs(cf.get(i)) > 1e6) bad = true;
-                }
-            }
-            if (bad) {
-                r.reply = "이차항 계수가 0이 아닌 계수 세 개를 함께 "
-                        + "말해 주세요. 예를 들면 판별식 1 -5 6이에요.";
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 3 || n.get(0) == 0) {
+                r.reply = "계수 세 개를 말해 주세요. 예를 들면 판별식 1 -5 6이에요.";
                 return r;
             }
-            double disc = cf.get(1) * cf.get(1)
-                    - 4 * cf.get(0) * cf.get(2);
+            double disc = n.get(1) * n.get(1) - 4 * n.get(0) * n.get(2);
             r.reply = "판별식은 약 " + round2(disc) + "이고, "
                     + (disc > 0 ? "서로 다른 두 실근이 있어요."
-                            : disc == 0 ? "중근이 하나 있어요."
-                            : "실근이 없어요.");
+                    : disc == 0 ? "중근이 있어요." : "실근이 없어요.");
             return r;
         }
-        // 점과 직선 거리(27차 추가): 직선 ax+by+c=0과 점 (x, y)는
-        // "점과직선거리 3 4 -10 0 0"이면 10/5=2입니다.
-        if (flat.contains("점과직선") && !flat.contains("싫")) {
-            Result r = new Result();
-            r.mode = FeatureCatalog.VOICE;
-            java.util.List<Double> v = numberList(text);
-            boolean bad = v.size() < 5;
-            if (!bad && v.get(0) == 0 && v.get(1) == 0) bad = true;
-            if (!bad) {
-                for (int i = 0; i < 5; i++) {
-                    if (Math.abs(v.get(i)) > 1e6) bad = true;
-                }
-            }
-            if (bad) {
-                r.reply = "직선 계수 세 개와 점 좌표 두 개를 함께 "
-                        + "말해 주세요. 예를 들면 점과직선거리 3 4 -10 0 0이에요.";
+        // 점과 직선 거리(27차 추가): "점과직선거리 3 4 -10 0 0"은 2입니다.
+        if (flat.contains("점과직선거리") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 5 || (n.get(0) == 0 && n.get(1) == 0)) {
+                r.reply = "직선 계수 세 개와 점 좌표 두 개를 말해 주세요. 예를 들면 점과직선거리 3 4 -10 0 0이에요.";
                 return r;
             }
-            double dist = Math.abs(v.get(0) * v.get(3)
-                    + v.get(1) * v.get(4) + v.get(2))
-                    / Math.sqrt(v.get(0) * v.get(0)
-                            + v.get(1) * v.get(1));
-            r.reply = "점과 직선 거리는 약 " + round2(dist) + "이에요.";
+            double d = Math.abs(n.get(0) * n.get(3) + n.get(1) * n.get(4)
+                    + n.get(2)) / Math.hypot(n.get(0), n.get(1));
+            r.reply = "점과 직선 거리는 약 " + round2(d) + "이에요.";
             return r;
         }
-        // 벡터 내적(27차 추가): "벡터내적 1 2 3 4"는 3+8=11입니다.
-        if (flat.contains("내적") && !flat.contains("싫")) {
-            Result r = new Result();
-            r.mode = FeatureCatalog.VOICE;
-            java.util.List<Double> v = numberList(text);
-            boolean bad = v.size() < 4;
-            if (!bad) {
-                for (int i = 0; i < 4; i++) {
-                    if (Math.abs(v.get(i)) > 1e6) bad = true;
-                }
-            }
-            if (bad) {
-                r.reply = "두 벡터 성분 네 개를 함께 말해 주세요. "
-                        + "예를 들면 벡터내적 1 2 3 4예요.";
-                return r;
-            }
-            r.reply = "내적은 약 "
-                    + round2(v.get(0) * v.get(2) + v.get(1) * v.get(3))
+        // 벡터 내적(27차 추가): "벡터내적 1 2 3 4"는 11입니다.
+        if (flat.contains("벡터내적") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 4) { r.reply = "벡터 성분 네 개를 말해 주세요. 예를 들면 벡터내적 1 2 3 4예요."; return r; }
+            r.reply = "벡터 내적은 약 "
+                    + round2(n.get(0) * n.get(2) + n.get(1) * n.get(3))
                     + "이에요.";
             return r;
         }
-        // 행렬식(27차 추가): "행렬식 1 2 3 4"는 4-6=-2입니다.
+        // 행렬식(27차 추가): "행렬식 1 2 3 4"는 -2입니다.
         if (flat.contains("행렬식") && !flat.contains("싫")) {
-            Result r = new Result();
-            r.mode = FeatureCatalog.VOICE;
-            java.util.List<Double> v = numberList(text);
-            boolean bad = v.size() < 4;
-            if (!bad) {
-                for (int i = 0; i < 4; i++) {
-                    if (Math.abs(v.get(i)) > 1e6) bad = true;
-                }
-            }
-            if (bad) {
-                r.reply = "행렬 성분 네 개를 함께 말해 주세요. "
-                        + "예를 들면 행렬식 1 2 3 4예요.";
-                return r;
-            }
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 4) { r.reply = "행렬 성분 네 개를 말해 주세요. 예를 들면 행렬식 1 2 3 4예요."; return r; }
             r.reply = "행렬식은 약 "
-                    + round2(v.get(0) * v.get(3) - v.get(1) * v.get(2))
+                    + round2(n.get(0) * n.get(3) - n.get(1) * n.get(2))
                     + "이에요.";
             return r;
         }
         // 벡터 크기(28차 추가): "벡터크기 3 4"는 5입니다.
         if (flat.contains("벡터크기") && !flat.contains("싫")) {
-            Result r = new Result();
-            r.mode = FeatureCatalog.VOICE;
-            java.util.List<Double> v = numberList(text);
-            boolean bad = v.size() < 2;
-            if (!bad) {
-                for (int i = 0; i < 2; i++) {
-                    if (Math.abs(v.get(i)) > 1e6) bad = true;
-                }
-            }
-            if (bad) {
-                r.reply = "벡터 성분 두 개를 함께 말해 주세요. "
-                        + "예를 들면 벡터크기 3 4예요.";
-                return r;
-            }
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 2) { r.reply = "벡터 성분 두 개를 말해 주세요. 예를 들면 벡터크기 3 4예요."; return r; }
             r.reply = "벡터 크기는 약 "
-                    + round2(Math.sqrt(v.get(0) * v.get(0)
-                            + v.get(1) * v.get(1)))
-                    + "이에요.";
+                    + round2(Math.hypot(n.get(0), n.get(1))) + "이에요.";
             return r;
         }
-        // 직선 방정식(28차 추가): "직선방정식 0 1 2 5"는
-        // 기울기 2, 절편 1이라 y=2x+1입니다. 세로선도 구분합니다.
+        // 직선방정식(28차 추가): "직선방정식 0 1 2 5"는 y=2x+1입니다.
         if (flat.contains("직선방정식") && !flat.contains("싫")) {
-            Result r = new Result();
-            r.mode = FeatureCatalog.VOICE;
-            java.util.List<Double> v = numberList(text);
-            boolean bad = v.size() < 4;
-            if (!bad) {
-                for (int i = 0; i < 4; i++) {
-                    if (Math.abs(v.get(i)) > 1e6) bad = true;
-                }
-            }
-            if (bad) {
-                r.reply = "두 점 좌표 네 개를 함께 말해 주세요. "
-                        + "예를 들면 직선방정식 0 1 2 5예요.";
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 4 || n.get(0) == n.get(2)) {
+                r.reply = "두 점 좌표 네 개를 말해 주세요. 예를 들면 직선방정식 0 1 2 5예요.";
                 return r;
             }
-            if (v.get(2).equals(v.get(0))) {
-                r.reply = "세로선이라 식은 x=" + round2(v.get(0))
-                        + "이에요.";
-                return r;
-            }
-            double slope = (v.get(3) - v.get(1)) / (v.get(2) - v.get(0));
-            double intercept = v.get(1) - slope * v.get(0);
-            r.reply = "직선 방정식은 y=" + round2(slope) + "x"
-                    + (intercept >= 0 ? "+" : "") + round2(intercept)
-                    + "이에요.";
+            double slope = (n.get(3) - n.get(1)) / (n.get(2) - n.get(0));
+            double intercept = n.get(1) - slope * n.get(0);
+            r.reply = "직선방정식은 y = " + round2(slope) + "x + "
+                    + round2(intercept) + "이에요. 기울기는 약 "
+                    + round2(slope) + "이에요.";
             return r;
         }
-        // 포물선 꼭짓점(28차 추가): "포물선꼭짓점 1 -4 3"은
-        // x=2에서 y=-1이라 꼭짓점이 (2, -1)입니다.
-        if (flat.contains("포물선") && !flat.contains("싫")) {
-            Result r = new Result();
-            r.mode = FeatureCatalog.VOICE;
-            java.util.List<Double> v = numberList(text);
-            boolean bad = v.size() < 3;
-            if (!bad && v.get(0) == 0) bad = true;
-            if (!bad) {
-                for (int i = 0; i < 3; i++) {
-                    if (Math.abs(v.get(i)) > 1e6) bad = true;
-                }
-            }
-            if (bad) {
-                r.reply = "이차항 계수가 0이 아닌 계수 세 개를 함께 "
-                        + "말해 주세요. 예를 들면 포물선꼭짓점 1 -4 3이에요.";
+        // 포물선 꼭짓점(28차 추가): "포물선꼭짓점 1 -4 3"은 (2, -1)입니다.
+        if (flat.contains("포물선꼭짓점") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 3 || n.get(0) == 0) {
+                r.reply = "계수 세 개를 말해 주세요. 예를 들면 포물선꼭짓점 1 -4 3이에요.";
                 return r;
             }
-            double vx = -v.get(1) / (2 * v.get(0));
-            double vy = v.get(0) * vx * vx + v.get(1) * vx + v.get(2);
+            double vx = -n.get(1) / (2 * n.get(0));
+            double vy = n.get(0) * vx * vx + n.get(1) * vx + n.get(2);
             r.reply = "포물선 꼭짓점은 (" + round2(vx) + ", "
                     + round2(vy) + ")이에요.";
             return r;
         }
         // 벡터 합(28차 추가): "벡터합 1 2 3 4"는 (4, 6)입니다.
         if (flat.contains("벡터합") && !flat.contains("싫")) {
-            Result r = new Result();
-            r.mode = FeatureCatalog.VOICE;
-            java.util.List<Double> v = numberList(text);
-            boolean bad = v.size() < 4;
-            if (!bad) {
-                for (int i = 0; i < 4; i++) {
-                    if (Math.abs(v.get(i)) > 1e6) bad = true;
-                }
-            }
-            if (bad) {
-                r.reply = "두 벡터 성분 네 개를 함께 말해 주세요. "
-                        + "예를 들면 벡터합 1 2 3 4예요.";
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 4) { r.reply = "벡터 성분 네 개를 말해 주세요. 예를 들면 벡터합 1 2 3 4예요."; return r; }
+            r.reply = "벡터 합은 (" + round2(n.get(0) + n.get(2))
+                    + ", " + round2(n.get(1) + n.get(3)) + ")이에요.";
+            return r;
+        }
+        // 무게중심(29차 추가): "무게중심 0 0 3 0 0 3"은 (1, 1)입니다.
+        if (flat.contains("무게중심") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 6) { r.reply = "세 점 좌표 여섯 개를 말해 주세요. 예를 들면 무게중심 0 0 3 0 0 3이에요."; return r; }
+            r.reply = "무게중심은 ("
+                    + round2((n.get(0) + n.get(2) + n.get(4)) / 3) + ", "
+                    + round2((n.get(1) + n.get(3) + n.get(5)) / 3)
+                    + ")이에요.";
+            return r;
+        }
+        // 내분점(29차 추가): "내분점 0 0 4 6 1 3"은 1:3 내분점 (1, 1.5)입니다.
+        if (flat.contains("내분점") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 6 || n.get(4) < 0 || n.get(5) < 0
+                    || n.get(4) + n.get(5) == 0) {
+                r.reply = "두 점 좌표와 비율을 말해 주세요. 예를 들면 내분점 0 0 4 6 1 3이에요.";
                 return r;
             }
-            r.reply = "벡터 합은 (" + round2(v.get(0) + v.get(2))
-                    + ", " + round2(v.get(1) + v.get(3)) + ")이에요.";
+            double m = n.get(4), nn = n.get(5);
+            r.reply = "내분점은 ("
+                    + round2((nn * n.get(0) + m * n.get(2)) / (m + nn))
+                    + ", "
+                    + round2((nn * n.get(1) + m * n.get(3)) / (m + nn))
+                    + ")이에요.";
+            return r;
+        }
+        // 원방정식(29차 추가): "원방정식 2 -3 25"는 중심 (2, -3), 반지름 5입니다.
+        if (flat.contains("원방정식") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 3 || n.get(2) <= 0) {
+                r.reply = "중심 좌표와 반지름 제곱을 말해 주세요. 예를 들면 원방정식 2 -3 25예요.";
+                return r;
+            }
+            r.reply = "원의 중심은 (" + round2(n.get(0)) + ", "
+                    + round2(n.get(1)) + "), 반지름은 약 "
+                    + round2(Math.sqrt(n.get(2))) + "이에요.";
+            return r;
+        }
+        // 복소수 곱(29차 추가): "복소수곱 1 2 3 4"는 -5+10i입니다.
+        if (flat.contains("복소수곱") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 4) { r.reply = "실수부와 허수부 네 개를 말해 주세요. 예를 들면 복소수곱 1 2 3 4예요."; return r; }
+            double re = n.get(0) * n.get(2) - n.get(1) * n.get(3);
+            double im = n.get(0) * n.get(3) + n.get(1) * n.get(2);
+            r.reply = "복소수 곱은 약 " + round2(re)
+                    + (im < 0 ? " - " + round2(-im) : " + " + round2(im))
+                    + "i예요.";
             return r;
         }
         // 원 넓이·둘레만 말하고 반지름·지름을 안 말하면 안내합니다.

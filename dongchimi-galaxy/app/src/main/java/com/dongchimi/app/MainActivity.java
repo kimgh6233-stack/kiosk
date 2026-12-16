@@ -1018,13 +1018,12 @@ public class MainActivity extends Activity {
             awaitingGuideReturn = false;
             // 설정 화면에서 돌아오면 다음 단계를 이어서 안내하거나 바로 시작합니다.
             status.postDelayed(() -> {
-                // 그 사이 알림에서 숨겼으면 늦은 약속이 숨김을
-                // 풀고 딸기와 마이크를 되살리지 않습니다.
                 boolean hiddenNow = getSharedPreferences("dongchimi_pet",
                         MODE_PRIVATE).getBoolean("pet_hidden", false);
+                // 그 사이 알림에서 숨겼으면 늦은 약속이 숨김을 풀고
+                // 딸기와 마이크를 되살리지 않습니다.
                 if (hiddenNow) {
                     pendingStart = false;
-                    refreshStatus();
                 } else if (mainForeground) {
                     startPet();
                 } else {
@@ -1057,13 +1056,11 @@ public class MainActivity extends Activity {
     public void onRequestPermissionsResult(int requestCode, String[] permissions,
                                            int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        // 권한 창을 띄운 사이 알림에서 숨겼으면 늦은 결과로
-        // 숨김을 풀고 마이크를 되살리지 않습니다.
         boolean hiddenNow = getSharedPreferences("dongchimi_pet",
                 MODE_PRIVATE).getBoolean("pet_hidden", false);
         if (hiddenNow) {
+            // 숨긴 뒤 늦은 결과로 딸기와 마이크를 되살리지 않습니다.
             pendingStart = false;
-            refreshStatus();
             return;
         }
         if (requestCode == 3) {
@@ -1084,6 +1081,7 @@ public class MainActivity extends Activity {
             boolean hiddenNow = getSharedPreferences("dongchimi_pet",
                     MODE_PRIVATE).getBoolean("pet_hidden", false);
             if (hiddenNow) {
+                // 숨긴 뒤 늦은 결과로 숨김을 풀지 않습니다.
                 pendingStart = false;
                 refreshStatus();
             } else if (Settings.canDrawOverlays(this)) {

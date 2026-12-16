@@ -154,16 +154,16 @@ public class OverlayService extends Service {
     // 숨기기·종료가 정해지면 이 서비스 인스턴스에서는 마이크를 다시 켜지 않습니다.
     // 재시작 타이머·주기 감시·늦은 콜백이 숨은 뒤에 마이크를 되살리지 못하게 합니다.
     private volatile boolean micSuppressed = false;
-    // 이름 호출 마이크는 이 서비스가 사용자 실행·부팅 같은 정식
-    // 시작 신호로 뜬 경우에만 켭니다. 종료 뒤 늦게 온 알림 말풍선·
-    // 앱 열기·채팅 누르기 신호가 서비스를 새로 만들었다는 이유만으로
-    // 상시 마이크가 되살아나지 않게 합니다.
-    private boolean wakeArmedThisInstance = false;
     // 이름 부르기 상시 듣기는 금융·결제·비밀번호 화면을 알아채는
     // 접근성이 살아 있을 때만 켭니다. 접근성이 꺼지면 상시 마이크를
     // 바로 끄고, 다시 켜질 때까지 재시작 약속도 걸지 않습니다.
     // 두 번 눌러 직접 듣는 것은 사용자가 그때 직접 켠 것이라 그대로 둡니다.
     private static volatile boolean accessibilityAlive = false;
+    // 정식 시작(사용자 실행·이름 호출 직접 켜기·부팅·업데이트)으로 뜬
+    // 서비스에서만 이름 호출 상시 마이크를 무장합니다. 종료 뒤 늦게 온
+    // 알림 말풍선·앱 열기·채팅 누르기·스크롤 신호가 서비스를 새로
+    // 만들어도 상시 마이크는 켜지지 않습니다.
+    private volatile boolean wakeArmedThisInstance = false;
     private long touchDownAt = 0L;
     private long placeChoiceSnoozeUntil = 0;
     private long choiceShownAt = 0;
@@ -458,6 +458,7 @@ public class OverlayService extends Service {
 
     /** 숨기기·종료가 정해진 순간 이름 부르기와 직접 듣기를 모두 끕니다. */
     private void stopAllListeningNow() {
+        wakeArmedThisInstance = false;
         micSuppressed = true;
         handler.removeCallbacks(wakeRetry);
         stopWakeListening();
@@ -466,9 +467,12 @@ public class OverlayService extends Service {
 
     /** 설정·음성 화면에서 숨기기를 누른 순간 바로 마이크를 끕니다. */
     public static void stopListeningNow() {
+        // 음성 화면 듣는 중 숨기면 그 화면 마이크도 바로 끄고 닫습니다.
+        VoiceActivity.finishFromHide();
         OverlayService service = running;
         if (service == null) return;
         // 재시작 타이머가 먼저 실행돼도 막히도록 표시를 먼저 세웁니다.
+        service.wakeArmedThisInstance = false;
         service.micSuppressed = true;
         service.handler.post(service::stopAllListeningNow);
     }
@@ -479,7 +483,10 @@ public class OverlayService extends Service {
         OverlayService service = running;
         if (service == null || service.destroyed) return;
         service.handler.post(() -> {
+            // 접근성을 다시 켜도 저절로 켜지지 않습니다. 정식 시작에서
+            // 무장됐고 사용자가 이름 호출을 직접 켜 둔 경우에만 잇습니다.
             if (!service.destroyed && !service.micSuppressed
+                    && service.wakeArmedThisInstance
                     && !service.overlayBlocked() && service.screenOn()) {
                 service.scheduleWakeRetry(800);
             }
@@ -549,33 +556,32 @@ public class OverlayService extends Service {
                 }
                 // 잠금만 걸리고 화면은 켜진 경우, 금융·비밀번호
                 // 화면으로 바뀐 신호를 놓친 경우에도 여기서 끕니다.
-                // 돌아와도 이 감시가 마이크를 다시 켜지는 않습니다.
-                // 다른 앱 위에 표시 권한이 취소됐는데도 마이크만
-                // 남아 있으면 안 됩니다. 감시가 여기서 바로 끕니다.
-                if (micSuppressed || petHidden() || overlayBlocked()
-                        || !Settings.canDrawOverlays(this)
-                        || !screenOn()
-                        || checkSelfPermission(
+                // 이름 호출을 껐거나 접근성이 죽었거나 정식 시작이 아닌데
+                // 상시 듣기가 남아 있으면 그것만 바로 끕니다.
+                // 마이크 권한·다른 앱 위에 표시 권한을 거둔 경우도
+                // 신호가 오지 않으므로 여기서 바로 끕니다. 권한을 다시
+                // 허용해도 이 감시가 마이크를 다시 켜지는 않습니다.
+                boolean permissionGone =
+                        OverlayService.this.checkSelfPermission(
                                 Manifest.permission.RECORD_AUDIO)
-                                != PackageManager.PERMISSION_GRANTED) {
+                                != PackageManager.PERMISSION_GRANTED
+                        || !Settings.canDrawOverlays(OverlayService.this);
+                if (micSuppressed || petHidden() || overlayBlocked()
+                        || !screenOn() || permissionGone) {
                     stopWakeListening();
                     cancelInlineListening();
                     micGuardOn = false;
                     return;
                 }
-                // 이름 호출을 껐거나 접근성이 죽었거나 정식 시작이
-                // 아닌데 상시 듣기가 남아 있으면 그것만 바로 끕니다.
-                // 두 번 눌러 직접 듣는 것은 사용자가 그때 켠 것이라
-                // 접근성이 꺼져 있어도 짧은 시간만 그대로 둡니다.
                 if (wakeListening && (!wakeEnabled()
                         || !accessibilityAlive
-                        || ChatTapService.running() == null
                         || !wakeArmedThisInstance)) {
                     stopWakeListening();
-                    if (!inlineListening && !inlinePending) {
-                        micGuardOn = false;
-                        return;
-                    }
+                }
+                if (!wakeListening && !inlineListening
+                        && !inlinePending) {
+                    micGuardOn = false;
+                    return;
                 }
                 handler.postDelayed(this, 1200);
             }
@@ -1047,7 +1053,11 @@ public class OverlayService extends Service {
         bg.setCornerRadius(dp(20));
         b.setBackground(bg);
         b.setMinHeight(dp(compact ? 44 : 56));
-        b.setOnClickListener(v -> choosePlace(mode));
+        b.setOnClickListener(v -> {
+            if (destroyed || micSuppressed || overlayBlocked()
+                    || !screenOn() || syntheticTapGuard()) return;
+            choosePlace(mode);
+        });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -3593,7 +3603,6 @@ public class OverlayService extends Service {
     /** 두 번 누르면 큰 창 없이 딸기 자리 말풍선으로 바로 듣습니다. */
     private void startInlineListening() {
         if (destroyed || pet == null || micSuppressed || overlayBlocked()
-                || !Settings.canDrawOverlays(this)
                 || !screenOn()) return;
         resetRootScale();
         moving = false;
@@ -3790,8 +3799,6 @@ public class OverlayService extends Service {
             scheduleMicGuard();
             inlineRecognizer.startListening(i);
             // 인식기가 응답 없이 멈추면 듣는 중 상태가 영원히 남지 않게 합니다.
-            // 접근성이 꺼져 있으면 다른 앱으로 옮겼는지 알 수 없어,
-            // 마이크가 다른 앱 위에 오래 남지 않게 더 짧게 끊습니다.
             handler.postDelayed(() -> {
                 if (generation == listenGeneration && inlineListening
                         && !inlineHandled && !destroyed) {
@@ -3826,7 +3833,11 @@ public class OverlayService extends Service {
             @Override public void run() {
                 if (destroyed) { wakeWatchdogOn = false; return; }
                 if (!wakeListening && !inlineListening && !micSuppressed
-                        && wakeArmedThisInstance
+                        && wakeArmedThisInstance && accessibilityAlive
+                        && Settings.canDrawOverlays(OverlayService.this)
+                        && OverlayService.this.checkSelfPermission(
+                                Manifest.permission.RECORD_AUDIO)
+                                == PackageManager.PERMISSION_GRANTED
                         && wakeEnabled() && !overlayBlocked() && screenOn()) {
                     startWakeListening();
                 }
@@ -3841,6 +3852,9 @@ public class OverlayService extends Service {
         // 숨긴 뒤와 이름 부르기를 끈 뒤에는 재시작 약속 자체를 걸지 않습니다.
         if (destroyed || micSuppressed || petHidden() || !wakeEnabled()
                 || !accessibilityAlive || !wakeArmedThisInstance) return;
+        if (!Settings.canDrawOverlays(this)
+                || checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                        != PackageManager.PERMISSION_GRANTED) return;
         handler.postDelayed(wakeRetry, delayMs);
     }
 
@@ -3852,13 +3866,10 @@ public class OverlayService extends Service {
             return;
         }
         if (!wakeEnabled()) return;
-        // 늦은 알림·열기 신호로 새로 만들어진 서비스에서는
-        // 상시 마이크를 켜지 않습니다.
         if (!wakeArmedThisInstance) return;
-        // 금융 화면 감지가 죽은 상태에서는 상시 마이크를 켜지 않습니다.
-        // 살아 있다는 옛 표시만 믿지 않고 실제 서비스도 봅니다.
-        if (!accessibilityAlive || ChatTapService.running() == null) return;
         if (!Settings.canDrawOverlays(this)) return;
+        // 금융 화면 감지가 죽은 상태에서는 상시 마이크를 켜지 않습니다.
+        if (!accessibilityAlive) return;
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
                 != PackageManager.PERMISSION_GRANTED) return;
         PowerManager pm = getSystemService(PowerManager.class);
@@ -3911,7 +3922,12 @@ public class OverlayService extends Service {
                 wakeListening = false;
                 refreshListenBadge();
                 if (destroyed || micSuppressed || overlayBlocked()
-                        || !screenOn() || !wakeEnabled()) return;
+                        || !screenOn() || !wakeEnabled()
+                        || !accessibilityAlive || !wakeArmedThisInstance
+                        || !Settings.canDrawOverlays(OverlayService.this)
+                        || checkSelfPermission(
+                                Manifest.permission.RECORD_AUDIO)
+                                != PackageManager.PERMISSION_GRANTED) return;
                 if (error != SpeechRecognizer.ERROR_NO_MATCH
                         && error != SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
                     wakeFailCount++;
@@ -3932,11 +3948,6 @@ public class OverlayService extends Service {
                         SpeechRecognizer.RESULTS_RECOGNITION);
                 wakeFailCount = 0;
                 if (heard != null && wakeHeard(heard, true)) return;
-                // 숨김·금융 화면·화면 꺼짐 뒤 늦게 온 결과는
-                // 재시작 약속을 걸지 않습니다. 돌아오면 화면 수신기와
-                // 주기 감시가 직접 켠 경우에만 다시 시작합니다.
-                if (destroyed || micSuppressed || overlayBlocked()
-                        || !screenOn() || !wakeEnabled()) return;
                 scheduleWakeRetry(500);
             }
             @Override public void onPartialResults(Bundle partial) {
@@ -4049,7 +4060,14 @@ public class OverlayService extends Service {
     }
 
     private boolean wakeHeard(ArrayList<String> heard, boolean isFinal) {
-        if (micSuppressed || overlayBlocked() || !screenOn()) return false;
+        // 늦게 온 결과는 숨김·종료·이름 호출 끔·접근성 죽음·권한
+        // 거둠 뒤에 명령을 실행하거나 마이크를 되살리지 않습니다.
+        if (destroyed || micSuppressed || overlayBlocked() || !screenOn()
+                || !wakeEnabled() || !accessibilityAlive
+                || !wakeArmedThisInstance
+                || !Settings.canDrawOverlays(this)
+                || checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                        != PackageManager.PERMISSION_GRANTED) return false;
         // 이름 호출을 들은 앱을 붙잡아 둡니다. 늦게 실행되는 명령·듣기가
         // 그 사이 옮긴 다른 앱 위에서 마이크를 켜거나 실행되지 않게 합니다.
         final String heardPackage = ChatTapService.foregroundPackage();
@@ -4243,6 +4261,10 @@ public class OverlayService extends Service {
         b.setBackground(bg);
         b.setMinHeight(dp(compact ? 42 : 52));
         b.setOnClickListener(v -> {
+            // 숨김·금융·화면 꺼짐 뒤 늦게 닿은 누름은 명령을 실행하지
+            // 않고 마이크도 되살리지 않습니다.
+            if (destroyed || micSuppressed || overlayBlocked()
+                    || !screenOn() || syntheticTapGuard()) return;
             choiceBox.setVisibility(View.GONE);
             java.util.ArrayList<String> list = new java.util.ArrayList<>();
             list.add(text);
@@ -4736,37 +4758,37 @@ public class OverlayService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        if (intent == null) {
-            // 시스템이 서비스를 되살린 경우입니다. 사용자가 직접
-            // 켜 둔 이름 호출 설정이 있을 때만 아래에서 다시 켭니다.
-            wakeArmedThisInstance = true;
-        }
         if (intent != null) {
             String action = intent.getAction();
-            // 정식 시작(사용자 실행·부팅 등)만 이름 호출을 무장합니다.
-            // 알림 말풍선·앱 열기·채팅 누르기·스크롤 같은 늦은 신호는
-            // 종료 뒤 서비스를 새로 만들어도 상시 마이크를 켜지 못합니다.
-            if (!ACTION_SAY.equals(action) && !ACTION_OPEN.equals(action)
-                    && !ACTION_TAP_CHAT.equals(action)
-                    && !ACTION_SCROLL.equals(action)
-                    && !ACTION_STOP.equals(action)) {
-                wakeArmedThisInstance = true;
-            }
             if (ACTION_STOP.equals(action)) {
-                wakeArmedThisInstance = false;
                 getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit()
                         .putBoolean("pet_hidden", true).apply();
                 // 알림에서 숨기기를 누른 순간 마이크부터 끕니다.
+                // 음성 화면 듣는 중이어도 함께 닫습니다.
+                VoiceActivity.finishFromHide();
                 stopAllListeningNow();
                 stopSelf();
                 return START_NOT_STICKY;
             }
-            if (!petHidden() && action == null
-                    && intent.getBooleanExtra("user_launch", false)) {
+            boolean formalStart = intent.getBooleanExtra("user_launch", false)
+                    || intent.getBooleanExtra("formal_start", false);
+            boolean lateSignal = !ACTION_SAY.equals(action)
+                    && !ACTION_OPEN.equals(action)
+                    && !ACTION_TAP_CHAT.equals(action)
+                    && !ACTION_SCROLL.equals(action)
+                    ? false
+                    : true;
+            if (!petHidden() && action == null && formalStart) {
                 // 사용자가 직접 다시 띄운 경우에만 억제를 풉니다.
                 // 알림 말풍선·교통 안내·부팅·업데이트 같은 늦은 신호가
                 // 숨김·종료 뒤 마이크를 되살리지 않습니다.
+                // 부팅·업데이트는 formal_start 표시가 있을 때만 정식
+                // 시작입니다.
                 micSuppressed = false;
+                wakeArmedThisInstance = true;
+            } else if (lateSignal && root == null) {
+                // 늦은 신호로 새로 만들어진 서비스는 무장하지 않습니다.
+                wakeArmedThisInstance = false;
             } else if (petHidden()) {
                 stopAllListeningNow();
                 stopSelf();
@@ -4889,6 +4911,7 @@ public class OverlayService extends Service {
 
     @Override
     public void onDestroy() {
+        wakeArmedThisInstance = false;
         micSuppressed = true;
         destroyed = true;
         handler.removeCallbacks(wakeRetry);

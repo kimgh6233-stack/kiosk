@@ -88,7 +88,7 @@ public class ChatTapService extends AccessibilityService {
         foregroundAt = System.currentTimeMillis();
         ChatTapService service = running;
         if (service != null) {
-            // 분할 화면에서 금융 앱이 옆에 그대로 보이면 숨김을 풀지 않습니다.
+            // 분할 화면 옆에 금융 창이 보이면 숨김을 풀지 않습니다.
             service.clearSensitiveUnlessOtherWindow();
         } else {
             sensitiveScreen = false;
@@ -170,55 +170,6 @@ public class ChatTapService extends AccessibilityService {
         OverlayService.setSensitiveHidden(sensitive);
     }
 
-    /**
-     * 분할 화면·팝업으로 동치미 창 옆에 금융·결제·비밀번호 창이
-     * 같이 보이는지 봅니다. 동치미 설정·음성 화면이 앞에 왔다는
-     * 이유만으로 숨김을 풀면, 설정을 나간 뒤 이름 호출 마이크가
-     * 옆 금융 화면 위에서 다시 켜질 수 있습니다.
-     * 창 목록을 못 읽는 기기에서는 옛 동작대로 풉니다.
-     */
-    private boolean otherSensitiveWindowVisible() {
-        return otherSensitiveWindowVisible(null);
-    }
-
-    private boolean otherSensitiveWindowVisible(String excludePkg) {
-        try {
-            java.util.List<AccessibilityWindowInfo> windows = getWindows();
-            if (windows == null) return false;
-            for (AccessibilityWindowInfo w : windows) {
-                if (w == null) continue;
-                AccessibilityNodeInfo root = null;
-                try {
-                    root = w.getRoot();
-                    if (root == null) continue;
-                    CharSequence pkgCs = root.getPackageName();
-                    String pkg = pkgCs == null ? "" : pkgCs.toString();
-                    if (pkg.isEmpty() || pkg.equals(getPackageName())
-                            || pkg.equals(excludePkg)
-                            || pkg.contains("systemui")
-                            || pkg.contains("inputmethod")) continue;
-                    if (isFinancePackage(pkg)
-                            || detectSensitiveScreen(root, pkg)) {
-                        return true;
-                    }
-                } catch (Exception ignored) {
-                } finally {
-                    if (root != null) {
-                        try { root.recycle(); } catch (Exception ignored) { }
-                    }
-                    try { w.recycle(); } catch (Exception ignored) { }
-                }
-            }
-        } catch (Exception ignored) {
-        }
-        return false;
-    }
-
-    /** 옆 창이 민감하지 않을 때만 금융 숨김을 풉니다. */
-    private void clearSensitiveUnlessOtherWindow() {
-        setSensitiveScreen(otherSensitiveWindowVisible());
-    }
-
     public static String foregroundPackage() {
         ChatTapService service = running;
         if (service != null) {
@@ -272,16 +223,9 @@ public class ChatTapService extends AccessibilityService {
         int type = event.getEventType();
         if (type == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
             updateKeyboardTop();
-            // 분할 화면·팝업으로 금융·결제·비밀번호 창이 옆에
-            // 새로 떠도 창 상태 변화가 따로 오지 않을 수 있습니다.
-            // 창 목록이 바뀐 순간에도 민감 화면인지 다시 봅니다.
-            // 검사가 간격 때문에 건너뛰어지면 잠시 뒤 다시 봅니다.
-            if (evaluateSensitiveScreen(false)) {
-                clearBlocks();
-            } else if (!sensitiveCheckFresh) {
-                handler.removeCallbacks(sensitiveRecheck);
-                handler.postDelayed(sensitiveRecheck, 650L);
-            }
+            // 창 목록이 바뀐 순간에도 민감 검사를 다시 합니다.
+            // 분할·팝업으로 금융 창이 옆에 뜨거나 닫히는 경우입니다.
+            evaluateSensitiveScreen(true);
             return;
         }
         if (type == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
@@ -332,7 +276,6 @@ public class ChatTapService extends AccessibilityService {
                     && (cls.contains("MainActivity")
                             || cls.contains("VoiceActivity"))) {
                 clearBlocks();
-                // 분할 화면 옆에 금융·결제 창이 보이면 숨김을 유지합니다.
                 clearSensitiveUnlessOtherWindow();
             }
             return;
@@ -571,17 +514,11 @@ public class ChatTapService extends AccessibilityService {
                 return sensitiveScreen;
             }
             if (pkg.equals(getPackageName())) {
-                // 동치미 창이 앞에 있어도 분할 화면 옆 금융 창이
-                // 보이면 민감 상태로 둡니다. 설정 화면을 나간 뒤
-                // 이름 호출 마이크가 금융 화면 위에서 켜지면 안 됩니다.
                 boolean other = otherSensitiveWindowVisible();
                 setSensitiveScreen(other);
                 return other;
             }
             boolean sensitive = detectSensitiveScreen(root, pkg);
-            // 지금 누르는 창이 일반 앱이어도 분할 화면 옆 창에
-            // 금융·결제·비밀번호 화면이 보이면 민감 상태로 둡니다.
-            // 옆 금융 화면 위에서 이름 호출 마이크가 켜지면 안 됩니다.
             if (!sensitive) sensitive = otherSensitiveWindowVisible(pkg);
             setSensitiveScreen(sensitive);
             return sensitive;
@@ -591,6 +528,58 @@ public class ChatTapService extends AccessibilityService {
         } finally {
             try { root.recycle(); } catch (Exception ignored) { }
         }
+    }
+
+    /** 옆 창에 금융·결제·비밀번호 화면이 보이는지 봅니다. */
+    private boolean otherSensitiveWindowVisible() {
+        return otherSensitiveWindowVisible(null);
+    }
+
+    private boolean otherSensitiveWindowVisible(String excludePkg) {
+        try {
+            java.util.List<AccessibilityWindowInfo> windows = getWindows();
+            if (windows == null) return false;
+            for (AccessibilityWindowInfo w : windows) {
+                if (w == null) continue;
+                try {
+                    if (w.getType()
+                            == AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
+                        continue;
+                    }
+                    AccessibilityNodeInfo root = w.getRoot();
+                    if (root == null) continue;
+                    try {
+                        CharSequence pkgCs = root.getPackageName();
+                        String pkg = pkgCs == null ? ""
+                                : pkgCs.toString();
+                        if (pkg.isEmpty()
+                                || pkg.equals(getPackageName())
+                                || pkg.equals(excludePkg)
+                                || pkg.contains("systemui")
+                                || pkg.contains("inputmethod")) {
+                            continue;
+                        }
+                        if (isFinancePackage(pkg)
+                                || detectSensitiveScreen(root, pkg)) {
+                            return true;
+                        }
+                    } finally {
+                        try { root.recycle(); } catch (Exception ignored) { }
+                    }
+                } finally {
+                    try { w.recycle(); } catch (Exception ignored) { }
+                }
+            }
+        } catch (Exception ignored) {
+            // 판정에 실패하면 기존 숨김 상태를 풀지 않습니다.
+            return sensitiveScreen;
+        }
+        return false;
+    }
+
+    /** 옆 창이 민감하지 않을 때만 숨김을 풉니다. */
+    private void clearSensitiveUnlessOtherWindow() {
+        setSensitiveScreen(otherSensitiveWindowVisible());
     }
 
     private boolean detectSensitiveScreen(AccessibilityNodeInfo root, String pkg) {
@@ -740,20 +729,6 @@ public class ChatTapService extends AccessibilityService {
                 try { node.recycle(); } catch (Exception ignored) { }
             }
         }
-    }
-
-    @Override
-    public void onDestroy() {
-        // 접근성 서비스가 죽는 순간에도 상시 마이크 자격을
-        // 거둡니다. onUnbind가 오지 않는 종료 경로에서도
-        // 옛 살아 있음 표시로 마이크가 남지 않게 합니다.
-        handler.removeCallbacks(sensitiveRecheck);
-        handler.removeCallbacks(scrollSettleRefresh);
-        OverlayService.onAccessibilityOff();
-        if (running == this) running = null;
-        keyboardTop = -1;
-        clearBlocks();
-        super.onDestroy();
     }
 
     @Override

@@ -1345,7 +1345,7 @@ export function parseRest(text) {
   if (/^눈\s*감고\s*(?:쉬자|쉬어|쉴래|쉬기|쉬어줘)$/.test(t)) return { action: 'rest_guide', kind: 'eyes' };
   if (/스트레칭/.test(t)) return { action: 'rest_guide', kind: 'stretch' };
   if (/눈\s*운동|눈\s*쉬/.test(t)) return { action: 'rest_guide', kind: 'eyes' };
-  if (/호흡|명상/.test(t)) return { action: 'rest_guide', kind: 'breath' };
+  if (/호흡|명상|숨\s*고르기/.test(t)) return { action: 'rest_guide', kind: 'breath' };
   if (/^물\s*(?:마시자|마실래|마시기|마셔야|마실|마셔|한\s*잔)/.test(t)) return { action: 'rest_guide', kind: 'water' };
   if (/^(?:좀\s*)?(?:쉬자|쉬어|휴식|쉬는\s*시간)/.test(t)) return { action: 'rest_guide', kind: 'rest' };
   return null;
@@ -1390,6 +1390,7 @@ export function parseCompanion(text) {
   if (/^(?:좋은\s*저녁(?:이야|이에요)?|저녁\s*인사\s*(?:해줘|해)?)$/.test(t)) return { action: 'cheer', kind: 'evening' };
   if (/^(?:밤\s*인사\s*(?:해줘|해)?|좋은\s*밤(?:이야|이에요)?)$/.test(t)) return { action: 'cheer', kind: 'night' };
   if (/^(?:새해\s*인사\s*(?:해줘|해)?|새해\s*복\s*많이\s*받아(?:요)?)$/.test(t)) return { action: 'cheer', kind: 'newyear' };
+  if (/^(?:주말\s*인사\s*(?:해줘|해)?|즐거운\s*주말(?:\s*보내(?:요)?)?|좋은\s*주말(?:\s*보내(?:요)?)?)$/.test(t)) return { action: 'cheer', kind: 'weekend' };
   if (/^(?:고마워(?:요)?|고맙다|감사해(?:요)?|수고했어|수고했어요)$/.test(t)) return { action: 'cheer', kind: 'thanks' };
   const faces = [
     [/웃어|웃는\s*얼굴|미소|기쁜\s*표정|행복한\s*표정/, 'happy'],
@@ -1442,6 +1443,7 @@ export function parseCompanion(text) {
   if (/^(?:동물\s*소리|동물\s*흉내)\s*(?:내줘|내|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'animal' };
   if (/^(?:커피|차|산책|운동)\s*(?:마실까|갈까|할까|어때)$/.test(t)) return { action: 'fun_line', kind: 'suggest' };
   if (/^끝말잇기\s*(?:하자|해줘|해|시작해줘)?$/.test(t)) return { action: 'fun_line', kind: 'wordchain' };
+  if (/^(?:감사한\s*일(?:\s*하나)?\s*(?:말해줘|떠올려\s*봐|생각해\s*봐)|감사\s*일기\s*(?:쓰자|써\s*봐))$/.test(t)) return { action: 'fun_line', kind: 'gratitude' };   // 적어 두지 않고 떠올리기만 돕는다
   if (/^(?:숫자\s*맞히기|숫자\s*맞추기)\s*(?:게임)?\s*(?:하자|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'numbergame' };
   // 마이크 끄기는 말로도 바로 끈다(주황 표시 사라짐). 켜기는 말로 무장하지 않는다:
   // 이름 호출은 설정에서 직접 켠 경우에만, 한 번 듣기는 두 번 누르기·버튼으로만 시작한다.
@@ -1501,6 +1503,7 @@ export function parseCompanion(text) {
   if (flower && flower[1].trim() && flower[1].trim().length <= 12) return { action: 'info_search', query: `${flower[1].trim()} 꽃말` };
   if (/^(?:생일\s*)?선물\s*(?:추천해줘|추천|뭐가\s*좋아|골라줘|알려줘|알려)$/.test(t)) return { action: 'info_search', query: '생일 선물 추천' };
   if (/^(영화|책|노래|음악|드라마)\s*(?:추천해줘|추천|골라줘|뭐\s*볼까|뭐\s*읽을까|뭐\s*들을까)$/.test(t)) return { action: 'info_search', query: `${t.split(/\s/)[0]} 추천` };   // 실제 순위는 지어내지 않고 검색 화면에서 확인
+  if (/^(?:오늘\s*)?(?:뭐\s*입지|뭐\s*입을까|옷\s*(?:추천해줘|추천|골라줘))$/.test(t)) return { action: 'info_search', query: '오늘 날씨 옷차림' };   // 기온을 지어내지 않고 검색 화면에서 확인
   if (/^(?:아무\s*)?표정(?:이나)?\s*(?:지어줘|지어|보여줘|보여)$/.test(t)
     || /^예쁜\s*표정\s*(?:지어줘|보여줘)$/.test(t)) return { action: 'face_request', face: 'happy' };
   return null;

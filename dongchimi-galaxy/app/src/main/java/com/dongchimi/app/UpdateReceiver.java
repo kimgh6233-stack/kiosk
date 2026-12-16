@@ -27,6 +27,9 @@ public class UpdateReceiver extends BroadcastReceiver {
                 Context.MODE_PRIVATE).getBoolean("pet_started_once", false);
         if (hidden || !startedOnce || !Settings.canDrawOverlays(context)) return;
         Intent svc = new Intent(context, OverlayService.class);
+        // 부팅·업데이트는 정식 시작입니다. 이름 호출을 직접 켜 둔
+        // 경우에만 상시 마이크가 무장됩니다.
+        svc.putExtra("formal_start", true);
         try {
             if (Build.VERSION.SDK_INT >= 26) {
                 context.startForegroundService(svc);

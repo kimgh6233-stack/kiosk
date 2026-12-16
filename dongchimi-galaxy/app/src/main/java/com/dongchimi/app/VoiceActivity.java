@@ -62,6 +62,24 @@ public class VoiceActivity extends Activity {
     private long wentToMicSettingsAt = 0L;
     private boolean micGuideSpoken = false;
     private static final int REQ_MIC = 21;
+    private static VoiceActivity runningVoice;
+
+    /** 숨기기가 정해지면 듣는 중 음성 화면을 바로 닫습니다. */
+    public static void finishFromHide() {
+        VoiceActivity v = runningVoice;
+        if (v == null) return;
+        v.handler.post(() -> {
+            v.explicitListenArmed = false;
+            v.stopRecognizerNow();
+            v.stopAlive();
+            if (!v.isFinishing()) v.finish();
+        });
+    }
+
+    private boolean petHidden() {
+        return getSharedPreferences("dongchimi_pet", MODE_PRIVATE)
+                .getBoolean("pet_hidden", false);
+    }
     private String pendingCallWho;
     private final Handler handler = new Handler(Looper.getMainLooper());
 
@@ -72,6 +90,12 @@ public class VoiceActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        runningVoice = this;
+        // 숨긴 뒤 늦게 온 음성 화면 요청은 닫습니다.
+        if (petHidden()) {
+            finish();
+            return;
+        }
         // 금융·결제·비밀번호 화면에서는 음성 창도 열지 않습니다.
         if (ChatTapService.isSensitiveScreen()) {
             finish();
@@ -265,24 +289,6 @@ public class VoiceActivity extends Activity {
                     finish();
                     return;
                 }
-                // 음성 화면이 떠 있는 채 알림에서 숨기거나 설정에서
-                // 마이크 권한을 끄면, 오버레이만 멈추고 이 화면의
-                // 마이크가 남으면 안 됩니다. 여기서 바로 끕니다.
-                if (petHidden()) {
-                    explicitListenArmed = false;
-                    stopRecognizerNow();
-                    stopAlive();
-                    finish();
-                    return;
-                }
-                if (checkSelfPermission(
-                        Manifest.permission.RECORD_AUDIO)
-                        != PackageManager.PERMISSION_GRANTED) {
-                    explicitListenArmed = false;
-                    stopAlive();
-                    showMicGuide();
-                    return;
-                }
                 android.os.PowerManager pm = getSystemService(
                         android.os.PowerManager.class);
                 android.app.KeyguardManager km = getSystemService(
@@ -338,11 +344,12 @@ public class VoiceActivity extends Activity {
 
     /** 마이크가 꺼져 있으면 말풍선과 음성으로 알려 주고 켜는 화면으로 데려갑니다. */
     private void showMicGuide() {
+        // 안내를 보여 주는 순간 인식기를 취소·파괴해 마이크를
+        // 잡고 있지 않게 합니다.
+        stopRecognizerNow();
+        stopAlive();
         retryShown = true;
         listening = false;
-        // 권한 오류 뒤에도 옛 인식기가 마이크를 잡고 있지 않게
-        // 안내를 보여 주는 순간 인식기를 취소·파괴합니다.
-        stopRecognizerNow();
         status.setText("이거 켜 주세요. 마이크예요.");
         heardView.setText("마이크를 허용해야 말을 들을 수 있어요.\n아래 버튼을 누르면 켜는 화면으로 가요. 권한 → 마이크 → 허용을 눌러 주세요.");
         heardView.setTextSize(20);
@@ -368,14 +375,14 @@ public class VoiceActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        if (ChatTapService.isSensitiveScreen()) {
+        if (petHidden()) {
+            // 숨긴 뒤 늦게 온 음성 화면 요청은 닫습니다.
+            explicitListenArmed = false;
+            stopRecognizerNow();
             finish();
             return;
         }
-        if (petHidden()) {
-            // 숨긴 뒤 늦게 온 음성 화면 요청으로 마이크를 켜지 않습니다.
-            explicitListenArmed = false;
-            stopRecognizerNow();
+        if (ChatTapService.isSensitiveScreen()) {
             finish();
             return;
         }
@@ -422,6 +429,12 @@ public class VoiceActivity extends Activity {
     protected void onResume() {
         super.onResume();
         foreground = true;
+        if (petHidden()) {
+            explicitListenArmed = false;
+            stopRecognizerNow();
+            finish();
+            return;
+        }
         if (ChatTapService.isSensitiveScreen()) {
             finish();
             return;
@@ -502,6 +515,13 @@ public class VoiceActivity extends Activity {
             // 허용 창을 오래 띄워 둔 채 다른 앱을 거쳐 한참 뒤
             // 돌아온 경우, 돌아온 것만으로 마이크를 켜지 않고
             // 다시 말하기 버튼을 보여 줍니다.
+            if (petHidden()) {
+                // 숨긴 뒤 늦게 허용돼도 마이크를 켜지 않습니다.
+                explicitListenArmed = false;
+                stopRecognizerNow();
+                finish();
+                return;
+            }
             boolean staleGrant = micPermissionRequestedAt > 0
                     && System.currentTimeMillis()
                             - micPermissionRequestedAt > 180000L;
@@ -603,34 +623,29 @@ public class VoiceActivity extends Activity {
         }
     }
 
-    private boolean petHidden() {
-        return getSharedPreferences("dongchimi_pet", MODE_PRIVATE)
-                .getBoolean("pet_hidden", false);
-    }
-
     private void startListening() {
-        // 숨긴 뒤에는 다시 말하기·늦은 권한 결과가 마이크를
-        // 되살리지 않습니다. 시작하기로 다시 띄운 뒤에만 듣습니다.
+        // 숨긴 뒤에는 다시 말하기를 눌러도 마이크를 켜지 않습니다.
+        // 숨긴 뒤에는 다시 말하기 버튼도 듣기를 시작하지 않고
+        // 숨김 안내만 보여 줍니다.
         if (petHidden()) {
             explicitListenArmed = false;
             stopRecognizerNow();
-            stopAlive();
-            retryShown = true;
-            listening = false;
-            status.setText("지금은 숨긴 상태예요.");
-            heardView.setText("동치미를 열고 시작하기를 눌러 "
-                    + "다시 띄운 뒤에 말해 주세요.");
-            heardView.setTextSize(18);
-            heardView.setVisibility(View.VISIBLE);
-            retryButton.setVisibility(View.GONE);
-            micSettingsButton.setVisibility(View.GONE);
-            closeButton.setVisibility(View.VISIBLE);
+            if (status != null) {
+                status.setText("숨긴 상태예요. 설정에서 다시 띄워 주세요.");
+            }
             return;
         }
         // 화면 뒤에서는 재시도 타이머가 와도 마이크를 켜지 않습니다.
         if (!foreground || isFinishing() || isDestroyed()
                 || listening || handled
                 || ChatTapService.isSensitiveScreen()) return;
+        // 권한 없이 인식기를 만들지 않습니다. 권한을 거뒀다가 다시
+        // 허용해도 이 자리에서 저절로 켜지지 않고 안내만 보여 줍니다.
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) {
+            showMicGuide();
+            return;
+        }
         // 화면이 꺼졌거나 잠긴 상태에서는 늦은 신호로도 켜지 않습니다.
         android.os.PowerManager pm =
                 getSystemService(android.os.PowerManager.class);
@@ -639,13 +654,6 @@ public class VoiceActivity extends Activity {
         if ((pm != null && !pm.isInteractive())
                 || (km != null && km.isKeyguardLocked())) {
             showRetry("화면 잠금을 풀고 다시 말하기를 눌러 주세요.");
-            return;
-        }
-        // 듣는 중에 설정에서 마이크 권한을 끈 뒤 다시 말하기를 눌러도
-        // 권한 없이 인식기를 만들지 않습니다.
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
-                != PackageManager.PERMISSION_GRANTED) {
-            showMicGuide();
             return;
         }
         retryShown = false;
@@ -1166,6 +1174,7 @@ public class VoiceActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (runningVoice == this) runningVoice = null;
         stopAlive();
         // 음성 창이 닫히면 딸기가 다시 바탕화면 위에 나타납니다.
         OverlayService.setForegroundHidden(false, "voice");
