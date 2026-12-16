@@ -124,8 +124,25 @@ public final class TransparentBlocks {
                 continue;
             }
             String cls = c.className == null ? "" : c.className;
-            boolean imageLike = cls.contains("ImageView")
-                    || cls.contains("ImageButton");
+            // 버튼·선택 부품은 크기가 커도 발판으로 쓰지 않습니다.
+            // 구매·주문 같은 버튼 위에 서면 누름을 가리고 잘못 누른 것처럼 보입니다.
+            if (cls.contains("Button") || cls.contains("Switch")
+                    || cls.contains("CheckBox") || cls.contains("RadioButton")
+                    || cls.contains("SeekBar") || cls.contains("Spinner")
+                    || cls.contains("TabLayout")) {
+                continue;
+            }
+            // 검색 자리와 위험한 이름의 자리는 발판으로 쓰지 않습니다.
+            String flatLabel = label.replace(" ", "")
+                    .toLowerCase(java.util.Locale.US);
+            if (flatLabel.contains("검색") || flatLabel.contains("search")
+                    || flatLabel.contains("구매") || flatLabel.contains("주문")
+                    || flatLabel.contains("송금") || flatLabel.contains("이체")
+                    || flatLabel.contains("결제") || flatLabel.contains("삭제")
+                    || flatLabel.contains("보내기")) {
+                continue;
+            }
+            boolean imageLike = cls.contains("ImageView");
             // 버튼 글자는 큰 텍스트로 보지 않습니다. 작은 버튼 위에 서지 않기 위해서입니다.
             boolean textLike = cls.contains("TextView");
             int kind = 0;
@@ -230,9 +247,11 @@ public final class TransparentBlocks {
         List<Block> empty = new ArrayList<>();
         if (blocks == null || blocks.isEmpty()) return empty;
         float d = Math.max(0.5f, density);
-        int maxRise = Math.round(320 * d);
-        int maxSide = Math.round(460 * d);
-        int maxDrop = Math.round(720 * d);
+        // 한 번 점프해 오를 수 있는 높이를 몸 키 안쪽으로 제한합니다.
+        // 너무 높으면 중간 블록 없이 화면을 가로질러 날아가 아이콘을 통과합니다.
+        int maxRise = Math.round(220 * d);
+        int maxSide = Math.round(400 * d);
+        int maxDrop = Math.round(380 * d);
         int n = blocks.size();
         int[] prev = new int[n];
         int[] depth = new int[n];

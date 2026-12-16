@@ -521,8 +521,9 @@ public class MainActivity extends Activity {
                 .setView(input)
                 .setPositiveButton("이 이름으로 정하기", (d, w) -> {
                     String name = input.getText().toString().trim();
-                    if (name.length() < 2) {
-                        Toast.makeText(this, "이름은 두 글자 이상으로 정해 주세요.",
+                    if (name.length() < 2 || name.length() > 8) {
+                        Toast.makeText(this,
+                                "이름은 두 글자부터 여덟 글자까지 정해 주세요.",
                                 Toast.LENGTH_SHORT).show();
                         return;
                     }
@@ -537,7 +538,6 @@ public class MainActivity extends Activity {
                                 .show();
                         return;
                     }
-                    if (name.length() > 12) name = name.substring(0, 12);
                     if (NameStore.setFirst(this, name)) {
                         refreshName();
                         refreshCharacter();

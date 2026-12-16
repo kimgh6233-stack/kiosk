@@ -30,6 +30,12 @@ public class ChatTapService extends AccessibilityService {
     // 금융·결제·비밀번호 화면에서는 캐릭터와 음성, 화면 읽기와 누르기를 모두 멈춥니다.
     private static volatile boolean sensitiveScreen = false;
     private long lastSensitiveCheckAt = 0L;
+    // 방금 검사가 실제로 화면을 훑었는지입니다. 간격 때문에 건너뛴 검사는
+    // 옛 결과를 돌려주므로, 그때는 다시 검사할 약속을 걸어 둡니다.
+    private boolean sensitiveCheckFresh = false;
+    private final Runnable sensitiveRecheck = () -> {
+        if (evaluateSensitiveScreen(true)) clearBlocks();
+    };
     private long lastKeyboardCheckAt = 0L;
     // 키보드 위쪽 자리입니다. 딸기가 키보드를 가리지 않게 비켜날 때 씁니다.
     private static volatile int keyboardTop = -1;
@@ -205,11 +211,16 @@ public class ChatTapService extends AccessibilityService {
         }
         if (pkg.equals(getPackageName())) {
             // 동치미 창·말풍선 움직임은 아래 화면 변화가 아닙니다.
-            // 설정·음성 화면이 앞에 있을 때는 블록을 쓰지 않습니다.
-            if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            // 오버레이 창이 떴다는 이유만으로 금융 화면 숨김을 풀지 않습니다.
+            // 설정·음성 화면이 실제로 앞에 왔을 때만 풉니다.
+            CharSequence clsCs = event.getClassName();
+            String cls = clsCs == null ? "" : clsCs.toString();
+            if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+                    && (cls.contains("MainActivity")
+                            || cls.contains("VoiceActivity"))) {
                 clearBlocks();
+                setSensitiveScreen(false);
             }
-            setSensitiveScreen(false);
             return;
         }
         if (!pkg.isEmpty()) {
@@ -224,8 +235,14 @@ public class ChatTapService extends AccessibilityService {
         if (sensitive) {
             clearBlocks();
         } else {
-            // 방금 민감 화면 검사를 마쳤으므로 같은 화면을 두 번 훑지 않습니다.
-            refreshBlocks(false, true);
+            // 검사가 간격 때문에 건너뛰어졌으면 옛 결과만 믿지 않습니다.
+            // 잠시 뒤 다시 검사하고, 블록 후보를 읽을 때도 직접 확인합니다.
+            // 결제 화면이 내용 변화만으로 뜨는 경우가 있기 때문입니다.
+            if (!sensitiveCheckFresh) {
+                handler.removeCallbacks(sensitiveRecheck);
+                handler.postDelayed(sensitiveRecheck, 650L);
+            }
+            refreshBlocks(false, sensitiveCheckFresh);
         }
     }
 
@@ -235,7 +252,9 @@ public class ChatTapService extends AccessibilityService {
         lastBlockChangeAt = now;
         boolean hadConfirmed = !confirmedBlocks.isEmpty();
         confirmedBlocks = new java.util.ArrayList<>();
-        if (hadConfirmed && now - lastBlockNotifyAt > 300L) {
+        if (hadConfirmed) {
+            // 짧은 간격으로 화면이 또 바뀌어도 옛 블록으로 가는 행동은
+            // 매번 끊어야 합니다. 알림을 건너뛰지 않습니다.
             lastBlockNotifyAt = now;
             OverlayService.onBlocksInvalidated();
         }
@@ -380,8 +399,10 @@ public class ChatTapService extends AccessibilityService {
         // 화면 전체를 훑는 검사는 너무 자주 하지 않습니다. 새 창이 뜨면
         // force로 바로 검사하므로 결제 화면 진입은 늦지 않습니다.
         if (!force && now - lastSensitiveCheckAt < 600L) {
+            sensitiveCheckFresh = false;
             return sensitiveScreen;
         }
+        sensitiveCheckFresh = true;
         lastSensitiveCheckAt = now;
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null) {
@@ -395,7 +416,9 @@ public class ChatTapService extends AccessibilityService {
                     || fg.equals(getPackageName())
                     || fg.contains("launcher") || fg.contains("systemui")
                     || fg.contains("inputmethod");
-            if (!ordinary) {
+            if (ordinary) {
+                rootNullSince = 0L;
+            } else {
                 // 내용을 못 읽는 보안 창이 이어지면 결제·인증 창으로 보고
                 // 숨습니다. 화면 글자에 기대지 않는 판정입니다.
                 if (rootNullSince == 0L) {
@@ -582,6 +605,8 @@ public class ChatTapService extends AccessibilityService {
 
     @Override
     public boolean onUnbind(android.content.Intent intent) {
+        handler.removeCallbacks(sensitiveRecheck);
+        handler.removeCallbacks(scrollSettleRefresh);
         if (running == this) running = null;
         foregroundPackage = "";
         keyboardTop = -1;

@@ -63,11 +63,9 @@ public class Commands {
         // 검색·기록으로 넘기기 전에 긴 숫자 덩어리를 한 번 더 막습니다.
         // 인증번호처럼 여섯 자리 숫자를 한글로 말해도 검색창에 넣지 않습니다.
         // 버스 번호를 묻는 말은 예외입니다.
-        String flatRaw = (raw == null ? "" : raw).replace(" ", "");
-        boolean busAsk = flatRaw.contains("버스") || flatRaw.contains("도착")
-                || flatRaw.contains("언제");
-        if (!busAsk && (flatRaw.contains("검색") || flatRaw.contains("기록"))
-                && SensitiveGuard.longestDigitRun(raw) >= 6) {
+        // 여섯 자리 이상 이어진 숫자는 인증번호일 수 있어 어느 경로로도
+        // 넘기지 않습니다. 버스 번호는 다섯 자리까지라 막히지 않습니다.
+        if (SensitiveGuard.longestDigitRun(raw) >= 6) {
             Result blocked = new Result();
             blocked.reply = SensitiveGuard.refusalReply();
             blocked.mode = FeatureCatalog.VOICE;

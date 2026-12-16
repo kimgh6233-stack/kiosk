@@ -1187,7 +1187,7 @@ body.screen-mode #stage { position: fixed; inset: 0; }
 #bubble:not(.show) #bubble-actions input,
 #bubble:not(.show) #bubble-actions form { pointer-events: none !important; }
 /* 긴 말풍선은 화면을 넘지 않고 글자만 스크롤된다 */
-#bubble { max-height: calc(100dvh - 24px); }
+#bubble { max-height: calc(100dvh - var(--keyboard-inset, 0px) - 24px); }   /* 키보드 위에서도 잘리지 않게 */
 #bubble.long #bubble-text {
   max-height: 30dvh; overflow-y: auto; overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch; touch-action: pan-y; pointer-events: auto;
@@ -1259,4 +1259,10 @@ body.sensitive-folder #listen-state {
 #pet[data-face="listen"] #hop img.mongle-img { animation-duration: 2.3s; }
 @media (prefers-reduced-motion: reduce) {
   #pet[data-face] #hop img.mongle-img { animation: none; }
+}
+
+/* v63: 작은·가로 화면에서 긴 말풍선 버튼이 화면 밖으로 나가지 않게 */
+@media (orientation: landscape) and (max-height: 500px) {
+  #bubble-actions { max-height: 22dvh; }
+  #bubble { max-width: min(320px, calc(100vw - 24px)); }
 }

@@ -51,6 +51,8 @@ public class NotificationBubbleService extends NotificationListenerService {
         lastKey = key;
         lastShownAt = now;
         if (body.length() > 60) body = body.substring(0, 60) + "…";
+        // 보낸 사람 이름이 길어도 말풍선이 화면을 가득 덮지 않게 합니다.
+        if (head.length() > 24) head = head.substring(0, 24) + "…";
         String app = pkg.contains("kakao") ? "카카오톡" : "알림";
         String message = app + " 알림이에요. "
                 + (head.isEmpty() ? "" : head + ": ") + body;

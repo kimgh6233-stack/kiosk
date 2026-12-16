@@ -12,8 +12,9 @@ public final class SensitiveGuard {
             Pattern.compile("\\b\\d{6}[- ]?[1-8]\\d{6}\\b");
     private static final Pattern LONG_DIGITS =
             Pattern.compile("\\b\\d{12,19}\\b");
+    // 점·쉼표·빗금으로 나눠 말한 카드 번호도 같은 값입니다.
     private static final Pattern GROUPED_DIGITS =
-            Pattern.compile("\\b(?:\\d{4}[- ]){2,4}\\d{2,4}\\b");
+            Pattern.compile("\\b(?:\\d{4}[- .,/]){2,4}\\d{2,4}\\b");
     private static final Pattern DIGIT_SEQUENCE =
             Pattern.compile("\\d[\\d\\- ]{2,}\\d|\\d{4,}");
     private static final String[] VALUE_LABELS = {
@@ -119,9 +120,11 @@ public final class SensitiveGuard {
         // otp·cvc·cvv는 낱말로만 봅니다. "hotpot 1234" 같은 말에 반응하지 않게요.
         for (String token : value.toLowerCase(java.util.Locale.US)
                 .split("[^a-z0-9]+")) {
-            if ((token.equals("otp") || token.equals("cvc")
-                    || token.equals("cvv"))
-                    && DIGIT_SEQUENCE.matcher(value).find()) {
+            // "otp123456"처럼 붙여 말해도 같은 값입니다.
+            boolean otpToken = token.equals("otp") || token.equals("cvc")
+                    || token.equals("cvv")
+                    || token.matches("(otp|cvc|cvv)\\d+");
+            if (otpToken && DIGIT_SEQUENCE.matcher(value).find()) {
                 return true;
             }
         }
@@ -196,10 +199,14 @@ public final class SensitiveGuard {
         if (containsSensitiveValue(text)) {
             return "민감한 내용은 표시하지 않아요.";
         }
-        // 들은 말을 되보여 줄 때는 긴 숫자 덩어리만 가립니다.
-        String masked = LONG_DIGITS.matcher(text).replaceAll("•••");
+        // 들은 말을 되보여 줄 때는 여섯 자리 이상 숫자 덩어리를 가립니다.
+        // 인증번호를 그대로 되보여 주지 않기 위해서입니다.
+        String masked = text.replaceAll(
+                "\\d(?:[\\d\\- .,/]*\\d){5,}", "•••");
         masked = PHONE_NUMBER.matcher(masked).replaceAll("•••");
-        return masked.replaceAll("[영공일이삼사오육칠팔구]{8,}", "•••");
+        return masked.replaceAll(
+                "[영공일이삼사오육칠팔구](?:[영공일이삼사오육칠팔구\\- ]*[영공일이삼사오육칠팔구]){5,}",
+                "•••");
     }
 
     /**

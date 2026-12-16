@@ -133,6 +133,11 @@ function luhnOk(digits) {
 }
 export function isSensitiveText(raw) {
   const t = String(raw || '');
+  // 한글로 한 자리씩 말한 번호: "일 이 삼 사 오 육", "공일공 일이삼사…"도 되읽기·기록·검색 차단
+  const digitWords = t.match(/(?:^|[\s,])(?:공|영|일|이|삼|사|오|육|륙|칠|팔|구)(?=$|[\s,])/g);
+  if (digitWords && digitWords.length >= 6) return true;
+  if (/(생년월일|주민\s*번호|주민번호)/.test(t) && digitWords && digitWords.length >= 4) return true;
+  if (/(?:공|영|일|이|삼|사|오|육|륙|칠|팔|구){8,}/.test(t.replace(/[\s,]/g, ''))) return true;
   if (/(비밀번호|암호|인증\s*번호|보안\s*코드|일회용\s*코드|주민\s*등록|계좌\s*번호|카드\s*번호|api\s*키|api\s*key|otp)/i.test(t)) return true;
   // 영어 비밀번호 말하기: "password is ...", "password: ...", "passcode is ..."
   if (/\b(password|passwd|passcode)\s*(is|:|=)/i.test(t)) return true;
@@ -167,9 +172,14 @@ export function isSensitiveText(raw) {
 }
 
 export function parseLocal(raw, opts = {}) {
-  const text = raw.trim().replace(/[.!?]+$/, '');
-  if (!text) return null;
-  if (isWake(text, opts.petName)) return { action: 'wake' };
+  const rawText = raw.trim().replace(/[.!?]+$/, '');
+  if (!rawText) return null;
+  if (isWake(rawText, opts.petName)) return { action: 'wake' };
+  if (isSensitiveText(rawText)) return { action: 'sensitive' };   // 검색·기억·앱 열기로 새지 않게 여기서도 막는다
+  // "딸기야 카톡 열어줘"처럼 한 번에 말해도 이름 뒤 명령을 알아듣는다.
+  // 단, "딸기 열어줘"(자기 앱 열기)는 이름을 떼지 않는다.
+  const text = /^(?:딸기|몽글이|동치미)\s*(?:앱)?\s*(?:좀\s*)?(?:열어|켜|실행|틀어|보여)/.test(rawText)
+    ? rawText : stripWakePrefix(rawText, opts.petName);
   // 기억 명령은 앱 이름보다 먼저 ("카톡은 자주 써 기억해줘"가 앱 열기로 새지 않게)
   const memo = parseMemory(text);
   if (memo) return memo;
@@ -247,16 +257,39 @@ export function callName(name) {
   const hasFinal = last >= 0xac00 && last <= 0xd7a3 && (last - 0xac00) % 28 !== 0;
   return n + (hasFinal ? '아' : '야');
 }
-export function wakeForms(name) {
+// 부르는 말(호출형)과 이름만 말한 경우를 나눈다.
+// 딸기는 "딸기·딸기야"만, 동치미는 "동치미·동치미야·동치아"만 알아듣는다.
+// "딸", "딸야", "동치", "동치야" 같은 줄인 말은 일상 말 오반응이라 만들지 않는다.
+export function wakeCallForms(name) {
   const n = (name || '딸기').trim() || '딸기';
-  const stem = n.endsWith('이') && n.length > 1 ? n.slice(0, -1) : n;
-  // 동치미는 "동치미야"와 "동치아" 둘 다 알아듣는다. "딸아" 같은 줄인 말은 만들지 않는다.
-  return [...new Set([n, stem, callName(n), stem + '야', stem + '이야', '딸기', '딸기야', '몽글이', '몽글아', '몽글', '동치미', '동치미야', '동치아'])];
+  const forms = [callName(n), '딸기야', '몽글아', '동치미야', '동치아'];
+  if (n !== '딸기' && n !== '동치미') {
+    const stem = n.endsWith('이') && n.length > 1 ? n.slice(0, -1) : n;
+    forms.push(stem + '야', stem + '이야', n + '야', n + '아');
+  }
+  return [...new Set(forms)].sort((a, b) => b.length - a.length);
+}
+export function wakeBareForms(name) {
+  const n = (name || '딸기').trim() || '딸기';
+  const forms = [n, '딸기', '몽글이', '몽글', '동치미'];
+  if (n !== '딸기' && n !== '동치미' && n.endsWith('이') && n.length > 1) forms.push(n.slice(0, -1));
+  return [...new Set(forms)].sort((a, b) => b.length - a.length);
+}
+export function wakeForms(name) {
+  return [...new Set([...wakeBareForms(name), ...wakeCallForms(name)])];
 }
 export function isWake(raw, petName = '딸기') {
-  // 기본 이름은 딸기다. "몽글아"와 "동치미야"도 계속 알아들음
-  const t = raw.trim().replace(/^헤이\s*/, '').replace(/[\s.!?~]+$/, '');
+  // 기본 이름은 딸기다. "몽글아"와 "동치미야", "동치아"도 계속 알아들음
+  const t = raw.trim().replace(/^(?:헤이\s*|안녕\s+|야\s+|저기\s*)/, '').replace(/[\s.!?~]+$/, '');
   return wakeForms(petName).includes(t);
+}
+// 문장 앞의 호출형만 떼어 낸다: "딸기야, 카톡 열어줘" → "카톡 열어줘"
+// 이름만 있고 뒤 명령이 없으면 그대로 돌려준다(wake 판정은 isWake가 한다).
+export function stripWakePrefix(raw, petName = '딸기') {
+  const t = String(raw || '').trim();
+  const m = t.match(/^(?:헤이\s*|안녕\s+|야\s+|저기\s*)?([^\s,.!?~]+)[\s,.!?~]+(.+)$/);
+  if (!m) return t;
+  return wakeCallForms(petName).includes(m[1]) ? m[2].trim() : t;
 }
 
 // ---------- 캐릭터 배정 (재미용 성향 표현만, 운세 보장 아님) ----------
@@ -380,7 +413,10 @@ export const BLOCK_STABLE_MS = 2500;
 
 // 금융·결제·비밀번호 성격의 이름이면 블록·말풍선·듣기를 모두 멈춘다.
 export function isSensitiveName(text) {
-  return /(금융|은행|증권|카드|결제|비밀번호|인증|토스|mpop|페이|지갑|wallet|bank|\bkb\b|kb국민|kb페이|kbpay)/i.test(String(text || ''));
+  // 일상 낱말(토스트·페이지·페이스북·타로카드·인증샷)은 민감으로 보지 않는다.
+  const t = String(text || '')
+    .replace(/토스트|페이지|페이스북|페이스타임|타로\s*카드|카드\s*뉴스|카드\s*게임|인증샷/g, ' ');
+  return /(금융|은행|뱅크|증권|카드|결제|비밀번호|인증|토스|mpop|페이|지갑|티머니|신분증|금고|농협|신협|수협|미래에셋|키움|업비트|빗썸|코인원|wallet|bank|\bkb\b|kb국민|kb페이|kbpay)/i.test(t);
 }
 
 // 발판 후보 거르기: 너무 작거나, 위에 설 여유(캐릭터 키 1.2배)가 없거나,
@@ -389,13 +425,15 @@ export function filterBlocks(cands, { petW = 40, petH = 67, safeTop = 0, width =
   const seen = new Set();
   return (cands || []).filter((b) => {
     if (!b || seen.has(b.id)) return false;
-    seen.add(b.id);
+    if (![b.left, b.top, b.w, b.h].every(Number.isFinite)) return false;   // 깨진 좌표는 발판 아님
     if (isSensitiveName(b.name)) return false;
     if (!(b.w >= petW * 0.8) || !(b.h >= 28)) return false;
     if (b.top - safeTop < petH * 1.2) return false;          // 블록 위 여유 공간
     const cx = b.left + b.w / 2;
     if (width && (cx < petW / 2 + 4 || cx > width - petW / 2 - 4)) return false;
     if (height && b.top + b.h > height) return false;
+    if (height && b.top > height - Math.max(72, height * 0.115)) return false;   // 독 자리는 발판 아님
+    seen.add(b.id);   // 통과한 블록만 자리를 차지한다(깨진 중복이 멀쩡한 블록을 막지 않게)
     return true;
   });
 }
@@ -462,6 +500,7 @@ export function rectOverlapArea(a, b) {
 export function chooseBubbleSpot(spots, protectedRects = []) {
   let best = null, bestScore = Infinity;
   (spots || []).forEach((s, i) => {
+    if (!s || ![s.left, s.top, s.w, s.h].every(Number.isFinite)) return;   // 깨진 자리는 고르지 않는다
     const overlap = (protectedRects || []).reduce((sum, p) => sum + rectOverlapArea(s, p), 0);
     const score = overlap + (s.fits ? 0 : 1000000) + i;
     if (score < bestScore) { bestScore = score; best = s; }
