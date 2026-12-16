@@ -110,6 +110,9 @@ public class OverlayService extends Service {
     private boolean destroyed = false;
     private boolean touching = false;
     private long restUntil = 0;
+    // 마지막 사용자 터치 시각. 1분 이상 터치가 없으면 왼쪽 발바닥을 들고 하품합니다.
+    private long lastUserTouchAt = System.currentTimeMillis();
+    private long lastSoleYawnAt = 0;
     private WindowManager.LayoutParams bubbleParams;
     private int lookGeneration = 0;
     private int danceGeneration = 0;
@@ -1620,6 +1623,7 @@ public class OverlayService extends Service {
                     case MotionEvent.ACTION_DOWN:
                         touching = true;
                         touchDownAt = System.currentTimeMillis();
+                        lastUserTouchAt = touchDownAt; // 하품 모션 즉시 중단
                         multiTouch = false;
                         downDuringListening = inlineListening || inlinePending;
                         resetRootScale();
@@ -2428,6 +2432,10 @@ public class OverlayService extends Service {
                 if (kb > 0 && params != null
                         && params.y + params.height > kb - dp(4)) {
                     dodgeKeyboard(kb);
+                } else if (System.currentTimeMillis() - lastUserTouchAt >= 60000L
+                        && System.currentTimeMillis() - lastSoleYawnAt >= 60000L
+                        && !sensitiveHidden && !inlineListening && !inlinePending) {
+                    soleYawn();
                 } else {
                     chooseContextAction();
                 }
@@ -2578,6 +2586,31 @@ public class OverlayService extends Service {
                             .withEndAction(() -> finishFreeAction(generation))
                             .start();
                 }, 3500 + random.nextInt(3000))).start();
+    }
+
+
+    /** 1분 이상 터치가 없으면 왼쪽 발바닥을 들고 하품하는 기본 모션입니다.
+     *  고유번호는 왼쪽 발바닥 이미지에 새겨져 있어 들었을 때 보입니다.
+     *  사용자가 터치하면 ACTION_DOWN에서 애니메이션을 취소해 즉시 멈춥니다. */
+    private void soleYawn() {
+        if (destroyed || pet == null || touching || sensitiveHidden) return;
+        acting = true;
+        lastSoleYawnAt = System.currentTimeMillis();
+        final int generation = ++actionGeneration;
+        stopBreathing();
+        setPetImage(R.drawable.think);
+        say("하암…", false, 2200);
+        // 왼쪽 발바닥이 보이도록 몸을 왼쪽으로 기울이고 살짝 들어 올립니다.
+        pet.animate().rotation(-9f).translationY(-dp(7)).scaleX(1.03f).scaleY(0.97f)
+                .setDuration(900)
+                .withEndAction(() -> handler.postDelayed(() -> {
+                    if (destroyed || generation != actionGeneration || touching) return;
+                    pet.animate().rotation(0f).translationY(0f).scaleX(1f).scaleY(1f)
+                            .setDuration(700)
+                            .withEndAction(() -> finishFreeAction(generation))
+                            .start();
+                }, 2600)).start();
+        restUntil = System.currentTimeMillis() + 9000;
     }
 
     /** 빙글 돌기와 손 흔들기처럼 살아 있는 모션을 더합니다. */
