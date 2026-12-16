@@ -5398,7 +5398,7 @@ function listenPet() {
   if (pending || picking || learning) return;
   if (listening || cmdMode) { setFace('listen', 1200); say('듣고 있어요', { speak: false }); return; }   // 이미 듣는 중이면 두 번 눌러도 끊지 않는다
   if (wakeDeaf && !listening) { useKeyboardMic(); return; }
-  if (!listening) { setFace('listen', 1200); say('네!', { ms: 1200 }); setTimeout(() => { if (!listening) listen(); }, 650); return; }
+  if (!listening) { micWindowFocused = true; micSuspended = false; setFace('listen', 1200); say('네!', { ms: 1200, speak: false }); listen(); return; }   // 두 번 누른 그 순간 바로 듣는다. 음성 뒤 늦게 시작하면 아이폰이 사용자 동작으로 보지 않아 안 들을 수 있다
   listen();
 }
 pet.addEventListener('pointerdown', (e) => {
