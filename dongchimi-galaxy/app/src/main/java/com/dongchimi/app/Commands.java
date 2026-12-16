@@ -380,7 +380,22 @@ public class Commands {
                 || flat.contains("내지말") || flat.contains("주지마")
                 || flat.contains("주지말") || flat.contains("구하지마")
                 || flat.contains("구하지말") || flat.contains("먹지마")
-                || flat.contains("먹지말")) {
+                || flat.contains("먹지말") || flat.contains("보내지마")
+                || flat.contains("보내지말") || flat.contains("누르지마")
+                || flat.contains("누르지말") || flat.contains("지우지마")
+                || flat.contains("지우지말") || flat.contains("적지마")
+                || flat.contains("적지말") || flat.contains("넣지마")
+                || flat.contains("넣지말") || flat.contains("빼지마")
+                || flat.contains("빼지말") || flat.contains("찾지마")
+                || flat.contains("찾지말") || flat.contains("오지마")
+                || flat.contains("오지말") || flat.contains("가지마")
+                || flat.contains("가지말") || flat.contains("쓰지마")
+                || flat.contains("쓰지말") || flat.contains("하지않아도")
+                || flat.contains("안해도돼") || flat.contains("열지않아도")
+                || flat.contains("켜지않아도") || flat.contains("틀지않아도")
+                || flat.contains("주지않아도")
+                || flat.contains("안틀어도") || flat.contains("안열어도")
+                || flat.contains("안켜도")) {
             // "나눠 내지 마", "평균 내지 마", "알려 주지 마"도
             // 하지 말라는 말입니다. 계산으로 우회하지 않습니다.
             // "유튜브 틀지 마", "뉴스 보지 마"도 하지 말라는 말입니다.
@@ -2082,7 +2097,8 @@ public class Commands {
                 past = flat.contains("한달전");
                 label = "한 달";
             } else if (nd.find()) {
-                int n = Integer.parseInt(nd.group(1));
+                int n = nd.group(1).length() > 3 ? 9999
+                        : Integer.parseInt(nd.group(1));
                 past = nd.group(3).equals("전");
                 if (nd.group(2).equals("달")) {
                     months = n;
@@ -2185,7 +2201,8 @@ public class Commands {
             int people = -1;
             java.util.regex.Matcher pm = java.util.regex.Pattern
                     .compile("(\\d+)명").matcher(flat);
-            if (pm.find()) people = Integer.parseInt(pm.group(1));
+            if (pm.find()) people = pm.group(1).length() > 3 ? 9999
+                    : Integer.parseInt(pm.group(1));
             // 긴 말부터 봅니다. "열한명" 속 "한명"으로 읽지 않습니다.
             String[][] koreanPeople = {{"열한명", "11"}, {"열두명", "12"},
                     {"다섯명", "5"}, {"여섯명", "6"}, {"일곱명", "7"},
@@ -3252,9 +3269,14 @@ public class Commands {
             java.util.List<long[]> fractions =
                     new java.util.ArrayList<>();
             while (fm.find()) {
-                fractions.add(new long[]{
-                        Long.parseLong(fm.group(1)),
-                        Long.parseLong(fm.group(2))});
+                if (fm.group(1).length() > 6
+                        || fm.group(2).length() > 6) {
+                    fractions.add(new long[]{0, 0});
+                } else {
+                    fractions.add(new long[]{
+                            Long.parseLong(fm.group(1)),
+                            Long.parseLong(fm.group(2))});
+                }
             }
             boolean reduce = flat.contains("약분");
             boolean hasOp = flat.contains("더하기") || flat.contains("빼기")
@@ -3377,7 +3399,8 @@ public class Commands {
             if (pm.find()) {
                 double base = Double.parseDouble(pm.group(2));
                 if (pm.group(1) != null) base = -base;
-                int exp = Integer.parseInt(pm.group(3));
+                int exp = pm.group(3).length() > 2 ? 999
+                        : Integer.parseInt(pm.group(3));
                 Result r = new Result();
                 r.mode = FeatureCatalog.VOICE;
                 double out = Math.pow(base, exp);
@@ -3575,8 +3598,10 @@ public class Commands {
             Result r = new Result();
             r.mode = FeatureCatalog.VOICE;
             if (cm.find()) {
-                int n = Integer.parseInt(cm.group(1));
-                int k = Integer.parseInt(cm.group(2));
+                int n = cm.group(1).length() > 3 ? 9999
+                        : Integer.parseInt(cm.group(1));
+                int k = cm.group(2).length() > 3 ? 9999
+                        : Integer.parseInt(cm.group(2));
                 boolean order = flat.contains("순열")
                         || flat.contains("줄세우") || flat.contains("순서");
                 if (n > 20 || k > n || k < 0) {
@@ -3600,7 +3625,8 @@ public class Commands {
                 return r;
             }
             if (cm2.find()) {
-                int n = Integer.parseInt(cm2.group(1));
+                int n = cm2.group(1).length() > 3 ? 9999
+                        : Integer.parseInt(cm2.group(1));
                 if (n > 20) {
                     r.reply = "20개까지만 계산할 수 있어요. "
                             + "예를 들면 5명 줄 서는 경우의 수예요.";
@@ -3614,6 +3640,207 @@ public class Commands {
             }
             r.reply = "전체 수와 고르는 수를 함께 말해 주세요. "
                     + "예를 들면 5개 중 2개 고르는 경우의 수예요.";
+            return r;
+        }
+        // 표준편차·분산(20차 추가): "2, 4, 4, 4, 5, 5, 7, 9 표준편차
+        // 얼마"를 읽습니다. 모집단 기준이며, "분산투자" 같은 금융
+        // 말은 계산으로 보지 않습니다.
+        if ((flat.contains("표준편차")
+                || (flat.contains("분산") && !flat.contains("분산투자")
+                    && (flat.contains("얼마") || flat.contains("계산")
+                        || flat.contains("구해"))))
+                && !flat.contains("싫") && !flat.contains("기온")
+                && text != null) {
+            java.util.List<Double> values = numberList(text);
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            if (values.size() < 2 || values.size() > 20) {
+                r.reply = "숫자를 두 개에서 스무 개까지 함께 말해 주세요. "
+                        + "예를 들면 2, 4, 4, 4, 5, 5, 7, 9 "
+                        + "표준편차 얼마예요.";
+                return r;
+            }
+            double mean = 0;
+            for (double v : values) mean += v;
+            mean /= values.size();
+            double variance = 0;
+            for (double v : values) variance += (v - mean) * (v - mean);
+            variance /= values.size();
+            StringBuilder sb = new StringBuilder();
+            sb.append(values.size()).append("개 숫자의 평균은 ")
+                    .append(round2(mean));
+            if (flat.contains("분산")) {
+                sb.append(", 분산은 ").append(round2(variance));
+            }
+            if (flat.contains("표준편차")) {
+                sb.append(", 표준편차는 ")
+                        .append(round2(Math.sqrt(variance)));
+            }
+            sb.append("이에요.");
+            r.reply = sb.toString();
+            return r;
+        }
+        // 소인수분해(20차 추가): "60 소인수분해"를 읽습니다.
+        if (flat.contains("소인수분해") && !flat.contains("싫")) {
+            java.util.regex.Matcher fm2 = java.util.regex.Pattern
+                    .compile("(\\d+)소인수분해|소인수분해(\\d+)")
+                    .matcher(flat);
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            String digits = null;
+            if (fm2.find()) {
+                digits = fm2.group(1) != null
+                        ? fm2.group(1) : fm2.group(2);
+            }
+            if (digits == null || digits.length() > 10) {
+                r.reply = "숫자와 함께 말해 주세요. 예를 들면 "
+                        + "60 소인수분해예요.";
+                return r;
+            }
+            long n = Long.parseLong(digits);
+            if (n < 2 || n > 1000000000L) {
+                r.reply = "2부터 10억까지의 숫자로 말해 주세요. "
+                        + "예를 들면 60 소인수분해예요.";
+                return r;
+            }
+            long rest = n;
+            StringBuilder sb = new StringBuilder();
+            for (long p = 2; p * p <= rest; p += (p == 2 ? 1 : 2)) {
+                while (rest % p == 0) {
+                    if (sb.length() > 0) sb.append(" 곱하기 ");
+                    sb.append(p);
+                    rest /= p;
+                }
+            }
+            if (rest > 1) {
+                if (sb.length() > 0) sb.append(" 곱하기 ");
+                sb.append(rest);
+            }
+            r.reply = n + "을 소인수분해하면 " + sb + "이에요."
+                    + (sb.toString().equals(String.valueOf(n))
+                            ? " 소수라 더 나눌 수 없어요." : "");
+            return r;
+        }
+        // 약수(20차 추가): "12 약수 몇 개", "12의 약수 보여 줘"를
+        // 읽습니다. "계약수" 같은 말 속 조각으로는 보지 않습니다.
+        if (flat.contains("약수") && !flat.contains("싫")) {
+            java.util.regex.Matcher dv = java.util.regex.Pattern
+                    .compile("(\\d+)의?약수").matcher(flat);
+            if (dv.find()) {
+                Result r = new Result();
+                r.mode = FeatureCatalog.VOICE;
+                if (dv.group(1).length() > 6) {
+                    r.reply = "숫자가 너무 커요. 10만 안으로 "
+                            + "말해 주세요. 예를 들면 12 약수 몇 개예요.";
+                    return r;
+                }
+                long n = Long.parseLong(dv.group(1));
+                if (n < 1 || n > 100000) {
+                    r.reply = "1부터 10만까지의 숫자로 말해 주세요. "
+                            + "예를 들면 12 약수 몇 개예요.";
+                    return r;
+                }
+                java.util.List<Long> divisors =
+                        new java.util.ArrayList<>();
+                long sum = 0;
+                for (long d = 1; d * d <= n; d++) {
+                    if (n % d == 0) {
+                        divisors.add(d);
+                        sum += d;
+                        if (d * d != n) sum += n / d;
+                    }
+                }
+                java.util.List<Long> all = new java.util.ArrayList<>();
+                for (long d : divisors) all.add(d);
+                for (int i = divisors.size() - 1; i >= 0; i--) {
+                    long other = n / divisors.get(i);
+                    if (other != divisors.get(i)) all.add(other);
+                }
+                StringBuilder sb = new StringBuilder();
+                for (int i = 0; i < all.size(); i++) {
+                    if (i > 0) sb.append(", ");
+                    sb.append(all.get(i));
+                }
+                r.reply = n + "의 약수는 " + sb + "로 모두 "
+                        + all.size() + "개, 합은 " + sum + "이에요.";
+                return r;
+            }
+        }
+        // 절댓값(20차 추가): "마이너스 5 절댓값 얼마"를 읽습니다.
+        // "절대값"으로 잘못 말해도 같은 말로 봅니다.
+        if ((flat.contains("절댓값") || flat.contains("절대값"))
+                && !flat.contains("싫")) {
+            java.util.regex.Matcher ab = java.util.regex.Pattern
+                    .compile("(마이너스)?(\\d+(?:\\.\\d+)?)의?"
+                            + "(?:절댓값|절대값)"
+                            + "|(?:절댓값|절대값)(마이너스)?"
+                            + "(\\d+(?:\\.\\d+)?)")
+                    .matcher(flat);
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            if (ab.find()) {
+                boolean negative = ab.group(1) != null
+                        || ab.group(3) != null;
+                double v = Double.parseDouble(ab.group(2) != null
+                        ? ab.group(2) : ab.group(4));
+                if (negative) v = -v;
+                r.reply = round2(v) + "의 절댓값은 "
+                        + round2(Math.abs(v)) + "이에요.";
+                return r;
+            }
+            r.reply = "숫자와 함께 말해 주세요. 예를 들면 "
+                    + "마이너스 5 절댓값 얼마예요.";
+            return r;
+        }
+        // 반올림·올림·내림(20차 추가): "3.14159 소수 둘째 자리에서
+        // 반올림", "1234 십의 자리에서 반올림"을 읽습니다.
+        // "내림차순", "올림피아" 같은 말은 계산으로 보지 않습니다.
+        if ((flat.contains("반올림")
+                || ((flat.contains("올림") || flat.contains("내림"))
+                    && flat.contains("자리")))
+                && !flat.contains("싫")) {
+            java.util.regex.Matcher rd = java.util.regex.Pattern
+                    .compile("(마이너스)?(\\d+(?:\\.\\d+)?)")
+                    .matcher(flat);
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            double scale = 0;
+            String place = null;
+            String[][] places = {
+                    {"소수첫째자리", "10"}, {"소수점첫째자리", "10"},
+                    {"소수둘째자리", "100"}, {"소수점둘째자리", "100"},
+                    {"소수셋째자리", "1000"}, {"소수점셋째자리", "1000"},
+                    {"일의자리", "1"}, {"십의자리", "0.1"},
+                    {"백의자리", "0.01"}, {"천의자리", "0.001"}};
+            for (String[] p : places) {
+                if (flat.contains(p[0])) {
+                    place = p[0];
+                    scale = Double.parseDouble(p[1]);
+                    break;
+                }
+            }
+            if (!rd.find() || place == null) {
+                r.reply = "숫자와 자리를 함께 말해 주세요. 예를 들면 "
+                        + "3.14159 소수 둘째 자리에서 반올림이에요.";
+                return r;
+            }
+            double v = Double.parseDouble(rd.group(2));
+            if (rd.group(1) != null) v = -v;
+            double out;
+            String how;
+            if (flat.contains("반올림")) {
+                out = Math.signum(v)
+                        * Math.round(Math.abs(v) * scale) / scale;
+                how = "반올림";
+            } else if (flat.contains("올림")) {
+                out = Math.ceil(v * scale) / scale;
+                how = "올림";
+            } else {
+                out = Math.floor(v * scale) / scale;
+                how = "내림";
+            }
+            r.reply = round2(v) + "을 " + place + "에서 " + how
+                    + "하면 " + round2(out) + "이에요.";
             return r;
         }
         // 원 넓이·둘레만 말하고 반지름·지름을 안 말하면 안내합니다.
@@ -3686,6 +3913,17 @@ public class Commands {
                 + "|(?<!\\d)만원|(?<!\\d)천원|(?<!\\d)백원").matcher(flat);
         java.util.List<Long> values = new java.util.ArrayList<>();
         while (m.find()) {
+            boolean tooLong = false;
+            for (int gi = 1; gi <= 10; gi++) {
+                if (m.group(gi) != null && m.group(gi).length() > 12) {
+                    tooLong = true;
+                }
+            }
+            if (m.group(11) != null
+                    && Double.parseDouble(m.group(11)) > 1e15) {
+                tooLong = true;
+            }
+            if (tooLong) continue;
             long value;
             if (m.group(1) != null) {
                 value = Long.parseLong(m.group(1)) * 10000
@@ -3718,6 +3956,10 @@ public class Commands {
 
     private static String round2(double v) {
         double r = Math.round(v * 100.0) / 100.0;
+        if (Math.abs(r) >= 1e15) {
+            return String.format(java.util.Locale.US,
+                    r == Math.floor(r) ? "%.0f" : "%.2f", r);
+        }
         return r == Math.floor(r) ? String.valueOf((long) r)
                 : String.valueOf(r);
     }

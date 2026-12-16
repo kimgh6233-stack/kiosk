@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 public final class SensitiveGuard {
 
     private static final Pattern RESIDENT_NUMBER =
-            Pattern.compile("\\b\\d{6}[- ]?[1-8]\\d{6}\\b");
+            Pattern.compile("\\b\\d{6}[- .,/]?[1-8]\\d{6}\\b");
     private static final Pattern LONG_DIGITS =
             Pattern.compile("\\b\\d{12,19}\\b");
     // 점·쉼표·빗금으로 나눠 말한 카드 번호도 같은 값입니다.
@@ -19,7 +19,9 @@ public final class SensitiveGuard {
             Pattern.compile("\\d[\\d\\- ]{2,}\\d|\\d{4,}");
     private static final String[] VALUE_LABELS = {
             "카드번호", "계좌번호", "계좌비밀번호", "결제비밀번호", "간편비밀번호",
-            "인증번호", "보안카드", "주민등록번호", "비밀번호"
+            "인증번호", "보안카드", "주민등록번호", "비밀번호",
+            "보안코드", "인증코드", "일회용비밀번호", "임시비밀번호",
+            "카드비밀번호"
     };
     // 혼자 있어도 금융·결제·비밀번호 화면으로 보는 강한 이름입니다.
     private static final String[] SCREEN_LABELS = {
@@ -95,6 +97,14 @@ public final class SensitiveGuard {
     public static boolean containsSensitiveValue(String text) {
         if (text == null || text.trim().isEmpty()) return false;
         String value = text.trim();
+        // 전각 숫자(１２３４)도 같은 숫자입니다.
+        StringBuilder normalized = new StringBuilder(value.length());
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            normalized.append(c >= '０' && c <= '９'
+                    ? (char) ('0' + (c - '０')) : c);
+        }
+        value = normalized.toString();
         if (RESIDENT_NUMBER.matcher(value).find()
                 || LONG_DIGITS.matcher(value).find()
                 || PHONE_NUMBER.matcher(value).find()
@@ -112,7 +122,9 @@ public final class SensitiveGuard {
         if (koreanRun >= 4) {
             String[] spokenLabels = {"인증번호", "카드번호", "계좌번호",
                     "계좌비밀번호", "결제비밀번호", "간편비밀번호", "보안카드",
-                    "주민등록번호", "비밀번호", "계좌", "카드", "핀번호"};
+                    "주민등록번호", "비밀번호", "계좌", "카드", "핀번호",
+                    "보안코드", "인증코드", "일회용비밀번호", "임시비밀번호",
+                    "카드비밀번호"};
             for (String label : spokenLabels) {
                 if (flatEarly.contains(label)) return true;
             }
@@ -123,6 +135,12 @@ public final class SensitiveGuard {
             if (digits.length() >= 12) return true;
         }
         String flat = compact(value);
+        // "핀 1234"처럼 핀 뒤에 네 자리 이상이 붙으면 값입니다.
+        // "핀란드", "핀셋" 같은 일반 말은 제외합니다.
+        if (java.util.regex.Pattern.compile("핀(?![란셋])\\d{4,}")
+                .matcher(flat).find()) {
+            return true;
+        }
         // otp·cvc·cvv는 낱말로만 봅니다. "hotpot 1234" 같은 말에 반응하지 않게요.
         for (String token : value.toLowerCase(java.util.Locale.US)
                 .split("[^a-z0-9]+")) {
@@ -242,6 +260,8 @@ public final class SensitiveGuard {
         String masked = text.replaceAll(
                 "\\d(?:[\\d\\- .,/]*\\d){4,}", "•••");
         masked = PHONE_NUMBER.matcher(masked).replaceAll("•••");
+        masked = masked.replaceAll(
+                "[０-９](?:[０-９\\- .,/]*[０-９]){4,}", "•••");
         return masked.replaceAll(
                 "[영공일이삼사오육칠팔구](?:[영공일이삼사오육칠팔구\\- ]*[영공일이삼사오육칠팔구]){4,}",
                 "•••");

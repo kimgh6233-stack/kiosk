@@ -139,12 +139,23 @@ export function isSensitiveText(raw) {
   if (/(생년월일|주민\s*번호|주민번호)/.test(t) && digitWords && digitWords.length >= 4) return true;
   if (/(?:공|영|일|이|삼|사|오|육|륙|칠|팔|구){8,}/.test(t.replace(/[\s,]/g, ''))) return true;
   if (/(주민\s*등록\s*번호|주민\s*번호|사업자\s*등록\s*번호|건강보험증\s*번호)/.test(t)) return true;
-  if (/전화번호\s*(?:알려|기억|검색|뭐|는|은)/.test(t)) return true;   // 누구 전화번호든 묻는 말은 기억·검색·되읽기에서 막는다
-  if (/(비밀번호|암호|인증\s*번호|보안\s*코드|보안\s*카드|일회용\s*코드|주민\s*등록|계좌\s*번호|카드\s*번호|카드\s*(?:유효\s*기간|만료)|신분증\s*번호|핀\s*번호|api\s*키|api\s*key|otp|cvc|cvv|시드\s*문구|니모닉|개인\s*키|복구\s*문구|seed\s*phrase|private\s*key|여권\s*번호|운전면허\s*번호)/i.test(t)) return true;
+  if (/(?:전화|핸드폰|휴대폰|휴대전화)\s*번호\s*(?:알려|기억|검색|뭐|는|은)/.test(t)) return true;   // 누구 전화번호든 묻는 말은 기억·검색·되읽기에서 막는다
+  // 띄어 말한 비밀번호("비 밀 번 호")와 다른 이름으로 부른 비밀값도 같은 것으로 막는다.
+  if (/(비\s*밀\s*번\s*호|비밀번호|패스워드|패스\s*코드|암호|인증\s*(?:번호|코드)|보안\s*(?:코드|카드|키|토큰)|접근\s*토큰|비밀\s*키|복구\s*(?:문구|코드)|백업\s*코드|2단계\s*인증|오티피|일회용\s*코드|주민\s*등록|계좌\s*번호|카드\s*번호|카드\s*(?:유효\s*기간|만료)|신분증\s*번호|핀\s*번호|api\s*키|api\s*key|otp|cvc|cvv|시드\s*문구|니모닉|개인\s*키|seed\s*phrase|private\s*key|여권\s*번호|운전면허\s*번호)/i.test(t)) return true;
+  // 도어락·현관·공동현관·금고·화면 잠금 번호는 비밀번호라는 말이 없어도 막는다.
+  if (/(?:도어락|현관문|현관|공동\s*현관|금고|화면\s*잠금|잠금)\s*(?:번호|비밀번호|암호)/.test(t)) return true;
+  // 신분증·건강보험증·운전면허증을 보여 달라는 말도 사진·검색으로 새지 않게 막는다.
+  if (/(?:신분증|주민\s*등록증|건강보험증|운전면허증)\s*(?:사진|보여|알려|기억|검색)/.test(t)) return true;
+  // 아파트 동·호까지 말한 주소는 기억·검색·되읽기에서 막는다("행복아파트 101동 202호").
+  if (/\d{1,4}\s*동\s*\d{1,4}\s*호/.test(t)) return true;
   if (/\bpin\s*(?:번호|number|code)?\b/i.test(t) && /(번호|알려|기억|검색|뭐)/.test(t)) return true;   // PIN 번호
   if (/(?:우리\s*집|내|집)\s*주소를?\s*(?:알려|기억|검색|뭐|는|은|:)/.test(t)) return true;   // 집 주소는 기억·검색·되읽기에서 막는다
   // 생년월일을 연·월·일로 풀어 말해도 막는다("생일은 1990년 3월 5일").
   if (/(생일|생년월일|출생)/.test(t) && (/\d{4}\s*년/.test(t) || /\d{1,2}\s*월\s*\d{1,2}\s*일/.test(t))) return true;
+  // 한글 숫자로 풀어 말한 생년월일("천구백구십년 삼월 오일")도 막는다.
+  if (/(생일|생년월일|출생)/.test(t) && digitWords && digitWords.length >= 3) return true;
+  if (/(생일|생년월일|출생)/.test(t)
+    && /(?:[공영일이삼사오육륙칠팔구십백천]+\s*년|[공영일이삼사오육륙칠팔구십]+\s*월\s*[공영일이삼사오육륙칠팔구십]+\s*일)/.test(t)) return true;
   // 도로명 주소("서울특별시 강남구 테헤란로 123", "테헤란로 123번지")도 기억·검색·되읽기에서 막는다.
   if (/[가-힣]+(?:특별시|광역시|특별자치시|특별자치도|시|도|구|군|읍|면|동)\s+[가-힣0-9]+(?:로|길)\s*\d/.test(t)) return true;
   if (/[가-힣]{2,}(?:로|길)\s*\d{1,4}(?:-\d{1,4})?\s*(?:번지|번길|호\b)/.test(t)) return true;
@@ -157,7 +168,7 @@ export function isSensitiveText(raw) {
   const digits = t.replace(/[^0-9]/g, '');
   if (/(생년월일|주민번호)/.test(t) && digits.length >= 6) return true;
   // 카드 뒷자리·끝자리만 말해도 막는다 (부분 카드번호)
-  if (/(카드|card)/i.test(t) && /(뒷자리|끝자리|마지막|last)/i.test(t) && digits.length >= 4) return true;
+  if (/(카드|card)/i.test(t) && /(뒷자리|끝자리|뒷면|마지막|last)/i.test(t) && digits.length >= 3) return true;
   if (/(?:\*{2,}[\s.-]?\d{4}|\d{4}[\s.-]?\*{2,})/.test(t)) return true;   // 가려진 카드번호 조각
   // 전화번호: 점·하이픈·띄어쓰기 구분 모두 (010.1234.5678, 02-123-4567 등)
   if (/(?:\+?82[\s.-]?)?0?1[016789][\s.-]?\d{3,4}[\s.-]\d{4}(?!\d)/.test(t)) return true;
@@ -573,7 +584,7 @@ export function isSensitiveName(text) {
   // 일상 낱말(토스트·페이지·페이스북·타로카드·인증샷)은 민감으로 보지 않는다.
   const t = String(text || '')
     .replace(/토스트|토스카나|페이지|페이스북|페이스타임|페이퍼|페이징|페이크|페이튼|타로\s*카드|포토\s*카드|카드\s*뉴스|카드\s*게임|인증샷|은행나무|코인\s*노래|주식\s*회사/g, ' ');
-  return /(금융|은행|뱅크|뱅킹|증권|카드|결제|비밀번호|인증|보안|송금|이체|계좌|잔액|토스|mpop|페이|지갑|월렛|티머니|신분증|운전면허|여권|금고|농협|신협|수협|미래에셋|키움|업비트|빗썸|코인원|바이낸스|코인베이스|보험|연금|신한|원큐|우체국|캐피탈|자산운용|홈택스|정부24|패스앱|패스|생명보험|손해보험|삼성생명|교보생명|한화생명|미래에셋생명|동양생명|흥국생명|라이나생명|현대해상|메리츠화재|삼성화재|흥국화재|주식|코인|암호화폐|가상자산|키체인|패스워드|1password|otp|authenticator|bitwarden|lastpass|keepass|paypal|venmo|메타마스크|이더리움|솔라나|대출|적금|예금|청약|펀드|신용|국세청|관세청|세무|환전|외환|할부|금융인증서|공동인증서|wallet|bank|payment|securities|password|\bpass\b|\bkb\b|kb국민|kb페이|kbpay|\birp\b|\bisa\b)/i.test(t);
+  return /(금융|은행|뱅크|뱅킹|증권|카드|결제|비밀번호|인증|보안|송금|이체|계좌|잔액|토스|mpop|페이|지갑|월렛|티머니|신분증|운전면허|여권|금고|농협|신협|수협|미래에셋|키움|업비트|빗썸|코인원|바이낸스|코인베이스|보험|연금|신한|원큐|우체국|캐피탈|자산운용|홈택스|정부24|패스앱|패스|생명보험|손해보험|삼성생명|교보생명|한화생명|미래에셋생명|동양생명|흥국생명|라이나생명|현대해상|메리츠화재|삼성화재|흥국화재|주식|코인|암호화폐|가상자산|키체인|패스워드|패스\s*코드|오티피|토큰|주민\s*등록|건강보험|1password|otp|authenticator|bitwarden|lastpass|keepass|paypal|venmo|메타마스크|이더리움|솔라나|대출|적금|예금|청약|펀드|신용|국세청|관세청|세무|환전|외환|할부|금융인증서|공동인증서|wallet|bank|payment|securities|password|\bpass\b|\bkb\b|kb국민|kb페이|kbpay|\birp\b|\bisa\b)/i.test(t);
 }
 
 // 발판 후보 거르기: 너무 작거나, 위에 설 여유(캐릭터 키 1.2배)가 없거나,
@@ -768,6 +779,12 @@ function koNumber(v) {
 export function parseTimer(text) {
   const t = String(text || '').trim();
   if (/타이머\s*(?:취소|꺼|끄|지워|없애)/.test(t) || /알림\s*(?:취소|꺼)/.test(t)) return { action: 'timer_cancel' };
+  // 뽀모도로·집중 타이머: 25분 집중을 기본으로, 분을 말하면 그만큼 맞춘다.
+  const pomo = t.match(/^(?:뽀모도로|집중\s*타이머|집중\s*모드)\s*(\d{1,3})?\s*분?\s*(?:시작해줘|시작해|시작|맞춰줘|맞춰|켜줘|켜|해줘)?$/);
+  if (pomo) {
+    const min = pomo[1] ? Math.min(180, Math.max(1, Number(pomo[1]))) : 25;
+    return { action: 'timer_set', ms: min * 60000, label: `집중 ${min}분`, task: '쉬어 가기' };
+  }
   if (/타이머/.test(t) && /(남았|얼마|몇\s*분|몇\s*초)/.test(t)) return { action: 'timer_left' };
   // 정해진 시각 알람은 웹 화면에서 아이폰 알람을 만들 수 없다. 지어내지 않고 안내한다.
   const alarm = t.match(/(오전|오후|아침|저녁|밤|새벽)?\s*(\d{1,2})시(?:\s*(\d{1,2})분|\s*(반))?\s*(?:에)?\s*(?:깨워|알람|알려|말해)/);
@@ -886,6 +903,12 @@ export function formatCalcResult(v) {
 // 날짜·시간: "오늘 며칠이야", "무슨 요일이야", "지금 몇 시야"
 export function parseDateTime(text) {
   const t = String(text || '').trim();
+  // "지금부터 3시간 뒤 몇 시야", "30분 뒤 몇 시"는 그 시각을 계산해 준다(타이머 아님).
+  const off = t.match(/^(?:지금부터\s*)?(\d{1,3})\s*(시간|분)\s*(?:뒤|후)(?:에는|에는요|은|는)?\s*몇\s*시(?:야|예요|인가요)?$/);
+  if (off) {
+    const n = Number(off[1]);
+    return { action: 'datetime', kind: 'time', offsetDays: 0, offsetMs: n * (off[2] === '시간' ? 3600000 : 60000), label: `${n}${off[2]} 뒤` };
+  }
   // "30일 후 날짜", "100일 뒤는 며칠", "2주 뒤 며칠이야" — 오늘 날짜로 답하면 틀리므로 간격을 함께 돌려준다.
   let m = t.match(/(\d+)\s*(일|주)\s*(?:뒤|후)(?:는|은)?\s*(?:며칠|날짜|무슨\s*요일|요일)?/);
   if (m && /(며칠|날짜|요일)/.test(t)) {
@@ -926,7 +949,7 @@ export function formatDateTime(date, kind, label = '') {
   const days = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
   if (kind === 'time') {
     const h = d.getHours(), ampm = h < 12 ? '오전' : '오후', h12 = h % 12 || 12;
-    return `지금은 ${ampm} ${h12}시 ${d.getMinutes()}분이에요.`;
+    return label ? `${label}는 ${ampm} ${h12}시 ${d.getMinutes()}분이에요.` : `지금은 ${ampm} ${h12}시 ${d.getMinutes()}분이에요.`;
   }
   if (kind === 'weekday') return `${label || '오늘'}은 ${days[d.getDay()]}이에요.`;
   return `${label || '오늘'}은 ${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 ${days[d.getDay()]}이에요.`;
@@ -1190,7 +1213,7 @@ export function parseRest(text) {
   if (/스트레칭/.test(t)) return { action: 'rest_guide', kind: 'stretch' };
   if (/눈\s*운동|눈\s*쉬/.test(t)) return { action: 'rest_guide', kind: 'eyes' };
   if (/호흡|명상/.test(t)) return { action: 'rest_guide', kind: 'breath' };
-  if (/^물\s*(?:마시자|마실래|한\s*잔)/.test(t)) return { action: 'rest_guide', kind: 'water' };
+  if (/^물\s*(?:마시자|마실래|마시기|마셔야|마실|마셔|한\s*잔)/.test(t)) return { action: 'rest_guide', kind: 'water' };
   if (/^(?:좀\s*)?(?:쉬자|쉬어|휴식|쉬는\s*시간)/.test(t)) return { action: 'rest_guide', kind: 'rest' };
   return null;
 }
@@ -1235,9 +1258,16 @@ export function parseCompanion(text) {
   for (const [re, face] of faces) {
     if (re.test(t) && /(표정|얼굴|웃어|미소|놀라|슬퍼|생각|기울여|지어|해줘|해\s*봐)/.test(t)) return { action: 'face_request', face };
   }
+  if (/^(?:칭찬해줘|칭찬해|칭찬\s*해줘)$/.test(t)) return { action: 'cheer', kind: 'praise' };
+  if (/^(?:위로해줘|위로해|위로\s*해줘)$/.test(t)) return { action: 'cheer', kind: 'comfort' };
   if (/^(?:명언|좋은\s*말|격언)(?:\s*(?:하나|한\s*마디))?\s*(?:해줘|해|말해줘|들려줘)?$/.test(t)) return { action: 'fun_line', kind: 'quote' };
   if (/^(?:농담|웃긴\s*이야기|재밌는\s*이야기)(?:\s*(?:하나))?\s*(?:해줘|해|말해줘|들려줘)?$/.test(t)) return { action: 'fun_line', kind: 'joke' };
   if (/^초성\s*퀴즈(?:\s*(?:하나))?\s*(?:내줘|내|풀자|하자)?$/.test(t)) return { action: 'fun_line', kind: 'chosung' };
+  if (/^사자성어\s*퀴즈(?:\s*(?:하나))?\s*(?:내줘|내|풀자|하자)?$/.test(t)) return { action: 'fun_line', kind: 'idiom' };
+  if (/^속담\s*퀴즈(?:\s*(?:하나))?\s*(?:내줘|내|풀자|하자)?$/.test(t)) return { action: 'fun_line', kind: 'proverb' };
+  if (/^(?:수수께끼)(?:\s*(?:하나))?\s*(?:내줘|내|풀자|하자)?$/.test(t)) return { action: 'fun_line', kind: 'riddle' };
+  if (/^(?:이야기|동화)(?:\s*(?:하나))?\s*(?:해줘|해|말해줘|들려줘)$/.test(t)) return { action: 'fun_line', kind: 'story' };
+  if (/^노래\s*(?:불러줘|불러|해줘)$/.test(t)) return { action: 'fun_line', kind: 'song' };
   if (/^(?:퀴즈|문제)(?:\s*(?:하나))?\s*(?:내줘|내|풀자|하자)?$/.test(t)) return { action: 'fun_line', kind: 'quiz' };
   if (/^(?:심심해|심심하다|심심해요)$/.test(t)) return { action: 'empathy', kind: 'bored' };
   if (/^(?:졸려|졸리다|졸려요|졸음\s*와)(?:\s*죽겠어)?$/.test(t)) return { action: 'empathy', kind: 'sleepy' };
@@ -1249,11 +1279,20 @@ export function parseCompanion(text) {
   if (/^(?:손전등|후레시|플래시)\s*(?:켜줘|켜|꺼줘|꺼)$/.test(t)) return { action: 'device_guide', kind: 'flashlight' };
   if (/^(?:와이파이|wifi)\s*(?:켜줘|켜|꺼줘|꺼)$/i.test(t)) return { action: 'device_guide', kind: 'wifi' };
   if (/^블루투스\s*(?:켜줘|켜|꺼줘|꺼)$/.test(t)) return { action: 'device_guide', kind: 'bluetooth' };
-  if (/^밝기\s*(?:올려줘|올려|내려줘|내려|줄여줘|줄여)$/.test(t)) return { action: 'device_guide', kind: 'brightness' };
+  if (/^밝기\s*(?:올려줘|올려|내려줘|내려|줄여줘|줄여)$/.test(t)
+    || /^화면\s*(?:밝게|어둡게)\s*(?:해줘|해)?$/.test(t)) return { action: 'device_guide', kind: 'brightness' };
+  if (/^(?:비행기\s*모드|에어플레인\s*모드|항공\s*모드)\s*(?:켜줘|켜|꺼줘|꺼)$/.test(t)) return { action: 'device_guide', kind: 'airplane' };
+  if (/^(?:핫스팟|개인용\s*핫스팟)\s*(?:켜줘|켜|꺼줘|꺼)$/.test(t)) return { action: 'device_guide', kind: 'hotspot' };
+  if (/^(?:캡처|스크린샷|화면\s*캡처)\s*(?:어떻게\s*(?:해|찍어|하는\s*거야)|해줘|찍어줘)?$/.test(t)) return { action: 'device_guide', kind: 'screenshot' };
+  if (/^(?:데이터|모바일\s*데이터)\s*(?:켜줘|켜|꺼줘|꺼)$/.test(t)) return { action: 'device_guide', kind: 'data' };
   if (/^(?:볼륨|소리)\s*(?:올려줘|올려|내려줘|내려|줄여줘|줄여|키워줘|키워)$/.test(t)) return { action: 'device_guide', kind: 'volume' };
   if (/^(?:배터리|배터리\s*잔량)\s*(?:몇\s*퍼센트야|얼마나\s*남았어|알려줘|알려)?$/.test(t)) return { action: 'device_guide', kind: 'battery' };
   if (/^(?:달러\s*)?환율\s*(?:알려줘|알려|얼마야|봐줘)?$/.test(t)) return { action: 'info_search', query: '달러 환율' };
   if (/^(?:오늘\s*)?뉴스\s*(?:보여줘|보여|알려줘|알려|들려줘)?$/.test(t)) return { action: 'info_search', query: '오늘 뉴스' };
+  // 맞춤법·띄어쓰기는 지어내지 않고 검색 화면에서 확인한다.
+  if (/^(?:맞춤법|띄어쓰기)\s*(?:알려줘|알려|검사해줘|검사)?$/.test(t)) return { action: 'info_search', query: '맞춤법 검사' };
+  const spell = t.match(/^(.+?)\s*(?:맞춤법|띄어쓰기)\s*(?:알려줘|알려|맞아|뭐야)?$/);
+  if (spell && spell[1].trim() && spell[1].trim().length <= 20) return { action: 'info_search', query: `${spell[1].trim()} 맞춤법` };
   if (/^(?:아무\s*)?표정(?:이나)?\s*(?:지어줘|지어|보여줘|보여)$/.test(t)
     || /^예쁜\s*표정\s*(?:지어줘|보여줘)$/.test(t)) return { action: 'face_request', face: 'happy' };
   return null;
@@ -1292,6 +1331,9 @@ export function parseCalendar(text) {
   if (/^(?:올해|금년)\s*(?:몇\s*일\s*)?(?:지났어|지난\s*날|지난\s*일수)(?:\s*(?:알려줘|알려))?$/.test(t)) return { action: 'calendar', kind: 'year_passed' };
   if (/^이번\s*달\s*(?:며칠까지\s*있어|마지막\s*날(?:은|이)?\s*(?:며칠이야|언제야)?|며칠까지야)(?:\s*(?:알려줘|알려))?$/.test(t)) return { action: 'calendar', kind: 'month_last' };
   if (/^이번\s*달\s*(?:며칠|몇\s*일)\s*남았어(?:\s*(?:알려줘|알려))?$/.test(t)) return { action: 'calendar', kind: 'month_left' };
+  // 나이 계산: 태어난 해만으로 만 나이는 생일 전후가 갈리므로 둘 다 알려 준다.
+  const age = t.match(/^((?:19|20)\d{2})\s*년생\s*(?:몇\s*살(?:이야|이에요|인가요)?|나이(?:가)?\s*(?:몇|얼마))?$/);
+  if (age) return { action: 'calendar', kind: 'age', year: Number(age[1]) };
   if (/^(?:올해|금년|내년)\s*윤년(?:이야|인가요|인지\s*알려줘)?$/.test(t)) return { action: 'calendar', kind: 'leap', next: /^내년/.test(t) };
   return null;
 }
@@ -1311,6 +1353,10 @@ export function formatCalendar(cmd, now = new Date()) {
     return cmd.kind === 'month_last'
       ? `이번 달(${mo + 1}월)은 ${last}일까지 있어요.`
       : `이번 달은 ${last}일까지 있고, 오늘(${d}일)부터 ${last - d}일 남았어요.`;
+  }
+  if (cmd.kind === 'age') {
+    const diff = y - Number(cmd.year || y);
+    return `${cmd.year}년생은 올해 생일이 지났으면 만 ${diff}세, 아직이면 만 ${diff - 1}세예요.`;
   }
   if (cmd.kind === 'leap') {
     const yy = y + (cmd.next ? 1 : 0);
@@ -1370,8 +1416,13 @@ export function deviceSafeArea(mode, rect, petW = 88, petH = 146, { keyboardInse
   if (!f || !rect) return null;
   const minX = rect.x + 8;
   const maxX = Math.max(minX, rect.x + rect.w - petW - 8);
-  const minY = rect.y + Math.min(f.top, Math.max(40, rect.h * 0.32));
-  let maxY = rect.y + rect.h - f.bottom - petH;
+  // 노트북처럼 높이가 낮은 틀에서는 위·아래 여백을 비율로 줄인다.
+  // 고정 여백을 그대로 쓰면 딸기가 세로로 거의 움직이지 못한다.
+  const tight = rect.h < petH + f.top + f.bottom + 40;
+  const topReserve = tight ? Math.min(f.top, rect.h * 0.22) : Math.min(f.top, Math.max(40, rect.h * 0.32));
+  const bottomReserve = tight ? Math.min(f.bottom, rect.h * 0.2) : f.bottom;
+  const minY = rect.y + topReserve;
+  let maxY = rect.y + rect.h - bottomReserve - petH;
   if (keyboardInset > 80 && viewportH > 0) maxY = Math.min(maxY, viewportH - keyboardInset - petH - 66);
   if (maxY < minY) maxY = minY;
   return { minX, maxX, minY, maxY };
