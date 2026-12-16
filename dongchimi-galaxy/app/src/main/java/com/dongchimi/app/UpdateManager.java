@@ -55,9 +55,13 @@ public class UpdateManager {
     }
 
     private void status(String text) {
-        activity.runOnUiThread(() -> {
-            if (statusListener != null) statusListener.onStatus(text);
-        });
+        try {
+            activity.runOnUiThread(() -> {
+                try {
+                    if (statusListener != null) statusListener.onStatus(text);
+                } catch (Throwable ignored) { }
+            });
+        } catch (Throwable ignored) { }
     }
 
     private int currentVersionCode() {

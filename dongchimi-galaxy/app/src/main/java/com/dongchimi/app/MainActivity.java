@@ -68,6 +68,21 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        try {
+            onCreateInner(savedInstanceState);
+        } catch (Throwable t) {
+            OverlayService.recordCrash(this, "main-onCreate", t);
+            TextView err = new TextView(this);
+            err.setText("동치미를 여는 중에 문제가 생겼어요.\n이유: "
+                    + t.getClass().getSimpleName()
+                    + "\n앱을 다시 열어 주세요. 계속 이러면 이 이유를 알려 주세요.");
+            err.setTextSize(22);
+            err.setPadding(dp(28), dp(40), dp(28), dp(40));
+            setContentView(err);
+        }
+    }
+
+    private void onCreateInner(Bundle savedInstanceState) {
         CharacterStore.registerPadRabbit(this);
         recreatedFirstResume = savedInstanceState != null;
 
@@ -498,7 +513,7 @@ public class MainActivity extends Activity {
         guideTts = new TextToSpeech(this, status -> {
             if (status == TextToSpeech.SUCCESS && guideTts != null) {
                 guideTts.setLanguage(Locale.KOREAN);
-                guideTts.setPitch(1.32f);
+                guideTts.setPitch(1.35f);
                 guideTts.setSpeechRate(1.00f);
                 guideTtsReady = true;
                 if (pendingGuideSpeech != null) {
@@ -511,11 +526,15 @@ public class MainActivity extends Activity {
             }
         });
         // 앱이 켜질 때 새 버전을 조용히 확인합니다.
-        updateManager = new UpdateManager(this);
-        updateManager.setStatusListener(text -> {
-            if (updateStatus != null) updateStatus.setText(text);
-        });
-        if (!Flavor.PLAY) updateManager.checkOnStart();
+        try {
+            updateManager = new UpdateManager(this);
+            updateManager.setStatusListener(text -> {
+                if (updateStatus != null) updateStatus.setText(text);
+            });
+            if (!Flavor.PLAY) updateManager.checkOnStart();
+        } catch (Throwable t) {
+            OverlayService.recordCrash(this, "main-update-check", t);
+        }
     }
 
 
@@ -801,7 +820,12 @@ public class MainActivity extends Activity {
                 .create();
         Button goButton = bigButton("▶  " + goLabel, true, v -> {
             dialog.dismiss();
-            go.run();
+            try { go.run(); }
+            catch (Throwable t) {
+                OverlayService.recordCrash(this, "main-guide-go", t);
+                status.setText("설정 화면을 열지 못했어요. 이유: "
+                        + t.getClass().getSimpleName());
+            }
         });
         goButton.setTextSize(28);
         goButton.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
@@ -810,7 +834,13 @@ public class MainActivity extends Activity {
         if (skip != null) {
             Button skipButton = bigButton("나중에 할게요", false, v -> {
                 dialog.dismiss();
-                skip.run();
+                try { skip.run(); }
+                catch (Throwable t) {
+                    OverlayService.recordCrash(this, "main-guide-skip", t);
+                    status.setText("시작하지 못했어요. 이유: "
+                            + t.getClass().getSimpleName()
+                            + ". 시작하기를 다시 눌러 주세요.");
+                }
             });
             skipButton.setTextSize(20);
             skipButton.setMinHeight(dp(64));
@@ -913,8 +943,9 @@ public class MainActivity extends Activity {
             return;
         }
 
-        // 3단계: 접근성 화면 눌러 주기
-        if (!ChatTapService.isEnabled(this) && !accessibilitySkipped) {
+        // 이 버전은 설치 차단을 피하려고 접근성 서비스를 넣지 않았습니다.
+        // 접근성 안내 단계에서 막히지 않고 바로 시작합니다.
+        if (false && !ChatTapService.isEnabled(this) && !accessibilitySkipped) {
             showGuideBubble("3단계 / 3단계",
                     "이거 켜 주세요. 화면 눌러 주기예요.",
                     petName() + "가 글씨를 찾아가서 톡 눌러 주려면 필요해요.\n\n"
@@ -959,13 +990,15 @@ public class MainActivity extends Activity {
         Intent svc = new Intent(this, OverlayService.class);
         svc.putExtra("user_launch", true);
         try {
-            if (Build.VERSION.SDK_INT >= 26) {
-                startForegroundService(svc);
-            } else {
-                startService(svc);
-            }
-        } catch (Exception e) {
-            status.setText(petName() + "를 띄우지 못했어요. 잠시 뒤에 다시 눌러 주세요.");
+            // 설정 화면이 앞에 있을 때 시작하므로 일반 시작을 씁니다.
+            // 포그라운드 계약을 못 지켜 앱이 중단되는 일을 막습니다.
+            // 서비스가 스스로 알림을 띄워 포그라운드가 됩니다.
+            startService(svc);
+        } catch (Throwable t) {
+            OverlayService.recordCrash(this, "main-launch", t);
+            status.setText(petName() + "를 띄우지 못했어요. 이유: "
+                    + t.getClass().getSimpleName()
+                    + ". 잠시 뒤에 다시 눌러 주세요.");
             return;
         }
         pendingStart = false;
@@ -1023,7 +1056,10 @@ public class MainActivity extends Activity {
             String crashWhere = prefs.getString("last_crash_where", "");
             if (crashAt > 0 && System.currentTimeMillis() - crashAt < 86400000L
                     && crashWhere != null && !crashWhere.isEmpty()) {
+                String crashType = prefs.getString("last_crash_type", "");
                 status.setText("지난번 중단 이유를 기록했어요(" + crashWhere
+                        + (crashType == null || crashType.isEmpty()
+                                ? "" : " / " + crashType)
                         + "). 아래 시작하기를 다시 눌러 주세요.");
             } else {
                 status.setText("허용은 되어 있어요. 아래 큰 버튼을 누르면 " + petName() + "가 떠요.");
@@ -1038,6 +1074,15 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        try { onResumeInner(); }
+        catch (Throwable t) {
+            OverlayService.recordCrash(this, "main-onResume", t);
+            if (status != null) status.setText("화면을 여는 중에 문제가 생겼어요. 이유: "
+                    + t.getClass().getSimpleName());
+        }
+    }
+
+    private void onResumeInner() {
         mainForeground = true;
         // 동치미 앱을 열었으면 금융 화면을 떠난 것으로 보고 딸기가 다시 나타납니다.
         ChatTapService.noteOwnMainForeground(getPackageName(),
@@ -1148,6 +1193,11 @@ public class MainActivity extends Activity {
     protected void onPause() {
         mainForeground = false;
         super.onPause();
+        try { onPauseInner(); }
+        catch (Throwable t) { OverlayService.recordCrash(this, "main-onPause", t); }
+    }
+
+    private void onPauseInner() {
         // 설정 화면을 벗어나면 딸기가 다시 바탕화면 위에 나타납니다.
         OverlayService.setForegroundHidden(false, "main");
     }
@@ -1156,6 +1206,16 @@ public class MainActivity extends Activity {
     public void onRequestPermissionsResult(int requestCode, String[] permissions,
                                            int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        try { onRequestPermissionsResultInner(requestCode, permissions, grantResults); }
+        catch (Throwable t) {
+            OverlayService.recordCrash(this, "main-permission-result", t);
+            if (status != null) status.setText("권한 결과를 처리하지 못했어요. 이유: "
+                    + t.getClass().getSimpleName());
+        }
+    }
+
+    private void onRequestPermissionsResultInner(int requestCode, String[] permissions,
+                                           int[] grantResults) {
         boolean hiddenNow = getSharedPreferences("dongchimi_pet",
                 MODE_PRIVATE).getBoolean("pet_hidden", false);
         if (hiddenNow) {
@@ -1176,6 +1236,15 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        try { onActivityResultInner(requestCode, resultCode, data); }
+        catch (Throwable t) {
+            OverlayService.recordCrash(this, "main-activity-result", t);
+            if (status != null) status.setText("설정 결과를 처리하지 못했어요. 이유: "
+                    + t.getClass().getSimpleName());
+        }
+    }
+
+    private void onActivityResultInner(int requestCode, int resultCode, Intent data) {
         if (requestCode == REQ_OVERLAY) {
             awaitingGuideReturn = false;
             boolean hiddenNow = getSharedPreferences("dongchimi_pet",

@@ -14,13 +14,23 @@ import android.provider.Settings;
 public class UpdateReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
+        try { onReceiveInner(context, intent); }
+        catch (Throwable t) {
+            OverlayService.recordCrash(context, "update-receiver", t);
+        }
+    }
+
+    private void onReceiveInner(Context context, Intent intent) {
         if (intent == null
                 || !(Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction())
                 || Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction()))) {
             return;
         }
         // 교통 알림을 켜 둔 경우에만 다시 걸어 둡니다.
-        TransitAlert.scheduleAll(context);
+        try { TransitAlert.scheduleAll(context); }
+        catch (Throwable t) {
+            OverlayService.recordCrash(context, "transit-schedule", t);
+        }
         boolean hidden = context.getSharedPreferences("dongchimi_pet",
                 Context.MODE_PRIVATE).getBoolean("pet_hidden", false);
         boolean startedOnce = context.getSharedPreferences("dongchimi_pet",
@@ -36,7 +46,7 @@ public class UpdateReceiver extends BroadcastReceiver {
             } else {
                 context.startService(svc);
             }
-        } catch (Exception ignored) {
+        } catch (Throwable ignored) {
             // 바로 띄우지 못하면 다음에 앱을 열 때 자동으로 다시 뜹니다.
         }
     }

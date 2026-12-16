@@ -1,7 +1,7 @@
 {
-  "versionCode": 107,
-  "versionName": "4.67",
-  "notes": "설치 차단을 피하려고 접근성·알림 접근·연락처·앱 설치 권한을 뺐어요. 캐릭터 표시와 음성은 그대로예요.",
+  "versionCode": 108,
+  "versionName": "4.68",
+  "notes": "중단됨을 막았어요. 시작 경로를 방어하고, 실패하면 이유를 화면에 짧게 보여 줘요. 접근성 안내 단계에서 막히지 않아요.",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "687cf944a0f0910c31d1bdb6f942e05fcba27b96e48236172ed909c190f8ee56"
+  "sha256": "ece253479a637c541161bf8693f9083c2dbf04b86ee5fa3d1e80c8401fd9c021"
 }

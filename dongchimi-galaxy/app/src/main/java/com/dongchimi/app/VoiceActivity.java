@@ -25,6 +25,7 @@ import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.util.ArrayList;
 
@@ -141,7 +142,14 @@ public class VoiceActivity extends Activity {
                 .getBoolean("pet_hidden", false);
     }
     private String pendingCallWho;
-    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Handler handler = new Handler(Looper.getMainLooper()) {
+        @Override public void dispatchMessage(android.os.Message msg) {
+            try { super.dispatchMessage(msg); }
+            catch (Throwable t) {
+                OverlayService.recordCrash(VoiceActivity.this, "voice-handler", t);
+            }
+        }
+    };
 
     private int dp(float v) {
         return Math.round(v * getResources().getDisplayMetrics().density);
@@ -150,6 +158,18 @@ public class VoiceActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        try { onCreateInner(savedInstanceState); }
+        catch (Throwable t) {
+            OverlayService.recordCrash(this, "voice-onCreate", t);
+            try {
+                Toast.makeText(this, "음성 화면을 열지 못했어요. 이유: "
+                        + t.getClass().getSimpleName(), Toast.LENGTH_LONG).show();
+            } catch (Throwable ignored) { }
+            finish();
+        }
+    }
+
+    private void onCreateInner(Bundle savedInstanceState) {
         runningVoice = this;
         // 오버레이가 떠 있지 않아도 화면 꺼짐·잠금에서 음성 화면
         // 마이크가 바로 꺼지게, 이 화면이 직접 신호를 받습니다.
@@ -290,7 +310,7 @@ public class VoiceActivity extends Activity {
         tts = new TextToSpeech(this, st -> {
             if (st == TextToSpeech.SUCCESS && tts != null) {
                 tts.setLanguage(Locale.KOREAN);
-                tts.setPitch(1.32f);
+                tts.setPitch(1.35f);
                 tts.setSpeechRate(1.00f);
                 ttsReady = true;
                 if (pendingSpeech != null) {
@@ -588,6 +608,15 @@ public class VoiceActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        try { onResumeInner(); }
+        catch (Throwable t) {
+            OverlayService.recordCrash(this, "voice-onResume", t);
+            try { stopRecognizerNow(); } catch (Throwable ignored) { }
+            finish();
+        }
+    }
+
+    private void onResumeInner() {
         foreground = true;
         if (petHidden()) {
             explicitListenArmed = false;
@@ -1410,6 +1439,11 @@ public class VoiceActivity extends Activity {
 
     @Override
     protected void onPause() {
+        try { onPauseInner(); }
+        catch (Throwable t) { OverlayService.recordCrash(this, "voice-onPause", t); }
+    }
+
+    private void onPauseInner() {
         // 홈·다른 앱으로 이동하는 순간 마이크를 바로 끕니다.
         // 재시도 타이머가 뒤에서 다시 켜지 못하게 foreground도 내립니다.
         resumeListening = !handled && !retryShown

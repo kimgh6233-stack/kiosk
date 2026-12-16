@@ -27,8 +27,18 @@ public class TransitReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(final Context ctx, Intent intent) {
+        try { onReceiveInner(ctx, intent); }
+        catch (Throwable t) {
+            OverlayService.recordCrash(ctx, "transit-receiver", t);
+        }
+    }
+
+    private void onReceiveInner(final Context ctx, Intent intent) {
         // 다음 알림을 먼저 걸어 둡니다. 한 번 울리고 끝나지 않게요.
-        TransitAlert.scheduleAll(ctx);
+        try { TransitAlert.scheduleAll(ctx); }
+        catch (Throwable t) {
+            OverlayService.recordCrash(ctx, "transit-schedule", t);
+        }
 
         final PendingResult pending = goAsync();
         TransitAlert.Callback callback = new TransitAlert.Callback() {
@@ -42,7 +52,7 @@ public class TransitReceiver extends BroadcastReceiver {
             }
         };
         // 버스 알림은 버스만, 지하철 알림은 잠실 방향 지하철만 알려 줍니다.
-        String kind = intent.getStringExtra("kind");
+        String kind = intent == null ? null : intent.getStringExtra("kind");
         if ("subway".equals(kind)) {
             TransitAlert.askSubway(ctx, TransitAlert.DIR_JAMSIL, callback);
         } else {
