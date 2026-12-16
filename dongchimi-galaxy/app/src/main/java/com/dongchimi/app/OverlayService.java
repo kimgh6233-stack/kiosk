@@ -498,6 +498,12 @@ public class OverlayService extends Service {
         accessibilityAlive = false;
         OverlayService service = running;
         if (service == null) return;
+        // 접근성이 꺼진 것이 확인되면 무장도 풉니다. 접근성을 다시
+        // 켠 것만으로 상시 마이크가 되살아나지 않게 하기 위해서입니다.
+        // 다시 켜려면 동치미를 직접 열거나 이름 호출을 다시 켜야 합니다.
+        // 다만 이름 호출을 켤 때부터 접근성이 꺼져 있던 경우는 이
+        // 신호가 오지 않으므로, 접근성을 처음 켜면 그대로 이어집니다.
+        service.wakeArmedThisInstance = false;
         service.handler.post(() -> {
             service.handler.removeCallbacks(service.wakeRetry);
             service.stopWakeListening();
@@ -566,6 +572,13 @@ public class OverlayService extends Service {
                                 Manifest.permission.RECORD_AUDIO)
                                 != PackageManager.PERMISSION_GRANTED
                         || !Settings.canDrawOverlays(OverlayService.this);
+                if (permissionGone) {
+                    // 권한을 거둔 것이 확인되면 무장도 풉니다. 권한을
+                    // 다시 허용한 것만으로 주기 감시가 상시 마이크를
+                    // 되살리지 않게 하기 위해서입니다. 다시 켜려면
+                    // 동치미를 직접 열거나 이름 호출을 다시 켜야 합니다.
+                    wakeArmedThisInstance = false;
+                }
                 if (micSuppressed || petHidden() || overlayBlocked()
                         || !screenOn() || permissionGone) {
                     stopWakeListening();
@@ -576,6 +589,9 @@ public class OverlayService extends Service {
                 if (wakeListening && (!wakeEnabled()
                         || !accessibilityAlive
                         || !wakeArmedThisInstance)) {
+                    // 이름 호출을 껐거나 접근성이 죽은 것이 확인되면
+                    // 무장도 풉니다. 다시 켠 것만으로 되살리지 않습니다.
+                    wakeArmedThisInstance = false;
                     stopWakeListening();
                 }
                 if (!wakeListening && !inlineListening
@@ -3145,7 +3161,8 @@ public class OverlayService extends Service {
      * 착지할 때마다 화면이 한 칸씩 내려갑니다. 올려줘는 반대입니다.
      */
     private void goScroll(boolean down) {
-        if (destroyed || pet == null) return;
+        if (destroyed || pet == null || micSuppressed || overlayBlocked()
+                || !screenOn()) return;
         if (ChatTapService.running() == null) {
             say("화면 눌러 주기를 먼저 켜 주세요. 설정에서 접근성을 켜면 돼요.", true, 4200);
             return;
@@ -3832,12 +3849,20 @@ public class OverlayService extends Service {
         Runnable tick = new Runnable() {
             @Override public void run() {
                 if (destroyed) { wakeWatchdogOn = false; return; }
+                boolean permissionGone =
+                        !Settings.canDrawOverlays(OverlayService.this)
+                        || OverlayService.this.checkSelfPermission(
+                                Manifest.permission.RECORD_AUDIO)
+                                != PackageManager.PERMISSION_GRANTED;
+                if (permissionGone && wakeArmedThisInstance) {
+                    // 권한을 거둔 것이 확인되면 무장도 풉니다. 권한을
+                    // 다시 허용한 것만으로 이 감시가 상시 마이크를
+                    // 되살리지 않게 하기 위해서입니다.
+                    wakeArmedThisInstance = false;
+                }
                 if (!wakeListening && !inlineListening && !micSuppressed
                         && wakeArmedThisInstance && accessibilityAlive
-                        && Settings.canDrawOverlays(OverlayService.this)
-                        && OverlayService.this.checkSelfPermission(
-                                Manifest.permission.RECORD_AUDIO)
-                                == PackageManager.PERMISSION_GRANTED
+                        && !permissionGone
                         && wakeEnabled() && !overlayBlocked() && screenOn()) {
                     startWakeListening();
                 }
@@ -3854,7 +3879,12 @@ public class OverlayService extends Service {
                 || !accessibilityAlive || !wakeArmedThisInstance) return;
         if (!Settings.canDrawOverlays(this)
                 || checkSelfPermission(Manifest.permission.RECORD_AUDIO)
-                        != PackageManager.PERMISSION_GRANTED) return;
+                        != PackageManager.PERMISSION_GRANTED) {
+            // 권한을 거둔 것이 확인되면 무장도 풉니다. 다시 허용한
+            // 것만으로 재시작 약속이 마이크를 되살리지 않게 합니다.
+            wakeArmedThisInstance = false;
+            return;
+        }
         handler.postDelayed(wakeRetry, delayMs);
     }
 
@@ -3867,11 +3897,19 @@ public class OverlayService extends Service {
         }
         if (!wakeEnabled()) return;
         if (!wakeArmedThisInstance) return;
-        if (!Settings.canDrawOverlays(this)) return;
+        if (!Settings.canDrawOverlays(this)
+                || checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                        != PackageManager.PERMISSION_GRANTED) {
+            // 권한을 거둔 것이 확인되면 무장도 풉니다. 다시 허용한
+            // 것만으로 상시 마이크가 되살아나지 않게 합니다.
+            wakeArmedThisInstance = false;
+            return;
+        }
         // 금융 화면 감지가 죽은 상태에서는 상시 마이크를 켜지 않습니다.
+        // 부팅 직후처럼 접근성이 아직 붙지 않은 경우도 있어, 여기서
+        // 무장까지 풀지는 않습니다. 꺼진 것이 확인되는 신호는
+        // onAccessibilityOff가 따로 받아 무장을 풉니다.
         if (!accessibilityAlive) return;
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
-                != PackageManager.PERMISSION_GRANTED) return;
         PowerManager pm = getSystemService(PowerManager.class);
         if (pm != null && !pm.isInteractive()) {
             // 화면이 꺼진 동안 재시작 약속을 이어 걸지 않습니다.
@@ -4222,6 +4260,10 @@ public class OverlayService extends Service {
         choiceBox.addView(fallbackButton("오늘 날씨 알려 줘"));
         Button textBtn = fallbackButton("텍스트로 쓸게요");
         textBtn.setOnClickListener(v -> {
+            // 숨김·금융·화면 꺼짐 뒤 늦게 닿은 누름이나 합성 터치는
+            // 음성 화면을 열지 않습니다.
+            if (destroyed || micSuppressed || overlayBlocked()
+                    || !screenOn() || syntheticTapGuard()) return;
             choiceBox.setVisibility(View.GONE);
             Intent i = new Intent(this, VoiceActivity.class);
             i.putExtra("text_fallback", true);
@@ -4563,12 +4605,18 @@ public class OverlayService extends Service {
         choiceBox.addView(q);
         Button jamsil = fallbackButton("잠실 방향 (신림 방면)");
         jamsil.setOnClickListener(v -> {
+            // 숨김·금융·화면 꺼짐 뒤 늦게 닿은 누름이나 합성 터치는
+            // 방향 선택으로 실행하지 않습니다.
+            if (destroyed || micSuppressed || overlayBlocked()
+                    || !screenOn() || syntheticTapGuard()) return;
             choiceBox.setVisibility(View.GONE);
             answerSubwayDirection(TransitAlert.DIR_JAMSIL);
         });
         choiceBox.addView(jamsil);
         Button hongdae = fallbackButton("홍대입구 방향 (대림 방면)");
         hongdae.setOnClickListener(v -> {
+            if (destroyed || micSuppressed || overlayBlocked()
+                    || !screenOn() || syntheticTapGuard()) return;
             choiceBox.setVisibility(View.GONE);
             answerSubwayDirection(TransitAlert.DIR_HONGDAE);
         });

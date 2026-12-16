@@ -1012,6 +1012,20 @@ public class MainActivity extends Activity {
                 }
             }, 400);
         }
+        // 딸기가 이미 떠 있는데 권한 거둠·접근성 꺼짐으로 이름 호출
+        // 무장이 풀린 경우, 사용자가 동치미를 직접 연 이 순간에만
+        // 무장을 돌려줍니다. 권한을 다시 허용한 것만으로는 상시
+        // 마이크가 되살아나지 않고, 직접 열어 확인한 뒤에만 켜집니다.
+        // 숨긴 상태에서는 보내지 않습니다.
+        if (!hidden && OverlayService.isRunning()
+                && getSharedPreferences("dongchimi_pet", MODE_PRIVATE)
+                        .getBoolean("wake_listening", false)) {
+            try {
+                Intent wakeSvc = new Intent(this, OverlayService.class);
+                wakeSvc.putExtra("user_launch", true);
+                startService(wakeSvc);
+            } catch (Exception ignored) { }
+        }
         // 허용 화면에서 돌아온 경우에만 기다리지 않고 바로 시작하고 화면을 내립니다.
         // 설정 화면을 열었을 때는 시작하기 버튼을 누를 때까지 그대로 둡니다.
         if (pendingStart && awaitingGuideReturn) {

@@ -1499,7 +1499,9 @@ public class Commands {
                 || flat.contains("판별식") || flat.contains("벡터")
                 || flat.contains("행렬식") || flat.contains("무게중심")
                 || flat.contains("내분점") || flat.contains("원방정식")
-                || flat.contains("복소수곱") || flat.contains("포물선");
+                || flat.contains("복소수곱") || flat.contains("포물선")
+                || flat.contains("외분점") || flat.contains("복소수나눗셈")
+                || flat.contains("복소수크기");
         if (um.find() && !unitGuarded && (flat.contains("바꿔")
                 || flat.contains("변환") || flat.contains("얼마")
                 || flat.contains("몇"))
@@ -4819,6 +4821,59 @@ public class Commands {
             r.reply = "복소수 곱은 약 " + round2(re)
                     + (im < 0 ? " - " + round2(-im) : " + " + round2(im))
                     + "i예요.";
+            return r;
+        }
+        // 외분점(30차 추가): "외분점 0 0 4 6 1 3"은 1:3 외분점 (-2, -3)입니다.
+        if (flat.contains("외분점") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 6 || n.get(4) < 0 || n.get(5) < 0
+                    || n.get(4).equals(n.get(5))) {
+                r.reply = "두 점 좌표와 서로 다른 비율을 말해 주세요. 예를 들면 외분점 0 0 4 6 1 3이에요.";
+                return r;
+            }
+            double m = n.get(4), nn = n.get(5);
+            r.reply = "외분점은 ("
+                    + round2((m * n.get(2) - nn * n.get(0)) / (m - nn))
+                    + ", "
+                    + round2((m * n.get(3) - nn * n.get(1)) / (m - nn))
+                    + ")이에요.";
+            return r;
+        }
+        // 복소수 나눗셈(30차 추가): "복소수나눗셈 1 2 3 4"는 0.44+0.08i입니다.
+        if (flat.contains("복소수나눗셈") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            double denom = n.size() < 4 ? 0
+                    : n.get(2) * n.get(2) + n.get(3) * n.get(3);
+            if (n.size() < 4 || denom == 0) {
+                r.reply = "실수부와 허수부 네 개를 말해 주세요. 예를 들면 복소수나눗셈 1 2 3 4예요.";
+                return r;
+            }
+            double re = (n.get(0) * n.get(2) + n.get(1) * n.get(3)) / denom;
+            double im = (n.get(1) * n.get(2) - n.get(0) * n.get(3)) / denom;
+            r.reply = "복소수 나눗셈은 약 " + round2(re)
+                    + (im < 0 ? " - " + round2(-im) : " + " + round2(im))
+                    + "i예요.";
+            return r;
+        }
+        // 벡터 외적(30차 추가): "벡터외적 1 2 3 4"는 -2입니다.
+        if (flat.contains("벡터외적") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 4) { r.reply = "벡터 성분 네 개를 말해 주세요. 예를 들면 벡터외적 1 2 3 4예요."; return r; }
+            r.reply = "벡터 외적은 약 "
+                    + round2(n.get(0) * n.get(3) - n.get(1) * n.get(2))
+                    + "이에요.";
+            return r;
+        }
+        // 복소수 크기(30차 추가): "복소수크기 3 4"는 5입니다.
+        if (flat.contains("복소수크기") && !flat.contains("싫")) {
+            Result r = new Result(); r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> n = numberList(text);
+            if (n.size() < 2) { r.reply = "실수부와 허수부 두 개를 말해 주세요. 예를 들면 복소수크기 3 4예요."; return r; }
+            r.reply = "복소수 크기는 약 "
+                    + round2(Math.hypot(n.get(0), n.get(1))) + "이에요.";
             return r;
         }
         // 원 넓이·둘레만 말하고 반지름·지름을 안 말하면 안내합니다.
