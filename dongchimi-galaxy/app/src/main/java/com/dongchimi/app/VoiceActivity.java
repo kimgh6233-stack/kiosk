@@ -53,6 +53,10 @@ public class VoiceActivity extends Activity {
     private boolean retryShown = false;
     private boolean foreground = false;
     private boolean resumeListening = false;
+    // 사용자가 직접 음성 화면을 연 경우에만 처음 한 번 듣기를 시작합니다.
+    // 다른 앱으로 나갔다가 돌아온 것만으로는 마이크가 다시 켜지지 않습니다.
+    private boolean explicitListenArmed = false;
+    private boolean wentToMicSettings = false;
     private boolean micGuideSpoken = false;
     private static final int REQ_MIC = 21;
     private String pendingCallWho;
@@ -128,6 +132,7 @@ public class VoiceActivity extends Activity {
         retryButton.setVisibility(View.GONE);
         closeButton.setVisibility(View.GONE);
         micSettingsButton = bigButton("마이크 켜는 화면으로 가기", v -> {
+            wentToMicSettings = true;
             try {
                 Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                         Uri.parse("package:" + getPackageName()));
@@ -233,6 +238,8 @@ public class VoiceActivity extends Activity {
             showMicGuide();
             requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
         } else {
+            // 사용자가 직접 연 음성 화면이라 처음 한 번만 듣기를 무장합니다.
+            explicitListenArmed = true;
             startListening();
         }
     }
@@ -316,24 +323,32 @@ public class VoiceActivity extends Activity {
         OverlayService.setForegroundHidden(true, "voice");
         // 처음 열렸을 때도 여기서 듣기 시작합니다. onCreate에서는 아직
         // foreground가 아니라 startListening이 막히므로, onResume에서
-        // 시작해야 마이크가 켜집니다. 다른 앱으로 나갔다가 돌아온
-        // 경우에도 같은 자리에서 다시 듣습니다.
-        if (!handled && !listening && !retryShown
+        // 시작해야 마이크가 켜집니다. 다만 사용자가 직접 연 처음 한
+        // 번만입니다. 다른 앱으로 나갔다가 돌아온 것만으로는 마이크가
+        // 다시 켜지지 않고, 다시 말하기 버튼을 눌러야 듣습니다.
+        if (explicitListenArmed && !handled && !listening && !retryShown
                 && checkSelfPermission(Manifest.permission.RECORD_AUDIO)
                         == PackageManager.PERMISSION_GRANTED) {
+            explicitListenArmed = false;
             resumeListening = false;
             startListening();
         }
-        // 마이크 켜는 화면에서 돌아오면 바로 듣기 시작합니다.
-        if (!handled && !listening
+        // 마이크 켜는 화면에 직접 다녀온 경우에만 돌아와서 듣기 시작합니다.
+        if (wentToMicSettings && !handled && !listening
                 && checkSelfPermission(Manifest.permission.RECORD_AUDIO)
                         == PackageManager.PERMISSION_GRANTED
                 && micSettingsButton != null
                 && micSettingsButton.getVisibility() == View.VISIBLE) {
+            wentToMicSettings = false;
             micSettingsButton.setVisibility(View.GONE);
             heardView.setVisibility(View.GONE);
             retryShown = false;
             startListening();
+        } else if (!handled && !listening && !retryShown
+                && !explicitListenArmed) {
+            // 다른 앱에서 돌아온 것만으로 마이크를 켜지 않는 대신,
+            // 다시 말하기 버튼을 보여 줘서 직접 눌러 듣게 합니다.
+            showRetry("다시 말하려면 아래 버튼을 눌러 주세요.");
         }
     }
 
@@ -366,7 +381,9 @@ public class VoiceActivity extends Activity {
         if (requestCode == REQ_MIC
                 && grantResults.length > 0
                 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-            startListening();
+            // 사용자가 방금 허용한 경우에만 이어서 듣습니다.
+            if (foreground) startListening();
+            else explicitListenArmed = true;
         } else if (requestCode == REQ_MIC) {
             showMicGuide();
         } else if (requestCode == 22) {
@@ -398,9 +415,7 @@ public class VoiceActivity extends Activity {
         retryShown = true;
         listening = false;
         stopAlive();
-        if (recognizer != null) {
-            try { recognizer.cancel(); } catch (Exception ignored) { }
-        }
+        stopRecognizerNow();
         status.setText("텍스트로 써 주실래요?");
         heardView.setTextSize(16);
         heardView.setText("말을 잘 못 들었어요. 아래에 써 주시면 바로 해 드릴게요.");
@@ -429,9 +444,7 @@ public class VoiceActivity extends Activity {
         retryShown = true;
         stopAlive();
         listening = false;
-        if (recognizer != null) {
-            try { recognizer.cancel(); } catch (Exception ignored) { }
-        }
+        stopRecognizerNow();
         status.setText(message);
         if (heardView != null) heardView.setVisibility(View.GONE);
         if (micSettingsButton != null) micSettingsButton.setVisibility(View.GONE);
@@ -451,8 +464,11 @@ public class VoiceActivity extends Activity {
             if (recognizer != null) {
                 try { recognizer.cancel(); } catch (Exception ignored) { }
             }
+            final int retryToken = listenToken;
             handler.postDelayed(() -> {
-                if (foreground && !handled && !isFinishing()) startListening();
+                // 나갔다가 돌아온 뒤 늦게 온 재시도는 마이크를 켜지 않습니다.
+                if (retryToken == listenToken && foreground && !handled
+                        && !isFinishing()) startListening();
             }, 450);
         } else {
             showTextFallback();
@@ -509,8 +525,12 @@ public class VoiceActivity extends Activity {
                             || error == SpeechRecognizer.ERROR_SERVER)
                             && busyRetryCount < 3) {
                         busyRetryCount++;
+                        final int retryToken = listenToken;
                         handler.postDelayed(() -> {
-                            if (foreground && !handled && !isFinishing()) startListening();
+                            if (retryToken == listenToken && foreground
+                                    && !handled && !isFinishing()) {
+                                startListening();
+                            }
                         }, 900);
                     } else {
                         onMissed();
@@ -575,7 +595,7 @@ public class VoiceActivity extends Activity {
             final int token = ++listenToken;
             handler.postDelayed(() -> {
                 if (token == listenToken && listening && !handled
-                        && !isFinishing()) {
+                        && foreground && !isFinishing()) {
                     listening = false;
                     showTextFallback();
                 }
@@ -913,7 +933,6 @@ public class VoiceActivity extends Activity {
         }
     }
 
-    @Override
     /** 인식기를 취소·파괴해 마이크를 바로 끕니다. */
     private void stopRecognizerNow() {
         listenToken++;
@@ -931,6 +950,7 @@ public class VoiceActivity extends Activity {
         // 재시도 타이머가 뒤에서 다시 켜지 못하게 foreground도 내립니다.
         resumeListening = !handled && !retryShown
                 && (listening || recognizer != null);
+        explicitListenArmed = false;
         foreground = false;
         stopRecognizerNow();
         stopAlive();

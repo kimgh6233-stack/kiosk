@@ -1426,8 +1426,22 @@ public class Commands {
                 return r;
             }
         }
-        if (um.find() && (flat.contains("바꿔") || flat.contains("변환")
-                || flat.contains("얼마") || flat.contains("몇"))
+        // 넓이·둘레·속도·합계처럼 뒤 분기가 맡는 말은 단위 변환이
+        // 먼저 가로채지 않습니다. "시속 60킬로미터 초속 몇 미터"를
+        // 60000미터로, "넓이 몇 평"을 센티미터로 답하면 안 됩니다.
+        boolean unitGuarded = flat.contains("넓이") || flat.contains("둘레")
+                || flat.contains("면적") || flat.contains("시속")
+                || flat.contains("초속") || flat.contains("합계")
+                || flat.contains("총합") || flat.contains("평균")
+                || flat.contains("가장큰") || flat.contains("가장작은")
+                || flat.contains("반지름") || flat.contains("지름")
+                || flat.contains("삼각형") || flat.contains("부피")
+                || flat.contains("연비") || flat.contains("비율")
+                || flat.contains("제곱") || flat.contains("세제곱")
+                || flat.contains("할인율");
+        if (um.find() && !unitGuarded && (flat.contains("바꿔")
+                || flat.contains("변환") || flat.contains("얼마")
+                || flat.contains("몇"))
                 && !flat.contains("걸려") && !flat.contains("걸리")) {
             double v = Double.parseDouble(um.group(1));
             String unit = um.group(2);
@@ -2458,6 +2472,8 @@ public class Commands {
                     .compile("(시속|초속)(\\d+(?:\\.\\d+)?)(킬로미터|km|미터|m)")
                     .matcher(flat);
             if (sp.find() && (flat.contains("초속") || flat.contains("시속"))
+                    && !flat.contains("가면") && !flat.contains("동안")
+                    && !flat.contains("만에")
                     && (flat.contains("몇미터") || flat.contains("몇킬로미터")
                     || flat.contains("몇km")
                     || flat.contains("바꿔") || flat.contains("얼마"))) {
@@ -2477,6 +2493,371 @@ public class Commands {
                 }
                 return r;
             }
+        }
+        // 거리·시간·속도(17차 추가): 계산만 합니다.
+        // "시속 60킬로미터로 30분 가면 몇 킬로미터",
+        // "60킬로미터를 시속 30킬로미터로 가면 몇 시간",
+        // "30킬로미터를 30분 만에 가면 시속 몇 킬로미터"를 읽습니다.
+        if (!flat.contains("싫")) {
+            java.util.regex.Matcher distTime = java.util.regex.Pattern
+                    .compile("시속(\\d+(?:\\.\\d+)?)(?:킬로미터|km)로"
+                            + "(\\d+(?:\\.\\d+)?)(시간|분)(?:동안|가면|달리면)")
+                    .matcher(flat);
+            java.util.regex.Matcher timeNeed = java.util.regex.Pattern
+                    .compile("(\\d+(?:\\.\\d+)?)(?:킬로미터|km)를?"
+                            + "시속(\\d+(?:\\.\\d+)?)(?:킬로미터|km)로")
+                    .matcher(flat);
+            java.util.regex.Matcher speedNeed = java.util.regex.Pattern
+                    .compile("(\\d+(?:\\.\\d+)?)(?:킬로미터|km)를?"
+                            + "(\\d+(?:\\.\\d+)?)(시간|분)만에")
+                    .matcher(flat);
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            if (distTime.find() && (flat.contains("몇킬로미터")
+                    || flat.contains("몇km") || flat.contains("거리"))) {
+                double kmh = Double.parseDouble(distTime.group(1));
+                double t = Double.parseDouble(distTime.group(2));
+                double hours = distTime.group(3).equals("시간")
+                        ? t : t / 60;
+                if (kmh <= 0 || hours <= 0) {
+                    r.reply = "속도와 시간을 다시 말해 주세요. 예를 들면 "
+                            + "시속 60킬로미터로 30분 가면 몇 킬로미터예요.";
+                } else {
+                    r.reply = "시속 " + round2(kmh) + "킬로미터로 "
+                            + round2(t) + distTime.group(3) + " 가면 약 "
+                            + round2(kmh * hours) + "킬로미터예요.";
+                }
+                return r;
+            }
+            if (timeNeed.find() && (flat.contains("몇시간")
+                    || flat.contains("몇분") || flat.contains("얼마나걸"))) {
+                double km = Double.parseDouble(timeNeed.group(1));
+                double kmh = Double.parseDouble(timeNeed.group(2));
+                if (km <= 0 || kmh <= 0) {
+                    r.reply = "거리와 속도를 다시 말해 주세요. 예를 들면 "
+                            + "60킬로미터를 시속 30킬로미터로 가면 몇 시간이에요.";
+                } else {
+                    double hours = km / kmh;
+                    r.reply = round2(km) + "킬로미터를 시속 "
+                            + round2(kmh) + "킬로미터로 가면 약 "
+                            + round2(hours) + "시간, "
+                            + round2(hours * 60) + "분 걸려요.";
+                }
+                return r;
+            }
+            if (speedNeed.find() && flat.contains("시속")) {
+                double km = Double.parseDouble(speedNeed.group(1));
+                double t = Double.parseDouble(speedNeed.group(2));
+                double hours = speedNeed.group(3).equals("시간")
+                        ? t : t / 60;
+                if (km <= 0 || hours <= 0) {
+                    r.reply = "거리와 시간을 다시 말해 주세요. 예를 들면 "
+                            + "30킬로미터를 30분 만에 가면 시속 몇 킬로미터예요.";
+                } else {
+                    r.reply = round2(km) + "킬로미터를 " + round2(t)
+                            + speedNeed.group(3) + " 만에 가면 시속 약 "
+                            + round2(km / hours) + "킬로미터예요.";
+                }
+                return r;
+            }
+        }
+        // 원 넓이·둘레(17차 추가): "반지름 3미터 원 넓이랑 둘레",
+        // "지름 10센티미터 원 둘레"를 읽습니다.
+        if ((flat.contains("반지름") || flat.contains("지름"))
+                && (flat.contains("넓이") || flat.contains("둘레")
+                || flat.contains("면적")) && !flat.contains("싫")) {
+            java.util.regex.Matcher circle = java.util.regex.Pattern
+                    .compile("(반지름|지름)(\\d+(?:\\.\\d+)?)"
+                            + "(센티미터|미터|cm)")
+                    .matcher(flat);
+            if (!circle.find()) {
+                // "3미터 반지름 원 넓이"처럼 순서를 바꿔 말해도 읽습니다.
+                java.util.regex.Matcher circle2 = java.util.regex.Pattern
+                        .compile("(\\d+(?:\\.\\d+)?)(센티미터|미터|cm)"
+                                + "(반지름|지름)")
+                        .matcher(flat);
+                if (circle2.find()) {
+                    double v = Double.parseDouble(circle2.group(1))
+                            / ("미터".equals(circle2.group(2)) ? 1 : 100);
+                    double radius = circle2.group(3).equals("반지름")
+                            ? v : v / 2;
+                    Result rr = new Result();
+                    rr.mode = FeatureCatalog.VOICE;
+                    if (radius <= 0) {
+                        rr.reply = "반지름이나 지름을 다시 말해 주세요.";
+                        return rr;
+                    }
+                    StringBuilder sb2 = new StringBuilder();
+                    sb2.append("반지름 ").append(round2(radius))
+                            .append("미터 원의 ");
+                    boolean wrote2 = false;
+                    if (flat.contains("넓이") || flat.contains("면적")) {
+                        sb2.append("넓이는 약 ")
+                                .append(round2(Math.PI * radius * radius))
+                                .append("제곱미터");
+                        wrote2 = true;
+                    }
+                    if (flat.contains("둘레")) {
+                        if (wrote2) sb2.append(", ");
+                        sb2.append("둘레는 약 ")
+                                .append(round2(2 * Math.PI * radius))
+                                .append("미터");
+                    }
+                    sb2.append("예요.");
+                    rr.reply = sb2.toString();
+                    return rr;
+                }
+            } else {
+                circle.reset();
+            }
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            if (circle.find()) {
+                double v = Double.parseDouble(circle.group(2))
+                        / ("미터".equals(circle.group(3)) ? 1 : 100);
+                double radius = circle.group(1).equals("반지름")
+                        ? v : v / 2;
+                if (radius <= 0) {
+                    r.reply = "반지름이나 지름을 다시 말해 주세요. "
+                            + "예를 들면 반지름 3미터 원 넓이예요.";
+                    return r;
+                }
+                StringBuilder sb = new StringBuilder();
+                sb.append("반지름 ").append(round2(radius)).append("미터 원의 ");
+                boolean wrote = false;
+                if (flat.contains("넓이") || flat.contains("면적")) {
+                    sb.append("넓이는 약 ")
+                            .append(round2(Math.PI * radius * radius))
+                            .append("제곱미터");
+                    wrote = true;
+                }
+                if (flat.contains("둘레")) {
+                    if (wrote) sb.append(", ");
+                    sb.append("둘레는 약 ")
+                            .append(round2(2 * Math.PI * radius))
+                            .append("미터");
+                }
+                sb.append("예요.");
+                r.reply = sb.toString();
+                return r;
+            }
+            r.reply = "반지름이나 지름과 길이를 함께 말해 주세요. "
+                    + "예를 들면 반지름 3미터 원 넓이예요.";
+            return r;
+        }
+        // 삼각형 넓이·부피(17차 추가):
+        // "밑변 6미터 높이 4미터 삼각형 넓이",
+        // "가로 2미터 세로 3미터 높이 4미터 부피"를 읽습니다.
+        if (flat.contains("삼각형") && flat.contains("넓이")
+                && !flat.contains("싫")) {
+            java.util.regex.Matcher tri = java.util.regex.Pattern
+                    .compile("밑변(\\d+(?:\\.\\d+)?)(센티미터|미터|cm)"
+                            + "높이(\\d+(?:\\.\\d+)?)(센티미터|미터|cm)")
+                    .matcher(flat);
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            if (!tri.find()) {
+                // "높이 4미터 밑변 6미터"처럼 순서를 바꿔 말해도 읽습니다.
+                java.util.regex.Matcher tri2 = java.util.regex.Pattern
+                        .compile("높이(\\d+(?:\\.\\d+)?)(센티미터|미터|cm)"
+                                + "밑변(\\d+(?:\\.\\d+)?)(센티미터|미터|cm)")
+                        .matcher(flat);
+                if (tri2.find()) {
+                    double height2 = Double.parseDouble(tri2.group(1))
+                            / ("미터".equals(tri2.group(2)) ? 1 : 100);
+                    double base2 = Double.parseDouble(tri2.group(3))
+                            / ("미터".equals(tri2.group(4)) ? 1 : 100);
+                    r.reply = base2 <= 0 || height2 <= 0
+                            ? "밑변과 높이를 다시 말해 주세요."
+                            : "밑변 " + round2(base2) + "미터, 높이 "
+                            + round2(height2) + "미터 삼각형 넓이는 "
+                            + round2(base2 * height2 / 2) + "제곱미터예요.";
+                    return r;
+                }
+                tri.reset();
+            }
+            if (tri.find()) {
+                double base = Double.parseDouble(tri.group(1))
+                        / ("미터".equals(tri.group(2)) ? 1 : 100);
+                double height = Double.parseDouble(tri.group(3))
+                        / ("미터".equals(tri.group(4)) ? 1 : 100);
+                r.reply = base <= 0 || height <= 0
+                        ? "밑변과 높이를 다시 말해 주세요."
+                        : "밑변 " + round2(base) + "미터, 높이 "
+                        + round2(height) + "미터 삼각형 넓이는 "
+                        + round2(base * height / 2) + "제곱미터예요.";
+            } else {
+                r.reply = "밑변과 높이를 함께 말해 주세요. 예를 들면 "
+                        + "밑변 6미터 높이 4미터 삼각형 넓이예요.";
+            }
+            return r;
+        }
+        if (flat.contains("부피") && !flat.contains("싫")) {
+            java.util.regex.Matcher vol = java.util.regex.Pattern
+                    .compile("(\\d+(?:\\.\\d+)?)(센티미터|미터|cm)"
+                            + "(?:가로|세로|높이)?"
+                            + "(\\d+(?:\\.\\d+)?)(센티미터|미터|cm)"
+                            + "(?:가로|세로|높이)?"
+                            + "(\\d+(?:\\.\\d+)?)(센티미터|미터|cm)")
+                    .matcher(flat);
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            if (vol.find()) {
+                double a = Double.parseDouble(vol.group(1))
+                        / ("미터".equals(vol.group(2)) ? 1 : 100);
+                double b = Double.parseDouble(vol.group(3))
+                        / ("미터".equals(vol.group(4)) ? 1 : 100);
+                double c = Double.parseDouble(vol.group(5))
+                        / ("미터".equals(vol.group(6)) ? 1 : 100);
+                r.reply = a <= 0 || b <= 0 || c <= 0
+                        ? "가로·세로·높이를 다시 말해 주세요."
+                        : "가로 " + round2(a) + "미터, 세로 " + round2(b)
+                        + "미터, 높이 " + round2(c) + "미터 부피는 "
+                        + round2(a * b * c) + "세제곱미터예요.";
+            } else {
+                r.reply = "가로·세로·높이를 함께 말해 주세요. 예를 들면 "
+                        + "가로 2미터 세로 3미터 높이 4미터 부피예요.";
+            }
+            return r;
+        }
+        // 비율 나누기(17차 추가): "100을 3대2 비율로 나누면 얼마",
+        // "3대2 비율 몇 퍼센트"를 계산만 합니다.
+        if (flat.contains("비율") && !flat.contains("싫")
+                && !flat.contains("결제") && !flat.contains("주문")
+                && !flat.contains("송금")) {
+            java.util.regex.Matcher ratio = java.util.regex.Pattern
+                    .compile("(\\d+(?:\\.\\d+)?)대(\\d+(?:\\.\\d+)?)")
+                    .matcher(flat);
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            if (ratio.find()) {
+                double a = Double.parseDouble(ratio.group(1));
+                double b = Double.parseDouble(ratio.group(2));
+                if (a <= 0 || b <= 0) {
+                    r.reply = "비율을 다시 말해 주세요. 예를 들면 "
+                            + "3대2 비율이에요.";
+                    return r;
+                }
+                String before = flat.substring(0, ratio.start());
+                java.util.regex.Matcher total = java.util.regex.Pattern
+                        .compile("(\\d+(?:\\.\\d+)?)(?:을|를)?$")
+                        .matcher(before);
+                if (total.find() && (flat.contains("나누") || flat.contains("얼마"))) {
+                    double sum = Double.parseDouble(total.group(1));
+                    r.reply = round2(sum) + "을 " + round2(a) + "대"
+                            + round2(b) + " 비율로 나누면 "
+                            + round2(sum * a / (a + b)) + "과 "
+                            + round2(sum * b / (a + b)) + "이에요. "
+                            + "계산만 해 드렸어요.";
+                } else {
+                    r.reply = round2(a) + "대" + round2(b) + " 비율은 "
+                            + round2(a * 100 / (a + b)) + "퍼센트와 "
+                            + round2(b * 100 / (a + b)) + "퍼센트예요.";
+                }
+                return r;
+            }
+            r.reply = "비율을 함께 말해 주세요. 예를 들면 "
+                    + "100을 3대2 비율로 나누면 얼마예요.";
+            return r;
+        }
+        // 할인율 역산(17차 추가): "2만원이 16000원이면 할인율 얼마",
+        // "2만원이 16000원이면 몇 퍼센트 할인"을 계산만 합니다.
+        if ((flat.contains("할인율")
+                || (flat.contains("몇퍼센트") && flat.contains("할인")))
+                && !flat.contains("싫") && !flat.contains("결제")
+                && !flat.contains("주문") && !flat.contains("송금")
+                && !flat.contains("매수") && !flat.contains("매도")) {
+            java.util.List<Long> amounts = wonAmounts(flat);
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            if (amounts.size() >= 2) {
+                // 먼저 말한 값을 할인 전, 나중 값을 할인 뒤로 봅니다.
+                long beforePrice = amounts.get(0);
+                long afterPrice = amounts.get(1);
+                if (beforePrice <= 0 || afterPrice >= beforePrice) {
+                    r.reply = "할인 전 값보다 할인 뒤 값이 작아야 해요. "
+                            + "예를 들면 2만원이 16000원이면 할인율 얼마예요.";
+                } else {
+                    double rate = (beforePrice - afterPrice) * 100.0
+                            / beforePrice;
+                    r.reply = beforePrice + "원이 " + afterPrice
+                            + "원이면 할인율은 약 " + round2(rate)
+                            + "퍼센트예요. 계산만 해 드렸어요.";
+                }
+            } else {
+                r.reply = "할인 전 값과 할인 뒤 값을 함께 말해 주세요. "
+                        + "예를 들면 2만원이 16000원이면 할인율 얼마예요.";
+            }
+            return r;
+        }
+        // 연비 계산(17차 추가): "30리터로 450킬로미터 가면 연비 얼마"
+        // 계산만 하고 주유·결제는 실행하지 않습니다.
+        if (flat.contains("연비") && !flat.contains("싫")
+                && !flat.contains("결제") && !flat.contains("주문")) {
+            java.util.regex.Matcher fuel = java.util.regex.Pattern
+                    .compile("(\\d+(?:\\.\\d+)?)리터로"
+                            + "(\\d+(?:\\.\\d+)?)(?:킬로미터|km)")
+                    .matcher(flat);
+            java.util.regex.Matcher fuel2 = java.util.regex.Pattern
+                    .compile("(\\d+(?:\\.\\d+)?)(?:킬로미터|km)"
+                            + "(\\d+(?:\\.\\d+)?)리터")
+                    .matcher(flat);
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            double liters = -1;
+            double km = -1;
+            if (fuel.find()) {
+                liters = Double.parseDouble(fuel.group(1));
+                km = Double.parseDouble(fuel.group(2));
+            } else if (fuel2.find()) {
+                km = Double.parseDouble(fuel2.group(1));
+                liters = Double.parseDouble(fuel2.group(2));
+            }
+            if (liters > 0 && km > 0) {
+                r.reply = round2(liters) + "리터로 " + round2(km)
+                        + "킬로미터 가면 연비는 리터당 약 "
+                        + round2(km / liters) + "킬로미터예요.";
+            } else {
+                r.reply = "쓴 기름과 간 거리를 함께 말해 주세요. "
+                        + "예를 들면 30리터로 450킬로미터 가면 연비 얼마예요.";
+            }
+            return r;
+        }
+        // 제곱·세제곱(17차 추가): "5의 제곱 얼마", "마이너스 3의 제곱",
+        // "2 세제곱 얼마"를 읽습니다. 제곱미터는 넓이 분기가 맡습니다.
+        if ((flat.contains("제곱") || flat.contains("세제곱"))
+                && !flat.contains("제곱미터") && !flat.contains("세제곱미터")
+                && !flat.contains("싫")) {
+            java.util.regex.Matcher power = java.util.regex.Pattern
+                    .compile("(마이너스)?(\\d+(?:\\.\\d+)?)의?"
+                            + "(세제곱|제곱)")
+                    .matcher(flat);
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            if (power.find()) {
+                double v = Double.parseDouble(power.group(2));
+                if (power.group(1) != null) v = -v;
+                boolean cube = power.group(3).equals("세제곱");
+                if (Math.abs(v) > 10000) {
+                    r.reply = "숫자가 너무 커요. 10000 안으로 말해 주세요.";
+                } else {
+                    double out = cube ? v * v * v : v * v;
+                    r.reply = round2(v) + "의 " + power.group(3)
+                            + "은 " + round2(out) + "이에요.";
+                }
+                return r;
+            }
+            r.reply = "숫자와 함께 말해 주세요. 예를 들면 5의 제곱 얼마예요.";
+            return r;
+        }
+        // 원 넓이·둘레만 말하고 반지름·지름을 안 말하면 안내합니다.
+        if ((flat.contains("원넓이") || flat.contains("원둘레"))
+                && !flat.contains("싫")) {
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            r.reply = "반지름이나 지름을 함께 말해 주세요. "
+                    + "예를 들면 반지름 3미터 원 넓이예요.";
+            return r;
         }
         return null;
     }

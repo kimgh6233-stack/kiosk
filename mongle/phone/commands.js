@@ -138,6 +138,8 @@ export function isSensitiveText(raw) {
   if (digitWords && digitWords.length >= 6) return true;
   if (/(생년월일|주민\s*번호|주민번호)/.test(t) && digitWords && digitWords.length >= 4) return true;
   if (/(?:공|영|일|이|삼|사|오|육|륙|칠|팔|구){8,}/.test(t.replace(/[\s,]/g, ''))) return true;
+  if (/(주민\s*등록\s*번호|주민\s*번호|사업자\s*등록\s*번호|건강보험증\s*번호)/.test(t)) return true;
+  if (/전화번호\s*(?:알려|기억|검색|뭐|는|은)/.test(t)) return true;   // 누구 전화번호든 묻는 말은 기억·검색·되읽기에서 막는다
   if (/(비밀번호|암호|인증\s*번호|보안\s*코드|보안\s*카드|일회용\s*코드|주민\s*등록|계좌\s*번호|카드\s*번호|카드\s*(?:유효\s*기간|만료)|신분증\s*번호|핀\s*번호|api\s*키|api\s*key|otp|cvc|cvv|시드\s*문구|니모닉|개인\s*키|복구\s*문구|seed\s*phrase|private\s*key|여권\s*번호|운전면허\s*번호)/i.test(t)) return true;
   if (/\bpin\s*(?:번호|number|code)?\b/i.test(t) && /(번호|알려|기억|검색|뭐)/.test(t)) return true;   // PIN 번호
   if (/(?:우리\s*집|내|집)\s*주소를?\s*(?:알려|기억|검색|뭐|는|은|:)/.test(t)) return true;   // 집 주소는 기억·검색·되읽기에서 막는다
@@ -303,6 +305,10 @@ export function parseLocal(raw, opts = {}) {
     if (query) return { action: 'web_search', app: ok.includes(app) ? app : 'safari', query };
   }
 
+  // 2-2) 번역 묻기: "영어로 사과가 뭐야"는 검색 화면에서 확인한다(지어내지 않음).
+  m = text.match(/^(영어|일본어|중국어|프랑스어|스페인어)로\s*(.+?)(?:가|이|은|는)?\s*(?:뭐야|뭐예요|뭐라고\s*해|어떻게\s*말해)\??$/);
+  if (m) return { action: 'web_search', app: 'naver', query: `${m[2].trim()} ${m[1]} 번역` };
+
   // 3-0) 자기 이름으로 앱 열기: "몽글이 열어줘" (이름이 흔한 낱말이라 따로 처리)
   if (/^(?:딸기|몽글이|동치미)\s*(?:앱)?\s*(?:좀\s*)?(?:열어|켜|실행|틀어|보여)/.test(text)) return { action: 'open_app', app: 'mongle' };
 
@@ -315,7 +321,7 @@ export function parseLocal(raw, opts = {}) {
     // "심심해"·"이야기 해줘" 같은 일상 말은 앱 열기가 아니다. 모르는 이름은 열기 동사일 때만 받는다.
     // "딸기야채 열어줘"처럼 호출형에 다른 낱말이 붙은 말에도 반응하지 않는다.
     const gluedWake = wakeCallForms(opts.petName).some((f) => name.startsWith(f) && name.length > f.length);
-    if (name && name.length <= 12 && m[2] !== '해' && !gluedWake) return { action: 'open_app', app: '', name };
+    if (name && name.length <= 12 && m[2] !== '해' && !gluedWake && !/\s시$/.test(name) && !/^(?:배달|주문|예약|결제|송금|이체)$/.test(name)) return { action: 'open_app', app: '', name };
     return null;
   }
 
@@ -434,7 +440,7 @@ export function parseTransit(text) {
     return { action: 'transit', step: 'direction', station: TRANSIT_STATION, subDir };
   }
   const noM = t.match(/(?:^|[^0-9A-Za-z])((?:[A-Za-z])?[0-9]{2,4}(?:-[0-9]{1,2})?)(?![0-9])\s*번?\s*(?:버스)?/);
-  const wantsFlow = (/교통/.test(t) && !/교통\s*(?:카드|사고|량|체증)/.test(t))
+  const wantsFlow = (/교통/.test(t) && !/교통\s*(?:카드|사고|량|체증|비)/.test(t))
     || (/버스/.test(t) && /지하철|전철/.test(t))
     || /가까운\s*(?:버스\s*)?정류장/.test(t)
     || /정류장/.test(t) && /역/.test(t)
@@ -758,7 +764,7 @@ export function parseTimer(text) {
   if (/타이머\s*(?:취소|꺼|끄|지워|없애)/.test(t) || /알림\s*(?:취소|꺼)/.test(t)) return { action: 'timer_cancel' };
   if (/타이머/.test(t) && /(남았|얼마|몇\s*분|몇\s*초)/.test(t)) return { action: 'timer_left' };
   // 정해진 시각 알람은 웹 화면에서 아이폰 알람을 만들 수 없다. 지어내지 않고 안내한다.
-  const alarm = t.match(/(오전|오후|아침|저녁|밤)?\s*(\d{1,2})시(?:\s*(\d{1,2})분|\s*(반))?\s*(?:에)?\s*(?:깨워|알람)/);
+  const alarm = t.match(/(오전|오후|아침|저녁|밤|새벽)?\s*(\d{1,2})시(?:\s*(\d{1,2})분|\s*(반))?\s*(?:에)?\s*(?:깨워|알람|알려|말해)/);
   const alarmRev = t.match(/^알람\s*(오전|오후|아침|저녁|밤)?\s*(\d{1,2})시(?:\s*(\d{1,2})분|\s*(반))?/);
   if (alarm || alarmRev || /^알람\s*(?:맞춰|켜|설정)/.test(t)) {
     const al = alarm || alarmRev;
@@ -809,6 +815,20 @@ function amountWon(v, unit) {
 }
 export function parseCalc(text) {
   const t = String(text || '').trim().replace(/(?:은|는|이|가)?\s*(?:얼마|몇|뭐)?\s*(?:야|예요|이에요|인가요)?\s*\??$/, '').trim();
+  // 제곱·제곱근·평균: "2의 10제곱", "5의 제곱", "루트 16", "10, 20, 30 평균"
+  let pm = t.match(/^(-?\d+(?:\.\d+)?)\s*의\s*(\d+)\s*제곱$/);
+  if (pm && Number(pm[2]) <= 30) return { action: 'calc', expr: `${pm[1]}의 ${pm[2]}제곱`, result: Math.pow(Number(pm[1]), Number(pm[2])) };
+  pm = t.match(/^(-?\d+(?:\.\d+)?)\s*의\s*제곱$/);
+  if (pm) return { action: 'calc', expr: `${pm[1]}의 제곱`, result: Number(pm[1]) * Number(pm[1]) };
+  pm = t.match(/^(?:루트|제곱근)\s*(\d+(?:\.\d+)?)$/);
+  if (pm) return { action: 'calc', expr: `루트 ${pm[1]}`, result: Math.sqrt(Number(pm[1])) };
+  pm = t.match(/^([\d.,\s]+?)\s*평균$/);
+  if (pm) {
+    const nums = pm[1].split(/[\s,]+/).filter(Boolean).map(Number);
+    if (nums.length >= 2 && nums.length <= 20 && nums.every(Number.isFinite)) {
+      return { action: 'calc', expr: `${nums.join(', ')}의 평균`, result: nums.reduce((a, b) => a + b, 0) / nums.length };
+    }
+  }
   // 할인: "5만원의 20퍼센트 할인하면", "50000원 20퍼센트 할인"
   let m = t.match(/^(\d[\d,]*)\s*(억|만|천)?\s*원?(?:의|에서)?\s*(\d+(?:\.\d+)?)\s*(?:퍼센트|%|프로)\s*할인/);
   if (m) {
@@ -913,7 +933,10 @@ export function parsePlay(text) {
     const count = cm ? Math.min(5, Math.max(1, koNumber(cm[1]) || 1)) : 1;
     return { action: 'play', kind: 'dice', count };
   }
-  if (/동전/.test(t) && /(던져|뒤집|앞면|뒷면)/.test(t)) return { action: 'play', kind: 'coin' };
+  if (/동전/.test(t) && /(던져|뒤집|앞면|뒷면)/.test(t)) {
+    const cm = t.match(/(\d+|한|두|세|네|다섯)\s*개/);
+    return { action: 'play', kind: 'coin', count: cm ? Math.min(5, Math.max(1, koNumber(cm[1]) || 1)) : 1 };
+  }
   const m = t.match(/가위\s*바위\s*보\s*(가위|바위|보)?/);
   if (m) return { action: 'play', kind: 'rps', user: m[1] || '' };
   return null;
@@ -926,7 +949,13 @@ export function playResult(kind, rand = Math.random, user = '', count = 1) {
       ? { text: `주사위는 ${rolls[0]}이 나왔어요!`, face: 'happy', rolls }
       : { text: `주사위 ${n}개는 ${rolls.join(', ')}이 나왔어요! 합은 ${rolls.reduce((a, b) => a + b, 0)}이에요.`, face: 'happy', rolls };
   }
-  if (kind === 'coin') return { text: `동전은 ${rand() < 0.5 ? '앞면' : '뒷면'}이에요!`, face: 'happy' };
+  if (kind === 'coin') {
+    const n = Math.min(5, Math.max(1, count || 1));
+    const sides = Array.from({ length: n }, () => (rand() < 0.5 ? '앞면' : '뒷면'));
+    return n === 1
+      ? { text: `동전은 ${sides[0]}이에요!`, face: 'happy', sides }
+      : { text: `동전 ${n}개는 ${sides.join(', ')}이에요!`, face: 'happy', sides };
+  }
   const hands = ['가위', '바위', '보'];
   const mine = hands[Math.floor(rand() * 3)];
   if (!user || !hands.includes(user)) return { text: `저는 ${mine}를 냈어요!`, face: 'happy', mine };
@@ -968,6 +997,15 @@ function unitByWord(w) {
 }
 export function parseUnit(text) {
   const t = String(text || '').trim();
+  // 시간 단위: "1시간은 몇 분", "2주는 몇 일", "1년은 몇 일"(윤년은 해마다 달라 보통 365일로 안내)
+  const tm = t.match(/^(\d+(?:\.\d+)?)\s*(시간|분|초|주|년)(?:은|는|이|가)?\s*(?:몇\s*)?(시간|분|초|일|주)(?:이야|예요|인가요|야)?\??$/);
+  if (tm && tm[2] !== tm[3]) {
+    const sec = { '초': 1, '분': 60, '시간': 3600, '일': 86400, '주': 604800, '년': 31536000 };
+    const result = Number(tm[1]) * sec[tm[2]] / sec[tm[3]];
+    const note = tm[2] === '년' || tm[3] === '년' ? ' (윤년은 366일이에요)' : '';
+    const josa = /[분년시간]$/.test(tm[2]) ? '은' : '는';
+    return { action: 'unit', text: `${tm[1]}${tm[2]}${josa} ${formatCalcResult(result)}${tm[3]}이에요.${note}` };
+  }
   // 온도: "72화씨는 섭씨로", "25섭씨는 화씨로 몇 도"
   let m = t.match(/(-?\d+(?:\.\d+)?)\s*(?:도\s*)?(화씨|섭씨)(?:는|은|를|을)?\s*(?:도\s*)?(화씨|섭씨)(?:로|으로)?/);
   if (m && m[2] !== m[3]) {
@@ -1035,8 +1073,8 @@ export function parseHabit(text) {
 export function parseToday(text) {
   const t = String(text || '').trim();
   if (/^오늘\s*(?:한\s*일\s*)?기록해(?:줘|주세요)?$/.test(t)) return { action: 'list_ask', kind: 'today' };
-  if (/^오늘\s*(?:기록|한\s*일)\s*(?:지워|비워|초기화)(?:줘|주세요)?$/.test(t)) return { action: 'today_clear' };
-  if (/오늘\s*(?:기록|한\s*일)\s*(?:보여|알려|뭐|무엇|목록)/.test(t)) return { action: 'today_list' };
+  if (/^(?:오늘\s*)?(?:기록|한\s*일)\s*(?:다\s*|모두\s*|전부\s*)?(?:지워|비워|초기화)(?:줘|주세요)?$/.test(t)) return { action: 'today_clear' };
+  if (/(?:오늘\s*)?(?:기록|한\s*일)\s*(?:보여|알려|뭐|무엇|목록)/.test(t)) return { action: 'today_list' };
   let m = t.match(/^오늘\s*기록\s*[:：]\s*(.+)$/);
   if (m) { const item = tidyItem(m[1]); if (item) return { action: 'today_add', item }; }
   m = t.match(/^(.+?)\s*오늘\s*(?:기록|한\s*일)(?:에)?\s*(?:넣어|추가해|적어)(?:줘|주세요)?$/);
@@ -1052,7 +1090,7 @@ export function splitItems(raw) {
 export function parseShopping(text) {
   const t = String(text || '').trim();
   if (/^장보기\s*목록(?:에)?\s*(?:넣어|추가해|적어)(?:줘|주세요)?$/.test(t)) return { action: 'list_ask', kind: 'shopping' };
-  if (/장보기\s*(?:목록\s*)?(?:비워|지워|초기화)/.test(t)) return { action: 'shopping_clear' };
+  if (/장보기\s*(?:목록\s*)?(?:다\s*|모두\s*|전부\s*)?(?:비워|지워|초기화)/.test(t)) return { action: 'shopping_clear' };
   if (/장보기\s*(?:목록\s*)?(?:보여|알려|뭐|무엇)/.test(t)) return { action: 'shopping_list' };
   let m = t.match(/^장보기\s*목록(?:에서)?\s*(.+?)\s*(?:빼|지워|삭제해)(?:줘|주세요)?$/);
   if (m) { const item = tidyItem(m[1]); if (item) return { action: 'shopping_remove', item }; }
@@ -1071,7 +1109,7 @@ export function parseShopping(text) {
 export function parseTodo(text) {
   const t = String(text || '').trim();
   if (/^할\s*일\s*(?:목록)?(?:에)?\s*(?:넣어|추가해|적어)(?:줘|주세요)?$/.test(t)) return { action: 'list_ask', kind: 'todo' };
-  if (/할\s*일\s*(?:목록\s*)?(?:비워|지워|초기화)/.test(t) && !/에서/.test(t)) return { action: 'todo_clear' };
+  if (/할\s*일\s*(?:목록\s*)?(?:다\s*|모두\s*|전부\s*)?(?:비워|지워|초기화)/.test(t) && !/에서/.test(t)) return { action: 'todo_clear' };
   if (/할\s*일\s*(?:목록\s*)?(?:보여|알려|뭐|무엇)/.test(t)) return { action: 'todo_list' };
   let m = t.match(/^할\s*일\s*(?:목록)?(?:에서)\s*(.+?)\s*(?:빼|지워|삭제해|완료해|완료)(?:줘|주세요)?$/);
   if (m) { const item = tidyItem(m[1]); if (item) return { action: 'todo_remove', item }; }
@@ -1191,6 +1229,24 @@ export function parseCompanion(text) {
   for (const [re, face] of faces) {
     if (re.test(t) && /(표정|얼굴|웃어|미소|놀라|슬퍼|생각|기울여|지어|해줘|해\s*봐)/.test(t)) return { action: 'face_request', face };
   }
+  if (/^(?:명언|좋은\s*말|격언)(?:\s*(?:하나|한\s*마디))?\s*(?:해줘|해|말해줘|들려줘)?$/.test(t)) return { action: 'fun_line', kind: 'quote' };
+  if (/^(?:농담|웃긴\s*이야기|재밌는\s*이야기)(?:\s*(?:하나))?\s*(?:해줘|해|말해줘|들려줘)?$/.test(t)) return { action: 'fun_line', kind: 'joke' };
+  if (/^(?:퀴즈|문제)(?:\s*(?:하나))?\s*(?:내줘|내|풀자|하자)?$/.test(t)) return { action: 'fun_line', kind: 'quiz' };
+  if (/^(?:심심해|심심하다|심심해요)$/.test(t)) return { action: 'empathy', kind: 'bored' };
+  if (/^(?:졸려|졸리다|졸려요|졸음\s*와)(?:\s*죽겠어)?$/.test(t)) return { action: 'empathy', kind: 'sleepy' };
+  if (/^(?:힘들어|힘들다|힘들어요|지쳤어|피곤해)(?:\s*죽겠어)?$/.test(t)) return { action: 'empathy', kind: 'tired' };
+  if (/^(?:배고파|배고프다|배고파요)$/.test(t)) return { action: 'empathy', kind: 'hungry' };
+  if (/^(?:추워|춥다|추워요)$/.test(t)) return { action: 'empathy', kind: 'cold' };
+  if (/^(?:더워|덥다|더워요)$/.test(t)) return { action: 'empathy', kind: 'hot' };
+  if (/^스톱워치\s*(?:시작해줘|시작해|켜줘|켜|해줘)?$/.test(t)) return { action: 'device_guide', kind: 'stopwatch' };
+  if (/^(?:손전등|후레시|플래시)\s*(?:켜줘|켜|꺼줘|꺼)$/.test(t)) return { action: 'device_guide', kind: 'flashlight' };
+  if (/^(?:와이파이|wifi)\s*(?:켜줘|켜|꺼줘|꺼)$/i.test(t)) return { action: 'device_guide', kind: 'wifi' };
+  if (/^블루투스\s*(?:켜줘|켜|꺼줘|꺼)$/.test(t)) return { action: 'device_guide', kind: 'bluetooth' };
+  if (/^밝기\s*(?:올려줘|올려|내려줘|내려|줄여줘|줄여)$/.test(t)) return { action: 'device_guide', kind: 'brightness' };
+  if (/^(?:볼륨|소리)\s*(?:올려줘|올려|내려줘|내려|줄여줘|줄여|키워줘|키워)$/.test(t)) return { action: 'device_guide', kind: 'volume' };
+  if (/^(?:배터리|배터리\s*잔량)\s*(?:몇\s*퍼센트야|얼마나\s*남았어|알려줘|알려)?$/.test(t)) return { action: 'device_guide', kind: 'battery' };
+  if (/^(?:달러\s*)?환율\s*(?:알려줘|알려|얼마야|봐줘)?$/.test(t)) return { action: 'info_search', query: '달러 환율' };
+  if (/^(?:오늘\s*)?뉴스\s*(?:보여줘|보여|알려줘|알려|들려줘)?$/.test(t)) return { action: 'info_search', query: '오늘 뉴스' };
   if (/^(?:아무\s*)?표정(?:이나)?\s*(?:지어줘|지어|보여줘|보여)$/.test(t)
     || /^예쁜\s*표정\s*(?:지어줘|보여줘)$/.test(t)) return { action: 'face_request', face: 'happy' };
   return null;

@@ -130,7 +130,7 @@ public class MainActivity extends Activity {
         final Button[] wakeButton = new Button[1];
         wakeButton[0] = bigButton(wakeLabel(), false, v -> {
             boolean now = !getSharedPreferences("dongchimi_pet", MODE_PRIVATE)
-                    .getBoolean("wake_listening", !Flavor.PLAY);
+                    .getBoolean("wake_listening", false);
             getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit()
                     .putBoolean("wake_listening", now).commit();
             if (!now) OverlayService.stopWakeListeningNow();
@@ -140,8 +140,8 @@ public class MainActivity extends Activity {
             }
             wakeButton[0].setText(wakeLabel());
             status.setText(now
-                    ? "“동치미”, “동치아!”, 지은 이름에 아·야를 붙여 부르면 “네!” 대답하고 들을게요. 기기 안에서만 듣고 서버로 보내지 않아요. 듣는 중에는 딸기 옆에 표시가 떠요. 앱을 끄면 마이크도 꺼져요."
-                    : "이름 부르기 듣기를 껐어요. 딸기를 두 번 누르면 들을게요.");
+                    ? "이름 부르기 듣기를 켰어요. “동치미”, “동치아!”, 지은 이름에 아·야를 붙여 부르면 “네!” 대답하고 들을게요. 기기 안에서만 듣고 서버로 보내지 않아요. 듣는 중에는 딸기 옆에 표시가 떠요. 숨기거나 앱을 끄거나 화면이 꺼지면 마이크도 바로 꺼져요."
+                    : "이름 부르기 듣기를 껐어요. 마이크는 바로 꺼졌어요. 딸기를 두 번 누르면 그때만 들을게요.");
         });
         root.addView(wakeButton[0]);
         // 말하기 방식: 공공장소이면 말풍선으로만, 음성 가능이면 음성으로 말합니다.
@@ -711,7 +711,7 @@ public class MainActivity extends Activity {
 
     private String wakeLabel() {
         boolean on = getSharedPreferences("dongchimi_pet", MODE_PRIVATE)
-                .getBoolean("wake_listening", !Flavor.PLAY);
+                .getBoolean("wake_listening", false);
         return on ? "이름 부르면 대답하기: 켜짐 (끄려면 누르기)"
                 : "이름 부르면 대답하기: 꺼짐 (켜려면 누르기)";
     }

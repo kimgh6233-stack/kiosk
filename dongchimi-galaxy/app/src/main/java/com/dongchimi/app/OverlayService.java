@@ -1785,7 +1785,11 @@ public class OverlayService extends Service {
     /** 멈춰 있을 때 가끔 둘러보고 눈을 깜빡이는 것처럼 몸을 살짝 움직입니다. */
     private boolean screenOn() {
         PowerManager pm = getSystemService(PowerManager.class);
-        return pm == null || pm.isInteractive();
+        if (pm != null && !pm.isInteractive()) return false;
+        // 잠금 화면에서는 화면이 켜져 있어도 마이크를 켜지 않습니다.
+        android.app.KeyguardManager km =
+                getSystemService(android.app.KeyguardManager.class);
+        return km == null || !km.isKeyguardLocked();
     }
 
     private void scheduleLookAround() {
@@ -3554,8 +3558,11 @@ public class OverlayService extends Service {
      * 계속 듣는 방식이라 배터리를 쓸 수 있어, 설정에서 끌 수 있게 했습니다.
      */
     private boolean wakeEnabled() {
+        // 이름 호출 듣기는 기본이 꺼짐입니다. 사용자가 설정에서 직접
+        // 켠 경우에만 마이크가 켜집니다. 앱 시작·부팅·업데이트·
+        // 화면 켜짐만으로는 마이크가 저절로 켜지지 않습니다.
         return getSharedPreferences("dongchimi_pet", MODE_PRIVATE)
-                .getBoolean("wake_listening", !Flavor.PLAY);
+                .getBoolean("wake_listening", false);
     }
 
     /** 이름 부르기 듣기가 멈춰 있으면 주기적으로 다시 켭니다. */
@@ -3566,7 +3573,7 @@ public class OverlayService extends Service {
             @Override public void run() {
                 if (destroyed) { wakeWatchdogOn = false; return; }
                 if (!wakeListening && !inlineListening && !micSuppressed
-                        && !overlayBlocked() && screenOn()) {
+                        && wakeEnabled() && !overlayBlocked() && screenOn()) {
                     startWakeListening();
                 }
                 handler.postDelayed(this, 60000);
@@ -3849,7 +3856,16 @@ public class OverlayService extends Service {
         inlineMissCount++;
         if (inlineMissCount == 1) {
             say("못 들었어요. 다시 말해 주세요.", false, 6000);
-            handler.postDelayed(() -> { if (!inlineHandled) listenInlineOnce(); }, 450);
+            final int retryGeneration = listenGeneration;
+            handler.postDelayed(() -> {
+                // 숨김·종료·다른 앱 이동 뒤 늦게 온 재시도는 듣기를
+                // 다시 켜지 않습니다.
+                if (retryGeneration == listenGeneration && !inlineHandled
+                        && !micSuppressed && !overlayBlocked()
+                        && screenOn()) {
+                    listenInlineOnce();
+                }
+            }, 450);
         } else {
             // 두 번 이상 못 들으면 큰 글 창을 띄우지 않고
             // 자주 묻는 질문 선택지와 텍스트 입력으로 넘어갑니다.
@@ -4420,10 +4436,12 @@ public class OverlayService extends Service {
                 stopSelf();
                 return START_NOT_STICKY;
             }
-            if (!petHidden()) {
-                // 숨기지 않은 상태로 다시 시작된 경우에만 억제를 풉니다.
+            if (!petHidden() && action == null) {
+                // 사용자가 직접 다시 띄운 경우에만 억제를 풉니다.
+                // 알림 말풍선·교통 안내 같은 액션 명령이 숨김·종료 뒤
+                // 마이크를 되살리지 않습니다.
                 micSuppressed = false;
-            } else {
+            } else if (petHidden()) {
                 stopAllListeningNow();
                 stopSelf();
                 return START_NOT_STICKY;
@@ -4473,8 +4491,8 @@ public class OverlayService extends Service {
                 // 뒤에서 앱을 여는 제한에 걸리지 않게 하기 위해서입니다.
             }
         }
-        if (!wakeEnabled() || root == null || pet == null || petHidden()
-                || !Settings.canDrawOverlays(this)) {
+        if (!wakeEnabled() || micSuppressed || root == null || pet == null
+                || petHidden() || !Settings.canDrawOverlays(this)) {
             stopWakeListening();
         } else {
             scheduleWakeRetry(800);
