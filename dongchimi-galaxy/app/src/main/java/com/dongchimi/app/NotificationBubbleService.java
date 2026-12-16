@@ -75,11 +75,8 @@ public class NotificationBubbleService extends NotificationListenerService {
     private boolean isWanted(String pkg) {
         String p = pkg.toLowerCase(java.util.Locale.US);
         // 금융·은행·증권·카드 알림은 읽지 않습니다.
-        String[] finance = {"bank", "securities", "stock", "toss", "kbstar",
-                "shinhan", "woori", "hana", "ibk", "kakaobank", "kakaopay",
-                "naverpay", "payco", "upbit", "bithumb", "insurance",
-                "capital", "invest"};
-        for (String f : finance) if (p.contains(f)) return false;
+        // 패키지 조각 단위로 봐서 일반 앱 이름 속 글자에 반응하지 않습니다.
+        if (ChatTapService.isFinancePackageName(p)) return false;
         return p.contains("kakao.talk")
                 || p.contains("messaging")
                 || p.contains("mms")

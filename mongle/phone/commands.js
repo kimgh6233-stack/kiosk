@@ -142,6 +142,8 @@ export function isSensitiveText(raw) {
   // 영어 비밀번호 말하기: "password is ...", "password: ...", "passcode is ..."
   if (/\b(password|passwd|passcode)\s*(is|:|=)/i.test(t)) return true;
   if (/sk-ant-|sk-[A-Za-z0-9_-]{16,}/.test(t)) return true;
+  if (/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/.test(t)) return true;   // 이메일 주소도 기억·검색·되읽기에서 막는다
+  if (/(?:^|[^0-9])(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])(?![0-9])/.test(t)) return true;   // 붙여 쓴 생년월일
   const digits = t.replace(/[^0-9]/g, '');
   if (/(생년월일|주민번호)/.test(t) && digits.length >= 6) return true;
   // 카드 뒷자리·끝자리만 말해도 막는다 (부분 카드번호)
@@ -150,7 +152,8 @@ export function isSensitiveText(raw) {
   // 전화번호: 점·하이픈·띄어쓰기 구분 모두 (010.1234.5678, 02-123-4567 등)
   if (/(?:\+?82[\s.-]?)?0?1[016789][\s.-]?\d{3,4}[\s.-]\d{4}(?!\d)/.test(t)) return true;
   if (/(?:\+?82[\s.-]?)?0(?:2|[3-6][1-5]|70)[\s.-]\d{3,4}[\s.-]\d{4}(?!\d)/.test(t)) return true;
-  if (/^\s*(?:\+?82[\s.-]?)?01[016789]\d{7,8}\s*$/.test(t)) return true;   // 구분 없는 휴대폰 번호만 말한 경우
+  if (/(?:^|[^0-9])(?:\+?82[\s.-]?)?01[016789]\d{7,8}(?![0-9])/.test(t)) return true;   // 구분 없는 휴대폰 번호는 문장 속에서도 막는다
+  if (/계좌/.test(t) && digits.length >= 8) return true;   // "내 계좌 110 234 567890"처럼 계좌번호만 말해도 막는다
   // 날짜(2026.12.16, 2026-12-16)는 숫자 묶음 검사에서 빼 둔다
   const noDate = t.replace(/\b\d{4}[.-]\d{1,2}[.-]\d{1,2}\b/g, ' ');
   // 카드번호처럼 네 자리씩 끊긴 묶음 (부분만 있어도 세 묶음부터)
@@ -161,6 +164,14 @@ export function isSensitiveText(raw) {
   if (!orderCtx && /\d{2,6}-\d{2,6}-\d{2,7}(?!\d)/.test(noDate) && digits.length >= 10) return true;
   // 쉼표 금액(1,000,000,000원)은 금액으로 보고 푼다
   const noMoney = noDate.replace(/\d{1,3}(?:,\d{3})+(?:\s*(?:원|만원|억원))?/g, ' ');
+  // 띄어 쓴 숫자 묶음(계좌번호 등): 세 묶음 이상이고 전체 10자리 이상이면 막는다(주문·금액 맥락 제외)
+  if (!orderCtx && !moneyCtx) {
+    for (const m of noMoney.matchAll(/(?:\d{2,6}[ ]){2,}\d{2,6}(?![0-9])/g)) {
+      if (m[0].replace(/[^0-9]/g, '').length >= 10) return true;
+    }
+    // 여섯 자리만 따로 말한 숫자는 인증번호일 수 있어 기억·검색·되읽기에서 막는다(금액·주문 맥락 제외)
+    if (/(?:^|[^0-9])\d{6}(?![0-9])/.test(noMoney)) return true;
+  }
   // 이어진 긴 숫자: 10자리 주문번호·금액은 풀고, 카드(Luhn)·주민·계좌급 길이만 막는다
   for (const m of noMoney.matchAll(/\d{10,}/g)) {
     const d = m[0];
@@ -172,7 +183,7 @@ export function isSensitiveText(raw) {
 }
 
 export function parseLocal(raw, opts = {}) {
-  const rawText = raw.trim().replace(/[.!?]+$/, '');
+  const rawText = raw.trim().replace(/[.!?,]+$/, '');
   if (!rawText) return null;
   if (isWake(rawText, opts.petName)) return { action: 'wake' };
   if (isSensitiveText(rawText)) return { action: 'sensitive' };   // 검색·기억·앱 열기로 새지 않게 여기서도 막는다
@@ -292,14 +303,14 @@ const WAKE_CMD_STARTERS = '카카오톡|카톡|네이버|유튜브|크롬|인스
 export function wakeRegexSource(name) {
   const call = wakeCallForms(name).map(spacedWakePattern).join('|');
   const bare = wakeBareForms(name).map(spacedWakePattern).join('|');
-  return '^\\s*(?:헤이\\s*|안녕\\s+|야\\s+|저기\\s*)?(?:(?:' + call + ')(?=$|[\\s,.!?~]|' + WAKE_CMD_STARTERS + ')|(?:' + bare + ')(?=[\\s,.!?~]*$))';
+  return '^\\s*(?:헤이[\\s,]*|안녕[\\s,]+|야\\s+|저기[\\s,]*)?(?:(?:' + call + ')(?=$|[\\s,.!?~]|' + WAKE_CMD_STARTERS + ')|(?:' + bare + ')(?=[\\s,.!?~]*$))';
 }
 export function isWake(raw, petName = '딸기') {
   // 기본 이름은 딸기다. "몽글아"와 "동치미야", "동치아"도 계속 알아들음.
   // 띄어 말한 "딸 기 야"도 같은 호출로 본다. "딸기야채"는 붙인 낱말이라 아니다.
   const t = String(raw || '').trim()
-    .replace(/^(?:헤이|안녕|야|저기)\s+/, '')
-    .replace(/[\s.!?~]+/g, '');
+    .replace(/^(?:헤이|안녕|야|저기)[\s,]+/, '')
+    .replace(/[\s.!?,~]+/g, '');
   return wakeForms(petName).includes(t);
 }
 // 문장 앞의 호출형만 떼어 낸다: "딸기야, 카톡 열어줘" → "카톡 열어줘"
@@ -308,7 +319,7 @@ export function isWake(raw, petName = '딸기') {
 export function stripWakePrefix(raw, petName = '딸기') {
   const t = String(raw || '').trim();
   const call = wakeCallForms(petName).map(spacedWakePattern).join('|');
-  const head = '^(?:헤이\\s*|안녕\\s+|야\\s+|저기\\s*)?(?:' + call + ')';
+  const head = '^(?:헤이[\\s,]*|안녕[\\s,]+|야\\s+|저기[\\s,]*)?(?:' + call + ')';
   let m = t.match(new RegExp(head + '[\\s,.!?~]+(.+)$'));
   if (m) return m[1].trim();
   m = t.match(new RegExp(head + '(?=(?:' + WAKE_CMD_STARTERS + '))(.+)$'));
@@ -347,7 +358,7 @@ export function parseTransit(text) {
   if (!t) return null;
   const subDir = /(잠실|사당|강남)/.test(t) ? '잠실' : (/(신도림|홍대|성수)/.test(t) ? '신도림' : '');
   // 역에 도착했다고 하면 방향부터 묻는다.
-  if (/(역에|역\s|구로디지털단지)/.test(t) && /(도착했|도착\s*했|왔어|내렸|도착이야)/.test(t)) {
+  if (/(역에|역\s|구로디지털단지)/.test(t) && /(도착했|도착\s*했|왔어|내렸|도착이야|도착\s*$)/.test(t)) {
     return { action: 'transit', step: 'direction', station: TRANSIT_STATION, subDir };
   }
   const noM = t.match(/(?:^|[^0-9A-Za-z])((?:[A-Za-z])?[0-9]{2,4}(?:-[0-9]{1,2})?)(?![0-9])\s*번?\s*(?:버스)?/);
@@ -359,7 +370,8 @@ export function parseTransit(text) {
     || (/타고|타서/.test(t) && /지하철|전철|역/.test(t) && !!noM)
     || (/버스/.test(t) && /(언제|몇\s*분|도착|와)/.test(t) && !noM);
   if (!wantsFlow) return null;
-  const dir = /(반대|퇴근|금천구청|독산동\s*방향)/.test(t) ? 'on' : 'guro';
+  // 목적지가 집이면 반대 방향, 출발지가 집이면 역 방향이다("집에서 버스 타고 역"과 "버스 타고 집에"를 가른다).
+  const dir = /(반대|퇴근|금천구청|독산동\s*방향|집\s*(?:에(?!서)|으로|로|까지|가|갈|가는|$))/.test(t) ? 'on' : 'guro';
   return { action: 'transit', step: 'bus', no: noM ? noM[1] : '5627', dir, station: TRANSIT_STATION, subDir };
 }
 
@@ -466,14 +478,15 @@ export const BLOCK_STABLE_MS = 2500;
 export function isSensitiveName(text) {
   // 일상 낱말(토스트·페이지·페이스북·타로카드·인증샷)은 민감으로 보지 않는다.
   const t = String(text || '')
-    .replace(/토스트|페이지|페이스북|페이스타임|타로\s*카드|카드\s*뉴스|카드\s*게임|인증샷/g, ' ');
-  return /(금융|은행|뱅크|뱅킹|증권|카드|결제|비밀번호|인증|토스|mpop|페이|지갑|월렛|티머니|신분증|금고|농협|신협|수협|미래에셋|키움|업비트|빗썸|코인원|보험|신한|원큐|우체국|캐피탈|자산운용|wallet|bank|payment|securities|\bkb\b|kb국민|kb페이|kbpay)/i.test(t);
+    .replace(/토스트|토스카나|페이지|페이스북|페이스타임|페이퍼|타로\s*카드|포토\s*카드|카드\s*뉴스|카드\s*게임|인증샷|은행나무/g, ' ');
+  return /(금융|은행|뱅크|뱅킹|증권|카드|결제|비밀번호|인증|보안|송금|이체|계좌|잔액|토스|mpop|페이|지갑|월렛|티머니|신분증|운전면허|여권|금고|농협|신협|수협|미래에셋|키움|업비트|빗썸|코인원|바이낸스|코인베이스|보험|연금|신한|원큐|우체국|캐피탈|자산운용|홈택스|정부24|패스앱|wallet|bank|payment|securities|\bpass\b|\bkb\b|kb국민|kb페이|kbpay)/i.test(t);
 }
 
 // 발판 후보 거르기: 너무 작거나, 위에 설 여유(캐릭터 키 1.2배)가 없거나,
 // 화면 가장자리에 붙어 귀·망토가 잘리거나, 민감한 이름이면 쓰지 않는다.
 export function filterBlocks(cands, { petW = 40, petH = 67, safeTop = 0, width = 0, height = 0 } = {}) {
   const seen = new Set();
+  const kept = [];
   return (cands || []).filter((b) => {
     if (!b || seen.has(b.id)) return false;
     if (![b.left, b.top, b.w, b.h].every(Number.isFinite)) return false;   // 깨진 좌표는 발판 아님
@@ -484,7 +497,11 @@ export function filterBlocks(cands, { petW = 40, petH = 67, safeTop = 0, width =
     if (width && (cx < petW / 2 + 4 || cx > width - petW / 2 - 4)) return false;
     if (height && b.top + b.h > height) return false;
     if (height && b.top > height - Math.max(72, height * 0.115)) return false;   // 독 자리는 발판 아님
+    // 같은 자리에 겹친 후보(아이콘 위 큰 글자·위젯 등)는 하나만 발판으로 쓴다.
+    // 겹침이 작은 쪽 넓이의 절반을 넘으면 같은 자리로 본다.
+    if (kept.some((k) => rectOverlapArea(b, k) > Math.min(b.w * b.h, k.w * k.h) * 0.5)) return false;
     seen.add(b.id);   // 통과한 블록만 자리를 차지한다(깨진 중복이 멀쩡한 블록을 막지 않게)
+    kept.push(b);
     return true;
   });
 }

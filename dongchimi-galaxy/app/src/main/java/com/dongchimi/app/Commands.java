@@ -132,6 +132,10 @@ public class Commands {
                 if (flat.matches("\\d{1,3}번")) {
                     r.reply = item[1] + copula(item[1])
                             + ". 내용을 말해 주시면 이 기기 안에 기록할게요.";
+                } else if (SensitiveGuard.longestDigitRun(raw) >= 5) {
+                    // 다섯 자리 이상 숫자는 인증번호일 수 있어 기록하지 않습니다.
+                    r.launchIntent = null;
+                    r.reply = SensitiveGuard.refusalReply();
                 } else {
                     ctx.getSharedPreferences("dongchimi_pet", Context.MODE_PRIVATE)
                             .edit().putString("record_" + r.featureNo + "_"
@@ -169,6 +173,10 @@ public class Commands {
                 if (numberOnly) {
                     r.reply = item[1] + copula(item[1])
                             + ". 내용을 말해 주시면 이 기기 안에 기록할게요.";
+                } else if (SensitiveGuard.longestDigitRun(raw) >= 5) {
+                    // 다섯 자리 이상 숫자는 인증번호일 수 있어 기록하지 않습니다.
+                    r.launchIntent = null;
+                    r.reply = SensitiveGuard.refusalReply();
                 } else {
                     ctx.getSharedPreferences("dongchimi_pet", Context.MODE_PRIVATE)
                             .edit().putString("record_" + r.featureNo + "_"
@@ -589,11 +597,18 @@ public class Commands {
             return r;
         }
         // 교통 안내 흐름 1단계: 가까운 정류장에서 가까운 역으로 가는 버스입니다.
-        if ((flat.contains("버스") || flat.contains("정류장"))
+        // 5627만 말하거나 "5627 언제 와"라고 해도 1단계 버스 안내입니다.
+        // 열쇠가 있으면 공공데이터로, 없으면 네이버 도착정보로 안내합니다.
+        if (((flat.contains("버스") || flat.contains("정류장"))
                 && (flat.contains("언제") || flat.contains("몇분")
                     || flat.contains("도착") || flat.contains("어디까지")
                     || flat.equals("버스") || flat.contains("역으로")
-                    || flat.contains("역전가는"))) {
+                    || flat.contains("역전가는")))
+                || flat.equals(TransitAlert.BUS_NUMBER)
+                || flat.equals(TransitAlert.BUS_NUMBER + "번")
+                || (flat.contains(TransitAlert.BUS_NUMBER)
+                    && (flat.contains("언제") || flat.contains("몇분")
+                        || flat.contains("도착")))) {
             // 번호를 말한 다른 버스는 아래 버스 검색이 맡습니다.
             boolean numberedOtherBus = flat.matches(".*\\d{3,5}.*")
                     && !flat.contains(TransitAlert.BUS_NUMBER);
@@ -1299,7 +1314,10 @@ public class Commands {
                 .replace("알려줘", "").replace("제미나이한테", "").replace("제미나이에게", "")
                 .replace("제미나이", "").replace("구글에서", "").replace("구글로", "")
                 .replace("크롬에서", "").replace("크롬으로", "").replace("딸기야", "")
-                .replace("동치미야", "").trim();
+                .replace("무파야", "").replace("무파아", "")
+                .replace("동치미야", "").replace("동치미아", "")
+                .replace("동치아", "").replace("동치야", "")
+                .replace("몽글아", "").replace("몽글이야", "").trim();
         if (q.isEmpty()) q = text.trim();
         if (q.contains("날씨") && !q.contains("오늘")) q = "오늘 " + q;
         return q;

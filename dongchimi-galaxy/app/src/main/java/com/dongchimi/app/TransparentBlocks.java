@@ -135,7 +135,8 @@ public final class TransparentBlocks {
             // 검색 자리와 위험한 이름의 자리는 발판으로 쓰지 않습니다.
             String flatLabel = label.replace(" ", "")
                     .toLowerCase(java.util.Locale.US);
-            if (flatLabel.contains("검색") || flatLabel.contains("search")
+            if (flatLabel.contains("광고") || flatLabel.equals("ad")
+                    || flatLabel.contains("검색") || flatLabel.contains("search")
                     || flatLabel.contains("구매") || flatLabel.contains("주문")
                     || flatLabel.contains("송금") || flatLabel.contains("이체")
                     || flatLabel.contains("결제") || flatLabel.contains("삭제")
@@ -277,6 +278,8 @@ public final class TransparentBlocks {
             for (int i = 0; i < n; i++) {
                 if (depth[i] >= 0 || i == cur) continue;
                 Block to = blocks.get(i);
+                // 지금 서 있는 블록으로 되돌아가는 길은 만들지 않습니다.
+                if (standingOn(footX, footY, to, d)) continue;
                 if (canStep(from.centerX(), from.top, to,
                         maxRise, maxSide, maxDrop)) {
                     prev[i] = cur;

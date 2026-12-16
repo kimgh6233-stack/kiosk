@@ -57,12 +57,25 @@ public final class WakeWords {
         return flat.replace(" ", "").replaceAll("[.!?~,…]", "");
     }
 
-    /** 아·야를 붙여 부른 형태인지 봅니다. 부분 인식은 이 형태만 바로 인정합니다. */
+    private static final String[] NOT_CALL = {"채", "줌마", "저씨", "이스크림",
+            "케이크", "맛", "먹", "주스", "우유", "잼", "밭", "농장", "축제",
+            "가격", "사과", "가왔"};
+
+    private static boolean startsWithNotCall(String rest) {
+        for (String n : NOT_CALL) if (rest.startsWith(n)) return true;
+        return false;
+    }
+
+    /** 아·야를 붙여 부른 형태인지 봅니다. 부분 인식은 이 형태만 바로 인정합니다.
+     *  "무파야채", "동치아줌마"처럼 다른 낱말의 앞부분이면 부른 게 아닙니다. */
     public static boolean isVocativeCall(String flat, String name) {
         String text = clean(flat);
         if (text.isEmpty()) return false;
         for (String wake : vocatives(name)) {
-            if (text.startsWith(wake)) return true;
+            if (text.startsWith(wake)
+                    && !startsWithNotCall(text.substring(wake.length()))) {
+                return true;
+            }
         }
         return false;
     }
@@ -95,25 +108,18 @@ public final class WakeWords {
         if (text.isEmpty()) return false;
         // 이름이 다른 낱말의 앞부분인 경우입니다.
         // "딸기야채", "동치아줌마", "딸기 아이스크림"에는 반응하지 않습니다.
-        String[] notCall = {"채", "줌마", "저씨", "이스크림", "케이크",
-                "맛", "먹", "주스", "우유", "잼", "밭", "농장", "축제",
-                "가격", "사과", "가왔"};
         for (String wake : vocatives(name)) {
             if (!text.startsWith(wake)) continue;
             String rest = text.substring(wake.length());
             if (rest.isEmpty()) return true;
-            for (String n : notCall) {
-                if (rest.startsWith(n)) return false;
-            }
+            if (startsWithNotCall(rest)) return false;
             return true;
         }
         for (String wake : plainNames(name)) {
             if (!text.startsWith(wake)) continue;
             String rest = text.substring(wake.length());
             if (rest.isEmpty()) return true;
-            for (String n : notCall) {
-                if (rest.startsWith(n)) return false;
-            }
+            if (startsWithNotCall(rest)) return false;
             // 아·야 없이 이름 뒤에 조사가 붙으면 부른 게 아닙니다.
             String[] particles = {"는", "를", "가", "은", "도", "의"};
             for (String n : particles) {

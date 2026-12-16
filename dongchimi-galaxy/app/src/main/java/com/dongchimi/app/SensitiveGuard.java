@@ -213,13 +213,14 @@ public final class SensitiveGuard {
         if (containsSensitiveValue(text)) {
             return "민감한 내용은 표시하지 않아요.";
         }
-        // 들은 말을 되보여 줄 때는 여섯 자리 이상 숫자 덩어리를 가립니다.
+        // 들은 말을 되보여 줄 때는 다섯 자리 이상 숫자 덩어리를 가립니다.
         // 인증번호를 그대로 되보여 주지 않기 위해서입니다.
+        // 네 자리 버스 번호(5627)는 알아볼 수 있게 그대로 둡니다.
         String masked = text.replaceAll(
-                "\\d(?:[\\d\\- .,/]*\\d){5,}", "•••");
+                "\\d(?:[\\d\\- .,/]*\\d){4,}", "•••");
         masked = PHONE_NUMBER.matcher(masked).replaceAll("•••");
         return masked.replaceAll(
-                "[영공일이삼사오육칠팔구](?:[영공일이삼사오육칠팔구\\- ]*[영공일이삼사오육칠팔구]){5,}",
+                "[영공일이삼사오육칠팔구](?:[영공일이삼사오육칠팔구\\- ]*[영공일이삼사오육칠팔구]){4,}",
                 "•••");
     }
 
@@ -236,11 +237,15 @@ public final class SensitiveGuard {
         if (containsSensitiveValue((head == null ? "" : head) + " "
                 + (body == null ? "" : body))) return true;
         if (!h.contains("페이스북")) {
-            String[] senders = {"은행", "증권", "캐피탈", "저축은행", "보험",
-                    "자산운용", "카드사", "페이", "뱅크", "투자증권"};
+            String[] senders = {"증권", "캐피탈", "저축은행", "보험",
+                    "자산운용", "카드사", "뱅크", "투자증권",
+                    "카카오페이", "네이버페이", "삼성페이", "페이코"};
             for (String sender : senders) {
                 if (h.contains(sender)) return true;
             }
+            // "은행나무", "페이지" 같은 일반 말에서 막지 않습니다.
+            if (h.contains("은행") && !h.contains("은행나무")) return true;
+            if (h.endsWith("페이")) return true;
             if (h.contains("카드") && !h.contains("게임")
                     && !h.contains("포토카드")) return true;
         }

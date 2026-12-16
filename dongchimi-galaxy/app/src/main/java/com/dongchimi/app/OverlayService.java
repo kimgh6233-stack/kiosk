@@ -179,9 +179,8 @@ public class OverlayService extends Service {
             // 설정·음성 화면을 닫고 돌아오면 이름 부르기 듣기를 다시 시작합니다.
             // 이게 없으면 두 번 터치해야만 음성이 켜집니다.
             if (effectiveHidden || service.sensitiveHidden) {
-                service.stopWakeListening();
                 // 설정·음성 화면 뒤에서 듣기가 계속돼 명령이 실행되지 않게 합니다.
-                service.cancelInlineListening();
+                service.stopAllListening();
             } else {
                 service.handler.postDelayed(service::startWakeListening, 800);
             }
@@ -212,8 +211,7 @@ public class OverlayService extends Service {
                 service.dancing = false;
                 service.acting = false;
                 service.resetRootScale();
-                service.stopWakeListening();
-                service.cancelInlineListening();
+                service.stopAllListening();
                 if (service.tts != null) {
                     try { service.tts.stop(); } catch (Exception ignored) { }
                 }
@@ -301,6 +299,22 @@ public class OverlayService extends Service {
         } else {
             refreshListenBadge();
         }
+    }
+
+    /** 사용자가 숨긴 상태인지 봅니다. 숨긴 뒤에는 마이크를 다시 켜지 않습니다. */
+    private boolean petHidden() {
+        return getSharedPreferences("dongchimi_pet", MODE_PRIVATE)
+                .getBoolean("pet_hidden", false);
+    }
+
+    /**
+     * 이름 부르기와 직접 듣기를 모두 즉시 멈추고, 재시작 타이머도 지웁니다.
+     * 숨김·종료·금융 화면·화면 꺼짐에서 마이크 표시가 남지 않게 합니다.
+     */
+    private void stopAllListening() {
+        handler.removeCallbacks(wakeRetry);
+        stopWakeListening();
+        cancelInlineListening();
     }
 
     private void cancelInlineListening() {
@@ -555,8 +569,8 @@ public class OverlayService extends Service {
         startWakeWatchdog();
         CharacterStore.Character character = CharacterStore.saved(this);
         say(character == null
-                ? NameStore.name(this) + "가 왔어요. 두 번 누르면 들을게요."
-                : NameStore.name(this) + " · " + character.name + "가 왔어요. 두 번 누르면 들을게요.", false);
+                ? NameStore.name(this) + " 왔어요. 두 번 누르면 들을게요."
+                : NameStore.name(this) + " · " + character.name + " 왔어요. 두 번 누르면 들을게요.", false);
         // 소리 안 나는 앱을 쓰는 중이면 공공장소일 확률이 높으니
         // 말풍선으로 할지 음성으로 할지 물어봅니다. 앱이 바뀌는 것도 봅니다.
         handler.postDelayed(this::checkPlaceChoice, 1600);
@@ -663,10 +677,12 @@ public class OverlayService extends Service {
         choiceBox.addView(later);
         choiceBox.setVisibility(View.VISIBLE);
         choiceShownAt = System.currentTimeMillis();
+        final long shownAt = choiceShownAt;
         positionChoice();
         // 고르지 않아도 화면을 계속 막지 않게 45초 뒤 자동으로 닫습니다.
+        // 그 사이 교통 방향·음성 선택지가 새로 떴으면 그쪽을 닫지 않습니다.
         handler.postDelayed(() -> {
-            if (choiceBox != null
+            if (choiceBox != null && shownAt == choiceShownAt
                     && choiceBox.getVisibility() == View.VISIBLE
                     && SpeechGate.placeMode(this).isEmpty()) {
                 dismissPlaceChoice();
@@ -798,10 +814,10 @@ public class OverlayService extends Service {
                 ? new Notification.Builder(this, channelId)
                 : new Notification.Builder(this);
         Notification n = b.setContentTitle("동치미")
-                .setContentText("딸기가 화면 위에 있어요. 누르면 설정이 열려요.")
+                .setContentText(NameStore.name(this) + " 화면 위에 있어요. 누르면 설정이 열려요.")
                 .setSmallIcon(R.drawable.ic_launcher)
                 .setContentIntent(pi)
-                .addAction(R.drawable.ic_launcher, "딸기 숨기기", stopPi)
+                .addAction(R.drawable.ic_launcher, NameStore.name(this) + " 숨기기", stopPi)
                 .setOngoing(true)
                 .build();
         if (Build.VERSION.SDK_INT >= 29) {
@@ -1012,6 +1028,7 @@ public class OverlayService extends Service {
             private boolean secondTap;
             private boolean downDuringListening;
             private boolean multiTouch;
+            private long downAt = 0L;
             private final Runnable longPressHint = () -> {
                 if (!destroyed && !moved && !longPressed) {
                     say("조금만 더 꾹 눌러 주세요.", false, 1600);
@@ -1035,6 +1052,7 @@ public class OverlayService extends Service {
                 switch (e.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
                         touching = true;
+                        downAt = System.currentTimeMillis();
                         multiTouch = false;
                         downDuringListening = inlineListening || inlinePending;
                         resetRootScale();
@@ -1103,7 +1121,13 @@ public class OverlayService extends Service {
                         // 듣는 중에 한 번 더 눌러도 창이 열리거나 듣기가 끊기지 않습니다.
                         setPetImage(inlineListening || inlinePending
                                 ? R.drawable.listen : R.drawable.idle);
-                        if (multiTouch && !moved && !longPressed) {
+                        if (!moved && !longPressed
+                                && System.currentTimeMillis() - downAt > 800L) {
+                            // 오래 눌렀다 뗀 것은 한 번·두 번 누르기가 아닙니다.
+                            // 4초 꾹 누르기 안내를 보다 뗐을 때 듣기·춤이 끼지 않게 합니다.
+                            secondTap = false;
+                            lastTapUpAt = 0;
+                        } else if (multiTouch && !moved && !longPressed) {
                             // 두 손가락이 닿은 것은 두 번 누르기가 아닙니다.
                             multiTouch = false;
                             lastTapUpAt = 0;
@@ -1181,7 +1205,8 @@ public class OverlayService extends Service {
         // 다른 앱(카카오톡 검색·키보드 등) 사용 중에는 달려가 가리지 않습니다.
         String fg = ChatTapService.foregroundPackage();
         boolean home = fg != null && !fg.isEmpty() && (fg.contains("launcher")
-                || fg.contains("home") || fg.equals(getPackageName()));
+                || fg.endsWith(".home") || fg.contains(".home.")
+                || fg.equals(getPackageName()));
         if (!home) return;
         DisplayMetrics dm = getResources().getDisplayMetrics();
         // 독과 검색 알약이 있는 위·아래 띠를 눌렀을 때는 달려가 가리지 않습니다.
@@ -1259,9 +1284,10 @@ public class OverlayService extends Service {
         float r = dp(18);
         float tail = dp(5);
         if (above) {
-            bg.setCornerRadii(new float[]{r, r, r, r, r, r, tail, tail});
+            // 아래 두 모서리를 작게 해 머리 쪽을 가리키는 꼬리처럼 보이게 합니다.
+            bg.setCornerRadii(new float[]{r, r, r, r, tail, tail, tail, tail});
         } else {
-            bg.setCornerRadii(new float[]{tail, tail, r, r, r, r, r, r});
+            bg.setCornerRadii(new float[]{tail, tail, tail, tail, r, r, r, r});
         }
         int stroke = character == null
                 ? Color.rgb(240, 180, 165) : character.color;
@@ -1330,6 +1356,8 @@ public class OverlayService extends Service {
         int maxBubbleW = Math.max(dp(40),
                 Math.min(dp(220), dm.widthPixels - dp(16)));
         bubble.setMaxWidth(maxBubbleW);
+        // 작은 화면에서는 말풍선 줄 수를 줄여 폴더·독·검색을 오래 가리지 않습니다.
+        bubble.setMaxLines(dm.heightPixels < dp(440) ? 4 : 7);
         bubble.measure(
                 View.MeasureSpec.makeMeasureSpec(maxBubbleW,
                         View.MeasureSpec.AT_MOST),
@@ -1349,7 +1377,7 @@ public class OverlayService extends Service {
         // 발 아래에 붙일 때는 발밑 번호까지 가리지 않게 번호 아래에 붙입니다.
         int belowY = params.y + visualY(252);
         boolean above = PetMotion.bubbleAbove(aboveY, belowY, bh,
-                dm.heightPixels, dp(96), dp(8));
+                dm.heightPixels, dp(96), dp(8), dp(104));
         int y = above ? aboveY : belowY;
         if (y < dp(8)) y = dp(8);
         if (y + bh > dm.heightPixels - dp(8)) {
@@ -1472,7 +1500,8 @@ public class OverlayService extends Service {
     private boolean isHomeOrUnknown() {
         String fg = ChatTapService.foregroundPackage();
         return fg == null || fg.isEmpty() || fg.contains("launcher")
-                || fg.contains("home") || fg.equals(getPackageName());
+                || fg.endsWith(".home") || fg.contains(".home.")
+                || fg.equals(getPackageName());
     }
 
     private void scheduleWander() {
@@ -2740,7 +2769,7 @@ public class OverlayService extends Service {
 
     /** 두 번 누르면 큰 창 없이 딸기 자리 말풍선으로 바로 듣습니다. */
     private void startInlineListening() {
-        if (destroyed || pet == null || overlayBlocked()) return;
+        if (destroyed || pet == null || overlayBlocked() || petHidden()) return;
         resetRootScale();
         moving = false;
         dancing = false;
@@ -2781,12 +2810,15 @@ public class OverlayService extends Service {
     }
 
     private void listenInlineOnce() {
-        if (destroyed || inlineHandled || overlayBlocked()) {
+        if (destroyed || inlineHandled || overlayBlocked() || petHidden()) {
             // 듣기 표시와 대기 상태가 영원히 남지 않게 풉니다.
+            // 숨긴 상태에서는 이름 부르기도 다시 켜지 않습니다.
             inlinePending = false;
             inlineListening = false;
             refreshListenBadge();
-            if (!destroyed) scheduleWakeRetry(1200);
+            if (!destroyed && !petHidden() && !overlayBlocked()) {
+                scheduleWakeRetry(1200);
+            }
             return;
         }
         final int generation = ++listenGeneration;
@@ -2924,7 +2956,8 @@ public class OverlayService extends Service {
         Runnable tick = new Runnable() {
             @Override public void run() {
                 if (destroyed) { wakeWatchdogOn = false; return; }
-                if (!wakeListening && !inlineListening && !overlayBlocked()) {
+                if (!wakeListening && !inlineListening && !overlayBlocked()
+                        && !petHidden() && wakeEnabled()) {
                     startWakeListening();
                 }
                 handler.postDelayed(this, 60000);
@@ -2935,12 +2968,14 @@ public class OverlayService extends Service {
 
     private void scheduleWakeRetry(long delayMs) {
         handler.removeCallbacks(wakeRetry);
+        // 숨겼거나 이름 부르기를 끈 상태에서는 재시작 타이머를 남기지 않습니다.
+        if (destroyed || petHidden() || !wakeEnabled()) return;
         handler.postDelayed(wakeRetry, delayMs);
     }
 
     private void startWakeListening() {
         if (destroyed || wakeListening || inlineListening
-                || inlinePending || overlayBlocked()) return;
+                || inlinePending || overlayBlocked() || petHidden()) return;
         if (ownTtsSpeaking) {
             scheduleWakeRetry(1000);
             return;
@@ -3148,7 +3183,7 @@ public class OverlayService extends Service {
                 // 뒤 명령을 놓치고, "무파야채"에도 반응할 수 있습니다.
                 return false;
             }
-            if (rest.length() >= 2) {
+            if (rest.length() >= 1) {
                 stopWakeListening();
                 say("네!", true, 1500);
                 setPetImage(R.drawable.listen);
@@ -3171,6 +3206,7 @@ public class OverlayService extends Service {
     }
 
     private void stopWakeListening() {
+        handler.removeCallbacks(wakeRetry);
         wakeGeneration++;
         wakeListening = false;
         refreshListenBadge();
@@ -3404,7 +3440,9 @@ public class OverlayService extends Service {
         }
         if ("__hide__".equals(r.appName)) {
             getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit()
-                    .putBoolean("pet_hidden", true).apply();
+                    .putBoolean("pet_hidden", true).commit();
+            // 숨기는 순간 마이크부터 끄고 재시작 타이머를 지웁니다.
+            stopAllListening();
             handler.postDelayed(this::stopSelf, 900);
             return;
         }
@@ -3611,7 +3649,8 @@ public class OverlayService extends Service {
             happyBounce();
         } else if ("hide".equals(act)) {
             getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit()
-                    .putBoolean("pet_hidden", true).apply();
+                    .putBoolean("pet_hidden", true).commit();
+            stopAllListening();
             handler.postDelayed(this::stopSelf, 1200);
         } else if ("answer".equals(act) || "greet".equals(act)
                 || "cheer".equals(act) || "comfort".equals(act)
@@ -3705,10 +3744,15 @@ public class OverlayService extends Service {
             String action = intent.getAction();
             if (ACTION_STOP.equals(action)) {
                 getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit()
-                        .putBoolean("pet_hidden", true).apply();
+                        .putBoolean("pet_hidden", true).commit();
+                // 종료 전에 인식기와 재시작 타이머를 먼저 지웁니다.
+                stopAllListening();
                 stopSelf();
                 return START_NOT_STICKY;
             }
+            // 설정에서 이름 부르기를 껐으면, 설정 화면이 앞에 있어
+            // 오버레이가 숨은 상태여도 즉시 멈춥니다.
+            if (!wakeEnabled()) stopWakeListening();
             if (root == null || pet == null) {
                 // 딸기를 띄우지 못한 상태에서는 명령을 받지 않습니다.
                 return START_NOT_STICKY;
@@ -3780,8 +3824,7 @@ public class OverlayService extends Service {
                                   Intent intent) {
                 if (destroyed || intent == null) return;
                 if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
-                    stopWakeListening();
-                    cancelInlineListening();
+                    stopAllListening();
                 } else if (Intent.ACTION_SCREEN_ON.equals(
                         intent.getAction())) {
                     scheduleWakeRetry(1200);
@@ -3808,12 +3851,8 @@ public class OverlayService extends Service {
             screenReceiver = null;
         }
         stopTiltSensor();
-        stopWakeListening();
-        if (inlineRecognizer != null) {
-            try { inlineRecognizer.cancel(); } catch (Exception ignored) { }
-            try { inlineRecognizer.destroy(); } catch (Exception ignored) { }
-            inlineRecognizer = null;
-        }
+        // 서비스 종료 시 인식기·재시작 타이머를 모두 지웁니다.
+        stopAllListening();
         if (running == this) running = null;
         handler.removeCallbacksAndMessages(null);
         savePosition();

@@ -47,6 +47,9 @@ public class VoiceActivity extends Activity {
     private SpeechRecognizer recognizer;
     private boolean listening = false;
     private boolean handled = false;
+    // 다른 앱으로 이동하거나 화면이 가려지면 마이크를 즉시 끕니다.
+    private boolean resumed = false;
+    private boolean restartOnResume = false;
     private int missCount = 0;
     private int busyRetryCount = 0;
     private int listenToken = 0;
@@ -299,14 +302,33 @@ public class VoiceActivity extends Activity {
         }
     }
 
+    /** 인식기를 즉시 멈추고 늦은 재시작이 끼지 않게 토큰을 올립니다. */
+    private void stopListeningNow() {
+        listenToken++;
+        listening = false;
+        stopAlive();
+        if (recognizer != null) {
+            try { recognizer.cancel(); } catch (Exception ignored) { }
+            try { recognizer.destroy(); } catch (Exception ignored) { }
+            recognizer = null;
+        }
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
+        resumed = true;
         if (ChatTapService.isSensitiveScreen()) {
             finish();
             return;
         }
         OverlayService.setForegroundHidden(true, "voice");
+        if (restartOnResume && !handled && !listening) {
+            // 다른 앱에 갔다가 음성 화면으로 돌아온 경우에만 다시 듣습니다.
+            restartOnResume = false;
+            startListening();
+            return;
+        }
         // 마이크 켜는 화면에서 돌아오면 바로 듣기 시작합니다.
         if (!handled && !listening
                 && checkSelfPermission(Manifest.permission.RECORD_AUDIO)
@@ -433,7 +455,7 @@ public class VoiceActivity extends Activity {
                 try { recognizer.cancel(); } catch (Exception ignored) { }
             }
             handler.postDelayed(() -> {
-                if (!handled && !isFinishing()) startListening();
+                if (!handled && !isFinishing() && resumed) startListening();
             }, 450);
         } else {
             showTextFallback();
@@ -441,7 +463,8 @@ public class VoiceActivity extends Activity {
     }
 
     private void startListening() {
-        if (listening || handled || ChatTapService.isSensitiveScreen()) return;
+        if (listening || handled || isFinishing()
+                || ChatTapService.isSensitiveScreen()) return;
         retryShown = false;
         retryButton.setVisibility(View.GONE);
         closeButton.setVisibility(View.GONE);
@@ -486,7 +509,7 @@ public class VoiceActivity extends Activity {
                             && busyRetryCount < 3) {
                         busyRetryCount++;
                         handler.postDelayed(() -> {
-                            if (!handled && !isFinishing()) startListening();
+                            if (!handled && !isFinishing() && resumed) startListening();
                         }, 900);
                     } else {
                         onMissed();
@@ -710,7 +733,8 @@ public class VoiceActivity extends Activity {
         }
         if ("__hide__".equals(r.appName)) {
             getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit()
-                    .putBoolean("pet_hidden", true).apply();
+                    .putBoolean("pet_hidden", true).commit();
+            stopListeningNow();
             stopService(new Intent(this, OverlayService.class));
             handler.postDelayed(this::finish, 700);
             return;
@@ -872,6 +896,11 @@ public class VoiceActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        resumed = false;
+        // 홈·다른 앱으로 이동하면 마이크를 즉시 끕니다.
+        // 돌아왔을 때만 다시 듣고, 뒤에서는 재시작하지 않습니다.
+        restartOnResume = listening && !handled && !isFinishing();
+        stopListeningNow();
         // 홈으로 나가도 딸기가 사라진 채 남지 않게 합니다.
         OverlayService.setForegroundHidden(false, "voice");
     }
@@ -881,12 +910,9 @@ public class VoiceActivity extends Activity {
         stopAlive();
         // 음성 창이 닫히면 딸기가 다시 바탕화면 위에 나타납니다.
         OverlayService.setForegroundHidden(false, "voice");
+        restartOnResume = false;
+        stopListeningNow();
         handler.removeCallbacksAndMessages(null);
-        if (recognizer != null) {
-            try { recognizer.cancel(); } catch (Exception ignored) { }
-            try { recognizer.destroy(); } catch (Exception ignored) { }
-            recognizer = null;
-        }
         if (tts != null) {
             tts.stop();
             tts.shutdown();

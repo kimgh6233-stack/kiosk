@@ -100,8 +100,8 @@ public class ChatTapService extends AccessibilityService {
                         boolean docked = r.top > dm.heightPixels * 0.20f
                                 && r.height() > dm.heightPixels * 0.12f
                                 && r.height() < dm.heightPixels * 0.65f
-                                && r.width() > dm.widthPixels * 0.45f
-                                && r.bottom > dm.heightPixels * 0.80f;
+                                && r.width() > dm.widthPixels * 0.35f
+                                && r.bottom > dm.heightPixels * 0.75f;
                         if (docked) top = r.top;
                     }
                     if (w != null) {
@@ -517,7 +517,7 @@ public class ChatTapService extends AccessibilityService {
                 CharSequence rawText = node.getText();
                 String raw = rawText == null ? "" : rawText.toString().trim();
                 // 가려진 비밀번호 점(●●●)이 보이면 입력 중인 민감 화면입니다.
-                if (raw.matches("[●•\\*]{3,}")) return true;
+                if (raw.matches("[●•\\*]{4,12}")) return true;
                 if (node.isClickable()) {
                     String key = raw.isEmpty()
                             ? (desc == null ? "" : desc.toString().trim())
@@ -582,15 +582,20 @@ public class ChatTapService extends AccessibilityService {
     private static boolean isSensitiveViewId(String viewId) {
         if (viewId == null || viewId.isEmpty()) return false;
         String id = viewId.toLowerCase(java.util.Locale.US);
-        String[] contains = {"password", "passwd", "otp", "cvv", "cvc",
+        String[] contains = {"password", "passwd",
                 "cardnumber", "card_number", "accountnumber",
                 "account_number", "securekeypad", "pinpad", "authcode",
-                "auth_code", "certification", "billingpassword"};
+                "auth_code", "billingpassword"};
         for (String key : contains) {
             if (id.contains(key)) return true;
         }
         for (String token : id.split("[^a-z0-9]+")) {
-            if (token.equals("pin") || token.equals("pwd")) return true;
+            // otp·cvv·cvc는 낱말 조각일 때만 봅니다.
+            // "hotpot", "footprint" 같은 일반 부품 이름에서 숨지 않게요.
+            if (token.equals("pin") || token.equals("pwd")
+                    || token.equals("otp") || token.equals("cvv")
+                    || token.equals("cvc")
+                    || token.matches("(otp|cvv|cvc)\\d+")) return true;
         }
         return false;
     }
@@ -691,7 +696,11 @@ public class ChatTapService extends AccessibilityService {
             for (String k : exact) if (segment.equals(k)) return true;
             for (String k : prefix) if (segment.startsWith(k)) return true;
             for (String k : contains) {
-                if (segment.contains(k)
+                // "cardio"(운동), "discard" 같은 일반 앱에서 사라지지 않게
+                // 조각의 끝이나 시작에 붙은 경우만 봅니다.
+                boolean attached = segment.equals(k)
+                        || segment.endsWith(k) || segment.startsWith(k);
+                if (attached
                         && !segment.contains("game")
                         && !segment.contains("photo")
                         && !segment.contains("piggy")
@@ -700,7 +709,9 @@ public class ChatTapService extends AccessibilityService {
                         && !segment.contains("flashcard")
                         && !segment.contains("postcard")
                         && !segment.contains("greetingcard")
-                        && !segment.contains("businesscard")) return true;
+                        && !segment.contains("businesscard")
+                        && !segment.contains("cardio")
+                        && !segment.contains("discard")) return true;
             }
         }
         return false;
@@ -989,11 +1000,17 @@ public class ChatTapService extends AccessibilityService {
                 String cs = nodeText(node);
                 if (cs == null) continue;
                 String t = cs.trim();
-                if (t.equals("일시중지") || t.equalsIgnoreCase("Pause")) return null;
+                if (t.equals("일시중지") || t.equalsIgnoreCase("Pause")) {
+                    recycleCollected(nodes, root);
+                    return null;
+                }
                 if (t.equals("재생") || t.equalsIgnoreCase("Play")) {
                     Rect r = new Rect();
                     node.getBoundsInScreen(r);
-                    if (r.width() > 0 && r.height() > 0) return r;
+                    if (r.width() > 0 && r.height() > 0) {
+                        recycleCollected(nodes, root);
+                        return r;
+                    }
                 }
             }
             return null;
@@ -1196,6 +1213,7 @@ public class ChatTapService extends AccessibilityService {
                     best = t;
                 }
             }
+            recycleCollected(nodes, root);
             return best;
         } catch (Exception e) {
             return null;
