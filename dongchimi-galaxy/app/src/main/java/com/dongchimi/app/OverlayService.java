@@ -52,17 +52,17 @@ import java.util.Random;
 
 /** 원래 바탕화면과 다른 앱 위에 딸기를 띄웁니다. */
 public class OverlayService extends Service {
-    /** 대파 AI 개성별 목소리 {높이, 속도}. 루나 귀족 여성 고양이, 토끼 여성 귀여운 귀족 등. */
+    /** 대파 AI 개성별 목소리 {높이, 속도}. 10대 개성 목소리. 루나 10대 후반 귀족 여성 고양이, 토끼 10대 귀여운 귀족 여성 등. */
     private float[] daepaVoiceProfile() {
         String n = "";
         try { n = NameStore.name(this); } catch (Exception ignored) { }
-        if ("루나".equals(n)) return new float[]{0.92f, 0.92f};
-        if ("토끼".equals(n)) return new float[]{1.28f, 1.00f};
-        if ("딸기".equals(n)) return new float[]{1.38f, 1.04f};
-        if ("햇결".equals(n)) return new float[]{1.12f, 0.98f};
-        if ("별결".equals(n)) return new float[]{1.02f, 0.94f};
-        if ("흙결".equals(n)) return new float[]{0.98f, 0.92f};
-        return new float[]{1.18f, 1.00f};   // 무파: 씩씩하고 따뜻한
+        if ("루나".equals(n)) return new float[]{1.25f, 0.98f};
+        if ("토끼".equals(n)) return new float[]{1.55f, 1.02f};
+        if ("딸기".equals(n)) return new float[]{1.65f, 1.05f};
+        if ("햇결".equals(n)) return new float[]{1.45f, 1.00f};
+        if ("별결".equals(n)) return new float[]{1.35f, 0.96f};
+        if ("흙결".equals(n)) return new float[]{1.30f, 0.95f};
+        return new float[]{1.45f, 1.02f};   // 무파: 씩씩하고 따뜻한
     }
 
     public static final String ACTION_SAY = "com.dongchimi.app.SAY";
