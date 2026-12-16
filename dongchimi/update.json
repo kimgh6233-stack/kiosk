@@ -1,7 +1,7 @@
 {
-  "versionCode": 61,
-  "versionName": "4.21",
-  "notes": "새 버전을 받을 수 있어요. 지하철 실시간 안내와 연락처 전화 연결을 고치고, 이름 부르기 듣기가 배터리를 덜 쓰게 했어요. 말의 조사와 3번 출구 같은 번호 오인을 고쳤고, 앱 크기도 줄였어요.",
+  "versionCode": 62,
+  "versionName": "4.22",
+  "notes": "새 버전을 받을 수 있어요. 재부팅·업데이트 뒤에도 딸기가 뜨게 고치고, 전화 걸기와 오늘의 운세 실행을 연결했어요. 영상 볼 때는 모서리에 조용히 앉고, 카카오톡 알림은 말풍선으로 알려 줘요.",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "37e84c0854b2578afff00bf3f78933bfba515f5f32ed640e77c8e2cf36e63264"
+  "sha256": "e726ed0d9f740c9e5e7aefa3d474b60c492698a6991473a2e3068433ecbf7263"
 }

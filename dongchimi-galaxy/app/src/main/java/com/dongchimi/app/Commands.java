@@ -120,7 +120,10 @@ public class Commands {
             // 사용자가 직접 "검색해 줘"라고 한 경우도 검색을 열어 줍니다.
             boolean bus = r.appName != null && r.appName.startsWith("__bus__:");
             boolean explicitSearch = flat.contains("검색");
-            if (!bus && !explicitSearch && r.launchIntent != null) {
+            // 오늘의 운세·타로는 말만 하지 않고 인스타그램을 실제로 엽니다.
+            boolean fortune = r.featureNo == 46 || flat.contains("운세")
+                    || flat.contains("타로");
+            if (!bus && !explicitSearch && !fortune && r.launchIntent != null) {
                 // 음성 답변형은 창을 띄우지 않고 말로 답합니다.
                 // 네이버·제미나이 등 외부 창은 모두 지웁니다.
                 r.launchIntent = null;

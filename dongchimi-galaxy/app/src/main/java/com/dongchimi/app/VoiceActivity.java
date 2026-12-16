@@ -166,7 +166,48 @@ public class VoiceActivity extends Activity {
                 }
             }
         });
-        if (getIntent() != null && getIntent().getBooleanExtra("text_fallback", false)) {
+        String pendingWho = getIntent() == null ? null
+                : getIntent().getStringExtra("pending_call_who");
+        if (pendingWho != null && !pendingWho.isEmpty()) {
+            // 플로팅에서 "엄마한테 전화 걸어줘"를 듣고 넘어온 경우입니다.
+            // 연락처 허용을 물어보고, 허용하면 바로 다시 찾아 전화 앱을 엽니다.
+            handled = true;
+            pendingCallWho = pendingWho;
+            status.setText(pendingWho + " 연락처를 찾을게요.");
+            if (checkSelfPermission(Manifest.permission.READ_CONTACTS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                new AlertDialog.Builder(this)
+                        .setTitle("연락처 허용이 필요해요")
+                        .setMessage(pendingWho + " 번호를 찾아 전화 앱을 열려면 "
+                                + "연락처 허용이 필요해요. 연락처는 밖으로 보내지 않아요.")
+                        .setPositiveButton("허용 물어보기", (d, w) ->
+                                requestPermissions(new String[]{
+                                        Manifest.permission.READ_CONTACTS}, 22))
+                        .setNegativeButton("연락처에서 고르기", (d, w) -> {
+                            try {
+                                startActivity(new Intent(Intent.ACTION_PICK,
+                                        android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI));
+                            } catch (Exception ignored) { }
+                            finish();
+                        })
+                        .setOnCancelListener(d -> finish())
+                        .show();
+            } else {
+                String number = Commands.findContactNumber(this, pendingWho);
+                if (number != null && !number.isEmpty()) {
+                    Intent dial = new Intent(Intent.ACTION_DIAL,
+                            android.net.Uri.parse("tel:" + number));
+                    dial.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    try { startActivity(dial); } catch (Exception ignored) { }
+                } else {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_PICK,
+                                android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI));
+                    } catch (Exception ignored) { }
+                }
+                finish();
+            }
+        } else if (getIntent() != null && getIntent().getBooleanExtra("text_fallback", false)) {
             // 음성을 못 알아들어 글로 쓰는 화면으로 바로 넘어온 경우입니다.
             showTextFallback();
         } else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)

@@ -169,7 +169,7 @@ public class MainActivity extends Activity {
             new AlertDialog.Builder(this)
                     .setTitle("실시간 도착 열쇠")
                     .setMessage("무료 공공데이터 열쇠를 넣으면 버스·지하철 실시간 도착을 "
-                            + "바로 알려 드려요. 열쇠는 이 기기 안에만 저장하고 밖으로 보내지 않아요. "
+                            + "바로 알려 드려요. 열쇠는 이 기기 안에 저장하고, 실시간 조회할 때만 공공데이터 서버로 보내요. "
                             + "버스 열쇠와 지하철 열쇠 중 가진 것을 넣으면 돼요.")
                     .setView(input)
                     .setPositiveButton("버스 열쇠로 저장", (d, w) -> {
@@ -179,6 +179,24 @@ public class MainActivity extends Activity {
                     .setNeutralButton("지하철 열쇠로 저장", (d, w) -> {
                         TransitAlert.saveSubwayKey(this, input.getText().toString());
                         status.setText("지하철 실시간 열쇠를 이 기기 안에 저장했어요.");
+                    })
+                    .setNegativeButton("취소", null)
+                    .show();
+        }));
+        root.addView(bigButton("알림 말풍선 켜기 (카카오톡 등)", false, v -> {
+            new AlertDialog.Builder(this)
+                    .setTitle("알림 말풍선을 켜 주세요")
+                    .setMessage("카카오톡 같은 주요 알림이 오면 딸기가 옆에서 작은 말풍선으로 "
+                            + "짧게 알려 드려요. 소리 내어 읽지 않아요.\n\n"
+                            + "알림 내용은 저장하지 않고 밖으로 보내지 않아요. "
+                            + "금융 앱 알림과 인증번호는 읽지 않아요.\n\n"
+                            + "설정에서 동치미 알림 말풍선을 허용해 주세요. "
+                            + "끄고 싶으면 같은 화면에서 끄면 돼요.")
+                    .setPositiveButton("설정 열기", (d, w) -> {
+                        try {
+                            startActivity(new Intent(
+                                    "android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"));
+                        } catch (Exception ignored) { }
                     })
                     .setNegativeButton("취소", null)
                     .show();
@@ -379,6 +397,8 @@ public class MainActivity extends Activity {
                         + "· 연락처: 이름으로 전화 걸어 달라고 할 때만 그 이름의 번호를 찾아 전화 앱을 열어요. 연락처를 밖으로 보내지 않아요.\n"
                         + "· 접근성: 말한 글자나 아이콘을 화면에서 찾아 눌러 줄 때만 화면 글자를 봐요. 화면 글자를 밖으로 보내지 않고, 자주 누르는 이름과 자리만 이 기기 안에 기억해요. 위 버튼으로 지울 수 있어요.\n"
                         + "· 기록: 기분·일기·장보기 같은 기록은 이 기기 안에만 적어요. 위 버튼으로 지울 수 있어요.\n"
+                        + "· 알림 말풍선: 사용자가 직접 허용한 경우에만 카카오톡 같은 주요 알림을 말풍선으로 짧게 보여 줘요. 저장하지 않고 밖으로 보내지 않으며, 금융 앱 알림과 인증번호는 읽지 않아요.\n"
+                        + "· 실시간 열쇠: 버스·지하철 공공데이터 열쇠는 이 기기 안에 저장하고, 실시간 조회할 때만 공공데이터 서버로 보내요.\n"
                         + "· 인터넷: 새 버전 확인과 업데이트 받기에 써요. 검색·번역·버스·노래를 부탁하면 그 검색어가 네이버·구글·유튜브·파파고로 전달돼요. 그 밖의 개인정보는 보내지 않아요.");
         privacy.setTextSize(19);
         privacy.setTextColor(Color.rgb(90, 60, 55));

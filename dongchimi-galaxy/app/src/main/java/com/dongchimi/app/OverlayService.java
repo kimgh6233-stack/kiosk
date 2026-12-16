@@ -126,6 +126,12 @@ public class OverlayService extends Service {
     private int wakeFailCount = 0;
     private boolean wakeWatchdogOn = false;
     private long placeChoiceSnoozeUntil = 0;
+    // 자율 동행 모드 상태입니다. 지정 블록은 화면에서 3~5개만 골라 발판으로 씁니다.
+    private final java.util.List<int[]> designatedBlocks = new java.util.ArrayList<>();
+    private int designatedCols = 0;
+    private int designatedRows = 0;
+    private String contextMode = "";
+    private String contextPackage = "";
     private final Runnable wakeRetry = () -> startWakeListening();
     private static OverlayService running;
 
@@ -177,7 +183,9 @@ public class OverlayService extends Service {
 
     private final String[] mutters = {
             "여기 있어요.", "무엇을 열어 드릴까요?", "두 번 누르면 들을게요.",
-            "오늘도 같이 있어요.", "앱 이름을 말해 주세요.", "살랑살랑 다닐게요."
+            "오늘도 같이 있어요.", "앱 이름을 말해 주세요.", "살랑살랑 다닐게요.",
+            "저 블록 위에 올라가 볼까요?", "오늘 기분은 어때요?",
+            "심심하면 같이 놀아요.", "궁금한 게 생겼어요."
     };
     private final String[] tapMutters = {
             "헤헤, 신나요.", "살랑살랑 춤춰요.", "여기 있어요.",
@@ -477,9 +485,11 @@ public class OverlayService extends Service {
                 .setOngoing(true)
                 .build();
         if (Build.VERSION.SDK_INT >= 29) {
+            // SpeechRecognizer가 인식기 앱을 통해 마이크를 쓰므로 microphone 타입은
+            // 넣지 않습니다. 넣으면 안드로이드 14+에서 부팅·업데이트 후 백그라운드
+            // 재시작 때 SecurityException으로 딸기가 안 뜰 수 있습니다.
             startForeground(1, n,
-                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-                            | android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
+                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         } else {
             startForeground(1, n);
         }
@@ -983,12 +993,169 @@ public class OverlayService extends Service {
         handler.postDelayed(() -> {
             if (destroyed) return;
             if (!touching && !dancing && !moving && !acting && !foregroundHidden
-                    && screenOn() && System.currentTimeMillis() >= restUntil
-                    && isHomeOrUnknown()) {
-                chooseFreeAction();
+                    && screenOn() && System.currentTimeMillis() >= restUntil) {
+                chooseContextAction();
             }
             scheduleWander();
         }, 4000 + random.nextInt(3500));
+    }
+
+    /**
+     * 상황별 자율 동행 모드입니다.
+     * 영상 앱에서는 자막을 가리지 않는 모서리에 작게 앉아 조용히 같이 보고,
+     * 지도·게임·웹툰 같은 집중 앱에서는 구석으로 비켜 대기하고,
+     * 밤·충전 중에는 졸린 표정으로 쉬고, 홈에서는 지정 블록을 탐험합니다.
+     * 법·보안·개인정보·사용자 방해 금지 안에서는 자유롭게 움직입니다.
+     */
+    private void chooseContextAction() {
+        String fg = ChatTapService.foregroundPackage();
+        String pkg = fg == null ? "" : fg.toLowerCase(Locale.US);
+        boolean home = isHomeOrUnknown();
+        if (!home && isVideoPackage(pkg)) {
+            settleInCorner("video", pkg, "조용히 같이 볼게요.");
+            return;
+        }
+        if (!home && isFocusPackage(pkg)) {
+            settleInCorner("focus", pkg, "방해 안 할게요. 구석에서 기다릴게요.");
+            return;
+        }
+        if (isNightOrCharging()) {
+            contextMode = "sleepy";
+            contextPackage = pkg;
+            restUntil = System.currentTimeMillis() + 25000 + random.nextInt(20000);
+            sleepyRest();
+            return;
+        }
+        if (!home) {
+            // 그 밖의 앱에서는 본문을 가리지 않게 제자리에서 작게 반응만 합니다.
+            contextMode = "other";
+            contextPackage = pkg;
+            restUntil = System.currentTimeMillis() + 15000 + random.nextInt(15000);
+            if (random.nextInt(100) < 45) lookAroundNow();
+            else sitForAWhile();
+            return;
+        }
+        contextMode = "home";
+        contextPackage = pkg;
+        if (root != null) root.animate().scaleX(1f).scaleY(1f).setDuration(300).start();
+        chooseFreeAction();
+    }
+
+    private boolean isVideoPackage(String pkg) {
+        String[] keys = {"youtube", "netflix", "disney", "wavve", "tving",
+                "coupang.play", "watcha", "twitch", "primevideo", "hbo"};
+        for (String k : keys) if (pkg.contains(k)) return true;
+        return false;
+    }
+
+    private boolean isFocusPackage(String pkg) {
+        String[] keys = {"nmap", "maps", "tmap", "kakaonavi", "locnall",
+                "game", "webtoon", "comic", "naver.webtoon"};
+        for (String k : keys) if (pkg.contains(k)) return true;
+        return false;
+    }
+
+    private boolean isNightOrCharging() {
+        int hour = java.util.Calendar.getInstance()
+                .get(java.util.Calendar.HOUR_OF_DAY);
+        if (hour >= 23 || hour < 6) return true;
+        try {
+            Intent battery = registerReceiver(null,
+                    new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            if (battery != null) {
+                int status = battery.getIntExtra(
+                        android.os.BatteryManager.EXTRA_STATUS, -1);
+                return status == android.os.BatteryManager.BATTERY_STATUS_CHARGING
+                        || status == android.os.BatteryManager.BATTERY_STATUS_FULL;
+            }
+        } catch (Exception ignored) {
+        }
+        return false;
+    }
+
+    /** 자막·본문을 가리지 않게 오른쪽 아래 모서리에 작게 앉아 기다립니다. */
+    private void settleInCorner(String mode, String pkg, String message) {
+        boolean already = mode.equals(contextMode) && pkg.equals(contextPackage);
+        contextMode = mode;
+        contextPackage = pkg;
+        restUntil = System.currentTimeMillis() + 45000 + random.nextInt(30000);
+        if (already) {
+            // 이미 모서리에 있으면 가끔 표정만 바꾸고 조용히 앉아 있습니다.
+            if (random.nextInt(100) < 35) {
+                setPetImage(random.nextBoolean()
+                        ? R.drawable.happy : R.drawable.listen);
+            }
+            return;
+        }
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        int targetX = clampX(dm.widthPixels - dp(WIN_W_DP) - dp(4));
+        // 아래 자막 줄과 내비게이션 바를 피해서 조금 위에 앉습니다.
+        int targetY = clampY(dm.heightPixels - dp(WIN_H_DP) - dp(96));
+        say(message, false, 2600);
+        animateTo(targetX, targetY, 1100, dp(18), () -> {
+            if (root != null) {
+                root.animate().scaleX(0.78f).scaleY(0.78f)
+                        .setDuration(350).start();
+            }
+            sitForAWhile();
+        });
+    }
+
+    /** 밤·충전 중에는 하품하듯 천천히 쉬는 표정과 움직임입니다. */
+    private void sleepyRest() {
+        if (destroyed || pet == null || touching) return;
+        acting = true;
+        final int generation = ++actionGeneration;
+        stopBreathing();
+        setPetImage(R.drawable.think);
+        if (random.nextInt(100) < 40) {
+            say(random.nextBoolean() ? "졸려요. 조금 쉴게요." : "하암, 쉬는 중이에요.",
+                    false, 3000);
+        }
+        float face = facingLeft ? -1f : 1f;
+        pet.animate().scaleX(face * 1.04f).scaleY(0.92f)
+                .translationY(dp(6)).rotation(-2f).setDuration(900)
+                .withEndAction(() -> handler.postDelayed(() -> {
+                    if (destroyed || generation != actionGeneration || touching) return;
+                    pet.animate().scaleX(face).scaleY(1f).translationY(0f)
+                            .rotation(0f).setDuration(700)
+                            .withEndAction(() -> finishFreeAction(generation))
+                            .start();
+                }, 3500 + random.nextInt(3000))).start();
+    }
+
+    /** 빙글 돌기와 손 흔들기처럼 살아 있는 모션을 더합니다. */
+    private void spinAndWave() {
+        if (destroyed || pet == null || touching) return;
+        acting = true;
+        final int generation = ++actionGeneration;
+        stopBreathing();
+        setPetImage(R.drawable.happy);
+        if (random.nextInt(100) < 45) {
+            say(random.nextBoolean() ? "빙글!" : "안녕!", false, 1400);
+        }
+        float face = facingLeft ? -1f : 1f;
+        boolean spin = random.nextBoolean();
+        if (spin) {
+            pet.animate().rotationY(360f).translationY(-dp(14))
+                    .setDuration(650)
+                    .withEndAction(() -> {
+                        if (generation != actionGeneration) return;
+                        pet.setRotationY(0f);
+                        pet.animate().translationY(0f).setDuration(220)
+                                .withEndAction(() -> finishFreeAction(generation))
+                                .start();
+                    }).start();
+        } else {
+            pet.animate().rotation(face * -7f).translationX(face * dp(5))
+                    .setDuration(220)
+                    .withEndAction(() -> pet.animate().rotation(face * 7f)
+                            .translationX(face * -dp(5)).setDuration(220)
+                            .withEndAction(() -> pet.animate().rotation(0f)
+                                    .translationX(0f).setDuration(220)
+                                    .withEndAction(() -> finishFreeAction(generation))
+                                    .start()).start()).start();
+        }
     }
 
     /** 바탕화면을 자유롭게 돌아다니며 걷기·뛰기·앉기·돌아보기·앱 톡 때리기를 합니다. */
@@ -1014,8 +1181,10 @@ public class OverlayService extends Service {
             goTapAppIcon();               // 아이콘 앞에서 톡톡
         } else if (roll < 93) {
             goStairs();                   // 계단처럼 밟고 오르내리기
-        } else if (roll < 97) {
+        } else if (roll < 95) {
             goJumpOverBlock();            // 블록을 점프해 넘기
+        } else if (roll < 98) {
+            spinAndWave();                // 빙글 돌기·손 흔들기
         } else {
             goPushPullBlock();            // 블록을 밀고 당기기
         }
@@ -1032,8 +1201,29 @@ public class OverlayService extends Service {
         boolean tablet = w > dp(700);
         int cols = tablet ? 6 : 4;
         int rows = tablet ? 5 : 6;
-        int col = random.nextInt(cols);
-        int row = random.nextInt(rows);
+        // 화면 전체를 블록으로 삼지 않고, 핵심 블록 3~5개만 지정해
+        // 발판·장애물로 씁니다. 본문 가림과 연산 부하를 줄이기 위해서입니다.
+        if (designatedBlocks.isEmpty() || designatedCols != cols
+                || designatedRows != rows) {
+            designatedBlocks.clear();
+            designatedCols = cols;
+            designatedRows = rows;
+            int count = 3 + random.nextInt(3);
+            int guard = 0;
+            while (designatedBlocks.size() < count && guard++ < 60) {
+                int c = random.nextInt(cols);
+                int r = 1 + random.nextInt(Math.max(1, rows - 1));
+                boolean dup = false;
+                for (int[] b : designatedBlocks) {
+                    if (b[0] == c && b[1] == r) { dup = true; break; }
+                }
+                if (!dup) designatedBlocks.add(new int[]{c, r});
+            }
+        }
+        int[] block = designatedBlocks.get(
+                random.nextInt(designatedBlocks.size()));
+        int col = block[0];
+        int row = block[1];
         int cellW = w / cols;
         int gridTop = Math.round(h * 0.14f);
         int gridBottom = Math.round(h * 0.84f);
@@ -1075,6 +1265,11 @@ public class OverlayService extends Service {
         int gridBottom = Math.round(h * 0.84f);
         int cellH = Math.max(dp(72), (gridBottom - gridTop) / rows);
         boolean down = random.nextBoolean();
+        // 계단도 지정 블록 열에서만 오르내립니다.
+        if (!designatedBlocks.isEmpty()) {
+            col = designatedBlocks.get(
+                    random.nextInt(designatedBlocks.size()))[0];
+        }
         int steps = 3 + random.nextInt(3);
         int startRow = down ? random.nextInt(Math.max(1, rows - steps)) : steps + random.nextInt(Math.max(1, rows - steps));
         int baseX = clampX(col * cellW + cellW / 2 - dp(WIN_W_DP) / 2);
@@ -1632,7 +1827,8 @@ public class OverlayService extends Service {
         handler.postDelayed(() -> {
             if (destroyed) return;
             if (!touching && !dancing && !foregroundHidden && screenOn()
-                    && bubble.getVisibility() != View.VISIBLE) {
+                    && bubble.getVisibility() != View.VISIBLE
+                    && isHomeOrUnknown() && !isNightOrCharging()) {
                 say(mutters[random.nextInt(mutters.length)], false, 2600);
             }
             scheduleMutter();
@@ -2355,6 +2551,17 @@ public class OverlayService extends Service {
                 handler.postDelayed(() -> {
                     try { startActivity(dial); } catch (Exception ignored) { }
                 }, 900);
+            } else if (isCall) {
+                // 플로팅(상시 듣기) 경로에서도 연락처 권한 요청·재조회·연락처
+                // 선택으로 이어지게 음성 화면을 엽니다. 말만 하고 끝내지 않습니다.
+                String who = parts.length > 1 && !parts[1].isEmpty()
+                        ? parts[1] : "엄마";
+                Intent voice = new Intent(this, VoiceActivity.class);
+                voice.putExtra("pending_call_who", who);
+                voice.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                handler.postDelayed(() -> {
+                    try { startActivity(voice); } catch (Exception ignored) { }
+                }, 700);
             }
             return;
         }
@@ -2537,7 +2744,8 @@ public class OverlayService extends Service {
             } else if (ACTION_TAP_CHAT.equals(action)) {
                 goTapChat(intent.getStringExtra(EXTRA_TEXT));
             } else if (ACTION_SAY.equals(action)) {
-                say(intent.getStringExtra(EXTRA_TEXT), true);
+                say(intent.getStringExtra(EXTRA_TEXT),
+                        !intent.getBooleanExtra("bubble_only", false), 7000);
             } else if (ACTION_OPEN.equals(action)) {
                 String pkg = intent.getStringExtra(EXTRA_PACKAGE);
                 String name = intent.getStringExtra(EXTRA_TEXT);
