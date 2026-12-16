@@ -322,6 +322,9 @@ public class VoiceActivity extends Activity {
     private void showMicGuide() {
         retryShown = true;
         listening = false;
+        // 권한 오류 뒤에도 옛 인식기가 마이크를 잡고 있지 않게
+        // 안내를 보여 주는 순간 인식기를 취소·파괴합니다.
+        stopRecognizerNow();
         status.setText("이거 켜 주세요. 마이크예요.");
         heardView.setText("마이크를 허용해야 말을 들을 수 있어요.\n아래 버튼을 누르면 켜는 화면으로 가요. 권한 → 마이크 → 허용을 눌러 주세요.");
         heardView.setTextSize(20);
@@ -348,6 +351,13 @@ public class VoiceActivity extends Activity {
         super.onNewIntent(intent);
         setIntent(intent);
         if (ChatTapService.isSensitiveScreen()) {
+            finish();
+            return;
+        }
+        if (petHidden()) {
+            // 숨긴 뒤 늦게 온 음성 화면 요청으로 마이크를 켜지 않습니다.
+            explicitListenArmed = false;
+            stopRecognizerNow();
             finish();
             return;
         }
@@ -575,7 +585,30 @@ public class VoiceActivity extends Activity {
         }
     }
 
+    private boolean petHidden() {
+        return getSharedPreferences("dongchimi_pet", MODE_PRIVATE)
+                .getBoolean("pet_hidden", false);
+    }
+
     private void startListening() {
+        // 숨긴 뒤에는 다시 말하기·늦은 권한 결과가 마이크를
+        // 되살리지 않습니다. 시작하기로 다시 띄운 뒤에만 듣습니다.
+        if (petHidden()) {
+            explicitListenArmed = false;
+            stopRecognizerNow();
+            stopAlive();
+            retryShown = true;
+            listening = false;
+            status.setText("지금은 숨긴 상태예요.");
+            heardView.setText("동치미를 열고 시작하기를 눌러 "
+                    + "다시 띄운 뒤에 말해 주세요.");
+            heardView.setTextSize(18);
+            heardView.setVisibility(View.VISIBLE);
+            retryButton.setVisibility(View.GONE);
+            micSettingsButton.setVisibility(View.GONE);
+            closeButton.setVisibility(View.VISIBLE);
+            return;
+        }
         // 화면 뒤에서는 재시도 타이머가 와도 마이크를 켜지 않습니다.
         if (!foreground || isFinishing() || isDestroyed()
                 || listening || handled

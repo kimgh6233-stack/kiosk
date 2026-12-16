@@ -143,6 +143,7 @@ export function isSensitiveText(raw) {
   // 숫자 없이 물어도 민감하다: 내 생일·차량번호·계좌·잔액·카드 한도·신용등급은 기억·검색·되읽기에서 막는다.
   // "생일 축하해줘" 같은 축하 인사는 막지 않는다.
   if (/(?:내|제|나의)\s*생일\s*(?:이|은|는)?\s*(?:알려|뭐|언제|기억|검색)/.test(t)) return true;
+  if (/(?:내|제|나의)?\s*생년월일\s*(?:이|은|는)?\s*(?:알려|뭐|언제|기억|검색)/.test(t)) return true;   // 숫자 없이 물어도 생년월일은 되읽지 않는다
   if (/(?:차량\s*번호|차\s*번호|자동차\s*번호)\s*(?:알려|뭐|기억|검색|는|은)?/.test(t) && /(알려|뭐|기억|검색|번호\s*(?:는|은))/.test(t)) return true;
   if (/(?:은행\s*)?계좌\s*(?:번호\s*)?(?:알려|뭐|기억|검색)/.test(t)) return true;
   if (/(?:잔액|잔고|카드\s*한도|신용\s*(?:등급|점수)|대출\s*한도)\s*(?:알려|뭐|얼마|기억|검색|는|은)?/.test(t)
@@ -230,12 +231,14 @@ export function parseLocal(raw, opts = {}) {
   if (!rawText) return null;
   if (isWake(rawText, opts.petName)) return { action: 'wake' };
   if (isSensitiveText(rawText)) return { action: 'sensitive' };   // 검색·기억·앱 열기로 새지 않게 여기서도 막는다
-  const kakaoSend = /(카카오톡|카톡)/.test(rawText) && /(보내|전해|전송|남겨)/.test(rawText);
+  // "카톡으로"가 없어도 "엄마한테 버스 언제 와냐고 보내줘"는 보낼 문장이다.
+  // 그 속 말을 교통 안내·기기 틀·타이머로 실행하지 않는다.
+  const kakaoSend = ((/(카카오톡|카톡)/.test(rawText)) || /(?:한테|에게|께)\s*.+/.test(rawText)) && /(보내|전해|전송|남겨)/.test(rawText);
   // "네이버 말고 카톡으로 엄마한테 … 보내줘"는 말고가 카톡보다 앞에 있어 뒤 명령만 한다.
   // "카톡으로 엄마한테 김밥 말고 라면 먹자고 보내줘"는 보낼 문장 속 말이라 그대로 둔다.
   const malgoAt = rawText.indexOf('말고');
   const kakaoAt = Math.min(...['카카오톡', '카톡'].map((w) => { const i = rawText.indexOf(w); return i < 0 ? Infinity : i; }));
-  const malgoBeforeKakao = kakaoSend && malgoAt >= 0 && malgoAt < kakaoAt;
+  const malgoBeforeKakao = kakaoSend && Number.isFinite(kakaoAt) && malgoAt >= 0 && malgoAt < kakaoAt;   // 카톡 말이 실제로 있을 때만 말고 앞부분을 버린다
   if ((!kakaoSend || malgoBeforeKakao) && !opts._tail) {
     // "웃어주지 말고 슬픈 표정 지어줘", "도움말 말고 카톡 열어줘"는 뒤 명령만 한다.
     const malgo = rawText.split(/\s*말고\s*/);
@@ -265,7 +268,7 @@ export function parseLocal(raw, opts = {}) {
     return frameCmd;
   }
   // 카톡으로 보낼 문장 속 숫자·말은 타이머·계산으로 오인하지 않는다.
-  const feat = /(카카오톡|카톡)/.test(text) && /(보내|전해|전송|남겨)/.test(text) ? null : parseDaepaFeature(text);
+  const feat = inKakaoMsg ? null : parseDaepaFeature(text);
   // 목록 지우기·빼기는 기억 지우기로 새지 않게 목록 기능을 먼저 본다.
   if (feat && /^(?:habit|today|shopping|todo)_/.test(feat.action)) return feat;
   // 삭제·결제·송금은 대신 누르지 않는다. "카톡 삭제해줘"가 기억 지우기로 새지 않게 먼저 막는다.
@@ -273,12 +276,12 @@ export function parseLocal(raw, opts = {}) {
   if (!inKakaoMsg && /(?:앱|어플|카카오톡|카톡|사진|연락처|파일|메시지|문자|계정|아이디|동영상|녹음)\s*(?:을|를)?\s*(?:삭제|지워|없애|초기화)/.test(text)) {
     return { action: 'destructive_guard' };
   }
-  if (!inKakaoMsg && (/(?:결제|송금|이체|계좌이체)\s*(?:해|해줘|해주세요|좀)/.test(text)
-    || /(?:돈|\d[\d,]*\s*(?:원|만원|억원))\s*(?:을|를)?\s*(?:보내줘|보내|송금)/.test(text)
-    // 위험 버튼은 대신 누르지 않는다. "결제 버튼 눌러줘"가 모르는 앱 열기로 새지 않게 막는다.
-    || /^(?:결제|송금|이체|전송|보내기|주문|매수|매도|삭제)\s*(?:버튼\s*)?(?:을|를)?\s*(?:눌러줘|눌러|눌러\s*주세요)$/.test(text)
+  if ((/(?:돈|\d[\d,]*\s*(?:원|만원|억원))\s*(?:을|를)?\s*(?:보내줘|보내|송금)/.test(text) && !/라고\s*(?:보내|전해)/.test(text))
+    || (!inKakaoMsg && (/(?:결제|송금|이체|계좌이체)\s*(?:해|해줘|해주세요|좀)/.test(text)
+    // 위험 버튼은 대신 누르지 않는다. "결제·확인·동의·구매 버튼 눌러줘"가 모르는 앱 열기로 새지 않게 막는다.
+    || /^(?:결제|송금|이체|전송|보내기|주문|매수|매도|삭제|구매|동의|확인|가입|탈퇴|승인|허용|인증)\s*(?:버튼\s*)?(?:을|를)?\s*(?:눌러줘|눌러|눌러\s*주세요)$/.test(text)
     || /^(?:주식|코인|암호화폐|가상자산)\s*(?:을|를)?\s*(?:사줘|사|팔아줘|팔아)$/.test(text)
-    || /^(?:매수|매도)(?:해줘|해|해주세요)?$/.test(text))) {
+    || /^(?:매수|매도)(?:해줘|해|해주세요)?$/.test(text)))) {
     return { action: 'finance_guard' };
   }
   // 주문·예약·배달도 대신 누르지 않는다. 모르는 앱 열기나 대화로 새지 않게 안내한다.
@@ -324,7 +327,7 @@ export function parseLocal(raw, opts = {}) {
 
   // 1) 카카오톡 보내기: "카톡으로 엄마한테 오늘 늦는다고 보내줘", "엄마한테 카톡으로 ~ 보내줘"
   let m = text.match(/^(?:(?:카카오톡|카톡)\s*(?:열어서|열고|들어가서|으로|에서|로)?\s*)?(.+?)\s*(?:한테|에게|께)\s*(?:(?:카카오톡|카톡)\s*(?:으로|로)?\s*)?(.+?)\s*(?:(?:카카오톡|카톡)\s*)?(?:라고\s*)?(?:보내|전해|전송|남겨)/);
-  if (m && /(카카오톡|카톡)/.test(text)) {
+  if (m && (/(카카오톡|카톡)/.test(text) || inKakaoMsg)) {
     const recipient = m[1].replace(/(카카오톡|카톡)\s*(으로|로)?/g, '').trim();
     const message = tidyMessage(m[2]);
     if (recipient && message) {
@@ -1025,6 +1028,7 @@ export function parseDateTime(text) {
   if (/^(?:지금\s*)?몇\s*월(?:이야|예요|인가요)?$/.test(t) || /^(?:이번\s*달은\s*)?몇\s*월(?:이야|예요|인가요)?$/.test(t)) return { action: 'datetime', kind: 'month', offsetDays: 0 };
   if (/^(?:올해는?\s*)?몇\s*년도(?:야|예요|인가요)?$/.test(t)) return { action: 'datetime', kind: 'year', offsetDays: 0 };
   if (/^(?:오늘은?\s*)?무슨\s*날(?:이야|예요|인가요)?$/.test(t)) return { action: 'datetime', kind: 'date', offsetDays: 0, label: '오늘' };
+  if (/^(?:지금\s*)?(?:무슨\s*)?계절\s*(?:이야|예요|인가요|알려줘|알려)?$/.test(t)) return { action: 'datetime', kind: 'season', offsetDays: 0 };
   return null;
 }
 // 다음 주 해당 요일까지 남은 날수: 다음 주 월요일을 기준으로 센다.
@@ -1049,6 +1053,7 @@ export function formatDateTime(date, kind, label = '') {
   if (kind === 'weekday') return `${label || '오늘'}은 ${days[d.getDay()]}이에요.`;
   if (kind === 'month') return `지금은 ${d.getFullYear()}년 ${d.getMonth() + 1}월이에요.`;
   if (kind === 'year') return `올해는 ${d.getFullYear()}년이에요.`;
+  if (kind === 'season') { const mo = d.getMonth() + 1; const season = mo >= 3 && mo <= 5 ? '봄' : mo >= 6 && mo <= 8 ? '여름' : mo >= 9 && mo <= 11 ? '가을' : '겨울'; return `지금은 ${mo}월, ${season}이에요.`; }
   return `${label || '오늘'}은 ${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 ${days[d.getDay()]}이에요.`;
 }
 // 놀이: 주사위·동전·가위바위보
@@ -1327,8 +1332,10 @@ export function parseRest(text) {
   if (/허리\s*(?:운동|풀|스트레칭)/.test(t)) return { action: 'rest_guide', kind: 'waist' };
   if (/다리\s*(?:운동|풀|스트레칭)/.test(t)) return { action: 'rest_guide', kind: 'legs' };
   if (/(?:^|\s)목\s*(?:운동|풀|스트레칭)/.test(t)) return { action: 'rest_guide', kind: 'neck' };   // 손목·발목의 목으로 새지 않게
-  if (/^(?:자세\s*(?:바로잡자|바로\s*잡아줘|교정)|허리\s*펴자)$/.test(t)) return { action: 'rest_guide', kind: 'posture' };
-  if (/^눈\s*감고\s*(?:쉬자|쉬어|쉴래)$/.test(t)) return { action: 'rest_guide', kind: 'eyes' };
+  if (/^(?:자세\s*(?:바로잡자|바로\s*잡아줘|바로잡아줘|바로잡기|교정해줘|교정)|허리\s*펴자)$/.test(t)) return { action: 'rest_guide', kind: 'posture' };
+  if (/등\s*(?:풀|운동|스트레칭)/.test(t)) return { action: 'rest_guide', kind: 'back' };
+  if (/^손\s*(?:씻자|씻어줘|씻기|씻어)$/.test(t)) return { action: 'rest_guide', kind: 'handwash' };
+  if (/^눈\s*감고\s*(?:쉬자|쉬어|쉴래|쉬기|쉬어줘)$/.test(t)) return { action: 'rest_guide', kind: 'eyes' };
   if (/스트레칭/.test(t)) return { action: 'rest_guide', kind: 'stretch' };
   if (/눈\s*운동|눈\s*쉬/.test(t)) return { action: 'rest_guide', kind: 'eyes' };
   if (/호흡|명상/.test(t)) return { action: 'rest_guide', kind: 'breath' };
@@ -1373,6 +1380,7 @@ export function parseCompanion(text) {
   if (/^(?:응원해줘|응원해|힘내라고\s*해줘|힘내라고\s*말해줘)$/.test(t)) return { action: 'cheer', kind: 'cheer' };
   if (/^(?:잘\s*자|잘\s*자요|굿나잇)$/.test(t)) return { action: 'cheer', kind: 'night' };
   if (/^(?:좋은\s*아침(?:이야|이에요)?|굿모닝|잘\s*잤어)$/.test(t)) return { action: 'cheer', kind: 'morning' };
+  if (/^(?:좋은\s*저녁(?:이야|이에요)?|저녁\s*인사\s*(?:해줘|해)?)$/.test(t)) return { action: 'cheer', kind: 'evening' };
   if (/^(?:고마워(?:요)?|고맙다|감사해(?:요)?|수고했어|수고했어요)$/.test(t)) return { action: 'cheer', kind: 'thanks' };
   const faces = [
     [/웃어|웃는\s*얼굴|미소|기쁜\s*표정|행복한\s*표정/, 'happy'],
@@ -1476,7 +1484,7 @@ export function parseCompanion(text) {
   if (/^(?:오늘\s*)?(?:황사|꽃가루)\s*(?:어때|알려줘|알려|봐줘)?$/.test(t)) return { action: 'info_search', query: t.replace(/\s*(?:어때|알려줘|알려|봐줘)$/, '') };
   if (/^지진\s*(?:소식|정보)?\s*(?:알려줘|알려|보여줘)?$/.test(t)) return { action: 'info_search', query: '지진 정보' };
   if (/^영화\s*(?:순위|박스오피스)\s*(?:보여줘|보여|알려줘|알려)?$/.test(t)) return { action: 'info_search', query: '영화 박스오피스 순위' };
-  if (/^꽃말\s*(?:알려줘|알려|뭐야)?$/.test(t)) return { action: 'info_search', query: '꽃말' };
+  if (/^꽃말(?:이|은)?\s*(?:알려줘|알려|뭐야|뭐예요)?$/.test(t)) return { action: 'info_search', query: '꽃말' };
   const flower = t.match(/^(.+?)\s*꽃말(?:이|은)?\s*(?:뭐야|뭐예요|알려줘|알려)?$/);
   if (flower && flower[1].trim() && flower[1].trim().length <= 12) return { action: 'info_search', query: `${flower[1].trim()} 꽃말` };
   if (/^(?:생일\s*)?선물\s*(?:추천해줘|추천|뭐가\s*좋아|골라줘|알려줘|알려)$/.test(t)) return { action: 'info_search', query: '생일 선물 추천' };

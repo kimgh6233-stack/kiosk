@@ -1496,7 +1496,9 @@ public class Commands {
                 || flat.contains("세변") || flat.contains("이차방정식")
                 || flat.contains("비례식") || flat.contains("평균속력")
                 || flat.contains("닮음비") || flat.contains("두점거리")
-                || flat.contains("연립방정식") || flat.contains("원주각");
+                || flat.contains("연립방정식") || flat.contains("원주각")
+                || flat.contains("판별식") || flat.contains("점과직선")
+                || flat.contains("내적") || flat.contains("행렬식");
         if (um.find() && !unitGuarded && (flat.contains("바꿔")
                 || flat.contains("변환") || flat.contains("얼마")
                 || flat.contains("몇"))
@@ -4717,6 +4719,99 @@ public class Commands {
             }
             r.reply = (wantInscribed ? "원주각은 약 " : "중심각은 약 ")
                     + round2(out) + "도예요.";
+            return r;
+        }
+        // 판별식(27차 추가): "판별식 1 -5 6"은 25-24=1이라
+        // 서로 다른 두 실근이 있습니다.
+        if (flat.contains("판별식") && !flat.contains("싫")) {
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> cf = numberList(text);
+            boolean bad = cf.size() < 3;
+            if (!bad && cf.get(0) == 0) bad = true;
+            if (!bad) {
+                for (int i = 0; i < 3; i++) {
+                    if (Math.abs(cf.get(i)) > 1e6) bad = true;
+                }
+            }
+            if (bad) {
+                r.reply = "이차항 계수가 0이 아닌 계수 세 개를 함께 "
+                        + "말해 주세요. 예를 들면 판별식 1 -5 6이에요.";
+                return r;
+            }
+            double disc = cf.get(1) * cf.get(1)
+                    - 4 * cf.get(0) * cf.get(2);
+            r.reply = "판별식은 약 " + round2(disc) + "이고, "
+                    + (disc > 0 ? "서로 다른 두 실근이 있어요."
+                            : disc == 0 ? "중근이 하나 있어요."
+                            : "실근이 없어요.");
+            return r;
+        }
+        // 점과 직선 거리(27차 추가): 직선 ax+by+c=0과 점 (x, y)는
+        // "점과직선거리 3 4 -10 0 0"이면 10/5=2입니다.
+        if (flat.contains("점과직선") && !flat.contains("싫")) {
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> v = numberList(text);
+            boolean bad = v.size() < 5;
+            if (!bad && v.get(0) == 0 && v.get(1) == 0) bad = true;
+            if (!bad) {
+                for (int i = 0; i < 5; i++) {
+                    if (Math.abs(v.get(i)) > 1e6) bad = true;
+                }
+            }
+            if (bad) {
+                r.reply = "직선 계수 세 개와 점 좌표 두 개를 함께 "
+                        + "말해 주세요. 예를 들면 점과직선거리 3 4 -10 0 0이에요.";
+                return r;
+            }
+            double dist = Math.abs(v.get(0) * v.get(3)
+                    + v.get(1) * v.get(4) + v.get(2))
+                    / Math.sqrt(v.get(0) * v.get(0)
+                            + v.get(1) * v.get(1));
+            r.reply = "점과 직선 거리는 약 " + round2(dist) + "이에요.";
+            return r;
+        }
+        // 벡터 내적(27차 추가): "벡터내적 1 2 3 4"는 3+8=11입니다.
+        if (flat.contains("내적") && !flat.contains("싫")) {
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> v = numberList(text);
+            boolean bad = v.size() < 4;
+            if (!bad) {
+                for (int i = 0; i < 4; i++) {
+                    if (Math.abs(v.get(i)) > 1e6) bad = true;
+                }
+            }
+            if (bad) {
+                r.reply = "두 벡터 성분 네 개를 함께 말해 주세요. "
+                        + "예를 들면 벡터내적 1 2 3 4예요.";
+                return r;
+            }
+            r.reply = "내적은 약 "
+                    + round2(v.get(0) * v.get(2) + v.get(1) * v.get(3))
+                    + "이에요.";
+            return r;
+        }
+        // 행렬식(27차 추가): "행렬식 1 2 3 4"는 4-6=-2입니다.
+        if (flat.contains("행렬식") && !flat.contains("싫")) {
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            java.util.List<Double> v = numberList(text);
+            boolean bad = v.size() < 4;
+            if (!bad) {
+                for (int i = 0; i < 4; i++) {
+                    if (Math.abs(v.get(i)) > 1e6) bad = true;
+                }
+            }
+            if (bad) {
+                r.reply = "행렬 성분 네 개를 함께 말해 주세요. "
+                        + "예를 들면 행렬식 1 2 3 4예요.";
+                return r;
+            }
+            r.reply = "행렬식은 약 "
+                    + round2(v.get(0) * v.get(3) - v.get(1) * v.get(2))
+                    + "이에요.";
             return r;
         }
         // 원 넓이·둘레만 말하고 반지름·지름을 안 말하면 안내합니다.

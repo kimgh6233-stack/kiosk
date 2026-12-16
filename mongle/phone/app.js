@@ -1,8 +1,8 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=83';
-import { FACE_3D } from './faces3d.js?v=83';
+import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=84';
+import { FACE_3D } from './faces3d.js?v=84';
 
-const VER = '83';             // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
+const VER = '84';             // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
 let lastErrorToastAt = 0;
 function showToast(message, ms = 4200) {
   try {
@@ -462,7 +462,7 @@ function say(text, { ms = 0, actions = [], speak = true, field = null, img = '' 
     const inp = f.querySelector('input');
     inp.value = field.value || '';
     inp.placeholder = field.placeholder || '이름';
-    f.addEventListener('submit', (e) => { e.preventDefault(); const v = inp.value.trim(); if (v) { inp.blur(); field.onSubmit(v); } });
+    f.addEventListener('submit', (e) => { e.preventDefault(); if (!e.isTrusted) return; const v = inp.value.trim(); if (v) { inp.blur(); field.onSubmit(v); } });   // 합성 제출로 아이콘 이름 저장·폴더 닫기·앱 열기를 만들지 않는다
     bubbleActions.appendChild(f);
     // 자동으로 키보드를 띄우지 않음 (아이폰이 입력칸에 맞춰 화면을 확대하는 걸 막음). 칸을 누르면 입력
   }
@@ -1556,7 +1556,7 @@ function tryPendingDirectListen() {
   const pd = pendingDirectListen;
   if (!pd) return;
   if (pd.gen !== micGeneration || Date.now() - pd.at >= 12000) { pendingDirectListen = null; return; }
-  if (!micForeground() || overlayOpen() || sensitiveFolderOpen() || diagRunning) return;
+  if (!micForeground() || overlayOpen() || sensitiveFolderOpen() || diagRunning || pending || picking || learning) return;   // 앱 열기·고르기 중에는 예약 듣기를 시작하지 않는다
   pendingDirectListen = null;
   listen();
 }
@@ -1991,7 +1991,7 @@ async function handle(text) {
   setFace('think');
   say('생각 중', { speak: false });
   try {
-    const { askClaude } = await import('./brain.js?v=83');
+    const { askClaude } = await import('./brain.js?v=84');
     history.push({ role: 'user', content: text });
     const out = await askClaude(store.key, history.slice(-8));
     // 카톡 문장은 대화 기록에 남기지 않음 (보낸 말 자리도 가림으로 바꾼다)
@@ -2000,7 +2000,7 @@ async function handle(text) {
     run(out, out.reply);
   } catch (err) {
     history.pop();
-    const brain = await import('./brain.js?v=83').catch(() => null);
+    const brain = await import('./brain.js?v=84').catch(() => null);
     let msg = '지금은 대답이 어려워요. 잠시 뒤에 다시 불러 주세요.';
     if (brain && brain.isAuthError(err)) msg = 'API 키가 맞지 않아요. 설정에서 다시 넣어 주세요.';
     else if (brain && brain.isRateLimit(err)) msg = '요청이 많아 잠깐 쉬어야 해요. 조금 뒤에 불러 주세요.';
@@ -2264,7 +2264,7 @@ function run(cmd, reply) {
       break;
     case 'finance_guard':
       setFace('think', 2000);
-      say('결제·송금·매수·매도는 제가 대신 누르지 않아요. 금액과 받는 분을 직접 확인하고 눌러 주세요.', { ms: 5500, speak: false });
+      say('결제·송금·매수·매도와 확인·동의·구매 버튼은 제가 대신 누르지 않아요. 내용과 금액을 직접 확인하고 눌러 주세요.', { ms: 5500, speak: false });
       done();
       break;
     case 'order_guard':
@@ -2575,6 +2575,8 @@ function run(cmd, reply) {
         legs: '다리를 살살 풀어 볼까요?\n발끝을 천천히 당겼다 펴기를 몇 번 해 보세요. 아프면 바로 멈추세요.',
         posture: '자세를 바로잡아 볼까요?\n허리를 펴고 어깨 힘을 빼고, 화면을 눈높이에 맞춰 보세요.',
         finger: '손가락을 살살 풀어 볼까요?\n손을 쫙 폈다가 주먹을 쥐기를 천천히 몇 번 해 보세요. 아프면 바로 멈추세요.',
+        back: '등을 살살 풀어 볼까요?\n양팔을 앞으로 쭉 뻗고 등을 둥글게 말았다 펴 보세요. 아프면 바로 멈추세요.',
+        handwash: '손을 씻어 볼까요?\n비누로 손바닥·손등·손가락 사이를 문질러 씻고 물로 헹궈 주세요.',
       };
       dancePet();
       setFace('happy', 2000);
@@ -2719,7 +2721,7 @@ function run(cmd, reply) {
       break;
     case 'cheer': {
       if (!featureEnabled(DAEPA_SURFACE, 'companion') || document.hidden || sensitiveFolderOpen()) { done(); break; }
-      const lines = { cheer: '할 수 있어요! 제가 옆에서 응원할게요.', night: '잘 자요. 내일 또 만나요.', morning: '좋은 아침이에요! 오늘도 같이 가요.', thanks: '저도 고마워요. 옆에 있을게요.', praise: '오늘도 정말 잘하고 계세요. 제가 다 봤어요!', comfort: '힘든 날이었죠. 여기 잠깐 기대어 쉬어 가요. 제가 옆에 있을게요.', birthday: '생일 축하해요! 오늘은 제일 반짝이는 날이에요. 제가 춤으로 축하할게요!', congrats: '축하해요! 정말 잘됐어요. 제가 옆에서 같이 기뻐할게요!', sorry: '괜찮아요. 미안해하지 않아도 돼요. 제가 옆에 있을게요.', love: '저도 좋아해요! 옆에서 같이 다닐게요.', miss: '저도 보고 싶었어요! 여기 옆에 있을게요.' };
+      const lines = { cheer: '할 수 있어요! 제가 옆에서 응원할게요.', night: '잘 자요. 내일 또 만나요.', morning: '좋은 아침이에요! 오늘도 같이 가요.', evening: '좋은 저녁이에요! 오늘 하루도 수고 많으셨어요.', thanks: '저도 고마워요. 옆에 있을게요.', praise: '오늘도 정말 잘하고 계세요. 제가 다 봤어요!', comfort: '힘든 날이었죠. 여기 잠깐 기대어 쉬어 가요. 제가 옆에 있을게요.', birthday: '생일 축하해요! 오늘은 제일 반짝이는 날이에요. 제가 춤으로 축하할게요!', congrats: '축하해요! 정말 잘됐어요. 제가 옆에서 같이 기뻐할게요!', sorry: '괜찮아요. 미안해하지 않아도 돼요. 제가 옆에 있을게요.', love: '저도 좋아해요! 옆에서 같이 다닐게요.', miss: '저도 보고 싶었어요! 여기 옆에 있을게요.' };
       dancePet();
       setFace('happy', 2000);
       say(lines[cmd.kind] || lines.cheer, { ms: 4000 });
@@ -4247,7 +4249,7 @@ async function autoMatchLayout(items) {
   if (!miniGroups.length) return null;
   const known = await knownIconSignatures();
   if (!known.length) return null;
-  const { identifyFolderIcon } = await import('./scan.js?v=83');
+  const { identifyFolderIcon } = await import('./scan.js?v=84');
   const slots = [];
   for (const group of miniGroups) {
     for (const [index, it] of group.minis) {
@@ -4499,6 +4501,8 @@ function closeFolder() {
   folderOverlay.hidden = true;
   document.body.classList.remove('folder-open');
   if (wasOpen) resumeVoiceAfterOverlay();
+  if (wasOpen && daepaTimer && daepaTimer.pending && Date.now() >= daepaTimer.endAt) fireDaepaTimer();   // 폴더 때문에 밀린 타이머는 닫으면 바로 알린다
+  if (wasOpen) tryPendingDirectListen();
   showRing(null);
   if (!pending && !picking && !learning) st.busy = false;
   if (wasOpen && folderReturn) {
@@ -4513,7 +4517,7 @@ async function askFolderItemName(folder, item, btn) {
   const pt = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
   ripple(pt.x, pt.y);
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=83'); img = await iconPreview(store.shot, innerWidth, item.source, { tight: true }); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=84'); img = await iconPreview(store.shot, innerWidth, item.source, { tight: true }); } catch { img = ''; }
   say(item.name ? `이 아이콘 이름이 '${item.name}'이 맞나요? 틀리면 고쳐 주세요.` : '이 아이콘 이름이 뭐예요? 한 번만 알려 주시면 기억할게요.', {
     speak: false,
     img,
@@ -4573,7 +4577,7 @@ async function loadVideoIcons() {
   if (videoIconsCache && Object.keys(videoIconsCache).length) return videoIconsCache;
   if (videoIconsPromise) return videoIconsPromise;
   videoIconsPromise = (async () => {
-    const urls = ['./icons.js?v=83', `./icons.js?v=83&r=${Date.now()}`, `./icons.js?v=83&t=${Date.now()}`];   // 버전 없는 주소는 옛 캐시가 올 수 있어 쓰지 않는다
+    const urls = ['./icons.js?v=84', `./icons.js?v=84&r=${Date.now()}`, `./icons.js?v=84&t=${Date.now()}`];   // 버전 없는 주소는 옛 캐시가 올 수 있어 쓰지 않는다
     for (const url of urls) {
       try {
         const icons = (await import(url)).VIDEO_ICONS || {};
@@ -4807,12 +4811,12 @@ async function openFolder(folder, tapPt = null) {
     const sharpSrc = (item.name && (storedIconSrc(item.name) || sharpIcons[item.name])) || '';
     if (sharpSrc) { img.src = sharpSrc; btn.classList.add('has-img'); }
     else if (item.name) {
-      import('./scan.js?v=83')
+      import('./scan.js?v=84')
         .then(({ identifyFolderIcon }) => identifyFolderIcon(store.shot, innerWidth, item.source))
         .then(({ src }) => { if (src) { img.src = src; btn.classList.add('has-img'); } })
         .catch(() => {});
     } else {
-      import('./scan.js?v=83')
+      import('./scan.js?v=84')
         .then(({ identifyFolderIcon }) => identifyFolderIcon(store.shot, innerWidth, item.source))
         .then(({ src, name: foundName }) => {
           if (src) { img.src = src; btn.classList.add('has-img'); }
@@ -4823,6 +4827,14 @@ async function openFolder(folder, tapPt = null) {
             label.classList.remove('unknown');
             btn.setAttribute('aria-label', foundName);
             saveFolderItem(folder, item, foundName);
+            // 이름을 늦게 알아낸 아이콘이 금융·결제·비밀번호 앱이면, 폴더가 이미 열려 있어도
+            // 그 자리에서 딸기·말풍선을 숨기고 듣기·무장을 끈다(옛 검사 결과를 그대로 쓰지 않는다).
+            sensitiveFolderCache = { state: null, value: false };
+            if (openFolderState && openFolderState.folder === folder && sensitiveFolderOpen()) {
+              document.body.classList.add('sensitive-folder');
+              hideBubble(); disarmWake(); stopAllMic(); setWakeState();
+              st.act = null; st.mode = 'rest'; pet.classList.remove('walking');
+            }
             loadVideoIcons().then((VIDEO_ICONS) => {
               const sharp = storedIconSrc(foundName) || VIDEO_ICONS[foundName];
               if (sharp) { img.src = sharp; btn.classList.add('has-img'); }
@@ -5033,9 +5045,9 @@ setInterval(() => {
 }, 500);
 // 돋보기가 pointerup을 가져가도 touchend·touchcancel은 대개 온다. 마지막 손가락이 떨어지면 푼다.
 for (const ev of ['touchend', 'touchcancel']) {
-  addEventListener(ev, (e) => { if (petPressed && (!e.touches || e.touches.length === 0)) resetPetPress(); }, true);
+  addEventListener(ev, (e) => { if (!e.isTrusted) return; if (petPressed && (!e.touches || e.touches.length === 0)) resetPetPress(); }, true);   // 합성 놓음으로 꾹 누르기를 끊지 않는다
 }
-pet.addEventListener('lostpointercapture', () => { if (petPressed) resetPetPress(); });
+pet.addEventListener('lostpointercapture', (e) => { if (!e.isTrusted) return; if (petPressed) resetPetPress(); });
 const ignoredPetPointers = new Set();
 let petIconTapUntil = 0;   // 딸기 아래 아이콘을 여는 터치와 딸기 누르기가 겹치지 않게
 const DOUBLE_TAP_MS = 450;
@@ -5089,6 +5101,7 @@ pet.addEventListener('pointerdown', (e) => {
     openSettings();
   }, LONG_PRESS_MS);
   const stop = (ev) => {
+    if (ev && ev.type && !ev.isTrusted) return;   // 합성 이동·놓음으로 꾹 누르기·두 번 누르기를 완성하거나 끊지 않는다
     if (ev && ev.pointerId !== undefined && activePetPointer !== null && ev.pointerId !== activePetPointer) return;
     if (ev && ev.type === 'pointermove' && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 14) return;
     if (ev && ev.type === 'pointermove') pressMoved = true;
@@ -5213,6 +5226,8 @@ function closeSettings() {
   document.body.classList.remove('settings-open');
   resetPetPress();   // 꾹 눌러 열었던 손가락 상태가 남아 이동이 멈추지 않게
   resumeVoiceAfterOverlay();
+  if (daepaTimer && daepaTimer.pending && Date.now() >= daepaTimer.endAt) fireDaepaTimer();   // 설정 때문에 밀린 타이머는 닫으면 바로 알린다
+  tryPendingDirectListen();
 }
 $('#close-settings').addEventListener('click', (e) => { if (!e.isTrusted) return; closeSettings(); });   // 합성 클릭으로 설정을 닫아 마이크를 되살리지 않는다
 sheet.addEventListener('click', (e) => { if (!e.isTrusted) return; if (e.target === sheet) closeSettings(); });
@@ -5696,7 +5711,7 @@ async function startPicking({ all = false, auto = false } = {}) {
   say('아이콘 이름을 읽고 있어요', { speak: false });
   let items = [];
   try {
-    const { scanIcons } = await import('./scan.js?v=83');
+    const { scanIcons } = await import('./scan.js?v=84');
     items = await scanIcons(store.shot, innerWidth, shotH(), safeTop() + 6, (status, p) => {
       const first = /load|initializ/i.test(status);
       bubbleText.textContent = first ? `글자 읽는 도구 준비 중 ${Math.round(p * 100)}%\n(처음 한 번만 조금 걸려요)` : `아이콘 이름을 읽고 있어요 ${Math.round(p * 100)}%`;
@@ -5789,7 +5804,7 @@ async function askName(it, n) {
   picking.mode = 'name';
   setFace('listen');
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=83'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=84'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
   if (!picking) return;
   say(`이 아이콘 이름이 뭐예요? ${n}`, {
     speak: false,
@@ -6159,7 +6174,7 @@ async function showIconInfo(ic) {
   document.body.classList.add('naming');
   if (navigator.vibrate) navigator.vibrate(15);
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=83'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=84'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('think');
   say(`이 아이콘은 '${ic.name}' 이름으로 기억하고 있어요. 틀렸으면 고쳐 주세요.`, {
@@ -6237,7 +6252,7 @@ async function askSlotName(sl, tapPt = null) {
   if (seq !== iconTapSeq) return;
   document.body.classList.add('naming');
   let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=83'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; }
+  try { const { iconPreview } = await import('./scan.js?v=84'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('listen');
   say('이 아이콘 이름이 뭐예요? 한 번만 알려 주시면 기억할게요.', {
@@ -6492,8 +6507,8 @@ function renderPage() {
     btn.setAttribute('aria-label', '동치미');
     const icon = document.createElement('img');
     icon.alt = '';
-    icon.src = 'icon-180.png?v=83';
-    icon.addEventListener('error', () => { icon.src = 'faces/idle.png?v=83'; }, { once: true });
+    icon.src = 'icon-180.png?v=84';
+    icon.addEventListener('error', () => { icon.src = 'faces/idle.png?v=84'; }, { once: true });
     const label = document.createElement('span');
     label.textContent = '동치미';
     btn.append(icon, label);
@@ -6838,7 +6853,7 @@ async function importHomeVideo(file) {
     review.value = videoReviewText(store.videoFolders || VIDEO_HOME_FOLDERS);
     return false;
   }
-  const { readFrameLabels, layoutOfFrame, cropLargeFolderIcons } = await import('./scan.js?v=83');
+  const { readFrameLabels, layoutOfFrame, cropLargeFolderIcons } = await import('./scan.js?v=84');
   const beforeVideo = currentFolders();
   const found = currentFolders();
   let matchedFolders = 0;
@@ -6926,7 +6941,7 @@ async function importHomeVideo(file) {
   try {
     const entries = Object.entries(store.videoIcons);
     if (!entries.length) return;
-    const { removeBadgeFromIcon } = await import('./scan.js?v=83');
+    const { removeBadgeFromIcon } = await import('./scan.js?v=84');
     const out = {};
     let changed = false;
     for (const [name, src] of entries) {
@@ -7252,7 +7267,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   addEventListener('load', async () => {
     try {
       // updateViaCache:'none'이라 서비스 워커 파일 자체는 HTTP 캐시를 거치지 않고 확인한다.
-      const reg = await navigator.serviceWorker.register('sw.js?v=83', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('sw.js?v=84', { updateViaCache: 'none' });
       reg.update().catch(() => {});
     } catch { /* 오프라인 껍데기가 없어도 앱은 그대로 쓴다 */ }
   });

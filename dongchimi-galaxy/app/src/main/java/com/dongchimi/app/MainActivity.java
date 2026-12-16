@@ -1018,7 +1018,14 @@ public class MainActivity extends Activity {
             awaitingGuideReturn = false;
             // 설정 화면에서 돌아오면 다음 단계를 이어서 안내하거나 바로 시작합니다.
             status.postDelayed(() -> {
-                if (mainForeground) {
+                // 그 사이 알림에서 숨겼으면 늦은 약속이 숨김을
+                // 풀고 딸기와 마이크를 되살리지 않습니다.
+                boolean hiddenNow = getSharedPreferences("dongchimi_pet",
+                        MODE_PRIVATE).getBoolean("pet_hidden", false);
+                if (hiddenNow) {
+                    pendingStart = false;
+                    refreshStatus();
+                } else if (mainForeground) {
                     startPet();
                 } else {
                     // 앞에 없을 때 실행하지 않고, 돌아오면 다시 봅니다.

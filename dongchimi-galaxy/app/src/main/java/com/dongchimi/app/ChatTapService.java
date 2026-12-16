@@ -178,6 +178,10 @@ public class ChatTapService extends AccessibilityService {
      * 창 목록을 못 읽는 기기에서는 옛 동작대로 풉니다.
      */
     private boolean otherSensitiveWindowVisible() {
+        return otherSensitiveWindowVisible(null);
+    }
+
+    private boolean otherSensitiveWindowVisible(String excludePkg) {
         try {
             java.util.List<AccessibilityWindowInfo> windows = getWindows();
             if (windows == null) return false;
@@ -190,6 +194,7 @@ public class ChatTapService extends AccessibilityService {
                     CharSequence pkgCs = root.getPackageName();
                     String pkg = pkgCs == null ? "" : pkgCs.toString();
                     if (pkg.isEmpty() || pkg.equals(getPackageName())
+                            || pkg.equals(excludePkg)
                             || pkg.contains("systemui")
                             || pkg.contains("inputmethod")) continue;
                     if (isFinancePackage(pkg)
@@ -267,6 +272,16 @@ public class ChatTapService extends AccessibilityService {
         int type = event.getEventType();
         if (type == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
             updateKeyboardTop();
+            // 분할 화면·팝업으로 금융·결제·비밀번호 창이 옆에
+            // 새로 떠도 창 상태 변화가 따로 오지 않을 수 있습니다.
+            // 창 목록이 바뀐 순간에도 민감 화면인지 다시 봅니다.
+            // 검사가 간격 때문에 건너뛰어지면 잠시 뒤 다시 봅니다.
+            if (evaluateSensitiveScreen(false)) {
+                clearBlocks();
+            } else if (!sensitiveCheckFresh) {
+                handler.removeCallbacks(sensitiveRecheck);
+                handler.postDelayed(sensitiveRecheck, 650L);
+            }
             return;
         }
         if (type == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
@@ -564,6 +579,10 @@ public class ChatTapService extends AccessibilityService {
                 return other;
             }
             boolean sensitive = detectSensitiveScreen(root, pkg);
+            // 지금 누르는 창이 일반 앱이어도 분할 화면 옆 창에
+            // 금융·결제·비밀번호 화면이 보이면 민감 상태로 둡니다.
+            // 옆 금융 화면 위에서 이름 호출 마이크가 켜지면 안 됩니다.
+            if (!sensitive) sensitive = otherSensitiveWindowVisible(pkg);
             setSensitiveScreen(sensitive);
             return sensitive;
         } catch (Exception e) {
