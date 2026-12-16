@@ -52,6 +52,18 @@ import java.util.Random;
 
 /** 원래 바탕화면과 다른 앱 위에 딸기를 띄웁니다. */
 public class OverlayService extends Service {
+    /** 대파 AI 개성별 목소리 {높이, 속도}. 루나 귀족 여성 고양이, 토끼 여성 귀여운 귀족 등. */
+    private float[] daepaVoiceProfile() {
+        String n = "";
+        try { n = NameStore.name(this); } catch (Exception ignored) { }
+        if ("루나".equals(n)) return new float[]{0.92f, 0.92f};
+        if ("토끼".equals(n)) return new float[]{1.28f, 1.00f};
+        if ("딸기".equals(n)) return new float[]{1.38f, 1.04f};
+        if ("햇결".equals(n)) return new float[]{1.12f, 0.98f};
+        if ("별결".equals(n)) return new float[]{1.02f, 0.94f};
+        if ("흙결".equals(n)) return new float[]{0.98f, 0.92f};
+        return new float[]{1.18f, 1.00f};   // 무파: 씩씩하고 따뜻한
+    }
 
     public static final String ACTION_SAY = "com.dongchimi.app.SAY";
     public static final String ACTION_OPEN = "com.dongchimi.app.OPEN";
@@ -277,6 +289,27 @@ public class OverlayService extends Service {
 
     private boolean syntheticTapGuard() {
         return System.currentTimeMillis() < syntheticTapUntil;
+    }
+
+    /** 중단 원인을 다음 실행에서 보여 주기 위해 오류 종류만 기기 안에 남깁니다. */
+    static void recordCrash(android.content.Context ctx, String where, Throwable t) {
+        try {
+            ctx.getSharedPreferences("dongchimi_pet", android.content.Context.MODE_PRIVATE)
+                    .edit()
+                    .putString("last_crash_where", where)
+                    .putString("last_crash_type",
+                            t == null ? "" : t.getClass().getSimpleName())
+                    .putLong("last_crash_at", System.currentTimeMillis())
+                    .commit();
+        } catch (Exception ignored) { }
+    }
+
+    /** 예약 작업 하나가 죽어도 앱 전체가 중단되지 않게 감쌉니다. */
+    private void safePostDelayed(Runnable r, long delayMs) {
+        handler.postDelayed(() -> {
+            try { r.run(); }
+            catch (Throwable t) { recordCrash(this, "overlay-task", t); }
+        }, delayMs);
     }
 
     /** 합성 터치가 지나가는 중인지입니다. 설정·음성 화면 버튼이
@@ -945,7 +978,8 @@ public class OverlayService extends Service {
         if (service == null || service.destroyed || service.root == null
                 || service.pet == null || service.params == null) return false;
         if (!Settings.canDrawOverlays(service) || service.overlayBlocked()) return false;
-        if (service.root.getVisibility() != View.VISIBLE
+        if (!service.root.isAttachedToWindow()
+                || service.root.getVisibility() != View.VISIBLE
                 || service.pet.getVisibility() != View.VISIBLE
                 || service.pet.getAlpha() <= 0.05f
                 || service.pet.getDrawable() == null) return false;
@@ -1036,10 +1070,10 @@ public class OverlayService extends Service {
             tts = new TextToSpeech(this, status -> {
                 if (status == TextToSpeech.SUCCESS && tts != null) {
                     tts.setLanguage(Locale.KOREAN);
-                boolean voiceHigh = getSharedPreferences("dongchimi_pet", MODE_PRIVATE)
-                        .getBoolean("voice_high", false);
-                tts.setPitch(voiceHigh ? 1.65f : 1.35f);
-                tts.setSpeechRate(1.05f);
+                // 대파 AI 개성별 목소리: 이름에 맞는 높이·속도를 씁니다.
+                float[] vp = daepaVoiceProfile();
+                tts.setPitch(vp[0]);
+                tts.setSpeechRate(vp[1]);
                     ttsReady = true;
                     try {
                         tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
@@ -1085,22 +1119,26 @@ public class OverlayService extends Service {
             stopSelf();
             return;
         }
-        registerScreenReceiver();
-        startTiltSensor();
-        scheduleWander();
-        scheduleMutter();
-        scheduleLookAround();
-        scheduleIdleLife();
-        scheduleWakeRetry(1200);
-        startWakeWatchdog();
-        CharacterStore.Character character = CharacterStore.saved(this);
-        say(character == null
-                ? NameStore.name(this) + "가 왔어요. 두 번 누르면 들을게요."
-                : NameStore.name(this) + " · " + character.name + "가 왔어요. 두 번 누르면 들을게요.", false);
-        // 소리 안 나는 앱을 쓰는 중이면 공공장소일 확률이 높으니
-        // 말풍선으로 할지 음성으로 할지 물어봅니다. 앱이 바뀌는 것도 봅니다.
-        handler.postDelayed(this::checkPlaceChoice, 1600);
-        handler.postDelayed(this::checkUpdateDaily, 5000);
+        // 시작 뒤 예약·인사 단계에서 오류가 나도 캐릭터 창과 접근성이
+        // 함께 죽어 '계속 중단됨'이 반복되지 않게 감쌉니다.
+        try {
+            registerScreenReceiver();
+            startTiltSensor();
+            scheduleWander();
+            scheduleMutter();
+            scheduleLookAround();
+            scheduleIdleLife();
+            scheduleWakeRetry(1200);
+            startWakeWatchdog();
+            CharacterStore.Character character = CharacterStore.saved(this);
+            say(character == null
+                    ? NameStore.name(this) + "가 왔어요. 두 번 누르면 들을게요."
+                    : NameStore.name(this) + " · " + character.name + "가 왔어요. 두 번 누르면 들을게요.", false);
+        } catch (Throwable t) {
+            recordCrash(this, "overlay-onCreate-tail", t);
+        }
+        safePostDelayed(this::checkPlaceChoice, 1600);
+        safePostDelayed(this::checkUpdateDaily, 5000);
     }
 
     /**
@@ -1363,19 +1401,24 @@ public class OverlayService extends Service {
                 ? new Notification.Builder(this, channelId)
                 : new Notification.Builder(this);
         Notification n = b.setContentTitle("동치미")
-                .setContentText("딸기가 화면 위에 있어요. 누르면 설정이 열려요.")
+                .setContentText(NameStore.name(this) + "가 화면 위에 있어요. 누르면 설정이 열려요.")
                 .setSmallIcon(R.drawable.ic_launcher)
                 .setContentIntent(pi)
-                .addAction(R.drawable.ic_launcher, "딸기 숨기기", stopPi)
+                .addAction(R.drawable.ic_launcher, NameStore.name(this) + " 숨기기", stopPi)
                 .setOngoing(true)
                 .build();
-        if (Build.VERSION.SDK_INT >= 29) {
-            // SpeechRecognizer가 인식기 앱을 통해 마이크를 쓰므로 microphone 타입은
-            // 넣지 않습니다. 넣으면 안드로이드 14+에서 부팅·업데이트 후 백그라운드
-            // 재시작 때 SecurityException으로 딸기가 안 뜰 수 있습니다.
-            startForeground(1, n,
-                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
-        } else {
+        // SpeechRecognizer가 인식기 앱을 통해 마이크를 쓰므로 microphone 타입은
+        // 넣지 않습니다. specialUse 타입이 기기에서 거부되면, 포그라운드
+        // 계약을 못 지켜 앱이 중단되는 일이 없게 타입 없이 한 번 더 시도합니다.
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                startForeground(1, n,
+                        android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+            } else {
+                startForeground(1, n);
+            }
+        } catch (Exception e) {
+            recordCrash(this, "startForeground-typed", e);
             startForeground(1, n);
         }
     }
@@ -5214,6 +5257,16 @@ public class OverlayService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        try {
+            return onStartCommandInner(intent, flags, startId);
+        } catch (Throwable t) {
+            // 명령 하나가 죽어도 서비스와 접근성이 함께 중단되지 않게 합니다.
+            recordCrash(this, "overlay-onStartCommand", t);
+            return START_NOT_STICKY;
+        }
+    }
+
+    private int onStartCommandInner(Intent intent, int flags, int startId) {
         if (intent != null) {
             String action = intent.getAction();
             if (ACTION_STOP.equals(action)) {

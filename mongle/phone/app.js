@@ -505,9 +505,27 @@ function hideBubble() {
 
 // ---------- 음성 출력 ----------
 let koVoice = null;
+// 대파 AI 개성별 목소리: 기기 안내음 그대로 쓰지 않고 이름·등급에 맞는 높이·속도·여성 음성을 고른다.
+const DAEPA_VOICES = {
+  '루나': { pitch: 0.92, rate: 0.92, label: '귀족 여성 고양이' },
+  '토끼': { pitch: 1.28, rate: 1.0, label: '여성 귀여운 귀족' },
+  '딸기': { pitch: 1.38, rate: 1.04, label: '밝고 귀여운' },
+  '무파': { pitch: 1.18, rate: 1.0, label: '씩씩하고 따뜻한' },
+  '햇결': { pitch: 1.12, rate: 0.98, label: '햇빛처럼 밝은' },
+  '별결': { pitch: 1.02, rate: 0.94, label: '밤하늘처럼 차분한' },
+  '흙결': { pitch: 0.98, rate: 0.92, label: '흙처럼 편안한' },
+};
+function daepaVoice() {
+  const name = (typeof petName === 'function' ? petName() : '') || '';
+  if (DAEPA_VOICES[name]) return DAEPA_VOICES[name];
+  const ch = (store.character && store.character.id) || '';
+  if (/cat|고양이/.test(ch)) return DAEPA_VOICES['루나'];
+  if (/rabbit|토끼/.test(ch)) return DAEPA_VOICES['토끼'];
+  return DAEPA_VOICES['딸기'];
+}
 function pickVoice() {
   const vs = speechSynthesis.getVoices().filter((v) => v.lang && v.lang.startsWith('ko'));
-  koVoice = vs.find((v) => /yuna|유나/i.test(v.name)) || vs[0] || null;
+  koVoice = vs.find((v) => /yuna|유나|sora|소라|female|여성/i.test(v.name)) || vs[0] || null;
 }
 if ('speechSynthesis' in window) {
   pickVoice();
@@ -527,7 +545,7 @@ function talk(text) {
   const u = new SpeechSynthesisUtterance(clean);
   u.lang = 'ko-KR';
   if (koVoice) u.voice = koVoice;
-  u.rate = 1.02;
+  const vp = daepaVoice(); u.pitch = vp.pitch; u.rate = vp.rate;
   // 말이 끝날 때까지 듣기를 막는다. 긴 문장도 중간에 풀리지 않게 상한을 두지 않는다.
   talkMuteUntil = performance.now() + 700 + clean.length * 190;
   u.onend = u.onerror = () => {
@@ -5355,7 +5373,7 @@ for (const ev of ['touchend', 'touchcancel']) {
 pet.addEventListener('lostpointercapture', (e) => { if (!e.isTrusted) return; if (petPressed) resetPetPress(); });
 const ignoredPetPointers = new Set();
 let petIconTapUntil = 0;   // 딸기 아래 아이콘을 여는 터치와 딸기 누르기가 겹치지 않게
-const DOUBLE_TAP_MS = 450;
+const DOUBLE_TAP_MS = 650;   // 아이폰 클릭 간격이 늦어도 두 번 터치로 알아듣게
 // 누르기 횟수 판정만 따로 둔 순수 함수 (시뮬레이션으로 검사할 수 있게)
 function nextPetTap(state, now) {
   if (now < state.guardUntil) return { state, action: 'ignore' };   // 세 번째 누르기: 창도, 끊기도 없음
@@ -5375,11 +5393,12 @@ function reactPet() {
 }
 function listenPet() {
   dancePet();
+  voiceFails = 0;   // 직접 두 번 눌렀으면 지난 실패 때문에 키보드로 넘기지 않고 바로 듣는다
   wakeBlocked = false;   // 두 번 누르기는 한 번 듣기만 한다. 계속 듣기는 설정에서 이름 호출을 켠 경우에만
   if (pending || picking || learning) return;
   if (listening || cmdMode) { setFace('listen', 1200); say('듣고 있어요', { speak: false }); return; }   // 이미 듣는 중이면 두 번 눌러도 끊지 않는다
-  if ((voiceFails >= 2 || wakeDeaf) && !listening) { useKeyboardMic(); return; }   // 바로 듣기가 계속 안 되면 키보드 마이크로
-  if (!listening) setFace('listen', 1200);
+  if (wakeDeaf && !listening) { useKeyboardMic(); return; }
+  if (!listening) { setFace('listen', 1200); say('네!', { ms: 1200 }); setTimeout(() => { if (!listening) listen(); }, 650); return; }
   listen();
 }
 pet.addEventListener('pointerdown', (e) => {
