@@ -51,6 +51,7 @@ public class VoiceActivity extends Activity {
     private int busyRetryCount = 0;
     private int listenToken = 0;
     private boolean retryShown = false;
+    private boolean micGuideSpoken = false;
     private static final int REQ_MIC = 21;
     private String pendingCallWho;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -285,7 +286,11 @@ public class VoiceActivity extends Activity {
         retryButton.setVisibility(View.GONE);
         micSettingsButton.setVisibility(View.VISIBLE);
         closeButton.setVisibility(View.VISIBLE);
-        speak("이거 켜 주세요. 마이크예요. 아래 버튼을 누르면 켜는 화면으로 가요.");
+        // 권한 창에서 거부해 돌아와도 같은 안내를 소리로 반복하지 않습니다.
+        if (!micGuideSpoken) {
+            micGuideSpoken = true;
+            speak("이거 켜 주세요. 마이크예요. 아래 버튼을 누르면 켜는 화면으로 가요.");
+        }
     }
 
     @Override

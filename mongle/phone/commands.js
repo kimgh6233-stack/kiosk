@@ -121,6 +121,18 @@ function tidyMessage(m) {
   return s.trim();
 }
 
+// 민감한 내용은 기억·검색·되읽기·밖으로 보내기에서 모두 막는다.
+export function isSensitiveText(raw) {
+  const t = String(raw || '');
+  if (/(비밀번호|암호|인증\s*번호|보안\s*코드|일회용\s*코드|주민\s*등록|계좌\s*번호|카드\s*번호|api\s*키|api\s*key|비밀번호는|otp)/i.test(t)) return true;
+  if (/sk-ant-|sk-[A-Za-z0-9_-]{16,}/.test(t)) return true;
+  const digits = t.replace(/[^0-9]/g, '');
+  // 전화번호·카드·계좌처럼 긴 숫자 묶음 (버스 번호 4자리는 해당 없음)
+  if (/(?:\d[\s-]?){9,}\d/.test(t)) return true;
+  if (/(생년월일|주민번호)/.test(t) && digits.length >= 6) return true;
+  return false;
+}
+
 export function parseLocal(raw, opts = {}) {
   const text = raw.trim().replace(/[.!?]+$/, '');
   if (!text) return null;
@@ -158,8 +170,12 @@ export function parseLocal(raw, opts = {}) {
     }
   }
 
+  // 2-0) 카카오톡 안 검색은 웹 검색 창을 열지 않는다. 카톡을 여는 길만 안내한다.
+  m = text.match(/^(?:카카오톡|카톡)\s*(?:에서|으로|로)?\s*(.*?)\s*(?:좀\s*)?(?:검색해|검색 해|찾아)(?:줘|주세요|요)?$/);
+  if (m) return { action: 'kakao_search', query: (m[1] || '').replace(/\s*(?:을|를)$/, '').trim() };
+
   // 2) 검색: "유튜브에서 고양이 영상 검색해줘", "오늘 날씨 찾아줘"
-  m = text.match(/^(?:(카카오톡|카톡|크롬|사파리|유튜브|네이버)\s*(?:에서|으로|로)\s*)?(.+?)\s*(?:좀\s*)?(?:검색해|검색 해|찾아)/);
+  m = text.match(/^(?:(크롬|사파리|유튜브|네이버)\s*(?:에서|으로|로)\s*)?(.+?)\s*(?:좀\s*)?(?:검색해|검색 해|찾아)/);
   if (m) {
     const app = m[1] ? findApp(m[1]) : 'safari';
     const query = m[2].replace(/\s*(?:을|를)$/, '').trim();

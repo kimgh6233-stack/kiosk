@@ -103,6 +103,11 @@ public class OverlayService extends Service {
     private int sayGeneration = 0;
     private int moveGeneration = 0;
     private long lastTapUpAt = 0;
+    private long lastDoubleTapAt = 0;
+    private long lastMicGuideAt = 0;
+    // 작은 화면·가로·분할 화면에서는 창만 줄이지 않고 그림과 여백을 같이 줄입니다.
+    // 창만 줄이면 몸통과 귀가 창 경계에서 잘립니다.
+    private float petScale = 1f;
     private Runnable pendingSingleTap;
     private boolean dancing = false;
     private boolean moving = false;
@@ -203,7 +208,11 @@ public class OverlayService extends Service {
 
     private boolean overlayBlocked() {
         return foregroundHidden || sensitiveHidden
-                || ChatTapService.isSensitiveScreen();
+                || ChatTapService.isSensitiveScreen()
+                || (ChatTapService.isFinancePackageName(
+                        ChatTapService.lastForegroundPackage())
+                        && System.currentTimeMillis()
+                                - ChatTapService.foregroundAt() < 15000L);
     }
 
     private void applyOverlayVisibility() {
@@ -244,6 +253,64 @@ public class OverlayService extends Service {
 
     private int dp(float v) {
         return Math.round(v * getResources().getDisplayMetrics().density);
+    }
+
+    /** 캐릭터 크기 비율을 반영한 dp입니다. 보통 화면에서는 dp와 같습니다. */
+    private int sdp(float v) {
+        return Math.round(v * petScale
+                * getResources().getDisplayMetrics().density);
+    }
+
+    private void computePetScale() {
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        float density = Math.max(0.1f, dm.density);
+        float availW = (dm.widthPixels - dp(16)) / density;
+        float availH = (dm.heightPixels - dp(16)) / density;
+        petScale = Math.max(0.42f, Math.min(1f,
+                Math.min(availW / WIN_W_DP, availH / WIN_H_DP)));
+    }
+
+    /** 화면 크기에 맞춰 창·그림·여백을 같은 비율로 맞춥니다. */
+    private void applyWindowSize() {
+        computePetScale();
+        if (root != null) {
+            root.setPadding(sdp(PAD_X_DP), sdp(PAD_TOP_DP),
+                    sdp(PAD_X_DP), sdp(PAD_BOTTOM_DP));
+        }
+        if (pet != null) {
+            pet.setPivotX(sdp(PET_W_DP / 2f));
+            pet.setPivotY(sdp(PET_H_DP - 52));
+            android.view.ViewGroup.LayoutParams lp = pet.getLayoutParams();
+            if (lp != null) {
+                lp.width = sdp(PET_W_DP);
+                lp.height = sdp(PET_H_DP);
+                pet.setLayoutParams(lp);
+            }
+        }
+        if (params != null) {
+            params.width = sdp(WIN_W_DP);
+            params.height = sdp(WIN_H_DP);
+            params.x = clampX(params.x);
+            params.y = clampY(params.y);
+        }
+    }
+
+    /** 키보드가 뜨면 그 위로 비켜나 키보드를 가리지 않습니다. */
+    public static void dodgeKeyboard(int keyboardTop) {
+        OverlayService service = running;
+        if (service == null || service.destroyed) return;
+        service.handler.post(() -> {
+            if (service.destroyed || service.params == null
+                    || service.overlayBlocked() || service.touching) return;
+            int bottom = service.params.y + service.params.height;
+            if (bottom <= keyboardTop - service.dp(4)) return;
+            int targetY = service.clampY(keyboardTop - service.params.height
+                    - service.dp(8));
+            if (targetY == service.params.y) return;
+            service.restUntil = System.currentTimeMillis() + 20000;
+            service.animateTo(service.params.x, targetY, 450,
+                    service.sdp(18), null);
+        });
     }
 
     public static boolean isRunning() {
@@ -403,6 +470,8 @@ public class OverlayService extends Service {
         choiceQuestion.setTextSize(19);
         choiceQuestion.setTextColor(Color.rgb(60, 40, 35));
         choiceQuestion.setGravity(Gravity.CENTER);
+        choiceQuestion.setMaxWidth(Math.min(dp(300),
+                getResources().getDisplayMetrics().widthPixels - dp(48)));
         choiceQuestion.setLineSpacing(dp(4), 1f);
         choiceBox.addView(choiceQuestion);
         choiceBox.addView(choiceButton("말풍선으로 해 줄까?", "public"));
@@ -547,13 +616,14 @@ public class OverlayService extends Service {
     }
 
     private void buildOverlay() {
+        computePetScale();
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
 
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER_HORIZONTAL);
         root.setBackground(null);
-        root.setPadding(dp(PAD_X_DP), dp(PAD_TOP_DP), dp(PAD_X_DP), dp(PAD_BOTTOM_DP));
+        root.setPadding(sdp(PAD_X_DP), sdp(PAD_TOP_DP), sdp(PAD_X_DP), sdp(PAD_BOTTOM_DP));
         root.setClipChildren(false);
         root.setClipToPadding(false);
         root.setElevation(0f);
@@ -584,14 +654,14 @@ public class OverlayService extends Service {
         pet.setElevation(0f);
         pet.setOutlineProvider(null);
         setPetImage(R.drawable.idle);
-        pet.setPivotX(dp(PET_W_DP / 2));
-        pet.setPivotY(dp(PET_H_DP - 52));
+        pet.setPivotX(sdp(PET_W_DP / 2));
+        pet.setPivotY(sdp(PET_H_DP - 52));
         pet.setCameraDistance(dp(900));
         CharacterStore.Character savedCharacter = CharacterStore.saved(this);
         pet.setContentDescription(savedCharacter == null
                 ? NameStore.name(this) : NameStore.name(this) + " · " + savedCharacter.name);
         CharacterStore.applyCharacter(pet, savedCharacter, R.drawable.idle);
-        root.addView(pet, new LinearLayout.LayoutParams(dp(PET_W_DP), dp(PET_H_DP)));
+        root.addView(pet, new LinearLayout.LayoutParams(sdp(PET_W_DP), sdp(PET_H_DP)));
 
         // 대파 AI 고유 번호를 발 밑에 작게 적습니다.
         // 배정 저장된 번호가 있는 기기에서만 나오고, 터치는 막지 않습니다.
@@ -617,8 +687,8 @@ public class OverlayService extends Service {
                 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                 : WindowManager.LayoutParams.TYPE_PHONE;
         params = new WindowManager.LayoutParams(
-                dp(WIN_W_DP),
-                dp(WIN_H_DP),
+                sdp(WIN_W_DP),
+                sdp(WIN_H_DP),
                 type,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                         | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
@@ -669,18 +739,18 @@ public class OverlayService extends Service {
         badgeParams.gravity = Gravity.TOP | Gravity.START;
         badgeParams.dimAmount = 0f;
         DisplayMetrics dm = getResources().getDisplayMetrics();
-        // 아주 작은 화면·분할 화면에서도 창이 화면을 넘지 않게 합니다.
-        params.width = Math.min(dp(WIN_W_DP), Math.max(dp(160), dm.widthPixels - dp(16)));
-        params.height = Math.min(dp(WIN_H_DP), Math.max(dp(200), dm.heightPixels - dp(16)));
+        // 아주 작은 화면·분할 화면에서도 그림과 여백이 같이 줄어 잘리지 않습니다.
+        params.width = sdp(WIN_W_DP);
+        params.height = sdp(WIN_H_DP);
         SharedPreferences prefs = getSharedPreferences("dongchimi_pet", MODE_PRIVATE);
         float ratioX = prefs.getFloat("pet_x_ratio", -1f);
         float ratioY = prefs.getFloat("pet_y_ratio", -1f);
         int savedX = prefs.getInt("pet_x", -1);
         int savedY = prefs.getInt("pet_y", -1);
         params.x = clampX(ratioX >= 0 ? Math.round(ratioX * dm.widthPixels)
-                : savedX >= 0 ? savedX : dm.widthPixels - dp(WIN_W_DP) - dp(64));
+                : savedX >= 0 ? savedX : dm.widthPixels - params.width - dp(64));
         params.y = clampY(ratioY >= 0 ? Math.round(ratioY * dm.heightPixels)
-                : savedY >= 0 ? savedY : dm.heightPixels - dp(WIN_H_DP) - dp(96));
+                : savedY >= 0 ? savedY : dm.heightPixels - params.height - dp(96));
         // 투명한 여백은 터치가 아래 앱으로 통과하게 합니다.
         // 창이 커서 폰 화면의 큰 부분을 막지 않기 위해서입니다.
         // 기기가 막으면 지금처럼 창 전체가 터치를 받습니다.
@@ -699,7 +769,7 @@ public class OverlayService extends Service {
                                     .getField("touchableRegion").get(info);
                             region.getClass().getMethod("set", int.class, int.class,
                                             int.class, int.class)
-                                    .invoke(region, dp(80), dp(92), dp(168), dp(235));
+                                    .invoke(region, sdp(80), sdp(92), sdp(168), sdp(235));
                         }
                         return null;
                     });
@@ -822,9 +892,14 @@ public class OverlayService extends Service {
                             if (secondTap) {
                                 secondTap = false;
                                 lastTapUpAt = 0;
+                                lastDoubleTapAt = now;
                                 // 두 번 누르면 큰 창 없이 그 자리에서 바로 듣습니다.
                                 // 4초 이상 꾹 누를 때만 설정 창이 나옵니다.
                                 startInlineListening();
+                            } else if (now - lastDoubleTapAt < 1500) {
+                                // 세 번 눌러도 창을 열거나 춤을 끼워 넣지 않습니다.
+                                lastTapUpAt = 0;
+                                restUntil = now + DOUBLE_TAP_MS + 400;
                             } else {
                                 lastTapUpAt = now;
                                 restUntil = now + DOUBLE_TAP_MS + 400;
@@ -848,6 +923,11 @@ public class OverlayService extends Service {
                         // 시스템이 터치를 가져간 경우입니다. 누른 것으로 치지 않습니다.
                         touching = false;
                         secondTap = false;
+                        lastTapUpAt = 0;
+                        if (pendingSingleTap != null) {
+                            handler.removeCallbacks(pendingSingleTap);
+                            pendingSingleTap = null;
+                        }
                         handler.removeCallbacks(longPress); handler.removeCallbacks(longPressHint);
                         setPetImage(R.drawable.idle);
                         if (moved) {
@@ -873,8 +953,8 @@ public class OverlayService extends Service {
         boolean home = fg != null && !fg.isEmpty() && (fg.contains("launcher")
                 || fg.contains("home") || fg.equals(getPackageName()));
         if (!home) return;
-        int targetX = clampX(Math.round(rawX) - dp(WIN_W_DP) / 2);
-        int targetY = clampY(Math.round(rawY) - dp(PAD_TOP_DP + PET_H_DP / 2));
+        int targetX = clampX(Math.round(rawX) - sdp(WIN_W_DP) / 2);
+        int targetY = clampY(Math.round(rawY) - sdp(PAD_TOP_DP + PET_H_DP / 2));
         if (Math.abs(targetX - params.x) < dp(24)
                 && Math.abs(targetY - params.y) < dp(24)) return;
         dancing = false;
@@ -945,7 +1025,7 @@ public class OverlayService extends Service {
         // 창 전체가 화면 안에 남게 합니다. 창 일부라도 화면 밖으로 나가면
         // 흔들릴 때 몸통 양옆과 귀가 잘려 보이기 때문입니다.
         int min = dp(8);
-        int winW = params != null && params.width > 0 ? params.width : dp(WIN_W_DP);
+        int winW = params != null && params.width > 0 ? params.width : sdp(WIN_W_DP);
         int max = w - winW - dp(8);
         return Math.max(min, Math.min(x, Math.max(min, max)));
     }
@@ -953,7 +1033,7 @@ public class OverlayService extends Service {
     private int clampY(int y) {
         int h = getResources().getDisplayMetrics().heightPixels;
         int min = dp(8);
-        int winH = params != null && params.height > 0 ? params.height : dp(WIN_H_DP);
+        int winH = params != null && params.height > 0 ? params.height : sdp(WIN_H_DP);
         int max = h - winH - dp(8);
         return Math.max(min, Math.min(y, Math.max(min, max)));
     }
@@ -998,12 +1078,10 @@ public class OverlayService extends Service {
         super.onConfigurationChanged(newConfig);
         // 화면을 돌리거나 접었다 펴도 딸기가 화면 밖에 남지 않게 합니다.
         if (params != null) {
-            DisplayMetrics dm = getResources().getDisplayMetrics();
-            params.width = Math.min(dp(WIN_W_DP), Math.max(dp(160), dm.widthPixels - dp(16)));
-            params.height = Math.min(dp(WIN_H_DP), Math.max(dp(200), dm.heightPixels - dp(16)));
-            params.x = clampX(params.x);
-            params.y = clampY(params.y);
+            applyWindowSize();
             safeUpdate();
+            int kb = ChatTapService.keyboardTop();
+            if (kb > 0) dodgeKeyboard(kb);
         }
     }
 
@@ -1068,9 +1146,17 @@ public class OverlayService extends Service {
     private void scheduleWander() {
         handler.postDelayed(() -> {
             if (destroyed) return;
-            if (!touching && !dancing && !moving && !acting && !overlayBlocked()
+            if (overlayBlocked()) {
+                applyOverlayVisibility();
+            } else if (!touching && !dancing && !moving && !acting
                     && screenOn() && System.currentTimeMillis() >= restUntil) {
-                chooseContextAction();
+                int kb = ChatTapService.keyboardTop();
+                if (kb > 0 && params != null
+                        && params.y + params.height > kb - dp(4)) {
+                    dodgeKeyboard(kb);
+                } else {
+                    chooseContextAction();
+                }
             }
             scheduleWander();
         }, 4000 + random.nextInt(3500));
@@ -1104,6 +1190,7 @@ public class OverlayService extends Service {
             return;
         }
         if (isNightOrCharging()) {
+            if (root != null) root.animate().scaleX(1f).scaleY(1f).setDuration(300).start();
             contextMode = "sleepy";
             contextPackage = pkg;
             restUntil = System.currentTimeMillis() + 25000 + random.nextInt(20000);
@@ -1111,6 +1198,8 @@ public class OverlayService extends Service {
             return;
         }
         if (!home) {
+            // 영상 앱 모서리에서 작아진 크기가 다른 앱까지 남지 않게 합니다.
+            if (root != null) root.animate().scaleX(1f).scaleY(1f).setDuration(300).start();
             // 그 밖의 앱에서는 본문을 가리지 않게 제자리에서 작게 반응만 합니다.
             contextMode = "other";
             contextPackage = pkg;
@@ -1172,9 +1261,9 @@ public class OverlayService extends Service {
             return;
         }
         DisplayMetrics dm = getResources().getDisplayMetrics();
-        int targetX = clampX(dm.widthPixels - dp(WIN_W_DP) - dp(4));
+        int targetX = clampX(dm.widthPixels - sdp(WIN_W_DP) - dp(4));
         // 아래 자막 줄과 내비게이션 바를 피해서 조금 위에 앉습니다.
-        int targetY = clampY(dm.heightPixels - dp(WIN_H_DP) - dp(96));
+        int targetY = clampY(dm.heightPixels - sdp(WIN_H_DP) - dp(96));
         say(message, false, 2600);
         animateTo(targetX, targetY, 1100, dp(18), () -> {
             if (root != null) {
@@ -1322,8 +1411,8 @@ public class OverlayService extends Service {
     private void goSitOnObject() {
         int[] cell = objectCell();
         // 창 여백을 빼고 캐릭터 발이 물체 위쪽에 닿는 자리입니다.
-        int targetX = clampX(cell[0] - dp(WIN_W_DP) / 2);
-        int targetY = clampY(cell[1] - dp(PAD_TOP_DP + PET_H_DP - VIS_INSET_BOTTOM_DP) + dp(14));
+        int targetX = clampX(cell[0] - sdp(WIN_W_DP) / 2);
+        int targetY = clampY(cell[1] - sdp(PAD_TOP_DP + PET_H_DP - VIS_INSET_BOTTOM_DP) + dp(14));
         long duration = 1100 + random.nextInt(900);
         animateTo(targetX, targetY, duration, dp(24), () -> {
             if (random.nextInt(100) < 35) say("여기 앉을게요.", false, 1400);
@@ -1356,7 +1445,7 @@ public class OverlayService extends Service {
         }
         int steps = 3 + random.nextInt(3);
         int startRow = down ? random.nextInt(Math.max(1, rows - steps)) : steps + random.nextInt(Math.max(1, rows - steps));
-        int baseX = clampX(col * cellW + cellW / 2 - dp(WIN_W_DP) / 2);
+        int baseX = clampX(col * cellW + cellW / 2 - sdp(WIN_W_DP) / 2);
         stairStep(baseX, gridTop, cellH, startRow, down ? 1 : -1, steps, 0);
     }
 
@@ -1364,7 +1453,7 @@ public class OverlayService extends Service {
         if (destroyed || touching) return;
         acting = true;
         int topY = gridTop + row * cellH + dp(10);
-        int targetY = clampY(topY - dp(PAD_TOP_DP + PET_H_DP - VIS_INSET_BOTTOM_DP) + dp(14));
+        int targetY = clampY(topY - sdp(PAD_TOP_DP + PET_H_DP - VIS_INSET_BOTTOM_DP) + dp(14));
         // 계단 한 칸 옆으로 살짝 옮겨 디디는 느낌을 줍니다.
         int targetX = clampX(baseX + (done % 2 == 0 ? 0 : dp(18)));
         animateTo(targetX, targetY, 420, dp(16), () -> {
@@ -1413,10 +1502,10 @@ public class OverlayService extends Service {
         int[] cell = objectCell();
         DisplayMetrics dm = getResources().getDisplayMetrics();
         boolean toRight = cell[0] < dm.widthPixels / 2;
-        int startX = clampX(cell[0] + (toRight ? -dp(WIN_W_DP) - dp(10) : dp(10)));
-        int startY = clampY(cell[2] - dp(WIN_H_DP) / 2);
+        int startX = clampX(cell[0] + (toRight ? -sdp(WIN_W_DP) - dp(10) : dp(10)));
+        int startY = clampY(cell[2] - sdp(WIN_H_DP) / 2);
         animateTo(startX, startY, 800 + random.nextInt(500), dp(18), () -> {
-            int landX = clampX(cell[0] + (toRight ? dp(10) : -dp(WIN_W_DP) - dp(10)));
+            int landX = clampX(cell[0] + (toRight ? dp(10) : -sdp(WIN_W_DP) - dp(10)));
             // 점프하며 놀 땐 방긋 웃는 표정입니다.
             setPetImage(R.drawable.happy);
             if (random.nextInt(100) < 35) say("폴짝!", false, 900);
@@ -1441,8 +1530,8 @@ public class OverlayService extends Service {
         int[] cell = objectCell();
         DisplayMetrics dm = getResources().getDisplayMetrics();
         boolean pushRight = cell[0] < dm.widthPixels / 2;
-        int nearX = clampX(cell[0] + (pushRight ? -dp(WIN_W_DP) + dp(16) : -dp(16)));
-        int nearY = clampY(cell[2] - dp(WIN_H_DP) / 2);
+        int nearX = clampX(cell[0] + (pushRight ? -sdp(WIN_W_DP) + dp(16) : -dp(16)));
+        int nearY = clampY(cell[2] - sdp(WIN_H_DP) / 2);
         animateTo(nearX, nearY, 900 + random.nextInt(600), dp(18), () -> {
             if (destroyed || pet == null || touching) return;
             acting = true;
@@ -1480,8 +1569,8 @@ public class OverlayService extends Service {
         int[] cell = objectCell();
         DisplayMetrics dm = getResources().getDisplayMetrics();
         boolean passLeft = cell[0] > dm.widthPixels / 2;
-        int nearX = clampX(cell[0] + (passLeft ? -dp(WIN_W_DP) - dp(30) : dp(30)));
-        int nearY = clampY(cell[2] - dp(WIN_H_DP) / 2);
+        int nearX = clampX(cell[0] + (passLeft ? -sdp(WIN_W_DP) - dp(30) : dp(30)));
+        int nearY = clampY(cell[2] - sdp(WIN_H_DP) / 2);
         animateTo(nearX, nearY, 900 + random.nextInt(700), dp(18), () -> {
             // 물체에 스치듯 몸을 기울이며 비켜 갑니다. 가끔 부딪혀 아파해요.
             if (random.nextInt(100) < 5) bumpPain(passLeft);
@@ -1495,8 +1584,8 @@ public class OverlayService extends Service {
         DisplayMetrics dm = getResources().getDisplayMetrics();
         int w = dm.widthPixels;
         int h = dm.heightPixels;
-        int petW = dp(WIN_W_DP);
-        int petH = dp(WIN_H_DP);
+        int petW = sdp(WIN_W_DP);
+        int petH = sdp(WIN_H_DP);
         int margin = w < dp(500) ? dp(8) : dp(42);
         // 가장자리만이 아니라 바탕화면 전체를 자유롭게 다닙니다.
         int spanX = Math.max(1, w - petW - margin * 2);
@@ -1511,12 +1600,15 @@ public class OverlayService extends Service {
         }
         int distanceDp = Math.round((float) Math.hypot(targetX - params.x, targetY - params.y)
                 / getResources().getDisplayMetrics().density);
-        long duration = run
+        // 멀면 뛰고 가까우면 걷습니다. 무작위 뛰기가 가까운 거리까지
+        // 뛰거나 먼 거리를 천천히 걷지 않게 거리로 정합니다.
+        boolean effectiveRun = distanceDp > 190;
+        long duration = effectiveRun
                 ? Math.max(650, Math.min(1500, 520 + distanceDp * 2L))
-                : Math.max(1400, Math.min(3200, 1100 + distanceDp * 5L));
+                : Math.max(700, Math.min(1600, 500 + distanceDp * 5L));
         final boolean hitsEdge = targetX <= margin + dp(4) || targetX >= w - petW - margin - dp(4)
                 || targetY <= top + dp(4);
-        animateTo(targetX, targetY, duration, run ? dp(30) : dp(15), () -> {
+        animateTo(targetX, targetY, duration, effectiveRun ? dp(30) : dp(15), () -> {
             if (hitsEdge && random.nextInt(100) < 5) bumpPain(params.x > w / 2);
         });
     }
@@ -1543,16 +1635,20 @@ public class OverlayService extends Service {
         // 허공이 아니라 아이콘·큰 글자 블록 가장자리에 손이 닿아 부딪히는 자리에 섭니다.
         boolean fromLeft = iconCenterX > w / 2;
         int blockHalf = Math.min(cellW, dp(64)) / 2;
-        int petVisualRight = dp(PAD_X_DP + PET_W_DP - VIS_INSET_X_DP);
-        int petVisualLeft = dp(PAD_X_DP + VIS_INSET_X_DP);
+        int petVisualRight = sdp(PAD_X_DP + PET_W_DP - VIS_INSET_X_DP);
+        int petVisualLeft = sdp(PAD_X_DP + VIS_INSET_X_DP);
         int targetX = clampX(fromLeft
                 ? iconCenterX - blockHalf - petVisualRight - dp(14)
                 : iconCenterX + blockHalf - petVisualLeft + dp(14));
-        int targetY = clampY(iconCenterY - dp(PAD_TOP_DP) - dp(PET_H_DP) / 2);
+        int targetY = clampY(iconCenterY - sdp(PAD_TOP_DP) - sdp(PET_H_DP) / 2);
         int distanceDp = Math.round((float) Math.hypot(targetX - params.x, targetY - params.y)
                 / getResources().getDisplayMetrics().density);
-        long duration = Math.max(900, Math.min(2400, 800 + distanceDp * 4L));
-        animateTo(targetX, targetY, duration, dp(20), () -> tapAppIconPlay(fromLeft));
+        boolean runIcon = distanceDp > 190;
+        long duration = runIcon
+                ? Math.max(650, Math.min(1500, 520 + distanceDp * 2L))
+                : Math.max(700, Math.min(1500, 500 + distanceDp * 5L));
+        animateTo(targetX, targetY, duration, runIcon ? dp(30) : dp(15),
+                () -> tapAppIconPlay(fromLeft));
     }
 
     private void tapAppIconPlay(boolean towardRight) {
@@ -1609,12 +1705,16 @@ public class OverlayService extends Service {
                 handler.postDelayed(() -> goTapChat(name, attempt + 1), 700);
                 return;
             }
-            if (attempt == 3 && tapper.openSearchAndType(name.trim())) {
-                say(name.trim() + " 검색해 드릴게요.", true, 3000);
+            if ((attempt == 3 || attempt == 4)
+                    && tapper.openSearchAndType(name.trim())) {
+                // 3번째에 검색 버튼만 눌렀다면 4번째에 열린 검색칸에 입력합니다.
+                if (attempt == 3) {
+                    say(name.trim() + " 검색해 드릴게요.", true, 3000);
+                }
                 handler.postDelayed(() -> goTapChat(name, attempt + 1), 1600);
                 return;
             }
-            if (attempt > 3 && attempt < 7) {
+            if (attempt > 3 && attempt < 8) {
                 handler.postDelayed(() -> goTapChat(name, attempt + 1), 900);
                 return;
             }
@@ -1622,13 +1722,17 @@ public class OverlayService extends Service {
             return;
         }
         // 딸기 손이 채팅 줄 가운데에 닿는 자리에 섭니다.
-        int targetX = clampX(bounds.centerX() - dp(WIN_W_DP) / 2);
-        int targetY = clampY(bounds.centerY() - dp(PAD_TOP_DP) - dp(PET_H_DP) / 2);
+        int targetX = clampX(bounds.centerX() - sdp(WIN_W_DP) / 2);
+        int targetY = clampY(bounds.centerY() - sdp(PAD_TOP_DP) - sdp(PET_H_DP) / 2);
         int distanceDp = Math.round((float) Math.hypot(targetX - params.x, targetY - params.y)
                 / getResources().getDisplayMetrics().density);
-        long duration = Math.max(700, Math.min(2200, 650 + distanceDp * 4L));
+        boolean runChat = distanceDp > 190;
+        long duration = runChat
+                ? Math.max(650, Math.min(1500, 520 + distanceDp * 2L))
+                : Math.max(700, Math.min(1500, 500 + distanceDp * 5L));
         say(name.trim() + ", 찾았어요!", true, duration + 400);
-        animateTo(targetX, targetY, duration, dp(22), () -> tapChatPlay(name.trim(), bounds));
+        animateTo(targetX, targetY, duration, runChat ? dp(30) : dp(15),
+                () -> tapChatPlay(name.trim(), bounds));
     }
 
     private void tapChatPlay(String name, android.graphics.Rect bounds) {
@@ -1684,8 +1788,8 @@ public class OverlayService extends Service {
                 say("재생하고 있어요.", false, 1800);
                 return;
             }
-            int targetX = clampX(play.centerX() - dp(WIN_W_DP) / 2);
-            int targetY = clampY(play.centerY() - dp(PAD_TOP_DP) - dp(PET_H_DP) / 2);
+            int targetX = clampX(play.centerX() - sdp(WIN_W_DP) / 2);
+            int targetY = clampY(play.centerY() - sdp(PAD_TOP_DP) - sdp(PET_H_DP) / 2);
             animateTo(targetX, targetY, 800, dp(22), () -> {
                 if (destroyed || pet == null) return;
                 float face = facingLeft ? -1f : 1f;
@@ -1719,9 +1823,9 @@ public class OverlayService extends Service {
             return;
         }
         DisplayMetrics dm = getResources().getDisplayMetrics();
-        int targetX = clampX(dm.widthPixels / 2 - dp(WIN_W_DP) / 2);
+        int targetX = clampX(dm.widthPixels / 2 - sdp(WIN_W_DP) / 2);
         int targetY = clampY(down
-                ? dm.heightPixels - dp(WIN_H_DP) - dp(30)
+                ? dm.heightPixels - sdp(WIN_H_DP) - dp(30)
                 : dp(30));
         say(down ? "아래로 가서 점프점프 할게요!" : "위로 가서 점프점프 할게요!", true, 2600);
         animateTo(targetX, targetY, 900, dp(26), () -> jumpScroll(down, 4));
@@ -1974,6 +2078,7 @@ public class OverlayService extends Service {
             setPetImage(directionImageFromAngle(facingAngleDeg));
         }
         final int[] lastImage = {directionImageFromAngle(facingAngleDeg)};
+        final long[] lastStepAt = {System.currentTimeMillis()};
         Runnable step = new Runnable() {
             @Override
             public void run() {
@@ -1991,7 +2096,10 @@ public class OverlayService extends Service {
                 double diff = targetAngle - facingAngleDeg;
                 while (diff >= 180) diff -= 360;
                 while (diff < -180) diff += 360;
-                double maxTurn = 540.0 * 16.0 / 1000.0; // 한 프레임에 도는 최대 각도
+                long nowMs = System.currentTimeMillis();
+                long frameMs = Math.max(1L, Math.min(80L, nowMs - lastStepAt[0]));
+                lastStepAt[0] = nowMs;
+                double maxTurn = 540.0 * frameMs / 1000.0;
                 if (Math.abs(diff) <= maxTurn) facingAngleDeg = targetAngle;
                 else facingAngleDeg += Math.signum(diff) * maxTurn;
                 int image = directionImageFromAngle(facingAngleDeg);
@@ -2053,8 +2161,15 @@ public class OverlayService extends Service {
         dancing = false;
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
                 != PackageManager.PERMISSION_GRANTED) {
-            say("이거 켜 주세요. 마이크예요. 꾹 눌러 설정에서 켜 주세요.", true, 5000);
-            showVoiceFallbackChoice();
+            long now = System.currentTimeMillis();
+            if (now - lastMicGuideAt < 30000L) {
+                // 마이크 안내와 선택지를 짧은 시간에 반복해 띄우지 않습니다.
+                say("마이크가 꺼져 있어요.", false, 2600);
+            } else {
+                lastMicGuideAt = now;
+                say("이거 켜 주세요. 마이크예요. 꾹 눌러 설정에서 켜 주세요.", true, 5000);
+                showVoiceFallbackChoice();
+            }
             return;
         }
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
@@ -2177,6 +2292,14 @@ public class OverlayService extends Service {
             inlineListening = true;
             refreshListenBadge();
             inlineRecognizer.startListening(i);
+            // 인식기가 응답 없이 멈추면 듣는 중 상태가 영원히 남지 않게 합니다.
+            handler.postDelayed(() -> {
+                if (generation == listenGeneration && inlineListening
+                        && !inlineHandled && !destroyed) {
+                    inlineListening = false;
+                    inlineMissed();
+                }
+            }, 15000);
         } catch (Exception e) {
             say("음성 인식을 열지 못했어요. 다시 두 번 눌러 주세요.", true, 4000);
             finishInlineListening();
@@ -2313,6 +2436,12 @@ public class OverlayService extends Service {
             wakeListening = true;
             refreshListenBadge();
             wakeRecognizer.startListening(i);
+            handler.postDelayed(() -> {
+                if (generation == wakeGeneration && wakeListening && !destroyed) {
+                    stopWakeListening();
+                    scheduleWakeRetry(2000);
+                }
+            }, 25000);
         } catch (Exception e) {
             wakeListening = false;
             refreshListenBadge();
@@ -2376,8 +2505,9 @@ public class OverlayService extends Service {
     private boolean wakeHeard(ArrayList<String> heard, boolean isFinal) {
         if (overlayBlocked()) return false;
         String name = NameStore.name(this).replace(" ", "");
-        String[] wakes = {"동치미야", "동치아", "동치야", "동치미", "몽글이야",
-                "몽글아", "몽글이", "딸기야", name + "야", name + "아"};
+        String[] wakes = {"동치미야", "동치미아", "몽글이야", "딸기야",
+                name + "야", name + "아", "동치아", "동치야", "몽글아",
+                "딸기아", "동치미", "몽글이", "딸기", "몽글", name};
         for (String text : heard) {
             if (text == null) continue;
             String flat = text.replace(" ", "");
@@ -2473,6 +2603,8 @@ public class OverlayService extends Service {
         q.setTextSize(18);
         q.setTextColor(Color.rgb(60, 40, 35));
         q.setGravity(Gravity.CENTER);
+        q.setMaxWidth(Math.min(dp(300),
+                getResources().getDisplayMetrics().widthPixels - dp(48)));
         choiceBox.addView(q);
         choiceBox.addView(fallbackButton("카카오톡 열어 줘"));
         choiceBox.addView(fallbackButton("네이버 검색해 줘"));
@@ -2849,7 +2981,7 @@ public class OverlayService extends Service {
                 // 딸기가 통통 뛰며 가운데로 가서 앱을 엽니다.
                 int w = getResources().getDisplayMetrics().widthPixels;
                 int h = getResources().getDisplayMetrics().heightPixels;
-                animateTo(clampX(w / 2 - dp(WIN_W_DP) / 2), clampY(h / 2 - dp(WIN_H_DP) / 2), 650);
+                animateTo(clampX(w / 2 - sdp(WIN_W_DP) / 2), clampY(h / 2 - sdp(WIN_H_DP) / 2), 650);
                 // 실제 앱 열기는 앞에 있는 음성 화면이 합니다.
                 // 뒤에서 앱을 여는 제한에 걸리지 않게 하기 위해서입니다.
             }

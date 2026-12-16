@@ -1166,3 +1166,14 @@ body.keyboard-open #listen-state.blocked:not(.quiet) {
   top: calc(env(safe-area-inset-top) + 8px);
   max-width: calc(100vw - 28px);
 }
+
+/* v59 후보: 귀·몸통이 흔들릴 때 잘리지 않게 딸기 상자는 넘침을 자르지 않는다. */
+#pet, #flip, #hop { overflow: visible; }
+@media (max-width: 360px) {
+  #bubble, #bubble.has-field { max-width: calc(100vw - 20px); }
+  #ask { left: 8px; right: 8px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .sheet { max-height: 94dvh; }
+  #bubble { max-width: min(340px, calc(100vw - 24px)); }
+}

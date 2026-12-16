@@ -9,6 +9,7 @@ import android.graphics.Rect;
 import android.provider.Settings;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
 
 import java.util.List;
 
@@ -27,6 +28,52 @@ public class ChatTapService extends AccessibilityService {
     // 금융·결제·비밀번호 화면에서는 캐릭터와 음성, 화면 읽기와 누르기를 모두 멈춥니다.
     private static volatile boolean sensitiveScreen = false;
     private long lastSensitiveCheckAt = 0L;
+    private long lastKeyboardCheckAt = 0L;
+    // 키보드 위쪽 자리입니다. 딸기가 키보드를 가리지 않게 비켜날 때 씁니다.
+    private static volatile int keyboardTop = -1;
+    private static volatile long foregroundAt = 0L;
+
+    public static long foregroundAt() {
+        return foregroundAt;
+    }
+
+    public static int keyboardTop() {
+        return keyboardTop;
+    }
+
+    /** 마지막으로 본 앞에 있는 앱입니다. 화면을 다시 읽지 않습니다. */
+    public static String lastForegroundPackage() {
+        return foregroundPackage;
+    }
+
+    /** 키보드 창이 떠 있으면 그 위쪽 자리를 재서 오버레이에 알립니다. */
+    private void updateKeyboardTop() {
+        long now = System.currentTimeMillis();
+        if (now - lastKeyboardCheckAt < 300L) return;
+        lastKeyboardCheckAt = now;
+        int top = -1;
+        try {
+            java.util.List<AccessibilityWindowInfo> windows = getWindows();
+            if (windows != null) {
+                for (AccessibilityWindowInfo w : windows) {
+                    if (w != null
+                            && w.getType() == AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
+                        Rect r = new Rect();
+                        w.getBoundsInScreen(r);
+                        if (r.height() > 0 && r.top > 0) top = r.top;
+                    }
+                    if (w != null) {
+                        try { w.recycle(); } catch (Exception ignored) { }
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        if (top != keyboardTop) {
+            keyboardTop = top;
+            if (top > 0) OverlayService.dodgeKeyboard(top);
+        }
+    }
 
     public static boolean isSensitiveScreen() {
         return sensitiveScreen;
@@ -46,6 +93,7 @@ public class ChatTapService extends AccessibilityService {
             if (current != null && !current.isEmpty()
                     && !current.equals(service.getPackageName())) {
                 foregroundPackage = current;
+                foregroundAt = System.currentTimeMillis();
                 return current;
             }
         }
@@ -83,8 +131,13 @@ public class ChatTapService extends AccessibilityService {
     public void onAccessibilityEvent(AccessibilityEvent event) {
         if (event == null) return;
         int type = event.getEventType();
+        if (type == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
+            updateKeyboardTop();
+            return;
+        }
         if (type != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
                 && type != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) return;
+        updateKeyboardTop();
         CharSequence pkgCs = event.getPackageName();
         String pkg = pkgCs == null ? "" : pkgCs.toString();
         // 키보드와 시스템 창이 떠도 그 아래 금융·결제 화면 상태는 유지합니다.
@@ -93,7 +146,10 @@ public class ChatTapService extends AccessibilityService {
             setSensitiveScreen(false);
             return;
         }
-        if (!pkg.isEmpty()) foregroundPackage = pkg;
+        if (!pkg.isEmpty()) {
+            foregroundPackage = pkg;
+            foregroundAt = System.currentTimeMillis();
+        }
         // 화면 글자를 모으거나 저장하지 않고, 민감한 화면인지 여부만 판정합니다.
         evaluateSensitiveScreen(
                 type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED);
@@ -161,12 +217,14 @@ public class ChatTapService extends AccessibilityService {
 
     @Override
     public void onInterrupt() {
+        keyboardTop = -1;
     }
 
     @Override
     public boolean onUnbind(android.content.Intent intent) {
         if (running == this) running = null;
         foregroundPackage = "";
+        keyboardTop = -1;
         setSensitiveScreen(false);
         return super.onUnbind(intent);
     }

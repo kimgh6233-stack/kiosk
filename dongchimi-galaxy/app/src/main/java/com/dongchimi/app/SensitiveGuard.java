@@ -24,7 +24,9 @@ public final class SensitiveGuard {
             "카드번호", "계좌비밀번호", "결제비밀번호", "간편비밀번호", "인증번호입력",
             "인증번호를입력", "보안카드", "주민등록번호", "비밀번호입력",
             "비밀번호를입력", "결제인증", "간편결제인증", "본인인증번호",
-            "cardnumber", "cardno", "cvv", "cvc", "otp", "password"
+            "cardnumber", "cardno", "cvv", "cvc", "otp", "password",
+            "결제하기", "결제창", "간편결제", "카드결제", "송금하기",
+            "이체하기", "본인인증", "인증하기"
     };
 
     private SensitiveGuard() {
@@ -58,8 +60,10 @@ public final class SensitiveGuard {
             }
         }
         // "비밀번호는 ..."처럼 값을 직접 말하는 형태도 기억하거나 되읽지 않습니다.
-        if ((flat.contains("비밀번호는") || flat.contains("비밀번호:")
-                || flat.contains("비밀번호="))
+        // compact()가 콜론을 지우므로 콜론·등호는 원문에서 봅니다.
+        String spaced = value.replace(" ", "").toLowerCase(java.util.Locale.US);
+        if ((flat.contains("비밀번호는") || spaced.contains("비밀번호:")
+                || spaced.contains("비밀번호="))
                 && flat.length() > "비밀번호는".length() + 2) {
             return true;
         }

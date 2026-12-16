@@ -426,7 +426,9 @@ public class Commands {
                 || (kakaoForeground && flat.contains("검색")))
                 && (flat.contains("눌러") || flat.contains("열어") || flat.contains("들어가")
                 || flat.contains("검색"))) {
-            String who = flat.replace("딸기야", "").replace("동치미야", "").replace("동치야", "").replace("동치미", "").replace("동치아", "").replace("몽글아", "").replace("몽글이야", "").replace("몽글이", "").replace("몽글아", "")
+            String given = NameStore.name(ctx).replace(" ", "");
+            String who = flat.replace(given + "야", "").replace(given + "아", "")
+                    .replace("딸기야", "").replace("동치미야", "").replace("동치야", "").replace("동치미", "").replace("동치아", "").replace("몽글아", "").replace("몽글이야", "").replace("몽글이", "").replace("몽글아", "")
                     .replace("카카오톡에서", "").replace("카톡에서", "")
                     .replace("카카오톡", "").replace("카톡", "")
                     .replace("채팅방", "").replace("채팅창", "").replace("채팅", "")
@@ -449,7 +451,9 @@ public class Commands {
         // "토스증권 눌러줘", "친누나 톡 쳐줘": 화면에서 그 이름을 찾아 톡 치고 열어 줍니다.
         // 학습시키는 거라, 자주 누르는 이름과 자리는 기기 안에만 기억합니다.
         {
-            String tapFlat = flat.replace("딸기야", "").replace("동치미야", "").replace("동치야", "").replace("동치미", "").replace("동치아", "").replace("몽글아", "").replace("몽글이야", "").replace("몽글이", "").replace("몽글아", "");
+            String given2 = NameStore.name(ctx).replace(" ", "");
+            String tapFlat = flat.replace(given2 + "야", "").replace(given2 + "아", "")
+                    .replace("딸기야", "").replace("동치미야", "").replace("동치야", "").replace("동치미", "").replace("동치아", "").replace("몽글아", "").replace("몽글이야", "").replace("몽글이", "").replace("몽글아", "");
             String tapName = null;
             for (String suffix : new String[]{"톡쳐줘", "톡쳐", "눌러줘", "눌러", "쳐줘"}) {
                 if (tapFlat.endsWith(suffix) && tapFlat.length() > suffix.length()) {
