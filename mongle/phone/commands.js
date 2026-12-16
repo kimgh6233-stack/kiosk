@@ -138,7 +138,8 @@ export function isSensitiveText(raw) {
   if (digitWords && digitWords.length >= 6) return true;
   if (/(생년월일|주민\s*번호|주민번호)/.test(t) && digitWords && digitWords.length >= 4) return true;
   if (/(?:공|영|일|이|삼|사|오|육|륙|칠|팔|구){8,}/.test(t.replace(/[\s,]/g, ''))) return true;
-  if (/(비밀번호|암호|인증\s*번호|보안\s*코드|일회용\s*코드|주민\s*등록|계좌\s*번호|카드\s*번호|api\s*키|api\s*key|otp)/i.test(t)) return true;
+  if (/(비밀번호|암호|인증\s*번호|보안\s*코드|일회용\s*코드|주민\s*등록|계좌\s*번호|카드\s*번호|api\s*키|api\s*key|otp|cvc|cvv|시드\s*문구|니모닉|개인\s*키|복구\s*문구|seed\s*phrase|private\s*key|여권\s*번호|운전면허\s*번호)/i.test(t)) return true;
+  if (/\b[A-Z]\d{8}\b/.test(t) && /(여권|passport)/i.test(t)) return true;   // 여권번호 꼴
   // 영어 비밀번호 말하기: "password is ...", "password: ...", "passcode is ..."
   if (/\b(password|passwd|passcode)\s*(is|:|=)/i.test(t)) return true;
   if (/sk-ant-|sk-[A-Za-z0-9_-]{16,}/.test(t)) return true;
@@ -194,6 +195,8 @@ export function parseLocal(raw, opts = {}) {
   // 기억 명령은 앱 이름보다 먼저 ("카톡은 자주 써 기억해줘"가 앱 열기로 새지 않게)
   const memo = parseMemory(text);
   if (memo) return memo;
+  // 로또·복권 당첨 번호는 예측하지 않는다. 버스 번호로 오인하지도 않는다.
+  if (/(로또|복권|당첨\s*번호)/.test(text) && /(번호|뽑|예측|당첨|알려|추천)/.test(text)) return { action: 'lotto_guard' };
   // 카톡으로 보낼 문장 속 숫자·말은 타이머·계산으로 오인하지 않는다.
   const feat = /(카카오톡|카톡)/.test(text) && /(보내|전해|전송|남겨)/.test(text) ? null : parseDaepaFeature(text);
   if (feat) return feat;
@@ -210,6 +213,11 @@ export function parseLocal(raw, opts = {}) {
     if (sub) return sub;
   }
 
+  const later = text.match(/^(\d+)\s*(시간|분|초)\s*(?:뒤|후)에\s*(.+)$/);
+  if (later && !/(알려|깨워|말해)/.test(later[3])) {
+    const ms = Number(later[1]) * (later[2] === '시간' ? 3600000 : later[2] === '분' ? 60000 : 1000);
+    if (ms >= 3000 && ms <= 12 * 3600000) return { action: 'later_guide', ms, label: `${later[1]}${later[2]}`, task: later[3].trim().slice(0, 40) };
+  }
   // 0-1) 전화: "엄마에게 전화해줘", "엄마한테 전화 걸어줘"
   let pm = text.match(/^(.+?)\s*(?:에게|한테|께)\s*(?:전화|통화)\s*(?:를\s*)?(?:걸어|해|연결해)/);
   if (pm && pm[1].trim()) return { action: 'phone_call', recipient: pm[1].trim() };
@@ -283,11 +291,11 @@ export function callName(name) {
   return n + (hasFinal ? '아' : '야');
 }
 // 부르는 말(호출형)과 이름만 말한 경우를 나눈다.
-// 딸기는 "딸기·딸기야"만, 동치미는 "동치미·동치미야·동치아"만 알아듣는다.
+// 딸기는 "딸기·딸기야·딸기아"만, 동치미는 "동치미·동치미야·동치아"만 알아듣는다.
 // "딸", "딸야", "동치", "동치야" 같은 줄인 말은 일상 말 오반응이라 만들지 않는다.
 export function wakeCallForms(name) {
   const n = (name || '딸기').trim() || '딸기';
-  const forms = [callName(n), '딸기야', '몽글아', '동치미야', '동치아'];
+  const forms = [callName(n), '딸기야', '딸기아', '몽글아', '동치미야', '동치아'];
   if (n !== '딸기' && n !== '동치미') {
     const stem = n.endsWith('이') && n.length > 1 ? n.slice(0, -1) : n;
     forms.push(stem + '야', stem + '이야', n + '야', n + '아');
@@ -373,6 +381,10 @@ export function parseTransit(text) {
   if (/(역에|역\s|구로디지털단지)/.test(t) && /(도착했|도착\s*했|왔어|내렸|도착이야|도착\s*$)/.test(t)) {
     return { action: 'transit', step: 'direction', station: TRANSIT_STATION, subDir };
   }
+  // 역 이름을 빼고 "지하철 언제 와"만 말해도 가까운 역 방향부터 묻는다(실제 분은 지어내지 않음).
+  if (/(지하철|전철)/.test(t) && /(언제|몇\s*분|도착|남았|와)/.test(t) && !/버스/.test(t)) {
+    return { action: 'transit', step: 'direction', station: TRANSIT_STATION, subDir };
+  }
   const noM = t.match(/(?:^|[^0-9A-Za-z])((?:[A-Za-z])?[0-9]{2,4}(?:-[0-9]{1,2})?)(?![0-9])\s*번?\s*(?:버스)?/);
   const wantsFlow = (/교통/.test(t) && !/교통\s*(?:카드|사고|량|체증)/.test(t))
     || (/버스/.test(t) && /지하철|전철/.test(t))
@@ -382,7 +394,9 @@ export function parseTransit(text) {
     || (/타고|타서/.test(t) && /지하철|전철|역/.test(t) && !!noM)
     || (/버스/.test(t) && /(언제|몇\s*분|도착|와)/.test(t) && !noM)
     || /(?:집|역|회사)(?:에|으로|로)?\s*가는\s*버스/.test(t)
-    || /버스\s*(?:언제\s*와|몇\s*분)/.test(t);
+    || /버스\s*(?:언제\s*와|몇\s*분)/.test(t)
+    || /(?:버스\s*)?정류장\s*(?:어디|위치|지도)/.test(t)
+    || /버스\s*시간/.test(t);
   if (!wantsFlow) return null;
   // 목적지가 집이면 반대 방향, 출발지가 집이면 역 방향이다("집에서 버스 타고 역"과 "버스 타고 집에"를 가른다).
   const dir = /(반대|퇴근|금천구청|독산동\s*방향|집\s*(?:에(?!서)|으로|로|까지|가|갈|가는|$))/.test(t) ? 'on' : 'guro';
@@ -395,7 +409,12 @@ export function parseBus(raw) {
   if (!/(언제|몇\s*분|도착|남았|방향|정류장|타고|오(?:냐|니|나|는지|고\s*있)|와\??$|버스|번)/.test(text)) return null;
   const m = text.match(/(?:^|[^0-9A-Za-z])((?:[A-Za-z])?[0-9]{2,4}(?:-[0-9]{1,2})?)(?![0-9]|\s*(?:년|월|일|시|원|개|살|층|호|분))\s*번?\s*(?:버스)?/);
   if (!m) return null;
-  if (!/(버스|번)/.test(text) && !/(언제|몇\s*분|도착|방향|정류장|타고)/.test(text)) return null;
+  // "로또 번호 1부터 45까지"처럼 번이 다른 낱말(번호)에 붙은 경우는 버스가 아니다.
+  const after = text.slice(m.index + m[0].length);
+  const adjacent = /번|버스/.test(m[0]) || /^\s*(?:번|버스)/.test(after) || /버스\s*$/.test(text.slice(0, m.index + 1));
+  const arrivalCtx = /(언제|몇\s*분|도착|방향|정류장|타고|남았)/.test(text);
+  if (!adjacent && !arrivalCtx) return null;
+  if (!/(버스|번)/.test(text) && !arrivalCtx) return null;
   // 방향을 말했으면 함께 기억 (구로디지털단지역 = 출근 방향)
   const dir = /(구로디지털|구로|회사|출근)/.test(text) ? 'guro'
     : /(노온사|독산|집|퇴근|반대)/.test(text) ? 'on' : '';
@@ -493,7 +512,7 @@ export function isSensitiveName(text) {
   // 일상 낱말(토스트·페이지·페이스북·타로카드·인증샷)은 민감으로 보지 않는다.
   const t = String(text || '')
     .replace(/토스트|토스카나|페이지|페이스북|페이스타임|페이퍼|페이징|페이크|페이튼|타로\s*카드|포토\s*카드|카드\s*뉴스|카드\s*게임|인증샷|은행나무|코인\s*노래|주식\s*회사/g, ' ');
-  return /(금융|은행|뱅크|뱅킹|증권|카드|결제|비밀번호|인증|보안|송금|이체|계좌|잔액|토스|mpop|페이|지갑|월렛|티머니|신분증|운전면허|여권|금고|농협|신협|수협|미래에셋|키움|업비트|빗썸|코인원|바이낸스|코인베이스|보험|연금|신한|원큐|우체국|캐피탈|자산운용|홈택스|정부24|패스앱|패스|생명보험|손해보험|삼성생명|교보생명|한화생명|미래에셋생명|동양생명|흥국생명|라이나생명|현대해상|메리츠화재|삼성화재|흥국화재|주식|코인|암호화폐|가상자산|키체인|패스워드|1password|wallet|bank|payment|securities|password|\bpass\b|\bkb\b|kb국민|kb페이|kbpay)/i.test(t);
+  return /(금융|은행|뱅크|뱅킹|증권|카드|결제|비밀번호|인증|보안|송금|이체|계좌|잔액|토스|mpop|페이|지갑|월렛|티머니|신분증|운전면허|여권|금고|농협|신협|수협|미래에셋|키움|업비트|빗썸|코인원|바이낸스|코인베이스|보험|연금|신한|원큐|우체국|캐피탈|자산운용|홈택스|정부24|패스앱|패스|생명보험|손해보험|삼성생명|교보생명|한화생명|미래에셋생명|동양생명|흥국생명|라이나생명|현대해상|메리츠화재|삼성화재|흥국화재|주식|코인|암호화폐|가상자산|키체인|패스워드|1password|otp|authenticator|bitwarden|lastpass|keepass|paypal|venmo|메타마스크|이더리움|솔라나|대출|적금|예금|청약|펀드|신용|wallet|bank|payment|securities|password|\bpass\b|\bkb\b|kb국민|kb페이|kbpay)/i.test(t);
 }
 
 // 발판 후보 거르기: 너무 작거나, 위에 설 여유(캐릭터 키 1.2배)가 없거나,
@@ -672,14 +691,14 @@ export function planTravel(dx, dy, { urgent = false } = {}) {
 // 같은 기능을 공통 핵심에 올리고, 표면(surface)마다 필요한 것만 연다.
 // mupa: 삼성 패드·폰 오버레이 / dalgi: 아이폰 화면 안 테스트 / luna: 웹 안내
 export const DAEPA_FEATURES = {
-  mupa: { timer: true, calc: true, datetime: true, play: true, quiet: true, unit: true, dday: true, habit: true, today: true, shopping: true, transit: true, overlayTap: true, iconGuide: true, webGuide: false },
-  dalgi: { timer: true, calc: true, datetime: true, play: true, quiet: true, unit: true, dday: true, habit: true, today: true, shopping: true, transit: true, overlayTap: false, iconGuide: true, webGuide: false },
-  luna: { timer: true, calc: true, datetime: true, play: true, quiet: true, unit: true, dday: true, habit: true, today: true, shopping: true, transit: false, overlayTap: false, iconGuide: false, webGuide: true },
+  mupa: { timer: true, calc: true, datetime: true, play: true, quiet: true, unit: true, dday: true, habit: true, today: true, shopping: true, todo: true, pick: true, transit: true, overlayTap: true, iconGuide: true, webGuide: false },
+  dalgi: { timer: true, calc: true, datetime: true, play: true, quiet: true, unit: true, dday: true, habit: true, today: true, shopping: true, todo: true, pick: true, transit: true, overlayTap: false, iconGuide: true, webGuide: false },
+  luna: { timer: true, calc: true, datetime: true, play: true, quiet: true, unit: true, dday: true, habit: true, today: true, shopping: true, todo: true, pick: true, transit: false, overlayTap: false, iconGuide: false, webGuide: true },
 };
 export function featureEnabled(surface, feature) {
   return !!(DAEPA_FEATURES[surface] && DAEPA_FEATURES[surface][feature]);
 }
-const KO_NUM = { 한: 1, 두: 2, 세: 3, 네: 4, 다섯: 5, 여섯: 6, 일곱: 7, 여덟: 8, 아홉: 9, 열: 10, 스물: 20, 서른: 30 };
+const KO_NUM = { 한: 1, 두: 2, 세: 3, 네: 4, 다섯: 5, 여섯: 6, 일곱: 7, 여덟: 8, 아홉: 9, 열: 10, 스물: 20, 서른: 30, 마흔: 40, 쉰: 50, 예순: 60, 일흔: 70, 여든: 80, 아흔: 90, 백: 100, 하나: 1, 둘: 2, 셋: 3, 넷: 4, 삼: 3, 사: 4, 오: 5, 육: 6, 칠: 7, 팔: 8, 구: 9, 십: 10 };
 function koNumber(v) {
   if (/^\d+(?:\.\d+)?$/.test(v)) return Number(v);
   return KO_NUM[v] || null;
@@ -689,31 +708,85 @@ export function parseTimer(text) {
   const t = String(text || '').trim();
   if (/타이머\s*(?:취소|꺼|끄|지워|없애)/.test(t) || /알림\s*(?:취소|꺼)/.test(t)) return { action: 'timer_cancel' };
   if (/타이머/.test(t) && /(남았|얼마|몇\s*분|몇\s*초)/.test(t)) return { action: 'timer_left' };
-  const m = t.match(/(\d+(?:\.\d+)?|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|스물|서른)\s*(시간|분|초)\s*(?:뒤|후|타이머|알람)?\s*(?:에)?\s*(?:알려|깨워|말해|타이머|알람|맞춰)/);
-  if (!m) return null;
-  const n = koNumber(m[1]);
-  if (!n || n <= 0) return null;
-  const ms = Math.round(n * (m[2] === '시간' ? 3600000 : m[2] === '분' ? 60000 : 1000));
-  if (ms < 3000 || ms > 12 * 3600000) return { action: 'timer_set', ms: 0, label: `${m[1]}${m[2]}` };
-  return { action: 'timer_set', ms, label: `${m[1]}${m[2]}` };
+  // 정해진 시각 알람은 웹 화면에서 아이폰 알람을 만들 수 없다. 지어내지 않고 안내한다.
+  const alarm = t.match(/(오전|오후|아침|저녁|밤)?\s*(\d{1,2})시(?:\s*(\d{1,2})분|\s*(반))?\s*(?:에)?\s*(?:깨워|알람)/);
+  if (alarm || /^알람\s*(?:맞춰|켜|설정)/.test(t)) {
+    return { action: 'alarm_guide', label: alarm ? `${alarm[1] ? alarm[1] + ' ' : ''}${alarm[2]}시${alarm[3] ? ' ' + alarm[3] + '분' : alarm[4] ? ' 반' : ''}` : '' };
+  }
+  if (/^(?:타이머|알림)\s*(?:맞춰|켜|설정해)(?:줘|주세요)?$/.test(t)) return { action: 'timer_ask' };
+  // 복합 시간: "1시간 30분 뒤에 알려줘", "1시간 반 뒤에 알려줘", "2시간 15분 30초 타이머"
+  const trig = t.match(/(뒤|후|타이머|알람|알려|깨워|말해|맞춰)/);
+  if (!trig) return null;
+  if (/^반\s*시간\s*(?:뒤|후|타이머)/.test(t)) return { action: 'timer_set', ms: 1800000, label: '반 시간' };
+  const head = t.slice(0, trig.index);
+  const segRe = /(\d+(?:\.\d+)?|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|스물|서른|마흔|쉰|예순|일흔|여든|아흔|백)\s*(시간|분|초)(\s*반)?/g;
+  let ms = 0, parts = [], m;
+  while ((m = segRe.exec(head))) {
+    const n = koNumber(m[1]);
+    if (!n) continue;
+    const unitMs = m[2] === '시간' ? 3600000 : m[2] === '분' ? 60000 : 1000;
+    ms += n * unitMs + (m[3] ? unitMs / 2 : 0);
+    parts.push(`${m[1]}${m[2]}${m[3] ? ' 반' : ''}`);
+  }
+  if (!parts.length || ms <= 0) return null;
+  // 시간 표현 뒤에 다른 명령이 붙으면(예: "30분 동안 조용히") 타이머로 보지 않는다.
+  if (!/^(?:\s*(?:뒤|후|타이머|알람))?\s*(?:에)?\s*(?:알려|깨워|말해|타이머|알람|맞춰)/.test(t.slice(head.length))) return null;
+  const label = parts.join(' ');
+  if (ms < 3000 || ms > 12 * 3600000) return { action: 'timer_set', ms: 0, label };
+  return { action: 'timer_set', ms: Math.round(ms), label };
 }
 // 계산: "3 더하기 4", "12 곱하기 3", "10 나누기 4", "7 빼기 2", "3+4", "200의 10퍼센트"
+const CALC_NUM = '(?:-?\\d[\\d,]*(?:\\.\\d+)?|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|스물|서른|마흔|쉰|예순|일흔|여든|아흔|백|하나|둘|셋|넷|삼|사|오|육|칠|팔|구|십)';
+function calcNumber(v) {
+  const t = String(v).replace(/,/g, '');
+  return /^\d/.test(t) || t.startsWith('-') ? Number(t) : koNumber(t);
+}
+function amountWon(v, unit) {
+  const n = Number(String(v).replace(/,/g, ''));
+  return unit === '억' ? n * 100000000 : unit === '만' ? n * 10000 : unit === '천' ? n * 1000 : n;
+}
 export function parseCalc(text) {
   const t = String(text || '').trim().replace(/(?:은|는|이|가)?\s*(?:얼마|몇|뭐)?\s*(?:야|예요|이에요|인가요)?\s*\??$/, '').trim();
-  let m = t.match(/^(-?\d+(?:\.\d+)?)\s*의\s*(\d+(?:\.\d+)?)\s*(?:퍼센트|%|프로)$/);
+  // 할인: "5만원의 20퍼센트 할인하면", "50000원 20퍼센트 할인"
+  let m = t.match(/^(\d[\d,]*)\s*(억|만|천)?\s*원?(?:의)?\s*(\d+(?:\.\d+)?)\s*(?:퍼센트|%|프로)\s*할인/);
   if (m) {
-    const a = Number(m[1]), b = Number(m[2]);
+    const base = amountWon(m[1], m[2] || ''), pct = Number(m[3]);
+    return { action: 'calc', expr: `${m[1]}${m[2] || ''}원의 ${m[3]}퍼센트 할인한 값`, result: base * (100 - pct) / 100 };
+  }
+  // 나눠 내기: "4명이서 6만원 나누면 얼마씩"
+  m = t.match(/^(\d+)\s*명(?:이서|이|끼리)?\s*(\d[\d,]*)\s*(억|만|천)?\s*원?\s*(?:나누면|나눠|나누기|더치페이)/);
+  if (m && Number(m[1]) > 0) {
+    const total = amountWon(m[2], m[3] || '');
+    return { action: 'calc', expr: `${m[2]}${m[3] || ''}원을 ${m[1]}명이 나눈 값`, result: total / Number(m[1]) };
+  }
+  m = t.match(new RegExp(`^(${CALC_NUM})\\s*의\\s*(\\d+(?:\\.\\d+)?)\\s*(?:퍼센트|%|프로)$`));
+  if (m) {
+    const a = calcNumber(m[1]), b = Number(m[2]);
+    if (a === null) return null;
     return { action: 'calc', expr: `${m[1]}의 ${m[2]}퍼센트`, result: a * b / 100 };
   }
-  m = t.match(/^(-?\d+(?:\.\d+)?)\s*(더하기|빼기|곱하기|나누기|\+|-|x|X|\*|\/)\s*(-?\d+(?:\.\d+)?)$/);
-  if (!m) return null;
-  const a = Number(m[1]), b = Number(m[3]), op = m[2];
-  if ((op === '나누기' || op === '/') && b === 0) return { action: 'calc', expr: t, result: null, error: '0으로 나눌 수 없어요' };
-  const result = op === '더하기' || op === '+' ? a + b
-    : op === '빼기' || op === '-' ? a - b
-    : op === '곱하기' || op === 'x' || op === 'X' || op === '*' ? a * b
-    : a / b;
-  return { action: 'calc', expr: `${m[1]} ${op} ${m[3]}`, result };
+  // 연쇄 계산: "3 더하기 4 곱하기 5"는 곱하기·나누기를 먼저 한다. 쉼표·한글 숫자도 받는다.
+  const chain = t.match(new RegExp(`^${CALC_NUM}(?:\\s*(?:더하기|빼기|곱하기|나누기|\\+|-|x|X|\\*|\\/)\\s*${CALC_NUM})+$`));
+  if (!chain) return null;
+  const toks = t.match(new RegExp(`${CALC_NUM}|더하기|빼기|곱하기|나누기|\\+|-|x|X|\\*|\\/`, 'g'));
+  const nums = [], ops = [];
+  toks.forEach((tok, i) => { if (i % 2 === 0) nums.push(calcNumber(tok)); else ops.push(tok); });
+  if (nums.some((n) => n === null || !Number.isFinite(n))) return null;
+  const normOp = (op) => op === '더하기' || op === '+' ? '+' : op === '빼기' || op === '-' ? '-'
+    : op === '곱하기' || op === 'x' || op === 'X' || op === '*' ? '*' : '/';
+  // 곱하기·나누기 먼저
+  const vals = [nums[0]], restOps = [];
+  for (let i = 0; i < ops.length; i++) {
+    const op = normOp(ops[i]);
+    if (op === '*' || op === '/') {
+      if (op === '/' && nums[i + 1] === 0) return { action: 'calc', expr: t, result: null, error: '0으로 나눌 수 없어요' };
+      vals[vals.length - 1] = op === '*' ? vals[vals.length - 1] * nums[i + 1] : vals[vals.length - 1] / nums[i + 1];
+    } else { restOps.push(op); vals.push(nums[i + 1]); }
+  }
+  let result = vals[0];
+  restOps.forEach((op, i) => { result = op === '+' ? result + vals[i + 1] : result - vals[i + 1]; });
+  const expr = toks.map((tok, i) => (i % 2 === 1 ? ({ '+': '더하기', '-': '빼기', '*': '곱하기', '/': '나누기' })[normOp(tok)] : tok)).join(' ');
+  return { action: 'calc', expr, result };
 }
 export function formatCalcResult(v) {
   if (!Number.isFinite(v)) return '';
@@ -723,10 +796,32 @@ export function formatCalcResult(v) {
 // 날짜·시간: "오늘 며칠이야", "무슨 요일이야", "지금 몇 시야"
 export function parseDateTime(text) {
   const t = String(text || '').trim();
-  if (/(지금|현재)?\s*몇\s*시/.test(t) || /시간\s*(?:알려|말해)/.test(t)) return { action: 'datetime', kind: 'time' };
-  if (/무슨\s*요일|요일\s*(?:알려|말해|이야)/.test(t)) return { action: 'datetime', kind: 'weekday' };
-  if (/오늘\s*(?:며칠|날짜)|날짜\s*(?:알려|말해)/.test(t)) return { action: 'datetime', kind: 'date' };
+  // "30일 후 날짜", "100일 뒤는 며칠", "2주 뒤 며칠이야" — 오늘 날짜로 답하면 틀리므로 간격을 함께 돌려준다.
+  let m = t.match(/(\d+)\s*(일|주)\s*(?:뒤|후)(?:는|은)?\s*(?:며칠|날짜|무슨\s*요일|요일)?/);
+  if (m && /(며칠|날짜|요일)/.test(t)) {
+    return { action: 'datetime', kind: /요일/.test(t) ? 'weekday' : 'date', offsetDays: Number(m[1]) * (m[2] === '주' ? 7 : 1) };
+  }
+  m = t.match(/다음\s*주\s*(월|화|수|목|금|토|일)요일\s*(?:은|는)?\s*(?:며칠|날짜)/);
+  if (m) {
+    const target = '일월화수목금토'.indexOf(m[1]);
+    return { action: 'datetime', kind: 'date', nextWeekday: target };
+  }
+  const rel = /(그제|어제|오늘|내일|모레)/.test(t)
+    ? { 그제: -2, 어제: -1, 오늘: 0, 내일: 1, 모레: 2 }[t.match(/(그제|어제|오늘|내일|모레)/)[1]] : 0;
+  // "지하철 몇 분 남았어"·"버스 시간 알려줘"는 교통 안내라 시간 묻기로 잡지 않는다.
+  if (!/(버스|지하철|전철|교통|타이머)/.test(t)
+    && (/(?:지금|현재)\s*몇\s*(?:시|분)/.test(t) || /^몇\s*(?:시|분)(?:이야|야|예요|이에요|인가요|니)?$/.test(t)
+      || /시간\s*(?:알려|말해)/.test(t))) return { action: 'datetime', kind: 'time', offsetDays: 0 };
+  if (/무슨\s*요일|요일\s*(?:알려|말해|이야)/.test(t)) return { action: 'datetime', kind: 'weekday', offsetDays: rel };
+  if (/(?:오늘|내일|모레|어제|그제)\s*(?:며칠|날짜)|날짜\s*(?:알려|말해)/.test(t)) return { action: 'datetime', kind: 'date', offsetDays: rel };
   return null;
+}
+// 다음 주 해당 요일까지 남은 날수: 다음 주 월요일을 기준으로 센다.
+export function daysUntilNextWeekday(from, target) {
+  const cur = (from instanceof Date ? from : new Date(from)).getDay();
+  const toNextMonday = ((8 - cur) % 7) || 7;
+  const fromMonday = (target + 6) % 7;   // 월=0 … 일=6
+  return toNextMonday + fromMonday;
 }
 export function formatDateTime(date, kind) {
   const d = date instanceof Date ? date : new Date(date);
@@ -741,14 +836,24 @@ export function formatDateTime(date, kind) {
 // 놀이: 주사위·동전·가위바위보
 export function parsePlay(text) {
   const t = String(text || '').trim();
-  if (/주사위/.test(t)) return { action: 'play', kind: 'dice' };
+  if (/주사위/.test(t)) {
+    const cm = t.match(/(\d+|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s*개/);
+    const count = cm ? Math.min(5, Math.max(1, koNumber(cm[1]) || 1)) : 1;
+    return { action: 'play', kind: 'dice', count };
+  }
   if (/동전/.test(t) && /(던져|뒤집|앞면|뒷면)/.test(t)) return { action: 'play', kind: 'coin' };
   const m = t.match(/가위\s*바위\s*보\s*(가위|바위|보)?/);
   if (m) return { action: 'play', kind: 'rps', user: m[1] || '' };
   return null;
 }
-export function playResult(kind, rand = Math.random, user = '') {
-  if (kind === 'dice') return { text: `주사위는 ${1 + Math.floor(rand() * 6)}이 나왔어요!`, face: 'happy' };
+export function playResult(kind, rand = Math.random, user = '', count = 1) {
+  if (kind === 'dice') {
+    const n = Math.min(5, Math.max(1, count || 1));
+    const rolls = Array.from({ length: n }, () => 1 + Math.floor(rand() * 6));
+    return n === 1
+      ? { text: `주사위는 ${rolls[0]}이 나왔어요!`, face: 'happy', rolls }
+      : { text: `주사위 ${n}개는 ${rolls.join(', ')}이 나왔어요! 합은 ${rolls.reduce((a, b) => a + b, 0)}이에요.`, face: 'happy', rolls };
+  }
   if (kind === 'coin') return { text: `동전은 ${rand() < 0.5 ? '앞면' : '뒷면'}이에요!`, face: 'happy' };
   const hands = ['가위', '바위', '보'];
   const mine = hands[Math.floor(rand() * 3)];
@@ -772,11 +877,16 @@ const UNIT_DEFS = [
   { key: 'cm', label: '센티미터', words: ['센티미터', '센치미터', '센치', 'cm'], group: 'len', toBase: 0.01 },
   { key: 'mm', label: '밀리미터', words: ['밀리미터', 'mm'], group: 'len', toBase: 0.001 },
   { key: 'inch', label: '인치', words: ['인치', 'inch'], group: 'len', toBase: 0.0254 },
+  { key: 'ft', label: '피트', words: ['피트', 'feet', 'ft'], group: 'len', toBase: 0.3048 },
+  { key: 'yd', label: '야드', words: ['야드', 'yard', 'yd'], group: 'len', toBase: 0.9144 },
+  { key: 'mi', label: '마일', words: ['마일', 'mile', 'mi'], group: 'len', toBase: 1609.344 },
   { key: 'kg', label: '킬로그램', words: ['킬로그램', '키로그램', 'kg'], group: 'mass', toBase: 1 },
   { key: 'g', label: '그램', words: ['그램', 'g'], group: 'mass', toBase: 0.001 },
   { key: 'lb', label: '파운드', words: ['파운드', 'lb'], group: 'mass', toBase: 0.45359237 },
+  { key: 'oz', label: '온스', words: ['온스', 'ounce', 'oz'], group: 'mass', toBase: 0.028349523125 },
   { key: 'l', label: '리터', words: ['리터', 'l'], group: 'vol', toBase: 1 },
   { key: 'ml', label: '밀리리터', words: ['밀리리터', 'ml'], group: 'vol', toBase: 0.001 },
+  { key: 'gal', label: '갤런', words: ['갤런', 'gallon', 'gal'], group: 'vol', toBase: 3.785411784 },
   { key: 'pyeong', label: '평', words: ['평'], group: 'area', toBase: 3.305785 },
   { key: 'sqm', label: '제곱미터', words: ['제곱미터', '헤베', '㎡', 'm2'], group: 'area', toBase: 1 },
 ];
@@ -838,6 +948,7 @@ function tidyItem(s) {
 }
 export function parseHabit(text) {
   const t = String(text || '').trim();
+  if (/^습관\s*(?:체크|완료)(?:해줘|해|했어요)?$/.test(t)) return { action: 'list_ask', kind: 'habit' };
   if (/습관\s*(?:목록|뭐|무엇|보여|알려|체크한\s*거)/.test(t) && !/체크해/.test(t)) return { action: 'habit_list' };
   let m = t.match(/^(.+?)\s*습관\s*(?:체크|완료|했어|했다)(?:해줘|해|했어요)?$/);
   if (m) { const item = tidyItem(m[1]); if (item) return { action: 'habit_check', item }; }
@@ -847,6 +958,7 @@ export function parseHabit(text) {
 }
 export function parseToday(text) {
   const t = String(text || '').trim();
+  if (/^오늘\s*(?:한\s*일\s*)?기록해(?:줘|주세요)?$/.test(t)) return { action: 'list_ask', kind: 'today' };
   if (/오늘\s*(?:기록|한\s*일)\s*(?:보여|알려|뭐|무엇|목록)/.test(t)) return { action: 'today_list' };
   let m = t.match(/^오늘\s*기록\s*[:：]\s*(.+)$/);
   if (m) { const item = tidyItem(m[1]); if (item) return { action: 'today_add', item }; }
@@ -856,8 +968,13 @@ export function parseToday(text) {
   if (m) { const item = tidyItem(m[1]); if (item) return { action: 'today_add', item }; }
   return null;
 }
+// "우유랑 계란, 빵"처럼 여러 개를 한 번에 말하면 나눠서 돌려준다.
+export function splitItems(raw) {
+  return String(raw || '').split(/\s*(?:이랑|랑|하고|그리고|,|·)\s*/).map((x) => tidyItem(x)).filter(Boolean).slice(0, 10);
+}
 export function parseShopping(text) {
   const t = String(text || '').trim();
+  if (/^장보기\s*목록(?:에)?\s*(?:넣어|추가해|적어)(?:줘|주세요)?$/.test(t)) return { action: 'list_ask', kind: 'shopping' };
   if (/장보기\s*(?:목록\s*)?(?:비워|지워|초기화)/.test(t)) return { action: 'shopping_clear' };
   if (/장보기\s*(?:목록\s*)?(?:보여|알려|뭐|무엇)/.test(t)) return { action: 'shopping_list' };
   let m = t.match(/^장보기\s*목록(?:에서)?\s*(.+?)\s*(?:빼|지워|삭제해)(?:줘|주세요)?$/);
@@ -865,15 +982,61 @@ export function parseShopping(text) {
   m = t.match(/^(.+?)\s*장보기\s*목록(?:에서)?\s*(?:빼|지워|삭제해)(?:줘|주세요)?$/);
   if (m) { const item = tidyItem(m[1]); if (item) return { action: 'shopping_remove', item }; }
   m = t.match(/^장보기\s*목록(?:에)?\s*(.+?)\s*(?:넣어|추가해|적어)(?:줘|주세요)?$/);
-  if (m) { const item = tidyItem(m[1]); if (item) return { action: 'shopping_add', item }; }
+  if (m) { const items = splitItems(m[1]); if (items.length) return { action: 'shopping_add', item: items[0], items }; }
   m = t.match(/^(.+?)\s*장보기\s*목록(?:에)?\s*(?:넣어|추가해|적어)(?:줘|주세요)?$/);
-  if (m) { const item = tidyItem(m[1]); if (item) return { action: 'shopping_add', item }; }
+  if (m) { const items = splitItems(m[1]); if (items.length) return { action: 'shopping_add', item: items[0], items }; }
   m = t.match(/^장보기\s*[:：]\s*(.+)$/);
-  if (m) { const item = tidyItem(m[1]); if (item) return { action: 'shopping_add', item }; }
+  if (m) { const items = splitItems(m[1]); if (items.length) return { action: 'shopping_add', item: items[0], items }; }
   return null;
 }
 
+// 할 일 목록: 이 기기 안에만 저장한다. "할 일 열어줘"는 미리 알림 앱 열기라 여기서 잡지 않는다.
+export function parseTodo(text) {
+  const t = String(text || '').trim();
+  if (/^할\s*일\s*(?:목록)?(?:에)?\s*(?:넣어|추가해|적어)(?:줘|주세요)?$/.test(t)) return { action: 'list_ask', kind: 'todo' };
+  if (/할\s*일\s*(?:목록\s*)?(?:비워|지워|초기화)/.test(t) && !/에서/.test(t)) return { action: 'todo_clear' };
+  if (/할\s*일\s*(?:목록\s*)?(?:보여|알려|뭐|무엇)/.test(t)) return { action: 'todo_list' };
+  let m = t.match(/^할\s*일\s*(?:목록)?(?:에서)\s*(.+?)\s*(?:빼|지워|삭제해|완료)(?:줘|주세요)?$/);
+  if (m) { const item = tidyItem(m[1]); if (item) return { action: 'todo_remove', item }; }
+  m = t.match(/^(.+?)\s*할\s*일\s*(?:목록)?(?:에서)?\s*(?:빼|지워|삭제해|완료했어|다\s*했어)(?:줘|주세요)?$/);
+  if (m && !/^(할|오늘|내일)$/.test(m[1].trim())) { const item = tidyItem(m[1]); if (item) return { action: 'todo_remove', item }; }
+  m = t.match(/^할\s*일\s*(?:목록)?(?:에)?\s*(.+?)\s*(?:넣어|추가해|적어)(?:줘|주세요)?$/);
+  if (m) { const items = splitItems(m[1]); if (items.length) return { action: 'todo_add', item: items[0], items }; }
+  m = t.match(/^(.+?)\s*할\s*일\s*(?:목록)?(?:에)?\s*(?:넣어|추가해|적어)(?:줘|주세요)?$/);
+  if (m) { const items = splitItems(m[1]); if (items.length) return { action: 'todo_add', item: items[0], items }; }
+  return null;
+}
+// 뽑기: 숫자 범위나 후보 중에서 무작위로 하나 고른다. 로또·당첨 예측으로는 쓰지 않는다.
+export function parsePick(text) {
+  const t = String(text || '').trim();
+  if (/(로또|당첨|복권)/.test(t)) return null;
+  let m = t.match(/(\d+)\s*(?:부터|에서|~|-)\s*(\d+)\s*(?:까지)?\s*(?:숫자\s*)?(?:뽑아|골라|정해)/);
+  if (m) {
+    const lo = Math.min(Number(m[1]), Number(m[2])), hi = Math.max(Number(m[1]), Number(m[2]));
+    if (hi - lo <= 10000) return { action: 'pick', lo, hi };
+    return null;
+  }
+  m = t.match(/^(.+?)\s*(?:중에서|중에|중)\s*(?:하나\s*)?(?:뽑아|골라|정해)(?:줘|주세요)?$/);
+  if (m) {
+    const options = m[1].split(/\s*(?:,|·|이랑|랑|하고|또는|아니면)\s*/).map((x) => x.trim()).filter(Boolean);
+    if (options.length >= 2 && options.length <= 12 && options.every((x) => x.length <= 20)) {
+      return { action: 'pick', options };
+    }
+  }
+  return null;
+}
+export function pickResult(cmd, rand = Math.random) {
+  if (cmd && Array.isArray(cmd.options) && cmd.options.length) {
+    const chosen = cmd.options[Math.min(cmd.options.length - 1, Math.floor(rand() * cmd.options.length))];
+    return { text: `뽑힌 건 "${chosen}"이에요!`, face: 'happy', chosen };
+  }
+  const lo = cmd && Number.isFinite(cmd.lo) ? cmd.lo : 1;
+  const hi = cmd && Number.isFinite(cmd.hi) ? cmd.hi : 10;
+  const chosen = lo + Math.floor(rand() * (hi - lo + 1));
+  return { text: `${lo}부터 ${hi}까지 중에서 ${chosen}이 뽑혔어요!`, face: 'happy', chosen };
+}
+
 export function parseDaepaFeature(text) {
-  return parseShopping(text) || parseHabit(text) || parseToday(text) || parseDday(text) || parseUnit(text)
-    || parseTimer(text) || parseCalc(text) || parseDateTime(text) || parsePlay(text) || parseQuiet(text);
+  return parseShopping(text) || parseTodo(text) || parseHabit(text) || parseToday(text) || parseDday(text) || parseUnit(text)
+    || parseTimer(text) || parseCalc(text) || parseDateTime(text) || parsePick(text) || parsePlay(text) || parseQuiet(text);
 }
