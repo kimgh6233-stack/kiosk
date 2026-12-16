@@ -1142,3 +1142,27 @@ img.mini-empty { visibility: hidden; }
 body.folder-open .layout-cell,
 body.folder-open .live-widget,
 body.page-open .layout-cell { visibility: hidden !important; }
+
+/* v58: 뒤로 걷기·마이크 안내·키보드 가림 수정 */
+/* 마이크 막힘 안내는 잠깐만 크게 보이고 작은 점으로 줄어 화면을 가리지 않는다. */
+#listen-state.blocked.quiet {
+  left: auto; right: 14px; top: calc(env(safe-area-inset-top) + 8px);
+  width: 11px; height: 11px; max-width: 11px; padding: 0;
+  transform: none; color: transparent; font-size: 0;
+  opacity: 0.72;
+}
+body.screen-mode #listen-state.blocked.quiet {
+  width: 8px; height: 8px; max-width: 8px; right: 10px;
+  top: calc(env(safe-area-inset-top) + 6px);
+}
+/* 키보드가 올라오면 입력줄은 키보드 바로 위에 붙고, 딸기와 말풍선은 그 위로 비켜난다. */
+body.keyboard-open #ask {
+  top: auto;
+  bottom: calc(var(--keyboard-inset, 0px) + 10px);
+  z-index: 6;
+}
+body.keyboard-open #bubble { z-index: 7; }
+body.keyboard-open #listen-state.blocked:not(.quiet) {
+  top: calc(env(safe-area-inset-top) + 8px);
+  max-width: calc(100vw - 28px);
+}

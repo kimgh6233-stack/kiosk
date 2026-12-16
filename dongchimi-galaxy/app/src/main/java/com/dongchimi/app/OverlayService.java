@@ -884,9 +884,13 @@ public class OverlayService extends Service {
         restUntil = System.currentTimeMillis() + 12000;
         int distanceDp = Math.round((float) Math.hypot(targetX - params.x, targetY - params.y)
                 / getResources().getDisplayMetrics().density);
-        long duration = Math.max(500, Math.min(1600, 350 + distanceDp * 2L));
+        // 가까우면 걷고, 멀면 뛰어갑니다. 도착 전 감속은 animateTo의 부드러운 곡선이 맡습니다.
+        boolean run = distanceDp > 190;
+        long duration = run
+                ? Math.max(620, Math.min(1500, 420 + distanceDp * 2L))
+                : Math.max(520, Math.min(1200, 360 + distanceDp * 4L));
         forceSideView = true;
-        animateTo(targetX, targetY, duration, dp(30), () -> {
+        animateTo(targetX, targetY, duration, run ? dp(30) : dp(15), () -> {
             forceSideView = false;
             setPetImage(R.drawable.idle);
             breathe();
