@@ -26,18 +26,23 @@ public class NotificationBubbleService extends NotificationListenerService {
         if (n == null) return;
         Bundle extras = n.extras;
         if (extras == null) return;
+        // 금융·결제·비밀번호 화면에서는 알림 말풍선도 띄우지 않습니다.
+        if (ChatTapService.isSensitiveScreen()) return;
         CharSequence title = extras.getCharSequence(Notification.EXTRA_TITLE);
         CharSequence text = extras.getCharSequence(Notification.EXTRA_TEXT);
         if (text == null) text = extras.getCharSequence(Notification.EXTRA_BIG_TEXT);
+        CharSequence sub = extras.getCharSequence(Notification.EXTRA_SUB_TEXT);
         String body = text == null ? "" : text.toString().trim();
         String head = title == null ? "" : title.toString().trim();
+        String subText = sub == null ? "" : sub.toString().trim();
         if (body.isEmpty() && head.isEmpty()) return;
-        // 인증번호·금융 내용은 말풍선에도 띄우지 않습니다.
-        String flat = (head + body).replace(" ", "");
-        if (SensitiveGuard.containsSensitiveValue(head + " " + body)
-                || flat.contains("인증번호") || flat.contains("비밀번호")
-                || flat.contains("잔고") || flat.contains("출금")
-                || flat.contains("입금") || flat.contains("결제")) return;
+        // 카카오톡 채널로 온 은행·카드 알림처럼 금융 내용이 섞이면
+        // 말풍선에도 띄우지 않습니다. 보낸 곳 이름까지 함께 봅니다.
+        if (SensitiveGuard.isFinanceNotification(head, body)
+                || SensitiveGuard.isFinanceNotification(subText, body)
+                || SensitiveGuard.isFinanceNotification(head, subText)) {
+            return;
+        }
         String key = pkg + "|" + head + "|" + body;
         long now = System.currentTimeMillis();
         if (key.equals(lastKey) && now - lastShownAt < 60000) return;

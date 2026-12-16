@@ -6,6 +6,8 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.graphics.Path;
 import android.graphics.Rect;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -32,6 +34,25 @@ public class ChatTapService extends AccessibilityService {
     // 키보드 위쪽 자리입니다. 딸기가 키보드를 가리지 않게 비켜날 때 씁니다.
     private static volatile int keyboardTop = -1;
     private static volatile long foregroundAt = 0L;
+    // 보안 창이라 내용을 못 읽는 상태가 이어진 시간입니다.
+    private long rootNullSince = 0L;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    // 투명 블록 상태입니다. 화면이 2.5초 이상 안정될 때만 확정합니다.
+    private java.util.List<TransparentBlocks.Block> candidateBlocks =
+            new java.util.ArrayList<>();
+    private java.util.List<TransparentBlocks.Block> confirmedBlocks =
+            new java.util.ArrayList<>();
+    private String candidateSignature = "";
+    private String candidatePackage = "";
+    private long candidateSince = 0L;
+    private long lastBlockChangeAt = 0L;
+    private long lastBlockRefreshAt = 0L;
+    private long lastBlockNotifyAt = 0L;
+    private int lastFootOffsetPx = 0;
+    private final Runnable scrollSettleRefresh = () -> {
+        lastBlockRefreshAt = 0L;
+        refreshBlocks(false, false);
+    };
 
     public static long foregroundAt() {
         return foregroundAt;
@@ -86,7 +107,12 @@ public class ChatTapService extends AccessibilityService {
         }
         if (top != keyboardTop) {
             keyboardTop = top;
-            if (top > 0) OverlayService.dodgeKeyboard(top);
+            // 키보드가 뜨거나 닫히면 옛 블록은 버립니다.
+            markScreenChanged();
+            if (top > 0) {
+                clearBlocks();
+                OverlayService.dodgeKeyboard(top);
+            }
         }
     }
 
@@ -139,7 +165,9 @@ public class ChatTapService extends AccessibilityService {
     protected void onServiceConnected() {
         super.onServiceConnected();
         running = this;
+        clearBlocks();
         evaluateSensitiveScreen(true);
+        refreshBlocks(false, false);
     }
 
     @Override
@@ -148,6 +176,15 @@ public class ChatTapService extends AccessibilityService {
         int type = event.getEventType();
         if (type == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
             updateKeyboardTop();
+            return;
+        }
+        if (type == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
+            // 스크롤하면 블록 자리를 믿을 수 없어 바로 버립니다.
+            markScreenChanged();
+            clearBlocks();
+            // 스크롤이 멈춘 뒤에야 새 후보를 읽고 안정 시간을 셉니다.
+            handler.removeCallbacks(scrollSettleRefresh);
+            handler.postDelayed(scrollSettleRefresh, 700L);
             return;
         }
         if (type != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
@@ -160,8 +197,18 @@ public class ChatTapService extends AccessibilityService {
         CharSequence pkgCs = event.getPackageName();
         String pkg = pkgCs == null ? "" : pkgCs.toString();
         // 키보드와 시스템 창이 떠도 그 아래 금융·결제 화면 상태는 유지합니다.
-        if (pkg.contains("systemui") || pkg.contains("inputmethod")) return;
+        // 다만 블록은 화면이 바뀐 것으로 보고 버립니다.
+        if (pkg.contains("systemui") || pkg.contains("inputmethod")) {
+            markScreenChanged();
+            if (keyboardTop > 0) clearBlocks();
+            return;
+        }
         if (pkg.equals(getPackageName())) {
+            // 동치미 창·말풍선 움직임은 아래 화면 변화가 아닙니다.
+            // 설정·음성 화면이 앞에 있을 때는 블록을 쓰지 않습니다.
+            if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+                clearBlocks();
+            }
             setSensitiveScreen(false);
             return;
         }
@@ -169,9 +216,162 @@ public class ChatTapService extends AccessibilityService {
             foregroundPackage = pkg;
             foregroundAt = System.currentTimeMillis();
         }
+        // 화면이 바뀌었으니 확정 블록은 버리고 안정 시간을 다시 셉니다.
+        markScreenChanged();
         // 화면 글자를 모으거나 저장하지 않고, 민감한 화면인지 여부만 판정합니다.
-        evaluateSensitiveScreen(
+        boolean sensitive = evaluateSensitiveScreen(
                 type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED);
+        if (sensitive) {
+            clearBlocks();
+        } else {
+            // 방금 민감 화면 검사를 마쳤으므로 같은 화면을 두 번 훑지 않습니다.
+            refreshBlocks(false, true);
+        }
+    }
+
+    /** 화면 변화 시각을 적고, 확정 블록이 있었으면 오버레이에 알립니다. */
+    private void markScreenChanged() {
+        long now = System.currentTimeMillis();
+        lastBlockChangeAt = now;
+        boolean hadConfirmed = !confirmedBlocks.isEmpty();
+        confirmedBlocks = new java.util.ArrayList<>();
+        if (hadConfirmed && now - lastBlockNotifyAt > 300L) {
+            lastBlockNotifyAt = now;
+            OverlayService.onBlocksInvalidated();
+        }
+    }
+
+    private void clearBlocks() {
+        boolean had = !confirmedBlocks.isEmpty()
+                || !candidateBlocks.isEmpty();
+        candidateBlocks = new java.util.ArrayList<>();
+        confirmedBlocks = new java.util.ArrayList<>();
+        candidateSignature = "";
+        candidatePackage = "";
+        candidateSince = 0L;
+        if (had) OverlayService.onBlocksInvalidated();
+    }
+
+    /**
+     * 지금 화면의 아이콘·큰 텍스트 자리를 후보로 다시 읽습니다.
+     * 배치가 그대로이고 화면 변화 없이 2.5초가 지났을 때만 확정합니다.
+     * 금융·결제·비밀번호 화면과 키보드 위에서는 블록을 만들지 않습니다.
+     */
+    public java.util.List<TransparentBlocks.Block> refreshBlocksNow(
+            int footOffsetPx) {
+        if (footOffsetPx > 0) lastFootOffsetPx = footOffsetPx;
+        refreshBlocks(true, false);
+        return confirmedBlocks();
+    }
+
+    /** 확정된 블록만 돌려줍니다. 접근성이 꺼져 있으면 빈 목록입니다. */
+    public java.util.List<TransparentBlocks.Block> confirmedBlocks() {
+        if (sensitiveScreen || keyboardTop > 0) {
+            return new java.util.ArrayList<>();
+        }
+        long now = System.currentTimeMillis();
+        if (confirmedBlocks.isEmpty()
+                && !candidateBlocks.isEmpty()
+                && candidatePackage.equals(foregroundPackage)
+                && TransparentBlocks.isStable(candidateSince,
+                        lastBlockChangeAt, now)) {
+            confirmedBlocks = new java.util.ArrayList<>(candidateBlocks);
+        }
+        return new java.util.ArrayList<>(confirmedBlocks);
+    }
+
+    private void refreshBlocks(boolean force, boolean alreadyChecked) {
+        if (sensitiveScreen || keyboardTop > 0
+                || !OverlayService.isRunning()) {
+            if (sensitiveScreen || keyboardTop > 0) clearBlocks();
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (!force && now - lastBlockRefreshAt < 450L) return;
+        lastBlockRefreshAt = now;
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null) {
+            // 내용을 못 읽는 창에서는 블록을 만들지 않습니다.
+            clearBlocks();
+            return;
+        }
+        try {
+            CharSequence pkgCs = root.getPackageName();
+            String pkg = pkgCs == null ? foregroundPackage
+                    : pkgCs.toString();
+            if (pkg.equals(getPackageName())
+                    || pkg.contains("systemui")
+                    || pkg.contains("inputmethod")
+                    || isFinancePackage(pkg)
+                    || (!alreadyChecked
+                            && detectSensitiveScreen(root, pkg))) {
+                if (!pkg.equals(getPackageName())
+                        && !pkg.contains("systemui")
+                        && !pkg.contains("inputmethod")) {
+                    setSensitiveScreen(true);
+                }
+                clearBlocks();
+                return;
+            }
+            java.util.ArrayList<AccessibilityNodeInfo> nodes =
+                    new java.util.ArrayList<>();
+            collect(root, nodes, 0);
+            java.util.List<TransparentBlocks.Candidate> candidates =
+                    new java.util.ArrayList<>();
+            for (AccessibilityNodeInfo node : nodes) {
+                if (node.isPassword()) continue;
+                Rect r = new Rect();
+                node.getBoundsInScreen(r);
+                if (r.width() <= 0 || r.height() <= 0) continue;
+                TransparentBlocks.Candidate c =
+                        new TransparentBlocks.Candidate(
+                                r.left, r.top, r.right, r.bottom);
+                CharSequence cls = node.getClassName();
+                c.className = cls == null ? "" : cls.toString();
+                CharSequence text = node.getText();
+                CharSequence desc = node.getContentDescription();
+                // 이름은 발판 판정에만 쓰고 저장하지 않습니다.
+                c.text = text != null ? text.toString()
+                        : desc == null ? "" : desc.toString();
+                c.clickable = node.isClickable();
+                c.editable = node.isEditable();
+                c.password = node.isPassword();
+                c.checkable = node.isCheckable();
+                c.scrollable = node.isScrollable();
+                c.visible = node.isVisibleToUser();
+                candidates.add(c);
+            }
+            recycleCollected(nodes, root);
+            android.util.DisplayMetrics dm =
+                    getResources().getDisplayMetrics();
+            int footOffset = lastFootOffsetPx > 0 ? lastFootOffsetPx
+                    : Math.round(232 * dm.density);
+            boolean launcher = pkg.contains("launcher")
+                    || pkg.contains(".home")
+                    || pkg.endsWith("home");
+            java.util.List<TransparentBlocks.Block> blocks =
+                    TransparentBlocks.filter(candidates, dm.widthPixels,
+                            dm.heightPixels, dm.density, launcher,
+                            footOffset);
+            String signature = TransparentBlocks.signature(pkg, blocks);
+            if (!signature.equals(candidateSignature)) {
+                // 배치가 바뀌면 안정 시간을 처음부터 다시 셉니다.
+                candidateSignature = signature;
+                candidatePackage = pkg;
+                candidateBlocks = blocks;
+                candidateSince = now;
+                boolean hadConfirmed = !confirmedBlocks.isEmpty();
+                confirmedBlocks = new java.util.ArrayList<>();
+                if (hadConfirmed) OverlayService.onBlocksInvalidated();
+            } else if (TransparentBlocks.isStable(candidateSince,
+                    lastBlockChangeAt, now)) {
+                confirmedBlocks = new java.util.ArrayList<>(blocks);
+            }
+        } catch (Exception ignored) {
+            clearBlocks();
+        } finally {
+            try { root.recycle(); } catch (Exception ignored) { }
+        }
     }
 
     /** 현재 창이 금융·결제·비밀번호 화면인지 판정해 오버레이에 알립니다. */
@@ -190,8 +390,26 @@ public class ChatTapService extends AccessibilityService {
                 setSensitiveScreen(true);
                 return true;
             }
+            String fg = foregroundPackage == null ? "" : foregroundPackage;
+            boolean ordinary = fg.isEmpty()
+                    || fg.equals(getPackageName())
+                    || fg.contains("launcher") || fg.contains("systemui")
+                    || fg.contains("inputmethod");
+            if (!ordinary) {
+                // 내용을 못 읽는 보안 창이 이어지면 결제·인증 창으로 보고
+                // 숨습니다. 화면 글자에 기대지 않는 판정입니다.
+                if (rootNullSince == 0L) {
+                    rootNullSince = now;
+                    handler.postDelayed(
+                            () -> evaluateSensitiveScreen(true), 900L);
+                } else if (now - rootNullSince > 800L) {
+                    setSensitiveScreen(true);
+                    return true;
+                }
+            }
             return sensitiveScreen;
         }
+        rootNullSince = 0L;
         try {
             CharSequence pkgCs = root.getPackageName();
             String pkg = pkgCs == null ? foregroundPackage : pkgCs.toString();
@@ -220,11 +438,31 @@ public class ChatTapService extends AccessibilityService {
         collect(root, nodes, 0);
         try {
             java.util.Set<String> weakLabels = new java.util.HashSet<>();
+            java.util.Set<String> digitKeys = new java.util.HashSet<>();
+            boolean hasDeleteKey = false;
+            boolean hasOperatorKey = false;
+            boolean hasCallKey = false;
+            boolean hasWebView = false;
+            int editableCount = 0;
             for (AccessibilityNodeInfo node : nodes) {
                 if (node.isPassword()) return true;
+                if (node.isEditable()) editableCount++;
+                CharSequence clsCs = node.getClassName();
+                String cls = clsCs == null ? "" : clsCs.toString();
+                if (cls.contains("WebView")) hasWebView = true;
+                // 비밀번호·핀패드 전용 부품 이름은 글자 없이도 민감 화면입니다.
+                if (cls.contains("Password") || cls.contains("PinPad")
+                        || cls.contains("SecureKeypad")
+                        || cls.contains("SecureKeyboard")) {
+                    return true;
+                }
                 CharSequence hint = node.getHintText();
                 CharSequence desc = node.getContentDescription();
                 CharSequence viewId = node.getViewIdResourceName();
+                if (isSensitiveViewId(viewId == null ? null
+                        : viewId.toString())) {
+                    return true;
+                }
                 String[] labels = {
                         hint == null ? null : hint.toString(),
                         desc == null ? null : desc.toString(),
@@ -235,6 +473,42 @@ public class ChatTapService extends AccessibilityService {
                     }
                     String weak = SensitiveGuard.weakSensitiveScreenLabel(label);
                     if (!weak.isEmpty()) weakLabels.add(weak);
+                }
+                // 입력칸 이름이 카드·계좌·인증·비밀번호면 바로 숨습니다.
+                if (node.isEditable()
+                        && (SensitiveGuard.isSensitiveInputLabel(
+                                hint == null ? null : hint.toString())
+                        || SensitiveGuard.isSensitiveInputLabel(
+                                desc == null ? null : desc.toString()))) {
+                    return true;
+                }
+                CharSequence rawText = node.getText();
+                String raw = rawText == null ? "" : rawText.toString().trim();
+                // 가려진 비밀번호 점(●●●)이 보이면 입력 중인 민감 화면입니다.
+                if (raw.matches("[●•\\*]{3,}")) return true;
+                if (node.isClickable()) {
+                    String key = raw.isEmpty()
+                            ? (desc == null ? "" : desc.toString().trim())
+                            : raw;
+                    if (key.length() == 1
+                            && key.charAt(0) >= '0' && key.charAt(0) <= '9') {
+                        digitKeys.add(key);
+                    }
+                    String flatKey = key.replace(" ", "");
+                    if (flatKey.contains("전체삭제") || flatKey.contains("지우기")
+                            || flatKey.equalsIgnoreCase("delete")
+                            || flatKey.equalsIgnoreCase("backspace")) {
+                        hasDeleteKey = true;
+                    }
+                    if (key.equals("+") || key.equals("-") || key.equals("×")
+                            || key.equals("÷") || key.equals("=")
+                            || key.equals("*") || key.equals("/")) {
+                        hasOperatorKey = true;
+                    }
+                    if (flatKey.contains("통화") || flatKey.contains("전화걸기")
+                            || key.equalsIgnoreCase("call")) {
+                        hasCallKey = true;
+                    }
                 }
                 // 입력칸이 아닌 짧은 제목·버튼 이름만 봅니다. 값은 저장하거나 말하지 않습니다.
                 // 카카오톡 메시지처럼 긴 글 속 "인증번호" 같은 말만으로는 숨지 않습니다.
@@ -255,10 +529,38 @@ public class ChatTapService extends AccessibilityService {
                 // 약한 결제 이름이 두 가지 이상 같이 보이면 결제 화면입니다.
                 if (weakLabels.size() >= 2) return true;
             }
+            // 숫자 키패드 모양입니다. 계산기(연산자)와 전화 걸기(통화 버튼)는
+            // 빼고, 지우기만 있는 숫자판은 비밀번호 키패드로 봅니다.
+            if (digitKeys.size() >= 8 && !hasOperatorKey && !hasCallKey
+                    && hasDeleteKey) {
+                return true;
+            }
+            // 결제 이름 하나와 입력칸이 함께 있는 웹 결제창입니다.
+            if (!weakLabels.isEmpty() && editableCount >= 1 && hasWebView) {
+                return true;
+            }
+            if (!weakLabels.isEmpty() && editableCount >= 2) return true;
             return false;
         } finally {
             recycleCollected(nodes, root);
         }
+    }
+
+    /** 부품 이름(id)이 비밀번호·인증 입력임을 가리키는지 낱말 단위로 봅니다. */
+    private static boolean isSensitiveViewId(String viewId) {
+        if (viewId == null || viewId.isEmpty()) return false;
+        String id = viewId.toLowerCase(java.util.Locale.US);
+        String[] contains = {"password", "passwd", "otp", "cvv", "cvc",
+                "cardnumber", "card_number", "accountnumber",
+                "account_number", "securekeypad", "pinpad", "authcode",
+                "auth_code", "certification", "billingpassword"};
+        for (String key : contains) {
+            if (id.contains(key)) return true;
+        }
+        for (String token : id.split("[^a-z0-9]+")) {
+            if (token.equals("pin") || token.equals("pwd")) return true;
+        }
+        return false;
     }
 
     /** collect로 얻은 자식 노드를 돌려줍니다. 뿌리는 부른 쪽이 돌려줍니다. */
@@ -283,6 +585,8 @@ public class ChatTapService extends AccessibilityService {
         if (running == this) running = null;
         foregroundPackage = "";
         keyboardTop = -1;
+        // 접근성이 꺼지면 블록은 없습니다. 기존 오버레이 이동만 합니다.
+        clearBlocks();
         setSensitiveScreen(false);
         return super.onUnbind(intent);
     }
@@ -334,16 +638,21 @@ public class ChatTapService extends AccessibilityService {
         String[] exact = {"toss", "bank", "securities", "stock", "stocks",
                 "invest", "investment", "asset", "capital", "insurance",
                 "crypto", "coin", "hana", "woori", "ibk", "sks", "nhqv",
-                "kbsec", "dbfi", "lssec", "hanaw"};
+                "kbsec", "dbfi", "lssec", "hanaw", "spay", "samsungpay",
+                "lpay", "cu", "mg", "kfcc"};
         String[] prefix = {"kbstar", "shinhan", "nhbank", "samsungpop",
                 "miraeasset", "kiwoom", "truefriend", "koreainvestment",
                 "upbit", "dunamu", "bithumb", "coinone", "kakaobank",
                 "kakaopay", "naverpay", "payco", "meritz", "daishin",
                 "eugenefn", "hanabank", "hanacard", "hanainsure",
                 "wooribank", "wooricard", "tossbank", "tosspay",
-                "tossinvest", "tosssecurities"};
+                "tossinvest", "tosssecurities", "shcard", "kbcard",
+                "samsungcard", "hyundaicard", "lottecard", "bccard",
+                "nhcard", "citibank", "scbank", "suhyup", "shinhyup",
+                "sksec", "shinyoung", "ibks", "samsunglife",
+                "hanwhalife", "kyobolife", "tongyanglife", "epostbank"};
         String[] contains = {"bank", "securities", "insurance",
-                "investment"};
+                "investment", "card", "payment", "wallet", "banking"};
         for (String segment : segments) {
             for (String k : exact) if (segment.equals(k)) return true;
             for (String k : prefix) if (segment.startsWith(k)) return true;
@@ -353,7 +662,11 @@ public class ChatTapService extends AccessibilityService {
                         && !segment.contains("photo")
                         && !segment.contains("piggy")
                         && !segment.contains("riverbank")
-                        && !segment.contains("foodbank")) return true;
+                        && !segment.contains("foodbank")
+                        && !segment.contains("flashcard")
+                        && !segment.contains("postcard")
+                        && !segment.contains("greetingcard")
+                        && !segment.contains("businesscard")) return true;
             }
         }
         return false;
@@ -361,26 +674,44 @@ public class ChatTapService extends AccessibilityService {
 
     // 금융 앱 안에서는 열어만 주고, 안쪽 버튼은 누르지 않습니다.
     private boolean isFinancePackage(String pkg) {
+        return isFinanceApp(this, pkg);
+    }
+
+    /**
+     * 패키지 이름과 앱 이름으로 금융·결제 앱인지 봅니다.
+     * 직접 열어 달라고 할 때 오버레이가 먼저 숨을지 정할 때도 씁니다.
+     */
+    public static boolean isFinanceApp(Context ctx, String pkg) {
         if (isFinancePackageName(pkg)) return true;
-        if (pkg == null) return false;
+        if (pkg == null || ctx == null) return false;
         // 패키지명으로 못 잡는 금융 앱은 앱 이름으로 한 번 더 봅니다.
         try {
-            CharSequence label = getPackageManager().getApplicationLabel(
-                    getPackageManager().getApplicationInfo(pkg, 0));
+            CharSequence label = ctx.getPackageManager()
+                    .getApplicationLabel(ctx.getPackageManager()
+                            .getApplicationInfo(pkg, 0));
             String name = label == null ? "" : label.toString();
-            // "페이스북" 속 페이, "카드게임" 속 카드, "선물하기" 속 선물처럼
-            // 일반 앱 이름에 걸려 사라지지 않게 좁게 봅니다.
-            if (name.contains("페이스북")) return false;
-            String[] labelKeys = {"은행", "증권", "보험", "캐피탈", "저축",
-                    "자산운용", "거래소"};
-            for (String k : labelKeys) if (name.contains(k)) return true;
-            if (name.endsWith("페이") || name.contains("페이 ")
-                    || name.contains("페이·")) return true;
-            if (name.contains("카드") && !name.contains("게임")
-                    && !name.contains("카드뉴스") && !name.contains("포토카드")
-                    && !name.contains("명함")) return true;
-            if (name.contains("투자") && !name.contains("게임")) return true;
+            return isFinanceName(name);
         } catch (Exception ignored) { }
+        return false;
+    }
+
+    /** 앱 이름·말한 이름이 금융 앱을 가리키는지 봅니다. */
+    public static boolean isFinanceName(String name) {
+        if (name == null) return false;
+        String flat = name.replace(" ", "");
+        if (flat.isEmpty() || flat.contains("페이스북")) return false;
+        String[] keys = {"은행", "뱅크", "증권", "보험", "캐피탈", "저축",
+                "자산운용", "거래소", "토스", "업비트", "빗썸", "코인원",
+                "키움", "미래에셋", "카카오페이", "네이버페이", "삼성페이",
+                "페이코", "엘페이", "신용협동조합", "새마을금고"};
+        for (String k : keys) if (flat.contains(k)) return true;
+        if (flat.endsWith("페이") || flat.contains("페이·")) return true;
+        if (flat.contains("카드") && !flat.contains("게임")
+                && !flat.contains("카드뉴스") && !flat.contains("포토카드")
+                && !flat.contains("명함") && !flat.contains("기프트카드")) {
+            return true;
+        }
+        if (flat.contains("투자") && !flat.contains("게임")) return true;
         return false;
     }
 
@@ -426,6 +757,7 @@ public class ChatTapService extends AccessibilityService {
     public Rect findChatBounds(String name) {
         if (name == null || name.trim().isEmpty() || isDangerous(name)
                 || SensitiveGuard.containsSensitiveValue(name)
+                || SensitiveGuard.longestDigitRun(name) >= 6
                 || evaluateSensitiveScreen(false)) return null;
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null) return null;
@@ -831,7 +1163,8 @@ public class ChatTapService extends AccessibilityService {
         // 플레이판에서는 검색·입력 연쇄를 하지 않습니다.
         if (Flavor.PLAY || evaluateSensitiveScreen(true)) return false;
         if (name == null || name.trim().isEmpty() || isDangerous(name)
-                || SensitiveGuard.containsSensitiveValue(name)) return false;
+                || SensitiveGuard.containsSensitiveValue(name)
+                || SensitiveGuard.longestDigitRun(name) >= 6) return false;
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null) return false;
         try {

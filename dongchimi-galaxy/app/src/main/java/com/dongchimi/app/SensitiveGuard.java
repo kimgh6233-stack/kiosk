@@ -25,20 +25,56 @@ public final class SensitiveGuard {
             "카드번호", "계좌비밀번호", "결제비밀번호", "간편비밀번호", "인증번호입력",
             "인증번호를입력", "보안카드", "주민등록번호", "비밀번호입력",
             "비밀번호를입력", "결제인증", "간편결제인증", "본인인증번호",
-            "결제창", "cardnumber", "cardno"
+            "결제창", "cardnumber", "cardno", "핀번호", "간편인증", "생체인증",
+            "지문인증", "얼굴인증", "보안키패드", "결제수단", "카드정보입력",
+            "계좌정보입력", "송금비밀번호", "이체비밀번호", "출금비밀번호",
+            "카드등록", "계좌등록", "보안문자입력"
     };
     // 일반 앱 메뉴·버튼에도 흔한 약한 이름입니다. 하나만으로는 숨지 않고,
     // 서로 다른 약한 이름이 두 개 이상 같이 보일 때만 결제 화면으로 봅니다.
     // 예: 쇼핑 상품 화면의 "결제하기" 하나, 설정의 "본인인증" 하나는 숨지 않습니다.
     private static final String[] WEAK_SCREEN_LABELS = {
             "결제하기", "간편결제", "카드결제", "송금하기",
-            "이체하기", "본인인증", "인증하기", "인증번호"
+            "이체하기", "본인인증", "인증하기", "인증번호",
+            "주문결제", "결제금액", "총결제금액", "결제정보", "할부개월",
+            "무이자할부", "송금금액", "이체금액", "출금금액"
     };
     // 영문 약자는 단어 조각으로만 봅니다. "hotpot" 속 otp, "footprint" 같은
     // 일반 글자에 반응해 일반 앱에서 사라지지 않게 하기 위해서입니다.
     private static final String[] TOKEN_LABELS = {"cvv", "cvc", "otp", "password"};
 
     private SensitiveGuard() {
+    }
+
+    private static final Pattern PHONE_NUMBER =
+            Pattern.compile("\\b01[016789][- ]?\\d{3,4}[- ]?\\d{4}\\b");
+
+    /**
+     * 숫자와 한글 숫자 낱말(영·공·일·이·삼·사·오·육·칠·팔·구)이
+     * 띄어쓰기·하이픈을 사이에 두고 이어진 가장 긴 길이를 셉니다.
+     * 값을 돌려주지 않고 길이만 돌려줍니다.
+     */
+    public static int longestDigitRun(String text) {
+        if (text == null) return 0;
+        int best = 0;
+        int run = 0;
+        boolean gap = false;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            boolean digit = (c >= '0' && c <= '9')
+                    || "영공일이삼사오육칠팔구".indexOf(c) >= 0;
+            if (digit) {
+                run++;
+                gap = false;
+                if (run > best) best = run;
+            } else if ((c == ' ' || c == '-' || c == '·') && run > 0 && !gap) {
+                gap = true;
+            } else {
+                run = 0;
+                gap = false;
+            }
+        }
+        return best;
     }
 
     private static String compact(String text) {
@@ -54,8 +90,25 @@ public final class SensitiveGuard {
         if (text == null || text.trim().isEmpty()) return false;
         String value = text.trim();
         if (RESIDENT_NUMBER.matcher(value).find()
-                || LONG_DIGITS.matcher(value).find()) {
+                || LONG_DIGITS.matcher(value).find()
+                || PHONE_NUMBER.matcher(value).find()) {
             return true;
+        }
+        // 한글로 한 자리씩 말한 숫자도 숫자입니다.
+        // "인증번호 일이삼사오육", "카드번호 일 이 삼 사 ..."처럼
+        // 이름과 함께 말하거나, 여덟 자리 이상 길게 이어 말하면
+        // 검색·기록·낭독으로 넘기지 않습니다.
+        // 버스 번호처럼 네 자리 안팎의 짧은 말은 막지 않습니다.
+        int koreanRun = longestDigitRun(value);
+        if (koreanRun >= 8) return true;
+        String flatEarly = compact(value);
+        if (koreanRun >= 4) {
+            String[] spokenLabels = {"인증번호", "카드번호", "계좌번호",
+                    "계좌비밀번호", "결제비밀번호", "간편비밀번호", "보안카드",
+                    "주민등록번호", "비밀번호", "계좌", "카드", "핀번호"};
+            for (String label : spokenLabels) {
+                if (flatEarly.contains(label)) return true;
+            }
         }
         java.util.regex.Matcher grouped = GROUPED_DIGITS.matcher(value);
         while (grouped.find()) {
@@ -144,7 +197,65 @@ public final class SensitiveGuard {
             return "민감한 내용은 표시하지 않아요.";
         }
         // 들은 말을 되보여 줄 때는 긴 숫자 덩어리만 가립니다.
-        return LONG_DIGITS.matcher(text).replaceAll("•••");
+        String masked = LONG_DIGITS.matcher(text).replaceAll("•••");
+        masked = PHONE_NUMBER.matcher(masked).replaceAll("•••");
+        return masked.replaceAll("[영공일이삼사오육칠팔구]{8,}", "•••");
+    }
+
+    /**
+     * 카카오톡 채널·문자 알림 속에 금융 내용이 섞였는지 봅니다.
+     * 보낸 곳 이름이 은행·증권·카드·페이거나, 승인·출금·입금·잔액 같은
+     * 금융 말과 금액이 함께 있으면 말풍선에 띄우지 않습니다.
+     * "회의 승인됐어"처럼 금액 없는 일상 말은 막지 않습니다.
+     */
+    public static boolean isFinanceNotification(String head, String body) {
+        String h = compact(head == null ? "" : head);
+        String all = compact((head == null ? "" : head) + " "
+                + (body == null ? "" : body));
+        if (containsSensitiveValue((head == null ? "" : head) + " "
+                + (body == null ? "" : body))) return true;
+        if (!h.contains("페이스북")) {
+            String[] senders = {"은행", "증권", "캐피탈", "저축은행", "보험",
+                    "자산운용", "카드사", "페이", "뱅크", "투자증권"};
+            for (String sender : senders) {
+                if (h.contains(sender)) return true;
+            }
+            if (h.contains("카드") && !h.contains("게임")
+                    && !h.contains("포토카드")) return true;
+        }
+        String[] strong = {"인증번호", "비밀번호", "보안카드", "잔액", "잔고",
+                "출금", "입금", "이체완료", "송금완료", "결제승인", "카드승인",
+                "승인금액", "이용금액", "청구금액", "대출만기", "상환일",
+                "거래내역", "계좌번호", "카드번호", "한도초과", "연체"};
+        for (String word : strong) {
+            if (all.contains(word)) return true;
+        }
+        boolean money = all.matches(".*\\d[\\d,]*원.*")
+                || all.contains("만원") || all.contains("천원");
+        if (money) {
+            String[] financeWords = {"승인", "결제", "송금", "이체", "계좌",
+                    "카드", "대출", "환급", "입금", "출금", "잔액", "한도",
+                    "보내줘", "보내주", "입금해", "송금해"};
+            for (String word : financeWords) {
+                if (all.contains(word)) return true;
+            }
+        }
+        return false;
+    }
+
+    /** 입력칸 이름이 카드·계좌·인증·비밀번호 입력인지 봅니다. */
+    public static boolean isSensitiveInputLabel(String text) {
+        if (text == null || text.trim().isEmpty() || text.length() > 80) {
+            return false;
+        }
+        if (isSensitiveScreenLabel(text)) return true;
+        String flat = compact(text);
+        String[] keys = {"카드", "계좌", "비밀번호", "인증", "핀번호",
+                "보안문자", "주민등록"};
+        for (String key : keys) {
+            if (flat.contains(key)) return true;
+        }
+        return false;
     }
 
     public static String refusalReply() {

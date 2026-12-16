@@ -952,6 +952,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        // 동치미 앱을 열었으면 금융 화면을 떠난 것으로 보고 딸기가 다시 나타납니다.
+        OverlayService.clearFinanceGuard();
         // 설정 화면에서는 오버레이 딸기가 창을 가리지 않게 숨깁니다.
         OverlayService.setForegroundHidden(true, "main");
         refreshStatus();

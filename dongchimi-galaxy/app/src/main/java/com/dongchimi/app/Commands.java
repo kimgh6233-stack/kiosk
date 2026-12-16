@@ -25,6 +25,8 @@ public class Commands {
         public int featureNo;         // 1~500번 기능 번호, 없으면 0
         public char mode;             // V 음성, A 캐릭터 행동, C 텍스트 카드·앱 실행
         public String action;         // 춤·산책·밥 주기 같은 캐릭터 행동
+        public String launchPackage;  // 열 앱의 패키지 이름
+        public boolean financeLaunch; // 금융 앱을 여는 경우, 오버레이가 먼저 숨습니다
     }
 
     // 긴 이름을 먼저 둡니다. "네이버지도"가 "네이버"에 먼저 걸리면 안 됩니다.
@@ -58,6 +60,19 @@ public class Commands {
             blocked.mode = FeatureCatalog.VOICE;
             return blocked;
         }
+        // 검색·기록으로 넘기기 전에 긴 숫자 덩어리를 한 번 더 막습니다.
+        // 인증번호처럼 여섯 자리 숫자를 한글로 말해도 검색창에 넣지 않습니다.
+        // 버스 번호를 묻는 말은 예외입니다.
+        String flatRaw = (raw == null ? "" : raw).replace(" ", "");
+        boolean busAsk = flatRaw.contains("버스") || flatRaw.contains("도착")
+                || flatRaw.contains("언제");
+        if (!busAsk && (flatRaw.contains("검색") || flatRaw.contains("기록"))
+                && SensitiveGuard.longestDigitRun(raw) >= 6) {
+            Result blocked = new Result();
+            blocked.reply = SensitiveGuard.refusalReply();
+            blocked.mode = FeatureCatalog.VOICE;
+            return blocked;
+        }
         Result r = handleInternal(ctx, raw);
         return applyFeatureMode(ctx, raw, r);
     }
@@ -76,6 +91,12 @@ public class Commands {
             for (String[] it : FeatureCatalog.ITEMS) {
                 if (Integer.parseInt(it[0]) == r.featureNo) { item = it; break; }
             }
+        }
+        if (r.financeLaunch) {
+            // 금융 앱은 열어만 주고, 오버레이는 열기 전에 숨습니다.
+            // 기능 분류 때문에 실행이 지워지지 않게 그대로 돌려줍니다.
+            r.mode = FeatureCatalog.CARD;
+            return r;
         }
         if (r.appName != null && (r.appName.startsWith("__transit__")
                 || r.appName.startsWith("__bus__:") || r.appName.startsWith("__call__:"))) {
@@ -792,10 +813,6 @@ public class Commands {
                 return r;
             }
         }
-        if (flat.contains("은행")) {
-            r.reply = "은행 앱은 직접 열어 주세요. 잔고와 거래 정보는 제가 읽거나 말하지 않아요.";
-            return r;
-        }
         if (flat.contains("공부") || flat.contains("집중")) {
             r.appName = "타이머";
             r.launchIntent = new Intent(AlarmClock.ACTION_SET_TIMER)
@@ -1043,7 +1060,7 @@ public class Commands {
                     for (ResolveInfo info : apps) {
                         if (ctx.getPackageName().equals(info.activityInfo.packageName)) continue;
                         String label = info.loadLabel(pm).toString().replace(" ", "");
-                        if (label.length() >= 2
+                        if (label.length() >= 2 && wanted.length() >= 3
                                 && (label.contains(wanted) || wanted.contains(label))) {
                             return openPackage(ctx, info.loadLabel(pm).toString(),
                                     info.activityInfo.packageName);
@@ -1052,7 +1069,12 @@ public class Commands {
                 }
             }
             if (wantsOpen) {
-                r.reply = "그 앱을 찾지 못했어요. 앱 이름을 다시 말해 주세요.";
+                if (ChatTapService.isFinanceName(flat)) {
+                    r.reply = "어느 금융 앱인지 이름을 정확히 말해 주세요. "
+                            + "열어만 드리고, 잔고와 거래 정보는 읽거나 말하지 않아요.";
+                } else {
+                    r.reply = "그 앱을 찾지 못했어요. 앱 이름을 다시 말해 주세요.";
+                }
                 return r;
             }
         }
@@ -1267,7 +1289,14 @@ public class Commands {
         }
         r.appName = name;
         r.launchIntent = launch;
-        r.reply = name + " 열어 드릴게요.";
+        r.launchPackage = pkg;
+        // 금융 앱은 열어만 줍니다. 열기 전에 오버레이·말풍선·듣기가
+        // 먼저 멈추도록 표시해 두고, 안쪽 버튼은 누르지 않습니다.
+        r.financeLaunch = ChatTapService.isFinanceApp(ctx, pkg)
+                || ChatTapService.isFinanceName(name);
+        r.reply = r.financeLaunch
+                ? name + " 열어 드릴게요. 금융 화면에서는 제가 숨고 조용히 있을게요."
+                : name + " 열어 드릴게요.";
         return r;
     }
 

@@ -235,10 +235,13 @@ export function parseLocal(raw, opts = {}) {
   return null;
 }
 
-// 이름만 부르기: "딸기야", "몽글아", "동치미야"
-// 부르는 말 만들기: 몽글이 → 몽글아, 코코 → 코코야
+// 이름만 부르기: "딸기야", "몽글아", "동치미야", "동치아"
+// 부르는 말 만들기: 몽글이 → 몽글아, 코코 → 코코야.
+// 딸기·동치미는 끝 글자(기·미)를 떼지 않는다. 기본 이름 표시는 언제나 "딸기야"다.
 export function callName(name) {
   const n = (name || '딸기').trim() || '딸기';
+  if (n === '딸기') return '딸기야';
+  if (n === '동치미') return '동치미야';
   if (n.endsWith('이') && n.length > 1) return n.slice(0, -1) + '아';
   const last = n.charCodeAt(n.length - 1);
   const hasFinal = last >= 0xac00 && last <= 0xd7a3 && (last - 0xac00) % 28 !== 0;
@@ -247,7 +250,8 @@ export function callName(name) {
 export function wakeForms(name) {
   const n = (name || '딸기').trim() || '딸기';
   const stem = n.endsWith('이') && n.length > 1 ? n.slice(0, -1) : n;
-  return [...new Set([n, stem, callName(n), stem + '야', stem + '이야', '딸기', '딸기야', '몽글이', '몽글아', '몽글', '동치미', '동치미야'])];
+  // 동치미는 "동치미야"와 "동치아" 둘 다 알아듣는다. "딸아" 같은 줄인 말은 만들지 않는다.
+  return [...new Set([n, stem, callName(n), stem + '야', stem + '이야', '딸기', '딸기야', '몽글이', '몽글아', '몽글', '동치미', '동치미야', '동치아'])];
 }
 export function isWake(raw, petName = '딸기') {
   // 기본 이름은 딸기다. "몽글아"와 "동치미야"도 계속 알아들음
@@ -367,4 +371,113 @@ export function subwayUrl(station) {
 export function kakaoShortcutUrl(recipient, message) {
   const input = `${recipient}\n${message}`;
   return `shortcuts://run-shortcut?name=${encodeURIComponent('몽글카톡')}&input=text&text=${encodeURIComponent(input)}`;
+}
+
+// ---------- 투명 블록 던전 맵 (순수 로직: 시뮬레이션으로 검사) ----------
+// 화면이 2.5초 이상 안정될 때만 앱 아이콘·폴더·위젯·큰 텍스트 영역을 발판으로 쓴다.
+// 화면 변화·폴더 열닫·키보드·스크롤이 있으면 블록을 버린다. 버튼 누름은 막지 않는다.
+export const BLOCK_STABLE_MS = 2500;
+
+// 금융·결제·비밀번호 성격의 이름이면 블록·말풍선·듣기를 모두 멈춘다.
+export function isSensitiveName(text) {
+  return /(금융|은행|증권|카드|결제|비밀번호|인증|토스|mpop|페이|지갑|wallet|bank|\bkb\b|kb국민|kb페이|kbpay)/i.test(String(text || ''));
+}
+
+// 발판 후보 거르기: 너무 작거나, 위에 설 여유(캐릭터 키 1.2배)가 없거나,
+// 화면 가장자리에 붙어 귀·망토가 잘리거나, 민감한 이름이면 쓰지 않는다.
+export function filterBlocks(cands, { petW = 40, petH = 67, safeTop = 0, width = 0, height = 0 } = {}) {
+  const seen = new Set();
+  return (cands || []).filter((b) => {
+    if (!b || seen.has(b.id)) return false;
+    seen.add(b.id);
+    if (isSensitiveName(b.name)) return false;
+    if (!(b.w >= petW * 0.8) || !(b.h >= 28)) return false;
+    if (b.top - safeTop < petH * 1.2) return false;          // 블록 위 여유 공간
+    const cx = b.left + b.w / 2;
+    if (width && (cx < petW / 2 + 4 || cx > width - petW / 2 - 4)) return false;
+    if (height && b.top + b.h > height) return false;
+    return true;
+  });
+}
+
+// 화면 안정성 추적: 같은 화면 서명이 stableMs 이상 이어질 때만 안정으로 본다.
+// disturb()를 부르면(폴더·키보드·스크롤·화면 전환) 처음부터 다시 센다.
+export function createBlockTracker(stableMs = BLOCK_STABLE_MS) {
+  let sig = '', since = 0;
+  return {
+    observe(next, now) {
+      if (!next) { sig = ''; since = now; return false; }
+      if (next !== sig) { sig = next; since = now; return false; }
+      return now - since >= stableMs;
+    },
+    disturb(now) { sig = ''; since = now; },
+    get signature() { return sig; },
+    get since() { return since; },
+  };
+}
+
+const blockCx = (b) => b.left + b.w / 2;
+// 한 번 점프로 닿는지: 옆으로 maxJumpSide, 위로 maxJumpUp까지. 내려가는 점프는 옆 거리만 본다.
+function canHop(fromCx, fromFeetY, b, maxJumpUp, maxJumpSide) {
+  return Math.abs(blockCx(b) - fromCx) <= maxJumpSide && (fromFeetY - b.top) <= maxJumpUp;
+}
+// 낮은 블록 → 중간 블록 → 높은 블록으로 점프점프하는 길을 찾는다 (너비 우선).
+// from: { x: 발 중심 x, y: 발바닥 y }. 길이 없으면 null (무리해서 순간이동하지 않는다).
+export function planBlockPath(blocks, from, targetId, { maxJumpUp = 118, maxJumpSide = 150 } = {}) {
+  const byId = new Map((blocks || []).map((b) => [b.id, b]));
+  if (!byId.has(targetId)) return null;
+  const prev = new Map();
+  const queue = [{ id: '', cx: from.x, feetY: from.y }];
+  const visited = new Set(['']);
+  while (queue.length) {
+    const cur = queue.shift();
+    for (const b of blocks) {
+      if (visited.has(b.id) || !canHop(cur.cx, cur.feetY, b, maxJumpUp, maxJumpSide)) continue;
+      visited.add(b.id);
+      prev.set(b.id, cur.id);
+      if (b.id === targetId) {
+        const path = [];
+        let id = targetId;
+        while (id) { path.unshift(byId.get(id)); id = prev.get(id); }
+        return path;
+      }
+      queue.push({ id: b.id, cx: blockCx(b), feetY: b.top });
+    }
+  }
+  return null;
+}
+// 지금 자리에서 점프점프로 닿을 수 있는 블록 id들
+export function reachableBlockIds(blocks, from, opts = {}) {
+  return (blocks || []).filter((b) => planBlockPath(blocks, from, b.id, opts)).map((b) => b.id);
+}
+
+// ---------- 말풍선 가림 방지 (순수 로직) ----------
+export function rectOverlapArea(a, b) {
+  const w = Math.min(a.left + a.w, b.left + b.w) - Math.max(a.left, b.left);
+  const h = Math.min(a.top + a.h, b.top + b.h) - Math.max(a.top, b.top);
+  return w > 0 && h > 0 ? w * h : 0;
+}
+// 후보 자리(위·아래·옆) 중 폴더·독·검색·위젯을 가장 덜 가리는 자리를 고른다.
+// 화면에 들어가는 자리가 먼저고, 가림이 같으면 앞 후보(선호 순서)를 쓴다.
+export function chooseBubbleSpot(spots, protectedRects = []) {
+  let best = null, bestScore = Infinity;
+  (spots || []).forEach((s, i) => {
+    const overlap = (protectedRects || []).reduce((sum, p) => sum + rectOverlapArea(s, p), 0);
+    const score = overlap + (s.fits ? 0 : 1000000) + i;
+    if (score < bestScore) { bestScore = score; best = s; }
+  });
+  return best;
+}
+
+// ---------- 행동과 함께 바뀌는 자율 표정 (순수 로직) ----------
+// 쉬기: 기본·가끔 싱글벙글(mood) / 걷기: 기본·가끔 생각 / 뛰기·앉기·손흔들기: 기쁨
+// 점프: 기쁨, 높이 뛰면 놀람 / 둘러보기: 생각 / 졸기: 기본(몸 움직임으로 표현) / 듣기: 듣기
+export function faceForAction({ hearing = false, jumpH = 0, act = '', mode = 'rest', run = false, mood = 'idle' } = {}) {
+  if (hearing) return 'listen';
+  if (jumpH) return jumpH >= 55 ? 'surprised' : 'happy';
+  if (act === 'wave' || act === 'sit') return 'happy';
+  if (act === 'look') return 'think';
+  if (act === 'sleep') return 'idle';
+  if (mode === 'walk') return run ? 'happy' : (mood === 'think' ? 'think' : 'idle');
+  return mood === 'happy' ? 'happy' : 'idle';
 }

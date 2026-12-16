@@ -10,10 +10,10 @@
   <meta name="theme-color" content="#000000">
   <meta name="description" content="동치미 앱 안 화면을 함께 다니는 캐릭터 딸기가 앱을 열어 주고, 폴더와 아이콘을 옮겨 주는 살아 있는 AI 펫">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="apple-touch-icon" href="icon-180.png?v=61">
+  <link rel="apple-touch-icon" href="icon-180.png?v=62">
   <title>동치미</title>
   <meta name="claude:search" content="휴대폰 화면을 돌아다니는 캐릭터가 있는 동치미 앱. 앱 이름을 말하거나 입력하면 딸기가 그 아이콘 자리로 가서 앱을 열어 주고, 표정이 여섯 가지로 바뀐다. 검은 바탕에 코랄 후드와 딥그린 부츠. 데스크 펫, 음성 비서와 비슷한 장난감.">
-  <link rel="stylesheet" href="app.css?v=61">
+  <link rel="stylesheet" href="app.css?v=62">
 </head>
 <body>
   <div id="shot" aria-hidden="true"></div>
@@ -44,7 +44,7 @@
       <p id="bubble-text"></p>
       <div id="bubble-actions"></div>
     </div>
-    <button id="pet" type="button" aria-label="캐릭터 부르기">
+    <button id="pet" type="button" aria-label="캐릭터 부르기" data-face="idle" data-view="front">
       <span class="shadow"></span>
       <span id="flip"><span id="hop"></span></span>
     </button>
@@ -120,7 +120,7 @@
       </div>
 
       <p class="field-label">내 캐릭터</p>
-      <p class="hint">동치미는 앱 이름이에요. 캐릭터 이름 기본값은 딸기예요. "딸기야"라고 부르면 대답해요. "몽글아"와 "동치미야"도 계속 알아들어요.</p>
+      <p class="hint">동치미는 앱 이름이에요. 캐릭터 이름 기본값은 딸기예요. "딸기야"라고 부르면 대답해요. "몽글아"와 "동치미야", "동치아"도 계속 알아들어요.</p>
       <div class="row">
         <input id="pet-name" class="text-field grow" type="text" maxlength="12" placeholder="캐릭터 이름 (기본: 딸기)" autocomplete="off">
         <button id="save-pet-name" type="button" class="primary">이름 저장</button>
@@ -223,7 +223,7 @@
     </div>
   </section>
 
-  <script src="mongle-hood.js?v=61"></script>
-  <script type="module" src="app.js?v=61"></script>
+  <script src="mongle-hood.js?v=62"></script>
+  <script type="module" src="app.js?v=62"></script>
 </body>
 </html>

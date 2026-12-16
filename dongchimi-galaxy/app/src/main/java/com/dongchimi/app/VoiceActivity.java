@@ -595,7 +595,8 @@ public class VoiceActivity extends Activity {
         }
         handled = true;
         status.setText(r.reply);
-        speak(r.reply);
+        // 금융 앱을 열 때는 목소리가 금융 화면까지 이어지지 않게 말하지 않습니다.
+        if (!r.financeLaunch) speak(r.reply);
         pet.animate().translationY(-dp(10)).scaleX(1.06f).scaleY(0.94f).setDuration(180)
                 .withEndAction(() -> pet.animate().translationY(0f).scaleX(1f).scaleY(1f)
                         .setDuration(220).start()).start();
@@ -733,6 +734,7 @@ public class VoiceActivity extends Activity {
                 Intent svc = new Intent(this, OverlayService.class);
                 svc.setAction(OverlayService.ACTION_OPEN);
                 svc.putExtra(OverlayService.EXTRA_TEXT, r.appName);
+                svc.putExtra(OverlayService.EXTRA_PACKAGE, r.launchPackage);
                 try { startService(svc); } catch (Exception ignored) { }
             }
             final Commands.Result launchResult = r;
@@ -771,6 +773,8 @@ public class VoiceActivity extends Activity {
     }
 
     private boolean openDirectly(Commands.Result r) {
+        // 금융 앱이 뜨기 전에 오버레이·말풍선·듣기를 먼저 멈춥니다.
+        if (r.financeLaunch) OverlayService.hideForFinanceLaunch();
         r.launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
             startActivity(r.launchIntent);

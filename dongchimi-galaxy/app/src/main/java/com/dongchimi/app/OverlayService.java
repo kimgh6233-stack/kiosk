@@ -138,12 +138,16 @@ public class OverlayService extends Service {
     private boolean wakeWatchdogOn = false;
     private long placeChoiceSnoozeUntil = 0;
     private long choiceShownAt = 0;
-    // 자율 동행 모드 상태입니다. 지정 블록은 화면에서 3~5개만 골라 발판으로 씁니다.
-    private final java.util.List<int[]> designatedBlocks = new java.util.ArrayList<>();
+    // 투명 블록 상태입니다. 접근성으로 확인해 2.5초 이상 안정된
+    // 아이콘·큰 텍스트 자리만 발판으로 씁니다. 접근성이 꺼지면 블록은 없습니다.
+    private TransparentBlocks.Block onBlock;
+    private boolean blockMoving = false;
+    private int blockGeneration = 0;
+    private long sensitiveHiddenAt = 0L;
+    private long lastExpressionAt = 0L;
+    private int lastExpressionRes = 0;
     private int lastScreenW = 0;
     private int lastScreenH = 0;
-    private int designatedCols = 0;
-    private int designatedRows = 0;
     private String contextMode = "";
     private String contextPackage = "";
     private final Runnable wakeRetry = () -> startWakeListening();
@@ -193,9 +197,17 @@ public class OverlayService extends Service {
             boolean wasHidden = service.sensitiveHidden;
             service.sensitiveHidden = hidden;
             if (hidden) {
+                service.sensitiveHiddenAt = System.currentTimeMillis();
                 service.sayGeneration++;
                 service.moveGeneration++;
                 service.actionGeneration++;
+                service.blockGeneration++;
+                service.onBlock = null;
+                service.blockMoving = false;
+                if (service.pendingSingleTap != null) {
+                    service.handler.removeCallbacks(service.pendingSingleTap);
+                    service.pendingSingleTap = null;
+                }
                 service.moving = false;
                 service.dancing = false;
                 service.acting = false;
@@ -210,6 +222,61 @@ public class OverlayService extends Service {
             service.applyOverlayVisibility();
             if (wasHidden && !hidden && !service.foregroundHidden) {
                 service.handler.postDelayed(service::startWakeListening, 800);
+            }
+        });
+    }
+
+    /**
+     * 금융 앱을 직접 열어 달라고 했을 때, 앱이 뜨기 전에 먼저 숨습니다.
+     * 접근성이 꺼져 있어도 오버레이가 금융 화면 위에 남지 않습니다.
+     * 다시 나타나는 것은 접근성이 다른 앱으로 옮긴 것을 확인했을 때나,
+     * 사용자가 동치미 앱을 열었을 때입니다.
+     */
+    public static void hideForFinanceLaunch() {
+        setSensitiveHidden(true);
+    }
+
+    /** 사용자가 동치미 앱을 열면 금융 화면을 떠난 것으로 보고 다시 나타납니다. */
+    public static void clearFinanceGuard() {
+        if (!ChatTapService.isSensitiveScreen()) {
+            setSensitiveHidden(false);
+        }
+    }
+
+    /**
+     * 화면이 바뀌어 블록을 버렸다는 알림입니다.
+     * 블록 위에 있거나 블록으로 점프 중이면 안전한 자리로 내려옵니다.
+     */
+    public static void onBlocksInvalidated() {
+        OverlayService service = running;
+        if (service == null || service.destroyed) return;
+        service.handler.post(() -> {
+            if (service.destroyed || service.touching) return;
+            if (service.dancing || service.inlineListening
+                    || service.inlinePending) {
+                service.onBlock = null;
+                service.blockMoving = false;
+                return;
+            }
+            if (service.blockMoving) {
+                service.blockGeneration++;
+                service.moveGeneration++;
+                service.moving = false;
+                service.blockMoving = false;
+                service.onBlock = null;
+                service.acting = false;
+                if (service.pet != null) {
+                    service.pet.animate().cancel();
+                    service.pet.setRotation(0f);
+                    service.pet.setTranslationX(0f);
+                    service.pet.setTranslationY(0f);
+                    service.pet.setScaleX(1f);
+                    service.pet.setScaleY(1f);
+                    service.autonomousExpression(R.drawable.surprised);
+                }
+                service.breathe();
+            } else if (service.onBlock != null) {
+                service.descendFromBlock(++service.blockGeneration);
             }
         });
     }
@@ -967,6 +1034,9 @@ public class OverlayService extends Service {
                         dancing = false;
                         acting = false;
                         actionGeneration++;
+                        blockGeneration++;
+                        onBlock = null;
+                        blockMoving = false;
                         moveGeneration++;   // 돌아다니던 움직임을 멈춥니다.
                         lookGeneration++;
                         danceGeneration++;
@@ -1095,6 +1165,9 @@ public class OverlayService extends Service {
         dancing = false;
         acting = false;
         actionGeneration++;
+        blockGeneration++;
+        onBlock = null;
+        blockMoving = false;
         lookGeneration++;
         restUntil = System.currentTimeMillis() + 12000;
         int distanceDp = Math.round((float) Math.hypot(targetX - params.x, targetY - params.y)
@@ -1111,6 +1184,21 @@ public class OverlayService extends Service {
             breathe();
             savePosition();
         });
+    }
+
+    /**
+     * 행동과 함께 스스로 바뀌는 표정입니다.
+     * 너무 자주 바뀌지 않게 짧은 간격의 중복 변경은 건너뜁니다.
+     * 이동 방향 그림은 이 제한 없이 바로 바뀝니다.
+     */
+    private void autonomousExpression(int res) {
+        long now = System.currentTimeMillis();
+        if (now - lastExpressionAt < 900L && res != R.drawable.surprised) {
+            return;
+        }
+        lastExpressionAt = now;
+        lastExpressionRes = res;
+        setPetImage(res);
     }
 
     private void setPetImage(int fallbackRes) {
@@ -1270,7 +1358,9 @@ public class OverlayService extends Service {
         touching = false;
         contextMode = "";
         contextPackage = "";
-        designatedBlocks.clear();
+        blockGeneration++;
+        onBlock = null;
+        blockMoving = false;
         resetRootScale();
         if (pet != null) {
             pet.animate().cancel();
@@ -1337,7 +1427,7 @@ public class OverlayService extends Service {
                 float dir = random.nextBoolean() ? 1f : -1f;
                 final int generation = ++lookGeneration;
                 stopBreathing();
-                int[] faces = {R.drawable.happy, R.drawable.think, R.drawable.listen, R.drawable.surprised};
+                int[] faces = {R.drawable.happy, R.drawable.think, R.drawable.surprised, R.drawable.idle};
                 setPetImage(faces[random.nextInt(faces.length)]);
                 pet.animate().rotation(dir * 2.5f).translationX(dir * dp(3))
                         .scaleX(face * 0.99f).scaleY(0.965f).setDuration(260)
@@ -1385,13 +1475,15 @@ public class OverlayService extends Service {
                 resetRootScale();
                 breathe();
             }
-            if (sensitiveHidden && !ChatTapService.isSensitiveScreen()
-                    && !(ChatTapService.isFinancePackageName(
-                            ChatTapService.lastForegroundPackage())
-                            && System.currentTimeMillis()
-                                    - ChatTapService.foregroundAt() < 15000L)) {
-                // 금융 앱을 떠났는데 숨김만 남으면 스스로 풉니다.
-                setSensitiveHidden(false);
+            if (sensitiveHidden && !ChatTapService.isSensitiveScreen()) {
+                // 시간이 지났다는 이유만으로 풀지 않습니다. 금융 앱에 오래
+                // 머물러도 오버레이가 다시 나타나면 안 되기 때문입니다.
+                // 접근성이 금융이 아닌 앱으로 옮긴 것을 확인했을 때만 풉니다.
+                String fg = ChatTapService.lastForegroundPackage();
+                boolean leftSensitive = fg != null && !fg.isEmpty()
+                        && !ChatTapService.isFinancePackageName(fg)
+                        && ChatTapService.foregroundAt() > sensitiveHiddenAt;
+                if (leftSensitive) setSensitiveHidden(false);
             }
             if (overlayBlocked()) {
                 applyOverlayVisibility();
@@ -1446,6 +1538,8 @@ public class OverlayService extends Service {
             return;
         }
         if (!home) {
+            onBlock = null;
+            blockMoving = false;
             // 영상 앱 모서리에서 작아진 크기가 다른 앱까지 남지 않게 합니다.
             if (root != null) root.animate().scaleX(1f).scaleY(1f).setDuration(300).start();
             // 그 밖의 앱에서는 본문을 가리지 않게 제자리에서 작게 반응만 합니다.
@@ -1599,27 +1693,27 @@ public class OverlayService extends Service {
             restUntil = System.currentTimeMillis() + 4000
                     + random.nextInt(4000);
             lookAroundNow();              // 가만히 서서 돌아보기
-        } else if (roll < 58) {
+        } else if (roll < 52) {
             restUntil = System.currentTimeMillis() + 3500
                     + random.nextInt(4000);
             wanderFreely(false);          // 천천히 걷기
-        } else if (roll < 62) {
+        } else if (roll < 56) {
             restUntil = System.currentTimeMillis() + 5000
                     + random.nextInt(4000);
             wanderFreely(true);           // 뛰기(거리 기준은 wanderFreely가 정함)
-        } else if (roll < 65) {
+        } else if (roll < 59) {
             restUntil = System.currentTimeMillis() + 5000
                     + random.nextInt(4000);
             runToEdgeAndBump();           // 달려가다 화면 끝·모서리에 부딪히기
-        } else if (roll < 73) {
+        } else if (roll < 72) {
             restUntil = System.currentTimeMillis() + 6000
                     + random.nextInt(5000);
             goSitOnObject();              // 아이콘·글자 덩어리 위에 앉기
-        } else if (roll < 79) {
+        } else if (roll < 77) {
             restUntil = System.currentTimeMillis() + 4000
                     + random.nextInt(4000);
             goDodgeObject();              // 앱 앞에서 멈추거나 비켜 가기
-        } else if (roll < 85) {
+        } else if (roll < 82) {
             restUntil = System.currentTimeMillis() + 4000
                     + random.nextInt(4000);
             goTapAppIcon();               // 아이콘 앞에서 톡톡
@@ -1627,7 +1721,7 @@ public class OverlayService extends Service {
             restUntil = System.currentTimeMillis() + 5000
                     + random.nextInt(4000);
             goStairs();                   // 계단처럼 밟고 오르내리기
-        } else if (roll < 93) {
+        } else if (roll < 94) {
             restUntil = System.currentTimeMillis() + 4500
                     + random.nextInt(3500);
             goJumpOverBlock();            // 블록을 점프해 넘기
@@ -1674,120 +1768,242 @@ public class OverlayService extends Service {
                 }).start();
     }
 
+    /** 창 위쪽에서 발이 닿는 자리까지의 거리입니다. */
+    private int footOffsetPx() {
+        return sdp(PAD_TOP_DP + PET_H_DP - VIS_INSET_BOTTOM_DP);
+    }
+
+    private int footX() {
+        return params == null ? 0 : params.x + params.width / 2;
+    }
+
+    private int footY() {
+        return params == null ? 0 : params.y + footOffsetPx();
+    }
+
     /**
-     * 화면 내용을 직접 읽을 수는 없어서, 앱 아이콘과 글자가 있을 법한 격자 칸을
-     * 하나의 물체로 가정합니다. 반환값은 {중심X, 위쪽Y, 중심Y}입니다.
+     * 지금 확정된 투명 블록입니다.
+     * 접근성이 꺼져 있거나 화면이 아직 안정되지 않았으면 빈 목록이고,
+     * 그때는 기존 오버레이 이동만 합니다.
      */
-    private int[] objectCell() {
-        DisplayMetrics dm = getResources().getDisplayMetrics();
-        int w = dm.widthPixels;
-        int h = dm.heightPixels;
-        boolean tablet = w > dp(700);
-        int cols = tablet ? 6 : 4;
-        int rows = tablet ? 5 : 6;
-        // 화면 전체를 블록으로 삼지 않고, 핵심 블록 3~5개만 지정해
-        // 발판·장애물로 씁니다. 본문 가림과 연산 부하를 줄이기 위해서입니다.
-        if (designatedBlocks.isEmpty() || designatedCols != cols
-                || designatedRows != rows) {
-            designatedBlocks.clear();
-            designatedCols = cols;
-            designatedRows = rows;
-            int count = 3 + random.nextInt(3);
-            int guard = 0;
-            while (designatedBlocks.size() < count && guard++ < 60) {
-                int c = random.nextInt(cols);
-                int r = 1 + random.nextInt(Math.max(1, rows - 1));
-                boolean dup = false;
-                for (int[] b : designatedBlocks) {
-                    if (b[0] == c && b[1] == r) { dup = true; break; }
-                }
-                if (!dup) designatedBlocks.add(new int[]{c, r});
+    private java.util.List<TransparentBlocks.Block> currentBlocks() {
+        if (overlayBlocked() || ChatTapService.keyboardTop() > 0) {
+            return new java.util.ArrayList<>();
+        }
+        ChatTapService tapper = ChatTapService.running();
+        if (tapper == null) return new java.util.ArrayList<>();
+        return tapper.refreshBlocksNow(footOffsetPx());
+    }
+
+    private TransparentBlocks.Block pickBlock() {
+        java.util.List<TransparentBlocks.Block> blocks = currentBlocks();
+        if (blocks.isEmpty()) return null;
+        return blocks.get(random.nextInt(blocks.size()));
+    }
+
+    private int blockTargetX(TransparentBlocks.Block block) {
+        return clampX(block.centerX() - sdp(WIN_W_DP) / 2);
+    }
+
+    private int blockTargetY(TransparentBlocks.Block block) {
+        // 발이 블록 윗면에 닿는 자리입니다. 살짝 겹쳐 앉은 느낌을 줍니다.
+        return clampY(block.top - footOffsetPx() + dp(4));
+    }
+
+    /**
+     * 확정 블록으로 점프해 올라갑니다.
+     * 낮은 블록은 한 번에, 높은 블록은 중간 블록을 거쳐 점프점프합니다.
+     * 갈 수 있는 블록이 없으면 무리하지 않고 false를 돌려줍니다.
+     */
+    private boolean goBlockPath() {
+        if (destroyed || pet == null || params == null || touching
+                || overlayBlocked()) {
+            return false;
+        }
+        java.util.List<TransparentBlocks.Block> blocks = currentBlocks();
+        java.util.List<TransparentBlocks.Block> path =
+                TransparentBlocks.planPath(footX(), footY(), blocks,
+                        getResources().getDisplayMetrics().density);
+        if (path.isEmpty()) return false;
+        blockMoving = true;
+        final int generation = ++blockGeneration;
+        hopAlongPath(path, 0, generation);
+        return true;
+    }
+
+    private void hopAlongPath(
+            java.util.List<TransparentBlocks.Block> path, int index,
+            int generation) {
+        if (destroyed || generation != blockGeneration || touching
+                || overlayBlocked()) {
+            blockMoving = false;
+            return;
+        }
+        TransparentBlocks.Block block = path.get(index);
+        int targetX = blockTargetX(block);
+        int targetY = blockTargetY(block);
+        int distanceDp = Math.round((float) Math.hypot(
+                targetX - params.x, targetY - params.y)
+                / getResources().getDisplayMetrics().density);
+        boolean run = distanceDp > 190;
+        long duration = run
+                ? Math.max(620, Math.min(1400, 460 + distanceDp * 2L))
+                : Math.max(560, Math.min(1300, 440 + distanceDp * 4L));
+        int rise = footY() - block.top;
+        int hop = rise > dp(140) ? dp(56)
+                : rise > dp(24) ? dp(42) : dp(28);
+        // 점프할 땐 기쁘거나 놀란 표정입니다. 방향 그림은 이동이 맡습니다.
+        autonomousExpression(random.nextBoolean()
+                ? R.drawable.happy : R.drawable.surprised);
+        animateTo(targetX, targetY, duration, hop, () -> {
+            if (destroyed || generation != blockGeneration || touching
+                    || overlayBlocked()) {
+                blockMoving = false;
+                onBlock = null;
+                return;
             }
-        }
-        int[] block = designatedBlocks.get(
-                random.nextInt(designatedBlocks.size()));
-        int col = block[0];
-        int row = block[1];
-        int cellW = w / cols;
-        int gridTop = Math.round(h * 0.14f);
-        int gridBottom = Math.round(h * 0.84f);
-        int cellH = Math.max(dp(72), (gridBottom - gridTop) / rows);
-        int centerX = col * cellW + cellW / 2;
-        int topY = gridTop + row * cellH + dp(10);
-        int centerY = gridTop + row * cellH + cellH / 2;
-        return new int[]{centerX, topY, centerY};
-    }
-
-    /** 격자 물체의 위쪽 가장자리에 올라앉아 잠시 쉬었다 내려옵니다. */
-    private void goSitOnObject() {
-        int[] cell = objectCell();
-        // 창 여백을 빼고 캐릭터 발이 물체 위쪽에 닿는 자리입니다.
-        int targetX = clampX(cell[0] - sdp(WIN_W_DP) / 2);
-        int targetY = clampY(cell[1] - sdp(PAD_TOP_DP + PET_H_DP - VIS_INSET_BOTTOM_DP) + dp(14));
-        long duration = 1100 + random.nextInt(900);
-        animateTo(targetX, targetY, duration, dp(24), () -> {
-            if (random.nextInt(100) < 35) say("여기 앉을게요.", false, 1400);
-            sitForAWhile();
+            onBlock = block;
+            if (index + 1 < path.size()) {
+                // 중간 블록에서 잠깐 눌렸다가 다음 블록으로 점프점프합니다.
+                acting = true;
+                autonomousExpression(R.drawable.think);
+                pet.animate().scaleX(1.06f).scaleY(0.92f)
+                        .translationY(dp(5)).setDuration(150)
+                        .withEndAction(() -> {
+                            if (generation != blockGeneration) return;
+                            pet.animate().scaleX(1f).scaleY(1f)
+                                    .translationY(0f).setDuration(160)
+                                    .withEndAction(() -> {
+                                        acting = false;
+                                        handler.postDelayed(() ->
+                                                hopAlongPath(path,
+                                                        index + 1,
+                                                        generation), 220);
+                                    }).start();
+                        }).start();
+            } else {
+                blockMoving = false;
+                sitOnBlock(generation);
+            }
         });
     }
 
+    /** 블록 위에 앉아 쉬고, 둘러보거나 작은 점프를 한 뒤 내려옵니다. */
+    private void sitOnBlock(int generation) {
+        if (destroyed || pet == null || touching
+                || generation != blockGeneration) {
+            return;
+        }
+        acting = true;
+        stopBreathing();
+        autonomousExpression(R.drawable.happy);
+        if (random.nextInt(100) < 30) {
+            say("여기 앉을게요.", false, 1400);
+        }
+        pet.animate().scaleX(1.05f).scaleY(0.9f).translationY(dp(7))
+                .rotation(0f).setDuration(420)
+                .withEndAction(() -> handler.postDelayed(() -> {
+                    if (destroyed || generation != blockGeneration
+                            || touching) {
+                        return;
+                    }
+                    int roll = random.nextInt(100);
+                    if (roll < 35) {
+                        lookOnBlock(generation);
+                    } else if (roll < 60) {
+                        smallJumpOnBlock(generation);
+                    } else {
+                        descendFromBlock(generation);
+                    }
+                }, 2300 + random.nextInt(2600))).start();
+    }
+
+    /** 높은 곳에서 둘러봅니다. 생각 표정과 몸 기울임으로 표현합니다. */
+    private void lookOnBlock(int generation) {
+        if (destroyed || pet == null || generation != blockGeneration) {
+            return;
+        }
+        autonomousExpression(R.drawable.think);
+        pet.animate().scaleX(1f).scaleY(1f).translationY(0f)
+                .rotation(-3.5f).translationX(-dp(4)).setDuration(320)
+                .withEndAction(() -> {
+                    if (generation != blockGeneration) return;
+                    pet.animate().rotation(3.5f).translationX(dp(4))
+                            .setDuration(440)
+                            .withEndAction(() -> {
+                                if (generation != blockGeneration) return;
+                                pet.animate().rotation(0f).translationX(0f)
+                                        .setDuration(300)
+                                        .withEndAction(() ->
+                                                descendFromBlock(generation))
+                                        .start();
+                            }).start();
+                }).start();
+    }
+
+    /** 블록 위에서 작은 점프를 하고 내려옵니다. */
+    private void smallJumpOnBlock(int generation) {
+        if (destroyed || pet == null || params == null
+                || generation != blockGeneration) {
+            return;
+        }
+        autonomousExpression(R.drawable.happy);
+        if (random.nextInt(100) < 35) say("폴짝!", false, 900);
+        acting = false;
+        animateTo(params.x, params.y, 460, dp(24), () -> {
+            if (generation != blockGeneration) return;
+            descendFromBlock(generation);
+        });
+    }
 
     /**
-     * 글자 줄과 앱 덩어리를 계단으로 보고 한 칸씩 밟고 내려오거나 올라갑니다.
-     * 격자 행마다 멈추며 발을 디디는 단계적 움직임입니다.
+     * 앉았다가 점프해서 아래 빈자리로 내려옵니다.
+     * 독과 검색이 있는 아래 띠 위에는 서지 않습니다.
      */
-    private void goStairs() {
-        DisplayMetrics dm = getResources().getDisplayMetrics();
-        int w = dm.widthPixels;
-        int h = dm.heightPixels;
-        boolean tablet = w > dp(700);
-        int cols = tablet ? 6 : 4;
-        int rows = tablet ? 5 : 6;
-        int col = random.nextInt(cols);
-        int cellW = w / cols;
-        int gridTop = Math.round(h * 0.14f);
-        int gridBottom = Math.round(h * 0.84f);
-        int cellH = Math.max(dp(72), (gridBottom - gridTop) / rows);
-        boolean down = random.nextBoolean();
-        // 계단도 지정 블록 열에서만 오르내립니다.
-        if (!designatedBlocks.isEmpty()) {
-            col = designatedBlocks.get(
-                    random.nextInt(designatedBlocks.size()))[0];
-        }
-        int steps = 3 + random.nextInt(3);
-        int startRow = down ? random.nextInt(Math.max(1, rows - steps)) : steps + random.nextInt(Math.max(1, rows - steps));
-        int baseX = clampX(col * cellW + cellW / 2 - sdp(WIN_W_DP) / 2);
-        stairStep(baseX, gridTop, cellH, startRow, down ? 1 : -1, steps, 0);
-    }
-
-    private void stairStep(int baseX, int gridTop, int cellH, int row, int dir, int steps, int done) {
-        if (destroyed || touching) return;
+    private void descendFromBlock(int generation) {
+        if (destroyed || pet == null || params == null) return;
+        onBlock = null;
+        blockMoving = false;
         acting = true;
-        int topY = gridTop + row * cellH + dp(10);
-        int targetY = clampY(topY - sdp(PAD_TOP_DP + PET_H_DP - VIS_INSET_BOTTOM_DP) + dp(14));
-        // 계단 한 칸 옆으로 살짝 옮겨 디디는 느낌을 줍니다.
-        int targetX = clampX(baseX + (done % 2 == 0 ? 0 : dp(18)));
-        animateTo(targetX, targetY, 420, dp(16), () -> {
-            // 디딘 칸에서 잠깐 눌렸다가 다음 칸으로 갑니다.
-            float face = 1f; // 방향 그림이 방향을 나타내므로 뒤집지 않습니다.
-            pet.animate().scaleX(face * 1.06f).scaleY(0.92f).translationY(dp(5))
-                    .setDuration(130)
-                    .withEndAction(() -> pet.animate().scaleX(face).scaleY(1f).translationY(0f)
-                            .setDuration(150)
-                            .withEndAction(() -> {
-                                if (done + 1 >= steps) {
-                                    if (random.nextInt(100) < 30) say(dir > 0 ? "한 칸씩 내려왔어요." : "한 칸씩 올라왔어요.", false, 1400);
-                                    acting = false;
-                                    setPetImage(R.drawable.idle);
-                                    breathe();
-                                    return;
-                                }
-                                handler.postDelayed(() -> stairStep(baseX, gridTop, cellH,
-                                        row + dir, dir, steps, done + 1), 180);
-                            }).start()).start();
-        });
+        stopBreathing();
+        autonomousExpression(R.drawable.surprised);
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        int side = params.x + params.width / 2 < dm.widthPixels / 2
+                ? dp(130) : -dp(130);
+        int targetX = clampX(params.x + side);
+        int dockLimitY = dm.heightPixels - dp(116) - footOffsetPx();
+        int targetY = clampY(Math.min(
+                Math.max(params.y + dp(110), dp(120)), dockLimitY));
+        // 앉았다가 점프해 내려옵니다.
+        pet.animate().scaleX(1.06f).scaleY(0.9f).translationY(dp(6))
+                .rotation(0f).setDuration(300)
+                .withEndAction(() -> {
+                    if (destroyed || generation != blockGeneration
+                            || touching) {
+                        acting = false;
+                        return;
+                    }
+                    acting = false;
+                    animateTo(targetX, targetY, 680, dp(38), () -> {
+                        if (generation != blockGeneration) return;
+                        autonomousExpression(R.drawable.happy);
+                        facingAngleDeg = 90.0;
+                        setPetImage(R.drawable.idle);
+                        breathe();
+                        savePosition();
+                    });
+                }).start();
     }
 
+    /** 확정 블록 위에 올라앉습니다. 블록이 없으면 걷기로 바꿉니다. */
+    private void goSitOnObject() {
+        if (!goBlockPath()) wanderFreely(false);
+    }
+
+    /** 블록을 계단처럼 밟고 오릅니다. 블록이 없으면 제자리에서 쉽니다. */
+    private void goStairs() {
+        if (!goBlockPath()) sitForAWhile();
+    }
 
     /**
      * 기기 기울기를 읽어 화면을 눕힌 각도대로 중력이 바뀌는 것처럼 반응합니다.
@@ -1808,86 +2024,109 @@ public class OverlayService extends Service {
         }
     }
 
-    /** 블록 격자 칸을 점프해 넘습니다. */
+    /** 확정 블록을 점프해 넘습니다. 블록이 없으면 둘러보기로 바꿉니다. */
     private void goJumpOverBlock() {
-        int[] cell = objectCell();
+        TransparentBlocks.Block block = pickBlock();
+        if (block == null) {
+            lookAroundNow();
+            return;
+        }
         DisplayMetrics dm = getResources().getDisplayMetrics();
-        boolean toRight = cell[0] < dm.widthPixels / 2;
-        int startX = clampX(cell[0] + (toRight ? -sdp(WIN_W_DP) - dp(10) : dp(10)));
-        int startY = clampY(cell[2] - sdp(WIN_H_DP) / 2);
+        boolean toRight = block.centerX() < dm.widthPixels / 2;
+        int leftX = clampX(block.left - sdp(WIN_W_DP) - dp(8));
+        int rightX = clampX(block.right + dp(8));
+        final int startX = toRight ? leftX : rightX;
+        final int landX = toRight ? rightX : leftX;
+        final int startY = clampY(block.top - footOffsetPx() + dp(70));
         animateTo(startX, startY, 800 + random.nextInt(500), dp(18), () -> {
-            int landX = clampX(cell[0] + (toRight ? dp(10) : -sdp(WIN_W_DP) - dp(10)));
-            // 점프하며 놀 땐 방긋 웃는 표정입니다.
-            setPetImage(R.drawable.happy);
+            autonomousExpression(R.drawable.happy);
             if (random.nextInt(100) < 35) say("폴짝!", false, 900);
-            // 높이 뛰었다가 반대편에 착지합니다.
             animateTo(landX, startY, 650, dp(72), () -> {
-                float face = 1f; // 방향 그림이 방향을 나타내므로 뒤집지 않습니다.
-                pet.animate().scaleX(face * 1.08f).scaleY(0.9f).translationY(dp(6))
-                        .setDuration(130)
-                        .withEndAction(() -> pet.animate().scaleX(face).scaleY(1f).translationY(0f)
-                                .setDuration(180)
-                                .withEndAction(() -> {
-                                    acting = false;
-                                    setPetImage(R.drawable.idle);
-                                    breathe();
-                                }).start()).start();
+                acting = false;
+                autonomousExpression(R.drawable.happy);
+                facingAngleDeg = 90.0;
+                setPetImage(R.drawable.idle);
+                breathe();
             });
         });
     }
 
     /** 블록을 밀었다가 당기는 흉내를 냅니다. 실제 아이콘은 움직이지 않습니다. */
     private void goPushPullBlock() {
-        int[] cell = objectCell();
+        TransparentBlocks.Block block = pickBlock();
+        if (block == null) {
+            spinAndWave();
+            return;
+        }
         DisplayMetrics dm = getResources().getDisplayMetrics();
-        boolean pushRight = cell[0] < dm.widthPixels / 2;
-        int nearX = clampX(cell[0] + (pushRight ? -sdp(WIN_W_DP) + dp(16) : -dp(16)));
-        int nearY = clampY(cell[2] - sdp(WIN_H_DP) / 2);
+        boolean pushRight = block.centerX() < dm.widthPixels / 2;
+        int nearX = clampX(pushRight
+                ? block.left - sdp(WIN_W_DP) + dp(30)
+                : block.right - dp(30));
+        int nearY = clampY(block.top - footOffsetPx() + dp(60));
         animateTo(nearX, nearY, 900 + random.nextInt(600), dp(18), () -> {
             if (destroyed || pet == null || touching) return;
             acting = true;
             final int generation = ++actionGeneration;
             stopBreathing();
-            float face = 1f; // 방향 그림이 방향을 나타내므로 뒤집지 않습니다.
             float dir = pushRight ? 1f : -1f;
-            if (random.nextInt(100) < 40) say(random.nextBoolean() ? "밀어요, 끙!" : "당겨요, 끙!", false, 1200);
-            setPetImage(R.drawable.think);
-            // 몸을 기울여 밀고, 반대쪽으로 당기는 동작을 번갈아 합니다.
-            pet.animate().rotation(dir * 7f).translationX(dir * dp(6)).scaleX(face * 0.96f).scaleY(1.04f)
-                    .setDuration(360)
+            if (random.nextInt(100) < 40) {
+                say(random.nextBoolean() ? "밀어요, 끙!" : "당겨요, 끙!",
+                        false, 1200);
+            }
+            autonomousExpression(R.drawable.think);
+            pet.animate().rotation(dir * 7f).translationX(dir * dp(6))
+                    .scaleX(0.96f).scaleY(1.04f).setDuration(360)
                     .withEndAction(() -> {
                         if (generation != actionGeneration) return;
-                        pet.animate().rotation(dir * -6f).translationX(dir * -dp(5)).scaleX(face * 1.04f).scaleY(0.96f)
-                                .setDuration(360)
+                        pet.animate().rotation(dir * -6f)
+                                .translationX(dir * -dp(5))
+                                .scaleX(1.04f).scaleY(0.96f).setDuration(360)
                                 .withEndAction(() -> {
                                     if (generation != actionGeneration) return;
-                                    pet.animate().rotation(dir * 7f).translationX(dir * dp(6))
+                                    pet.animate().rotation(dir * 7f)
+                                            .translationX(dir * dp(6))
                                             .setDuration(320)
                                             .withEndAction(() -> {
-                                                if (generation != actionGeneration) return;
-                                                setPetImage(R.drawable.idle);
-                                                pet.animate().rotation(0f).translationX(0f).translationY(0f)
-                                                        .scaleX(face).scaleY(1f).setDuration(280)
-                                                        .withEndAction(() -> finishFreeAction(generation)).start();
+                                                if (generation
+                                                        != actionGeneration) {
+                                                    return;
+                                                }
+                                                pet.animate().rotation(0f)
+                                                        .translationX(0f)
+                                                        .translationY(0f)
+                                                        .scaleX(1f).scaleY(1f)
+                                                        .setDuration(280)
+                                                        .withEndAction(() ->
+                                                                finishFreeAction(
+                                                                        generation))
+                                                        .start();
                                             }).start();
                                 }).start();
                     }).start();
         });
     }
 
-    /** 격자 물체 앞까지 갔다가 옆으로 비켜 지나갑니다. */
+    /** 확정 블록 앞까지 갔다가 옆으로 비켜 지나갑니다. */
     private void goDodgeObject() {
-        int[] cell = objectCell();
+        TransparentBlocks.Block block = pickBlock();
+        if (block == null) {
+            wanderFreely(false);
+            return;
+        }
         DisplayMetrics dm = getResources().getDisplayMetrics();
-        boolean passLeft = cell[0] > dm.widthPixels / 2;
-        int nearX = clampX(cell[0] + (passLeft ? -sdp(WIN_W_DP) - dp(30) : dp(30)));
-        int nearY = clampY(cell[2] - sdp(WIN_H_DP) / 2);
+        boolean passLeft = block.centerX() > dm.widthPixels / 2;
+        int nearX = clampX(passLeft
+                ? block.left - sdp(WIN_W_DP) - dp(24)
+                : block.right + dp(24));
+        int nearY = clampY(block.top - footOffsetPx() + dp(60));
         animateTo(nearX, nearY, 900 + random.nextInt(700), dp(18), () -> {
-            // 물체에 스치듯 몸을 기울이며 비켜 갑니다. 가끔 부딪혀 아파해요.
             if (random.nextInt(100) < 5) bumpPain(passLeft);
             int awayX = clampX(nearX + (passLeft ? -dp(90) : dp(90)));
-            int awayY = clampY(nearY - dp(70) + random.nextInt(Math.max(1, dp(140))));
-            animateTo(awayX, awayY, 700 + random.nextInt(500), dp(26), null);
+            int awayY = clampY(nearY - dp(70)
+                    + random.nextInt(Math.max(1, dp(140))));
+            animateTo(awayX, awayY, 700 + random.nextInt(500), dp(26),
+                    null);
         });
     }
 
@@ -1925,34 +2164,29 @@ public class OverlayService extends Service {
     }
 
     /**
-     * 앱 아이콘이 있을 법한 격자 자리 근처로 가서 톡톡 때리는 흉내를 냅니다.
-     * 실제 터치를 보내지 않으므로 앱이 실행되거나 방해받지 않습니다.
+     * 확정된 아이콘·큰 텍스트 블록 가장자리로 가서 톡톡 때리는 흉내를 냅니다.
+     * 실제 터치를 보내지 않으므로 앱이 실행되거나 폴더·독·검색 누름이
+     * 방해받지 않습니다. 블록이 없으면 걷기로 바꿉니다.
      */
     private void goTapAppIcon() {
+        TransparentBlocks.Block block = pickBlock();
+        if (block == null) {
+            wanderFreely(false);
+            return;
+        }
         DisplayMetrics dm = getResources().getDisplayMetrics();
-        int w = dm.widthPixels;
-        int h = dm.heightPixels;
-        boolean tablet = w > dp(700);
-        int cols = tablet ? 6 : 4;
-        int rows = tablet ? 5 : 6;
-        int col = random.nextInt(cols);
-        int row = random.nextInt(rows);
-        int cellW = w / cols;
-        int gridTop = Math.round(h * 0.14f);
-        int gridBottom = Math.round(h * 0.84f);
-        int cellH = Math.max(dp(72), (gridBottom - gridTop) / rows);
-        int iconCenterX = col * cellW + cellW / 2;
-        int iconCenterY = gridTop + row * cellH + cellH / 2;
-        // 허공이 아니라 아이콘·큰 글자 블록 가장자리에 손이 닿아 부딪히는 자리에 섭니다.
-        boolean fromLeft = iconCenterX > w / 2;
-        int blockHalf = Math.min(cellW, dp(64)) / 2;
+        int iconCenterX = block.centerX();
+        int iconCenterY = (block.top + block.bottom) / 2;
+        boolean fromLeft = iconCenterX > dm.widthPixels / 2;
         int petVisualRight = sdp(PAD_X_DP + PET_W_DP - VIS_INSET_X_DP);
         int petVisualLeft = sdp(PAD_X_DP + VIS_INSET_X_DP);
         int targetX = clampX(fromLeft
-                ? iconCenterX - blockHalf - petVisualRight - dp(14)
-                : iconCenterX + blockHalf - petVisualLeft + dp(14));
-        int targetY = clampY(iconCenterY - sdp(PAD_TOP_DP) - sdp(PET_H_DP) / 2);
-        int distanceDp = Math.round((float) Math.hypot(targetX - params.x, targetY - params.y)
+                ? block.left - petVisualRight - dp(10)
+                : block.right - petVisualLeft + dp(10));
+        int targetY = clampY(iconCenterY - sdp(PAD_TOP_DP)
+                - sdp(PET_H_DP) / 2);
+        int distanceDp = Math.round((float) Math.hypot(
+                targetX - params.x, targetY - params.y)
                 / getResources().getDisplayMetrics().density);
         boolean runIcon = distanceDp > 190;
         long duration = runIcon
@@ -2073,6 +2307,14 @@ public class OverlayService extends Service {
                                         ChatTapService tapper = ChatTapService.running();
                                         boolean tapped = tapper != null
                                                 && tapper.tapBounds(bounds, name.trim());
+                                        if (tapped && ChatTapService
+                                                .isFinanceName(name)) {
+                                            // 금융 앱 아이콘을 눌렀으면
+                                            // 말풍선 없이 바로 숨습니다.
+                                            hideForFinanceLaunch();
+                                            acting = false;
+                                            return;
+                                        }
                                         say(tapped ? "톡! 열었어요."
                                                         : "누르지 못했어요. 다시 말해 주세요.",
                                                 true, 2200);
@@ -2236,7 +2478,7 @@ public class OverlayService extends Service {
         stopBreathing();
         float face = 1f; // 방향 그림이 방향을 나타내므로 뒤집지 않습니다.
         // 앉아 있을 땐 싱글벙글 웃는 표정입니다.
-        setPetImage(R.drawable.happy);
+        autonomousExpression(R.drawable.happy);
         // 천천히 눌리며 앉았다가 잠시 쉬고 일어납니다.
         pet.animate().scaleX(face * 1.05f).scaleY(0.9f).translationY(dp(7)).rotation(0f)
                 .setDuration(420)
@@ -2256,7 +2498,8 @@ public class OverlayService extends Service {
         final int generation = ++actionGeneration;
         stopBreathing();
         float face = 1f; // 방향 그림이 방향을 나타내므로 뒤집지 않습니다.
-        setPetImage(R.drawable.listen);
+        // 둘러볼 땐 생각하는 표정입니다. 듣기 표정은 들을 때만 씁니다.
+        autonomousExpression(R.drawable.think);
         // 왼쪽, 오른쪽을 차례로 돌아봅니다.
         pet.animate().rotation(-3.5f).translationX(-dp(4)).scaleX(face * 0.98f).scaleY(0.97f)
                 .setDuration(300)
@@ -2816,7 +3059,13 @@ public class OverlayService extends Service {
                     if (rest.startsWith(n)) return false;
                 }
             }
-            // 이름 바로 뒤에 명령이 붙은 경우만 인정합니다.
+            // 아·야를 붙여 부르면 뒤에 어떤 명령이 와도 부른 것입니다.
+            // "딸기야 날씨 어때", "딸기야 토스 열어 줘",
+            // "딸기야 엄마한테 전화 걸어 줘"를 모두 알아듣습니다.
+            if (wake.endsWith("야") || wake.endsWith("아")) {
+                return rest.length() >= 1;
+            }
+            // 이름만 말한 경우에는 바로 뒤에 명령이 붙은 때만 인정합니다.
             // "딸기 맛있어서 노래 불러"처럼 뒤쪽에 명령 낱말이 있어도 반응하지 않습니다.
             String commandRest = rest;
             String[] lead = {"좀", "이제", "그리고", "그러면"};
@@ -2830,15 +3079,16 @@ public class OverlayService extends Service {
                     "보여", "틀어", "찾아", "알려", "켜줘", "꺼줘", "잘자", "안녕",
                     "고마워", "버스", "카카오톡", "카톡", "유튜브", "네이버", "기분",
                     "스크린", "전화", "알람", "손전등", "교통", "숨겨", "춤", "놀아",
-                    "이리와", "와봐", "뭐해", "어디"};
+                    "이리와", "와봐", "뭐해", "어디", "날씨", "토스", "인스타",
+                    "넷플릭스", "지도", "크롬", "배민", "당근", "주차", "몇시",
+                    "며칠", "타이머", "운세", "타로", "사진", "카메라", "설정",
+                    "메모", "일정", "캘린더", "꿀꿀", "톡쳐", "스크롤", "화면",
+                    "은행", "증권", "카드", "엄마", "아빠"};
             for (String c : commands) {
                 if (commandRest.startsWith(c)) return true;
             }
-            // 아·야를 붙여 부른 뒤 짧은 말이 이어지면 부른 것으로 봅니다.
-            if ((wake.endsWith("야") || wake.endsWith("아"))
-                    && rest.length() <= 3) {
-                return true;
-            }
+            // "딸기 5627 언제 와"처럼 버스 번호가 바로 이어져도 부른 것입니다.
+            if (commandRest.matches("\\d{3,5}.*")) return true;
             return false;
         }
         return false;
@@ -2879,8 +3129,20 @@ public class OverlayService extends Service {
                 && (norm.contains("언제") || norm.contains("도착")
                 || norm.contains("어디까지") || norm.contains("몇분"))) return true;
         if ((flat.contains("카카오톡") || flat.contains("카톡")
-                || flat.contains("유튜브") || flat.contains("네이버"))
+                || flat.contains("유튜브") || flat.contains("네이버")
+                || flat.contains("인스타") || flat.contains("넷플릭스")
+                || flat.contains("지도") || flat.contains("크롬"))
                 && flat.contains("열어줘")) return true;
+        if (flat.contains("날씨") && (flat.contains("어때")
+                || flat.contains("알려줘"))) return true;
+        if (flat.contains("전화") && flat.contains("걸어줘")) return true;
+        if ((flat.contains("스크린") || flat.contains("화면"))
+                && (flat.contains("내려줘") || flat.contains("올려줘"))) {
+            return true;
+        }
+        if (flat.contains("춤춰줘") || flat.contains("춤춰봐")) return true;
+        if (flat.contains("몇시야") || flat.contains("오늘며칠")) return true;
+        if (flat.contains("주차") && flat.contains("어디")) return true;
         return false;
     }
 
@@ -3203,6 +3465,20 @@ public class OverlayService extends Service {
         if (r.launchIntent != null) {
             final Commands.Result launch = r;
             handler.postDelayed(() -> {
+                // 금융 앱은 뜨기 전에 오버레이·말풍선·듣기를 먼저 멈춥니다.
+                String launchPkg = launch.launchPackage;
+                if (launchPkg == null
+                        && launch.launchIntent.getComponent() != null) {
+                    launchPkg = launch.launchIntent.getComponent()
+                            .getPackageName();
+                }
+                if (launchPkg == null) {
+                    launchPkg = launch.launchIntent.getPackage();
+                }
+                if (launch.financeLaunch
+                        || ChatTapService.isFinanceApp(this, launchPkg)) {
+                    hideForFinanceLaunch();
+                }
                 launch.launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 try {
                     startActivity(launch.launchIntent);
@@ -3403,11 +3679,23 @@ public class OverlayService extends Service {
                         && (inlineListening || inlinePending)) {
                     return START_STICKY;
                 }
+                // 금융 내용이 섞인 알림은 말풍선에 띄우지 않습니다.
+                if (intent.getBooleanExtra("notification", false)
+                        && SensitiveGuard.isFinanceNotification("",
+                                intent.getStringExtra(EXTRA_TEXT))) {
+                    return START_STICKY;
+                }
                 say(intent.getStringExtra(EXTRA_TEXT),
                         !intent.getBooleanExtra("bubble_only", false), 7000);
             } else if (ACTION_OPEN.equals(action)) {
                 String pkg = intent.getStringExtra(EXTRA_PACKAGE);
                 String name = intent.getStringExtra(EXTRA_TEXT);
+                if (ChatTapService.isFinanceApp(this, pkg)
+                        || ChatTapService.isFinanceName(name)) {
+                    // 금융 앱이 뜨기 전에 먼저 숨습니다.
+                    hideForFinanceLaunch();
+                    return START_STICKY;
+                }
                 setPetImage(R.drawable.think);
                 say((name == null ? "앱" : name) + " 열어 드릴게요.", true);
                 // 딸기가 통통 뛰며 가운데로 가서 앱을 엽니다.

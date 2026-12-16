@@ -1236,3 +1236,27 @@ body.keyboard-open.folder-open #bubble.has-field {
   bottom: calc(var(--keyboard-inset, 0px) + 10px);
 }
 #bubble-actions { max-height: 28dvh; overflow-y: auto; overscroll-behavior: contain; }
+
+/* v62: 폴더 안에서도 키보드 마이크 안내가 보인다.
+   폴더에서는 입력줄을 숨기지만, 키보드로 말하기를 고르면 입력줄과 마이크 버튼을 폴더 위에 띄운다. */
+body.folder-open.show-ask #ask, body.folder-open.typing #ask {
+  display: flex !important;
+  z-index: 9;
+  top: auto;
+  bottom: calc(var(--keyboard-inset, 0px) + 10px);
+}
+body.folder-open.show-ask #mic, body.folder-open.typing #mic { display: grid !important; }
+/* 금융·결제·비밀번호 폴더에서는 말풍선과 듣기 표시를 숨긴다 (이름 입력칸만 예외). */
+body.sensitive-folder #bubble:not(.has-field),
+body.sensitive-folder #listen-state {
+  opacity: 0 !important; visibility: hidden !important; pointer-events: none !important;
+}
+/* 표정마다 호흡 속도를 달리해 옆모습·뒷모습에서도 표정 변화가 느껴지게 한다. */
+#pet[data-face="happy"] #hop img.mongle-img { animation-duration: 1.7s; }
+#pet[data-face="sad"] #hop img.mongle-img { animation-duration: 5.6s; }
+#pet[data-face="surprised"] #hop img.mongle-img { animation-duration: 1.2s; }
+#pet[data-face="think"] #hop img.mongle-img { animation-duration: 4.6s; }
+#pet[data-face="listen"] #hop img.mongle-img { animation-duration: 2.3s; }
+@media (prefers-reduced-motion: reduce) {
+  #pet[data-face] #hop img.mongle-img { animation: none; }
+}
