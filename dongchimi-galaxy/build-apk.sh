@@ -9,7 +9,8 @@ SRC=$(cd "$(dirname "$0")" && pwd)
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 cp -r "$SRC/app" "$WORK/"
-[ -f "$SRC/dongchimi-debug.keystore" ] && cp "$SRC/dongchimi-debug.keystore" "$WORK/"
+KS_FILE="${KS_FILE:-$SRC/dongchimi-debug.keystore}"
+[ -f "$KS_FILE" ] && cp "$KS_FILE" "$WORK/signing.keystore"
 cd "$WORK"
 JAVA_HOME="${JAVA_HOME:?JAVA_HOME을 정해 주세요}"
 ANDROID_HOME="${ANDROID_HOME:?ANDROID_HOME을 정해 주세요}"
@@ -34,7 +35,7 @@ mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex"
 "$BT/aapt2" link -o "$OUT/unsigned.apk" -I "$AJAR" \
   --manifest app/src/main/AndroidManifest.xml \
   --java "$OUT/gen" \
-  --min-sdk-version 26 --target-sdk-version 34 --version-code "${VERSION_CODE:-102}" --version-name "${VERSION_NAME:-4.62}" \
+  --min-sdk-version 26 --target-sdk-version 34 --version-code "${VERSION_CODE:-104}" --version-name "${VERSION_NAME:-4.64}" \
   "$OUT/res.zip"
 
 find app/src/main/java "$OUT/gen" -name "*.java" > "$OUT/sources.txt"
@@ -47,11 +48,11 @@ find app/src/main/java "$OUT/gen" -name "*.java" > "$OUT/sources.txt"
 cd "$OUT/dex" && zip -q ../unsigned.apk classes.dex && cd ../..
 "$BT/zipalign" -f 4 "$OUT/unsigned.apk" "$OUT/aligned.apk"
 
-if [ ! -f dongchimi-debug.keystore ]; then
+if [ ! -f signing.keystore ]; then
   echo "서명 키가 없어요. 새 키를 만들면 기존 설치본이 업데이트를 거부해요. 중단합니다." >&2
   exit 1
 fi
-"$BT/apksigner" sign --ks dongchimi-debug.keystore \
+"$BT/apksigner" sign --ks signing.keystore \
   --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS" \
   --out dongchimi-galaxy.apk "$OUT/aligned.apk"
 "$BT/apksigner" verify --verbose dongchimi-galaxy.apk

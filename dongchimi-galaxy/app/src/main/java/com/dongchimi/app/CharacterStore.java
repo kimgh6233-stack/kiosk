@@ -38,7 +38,7 @@ public final class CharacterStore {
 
     // 아이폰 동치미와 같은 캐릭터와 같은 배정 방식입니다.
     public static final Character[] CHARACTERS = {
-            new Character("rabbit", "토끼 후드", "빠르게 달려가 먼저 살펴보는 성향", "#ee8a72", 0f, 1f, 1f, 0),
+            new Character("rabbit", "토끼 망토", "루나와 같은 망토를 입은 토끼 대파 AI", "#0f5f5c", 0f, 1f, 1f, 0),
             new Character("bear", "곰 후드", "천천히 곁에서 챙기는 성향", "#b08968", -14f, 0.48f, 0.72f, 0),
             new Character("fox", "여우 후드", "눈치 빠르게 길을 찾는 성향", "#e07a3f", -4f, 1.18f, 0.94f, 0),
             new Character("owl", "부엉이 후드", "차분히 보고 기억하는 성향", "#5b7a99", 185f, 0.72f, 0.96f, 0),
@@ -152,6 +152,15 @@ public final class CharacterStore {
             if (character.id.equals(id)) return character;
         }
         return null;
+    }
+
+    /** 패드 대파 AI 무파(000002)를 루나와 같은 토끼 망토 디자인으로 등록합니다.
+     *  이미 다른 캐릭터가 배정돼 있으면 바꾸지 않습니다. */
+    public static Character registerPadRabbit(Context context) {
+        Character current = saved(context);
+        if (current != null) return current;
+        prefs(context).edit().putString(KEY_CHARACTER_ID, CHARACTERS[0].id).commit();
+        return CHARACTERS[0];
     }
 
     public static boolean freeChangeUsed(Context context) {
