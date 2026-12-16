@@ -1,7 +1,7 @@
 {
-  "versionCode": 106,
-  "versionName": "4.66",
-  "notes": "새 버전을 받을 수 있어요. 무파가 터치한 곳으로 걸어가 톡 치고, 만세·손 핥기 등 자율 모션을 해요.",
+  "versionCode": 107,
+  "versionName": "4.67",
+  "notes": "설치 차단을 피하려고 접근성·알림 접근·연락처·앱 설치 권한을 뺐어요. 캐릭터 표시와 음성은 그대로예요.",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "a2a2a00022c9cb493eed16909e296db70bd54b787af8c03a106af2d892cfdbd1"
+  "sha256": "687cf944a0f0910c31d1bdb6f942e05fcba27b96e48236172ed909c190f8ee56"
 }
