@@ -138,6 +138,12 @@ public class OverlayService extends Service {
     private boolean inlineHandled = false;
     private int inlineMissCount = 0;
     private int inlineRetryCount = 0;
+    // 직접 듣기 시도 횟수입니다. 접근성이 꺼져 있으면 다른 앱으로
+    // 옮겼는지 알 수 없어, 자동 재시도로 마이크를 다시 켜지 않습니다.
+    private int inlineAttempt = 0;
+    // 마이크가 켜져 있는 동안만 짧게 도는 감시입니다. 화면 꺼짐
+    // 신호를 놓치거나 잠금만 걸린 경우에도 마이크를 바로 끕니다.
+    private boolean micGuardOn = false;
     private int listenGeneration = 0;
     private String inlineStartPackage = "";
     private SpeechRecognizer wakeRecognizer;
@@ -449,6 +455,33 @@ public class OverlayService extends Service {
             try { inlineRecognizer.destroy(); } catch (Exception ignored) { }
             inlineRecognizer = null;
         }
+    }
+
+    /** 마이크가 켜진 동안 1.2초마다 종료 조건을 다시 봅니다. */
+    private void scheduleMicGuard() {
+        if (micGuardOn || destroyed) return;
+        micGuardOn = true;
+        handler.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (destroyed) { micGuardOn = false; return; }
+                if (!wakeListening && !inlineListening
+                        && !inlinePending) {
+                    micGuardOn = false;
+                    return;
+                }
+                // 잠금만 걸리고 화면은 켜진 경우, 금융·비밀번호
+                // 화면으로 바뀐 신호를 놓친 경우에도 여기서 끕니다.
+                // 돌아와도 이 감시가 마이크를 다시 켜지는 않습니다.
+                if (micSuppressed || petHidden() || overlayBlocked()
+                        || !screenOn()) {
+                    stopWakeListening();
+                    cancelInlineListening();
+                    micGuardOn = false;
+                    return;
+                }
+                handler.postDelayed(this, 1200);
+            }
+        }, 1200);
     }
 
     private final String[] mutters = {
@@ -3473,8 +3506,12 @@ public class OverlayService extends Service {
         inlineHandled = false;
         inlineMissCount = 0;
         inlineRetryCount = 0;
+        inlineAttempt = 0;
         String fg = ChatTapService.foregroundPackage();
-        inlineStartPackage = fg == null ? "" : fg;
+        // 접근성이 꺼져 있으면 앞 앱 기록은 옛 값일 수 있어
+        // 시작 앱을 모르는 것으로 둡니다.
+        inlineStartPackage = accessibilityAlive && fg != null ? fg : "";
+        scheduleMicGuard();
         // 이름 부르기 인식기가 완전히 멈춘 뒤에 듣기 시작해야
         // 인식기가 바쁘다는 오류로 음성 인식이 실패하지 않습니다.
         handler.postDelayed(this::listenInlineOnce, 450);
@@ -3492,11 +3529,27 @@ public class OverlayService extends Service {
         }
         // 듣기 시작 약속 뒤 다른 앱으로 옮겼으면 그 앱 위에서 마이크를
         // 새로 켜지 않습니다. 접근성이 꺼져 있어 이동 알림을 못 받았을 때도요.
+        inlineAttempt++;
+        if (inlineAttempt > 1 && !accessibilityAlive) {
+            // 접근성이 꺼져 있으면 다른 앱으로 옮겼는지 확인할 수
+            // 없어 자동 재시도로 마이크를 다시 켜지 않습니다.
+            // 다시 두 번 누르면 그 자리에서 바로 듣습니다.
+            inlinePending = false;
+            inlineListening = false;
+            inlineHandled = true;
+            inlineStartPackage = "";
+            refreshListenBadge();
+            say("다시 두 번 눌러 주세요.", true, 4000);
+            scheduleWakeRetry(1200);
+            return;
+        }
         String fgNow = ChatTapService.foregroundPackage();
         // 듣기 시작 앱을 몰랐는데 지금 앱이 보이면, 그 사이 옮긴
         // 것인지 알 수 없어 새 앱 위에서 마이크를 켜지 않습니다.
-        // 다시 두 번 누르면 그 앱에서 바로 듣습니다.
-        if (fgNow != null
+        // 다시 두 번 누르면 그 앱에서 바로 듣습니다. 접근성이
+        // 꺼져 있으면 앞 앱 기록이 옛 값이라 이 비교를 하지 않고,
+        // 위의 자동 재시도 차단으로 대신 막습니다.
+        if (accessibilityAlive && fgNow != null
                 && !fgNow.isEmpty() && !fgNow.equals(inlineStartPackage)
                 && !fgNow.equals(getPackageName())) {
             inlinePending = false;
@@ -3610,6 +3663,7 @@ public class OverlayService extends Service {
         try {
             inlineListening = true;
             refreshListenBadge();
+            scheduleMicGuard();
             inlineRecognizer.startListening(i);
             // 인식기가 응답 없이 멈추면 듣는 중 상태가 영원히 남지 않게 합니다.
             handler.postDelayed(() -> {
@@ -3773,6 +3827,7 @@ public class OverlayService extends Service {
         try {
             wakeListening = true;
             refreshListenBadge();
+            scheduleMicGuard();
             wakeRecognizer.startListening(i);
             handler.postDelayed(() -> {
                 if (generation == wakeGeneration && wakeListening && !destroyed) {

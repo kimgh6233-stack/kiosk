@@ -404,7 +404,15 @@ public class Commands {
                 || flat.contains("구하지않아도")
                 || flat.contains("계산하지않아도")
                 || flat.contains("보여주지않아도")
-                || flat.contains("알려주지않아도")) {
+                || flat.contains("알려주지않아도")
+                // 동사가 달라도 같은 부정문이면 실행으로 새지 않습니다.
+                // "확률 안 구해 줘도 돼", "원기둥 부피 안 계산해 줘도 돼",
+                // "사인 값 구하지 않아도 돼", "열어 주지 마요"를 막습니다.
+                || flat.contains("지않아도")
+                || flat.matches(".*안(?!전).{0,6}해줘도.*")
+                || flat.matches(".*안(?!전).{0,6}(해도돼|어도돼|아도돼).*")
+                || flat.matches(".*지마(요|줘|세요|라)?")
+                || flat.matches(".*지말(아줘|아주세요|고|라)?")) {
             // "나눠 내지 마", "평균 내지 마", "알려 주지 마"도
             // 하지 말라는 말입니다. 계산으로 우회하지 않습니다.
             // "유튜브 틀지 마", "뉴스 보지 마"도 하지 말라는 말입니다.
@@ -1463,7 +1471,9 @@ public class Commands {
                 || flat.contains("연비") || flat.contains("비율")
                 || flat.contains("제곱") || flat.contains("세제곱")
                 || flat.contains("할인율") || flat.contains("빗변")
-                || flat.contains("사다리꼴");
+                || flat.contains("사다리꼴") || flat.contains("원기둥")
+                || flat.contains("원뿔") || flat.contains("피타고라스")
+                || flat.contains("삼각비") || flat.contains("확률");
         if (um.find() && !unitGuarded && (flat.contains("바꿔")
                 || flat.contains("변환") || flat.contains("얼마")
                 || flat.contains("몇"))
@@ -2925,7 +2935,9 @@ public class Commands {
         if ((flat.contains("반지름") || flat.contains("지름"))
                 && (flat.contains("넓이") || flat.contains("둘레")
                 || flat.contains("면적")) && !flat.contains("싫")
-                && !flat.contains("부채꼴")) {
+                && !flat.contains("부채꼴") && !flat.contains("원기둥")
+                && !flat.contains("원뿔") && !flat.contains("구겉넓이")
+                && !flat.contains("구의겉넓이")) {
             java.util.regex.Matcher circle = java.util.regex.Pattern
                     .compile("(반지름|지름)(\\d+(?:\\.\\d+)?)"
                             + "(센티미터|미터|cm)")
@@ -3052,7 +3064,10 @@ public class Commands {
             }
             return r;
         }
-        if (flat.contains("부피") && !flat.contains("싫")) {
+        if (flat.contains("부피") && !flat.contains("싫")
+                && !flat.contains("원기둥") && !flat.contains("원뿔")
+                && !flat.contains("구부피")
+                && !flat.contains("구의부피")) {
             java.util.regex.Matcher vol = java.util.regex.Pattern
                     .compile("(\\d+(?:\\.\\d+)?)(센티미터|미터|cm)"
                             + "(?:가로|세로|높이)?"
@@ -4127,6 +4142,208 @@ public class Commands {
             double out = Math.log(value) / Math.log(base);
             r.reply = label + " " + round2(value) + "은 약 "
                     + round2(out) + "이에요.";
+            return r;
+        }
+        // 원기둥·원뿔·구 부피·겉넓이(23차 추가):
+        // "반지름 3미터 높이 5미터 원기둥 부피랑 겉넓이",
+        // "반지름 3 원뿔 높이 4 부피", "반지름 3 구 부피"를 읽습니다.
+        if ((flat.contains("원기둥") || flat.contains("원뿔")
+                || flat.contains("구부피") || flat.contains("구의부피")
+                || flat.contains("구겉넓이")
+                || flat.contains("구의겉넓이")
+                || flat.contains("구표면적"))
+                && !flat.contains("싫")) {
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            java.util.regex.Matcher sr = java.util.regex.Pattern
+                    .compile("반지름(\\d+(?:\\.\\d+)?)"
+                            + "(센티미터|미터|cm)?").matcher(flat);
+            java.util.regex.Matcher sh = java.util.regex.Pattern
+                    .compile("높이(\\d+(?:\\.\\d+)?)"
+                            + "(센티미터|미터|cm)?").matcher(flat);
+            boolean sphere = !flat.contains("원기둥")
+                    && !flat.contains("원뿔");
+            if (!sr.find() || (!sphere && !sh.find())) {
+                r.reply = sphere
+                        ? "반지름을 함께 말해 주세요. 예를 들면 "
+                                + "반지름 3 구 부피예요."
+                        : "반지름과 높이를 함께 말해 주세요. 예를 "
+                                + "들면 반지름 3 높이 5 원기둥 부피예요.";
+                return r;
+            }
+            double radius = Double.parseDouble(sr.group(1));
+            String unit = sr.group(2);
+            if (unit != null && !"미터".equals(unit)) radius /= 100;
+            double height = 0;
+            if (!sphere) {
+                height = Double.parseDouble(sh.group(1));
+                if (sh.group(2) != null
+                        && !"미터".equals(sh.group(2))) {
+                    height /= 100;
+                }
+                if (unit == null) unit = sh.group(2);
+            }
+            if (radius <= 0 || (!sphere && height <= 0)
+                    || radius > 1e6 || height > 1e6) {
+                r.reply = "반지름과 높이는 0보다 크게 말해 주세요.";
+                return r;
+            }
+            String suffix = unit == null ? "" : "미터";
+            String name = sphere ? "구"
+                    : flat.contains("원기둥") ? "원기둥" : "원뿔";
+            double volume = sphere
+                    ? 4.0 / 3.0 * Math.PI * radius * radius * radius
+                    : "원기둥".equals(name)
+                            ? Math.PI * radius * radius * height
+                            : Math.PI * radius * radius * height / 3;
+            double surface = sphere
+                    ? 4 * Math.PI * radius * radius
+                    : "원기둥".equals(name)
+                            ? 2 * Math.PI * radius * (radius + height)
+                            : Math.PI * radius * (radius + Math.sqrt(
+                                    radius * radius + height * height));
+            if (!Double.isFinite(volume) || !Double.isFinite(surface)
+                    || volume > 1e15 || surface > 1e15) {
+                r.reply = "너무 커서 계산하지 않았어요. 숫자를 줄여 "
+                        + "말해 주세요.";
+                return r;
+            }
+            boolean wantVolume = flat.contains("부피")
+                    || !flat.contains("겉넓이");
+            boolean wantSurface = flat.contains("겉넓이")
+                    || flat.contains("표면적");
+            StringBuilder sb = new StringBuilder();
+            sb.append(name).append(" ");
+            if (wantVolume) {
+                sb.append("부피는 약 ").append(round2(volume));
+                if (!suffix.isEmpty()) {
+                    sb.append("세제곱").append(suffix);
+                }
+            }
+            if (wantSurface) {
+                if (wantVolume) sb.append(", ");
+                sb.append("겉넓이는 약 ").append(round2(surface));
+                if (!suffix.isEmpty()) {
+                    sb.append("제곱").append(suffix);
+                }
+            }
+            sb.append("예요.");
+            r.reply = sb.toString();
+            return r;
+        }
+        // 피타고라스(23차 추가): "피타고라스 3 4 빗변 얼마",
+        // "피타고라스 빗변 5 한 변 3 나머지 변 얼마"를 읽습니다.
+        if (flat.contains("피타고라스") && !flat.contains("싫")) {
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            java.util.regex.Matcher hypSide = java.util.regex.Pattern
+                    .compile("빗변(\\d+(?:\\.\\d+)?)"
+                            + "(?:한변|다른변)(\\d+(?:\\.\\d+)?)")
+                    .matcher(flat);
+            if (hypSide.find()
+                    && (flat.contains("나머지")
+                            || flat.contains("한변"))) {
+                double hyp = Double.parseDouble(hypSide.group(1));
+                double side = Double.parseDouble(hypSide.group(2));
+                r.reply = hyp <= side || side <= 0
+                        ? "빗변이 한 변보다 길어야 해요. 숫자를 다시 "
+                                + "말해 주세요."
+                        : "나머지 한 변은 약 "
+                                + round2(Math.sqrt(hyp * hyp
+                                        - side * side)) + "이에요.";
+                return r;
+            }
+            java.util.List<Double> nums = numberList(text);
+            if (nums.size() < 2 || nums.get(0) <= 0
+                    || nums.get(1) <= 0) {
+                r.reply = "두 변 길이를 함께 말해 주세요. 예를 들면 "
+                        + "피타고라스 3 4 빗변 얼마예요.";
+                return r;
+            }
+            double a = nums.get(0);
+            double b = nums.get(1);
+            r.reply = "두 변이 " + round2(a) + "과 " + round2(b)
+                    + "이면 빗변은 약 "
+                    + round2(Math.sqrt(a * a + b * b)) + "이에요.";
+            return r;
+        }
+        // 삼각비(23차 추가): "사인 30도 얼마", "코사인 60도",
+        // "탄젠트 45도"를 읽습니다. 디자인 같은 말은 보지 않습니다.
+        if ((flat.contains("삼각비")
+                || java.util.regex.Pattern
+                        .compile("(코사인|사인|탄젠트)"
+                                + "\\d+(?:\\.\\d+)?도")
+                        .matcher(flat).find())
+                && !flat.contains("디자인") && !flat.contains("싫")) {
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            java.util.regex.Matcher tr = java.util.regex.Pattern
+                    .compile("(코사인|사인|탄젠트)"
+                            + "(\\d+(?:\\.\\d+)?)도").matcher(flat);
+            if (!tr.find()) {
+                r.reply = "사인, 코사인, 탄젠트 중 하나와 각도를 "
+                        + "함께 말해 주세요. 예를 들면 사인 30도 "
+                        + "얼마예요.";
+                return r;
+            }
+            String fn = tr.group(1);
+            double deg = Double.parseDouble(tr.group(2));
+            if (deg < 0 || deg > 360) {
+                r.reply = "각도는 0도부터 360도 사이로 말해 주세요.";
+                return r;
+            }
+            if ("탄젠트".equals(fn)
+                    && (deg == 90 || deg == 270)) {
+                r.reply = "탄젠트 " + round2(deg)
+                        + "도는 정해지지 않아요.";
+                return r;
+            }
+            double rad = Math.toRadians(deg);
+            double out = "사인".equals(fn) ? Math.sin(rad)
+                    : "코사인".equals(fn) ? Math.cos(rad)
+                    : Math.tan(rad);
+            r.reply = fn + " " + round2(deg) + "도는 약 "
+                    + round2(out) + "이에요.";
+            return r;
+        }
+        // 확률(23차 추가): "전체 10개 중 3개 확률 얼마",
+        // "주사위 3 나올 확률", "동전 앞면 확률"을 계산만 합니다.
+        // 결제·주문·송금 문구와 섞이면 우회하지 않습니다.
+        if (flat.contains("확률") && !flat.contains("결제")
+                && !flat.contains("주문") && !flat.contains("송금")
+                && !flat.contains("싫")) {
+            Result r = new Result();
+            r.mode = FeatureCatalog.VOICE;
+            if (flat.contains("주사위")) {
+                r.reply = "주사위에서 정한 눈 하나가 나올 확률은 "
+                        + "6분의 1, 약 16.67퍼센트예요.";
+                return r;
+            }
+            if (flat.contains("동전")) {
+                r.reply = "동전에서 정한 면 하나가 나올 확률은 "
+                        + "2분의 1, 50퍼센트예요.";
+                return r;
+            }
+            java.util.regex.Matcher pr = java.util.regex.Pattern
+                    .compile("전체(\\d+(?:\\.\\d+)?)(?:개|명)?중"
+                            + "(\\d+(?:\\.\\d+)?)(?:개|명)?")
+                    .matcher(flat);
+            if (!pr.find()) {
+                r.reply = "전체 개수와 그중 몇 개인지 함께 말해 "
+                        + "주세요. 예를 들면 전체 10개 중 3개 확률 "
+                        + "얼마예요.";
+                return r;
+            }
+            double total = Double.parseDouble(pr.group(1));
+            double part = Double.parseDouble(pr.group(2));
+            if (total <= 0 || part < 0 || part > total) {
+                r.reply = "그중 개수는 전체 개수보다 클 수 없어요. "
+                        + "숫자를 다시 말해 주세요.";
+                return r;
+            }
+            r.reply = "전체 " + round2(total) + "개 중 "
+                    + round2(part) + "개 확률은 약 "
+                    + round2(part * 100 / total) + "퍼센트예요.";
             return r;
         }
         // 원 넓이·둘레만 말하고 반지름·지름을 안 말하면 안내합니다.

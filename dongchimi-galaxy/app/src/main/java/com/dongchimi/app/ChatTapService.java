@@ -30,6 +30,9 @@ public class ChatTapService extends AccessibilityService {
     // 금융·결제·비밀번호 화면에서는 캐릭터와 음성, 화면 읽기와 누르기를 모두 멈춥니다.
     private static volatile boolean sensitiveScreen = false;
     private long lastSensitiveCheckAt = 0L;
+    // 마지막으로 본 창 앱입니다. 창 상태 변화 없이 내용 변화만으로
+    // 다른 앱으로 옮긴 경우에도 직접 듣기를 끊기 위해 봅니다.
+    private String lastSeenPackage = "";
     // 방금 검사가 실제로 화면을 훑었는지입니다. 간격 때문에 건너뛴 검사는
     // 옛 결과를 돌려주므로, 그때는 다시 검사할 약속을 걸어 둡니다.
     private boolean sensitiveCheckFresh = false;
@@ -239,6 +242,9 @@ public class ChatTapService extends AccessibilityService {
         }
         CharSequence pkgCs = event.getPackageName();
         String pkg = pkgCs == null ? "" : pkgCs.toString();
+        boolean pkgChanged = !pkg.isEmpty()
+                && !pkg.equals(lastSeenPackage);
+        if (!pkg.isEmpty()) lastSeenPackage = pkg;
         // 키보드와 시스템 창이 떠도 그 아래 금융·결제 화면 상태는 유지합니다.
         // 다만 블록은 화면이 바뀐 것으로 보고 버립니다.
         if (pkg.contains("systemui") || pkg.contains("inputmethod")) {
@@ -247,8 +253,11 @@ public class ChatTapService extends AccessibilityService {
             // 최근 앱·알림창(systemui)으로 옮기면 직접 듣기는 즉시
             // 끕니다. 키보드(inputmethod)는 같은 앱 안이라 그대로 둡니다.
             // 금융·민감 숨김 상태는 여기서 풀지 않습니다.
+            // 알림창·최근 앱은 내용 변화로만 알려 오는 기기도 있어,
+            // 앱이 바뀐 신호면 종류와 상관없이 직접 듣기를 끊습니다.
             if (pkg.contains("systemui")
-                    && type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+                    && (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+                            || pkgChanged)) {
                 OverlayService.onForegroundAppChanged(pkg);
             }
             return;
@@ -268,16 +277,12 @@ public class ChatTapService extends AccessibilityService {
             return;
         }
         if (!pkg.isEmpty()) {
-            String previousPackage = foregroundPackage;
             foregroundPackage = pkg;
             foregroundAt = System.currentTimeMillis();
-            // 창 전환 신호를 놓쳐도, 다른 앱 내용 변화가 오면 옮긴 것으로
-            // 보고 직접 듣기를 끕니다. 분할 화면에서 다른 앱을 만지는
-            // 경우에도 직접 듣기가 그 앱 위에서 이어지지 않게 합니다.
+            // 분할 화면·일부 앱은 내용 변화만으로 앞 앱이 바뀝니다.
+            // 그때도 직접 듣는 마이크가 다른 앱 위에 남지 않게 끊습니다.
             if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
-                    || (previousPackage != null
-                        && !previousPackage.isEmpty()
-                        && !pkg.equals(previousPackage))) {
+                    || pkgChanged) {
                 OverlayService.onForegroundAppChanged(pkg);
             }
         }
@@ -674,23 +679,6 @@ public class ChatTapService extends AccessibilityService {
     }
 
     @Override
-    public void onDestroy() {
-        // 접근성 서비스가 비정상 종료돼도 상시 마이크 자격이 남지 않게
-        // 합니다. 금융 화면을 알아채지 못하는 동안에는 이름 호출
-        // 마이크를 켜지 않고, 직접 듣기도 바로 끕니다.
-        handler.removeCallbacks(sensitiveRecheck);
-        handler.removeCallbacks(scrollSettleRefresh);
-        OverlayService.onAccessibilityOff();
-        if (running == this) running = null;
-        keyboardTop = -1;
-        clearBlocks();
-        if (!sensitiveScreen) {
-            foregroundPackage = "";
-        }
-        super.onDestroy();
-    }
-
-    @Override
     public boolean onUnbind(android.content.Intent intent) {
         handler.removeCallbacks(sensitiveRecheck);
         handler.removeCallbacks(scrollSettleRefresh);
@@ -727,10 +715,7 @@ public class ChatTapService extends AccessibilityService {
                 "authenticate", "agree", "subscribe", "register",
                 "charge", "deposit", "loan", "password", "passcode",
                 "otp", "pin"};
-        // "sendMessage"처럼 붙여 쓴 영문 이름도 낱말로 나눠 봅니다.
-        String spacedName = name.replaceAll(
-                "([a-z])([A-Z])", "$1 $2");
-        for (String token : spacedName.toLowerCase(java.util.Locale.US)
+        for (String token : name.toLowerCase(java.util.Locale.US)
                 .split("[^a-z]+")) {
             for (String d : dangerWords) if (token.equals(d)) return true;
         }

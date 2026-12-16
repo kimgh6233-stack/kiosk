@@ -220,7 +220,8 @@ export function isNegatedCommand(raw) {
     .replace(/말\s*걸지\s*마/g, ' ')
     .replace(/혼잣말\s*(?:하지\s*마|그만)/g, ' ')
     .replace(/움직이지\s*마/g, ' ')
-    .replace(/떠나지\s*마/g, ' ');
+    .replace(/떠나지\s*마/g, ' ')
+    .replace(/듣지\s*(?:마|말아(?:줘|주세요)?)/g, ' ');   // 듣지 마=마이크 끄기
   return /지\s*(?:마세요|마|말아(?:줘|주세요)?|말고)/.test(t);
 }
 
@@ -609,7 +610,7 @@ export function isSensitiveName(text) {
   // 일상 낱말(토스트·페이지·페이스북·타로카드·인증샷)은 민감으로 보지 않는다.
   const t = String(text || '')
     .replace(/토스트|토스카나|페이지|페이스북|페이스타임|페이퍼|페이징|페이크|페이튼|타로\s*카드|포토\s*카드|카드\s*뉴스|카드\s*게임|인증샷|은행나무|코인\s*노래|주식\s*회사/g, ' ');
-  return /(금융|은행|뱅크|뱅킹|증권|카드|결제|비밀번호|인증|보안|송금|이체|계좌|잔액|토스|mpop|페이|지갑|월렛|티머니|신분증|운전면허|여권|금고|농협|신협|수협|미래에셋|키움|업비트|빗썸|코인원|바이낸스|코인베이스|보험|연금|신한|원큐|우체국|캐피탈|자산운용|홈택스|정부24|패스앱|패스|생명보험|손해보험|삼성생명|교보생명|한화생명|미래에셋생명|동양생명|흥국생명|라이나생명|현대해상|메리츠화재|삼성화재|흥국화재|주식|코인|암호화폐|가상자산|키체인|패스워드|패스\s*코드|오티피|토큰|주민\s*등록|건강보험|1password|otp|authenticator|bitwarden|lastpass|keepass|paypal|venmo|메타마스크|이더리움|솔라나|대출|적금|예금|청약|펀드|신용|국세청|관세청|세무|환전|외환|할부|금융인증서|공동인증서|wallet|bank|payment|securities|password|\bpass\b|\bkb\b|kb국민|kb페이|kbpay|\birp\b|\bisa\b)/i.test(t);
+  return /(금융|은행|뱅크|뱅킹|증권|카드|결제|비밀번호|인증|보안|송금|이체|계좌|잔액|토스|mpop|페이|지갑|월렛|티머니|신분증|운전면허|여권|금고|농협|신협|수협|미래에셋|키움|업비트|빗썸|코인원|바이낸스|코인베이스|보험|연금|신한|원큐|우체국|캐피탈|자산운용|홈택스|정부24|패스앱|패스|생명보험|손해보험|삼성생명|교보생명|한화생명|미래에셋생명|동양생명|흥국생명|라이나생명|현대해상|메리츠화재|삼성화재|흥국화재|주식|코인|암호화폐|가상자산|키체인|패스워드|패스\s*코드|오티피|토큰|주민\s*등록|건강보험|핀\s*번호|화면\s*잠금|잠금\s*폴더|1password|otp|\bpin\b|authenticator|bitwarden|lastpass|keepass|paypal|venmo|메타마스크|이더리움|솔라나|대출|적금|예금|청약|펀드|신용|국세청|관세청|세무|환전|외환|할부|금융인증서|공동인증서|wallet|bank|payment|securities|password|\bpass\b|\bkb\b|kb국민|kb페이|kbpay|\birp\b|\bisa\b)/i.test(t);
 }
 
 // 발판 후보 거르기: 너무 작거나, 위에 설 여유(캐릭터 키 1.2배)가 없거나,
@@ -805,7 +806,7 @@ export function parseTimer(text) {
   const t = String(text || '').trim();
   if (/타이머\s*(?:취소|꺼|끄|지워|없애)/.test(t) || /알림\s*(?:취소|꺼)/.test(t)) return { action: 'timer_cancel' };
   // 뽀모도로·집중 타이머: 25분 집중을 기본으로, 분을 말하면 그만큼 맞춘다.
-  const pomo = t.match(/^(?:뽀모도로|집중\s*타이머|집중\s*모드)\s*(\d{1,3})?\s*분?\s*(?:시작해줘|시작해|시작|맞춰줘|맞춰|켜줘|켜|해줘)?$/);
+  const pomo = t.match(/^(?:뽀모도로|집중\s*타이머)\s*(\d{1,3})?\s*분?\s*(?:시작해줘|시작해|시작|맞춰줘|맞춰|켜줘|켜|해줘)?$/);
   if (pomo) {
     const min = pomo[1] ? Math.min(180, Math.max(1, Number(pomo[1]))) : 25;
     return { action: 'timer_set', ms: min * 60000, label: `집중 ${min}분`, task: '쉬어 가기' };
@@ -868,6 +869,31 @@ export function parseCalc(text) {
   if (vm) {
     const base = amountWon(vm[1], vm[2] || '');
     return { action: 'calc', expr: `${vm[1]}${vm[2] || ''}원의 부가세(10퍼센트)`, result: base * 0.1, resultLabel: `${formatCalcResult(base * 0.1)}원 (합계 ${formatCalcResult(base * 1.1)}원)` };
+  }
+  // 팁: "50000원 팁 10퍼센트", "팁 15퍼센트 40000원" (금액이 없으면 되묻는다)
+  vm = t.match(/^(\d[\d,]*)\s*(억|만|천)?\s*원?(?:의)?\s*팁\s*(\d+(?:\.\d+)?)\s*(?:퍼센트|%)$/)
+    || t.match(/^팁\s*(\d+(?:\.\d+)?)\s*(?:퍼센트|%)\s*(\d[\d,]*)\s*(억|만|천)?\s*원?$/);
+  if (vm) {
+    const swapped = /^팁/.test(t);
+    const base = amountWon(swapped ? vm[2] : vm[1], (swapped ? vm[3] : vm[2]) || '');
+    const pct = Number(swapped ? vm[1] : vm[3]);
+    if (base > 0 && pct >= 0 && pct <= 100) {
+      const tip = base * pct / 100;
+      return { action: 'calc', expr: `${formatCalcResult(base)}원의 팁 ${pct}퍼센트`, result: tip, resultLabel: `${formatCalcResult(tip)}원 (합계 ${formatCalcResult(base + tip)}원)` };
+    }
+  }
+  if (/^(?:부가세|팁)(?:\s*(?:계산해줘|계산|얼마|알려줘))?$/.test(t)) {
+    return { action: 'calc', expr: t, result: null, error: '금액을 함께 말해 주세요. 예를 들면 "10000원 부가세 얼마야"처럼요' };
+  }
+  // 할인율 역계산: "원래 10000원 지금 8000원 몇 퍼센트 할인"
+  vm = t.match(/^원래\s*(\d[\d,]*)\s*(억|만|천)?\s*원?\s*(?:지금|할인가|세일가)?\s*(\d[\d,]*)\s*(억|만|천)?\s*원?\s*(?:몇\s*퍼센트\s*할인|할인율)$/);
+  if (vm) {
+    const before = amountWon(vm[1], vm[2] || ''), after = amountWon(vm[3], vm[4] || '');
+    if (before > 0 && after >= 0 && after <= before) {
+      const pct = Math.round((1 - after / before) * 1000) / 10;
+      return { action: 'calc', expr: `${formatCalcResult(before)}원에서 ${formatCalcResult(after)}원으로`, result: pct, resultLabel: `${pct}퍼센트 할인` };
+    }
+    return { action: 'calc', expr: t, result: null, error: '할인 전 금액이 할인 후 금액보다 커야 계산할 수 있어요' };
   }
   // BMI는 숫자만 계산해 준다(건강 판단·조언은 하지 않는다). 키는 센티미터로 본다.
   vm = t.match(/^키\s*(\d{2,3}(?:\.\d+)?)\s*(?:센티|cm)?\s*몸무게\s*(\d{2,3}(?:\.\d+)?)\s*(?:킬로|kg)?\s*(?:bmi|비엠아이)?$/i);
@@ -1325,10 +1351,15 @@ export function parseCompanion(text) {
   if (/^(?:더워|덥다|더워요)$/.test(t)) return { action: 'empathy', kind: 'hot' };
   if (/^(?:외로워|외롭다|외로워요|혼자\s*있기\s*싫어)$/.test(t)) return { action: 'empathy', kind: 'lonely' };
   if (/^(?:화나|화난다|짜증나|짜증난다|열받아)$/.test(t)) return { action: 'empathy', kind: 'angry' };
+  if (/^(?:목말라|목마르다|목말라요|갈증\s*나)$/.test(t)) return { action: 'empathy', kind: 'thirsty' };
+  if (/^(?:긴장돼|긴장된다|떨려|떨린다|불안해)$/.test(t)) return { action: 'empathy', kind: 'nervous' };
+  if (/^(?:설레|설렌다|두근거려|기대돼)$/.test(t)) return { action: 'empathy', kind: 'excited' };
+  if (/^끝말잇기\s*(?:하자|해줘|해|시작해줘)?$/.test(t)) return { action: 'fun_line', kind: 'wordchain' };
+  if (/^(?:숫자\s*맞히기|숫자\s*맞추기)\s*(?:게임)?\s*(?:하자|해줘|해)?$/.test(t)) return { action: 'fun_line', kind: 'numbergame' };
   // 마이크 끄기는 말로도 바로 끈다(주황 표시 사라짐). 켜기는 말로 무장하지 않는다:
   // 이름 호출은 설정에서 직접 켠 경우에만, 한 번 듣기는 두 번 누르기·버튼으로만 시작한다.
   if (/^(?:마이크|이름\s*호출|계속\s*듣기)\s*(?:를|을)?\s*(?:꺼줘|꺼|끄기|멈춰줘|멈춰|중지해줘|중지)$/.test(t)
-    || /^(?:그만\s*들어줘|듣기\s*멈춰줘|듣지\s*마)$/.test(t)) return { action: 'mic_off' };
+    || /^(?:그만\s*들어줘|듣기\s*(?:멈춰줘|그만해줘|그만)|듣지\s*(?:마|말아줘)|(?:이름\s*호출|계속\s*듣기)\s*그만해줘)$/.test(t)) return { action: 'mic_off' };
   if (/^(?:마이크|이름\s*호출|계속\s*듣기)\s*(?:를|을)?\s*(?:켜줘|켜|시작해줘|시작해)$/.test(t)) return { action: 'mic_on_guide' };
   if (/^(?:무음\s*모드|무음|진동\s*모드|진동)\s*(?:으로)?\s*(?:켜줘|켜|해줘|해|바꿔줘|바꿔)$/.test(t)) return { action: 'device_guide', kind: 'silent' };
   if (/^(?:화면\s*회전|자동\s*회전|회전)\s*(?:을|를)?\s*(?:잠가줘|잠가|꺼줘|꺼|켜줘|켜|풀어줘|풀어)$/.test(t)) return { action: 'device_guide', kind: 'rotate' };
@@ -1346,6 +1377,12 @@ export function parseCompanion(text) {
   if (/^(?:방해금지(?:\s*모드)?)\s*(?:켜줘|켜|꺼줘|꺼)?$/.test(t)) return { action: 'device_guide', kind: 'dnd' };
   if (/^(?:볼륨|소리)\s*(?:올려줘|올려|내려줘|내려|줄여줘|줄여|키워줘|키워)$/.test(t)) return { action: 'device_guide', kind: 'volume' };
   if (/^(?:배터리|배터리\s*잔량)\s*(?:몇\s*퍼센트야|얼마나\s*남았어|알려줘|알려)?$/.test(t)) return { action: 'device_guide', kind: 'battery' };
+  if (/^(?:저전력\s*모드|배터리\s*절약(?:\s*모드)?)\s*(?:켜줘|켜|꺼줘|꺼)$/.test(t)) return { action: 'device_guide', kind: 'lowpower' };
+  if (/^(?:집중\s*모드)\s*(?:켜줘|켜|꺼줘|꺼)$/.test(t)) return { action: 'device_guide', kind: 'focusmode' };
+  if (/^(?:글자|글씨)\s*(?:크게|작게)\s*(?:해줘|해|바꿔줘)?$/.test(t)
+    || /^글자\s*크기\s*(?:바꿔줘|키워줘|줄여줘)$/.test(t)) return { action: 'device_guide', kind: 'textsize' };
+  if (/^(?:돋보기|화면\s*확대)\s*(?:켜줘|켜|꺼줘|꺼)?$/.test(t)) return { action: 'device_guide', kind: 'magnifier' };
+  if (/^(?:화면\s*(?:꺼줘|꺼|잠가줘|잠가)|잠금\s*화면으로\s*해줘)$/.test(t)) return { action: 'device_guide', kind: 'screenoff' };
   if (/^(?:달러\s*)?환율\s*(?:알려줘|알려|얼마야|봐줘)?$/.test(t)) return { action: 'info_search', query: '달러 환율' };
   if (/^(?:오늘\s*)?뉴스\s*(?:보여줘|보여|알려줘|알려|들려줘)?$/.test(t)) return { action: 'info_search', query: '오늘 뉴스' };
   // 맞춤법·띄어쓰기는 지어내지 않고 검색 화면에서 확인한다.
@@ -1363,6 +1400,12 @@ export function parseCompanion(text) {
   // 번역 표현: "안녕 영어로 뭐야"는 검색 화면에서 확인한다(지어내지 않음).
   const tr = t.match(/^(.+?)\s+(영어|일본어|중국어|프랑스어|스페인어)로\s*(?:뭐야|뭐예요|뭐라고\s*해|어떻게\s*말해)?$/);
   if (tr && tr[1].trim().length <= 30) return { action: 'info_search', query: `${tr[1].trim()} ${tr[2]} 번역` };
+  // 공휴일·일출일몰·황사·지진·영화 순위는 실제 값을 지어내지 않고 검색 화면에서 확인한다.
+  if (/^(?:다음\s*)?공휴일\s*(?:언제야|언제|알려줘|알려)?$/.test(t)) return { action: 'info_search', query: '다음 공휴일' };
+  if (/^(?:오늘\s*)?(일출|일몰)\s*(?:시간)?\s*(?:알려줘|알려|몇\s*시야|언제야)?$/.test(t)) return { action: 'info_search', query: `오늘 ${t.includes('일몰') ? '일몰' : '일출'} 시간` };
+  if (/^(?:오늘\s*)?(?:황사|꽃가루)\s*(?:어때|알려줘|알려|봐줘)?$/.test(t)) return { action: 'info_search', query: t.replace(/\s*(?:어때|알려줘|알려|봐줘)$/, '') };
+  if (/^지진\s*(?:소식|정보)?\s*(?:알려줘|알려|보여줘)?$/.test(t)) return { action: 'info_search', query: '지진 정보' };
+  if (/^영화\s*(?:순위|박스오피스)\s*(?:보여줘|보여|알려줘|알려)?$/.test(t)) return { action: 'info_search', query: '영화 박스오피스 순위' };
   if (/^(?:아무\s*)?표정(?:이나)?\s*(?:지어줘|지어|보여줘|보여)$/.test(t)
     || /^예쁜\s*표정\s*(?:지어줘|보여줘)$/.test(t)) return { action: 'face_request', face: 'happy' };
   return null;
@@ -1502,8 +1545,9 @@ export function deviceSafeArea(mode, rect, petW = 88, petH = 146, { keyboardInse
 export function parseDeviceFrame(raw) {
   const t = String(raw || '').trim().replace(/[.!?,]+$/, '');
   if (!t) return null;
-  if (/(?:기기|삼성|패드|태블릿|노트북|폰|핸드폰)?\s*(?:화면|틀|모드)\s*(?:을|를)?\s*(?:꺼|끄|닫|없애|치워|종료)/.test(t)
-    || /^(?:기기|삼성)?\s*(?:화면|틀|모드)\s*(?:끄기|종료)$/.test(t)) return { action: 'device_frame', mode: '' };
+  if (/(?:기기|삼성|패드|태블릿|노트북|폰|핸드폰)\s*(?:화면|틀|모드)\s*(?:을|를)?\s*(?:꺼|끄|닫|없애|치워|종료)/.test(t)
+    || /^(?:기기|삼성)\s*(?:화면|틀|모드)\s*(?:끄기|종료)$/.test(t)
+    || /^(?:틀|모드)\s*(?:을|를)?\s*(?:꺼줘|꺼|닫아줘|없애줘|종료해줘)$/.test(t)) return { action: 'device_frame', mode: '' };
   const want = /(화면|처럼|모드|틀|보여|바꿔|전환)/.test(t);
   if (!want) return null;
   if (/(패드|태블릿|갤럭시\s*탭|탭\s*화면)/.test(t)) return { action: 'device_frame', mode: 'galaxy-pad' };

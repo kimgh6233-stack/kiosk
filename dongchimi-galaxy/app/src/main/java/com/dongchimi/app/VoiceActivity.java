@@ -254,6 +254,25 @@ public class VoiceActivity extends Activity {
         Runnable step = new Runnable() {
             @Override public void run() {
                 if (!aliveAnimating || handled || isFinishing()) return;
+                // 듣는 중에 금융·결제·비밀번호 화면이 옆에 뜨거나
+                // 잠금이 걸리면 마이크를 바로 끕니다.
+                if (ChatTapService.isSensitiveScreen()) {
+                    stopRecognizerNow();
+                    stopAlive();
+                    finish();
+                    return;
+                }
+                android.os.PowerManager pm = getSystemService(
+                        android.os.PowerManager.class);
+                android.app.KeyguardManager km = getSystemService(
+                        android.app.KeyguardManager.class);
+                if ((pm != null && !pm.isInteractive())
+                        || (km != null && km.isKeyguardLocked())) {
+                    stopAlive();
+                    showRetry("화면 잠금을 풀고 다시 말하기를 "
+                            + "눌러 주세요.");
+                    return;
+                }
                 aliveStep++;
                 int[] faces = {R.drawable.listen, R.drawable.listen,
                         R.drawable.think, R.drawable.listen, R.drawable.happy};
@@ -394,14 +413,10 @@ public class VoiceActivity extends Activity {
             resumeListening = false;
             startListening();
         }
-        // 마이크 켜는 화면에 직접 다녀온 경우에만 돌아와서 듣기 시작합니다.
-        // 설정에 다녀온 지 오래됐으면(다른 앱을 거쳐 한참 뒤 돌아온
-        // 경우) 저절로 켜지 않고 다시 말하기 버튼을 보여 줍니다.
-        if (wentToMicSettings
-                && System.currentTimeMillis() - wentToMicSettingsAt > 180000L) {
-            wentToMicSettings = false;
-            retryShown = false;
-        }
+        // 마이크 켜는 화면에 다녀와도 돌아온 것만으로 마이크를
+        // 저절로 켜지 않습니다. 다른 앱을 거쳐 돌아온 것과 바로
+        // 돌아온 것을 구분할 수 없기 때문입니다. 켜졌으면 다시
+        // 말하기 버튼을 보여 줘서 직접 눌러 듣게 합니다.
         if (wentToMicSettings && !handled && !listening
                 && checkSelfPermission(Manifest.permission.RECORD_AUDIO)
                         == PackageManager.PERMISSION_GRANTED
@@ -411,8 +426,9 @@ public class VoiceActivity extends Activity {
             micSettingsButton.setVisibility(View.GONE);
             heardView.setVisibility(View.GONE);
             retryShown = false;
-            startListening();
-        } else if (!handled && !listening && !retryShown
+            showRetry("마이크가 켜졌어요. 다시 말하기를 눌러 주세요.");
+        } else if (!wentToMicSettings && !handled && !listening
+                && !retryShown
                 && !explicitListenArmed) {
             // 다른 앱에서 돌아온 것만으로 마이크를 켜지 않는 대신,
             // 다시 말하기 버튼을 보여 줘서 직접 눌러 듣게 합니다.
@@ -1025,6 +1041,20 @@ public class VoiceActivity extends Activity {
             try { recognizer.cancel(); } catch (Exception ignored) { }
             try { recognizer.destroy(); } catch (Exception ignored) { }
             recognizer = null;
+        }
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        // 분할 화면에서 다른 앱을 누르거나 알림창을 내리면
+        // onPause가 오지 않을 수 있어, 초점을 잃는 순간
+        // 마이크를 끕니다. 돌아와도 저절로 켜지지 않고
+        // 다시 말하기 버튼을 눌러야 듣습니다.
+        if (!hasFocus && listening && !handled && !isFinishing()) {
+            explicitListenArmed = false;
+            stopAlive();
+            showRetry("다시 말하려면 아래 버튼을 눌러 주세요.");
         }
     }
 
