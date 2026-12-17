@@ -609,6 +609,14 @@ img{display:block;max-width:100%}
 
 .bgm-btn{position:fixed;left:14px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:60;border:1px solid rgba(245,226,180,.45);background:rgba(10,34,34,.72);color:#F2DEA9;border-radius:999px;padding:9px 13px;font-size:12.5px;backdrop-filter:blur(8px)}
 .bgm-btn.on{background:rgba(223,189,105,.28)}
+
+/* 아이폰 안정화: 고정 블러와 상시 애니메이션 부담을 줄입니다 */
+@media(max-width:759px){
+  .topbar,.bgm-btn{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  .blob{will-change:auto}
+  .bokeh i{animation:none}
+}
+body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animation-play-state:paused!important}
 </style>
 </head>
 <body>
@@ -1203,7 +1211,7 @@ img{display:block;max-width:100%}
 <script>
 (function(){
 var btn=document.getElementById('bgmBtn');if(!btn)return;
-var ctx=null,master=null,timer=null,on=false,nextCycle=0,nodes=[];
+var ctx=null,master=null,timer=null,on=false,nextChord=0,chordIdx=0,nodes=[],gen=0;
 /* 자체 제작 1분 BGM: 5초 코드 12개 = 60초. 마지막 코드가 처음 코드로 이어지고
    패드가 경계에서 겹쳐 시작과 끝을 느끼기 어렵게 했다. */
 var chords=[
@@ -1221,7 +1229,7 @@ function voice(m,t,dur,peak,type,attack){
  g.gain.setValueAtTime(peak,Math.max(t+(attack||1.6),t+dur-1.8));
  g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
  o.connect(f);f.connect(g);g.connect(master);
- o.start(t);o.stop(t+dur+.1);nodes.push(o);
+ o.start(t);o.stop(t+dur+.1);nodes.push(o);o.onended=function(){var i=nodes.indexOf(o);if(i>=0)nodes.splice(i,1);try{o.disconnect();g.disconnect();f.disconnect()}catch(e){}};
 }
 function bell(m,t){
  var o=ctx.createOscillator(),g=ctx.createGain();
@@ -1229,25 +1237,25 @@ function bell(m,t){
  g.gain.setValueAtTime(0.0001,t);
  g.gain.exponentialRampToValueAtTime(.014,t+.04);
  g.gain.exponentialRampToValueAtTime(0.0001,t+3.2);
- o.connect(g);g.connect(master);o.start(t);o.stop(t+3.3);nodes.push(o);
+ o.connect(g);g.connect(master);o.start(t);o.stop(t+3.3);nodes.push(o);o.onended=function(){var i=nodes.indexOf(o);if(i>=0)nodes.splice(i,1);try{o.disconnect();g.disconnect()}catch(e){}};
 }
-function scheduleCycle(start){
- chords.forEach(function(ch,i){
-  var t=start+i*5;
-  ch.forEach(function(m,j){voice(m,t,7.2,j===0?.020:.015,'triangle',1.8)});
-  voice(ch[0]-12,t,6.8,.016,'sine',1.4);
-  bell(ch[2]+12,t+1.25);
-  bell(ch[3]+12,t+2.9);
-  if(i%2===0)bell(ch[1]+24,t+4.05);
- });
+function scheduleChord(i,t){
+ var ch=chords[i%chords.length];
+ ch.forEach(function(m,j){voice(m,t,7.2,j===0?.020:.015,'triangle',1.8)});
+ voice(ch[0]-12,t,6.8,.016,'sine',1.4);
+ bell(ch[2]+12,t+1.25);
+ bell(ch[3]+12,t+2.9);
+ if(i%2===0)bell(ch[1]+24,t+4.05);
 }
-function scheduler(){
- if(!on)return;
- while(nextCycle<ctx.currentTime+8){scheduleCycle(nextCycle);nextCycle+=60}
- timer=setTimeout(scheduler,1000);
+function scheduler(myGen){
+ if(!on||myGen!==gen)return;
+ /* 한 번에 1분치(90개 노드)를 만들지 않고 다음 코드만 미리 예약합니다.
+    5초 코드 12개가 이어져 1분 루프가 되고, 노드가 쌓이지 않습니다. */
+ while(nextChord<ctx.currentTime+6){scheduleChord(chordIdx,nextChord);chordIdx=(chordIdx+1)%chords.length;nextChord+=5}
+ timer=setTimeout(function(){scheduler(myGen)},1000);
 }
 function stopAll(){
- clearTimeout(timer);
+ gen++;clearTimeout(timer);timer=null;
  if(master&&ctx){var t=ctx.currentTime;master.gain.cancelScheduledValues(t);master.gain.setValueAtTime(master.gain.value,t);master.gain.linearRampToValueAtTime(0,t+1.1)}
  var old=nodes;nodes=[];
  setTimeout(function(){old.forEach(function(o){try{o.stop()}catch(e){}})},1250);
@@ -1266,10 +1274,10 @@ btn.addEventListener('click',function(){
   }
   ctx.resume();
   var t=ctx.currentTime;master.gain.cancelScheduledValues(t);master.gain.setValueAtTime(master.gain.value,t);master.gain.linearRampToValueAtTime(.9,t+1.4);
-  nextCycle=t+.08;scheduler();
+  gen++;chordIdx=0;nextChord=t+.08;scheduler(gen);
  }else stopAll();
 });
-document.addEventListener('visibilitychange',function(){if(document.hidden&&on)btn.click()});
+document.addEventListener('visibilitychange',function(){document.body.classList.toggle('page-hidden',document.hidden);if(document.hidden&&on)btn.click()});
 })();
 </script>
 </body>
