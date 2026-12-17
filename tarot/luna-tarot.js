@@ -199,6 +199,9 @@
     '#luna-guide.lg-say .lg-bubble{opacity:1;transform:translateY(0)}',
     /* 블록 위에 높이 올라가 머리 위가 막히면 말풍선을 옆(왼쪽)으로 붙입니다 */
     '#luna-guide.lg-bub-right .lg-bubble{right:auto;left:calc(100% - 62px);border-radius:14px 14px 14px 4px}',
+    /* 루나 몸 중심 아래에 바짝 붙는 바로가기 알약 */
+    '#luna-guide .lg-pill{position:absolute;z-index:4;left:50%;bottom:1px;transform:translateX(calc(-50% + var(--lg-pill-shift,0px)));width:max-content;max-width:calc(100vw - 16px);padding:5px 11px;border:1px solid rgba(223,189,105,.55);border-radius:999px;background:rgba(9,11,24,.94);color:#f3e7cf;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-size:11.5px;line-height:1.35;letter-spacing:0;white-space:nowrap;pointer-events:auto;cursor:pointer;box-shadow:0 10px 24px -14px #000;-webkit-tap-highlight-color:transparent}',
+    '#luna-guide .lg-pill:active{border-color:rgba(223,189,105,.85);color:#F2DEA9}',
     /* 패널 */
     '#luna-dim{position:fixed;inset:0;z-index:99993;background:rgba(3,5,9,.52);opacity:0;pointer-events:none;transition:opacity .3s}',
     'body.luna-open #luna-dim{opacity:1;pointer-events:auto}',
@@ -261,6 +264,7 @@
   root.id = 'luna-guide';
   root.innerHTML =
     '<button type="button" class="lg-bubble" aria-label="루나 안내 열기">저를 두 번 터치하고 말씀해 주세요</button>' +
+    '<button type="button" class="lg-pill" aria-label="루나 바로가기 안내 열기">• 바로가기 · 무엇을 도와드릴까요?</button>' +
     '<span class="lg-spark" aria-hidden="true"></span>' +
     '<span class="lg-paw" aria-hidden="true"><i></i><b>000001</b></span>' +
     '<button type="button" class="lg-pet" aria-label="루나에게 물어보기"><span class="lg-shadow" aria-hidden="true"></span><span class="lg-gait" aria-hidden="true"></span><img alt="루나"><img alt="" aria-hidden="true" style="opacity:0"></button>';
@@ -271,7 +275,7 @@
   var imgB = root.querySelectorAll('img')[1];
   var imgFront = true;
   var bubble = root.querySelector('.lg-bubble');
-  var pill = bubble; /* 안내 알약 대신 머리 옆 말풍선이 상시 안내 버튼입니다 */
+  var pill = root.querySelector('.lg-pill'); /* 몸 중심 아래 바로가기 알약이 루나와 함께 움직입니다 */
   root.classList.add('lg-say');
   setTimeout(fitBubble, 60);
   var petBtn = root.querySelector('.lg-pet');
@@ -325,6 +329,12 @@
     root.classList.toggle('lg-bub-right', toRight);
     var space = toRight ? rightSpace : leftSpace;
     if (bw > space) bubble.style.maxWidth = Math.max(96, Math.floor(space)) + 'px';
+    var pw = pill.offsetWidth || 0;
+    if (pw) {
+      var center = rr.left + rr.width / 2;
+      var shift = Math.max(6 + pw / 2 - center, Math.min(window.innerWidth - 6 - pw / 2 - center, 0));
+      root.style.setProperty('--lg-pill-shift', shift.toFixed(1) + 'px');
+    }
   }
   function say(text, ms) {
     bubble.textContent = text;
@@ -1212,6 +1222,7 @@
      확대 방지는 touch-action:manipulation 과 viewport 설정이 맡습니다. */
   var petTapN = 0, petTapTimer = null;
   pill.addEventListener('click', function () { if (sheetOpen) closeSheet(); else openSheet(); });
+  bubble.addEventListener('click', function () { if (sheetOpen) closeSheet(); else openSheet(); });
   petBtn.addEventListener('click', function () {
     petTapN++;
     if (petTapN === 1) {
