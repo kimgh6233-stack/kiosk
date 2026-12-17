@@ -1036,7 +1036,20 @@ var MOTION={turnStepMs:95,turnCreepSpeed:30,dwellMs:6500,minTravelPx:150,recentE
   paceTiers:{walk:{maxDistPx:200,label:"천천히 걷기"},brisk:{maxDistPx:450,label:"빠른 걸음"},run:{maxDistPx:Infinity,label:"뛰어가기"}},
   accelByMode:{walk:180,brisk:260,run:380},decelByMode:{walk:320,brisk:460,run:620},
   maxSpeed:{walk:64,brisk:108,run:168}, /* 유리는 토끼 깡충 속도표 */
-  hopStridePx:{walk:42,brisk:58,run:78},hopHeightPx:{walk:14,brisk:22,run:32},hopLegSwingPx:{walk:4,brisk:7,run:11}};
+  hopStridePx:{walk:42,brisk:58,run:78},hopHeightPx:{walk:14,brisk:22,run:32},hopLegSwingPx:{walk:4,brisk:7,run:11},
+  /* 빠른 사용자 (2026-12-17): 빠른 스크롤이면 즉시 글자·버튼에서 비켜나고 멈춘 뒤 자연스럽게
+     돌아오며, 빠른 연속 터치는 마지막 위치만 향해 중간 목적지를 거치지 않고, 뛰기·회전이 더 빠르다.
+     거리별 3단계(가까우면 걷기·조금 멀면 빠른 걸음·너무 멀면 뛰기) 자체는 그대로다. */
+  fastUser:{scrollVelocityPxPerSec:900,scrollDeltaPx:140,scrollWindowMs:120,scrollQuietMs:450,
+    tapBurstWindowMs:700,activeMs:2600,turnStepMs:55,briskSpeedMul:1.22,runSpeedMul:1.45,
+    accelMul:1.6,retargetLastOnly:true,dodgeReturn:true}};
+var GUIDE_BUBBLE="저를 두 번 터치하고 말씀해 주세요"; /* 머리 옆 말풍선 문구 유지 */
+function isFastScroll(deltaPx,dtMs){var d=Math.abs(deltaPx||0),dt=Math.max(1,dtMs||0);
+  return (d>=MOTION.fastUser.scrollDeltaPx&&dt<=MOTION.fastUser.scrollWindowMs*2)
+    ||d/dt*1000>=MOTION.fastUser.scrollVelocityPxPerSec;}
+function fastSpeedMul(mode,fast){if(!fast)return 1;
+  return mode==="run"?MOTION.fastUser.runSpeedMul:mode==="brisk"?MOTION.fastUser.briskSpeedMul:1.08;}
+function turnStepMsFor(fast){return reduced?MOTION.turnStepMs:fast?MOTION.fastUser.turnStepMs:MOTION.turnStepMs;}
 function paceForDistance(dist){return reduced?"walk":dist<=MOTION.paceTiers.walk.maxDistPx?"walk":dist<=MOTION.paceTiers.brisk.maxDistPx?"brisk":"run";}
 /* 보폭 게이트: 전진 자체를 보폭 위상에 묶는다. 웅크림·회복에서 전진 0, 공중에서만 전진.
    그림 한 장이 미끄러지는 느낌의 근본 원인은 웅크린 채 몸이 앞으로 가는 것이었다. */
@@ -1050,9 +1063,11 @@ function gaitWarp(u,mode){
   else if(f<landEnd)g=0.94+0.06*ss((f-airEnd)/(landEnd-airEnd)); else g=1;
   return i+g;
 }
-function stepSpeed(speed,remaining,dt,mode,factor){
-  var max=reduced?58:(MOTION.maxSpeed[mode]||64); /* 게이트는 속도에 곱하지 않는다 */
-  var accel=MOTION.accelByMode[mode]||MOTION.accel, decel=MOTION.decelByMode[mode]||MOTION.decel;
+function stepSpeed(speed,remaining,dt,mode,factor,fastUser){
+  var fast=!!fastUser&&!reduced;
+  var max=reduced?58:(MOTION.maxSpeed[mode]||64)*fastSpeedMul(mode,fast); /* 게이트는 속도에 곱하지 않는다 */
+  var accel=(MOTION.accelByMode[mode]||MOTION.accel)*(fast?MOTION.fastUser.accelMul:1),
+      decel=(MOTION.decelByMode[mode]||MOTION.decel)*(fast?1.4:1);
   var allow=Math.sqrt(2*accel*Math.max(0,remaining))+4;
   var target=Math.min(max,allow);
   return Math.max(0,speed+Math.max(-decel*dt,Math.min(accel*dt,target-speed)));}
@@ -1102,6 +1117,7 @@ function DaepaAI(cfg,i){
   this.restNeed=0.25; this.currentActivity=null; this.plan=null;
   this.speed=0; this.traveled=0; this.pathLength=0; this.prepareUntil=0; this.settleUntil=0;
   this.lagDeg=0; this.pendingDest=null; this.pendingListen=false; this.turnDelayUntil=0; this.bubbleSide="right";
+  this.fastUntil=0; this.lastTapPlaceAt=0; this.homeBeforeScroll=null; this.dodging=false;
   this.blinkAt=Date.now()+2200; this.blinkUntil=0; this.speechStarted=false;
   var el=document.createElement("div");
   el.className="daepa"; el.setAttribute("role","button"); el.tabIndex=0;
@@ -1130,7 +1146,7 @@ function DaepaAI(cfg,i){
     if(e.target.closest(".pill,.ask"))return;
     var now=Date.now(); lastActivity=now; idleDone=false;
     if(now-lastTap<450){lastTap=0; me.listen();}
-    else{lastTap=now; me.say("두 번 누르면 서서 들을게요",1800);}
+    else{lastTap=now; me.say(GUIDE_BUBBLE,1800);} /* 머리 옆 말풍선, 문구 유지 */
   });
   el.addEventListener("keydown",function(e){if(e.key==="Enter")me.listen();});
   this.pill.addEventListener("click",function(e){e.stopPropagation(); lastActivity=Date.now(); idleDone=false;
@@ -1163,37 +1179,77 @@ DaepaAI.prototype.turnToward=function(now,stepMs){
   this.nextTurnAt=now+(reduced?90:(stepMs||MOTION.turnStepMs));
   return turnDiff(this.heading,this.targetHeading);
 };
-DaepaAI.prototype.moveTo=function(x,y,tap,activity){
+DaepaAI.prototype.noteFast=function(){this.fastUntil=Date.now()+MOTION.fastUser.activeMs;};
+DaepaAI.prototype.isFast=function(){return Date.now()<this.fastUntil&&!reduced;};
+/* 빠른 스크롤: 글자·버튼에서 즉시 가장자리로 비켜나고, 멈추면 원래 자리로 돌아온다. */
+DaepaAI.prototype.onFastScroll=function(){
   if(this.state==="listen"||this.state==="answer")return;
+  this.noteFast();
+  if(!this.dodging){
+    var home=(this.plan&&(this.state==="roam"||this.state==="prepare"))
+      ? {x:this.plan.tx,y:this.plan.ty} : {x:this.x,y:this.y};
+    this.homeBeforeScroll=home;
+  }
+  this.dodging=true;
+  var edgeX=this.x<innerWidth/2?8:innerWidth-this.w-8;
+  if(Math.abs(edgeX-this.x)<24)return; /* 이미 가장자리면 그 자리에서 기다린다 */
+  this.moveTo(edgeX,this.y,true,this.currentActivity,{scrollDodge:true,urgent:true,fastUser:true});
+};
+DaepaAI.prototype.onScrollQuiet=function(){
+  if(!this.dodging)return;
+  this.dodging=false;
+  var home=this.homeBeforeScroll; this.homeBeforeScroll=null;
+  if(!home||Math.hypot(home.x-this.x,home.y-this.y)<40)return;
+  /* 돌아올 때는 거리별 3단계 그대로 자연스럽게 (가까우면 걷기·멀면 뛰기) */
+  this.moveTo(home.x,home.y,true,this.currentActivity,{scrollReturn:true,fastUser:this.isFast()});
+};
+DaepaAI.prototype.moveTo=function(x,y,tap,activity,opts){
+  opts=opts||{};
+  if(this.state==="listen"||this.state==="answer")return;
+  var nowMs=Date.now();
+  if(tap&&!opts.scrollDodge&&!opts.scrollReturn){
+    /* 빠른 연속 터치: 마지막 위치만 기준. 중간 목적지는 거치지 않는다. */
+    if(nowMs-this.lastTapPlaceAt<=MOTION.fastUser.tapBurstWindowMs||
+       this.state==="roam"||this.state==="brake"||this.state==="prepare")this.noteFast();
+    this.lastTapPlaceAt=nowMs;
+    this.dodging=false; this.homeBeforeScroll=null; /* 터치가 스크롤 복귀보다 먼저다 */
+  }
+  var interrupt=tap||opts.scrollDodge||opts.scrollReturn;
   if(this.state==="roam"||this.state==="brake"||this.state==="prepare"){
-    if(!tap)return; /* 목적지까지 한 번에 간다. 자율 재계획·반대 방향 금지 */
-    /* 직접 터치만 예외: 순간 방향 전환 대신 제동해 멈춘 뒤 제자리에서 돌아 출발 */
-    this.pendingDest={x:x,y:y,tap:tap,activity:activity};
-    if(this.state!=="prepare")this.state="brake";
-    else{var pd=this.pendingDest; this.pendingDest=null; this.state="rest"; this.moveTo(pd.x,pd.y,pd.tap,pd.activity);}
+    if(!interrupt)return; /* 목적지까지 한 번에 간다. 자율 재계획·반대 방향 금지 */
+    /* 제동해 멈추고 옛 목적지를 마저 가지 않는다. 지금 자리에서 마지막 목적지로
+       바로 다시 계획하고 속도를 이어받는다 (45도 단계는 빠른 회전으로 거친다). */
+    var carry=this.speed;
+    this.pendingDest=null; this.pendingListen=false; this.state="rest";
+    opts.carrySpeed=carry;
+    this.moveTo(x,y,tap,activity,opts);
     return;
   }
   var fromX=this.x,fromY=this.y;
   var tx=Math.max(6,Math.min(x,innerWidth-this.w-6));
   var ty=Math.max(76,Math.min(y,innerHeight-this.h-52));
   var dx=tx-fromX,dy=ty-fromY,dist=Math.hypot(dx,dy);
-  var mode=paceForDistance(dist);
+  var mode=opts.urgent&&!reduced?"run":paceForDistance(dist); /* 비켜나기는 즉시 뛰어서 */
+  var fast=!!(opts.fastUser||this.isFast())&&!reduced;
+  var planMaxSpeed=MOTION.maxSpeed[mode]*fastSpeedMul(mode,fast);
   var strides=Math.max(1,Math.ceil(dist/MOTION.hopStridePx[mode]));
   /* 직선 경로: 몸 방향과 속도 방향이 항상 같다 */
   this.plan={fromX:fromX,fromY:fromY,tx:tx,ty:ty,dist:dist,mode:mode,paceTier:mode,
-    paceLabel:MOTION.paceTiers[mode].label,maxSpeed:MOTION.maxSpeed[mode],
-    cadenceHz:MOTION.maxSpeed[mode]/MOTION.hopStridePx[mode],
+    paceLabel:MOTION.paceTiers[mode].label,maxSpeed:planMaxSpeed,
+    fastUser:fast,turnStepMs:turnStepMsFor(fast),retargetLastOnly:true,guideBubble:GUIDE_BUBBLE,
+    cadenceHz:planMaxSpeed/MOTION.hopStridePx[mode],
     legSwingPx:MOTION.hopLegSwingPx[mode],bobHeightPx:MOTION.hopHeightPx[mode],
-    accel:MOTION.accelByMode[mode],decel:MOTION.decelByMode[mode],
+    accel:MOTION.accelByMode[mode]*(fast?MOTION.fastUser.accelMul:1),
+    decel:MOTION.decelByMode[mode]*(fast?1.4:1),
     strides:strides,stride:dist/strides,ux:dist?dx/dist:0,uy:dist?dy/dist:0};
   this.el.dataset.pace=mode;
   this.tx=tx; this.ty=ty; this.tapOnArrive=!!tap;
   this.currentActivity=activity||this.currentActivity;
   this.targetHeading=headingFor(dx,dy); this.turnDelayUntil=0;
-  this.speed=0; this.vx=0; this.vy=0;
-  /* 45도씩 한 칸씩 돌되 마지막 칸부터 천천히 출발한다. 웅크림 대기는 따로 두지 않는다. */
+  this.speed=Math.min(opts.carrySpeed||0,planMaxSpeed); this.vx=0; this.vy=0;
+  /* 45도씩 한 칸씩 돌되 마지막 칸부터 천천히 출발한다. 빠른 사용자는 회전이 더 빠르다. */
   this.state="prepare"; this.expr="think"; this.hopPhase=0; this._creepDist=0;
-  this.prepareUntil=Date.now()+Math.abs(turnDiff(this.heading,this.targetHeading))*MOTION.turnStepMs;
+  this.prepareUntil=Date.now()+Math.abs(turnDiff(this.heading,this.targetHeading))*this.plan.turnStepMs;
   this.until=Date.now()+30000;
 };
 DaepaAI.prototype.beginMove=function(){
@@ -1204,6 +1260,7 @@ DaepaAI.prototype.beginMove=function(){
   this.state="roam"; this.expr="bright";
 };
 DaepaAI.prototype.think=function(){
+  if(this.dodging)return; /* 빠른 스크롤 중에는 비켜난 자리에서 기다린다 */
   if(this.state==="listen"||this.state==="answer"||this.state==="roam"||this.state==="prepare")return;
   if(document.hidden)return;
   var snap=registrySnapshot();
@@ -1449,24 +1506,26 @@ DaepaAI.prototype.step=function(now,t){
   var dt=Math.min(33,Math.max(0,now-this.lastStep)); this.lastStep=now;
   var lift=0,sx=1,sy=1,roll=0,contact=1;
   this.el.dataset.state=this.state; this.el.dataset.expression=this.expr;
+  this.el.dataset.fastUser=this.isFast()?"true":"false";
+  this.el.dataset.dodging=this.dodging?"true":"false";
   this.el.dataset.facing=this.dir;
   this.el.dataset.activity=this.currentActivity?this.currentActivity.id:"";
   if(now>this.blinkAt){this.blinkUntil=now+130; this.blinkAt=now+2200+Math.random()*3200;}
   if(this.state==="prepare"&&this.plan){
     /* 마지막 칸부터 천천히 출발: 완전히 멈춰 서 있지 않는다. 방향이 맞으면 그대로 가속. */
-    this.turnToward(now,MOTION.turnStepMs);
+    this.turnToward(now,this.plan.turnStepMs);
     var turning=turnDiff(this.heading,this.targetHeading)!==0;
     var pulse=Math.max(0,1-(now-(this._turnPulseAt||0))/115);
     if(turning)lift=Math.sin(pulse*Math.PI)*4;
     if(Math.abs(turnDiff(this.heading,this.targetHeading))<=1&&this.plan.dist>1){
-      var creepMax=reduced?MOTION.turnCreepSpeed/2:MOTION.turnCreepSpeed;
+      var creepMax=reduced?MOTION.turnCreepSpeed/2:MOTION.turnCreepSpeed*(this.plan.fastUser?1.8:1);
       if(!this.speed)this.speed=creepMax*0.55;
       this.speed=Math.min(creepMax,this.speed+MOTION.accel*(dt/1000));
       var creep=Math.min(this.speed*(dt/1000),this.plan.dist*0.5-(this._creepDist||0));
       if(creep>0){this.x+=this.plan.ux*creep; this.y+=this.plan.uy*creep;
         this._creepDist=(this._creepDist||0)+creep;
         this.vx=this.plan.ux*this.speed; this.vy=this.plan.uy*this.speed;}
-      var prep=Math.max(0,Math.min(1,1-(this.prepareUntil-now)/(MOTION.turnStepMs*2)));
+      var prep=Math.max(0,Math.min(1,1-(this.prepareUntil-now)/(this.plan.turnStepMs*2)));
       sy=1-0.08*Math.sin(prep*Math.PI); sx=1+0.05*Math.sin(prep*Math.PI);
     }else{this.speed=0; this.vx=0; this.vy=0;}
     if(now>=this.prepareUntil&&!turning)this.beginMove();
@@ -1476,7 +1535,7 @@ DaepaAI.prototype.step=function(now,t){
     var sub=Math.max(1,Math.ceil(dt/8.3)), dts=(dt/1000)/sub;
     for(var k=0;k<sub;k++){
       if(this.state==="brake")this.speed=Math.max(0,this.speed-MOTION.brakeDecel*dts);
-      else this.speed=stepSpeed(this.speed,Math.max(0,this.pathLength-this.traveled),dts,plan.mode);
+      else this.speed=stepSpeed(this.speed,Math.max(0,this.pathLength-this.traveled),dts,plan.mode,null,plan.fastUser);
       this.traveled=Math.min(this.pathLength,this.traveled+this.speed*dts);
     }
     /* 전진은 보폭 게이트로만: 웅크림·착지·회복에서는 위치가 얼어 있다 */
@@ -1488,7 +1547,7 @@ DaepaAI.prototype.step=function(now,t){
     this.hopPhase=((u%1)+1)%1;
     var height=reduced?7:MOTION.hopHeightPx[plan.mode]*(0.65+scale*0.45);
     var pose=hopPose(this.hopPhase,height,plan.mode);
-    var speedRatio=Math.max(0,Math.min(1,this.speed/(MOTION.maxSpeed[plan.mode]||64)));
+    var speedRatio=Math.max(0,Math.min(1,this.speed/(plan.maxSpeed||64)));
     lift=pose.lift*(0.55+0.45*speedRatio);
     sx=pose.sx; sy=pose.sy; roll=pose.roll*(plan.mode==="run"?1.35:plan.mode==="brisk"?1:0.7); contact=pose.contact;
     this._earLag=pose.earLag; this._capeLag=pose.capeLag;
@@ -1519,7 +1578,7 @@ DaepaAI.prototype.step=function(now,t){
         this._turnPulseAt=now; lift=Math.abs(Math.sin(age*6))*4;
       }
     }else{
-      this.turnToward(now,MOTION.turnStepMs);
+      this.turnToward(now,turnStepMsFor(this.isFast()));
       var pulse2=Math.max(0,1-(now-(this._turnPulseAt||0))/115);
       if(turnDiff(this.heading,this.targetHeading)!==0)lift+=Math.sin(pulse2*Math.PI)*3.5;
     }
@@ -1568,6 +1627,30 @@ document.addEventListener("click",function(e){
 ["pointerdown","keydown","wheel","touchstart"].forEach(function(ev){
   addEventListener(ev,function(){lastActivity=Date.now(); idleDone=false;
     agents.forEach(function(a){a.soleOnArrive=false;});},{passive:true});});
+/* 빠른 스크롤 감지: 속도 기준을 넘으면 즉시 비켜나고, 450ms 조용하면 원래 자리로 돌아온다.
+   천천히 읽는 스크롤에서는 비켜나지 않는다. */
+var lastScrollY=window.scrollY||0,lastScrollAt=Date.now(),scrollQuietT=null,lastTouchY=null,lastTouchAt=0;
+function noteFastScroll(){
+  lastActivity=Date.now(); idleDone=false;
+  agents.forEach(function(a){a.onFastScroll();});
+  clearTimeout(scrollQuietT);
+  scrollQuietT=setTimeout(function(){agents.forEach(function(a){a.onScrollQuiet();});},
+    MOTION.fastUser.scrollQuietMs);
+}
+addEventListener("scroll",function(){
+  var y=window.scrollY||0,now=Date.now();
+  if(isFastScroll(y-lastScrollY,now-lastScrollAt))noteFastScroll();
+  lastScrollY=y; lastScrollAt=now;
+},{passive:true});
+addEventListener("wheel",function(e){
+  if(Math.abs(e.deltaY)>=MOTION.fastUser.scrollDeltaPx)noteFastScroll();
+},{passive:true});
+addEventListener("touchmove",function(e){
+  if(!e.touches||!e.touches.length)return;
+  var y=e.touches[0].clientY,now=Date.now();
+  if(lastTouchY!==null&&isFastScroll(y-lastTouchY,now-lastTouchAt))noteFastScroll();
+  lastTouchY=y; lastTouchAt=now;
+},{passive:true});
 addEventListener("resize",function(){scale=innerWidth<620?0.7:1;
   agents.forEach(function(a){a.w=a.cfg.size*scale; a.h=a.w*1.32; a.el.style.width=a.w+"px"; a.el.style.height=a.h+"px"; a.body.style.height=(a.cfg.size*1.22*scale)+"px";});});
 document.addEventListener("visibilitychange",function(){
