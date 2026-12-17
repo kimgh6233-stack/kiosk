@@ -142,15 +142,14 @@
     '#luna-guide.lg-sparkle .lg-spark::after{transform:rotate(90deg)}',
     '@keyframes lg-spark{0%{opacity:0;transform:scale(.4)}30%{opacity:1}100%{opacity:0;transform:scale(1.9)}}',
     /* 말풍선 */
-    '#luna-guide .lg-bubble{position:absolute;right:6px;bottom:186px;width:max-content;max-width:min(74vw,272px);padding:9px 12px;border:1px solid rgba(223,189,105,.55);border-radius:14px 14px 4px 14px;background:rgba(9,11,24,.94);color:#f3e7cf;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-size:12.5px;line-height:1.55;letter-spacing:0;opacity:0;transform:translateY(5px);transition:opacity .25s ease-out,transform .25s ease-out;pointer-events:none;white-space:normal;word-break:keep-all;box-shadow:0 14px 30px -18px #000}',
+    '#luna-guide .lg-bubble{position:absolute;top:2px;right:calc(100% - 92px);width:max-content;max-width:min(56vw,208px);padding:7px 10px;border:1px solid rgba(223,189,105,.55);border-radius:14px 14px 4px 14px;background:rgba(9,11,24,.94);color:#f3e7cf;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-size:12px;line-height:1.5;letter-spacing:0;opacity:0;transform:translateY(5px);transition:opacity .25s ease-out,transform .25s ease-out;pointer-events:none;white-space:normal;word-break:keep-all;box-shadow:0 14px 30px -18px #000}',
     '#luna-guide.lg-say .lg-bubble{opacity:1;transform:translateY(0)}',
     /* 블록 위에 높이 올라가 머리 위가 막히면 말풍선을 옆(왼쪽)으로 붙입니다 */
-    '#luna-guide.lg-bub-low .lg-bubble{top:24px;bottom:auto;right:calc(100% - 26px);max-width:min(52vw,206px);border-radius:14px 4px 14px 14px;text-align:right}',
+    '#luna-guide.lg-bub-right .lg-bubble{right:auto;left:calc(100% - 92px);border-radius:14px 14px 14px 4px}',
     /* 상시 버튼 */
     '#luna-ask{touch-action:manipulation;-webkit-user-select:none;user-select:none;position:fixed;left:auto;top:auto;right:18px;bottom:14px;z-index:99992;display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border:1px solid rgba(223,189,105,.52);border-radius:999px;background:rgba(9,11,24,.9);color:#F2DEA9;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-size:12px;letter-spacing:.02em;cursor:pointer;-webkit-tap-highlight-color:transparent;box-shadow:0 10px 26px -16px #000;transition:opacity .3s,border-color .3s;will-change:transform}',
     '#luna-ask:active,#luna-ask:hover{border-color:rgba(223,189,105,.9)}',
     '#luna-ask i{width:5px;height:5px;border-radius:50%;background:#DFBD69;box-shadow:0 0 8px #DFBD69;display:block}',
-    'body.luna-talking #luna-ask{opacity:0;pointer-events:none}',
     'body.luna-open #luna-ask{opacity:0;pointer-events:none}',
     '#luna-ask.lg-pill-hide{opacity:0!important;pointer-events:none!important}',
     /* 패널 */
@@ -199,7 +198,7 @@
     '@keyframes lunaSpot{0%{box-shadow:0 0 0 0 rgba(223,189,105,.42)}100%{box-shadow:0 0 0 18px rgba(223,189,105,0)}}',
     '.lg-ripple{position:fixed;z-index:99989;width:18px;height:18px;margin:-9px 0 0 -9px;border:2px solid rgba(216,178,106,.95);border-radius:50%;pointer-events:none;animation:lg-ripple .5s ease-out forwards}',
     '@keyframes lg-ripple{from{transform:scale(.4);opacity:1}to{transform:scale(2.6);opacity:0}}',
-    '@media(max-width:759px){#luna-guide{right:4px;bottom:calc(54px + env(safe-area-inset-bottom));width:168px;height:168px}#luna-guide .lg-pet{right:4px;bottom:0;width:96px;height:96px}#luna-guide .lg-pet img{left:50%;right:auto;margin-left:-84px;width:168px;max-width:none;height:164px}#luna-guide .lg-bubble{bottom:176px;max-width:min(74vw,262px)}#luna-ask{font-size:11.5px;padding:7px 12px}}',
+    '@media(max-width:759px){#luna-guide{right:4px;bottom:calc(54px + env(safe-area-inset-bottom));width:168px;height:168px}#luna-guide .lg-pet{right:4px;bottom:0;width:96px;height:96px}#luna-guide .lg-pet img{left:50%;right:auto;margin-left:-84px;width:168px;max-width:none;height:164px}#luna-guide .lg-bubble{top:0;right:calc(100% - 84px);max-width:min(54vw,196px)}#luna-guide.lg-bub-right .lg-bubble{right:auto;left:calc(100% - 84px)}#luna-ask{font-size:11.5px;padding:7px 12px}}',
     /* 루나가 커진 만큼 모바일 하단 스크롤 문구가 캐릭터 뒤로 숨지 않게 오른쪽 여백 확보 */
     '@media(max-width:480px){.hero-foot{padding:0 168px 0 12px}}',
     '@media(prefers-reduced-motion:reduce){#luna-sheet{transition:none}.luna-spot{animation:none}}'
@@ -250,9 +249,9 @@
 
   function say(text, ms) {
     bubble.textContent = text;
-    /* 머리 위가 화면 밖이면 말풍선을 아래로 내립니다 */
-    var rt = root.getBoundingClientRect().top;
-    root.classList.toggle('lg-bub-low', rt < (bubble.offsetHeight || 44) + 24);
+    /* 말풍선은 루나 머리 옆에 붙습니다. 루나가 화면 왼쪽에 있으면 오른쪽 옆으로 붙입니다. */
+    var rr = root.getBoundingClientRect();
+    root.classList.toggle('lg-bub-right', rr.left < 210);
     root.classList.add('lg-say');
     document.body.classList.add('luna-talking');
     clearTimeout(sayTimer);
@@ -1424,6 +1423,7 @@
     var py = pr.bottom - 10;
     /* 알약은 항상 루나 밑에 붙습니다. 머리 위로 뒤집지 않습니다. */
     py = Math.max(8, Math.min(window.innerHeight - ph - 8, py));
+    pill.classList.remove('lg-pill-hide');
     pill.style.left = '0px'; pill.style.top = '0px';
     pill.style.right = 'auto'; pill.style.bottom = 'auto';
     pill.style.transform = 'translate3d(' + Math.round(px) + 'px,' + Math.round(py) + 'px,0)';
@@ -1434,22 +1434,10 @@
   })();
 
   function pillGuard() {
-    if (!pill || sheetOpen) return;
-    var r = pill.getBoundingClientRect();
-    if (r.width < 10) return;
-    var bad = false;
-    var els = document.querySelectorAll('main a, main button, footer a');
-    for (var i = 0; i < els.length; i++) {
-      var el = els[i];
-      if (el.closest('#luna-guide,#luna-ask,#luna-sheet')) continue;
-      if (!el.innerText || !el.innerText.trim()) continue;
-      var b = el.getBoundingClientRect();
-      if (b.width < 8 || b.height < 8) continue;
-      var ix = Math.max(0, Math.min(b.right, r.right) - Math.max(b.left, r.left));
-      var iy = Math.max(0, Math.min(b.bottom, r.bottom) - Math.max(b.top, r.top));
-      if (ix * iy > 900) { bad = true; break; }
-    }
-    pill.classList.toggle('lg-pill-hide', bad);
+    /* 안내 알약은 본문과 겹쳐도 숨기지 않고 루나 밑에 붙여 보여 줍니다. */
+    if (!pill) return;
+    pill.classList.remove('lg-pill-hide');
+    try { syncPillPos(); } catch (e) {}
   }
   setInterval(pillGuard, 800);
 

@@ -1169,7 +1169,7 @@ img{display:block;max-width:100%}
   }
 })();
 </script>
-<script src="luna-tarot.js?v=20261217l"></script>
+<script src="luna-tarot.js?v=20261217m"></script>
 <script>
 /* 안내 알약 붙잡기: 옛 luna-tarot.js가 캐시에 남아 있어도
    "무엇을 도와드릴까요?" 알약이 루나와 떨어져 왼쪽 위에 뜨지 않게 합니다. */
@@ -1182,7 +1182,7 @@ img{display:block;max-width:100%}
   var px=Math.max(8,Math.min(window.innerWidth-pw-8,pr.left+pr.width/2-pw/2));
   var py=pr.bottom-10;/* 알약은 항상 루나 밑에 붙고 머리 위로 뒤집지 않습니다 */
   py=Math.max(8,Math.min(window.innerHeight-ph-8,py));
-  pill.style.left='0px';pill.style.top='0px';pill.style.right='auto';pill.style.bottom='auto';
+  pill.classList.remove('lg-pill-hide');if(!document.body.classList.contains('luna-open'))pill.style.opacity='1';pill.style.left='0px';pill.style.top='0px';pill.style.right='auto';pill.style.bottom='auto';
   pill.style.transform='translate3d('+Math.round(px)+'px,'+Math.round(py)+'px,0)';
 }catch(e){}}
 fix();setInterval(fix,120);})();
