@@ -132,7 +132,7 @@ function show(list){
     const c=i%cols,r=Math.floor(i/cols);
     const x=Math.max(4,Math.min(W-box-4,cellW*(c+.5)-box/2+(n>1?(Math.random()-.5)*cellW*.2:0)));
     const y=Math.max(40,Math.min(H-box-12,top+cellH*(r+1)-box));
-    DaepaAI.spawn({id:a.id,size,container:stage,x,y,quiet:n>1}).then(d=>{
+    DaepaAI.spawn({id:a.id,size,container:stage,x,y,quiet:n>1,home:n>1?{x,y,rx:Math.max(6,(cellW-box)/2+box*.15),ry:Math.max(4,cellH*.12)}:null}).then(d=>{
       if(my!==gen){d.remove();return}
       live.push(d);
     }).catch(()=>{});

@@ -72,6 +72,13 @@
     ".ai.listen .ring{opacity:.9;animation:ring 1.4s ease-out infinite}" +
     "@keyframes ring{0%{transform:translateX(-50%) scale(.8);opacity:.9}100%{transform:translateX(-50%) scale(1.25);opacity:0}}";
 
+  // 이름 끝 글자에 받침이 있으면 "이야", 없으면 "야" (뱀이야, 소야)
+  function josa(name) {
+    var c = String(name).charCodeAt(String(name).length - 1);
+    return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? "이야" : "야";
+  }
+  function hello(def) { return "안녕! 나는 " + def.name + josa(def.name); }
+
   function el(tag, cls) { var e = document.createElement(tag); if (cls) e.className = cls; return e; }
 
   function spawn(opt) {
@@ -92,6 +99,8 @@
                        : Math.round((opt.size || 120) * (def.scale || 1));
     this.H = H; this.W = def.canvas ? H : Math.round(H * 0.82);
     this.box = opt.container || null;
+    // 여럿이 한 무대에 설 때: 제 자리(home) 둘레에서만 움직여 한쪽에 뭉치지 않게 한다
+    this.home = opt.home || null;
 
     var host = el("div");
     host.setAttribute("data-daepa-id", def.id);
@@ -146,7 +155,7 @@
     this.render();
     var tick = function () { if (!self.dead) { self.step(); requestAnimationFrame(tick); } };
     requestAnimationFrame(tick);
-    if (!opt.quiet) setTimeout(function () { self.say("안녕! 나는 " + def.name + (def.josa || "야"), 2600); }, 700);
+    if (!opt.quiet) setTimeout(function () { self.say(hello(def), 2600); }, 700);
   }
 
   function now() { return Date.now(); }
@@ -162,6 +171,7 @@
 
   Daepa.prototype.render = function () {
     var s = this.s, key, flip = false;
+    if (s.face !== this._lf) { this._lf = s.face; s.faceAt = now(); }
     if (s.face) key = this.sprite(s.face);
     else {
       key = this.sprite(s.facing);
@@ -217,8 +227,8 @@
   Daepa.prototype.greet = function () {
     if (this.s.state === "listen") return;
     this.s.face = "happy"; this.s.tx = null; this.s.vx = this.s.vy = 0; this.s.state = "rest"; this.s.until = now() + 1600;
-    this.say("안녕! 나는 " + this.def.name + (this.def.josa || "야"), 2400); this.voice("인사");
-    var f = this.fig; if (!reduced) { f.animate && f.animate([{ transform: "translateY(0)" }, { transform: "translateY(-10px)" }, { transform: "translateY(0)" }], { duration: 240, easing: "ease-out" }); }
+    this.say(hello(this.def), 2400); this.voice("인사");
+    var f = this.fig; if (!reduced && this.sprite("happy") === "happy") { f.animate && f.animate([{ transform: "translateY(0)" }, { transform: "translateY(-10px)" }, { transform: "translateY(0)" }], { duration: 240, easing: "ease-out" }); }
     var self = this; setTimeout(function () { if (self.s.face === "happy" && self.s.state === "rest") { self.s.face = null; self.render(); } }, 1600);
     this.render();
   };
@@ -262,11 +272,12 @@
 
   // 1분 무터치: 아래로 내려가 웃으며 발바닥을 보여 준다 (번호 없음). 다시 만지면 멈춘다.
   // 발이 없는 뱀 모양(slither)은 발바닥 대신 꼬리를 흔든다.
-  Daepa.prototype.showSole = function () {
+  Daepa.prototype.showSole = function (still) {
     var s = this.s; this.stopListen();
     s.state = "sole"; s.tx = s.ty = null; s.vx = s.vy = 0; s.facing = s.want = "front"; s.face = "sole";
     var wag = this.def.idle === "tail" || (this.def.gait === "slither" && !this.def.sprites.sole);
     this.ai.classList.add("sole"); this.ai.classList.toggle("wag", wag); this.render();
+    if (still) return; // 여럿이 있을 땐 말풍선 없이 제자리에서
     if (wag) this.say("방긋! 꼬리 살랑살랑", 2800);
     else if (this.def.sprites.sole) { this.say("방긋! 발바닥 보여 줄게", 3000); this.voice("발바닥"); }
     else this.say("방긋!", 2400);
@@ -337,7 +348,8 @@
     } else if (s.state === "rest" && t > s.until) {
       if (!s.idleDone && t - s.last >= T.idleBottom) {
         s.idleDone = true; var self = this;
-        this.go((vw - this.W) / 2, vh - this.H - 12, function () { self.s.want = "front"; self.s.facing = "front"; self.showSole(); });
+        if (this.home) { this.showSole(true); }
+        else this.go((vw - this.W) / 2, vh - this.H - 12, function () { self.s.want = "front"; self.s.facing = "front"; self.showSole(); });
       } else this.autonomy(vw, vh);
     }
     if (s.state === "sole" || s.state === "listen") s.want = s.facing = "front";
@@ -355,7 +367,18 @@
       else if (g === "flap") { var q = (ph * 3) % 1; lift = (4 + Math.sin(q * Math.PI) * 7) * k; tilt = Math.sin(ph * 6) * 2 * k; }
       else if (g === "swim") { lift = (4 + Math.sin(ph * 3) * 4) * k; tilt = Math.sin(ph * 3) * 3 * k; }
       else { lift = Math.abs(Math.sin(ph * 8)) * 2.2 * k; tilt = Math.sin(ph * 8) * 2 * k; squash = 1 - Math.abs(Math.cos(ph * 8)) * 0.012 * k; }
-    } else if (!reduced) { squash = 1 + Math.sin(t / 900) * 0.01; } // 숨쉬기
+    } else if (!reduced) {
+      squash = 1 + Math.sin(t / 900) * 0.01; // 숨쉬기
+      // 표정 그림(기쁨·생각·듣기·발바닥)이 없는 대파 AI는 몸짓으로 표정을 대신한다 (루나와 같은 반응)
+      var fk = s.face;
+      if (fk && this.sprite(fk) !== fk) {
+        var e = t - (s.faceAt || t);
+        if (fk === "happy") { var hp = (e / 330) % 1, on = e < 1320 ? 1 : 0; lift = Math.sin(hp * Math.PI) * 9 * on; squash = 1 - (hp < 0.12 || hp > 0.88 ? 0.05 : 0) * on; tilt = Math.sin(e / 160) * 2 * on; }
+        else if (fk === "think") { var tin = Math.min(1, e / 250); tilt = (6 + Math.sin(t / 700) * 1.2) * tin; }
+        else if (fk === "listen") { var lin = Math.min(1, e / 200); tilt = Math.sin(t / 420) * 2 * lin; squash = 1 + 0.02 * lin + Math.sin(t / 420) * 0.006; }
+        else if (fk === "sole") { tilt = Math.sin(t / 260) * 4; lift = Math.abs(Math.sin(t / 260)) * 3; }
+      }
+    }
     this.fig.style.transform = "translateY(" + (-lift).toFixed(1) + "px) rotate(" + tilt.toFixed(2) + "deg) scale(" + (2 - squash).toFixed(4) + "," + squash.toFixed(4) + ")";
     this.shadowEl.style.transform = "scale(" + (1 - lift / 40).toFixed(3) + ")";
     this.ai.style.transform = "translate(" + s.x.toFixed(1) + "px," + s.y.toFixed(1) + "px)";
@@ -369,8 +392,10 @@
     if (reduced) { s.until = now() + 8000; return; }
     if (r < 0.5) {
       var reach = Math.max(120, Math.min(vw, vh) * 0.45), ang = Math.random() * Math.PI * 2, dist = reach * (0.4 + Math.random() * 0.6);
-      var x = Math.max(8, Math.min(vw - this.W - 8, s.x + Math.cos(ang) * dist));
-      var y = Math.max(60, Math.min(vh - this.H - 20, s.y + Math.sin(ang) * dist));
+      var x = s.x + Math.cos(ang) * dist, y = s.y + Math.sin(ang) * dist, h = this.home;
+      if (h) { x = h.x + (Math.random() * 2 - 1) * h.rx; y = h.y + (Math.random() * 2 - 1) * h.ry; }
+      x = Math.max(8, Math.min(vw - this.W - 8, x));
+      y = Math.max(h ? 40 : 60, Math.min(vh - this.H - (h ? 12 : 20), y));
       this.go(x, y);
     } else if (r < 0.78) {
       // 두리번: 한쪽을 보고 → 반대쪽 → 다시 앞
