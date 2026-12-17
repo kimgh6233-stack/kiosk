@@ -73,8 +73,11 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // try로 감싸지 않은 곳에서 꺼져도 이유가 남게 맨 먼저 겁니다.
+        CrashKeeper.install(this);
         try {
             onCreateInner(savedInstanceState);
+            showCrashReportIfAny();
         } catch (Throwable t) {
             OverlayService.recordCrash(this, "main-onCreate", t);
             TextView err = new TextView(this);
@@ -85,6 +88,44 @@ public class MainActivity extends Activity {
             err.setPadding(dp(28), dp(40), dp(28), dp(40));
             setContentView(err);
         }
+    }
+
+    /**
+     * 지난번에 앱이 꺼졌으면 이유를 보여 주고 복사할 수 있게 합니다.
+     * 이 창 때문에 다시 꺼지는 일이 없게 전부 감쌉니다.
+     */
+    private void showCrashReportIfAny() {
+        final String report = CrashKeeper.pendingReport(this);
+        if (report == null) return;
+        CrashKeeper.markShown(this);
+        getWindow().getDecorView().postDelayed(() -> {
+            try {
+                if (isFinishing()) return;
+                TextView body = new TextView(this);
+                body.setText(report);
+                body.setTextSize(13);
+                body.setTextIsSelectable(true);
+                body.setPadding(dp(20), dp(12), dp(20), dp(12));
+                ScrollView box = new ScrollView(this);
+                box.addView(body);
+                new AlertDialog.Builder(this)
+                        .setTitle("지난번에 동치미가 꺼진 이유")
+                        .setView(box)
+                        .setPositiveButton("복사", (d, w) -> {
+                            try {
+                                android.content.ClipboardManager cm =
+                                        (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                                cm.setPrimaryClip(android.content.ClipData.newPlainText("동치미 중단 기록", report));
+                                Toast.makeText(this, "복사했어요. 독스나 대화창에 붙여 넣어 주세요.",
+                                        Toast.LENGTH_LONG).show();
+                            } catch (Throwable ignored) { }
+                        })
+                        .setNegativeButton("닫기", null)
+                        .show();
+            } catch (Throwable t) {
+                CrashKeeper.save(this, "main-crash-report", t);
+            }
+        }, 600);
     }
 
     private void onCreateInner(Bundle savedInstanceState) {
