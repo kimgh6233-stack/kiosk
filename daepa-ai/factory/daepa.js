@@ -81,8 +81,10 @@
   function Daepa(def, reg, opt) {
     var self = this;
     this.def = def; this.grade = reg.grades[def.grade] || {};
-    var H = Math.round((opt.size || 120) * (def.scale || 1));
-    this.H = H; this.W = Math.round(H * 0.82);
+    // 512 캔버스(캐릭터 440px) 그림은 정사각 상자, size = 캐릭터 키
+    var H = def.canvas ? Math.round((opt.size || 120) * 512 / 440 * (def.scale || 1))
+                       : Math.round((opt.size || 120) * (def.scale || 1));
+    this.H = H; this.W = def.canvas ? H : Math.round(H * 0.82);
     this.box = opt.container || null;
 
     var host = el("div");
@@ -96,6 +98,7 @@
     ai.setAttribute("aria-label", "대파 AI " + def.name + ", 두 번 누르면 서서 들어요");
     var fig = el("div", "fig");
     var shadow = el("div", "shadow"), ring = el("div", "ring");
+    if (def.canvas) { shadow.style.bottom = (36 / 512 * 100 - 1.5) + "%"; ring.style.bottom = (36 / 512 * 100 - 1.5) + "%"; }
     var img = el("img"); img.alt = ""; img.draggable = false; img.decoding = "async";
     var bubble = el("div", "bubble");
     var paw = el("div", "paw");
@@ -104,7 +107,8 @@
     paw.style.color = this.grade.ink || "#22302A";
     paw.style.left = ((def.paw && def.paw.x) || 0.6) * 100 + "%";
     paw.style.top = ((def.paw && def.paw.y) || 0.93) * 100 + "%";
-    if (def.idOnSprite) paw.style.display = "none";
+    // 발바닥 그림에 번호가 이미 새겨져 있으면 띠를 겹쳐 붙이지 않는다
+    if (def.idOnSprite || def.soleHasId) paw.style.display = "none";
     fig.appendChild(shadow); fig.appendChild(ring); fig.appendChild(img); fig.appendChild(paw);
     ai.appendChild(fig); ai.appendChild(bubble); root.appendChild(ai);
     (this.box || document.body).appendChild(host);

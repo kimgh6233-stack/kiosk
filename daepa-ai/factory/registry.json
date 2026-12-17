@@ -66,12 +66,13 @@
         "front_right": "front_right.webp",
         "happy": "happy.webp"
       },
-      "scale": 1.1,
+      "scale": 1.0,
       "paw": {
-        "x": 0.66,
-        "y": 0.95
+        "x": 0.601,
+        "y": 0.9
       },
-      "voice": "유결"
+      "voice": "유결",
+      "canvas": 512
     },
     {
       "id": "000001",
@@ -96,137 +97,82 @@
         "sad": "sad.webp",
         "surprised": "surprised.webp"
       },
-      "scale": 1.45,
+      "scale": 1.0,
       "paw": {
-        "x": 0.57,
-        "y": 0.75
+        "x": 0.58,
+        "y": 0.9
       },
-      "voice": "루나"
+      "voice": "루나",
+      "canvas": 512
     },
     {
       "id": "000002",
       "name": "무파",
       "josa": "야",
-      "grade": "햇결",
+      "grade": "은결",
       "animal": "토끼",
       "gait": "hop",
-      "role": "일상생활 비서",
+      "role": "일상생활 비서 · 은결 토끼",
       "assigned": "삼성 패드 · 동치미 앱",
       "status": "배정됨",
       "dir": "assets/000002/",
       "sprites": {
         "front": "front.webp",
-        "front_left": "diag_front_left.webp",
-        "left": "side_left.webp",
-        "back_left": "diag_back_left.webp",
+        "front_left": "front_left.webp",
+        "left": "left.webp",
+        "back_left": "back_left.webp",
         "back": "back.webp",
-        "back_right": "diag_back_right.webp",
-        "right": "side_right.webp",
-        "front_right": "diag_front_right.webp",
+        "back_right": "back_right.webp",
+        "right": "right.webp",
+        "front_right": "front_right.webp",
         "idle": "idle.webp",
         "listen": "listen.webp",
         "think": "think.webp",
         "happy": "happy.webp",
         "sad": "sad.webp",
         "surprised": "surprised.webp",
-        "sole": "yawn.webp"
+        "sole": "sole.webp"
       },
-      "idOnSprite": true,
       "scale": 1.0,
       "paw": {
-        "x": 0.62,
-        "y": 0.93
+        "x": 0.557,
+        "y": 0.9
       },
-      "voice": "무파"
+      "voice": "무파",
+      "canvas": 512,
+      "soleHasId": true
     },
     {
       "id": "000003",
       "name": "딸기",
       "josa": "야",
       "grade": "달결",
-      "animal": "토끼",
-      "gait": "hop",
-      "role": "일상생활 비서",
+      "animal": "고양이",
+      "gait": "walk",
+      "role": "일상생활 비서 · 달결 고양이",
       "assigned": "아이폰 · 동치미 웹앱",
-      "status": "배정됨 · 루나 스타일로 디자인 교체 대기",
+      "status": "배정됨",
       "dir": "assets/000003/",
       "sprites": {
-        "front": "idle.png",
-        "idle": "idle.png",
-        "listen": "listen.png",
-        "think": "think.png",
-        "happy": "happy.png",
-        "sad": "sad.png",
-        "surprised": "surprised.png"
+        "front": "front.webp",
+        "front_left": "front_left.webp",
+        "left": "left.webp",
+        "back_left": "back_left.webp",
+        "back": "back.webp",
+        "back_right": "back_right.webp",
+        "right": "right.webp",
+        "front_right": "front_right.webp"
       },
-      "mirror": true,
       "scale": 1.0,
       "paw": {
-        "x": 0.63,
-        "y": 0.95
+        "x": 0.578,
+        "y": 0.9
       },
-      "voice": "딸기"
+      "voice": "딸기",
+      "canvas": 512
     }
   ],
   "samples": [
-    {
-      "id": "s-teal-rabbit",
-      "sample": true,
-      "name": "청록 망토 토끼",
-      "josa": "야",
-      "grade": "은결",
-      "animal": "토끼",
-      "gait": "hop",
-      "role": "은결 토끼 망토 디자인 견본 (무파와 같은 디자인인지 확인 필요)",
-      "assigned": "미배정",
-      "status": "견본 · 번호 미배정",
-      "dir": "assets/s-teal-rabbit/",
-      "sprites": {
-        "front": "front.webp",
-        "front_left": "front_left.webp",
-        "left": "left.webp",
-        "back_left": "back_left.webp",
-        "back": "back.webp",
-        "back_right": "back_right.webp",
-        "right": "right.webp",
-        "front_right": "front_right.webp"
-      },
-      "scale": 1.05,
-      "paw": {
-        "x": 0.64,
-        "y": 0.95
-      },
-      "voice": "토끼"
-    },
-    {
-      "id": "s-pink-cat",
-      "sample": true,
-      "name": "분홍 망토 고양이",
-      "josa": "야",
-      "grade": "달결",
-      "animal": "고양이",
-      "gait": "walk",
-      "role": "딸기를 루나 스타일로 바꿀 후보",
-      "assigned": "미배정",
-      "status": "견본 · 번호 미배정",
-      "dir": "assets/s-pink-cat/",
-      "sprites": {
-        "front": "front.webp",
-        "front_left": "front_left.webp",
-        "left": "left.webp",
-        "back_left": "back_left.webp",
-        "back": "back.webp",
-        "back_right": "back_right.webp",
-        "right": "right.webp",
-        "front_right": "front_right.webp"
-      },
-      "scale": 1.05,
-      "paw": {
-        "x": 0.64,
-        "y": 0.95
-      },
-      "voice": "딸기"
-    },
     {
       "id": "s-sun-tiger",
       "sample": true,
@@ -249,12 +195,13 @@
         "right": "right.webp",
         "front_right": "front_right.webp"
       },
-      "scale": 1.05,
+      "scale": 1.0,
       "paw": {
-        "x": 0.65,
-        "y": 0.95
+        "x": 0.592,
+        "y": 0.9
       },
-      "voice": "햇결"
+      "voice": "햇결",
+      "canvas": 512
     },
     {
       "id": "s-star-tiger",
@@ -278,12 +225,13 @@
         "right": "right.webp",
         "front_right": "front_right.webp"
       },
-      "scale": 1.05,
+      "scale": 1.0,
       "paw": {
-        "x": 0.64,
-        "y": 0.95
+        "x": 0.585,
+        "y": 0.9
       },
-      "voice": "별결"
+      "voice": "별결",
+      "canvas": 512
     },
     {
       "id": "s-earth-bear",
@@ -307,12 +255,15 @@
         "right": "right.webp",
         "front_right": "front_right.webp"
       },
-      "scale": 1.05,
+      "scale": 1.0,
       "paw": {
-        "x": 0.64,
-        "y": 0.95
+        "x": 0.58,
+        "y": 0.9
       },
-      "voice": "흙결"
+      "voice": "흙결",
+      "canvas": 512
     }
-  ]
+  ],
+  "sizeStandard": "512×512 캔버스, 캐릭터 높이 440px, 발끝 y=476 (2026-12-17 사용자 검수표 기준)",
+  "pending": "햇결 11·별결 11·흙결 9 중 호랑이 2·곰 1만 파일 있음. 나머지 28종은 512 원본 파일 필요."
 }
