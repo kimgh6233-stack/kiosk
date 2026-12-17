@@ -64,7 +64,7 @@
     "-webkit-tap-highlight-color:transparent;cursor:pointer;will-change:transform;overflow:visible}" +
     ".ai.inbox{position:absolute}" +
     ".fig{position:relative;width:100%;height:100%;transform-origin:50% 100%;will-change:transform}" +
-    ".shadow{position:absolute;left:18%;right:18%;bottom:-4px;height:10px;border-radius:50%;background:rgba(20,30,25,.18);filter:blur(2px);transition:transform .2s ease-out,opacity .2s ease-out}" +
+    ".shadow{position:absolute;left:22%;right:22%;bottom:-4px;height:10px;border-radius:50%;background:rgba(20,30,25,.18);filter:blur(2px);transition:transform .2s ease-out,opacity .2s ease-out}" +
     "img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 100%;pointer-events:none;-webkit-user-drag:none;opacity:1}" +
     ".bubble{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translate(-50%,4px);opacity:0;pointer-events:none;" +
     "background:#FFFDF8;color:#22302A;font:600 13px/1.45 -apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;" +
@@ -371,8 +371,9 @@
 
   Daepa.prototype.clamp = function () {
     var s = this.s, vw = this.vw(), vh = this.vh();
-    s.x = Math.max(4, Math.min(s.x, vw - this.W - 4));
-    s.y = Math.max(40, Math.min(s.y, vh - this.H - 12));
+    var padX = this.box ? 10 : 18;
+    s.x = Math.max(padX, Math.min(s.x, vw - this.W - padX));
+    s.y = Math.max(40, Math.min(s.y, vh - this.H - 16));
   };
 
   // 목적지로 갈 때 곧게 가지 않고 살짝 휘어 가도록 중간 지점을 하나 둔다
