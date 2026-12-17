@@ -130,10 +130,11 @@
     this.host = host; this.ai = ai; this.fig = fig; this.img = img; this.tail = tail; this.bubble = bubble; this.shadowEl = shadow;
     this._swap = null;   // 그림 교체 예약 { src, tf, at }
 
-    // 그림 미리 받기
+    // 그림 미리 받기 (등록부 updated 값을 붙여 그림을 새로 받게 한다)
     this.cache = {};
+    this.ver = "?v=" + String((reg && reg.updated) || "");
     Object.keys(def.sprites).forEach(function (k) {
-      var im = new Image(); im.src = BASE + def.dir + def.sprites[k]; self.cache[k] = im.src;
+      var im = new Image(); im.src = BASE + def.dir + def.sprites[k] + self.ver; self.cache[k] = im.src;
     });
 
     var vw = this.vw(), vh = this.vh();
@@ -269,7 +270,7 @@
   Daepa.prototype.voice = function (clip) {
     try {
       if (this.voiceEl) this.voiceEl.pause();
-      var a = new Audio(BASE + "voice/" + this.def.voice + "-" + clip + "-17살.mp3");
+      var a = new Audio(BASE + "voice/" + this.def.voice + "-" + clip + "-17살.mp3" + (this.ver || ""));
       this.voiceEl = a; var p = a.play(); if (p && p.catch) p.catch(function () {});
     } catch (e) {}
   };

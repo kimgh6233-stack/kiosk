@@ -62,7 +62,7 @@
       "voice": "유결",
       "canvas": 512,
       "todo": "웃는 그림 원본이 발끝에서 잘려 빼 둠. 전신 원본 받으면 다시 넣기",
-      "shadowW": 0.401
+      "shadowW": 0.514
     },
     {
       "id": "luna",
@@ -89,7 +89,8 @@
       },
       "scale": 1.0,
       "voice": "루나",
-      "canvas": 512
+      "canvas": 512,
+      "shadowW": 0.408
     },
     {
       "id": "mupa",
@@ -116,7 +117,7 @@
       "voice": "무파",
       "canvas": 512,
       "todo": "표정·발바닥 그림은 아래가 잘린 원본이라 빼 둠. 구름이 전신 원본(512, 발끝까지) 받으면 다시 넣기",
-      "shadowW": 0.3
+      "shadowW": 0.322
     },
     {
       "id": "ttalgi",
@@ -142,7 +143,7 @@
       "scale": 1.0,
       "voice": "딸기",
       "canvas": 512,
-      "shadowW": 0.419
+      "shadowW": 0.363
     }
   ],
   "samples": [
@@ -171,7 +172,7 @@
       "scale": 1.0,
       "voice": "햇결",
       "canvas": 512,
-      "shadowW": 0.43
+      "shadowW": 0.477
     },
     {
       "id": "s-star-tiger",
@@ -198,7 +199,7 @@
       "scale": 1.0,
       "voice": "별결",
       "canvas": 512,
-      "shadowW": 0.445
+      "shadowW": 0.479
     },
     {
       "id": "s-earth-bear",
@@ -225,7 +226,7 @@
       "scale": 1.0,
       "voice": "흙결",
       "canvas": 512,
-      "shadowW": 0.457
+      "shadowW": 0.324
     },
     {
       "id": "s-sun-rat",
@@ -235,7 +236,7 @@
       "grade": "햇결",
       "animal": "쥐",
       "gait": "scurry",
-      "role": "햇결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "role": "햇결 견본 · 정면만 (잘림·누끼 전수 복구)",
       "assigned": "미배정",
       "status": "견본 · 번호 미배정",
       "dir": "assets/s-sun-rat/",
@@ -247,7 +248,7 @@
       "canvas": 512,
       "scale": 1.0,
       "voice": "햇결",
-      "shadowW": 0.335
+      "shadowW": 0.502
     },
     {
       "id": "s-sun-ox",
@@ -257,7 +258,7 @@
       "grade": "햇결",
       "animal": "소",
       "gait": "waddle",
-      "role": "햇결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "role": "햇결 견본 · 정면만 (잘림·누끼 전수 복구)",
       "assigned": "미배정",
       "status": "견본 · 번호 미배정",
       "dir": "assets/s-sun-ox/",
@@ -269,7 +270,7 @@
       "canvas": 512,
       "scale": 1.0,
       "voice": "햇결",
-      "shadowW": 0.331
+      "shadowW": 0.52
     },
     {
       "id": "s-sun-dragon",
@@ -296,7 +297,7 @@
       "canvas": 512,
       "scale": 1.0,
       "voice": "햇결",
-      "shadowW": 0.346
+      "shadowW": 0.363
     },
     {
       "id": "s-sun-snake",
@@ -323,7 +324,7 @@
       "canvas": 512,
       "scale": 1.0,
       "voice": "햇결",
-      "shadowW": 0.361
+      "shadowW": 0.383
     },
     {
       "id": "s-sun-horse",
@@ -350,7 +351,7 @@
       "canvas": 512,
       "scale": 1.0,
       "voice": "햇결",
-      "shadowW": 0.439
+      "shadowW": 0.508
     },
     {
       "id": "s-sun-goat",
@@ -377,7 +378,7 @@
       "canvas": 512,
       "scale": 1.0,
       "voice": "햇결",
-      "shadowW": 0.568
+      "shadowW": 0.414
     },
     {
       "id": "s-sun-monkey",
@@ -404,7 +405,7 @@
       "canvas": 512,
       "scale": 1.0,
       "voice": "햇결",
-      "shadowW": 0.544
+      "shadowW": 0.467
     },
     {
       "id": "s-sun-rooster",
@@ -414,7 +415,7 @@
       "grade": "햇결",
       "animal": "닭",
       "gait": "flap",
-      "role": "햇결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "role": "햇결 견본 · 정면만 (잘림·누끼 전수 복구)",
       "assigned": "미배정",
       "status": "견본 · 번호 미배정",
       "dir": "assets/s-sun-rooster/",
@@ -426,7 +427,7 @@
       "canvas": 512,
       "scale": 1.0,
       "voice": "햇결",
-      "shadowW": 0.469
+      "shadowW": 0.572
     },
     {
       "id": "s-sun-dog",
@@ -453,7 +454,7 @@
       "canvas": 512,
       "scale": 1.0,
       "voice": "햇결",
-      "shadowW": 0.465
+      "shadowW": 0.449
     },
     {
       "id": "s-sun-pig",
@@ -463,7 +464,7 @@
       "grade": "햇결",
       "animal": "돼지",
       "gait": "waddle",
-      "role": "햇결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "role": "햇결 견본 · 정면만 (잘림·누끼 전수 복구)",
       "assigned": "미배정",
       "status": "견본 · 번호 미배정",
       "dir": "assets/s-sun-pig/",
@@ -475,7 +476,7 @@
       "canvas": 512,
       "scale": 1.0,
       "voice": "햇결",
-      "shadowW": 0.48
+      "shadowW": 0.6
     },
     {
       "id": "s-star-rat",
@@ -502,7 +503,7 @@
       "canvas": 512,
       "scale": 1.0,
       "voice": "별결",
-      "shadowW": 0.484
+      "shadowW": 0.521
     },
     {
       "id": "s-star-ox",
@@ -512,7 +513,7 @@
       "grade": "별결",
       "animal": "소",
       "gait": "waddle",
-      "role": "별결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "role": "별결 견본 · 정면만 (잘림·누끼 전수 복구)",
       "assigned": "미배정",
       "status": "견본 · 번호 미배정",
       "dir": "assets/s-star-ox/",
@@ -524,7 +525,7 @@
       "canvas": 512,
       "scale": 1.0,
       "voice": "별결",
-      "shadowW": 0.488
+      "shadowW": 0.445
     },
     {
       "id": "s-star-dragon",
@@ -534,7 +535,7 @@
       "grade": "별결",
       "animal": "용",
       "gait": "walk",
-      "role": "별결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "role": "별결 견본 · 정면만 (잘림·누끼 전수 복구)",
       "assigned": "미배정",
       "status": "견본 · 번호 미배정",
       "dir": "assets/s-star-dragon/",
@@ -546,7 +547,7 @@
       "canvas": 512,
       "scale": 1.0,
       "voice": "별결",
-      "shadowW": 0.328
+      "shadowW": 0.287
     },
     {
       "id": "s-star-snake",
@@ -556,7 +557,7 @@
       "grade": "별결",
       "animal": "뱀",
       "gait": "slither",
-      "role": "별결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "role": "별결 견본 · 정면만 (잘림·누끼 전수 복구)",
       "assigned": "미배정",
       "status": "견본 · 번호 미배정",
       "dir": "assets/s-star-snake/",
@@ -568,7 +569,7 @@
       "canvas": 512,
       "scale": 1.0,
       "voice": "별결",
-      "shadowW": 0.32
+      "shadowW": 0.377
     },
     {
       "id": "s-star-horse",
@@ -578,7 +579,7 @@
       "grade": "별결",
       "animal": "말",
       "gait": "walk",
-      "role": "별결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "role": "별결 견본 · 정면만 (잘림·누끼 전수 복구)",
       "assigned": "미배정",
       "status": "견본 · 번호 미배정",
       "dir": "assets/s-star-horse/",
@@ -590,7 +591,7 @@
       "canvas": 512,
       "scale": 1.0,
       "voice": "별결",
-      "shadowW": 0.292
+      "shadowW": 0.26
     },
     {
       "id": "s-star-goat",
@@ -600,7 +601,7 @@
       "grade": "별결",
       "animal": "양",
       "gait": "walk",
-      "role": "별결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "role": "별결 견본 · 정면만 (잘림·누끼 전수 복구)",
       "assigned": "미배정",
       "status": "견본 · 번호 미배정",
       "dir": "assets/s-star-goat/",
@@ -612,7 +613,7 @@
       "canvas": 512,
       "scale": 1.0,
       "voice": "별결",
-      "shadowW": 0.317
+      "shadowW": 0.26
     },
     {
       "id": "s-star-monkey",
@@ -622,7 +623,7 @@
       "grade": "별결",
       "animal": "원숭이",
       "gait": "hop",
-      "role": "별결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "role": "별결 견본 · 정면만 (잘림·누끼 전수 복구)",
       "assigned": "미배정",
       "status": "견본 · 번호 미배정",
       "dir": "assets/s-star-monkey/",
@@ -634,7 +635,7 @@
       "canvas": 512,
       "scale": 1.0,
       "voice": "별결",
-      "shadowW": 0.468
+      "shadowW": 0.361
     },
     {
       "id": "s-star-rooster",
@@ -644,7 +645,7 @@
       "grade": "별결",
       "animal": "닭",
       "gait": "flap",
-      "role": "별결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "role": "별결 견본 · 정면만 (잘림·누끼 전수 복구)",
       "assigned": "미배정",
       "status": "견본 · 번호 미배정",
       "dir": "assets/s-star-rooster/",
@@ -656,7 +657,7 @@
       "canvas": 512,
       "scale": 1.0,
       "voice": "별결",
-      "shadowW": 0.425
+      "shadowW": 0.385
     },
     {
       "id": "s-star-dog",
@@ -666,7 +667,7 @@
       "grade": "별결",
       "animal": "개",
       "gait": "walk",
-      "role": "별결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "role": "별결 견본 · 정면만 (잘림·누끼 전수 복구)",
       "assigned": "미배정",
       "status": "견본 · 번호 미배정",
       "dir": "assets/s-star-dog/",
@@ -678,7 +679,7 @@
       "canvas": 512,
       "scale": 1.0,
       "voice": "별결",
-      "shadowW": 0.439
+      "shadowW": 0.418
     },
     {
       "id": "s-star-pig",
@@ -688,7 +689,7 @@
       "grade": "별결",
       "animal": "돼지",
       "gait": "waddle",
-      "role": "별결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "role": "별결 견본 · 정면만 (잘림·누끼 전수 복구)",
       "assigned": "미배정",
       "status": "견본 · 번호 미배정",
       "dir": "assets/s-star-pig/",
@@ -700,7 +701,7 @@
       "canvas": 512,
       "scale": 1.0,
       "voice": "별결",
-      "shadowW": 0.465
+      "shadowW": 0.438
     },
     {
       "id": "s-earth-owl",
@@ -727,7 +728,7 @@
       "canvas": 512,
       "scale": 1.0,
       "voice": "흙결",
-      "shadowW": 0.501
+      "shadowW": 0.508
     },
     {
       "id": "s-earth-eagle",
@@ -737,7 +738,7 @@
       "grade": "흙결",
       "animal": "독수리",
       "gait": "flap",
-      "role": "흙결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "role": "흙결 견본 · 정면만 (잘림·누끼 전수 복구)",
       "assigned": "미배정",
       "status": "견본 · 번호 미배정",
       "dir": "assets/s-earth-eagle/",
@@ -749,7 +750,7 @@
       "canvas": 512,
       "scale": 1.0,
       "voice": "흙결",
-      "shadowW": 0.515
+      "shadowW": 0.51
     },
     {
       "id": "s-earth-sparrow",
@@ -759,7 +760,7 @@
       "grade": "흙결",
       "animal": "참새",
       "gait": "flap",
-      "role": "흙결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "role": "흙결 견본 · 정면만 (잘림·누끼 전수 복구)",
       "assigned": "미배정",
       "status": "견본 · 번호 미배정",
       "dir": "assets/s-earth-sparrow/",
@@ -771,7 +772,7 @@
       "canvas": 512,
       "scale": 1.0,
       "voice": "흙결",
-      "shadowW": 0.547
+      "shadowW": 0.471
     },
     {
       "id": "s-earth-wolf",
@@ -798,7 +799,7 @@
       "canvas": 512,
       "scale": 1.0,
       "voice": "흙결",
-      "shadowW": 0.462
+      "shadowW": 0.346
     },
     {
       "id": "s-earth-whale",
@@ -808,7 +809,7 @@
       "grade": "흙결",
       "animal": "고래",
       "gait": "swim",
-      "role": "흙결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "role": "흙결 견본 · 정면만 (잘림·누끼 전수 복구)",
       "assigned": "미배정",
       "status": "견본 · 번호 미배정",
       "dir": "assets/s-earth-whale/",
@@ -820,7 +821,7 @@
       "canvas": 512,
       "scale": 1.0,
       "voice": "흙결",
-      "shadowW": 0.399
+      "shadowW": 0.41
     },
     {
       "id": "s-earth-dolphin",
@@ -830,7 +831,7 @@
       "grade": "흙결",
       "animal": "돌고래",
       "gait": "swim",
-      "role": "흙결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "role": "흙결 견본 · 정면만 (잘림·누끼 전수 복구)",
       "assigned": "미배정",
       "status": "견본 · 번호 미배정",
       "dir": "assets/s-earth-dolphin/",
@@ -842,7 +843,7 @@
       "canvas": 512,
       "scale": 1.0,
       "voice": "흙결",
-      "shadowW": 0.437
+      "shadowW": 0.33
     },
     {
       "id": "s-earth-deer",
@@ -869,7 +870,7 @@
       "canvas": 512,
       "scale": 1.0,
       "voice": "흙결",
-      "shadowW": 0.462
+      "shadowW": 0.482
     },
     {
       "id": "s-earth-otter",
@@ -879,7 +880,7 @@
       "grade": "흙결",
       "animal": "수달",
       "gait": "waddle",
-      "role": "흙결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "role": "흙결 견본 · 정면만 (잘림·누끼 전수 복구)",
       "assigned": "미배정",
       "status": "견본 · 번호 미배정",
       "dir": "assets/s-earth-otter/",
@@ -891,7 +892,7 @@
       "canvas": 512,
       "scale": 1.0,
       "voice": "흙결",
-      "shadowW": 0.486
+      "shadowW": 0.373
     }
   ],
   "sizeStandard": "512×512 캔버스, 캐릭터 높이 440px, 발끝 y=476 (2026-12-17 사용자 검수표 기준)",
