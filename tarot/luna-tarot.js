@@ -147,7 +147,7 @@
     /* 블록 위에 높이 올라가 머리 위가 막히면 말풍선을 옆(왼쪽)으로 붙입니다 */
     '#luna-guide.lg-bub-low .lg-bubble{top:24px;bottom:auto;right:calc(100% - 26px);max-width:min(52vw,206px);border-radius:14px 4px 14px 14px;text-align:right}',
     /* 상시 버튼 */
-    '#luna-ask{touch-action:manipulation;-webkit-user-select:none;user-select:none;position:fixed;left:0;top:0;z-index:99992;display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border:1px solid rgba(223,189,105,.52);border-radius:999px;background:rgba(9,11,24,.9);color:#F2DEA9;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-size:12px;letter-spacing:.02em;cursor:pointer;-webkit-tap-highlight-color:transparent;box-shadow:0 10px 26px -16px #000;transition:opacity .3s,border-color .3s;will-change:transform}',
+    '#luna-ask{touch-action:manipulation;-webkit-user-select:none;user-select:none;position:fixed;left:auto;top:auto;right:18px;bottom:14px;z-index:99992;display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border:1px solid rgba(223,189,105,.52);border-radius:999px;background:rgba(9,11,24,.9);color:#F2DEA9;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-size:12px;letter-spacing:.02em;cursor:pointer;-webkit-tap-highlight-color:transparent;box-shadow:0 10px 26px -16px #000;transition:opacity .3s,border-color .3s;will-change:transform}',
     '#luna-ask:active,#luna-ask:hover{border-color:rgba(223,189,105,.9)}',
     '#luna-ask i{width:5px;height:5px;border-radius:50%;background:#DFBD69;box-shadow:0 0 8px #DFBD69;display:block}',
     'body.luna-talking #luna-ask{opacity:0;pointer-events:none}',
@@ -229,6 +229,10 @@
   var img = root.querySelector('img');
   var bubble = root.querySelector('.lg-bubble');
   var petBtn = root.querySelector('.lg-pet');
+  /* 안내 알약은 만들자마자 루나 밑에 붙입니다. 뒤쪽 코드에서 문제가 생겨도 떨어져 있지 않게
+     여기서 바로 한 번 붙이고, 짧은 간격으로 계속 다시 붙입니다. */
+  try { syncPillPos(); } catch (e) {}
+  setInterval(function () { try { syncPillPos(); } catch (e) {} }, 120);
   var face = 'idle';
   var busy = false;
   var bypass = false;
@@ -1409,6 +1413,8 @@
   /* 상시 버튼이 본문 글자를 가릴 자리에 있으면 잠시 비켜 줍니다 */
   function syncPillPos() {
     if (!pill || !petBtn || root.style.display === 'none') return;
+    var dup = document.querySelectorAll('#luna-ask');
+    for (var di = 0; di < dup.length; di++) { if (dup[di] !== pill) dup[di].remove(); }
     var pr = petBtn.getBoundingClientRect();
     if (pr.width < 10 || pr.height < 10) return;
     var pw = pill.offsetWidth || 138;
@@ -1418,10 +1424,12 @@
     var py = pr.bottom - 10;
     if (py + ph > window.innerHeight - 8) py = pr.top - ph - 6;
     py = Math.max(8, Math.min(window.innerHeight - ph - 8, py));
+    pill.style.left = '0px'; pill.style.top = '0px';
+    pill.style.right = 'auto'; pill.style.bottom = 'auto';
     pill.style.transform = 'translate3d(' + Math.round(px) + 'px,' + Math.round(py) + 'px,0)';
   }
   (function tickPill() {
-    syncPillPos();
+    try { syncPillPos(); } catch (e) {}
     requestAnimationFrame(tickPill);
   })();
 
