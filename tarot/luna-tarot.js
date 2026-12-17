@@ -1140,6 +1140,7 @@
     } catch (e) {}
   }
   function stopListening() {
+    listenRetry = 2;   /* 떠나면 다시 듣지 않는다 */
     clearTimeout(micWatch);
     if (recognizer) { try { recognizer.abort(); } catch (e) {} recognizer = null; }
     if (typeof micBtn !== 'undefined' && micBtn) micBtn.classList.remove('on');
@@ -1147,7 +1148,10 @@
   }
   document.addEventListener('visibilitychange', function () { if (document.hidden) stopListening(); });
   window.addEventListener('pagehide', stopListening);
+  window.addEventListener('blur', stopListening);
   refreshMicPermission();
+  var listenRetry = 0;
+  var listenHeard = '';
   function startListening(standalone) {
     listenStandalone = !!standalone;
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -1155,6 +1159,7 @@
     setFace('listen');
     faceImg.src = FACES.listen;
     state('듣고 있어요… 편하게 물어보세요.');
+    if (listenStandalone) say('듣고 있어요… 편하게 물어보세요', 8000);
     if (!SR) {
       if (listenStandalone) {
         listenStandalone = false;
@@ -1166,47 +1171,87 @@
       return;
     }
     if (recognizer) return;
+    listenHeard = '';
+    var failed = '';
+    var answered = false;
     try {
-      recognizer = new SR();
-      recognizer.lang = 'ko-KR';
-      recognizer.interimResults = false;
-      recognizer.maxAlternatives = 1;
-      recognizer.onstart = function () {
+      var rec = new SR();
+      recognizer = rec;
+      rec.lang = 'ko-KR';
+      rec.interimResults = true;
+      rec.continuous = false;
+      rec.maxAlternatives = 3;
+      rec.onstart = function () {
         micGranted = true;
         state('듣고 있어요… 편하게 물어보세요.');
-        if (listenStandalone) { setFace('listen'); say('듣고 있어요… 편하게 물어보세요', 6000); }
       };
-      recognizer.onresult = function (ev) {
-        var t = (ev.results && ev.results[0] && ev.results[0][0] && ev.results[0][0].transcript) || '';
-        state('"' + t.trim() + '"');
-        ask(t);
+      rec.onresult = function (ev) {
+        var t = '';
+        for (var i = 0; i < ev.results.length; i++) {
+          var best = '';
+          for (var j = 0; j < ev.results[i].length; j++) {
+            var cand = ev.results[i][j].transcript || '';
+            if (cand.length > best.length) best = cand;
+          }
+          t += best;
+        }
+        t = t.replace(/^\s*(네[! ]*)?(말씀하세요|듣고 있어요)[.! ]+/, '').trim();
+        if (!t) return;   /* 자기 인사만 들렸으면 끊지 않고 계속 듣는다 */
+        listenHeard = t;
+        state('"' + t + '"');
+        if (listenStandalone) say(t, 5000);
+        var last = ev.results[ev.results.length - 1];
+        if (last && last.isFinal && !answered) {
+          answered = true;
+          listenRetry = 0;
+          ask(t);
+          try { rec.stop(); } catch (e) {}
+        }
       };
-      recognizer.onerror = function () {
+      rec.onerror = function (ev) { failed = (ev && ev.error) || 'error'; };
+      rec.onend = function () {
+        if (recognizer === rec) recognizer = null;
+        clearTimeout(micWatch);
+        if (answered) { micBtn.classList.remove('on'); listenStandalone = false; return; }
+        if (listenHeard) {
+          answered = true; listenRetry = 0;
+          state('"' + listenHeard + '"');
+          ask(listenHeard);
+          micBtn.classList.remove('on'); listenStandalone = false;
+          return;
+        }
+        if (document.hidden) { micBtn.classList.remove('on'); listenStandalone = false; return; }
+        /* 소리 없이 끝나면 포기하지 않고 바로 다시 듣는다 */
+        if (listenRetry < 2 && failed !== 'not-allowed' && failed !== 'service-not-allowed') {
+          listenRetry += 1;
+          setTimeout(function () { if (!document.hidden) startListening(listenStandalone); }, 250);
+          return;
+        }
+        listenRetry = 0;
+        micBtn.classList.remove('on');
         if (listenStandalone) {
           listenStandalone = false;
-          say('여기서는 음성이 막혀 있어요. 글로 물어봐 주세요', 3600);
+          say('잘 못 들었어요. 다시 두 번 터치하고 말씀해 주세요', 4200);
           openSheet();
         }
-        micFail('음성이 막혀 있어요. 아래 칸에 글로 물어봐 주세요.');
-        setTimeout(function () { inputEl.focus(); }, 250);
+        micFail(failed === 'not-allowed' || failed === 'service-not-allowed'
+          ? '마이크가 막혀 있어요. 브라우저에서 마이크를 허용해 주세요.'
+          : '잘 못 들었어요. 아래 칸에 글로 물어봐 주세요.');
       };
-      recognizer.onend = function () {
-        micBtn.classList.remove('on');
-        recognizer = null;
-        clearTimeout(micWatch);
-        if (listenStandalone) { listenStandalone = false; if (!sheetOpen) setFace('idle'); }
-      };
-      recognizer.start();
+      rec.start();
       clearTimeout(micWatch);
       micWatch = setTimeout(function () {
-        if (recognizer) { try { recognizer.stop(); } catch (e) {} }
-        state('음성이 안 들리면 아래 칸에 글로 물어봐 주세요.');
-        micBtn.classList.remove('on');
-      }, 9000);
+        if (recognizer === rec) { try { rec.stop(); } catch (e) {} }
+      }, 12000);
     } catch (err) {
       recognizer = null;
+      if (listenRetry < 2) {
+        listenRetry += 1;
+        setTimeout(function () { if (!document.hidden) startListening(listenStandalone); }, 300);
+        return;
+      }
+      listenRetry = 0;
       micFail('음성 인식을 시작하지 못했어요. 아래 칸에 글로 물어봐 주세요.');
-      setTimeout(function () { inputEl.focus(); }, 250);
     }
   }
 
@@ -1236,12 +1281,9 @@
        이동 중이었으면 그 자리에서 멈추고, 두 발로 서서 정면으로 돌아본 뒤 듣습니다. */
     stopActiveMotion();
     stayMode = true;
-    refreshMicPermission();
-    if (!micGranted) {
-      /* 마이크 권한이 꺼져 있거나 확인할 수 없으면 안내 창을 엽니다. */
-      if (sheetOpen) closeSheet(); else openSheet();
-      return;
-    }
+    /* 권한 확인이 안 돼도 듣기를 시도한다. 확인만 믿으면 아이폰에서 듣기가 시작조차 안 된다.
+       마이크는 사용자가 두 번 터치해 직접 켠 경우에만 듣고, 떠나면 꺼진다. */
+    listenRetry = 0;
     say('네! 말씀하세요', 3000);
     turnToFrontThen(function () { setFace('listen'); });
     var listenStarted = false;
@@ -1252,7 +1294,7 @@
       startListening(true);
     }
     speak('네! 말씀하세요', beginListen); /* 제작 목소리가 끝나면 바로 듣는다 */
-    setTimeout(beginListen, 1700); /* 소리가 막혀도 듣기는 바로 연다 */
+    setTimeout(beginListen, 1500); /* 소리가 막혀도 듣기는 바로 연다 */
   });
   dim.addEventListener('click', closeSheet);
 
@@ -1266,7 +1308,7 @@
     else if (act === 'price') respond(SAY.price, '#price', '#price', 'think');
     else if (act === 'pay') respond(SAY.pay, '#pay', '#pay', 'think');
     else if (act === 'free') respond(SAY.free, '#sanctuary', '#drawStage', 'happy');
-    else if (act === 'mic') { stopSpeak(); startListening(); }
+    else if (act === 'mic') { stopSpeak(); listenRetry = 0; startListening(); }
     else if (act === 'sound') {
       soundOn = !soundOn;
       try { localStorage.setItem('luna-sound', soundOn ? '1' : '0'); } catch (e) {}

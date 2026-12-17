@@ -1,10 +1,10 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=118';
-import { FACE_3D } from './faces3d.js?v=118';
+import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=119';
+import { FACE_3D } from './faces3d.js?v=119';
 
 // 공통 대파 AI 모델: 루나와 은리는 같은 움직임·표정·자율 행동을 쓰고,
 // 이름(은리)·등급(은결)·고유번호(000003)·목소리만 개성으로 다르다.
-const VER = '118';            // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
+const VER = '119';            // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
 let lastErrorToastAt = 0;
 function showToast(message, ms = 4200) {
   try {
@@ -487,7 +487,7 @@ function showHintBubble() {
   bubbleSpotLock = ''; placeBubble();
 }
 function hideHintBubble() { if (bubble.classList.contains('hint')) { bubble.classList.remove('show', 'hint'); bubbleSpotLock = ''; } }
-function say(text, { ms = 0, actions = [], speak = true, field = null, img = '' } = {}) {
+function say(text, { ms = 0, actions = [], speak = true, field = null, img = '', onDone = null } = {}) {
   clearTimeout(hintTimer); bubble.classList.remove('hint');
   // 금융·결제·비밀번호 폴더에서는 말풍선을 띄우지 않는다.
   // 사용자가 직접 연 이름 입력칸(field)만 예외로 둔다.
@@ -530,7 +530,7 @@ function say(text, { ms = 0, actions = [], speak = true, field = null, img = '' 
   clearTimeout(bubbleTimer);
   const showMs = ms || (!actions.length && !field ? 2600 : 0);
   if (showMs) bubbleTimer = setTimeout(hideBubble, showMs);
-  if (speak) talk(text);
+  if (speak) talk(text, onDone); else if (onDone) onDone();
 }
 function hideBubble() {
   const wasHint = bubble.classList.contains('hint');
@@ -561,30 +561,34 @@ function producedLineFor(text) {
   if (/몇 분 뒤에 알려 드릴까요|타이머를 맞췄어요|알려 드릴게요/.test(t) && /타이머|분 뒤/.test(t)) return EUNRI_VOICE_LINES.timer;
   return '';
 }
-function playProducedLine(src, seq) {
+function playProducedLine(src, seq, onDone) {
   stopProducedVoice();
   const a = new Audio(src); producedVoice = a; a.volume = 0.88;
   talkMuteUntil = performance.now() + 1500;
-  a.onended = a.onerror = () => { if (seq === talkSeq) { talkMuteUntil = performance.now() + 180; if (typeof scheduleWake === 'function') scheduleWake(700); } if (producedVoice === a) producedVoice = null; };
-  const p = a.play(); if (p && p.catch) p.catch(() => {});
+  let doneFired = false;
+  const fireDone = () => { if (doneFired) return; doneFired = true; if (onDone) onDone(); };
+  a.onended = a.onerror = () => { if (seq === talkSeq) { talkMuteUntil = performance.now() + 120; if (typeof scheduleWake === 'function') scheduleWake(700); } if (producedVoice === a) producedVoice = null; fireDone(); };
+  setTimeout(fireDone, 1800);   // 소리가 막혀도 듣기는 늦지 않게 연다
+  const p = a.play(); if (p && p.catch) p.catch(() => fireDone());
   return a;
 }
 
 let talkMuteUntil = 0;   // 몽글이가 말하는 동안 자기 목소리를 명령으로 듣지 않게
 let talkSeq = 0;
-function talk(text) {
+function talk(text, onDone) {
   try {
   // 숨김·초점 잃음·금융 폴더·새 버전 확인 중에는 늦게 온 말도 소리 내지 않는다.
-  if (document.hidden || micSuspended || !micWindowFocused || window.__dongchimiUpdatePending || window.__dongchimiUpdateChecking || updateHold || updateChecking > 0) return;   // 새 버전 확인 중에도 소리 내지 않는다
-  try { if (sensitiveFolderOpen()) return; } catch { /* 초기화 전이면 그대로 진행 */ }
-  if (!store.voice) return;
+  if (document.hidden || micSuspended || !micWindowFocused || window.__dongchimiUpdatePending || window.__dongchimiUpdateChecking || updateHold || updateChecking > 0) { if (onDone) onDone(); return; }   // 새 버전 확인 중에도 소리 내지 않는다
+  try { if (sensitiveFolderOpen()) { if (onDone) onDone(); return; } } catch { /* 초기화 전이면 그대로 진행 */ }
+  if (!store.voice) { if (onDone) onDone(); return; }
   const seq = ++talkSeq;
   const clean = text.replace(/["“”]/g, '');
   const produced = producedLineFor(clean);
-  if (produced) { playProducedLine(produced, seq); return; }
+  if (produced) { playProducedLine(produced, seq, onDone); return; }
   // 제작 대사가 없으면 말풍선만 보여 준다(기기 기계음 금지).
   talkMuteUntil = performance.now() + 180;
-  } catch { talkMuteUntil = performance.now() + 250; }
+  if (onDone) onDone();
+  } catch { talkMuteUntil = performance.now() + 250; if (onDone) onDone(); }
 }
 
 // ---------- 돌아다니기 ----------
@@ -1857,6 +1861,7 @@ function resumeMic() {
   if (was) setWakeState();
 }
 let tapInterrupt = false;   // 아이콘 터치가 듣기를 끊었을 때 안내가 다시 뜨지 않게
+let directListenRetry = 0;   // 두 번 터치 듣기가 소리 없이 끝나면 한 번 더 바로 듣는다
 function listen(auto = false) {
   if (auto && !wakeArmed) return;   // 자동 듣기는 이름 호출을 직접 켠 경우에만. 글자로 부른 경우 등에는 켜지 않는다
   if (sensitiveFolderOpen() || diagRunning || overlayOpen()) return;   // 금융 폴더·음성 점검·설정 중에는 새 버전 확인 중이어도 듣기 예약을 남기지 않는다(닫을 때 저절로 켜지지 않게)
@@ -1898,7 +1903,7 @@ function listen(auto = false) {
     startTimedOut = true; recStarting = false; rec = null; st.busy = false;
     stopRecognition(mine);
     if (micForeground() && !overlayOpen() && !sensitiveFolderOpen()) voiceFallback(false, 'no-result');
-  }, 2200);
+  }, 6000);   // 마이크 허용 창을 누르는 동안 인식기를 버리지 않는다
   mine.onstart = () => {
     clearTimeout(startWatch);
     if (startTimedOut) { stopRecognition(mine); return; }   // 시간 초과로 버린 인식기가 늦게 켜지면 바로 끈다
@@ -1910,7 +1915,7 @@ function listen(auto = false) {
     if (performance.now() - petGreetedAt > 1500) say('듣고 있어요', { speak: false });   // 방금 "네! 말씀하세요"를 말했으면 덮지 않는다
     // 한참 아무 말도 안 들리면 멈추고 다른 방법 안내 ("듣고 있어요"에서 멈춰 있지 않게)
     // 옛 타이머가 새로 시작한 인식기를 끄지 않게 내 인식기만 멈춘다.
-    quiet = setTimeout(() => { if (myGen !== micGeneration) return; failed = failed || 'no-result'; try { mine.stop(); } catch { /* 무시 */ } }, 6500);
+    quiet = setTimeout(() => { if (myGen !== micGeneration) return; failed = failed || 'no-result'; try { mine.stop(); } catch { /* 무시 */ } }, 10000);
   };
   let wakeTimer = null;
   mine.onresult = (e) => {
@@ -1918,8 +1923,8 @@ function listen(auto = false) {
     let t = '';
     for (const r of e.results) { let best = r[0].transcript; for (let i = 1; i < r.length; i++) if ((r[i].transcript || '').length > best.length) best = r[i].transcript; t += best; if (r.isFinal) finalText = t; }
     // 은리가 방금 한 안내 문장만 버린다. 사용자가 바로 이어 말하면 그대로 듣는다.
-    if (performance.now() < talkMuteUntil && /^(네[! ]*)?(뭘 하고 싶으세요|듣고 있어요|말씀하세요)[.! ]*$/.test(t.trim())) return;
-    if (/^(네[! ]*)?(뭘 하고 싶으세요|듣고 있어요|말씀하세요)[.! ]*$/.test(t.trim())) return;
+    t = t.replace(/^\s*(네[! ]*)?(뭘 하고 싶으세요|듣고 있어요|말씀하세요)[.! ]+/, '').trim();
+    if (!t) { clearTimeout(quiet); quiet = setTimeout(() => { if (myGen !== micGeneration) return; failed = failed || 'no-result'; try { mine.stop(); } catch { /* 무시 */ } }, 8000); return; }   // 자기 인사만 들렸으면 끊지 않고 계속 듣는다
     heard = t;
     clearTimeout(quiet);
     bubbleText.textContent = isSensitiveText(t) ? '****' : (t || '듣고 있어요');   // 민감한 말은 ****로만 보여 준다
@@ -1941,8 +1946,15 @@ function listen(auto = false) {
     if (tapInterrupt) { tapInterrupt = false; st.busy = false; hideBubble(); scheduleWake(700); return; }
     // 실제로 들린 말만 (말풍선 글자를 들은 말로 착각하지 않게)
     const t = (finalText || heard).trim();
-    if (t) { voiceFails = 0; wakeBlocked = false; handle(t); scheduleWake(700); return; }
+    if (t) { voiceFails = 0; directListenRetry = 0; wakeBlocked = false; handle(t); scheduleWake(700); return; }
     st.busy = false;
+    if (!auto && directListenRetry < 2 && failed !== 'not-allowed' && failed !== 'service-not-allowed') {
+      directListenRetry += 1;
+      setListenState('듣고 있어요', true); say('듣고 있어요', { ms: 3000, speak: false });
+      setTimeout(() => { if (micForeground() && !overlayOpen() && !sensitiveFolderOpen()) listen(); }, 250);
+      return;
+    }
+    directListenRetry = 0;
     if (failed === 'aborted' && !auto) { setFace('idle'); hideBubble(); scheduleWake(250); return; }
     voiceFallback(failed === 'not-allowed' || failed === 'service-not-allowed', failed);
   };
@@ -1989,7 +2001,7 @@ let nextWakeAt = 0;   // 이 시각 전에는 700ms 인터벌이 백오프를 �
 function tryPendingDirectListen() {
   const pd = pendingDirectListen;
   if (!pd) return;
-  if (pd.gen !== micGeneration || Date.now() - pd.at >= 5000) { pendingDirectListen = null; return; }   // 오래된 예약이 뒤늦게 마이크를 켜지 않게
+  if (pd.gen !== micGeneration || Date.now() - pd.at >= 20000) { pendingDirectListen = null; return; }   // 오래된 예약이 뒤늦게 마이크를 켜지 않게
   if (sensitiveFolderOpen()) { pendingDirectListen = null; return; }   // 금융 폴더에 들어간 예약 듣기는 버린다. 닫아도 저절로 켜지지 않는다
   if (!micForeground() || overlayOpen() || diagRunning || pending || picking || learning) return;   // 앱 열기·고르기 중에는 예약 듣기를 시작하지 않는다
   pendingDirectListen = null;
@@ -5711,14 +5723,14 @@ function listenPet() {
       micWindowFocused = true; micSuspended = false; wakeBlocked = false;
       setFace('listen', 1600);
       petGreetedAt = performance.now();
-      say('네! 말씀하세요', { ms: 1600 });
-      enterCmdMode(wakeLen, true);   // 방금 한 안내를 무음 '듣고 있어요'로 덮지 않는다
+      directListenRetry = 0;
+      say('네! 말씀하세요', { ms: 1600, onDone: () => enterCmdMode(wakeLen, true) });
       return;
     }
     setFace('listen', 1200); say('듣고 있어요', { speak: false }); return;   // 이미 듣는 중이면 두 번 눌러도 끊지 않는다
   }
-  if (wakeDeaf && !listening) { useKeyboardMic(); return; }
-  if (!listening) { micWindowFocused = true; micSuspended = false; setFace('listen', 1600); petGreetedAt = performance.now(); listen(); say('네! 말씀하세요', { ms: 1600 }); return; } // 인식기를 먼저 켜고 바로 대답한다   // 17살 목소리로 말하고, 두 번 누른 그 순간 바로 듣는다. 음성이 끝나길 기다리면 아이폰이 사용자 동작으로 보지 않아 안 들을 수 있고, 자기 목소리는 talkMuteUntil이 막는다
+  if (wakeDeaf && !listening) { wakeDeaf = false; wakeRuns = 0; wakeHeard = false; wakeSilentRuns = 0; }   // 두 번 터치하면 키보드로 넘기지 않고 다시 듣기를 시도한다
+  if (!listening) { micWindowFocused = true; micSuspended = false; setFace('listen', 1600); petGreetedAt = performance.now(); directListenRetry = 0; let began = false; const begin = () => { if (began) return; began = true; listen(); }; say('네! 말씀하세요', { ms: 2200, onDone: begin }); setTimeout(begin, 1500); return; }   // 제작 목소리로 대답한 바로 뒤에 듣는다. 인사 소리와 인식이 겹치면 아이폰에서 인식이 끊긴다
   listen();
 }
 pet.addEventListener('pointerdown', (e) => {
@@ -8073,7 +8085,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   addEventListener('load', async () => {
     try {
       // updateViaCache:'none'이라 서비스 워커 파일 자체는 HTTP 캐시를 거치지 않고 확인한다.
-      const reg = await navigator.serviceWorker.register('sw.js?v=118', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('sw.js?v=119', { updateViaCache: 'none' });
       reg.update().catch(() => {});
     } catch { /* 오프라인 껍데기가 없어도 앱은 그대로 쓴다 */ }
   });
