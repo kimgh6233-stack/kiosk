@@ -276,6 +276,11 @@ public class VoiceActivity extends Activity {
         textInput.setHint("여기에 써 주세요");
         textInput.setTextSize(18);
         textInput.setSingleLine(true);
+        textInput.setFocusable(true);
+        textInput.setFocusableInTouchMode(true);
+        textInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        textInput.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEND);
         textInput.setVisibility(View.GONE);
         texts.addView(textInput);
         textSubmitButton = bigButton("이대로 해 줘", v -> {
@@ -307,22 +312,7 @@ public class VoiceActivity extends Activity {
         root.addView(card, lp);
         setContentView(root);
 
-        tts = new TextToSpeech(this, st -> {
-            if (st == TextToSpeech.SUCCESS && tts != null) {
-                tts.setLanguage(Locale.KOREAN);
-                tts.setPitch(1.35f);
-                tts.setSpeechRate(1.00f);
-                ttsReady = true;
-                if (pendingSpeech != null) {
-                    if (SpeechGate.shouldSpeak(this, false)
-                            && !SpeechGate.needsPlaceChoice(this)) {
-                        tts.speak(pendingSpeech, TextToSpeech.QUEUE_FLUSH,
-                                null, "voice");
-                    }
-                    pendingSpeech = null;
-                }
-            }
-        });
+        // 기기 TTS 기계음은 켜지 않습니다. 제작 음성만 씁니다.
         String pendingWho = getIntent() == null ? null
                 : getIntent().getStringExtra("pending_call_who");
         if (savedInstanceState != null) {
@@ -476,11 +466,8 @@ public class VoiceActivity extends Activity {
             pendingSpeech = null;
             return;
         }
-        if (tts != null && ttsReady) {
-            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "voice");
-        } else {
-            pendingSpeech = text;
-        }
+        // 제작 음성이 있는 짧은 안내만 목소리로 말합니다.
+        CraftedVoice.play(this, text, null);
     }
 
     /** 마이크가 꺼져 있으면 말풍선과 음성으로 알려 주고 켜는 화면으로 데려갑니다. */
@@ -706,6 +693,24 @@ public class VoiceActivity extends Activity {
     public void onRequestPermissionsResult(int requestCode, String[] permissions,
                                            int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        try {
+            onRequestPermissionsResultInner(requestCode, permissions, grantResults);
+        } catch (Throwable t) {
+            // 허용 직후 오류가 나도 앱이 튕겨나가지 않게 이유를 남기고
+            // 다시 말하기 버튼을 보여 줍니다.
+            OverlayService.recordCrash(this, "voice-permission-result", t);
+            try {
+                explicitListenArmed = false;
+                stopRecognizerNow();
+                if (!isFinishing()) {
+                    showRetry("마이크를 여는 중에 문제가 생겼어요. 다시 말하기를 눌러 주세요.");
+                }
+            } catch (Throwable ignored) { }
+        }
+    }
+
+    private void onRequestPermissionsResultInner(int requestCode, String[] permissions,
+                                           int[] grantResults) {
         if (requestCode == REQ_MIC
                 && grantResults.length > 0
                 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
@@ -732,8 +737,17 @@ public class VoiceActivity extends Activity {
                 retryShown = false;
                 showRetry("마이크가 켜졌어요. 다시 말하기를 "
                         + "눌러 주세요.");
-            } else if (foreground && hasWindowFocus()) startListening();
-            else armExplicitListen();
+            } else if (foreground && hasWindowFocus()) {
+                // 허용 창이 닫히고 화면 초점이 돌아온 뒤에 듣기를
+                // 시작합니다. 허용 직후 바로 인식기를 열면 삼성
+                // 패드에서 튕겨나가는 일이 있어 잠깐 기다립니다.
+                handler.postDelayed(() -> {
+                    if (foreground && hasWindowFocus() && !handled
+                            && !isFinishing() && !listening) {
+                        startListening();
+                    }
+                }, 450);
+            } else armExplicitListen();
         } else if (requestCode == REQ_MIC) {
             showMicGuide();
         } else if (requestCode == 22) {
@@ -793,7 +807,7 @@ public class VoiceActivity extends Activity {
                             getSystemService(INPUT_METHOD_SERVICE);
             if (imm != null) {
                 imm.showSoftInput(textInput,
-                        android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+                        android.view.inputmethod.InputMethodManager.SHOW_FORCED);
             }
         }, 250);
     }
@@ -1009,8 +1023,10 @@ public class VoiceActivity extends Activity {
                     showTextFallback();
                 }
             }, 15000);
-        } catch (Exception e) {
-            showRetry("음성 인식을 열지 못했어요.");
+        } catch (Throwable e) {
+            OverlayService.recordCrash(this, "voice-listen-start", e);
+            listening = false;
+            showRetry("음성 인식을 열지 못했어요. 다시 말하기를 눌러 주세요.");
         }
     }
 
@@ -1469,6 +1485,7 @@ public class VoiceActivity extends Activity {
         // 음성 창이 닫히면 딸기가 다시 바탕화면 위에 나타납니다.
         OverlayService.setForegroundHidden(false, "voice");
         handler.removeCallbacksAndMessages(null);
+        CraftedVoice.stop();
         stopRecognizerNow();
         if (tts != null) {
             tts.stop();

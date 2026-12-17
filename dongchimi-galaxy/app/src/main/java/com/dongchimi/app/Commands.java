@@ -273,7 +273,7 @@ public class Commands {
             case 476: return "정말 잘하고 계세요. 제가 칭찬해 드릴게요.";
             case 477: return "힘내세요! 제가 옆에서 응원할게요.";
             case 478: return "괜찮아요. 천천히 해도 돼요. 옆에 있을게요.";
-            case 479: return "농담 하나 할게요. 딸기가 웃으면 왜 반짝일까요? 기분이 좋아서요!";
+            case 479: return "농담 하나 할게요. 무파가 웃으면 왜 반짝일까요? 기분이 좋아서요!";
             case 498: return "작은 성취도 큰 기쁨이에요. 축하해요!";
             default: return name + copula(name) + ". 저를 봐 주세요.";
         }

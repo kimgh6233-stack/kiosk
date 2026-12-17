@@ -22,7 +22,7 @@ public final class CharacterStore {
         public final float hueShift;
         public final float saturation;
         public final float brightness;
-        // 후드 그림 파일은 쓰지 않습니다. 표정 그림에 색을 입혀 캐릭터를 구분합니다.
+        // 루나 디자인 대파 AI만 배정합니다. 후드·딸기 디자인은 쓰지 않고, 동물마다 실제 8방향 그림을 씁니다.
 
         Character(String id, String name, String trait, String color,
                   float hueShift, float saturation, float brightness, int unusedImageRes) {
@@ -39,19 +39,19 @@ public final class CharacterStore {
     // 아이폰 동치미와 같은 캐릭터와 같은 배정 방식입니다.
     public static final Character[] CHARACTERS = {
             new Character("rabbit", "토끼 망토", "루나와 같은 망토를 입은 토끼 대파 AI", "#0f5f5c", 0f, 1f, 1f, 0),
-            new Character("bear", "곰 후드", "천천히 곁에서 챙기는 성향", "#b08968", -14f, 0.48f, 0.72f, 0),
-            new Character("fox", "여우 후드", "눈치 빠르게 길을 찾는 성향", "#e07a3f", -4f, 1.18f, 0.94f, 0),
-            new Character("owl", "부엉이 후드", "차분히 보고 기억하는 성향", "#5b7a99", 185f, 0.72f, 0.96f, 0),
-            new Character("deer", "사슴 후드", "조용히 다가와 듣는 성향", "#7a9e6e", 92f, 0.62f, 0.9f, 0),
-            new Character("cat", "고양이 후드", "호기심 많고 재빠른 성향", "#8a7ca8", 252f, 0.78f, 0.96f, 0),
-            new Character("mouse", "쥐 후드", "작은 기회도 놓치지 않는 성향", "#8a8f98", 210f, 0.35f, 0.92f, 0),
-            new Character("tiger", "호랑이 후드", "앞장서서 밀고 나가는 성향", "#e07a3f", -18f, 1.35f, 1.02f, 0),
-            new Character("dragon", "용 후드", "크게 보고 도전하는 성향", "#2a9d8f", 150f, 0.85f, 0.98f, 0),
-            new Character("snake", "뱀 후드", "조용히 깊이 생각하는 성향", "#7a9e6e", 105f, 0.75f, 0.94f, 0),
-            new Character("horse", "말 후드", "자유롭게 달리는 성향", "#b08968", -28f, 0.65f, 0.82f, 0),
-            new Character("sheep", "양 후드", "포근하게 감싸 주는 성향", "#d8c3a5", 28f, 0.45f, 1.08f, 0),
-            new Character("monkey", "원숭이 후드", "재치 있게 풀어 가는 성향", "#a9714b", -38f, 0.72f, 0.78f, 0),
-            new Character("dog", "강아지 후드", "곁에서 믿음직하게 지키는 성향", "#e9c46a", 42f, 1.05f, 1.04f, 0),
+            new Character("bear", "곰 망토", "천천히 곁에서 챙기는 성향", "#b08968", 0f, 1f, 1f, 0),
+            new Character("wolf", "늑대 망토", "눈치 빠르게 길을 찾는 성향", "#6b7a8d", 0f, 1f, 1f, 0),
+            new Character("owl", "부엉이 망토", "차분히 보고 기억하는 성향", "#5b7a99", 0f, 1f, 1f, 0),
+            new Character("deer", "사슴 망토", "조용히 다가와 듣는 성향", "#7a9e6e", 0f, 1f, 1f, 0),
+            new Character("cat", "고양이 망토", "호기심 많고 재빠른 성향", "#8a7ca8", 0f, 1f, 1f, 0),
+            new Character("mouse", "쥐 망토", "작은 기회도 놓치지 않는 성향", "#8a8f98", 0f, 1f, 1f, 0),
+            new Character("tiger", "호랑이 망토", "앞장서서 밀고 나가는 성향", "#e07a3f", 0f, 1f, 1f, 0),
+            new Character("dragon", "용 망토", "크게 보고 도전하는 성향", "#2a9d8f", 0f, 1f, 1f, 0),
+            new Character("snake", "뱀 망토", "조용히 깊이 생각하는 성향", "#7a9e6e", 0f, 1f, 1f, 0),
+            new Character("horse", "말 망토", "자유롭게 달리는 성향", "#b08968", 0f, 1f, 1f, 0),
+            new Character("sheep", "양 망토", "포근하게 감싸 주는 성향", "#d8c3a5", 0f, 1f, 1f, 0),
+            new Character("monkey", "원숭이 망토", "재치 있게 풀어 가는 성향", "#a9714b", 0f, 1f, 1f, 0),
+            new Character("dog", "강아지 망토", "곁에서 믿음직하게 지키는 성향", "#e9c46a", 0f, 1f, 1f, 0),
     };
 
     private static final String PREFS = "dongchimi_character";
@@ -62,17 +62,238 @@ public final class CharacterStore {
     private CharacterStore() {
     }
 
-    /**
-     * 표정 그림을 넣고 배정 캐릭터의 후드 색을 입힙니다.
-     * 얼굴은 딸기와 같고 겉만 다르므로, 표정이 바뀌어도 캐릭터가 유지됩니다.
-     */
+    /** 배정 캐릭터의 실제 동물 그림을 넣습니다. */
     public static void applyCharacter(ImageView view, Character character, int fallbackRes) {
         if (view == null) return;
-        view.setImageResource(fallbackRes);
-        applyTint(view, character);
+        view.clearColorFilter();
+        view.setImageResource(resolveImage(character, fallbackRes));
     }
 
-    /** 배정 캐릭터마다 후드 색이 눈에 보이게 달라지도록 그림 색을 바꿉니다. */
+    /**
+     * 배정 캐릭터의 실제 동물 그림을 고릅니다. 토끼 그림에 색만 입혀
+     * 다른 동물인 척하지 않습니다. 방향 그림은 그 동물의 8방향 그림으로,
+     * 표정 그림은 토끼(무파)만 표정 그림을 쓰고 다른 동물은 앞모습을 씁니다.
+     */
+    public static int resolveImage(Character character, int fallbackRes) {
+        if (character == null || "rabbit".equals(character.id)) {
+            return fallbackRes;
+        }
+        String dir = directionName(fallbackRes);
+        if (dir == null) dir = "front";
+        switch (character.id) {
+            case "bear": return bearImage(dir);
+            case "wolf": return wolfImage(dir);
+            case "owl": return owlImage(dir);
+            case "deer": return deerImage(dir);
+            case "cat": return catImage(dir);
+            case "mouse": return mouseImage(dir);
+            case "tiger": return tigerImage(dir);
+            case "dragon": return dragonImage(dir);
+            case "snake": return snakeImage(dir);
+            case "horse": return horseImage(dir);
+            case "sheep": return sheepImage(dir);
+            case "monkey": return monkeyImage(dir);
+            case "dog": return dogImage(dir);
+            default: return fallbackRes;
+        }
+    }
+
+    private static String directionName(int res) {
+        if (res == R.drawable.front) return "front";
+        if (res == R.drawable.back) return "back";
+        if (res == R.drawable.side_left) return "left";
+        if (res == R.drawable.side_right) return "right";
+        if (res == R.drawable.diag_front_left) return "front_left";
+        if (res == R.drawable.diag_front_right) return "front_right";
+        if (res == R.drawable.diag_back_left) return "back_left";
+        if (res == R.drawable.diag_back_right) return "back_right";
+        return null;
+    }
+
+
+    private static int bearImage(String dir) {
+        switch (dir) {
+            case "front": return R.drawable.char_bear_front;
+            case "back": return R.drawable.char_bear_back;
+            case "left": return R.drawable.char_bear_left;
+            case "right": return R.drawable.char_bear_right;
+            case "front_left": return R.drawable.char_bear_front_left;
+            case "front_right": return R.drawable.char_bear_front_right;
+            case "back_left": return R.drawable.char_bear_back_left;
+            case "back_right": return R.drawable.char_bear_back_right;
+            default: return R.drawable.char_bear_front;
+        }
+    }
+
+    private static int wolfImage(String dir) {
+        switch (dir) {
+            case "front": return R.drawable.char_wolf_front;
+            case "back": return R.drawable.char_wolf_back;
+            case "left": return R.drawable.char_wolf_left;
+            case "right": return R.drawable.char_wolf_right;
+            case "front_left": return R.drawable.char_wolf_front_left;
+            case "front_right": return R.drawable.char_wolf_front_right;
+            case "back_left": return R.drawable.char_wolf_back_left;
+            case "back_right": return R.drawable.char_wolf_back_right;
+            default: return R.drawable.char_wolf_front;
+        }
+    }
+
+    private static int owlImage(String dir) {
+        switch (dir) {
+            case "front": return R.drawable.char_owl_front;
+            case "back": return R.drawable.char_owl_back;
+            case "left": return R.drawable.char_owl_left;
+            case "right": return R.drawable.char_owl_right;
+            case "front_left": return R.drawable.char_owl_front_left;
+            case "front_right": return R.drawable.char_owl_front_right;
+            case "back_left": return R.drawable.char_owl_back_left;
+            case "back_right": return R.drawable.char_owl_back_right;
+            default: return R.drawable.char_owl_front;
+        }
+    }
+
+    private static int deerImage(String dir) {
+        switch (dir) {
+            case "front": return R.drawable.char_deer_front;
+            case "back": return R.drawable.char_deer_back;
+            case "left": return R.drawable.char_deer_left;
+            case "right": return R.drawable.char_deer_right;
+            case "front_left": return R.drawable.char_deer_front_left;
+            case "front_right": return R.drawable.char_deer_front_right;
+            case "back_left": return R.drawable.char_deer_back_left;
+            case "back_right": return R.drawable.char_deer_back_right;
+            default: return R.drawable.char_deer_front;
+        }
+    }
+
+    private static int catImage(String dir) {
+        switch (dir) {
+            case "front": return R.drawable.char_cat_front;
+            case "back": return R.drawable.char_cat_back;
+            case "left": return R.drawable.char_cat_left;
+            case "right": return R.drawable.char_cat_right;
+            case "front_left": return R.drawable.char_cat_front_left;
+            case "front_right": return R.drawable.char_cat_front_right;
+            case "back_left": return R.drawable.char_cat_back_left;
+            case "back_right": return R.drawable.char_cat_back_right;
+            default: return R.drawable.char_cat_front;
+        }
+    }
+
+    private static int mouseImage(String dir) {
+        switch (dir) {
+            case "front": return R.drawable.char_mouse_front;
+            case "back": return R.drawable.char_mouse_back;
+            case "left": return R.drawable.char_mouse_left;
+            case "right": return R.drawable.char_mouse_right;
+            case "front_left": return R.drawable.char_mouse_front_left;
+            case "front_right": return R.drawable.char_mouse_front_right;
+            case "back_left": return R.drawable.char_mouse_back_left;
+            case "back_right": return R.drawable.char_mouse_back_right;
+            default: return R.drawable.char_mouse_front;
+        }
+    }
+
+    private static int tigerImage(String dir) {
+        switch (dir) {
+            case "front": return R.drawable.char_tiger_front;
+            case "back": return R.drawable.char_tiger_back;
+            case "left": return R.drawable.char_tiger_left;
+            case "right": return R.drawable.char_tiger_right;
+            case "front_left": return R.drawable.char_tiger_front_left;
+            case "front_right": return R.drawable.char_tiger_front_right;
+            case "back_left": return R.drawable.char_tiger_back_left;
+            case "back_right": return R.drawable.char_tiger_back_right;
+            default: return R.drawable.char_tiger_front;
+        }
+    }
+
+    private static int dragonImage(String dir) {
+        switch (dir) {
+            case "front": return R.drawable.char_dragon_front;
+            case "back": return R.drawable.char_dragon_back;
+            case "left": return R.drawable.char_dragon_left;
+            case "right": return R.drawable.char_dragon_right;
+            case "front_left": return R.drawable.char_dragon_front_left;
+            case "front_right": return R.drawable.char_dragon_front_right;
+            case "back_left": return R.drawable.char_dragon_back_left;
+            case "back_right": return R.drawable.char_dragon_back_right;
+            default: return R.drawable.char_dragon_front;
+        }
+    }
+
+    private static int snakeImage(String dir) {
+        switch (dir) {
+            case "front": return R.drawable.char_snake_front;
+            case "back": return R.drawable.char_snake_back;
+            case "left": return R.drawable.char_snake_left;
+            case "right": return R.drawable.char_snake_right;
+            case "front_left": return R.drawable.char_snake_front_left;
+            case "front_right": return R.drawable.char_snake_front_right;
+            case "back_left": return R.drawable.char_snake_back_left;
+            case "back_right": return R.drawable.char_snake_back_right;
+            default: return R.drawable.char_snake_front;
+        }
+    }
+
+    private static int horseImage(String dir) {
+        switch (dir) {
+            case "front": return R.drawable.char_horse_front;
+            case "back": return R.drawable.char_horse_back;
+            case "left": return R.drawable.char_horse_left;
+            case "right": return R.drawable.char_horse_right;
+            case "front_left": return R.drawable.char_horse_front_left;
+            case "front_right": return R.drawable.char_horse_front_right;
+            case "back_left": return R.drawable.char_horse_back_left;
+            case "back_right": return R.drawable.char_horse_back_right;
+            default: return R.drawable.char_horse_front;
+        }
+    }
+
+    private static int sheepImage(String dir) {
+        switch (dir) {
+            case "front": return R.drawable.char_sheep_front;
+            case "back": return R.drawable.char_sheep_back;
+            case "left": return R.drawable.char_sheep_left;
+            case "right": return R.drawable.char_sheep_right;
+            case "front_left": return R.drawable.char_sheep_front_left;
+            case "front_right": return R.drawable.char_sheep_front_right;
+            case "back_left": return R.drawable.char_sheep_back_left;
+            case "back_right": return R.drawable.char_sheep_back_right;
+            default: return R.drawable.char_sheep_front;
+        }
+    }
+
+    private static int monkeyImage(String dir) {
+        switch (dir) {
+            case "front": return R.drawable.char_monkey_front;
+            case "back": return R.drawable.char_monkey_back;
+            case "left": return R.drawable.char_monkey_left;
+            case "right": return R.drawable.char_monkey_right;
+            case "front_left": return R.drawable.char_monkey_front_left;
+            case "front_right": return R.drawable.char_monkey_front_right;
+            case "back_left": return R.drawable.char_monkey_back_left;
+            case "back_right": return R.drawable.char_monkey_back_right;
+            default: return R.drawable.char_monkey_front;
+        }
+    }
+
+    private static int dogImage(String dir) {
+        switch (dir) {
+            case "front": return R.drawable.char_dog_front;
+            case "back": return R.drawable.char_dog_back;
+            case "left": return R.drawable.char_dog_left;
+            case "right": return R.drawable.char_dog_right;
+            case "front_left": return R.drawable.char_dog_front_left;
+            case "front_right": return R.drawable.char_dog_front_right;
+            case "back_left": return R.drawable.char_dog_back_left;
+            case "back_right": return R.drawable.char_dog_back_right;
+            default: return R.drawable.char_dog_front;
+        }
+    }
+
+    /** 옛 색 입히기 자리입니다. 지금은 실제 동물 그림을 써서 색을 입히지 않습니다. */
     public static void applyTint(ImageView view, Character character) {
         if (view == null) return;
         if (character == null || (character.hueShift == 0f && character.saturation == 1f && character.brightness == 1f)) {
@@ -148,6 +369,7 @@ public final class CharacterStore {
 
     public static Character saved(Context context) {
         String id = prefs(context).getString(KEY_CHARACTER_ID, "");
+        if ("fox".equals(id)) id = "wolf";
         for (Character character : CHARACTERS) {
             if (character.id.equals(id)) return character;
         }

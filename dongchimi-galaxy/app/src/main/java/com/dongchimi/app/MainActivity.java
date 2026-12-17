@@ -73,11 +73,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        // try로 감싸지 않은 곳에서 꺼져도 이유가 남게 맨 먼저 겁니다.
-        CrashKeeper.install(this);
         try {
             onCreateInner(savedInstanceState);
-            showCrashReportIfAny();
         } catch (Throwable t) {
             OverlayService.recordCrash(this, "main-onCreate", t);
             TextView err = new TextView(this);
@@ -88,44 +85,6 @@ public class MainActivity extends Activity {
             err.setPadding(dp(28), dp(40), dp(28), dp(40));
             setContentView(err);
         }
-    }
-
-    /**
-     * 지난번에 앱이 꺼졌으면 이유를 보여 주고 복사할 수 있게 합니다.
-     * 이 창 때문에 다시 꺼지는 일이 없게 전부 감쌉니다.
-     */
-    private void showCrashReportIfAny() {
-        final String report = CrashKeeper.pendingReport(this);
-        if (report == null) return;
-        CrashKeeper.markShown(this);
-        getWindow().getDecorView().postDelayed(() -> {
-            try {
-                if (isFinishing()) return;
-                TextView body = new TextView(this);
-                body.setText(report);
-                body.setTextSize(13);
-                body.setTextIsSelectable(true);
-                body.setPadding(dp(20), dp(12), dp(20), dp(12));
-                ScrollView box = new ScrollView(this);
-                box.addView(body);
-                new AlertDialog.Builder(this)
-                        .setTitle("지난번에 동치미가 꺼진 이유")
-                        .setView(box)
-                        .setPositiveButton("복사", (d, w) -> {
-                            try {
-                                android.content.ClipboardManager cm =
-                                        (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                                cm.setPrimaryClip(android.content.ClipData.newPlainText("동치미 중단 기록", report));
-                                Toast.makeText(this, "복사했어요. 독스나 대화창에 붙여 넣어 주세요.",
-                                        Toast.LENGTH_LONG).show();
-                            } catch (Throwable ignored) { }
-                        })
-                        .setNegativeButton("닫기", null)
-                        .show();
-            } catch (Throwable t) {
-                CrashKeeper.save(this, "main-crash-report", t);
-            }
-        }, 600);
     }
 
     private void onCreateInner(Bundle savedInstanceState) {
@@ -147,12 +106,12 @@ public class MainActivity extends Activity {
         scroll.addView(root, rootLp);
 
         petPreview = new ImageView(this);
-        petPreview.setImageResource(R.drawable.idle);
+        try { petPreview.setImageResource(R.drawable.idle); } catch (Throwable ignored) { }
         petPreview.setScaleType(ImageView.ScaleType.FIT_CENTER);
         int previewW = Math.min(dp(150),
                 Math.max(dp(80), screenW - dp(72)));
         root.addView(petPreview, new LinearLayout.LayoutParams(
-                previewW, Math.round(previewW * 259f / 150f)));
+                previewW, Math.round(previewW * 640f / 512f)));
 
         TextView title = new TextView(this);
         title.setText("동치미");
@@ -177,6 +136,34 @@ public class MainActivity extends Activity {
         status.setPadding(0, 0, 0, dp(16));
         root.addView(status);
 
+        // 지난번 중단 이유가 있으면 맨 위에 실제로 보여 주고 복사할 수 있게 합니다.
+        try {
+            android.content.SharedPreferences cp =
+                    getSharedPreferences("dongchimi_pet", MODE_PRIVATE);
+            long crashAt = cp.getLong("last_crash_at", 0L);
+            String crashWhere = cp.getString("last_crash_where", "");
+            String crashType = cp.getString("last_crash_type", "");
+            if (crashAt > 0 && crashWhere != null && !crashWhere.isEmpty()) {
+                final String reasonText = "지난번에 동치미가 꺼진 이유: " + crashWhere
+                        + (crashType == null || crashType.isEmpty() ? "" : " / " + crashType);
+                TextView crashView = new TextView(this);
+                crashView.setText(reasonText);
+                crashView.setTextSize(19);
+                crashView.setTextColor(Color.rgb(170, 50, 40));
+                crashView.setGravity(Gravity.CENTER);
+                crashView.setPadding(dp(12), dp(10), dp(12), dp(4));
+                root.addView(crashView);
+                root.addView(bigButton("꺼진 이유 복사", false, v -> {
+                    try {
+                        android.content.ClipboardManager cm =
+                            (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                        if (cm != null) cm.setPrimaryClip(
+                            android.content.ClipData.newPlainText("동치미 꺼진 이유", reasonText));
+                        Toast.makeText(this, "꺼진 이유를 복사했어요.", Toast.LENGTH_SHORT).show();
+                    } catch (Throwable ignored) { }
+                }));
+            }
+        } catch (Throwable ignored) { }
 
         TextView steps = new TextView(this);
         steps.setText("1. 아래 시작하기 버튼을 눌러요.\n2. 켜야 할 게 있으면 " + petName() + "가 말풍선과 음성으로 알려 주고, 켜는 화면으로 바로 데려가요.\n3. 마지막 켜기만 눌러 주세요. 다 켜지면 " + petName() + "가 바로 뜨고 이 화면은 자동으로 내려가요.");
@@ -256,6 +243,8 @@ public class MainActivity extends Activity {
         root.addView(transitButton[0]);
         root.addView(bigButton("버스·지하철 실시간 열쇠 넣기", false, v -> {
             android.widget.EditText input = new android.widget.EditText(this);
+            input.setFocusable(true);
+            input.setFocusableInTouchMode(true);
             input.setHint("공공데이터 열쇠를 붙여 넣어 주세요");
             input.setInputType(android.text.InputType.TYPE_CLASS_TEXT
                     | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
@@ -312,6 +301,9 @@ public class MainActivity extends Activity {
         // 고유 번호와 이름이 따로 있습니다. 삼성 패드 000002의 이름은 무파입니다.
         root.addView(bigButton("대파 AI 고유 번호 배정", false, v -> {
             android.widget.EditText input = new android.widget.EditText(this);
+            input.setFocusable(true);
+            input.setFocusableInTouchMode(true);
+            input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
             input.setHint("고유 번호를 적어 주세요 (예: 000002)");
             String current = DaepaRegistry.assignedId(this);
             if (!current.isEmpty()) input.setText(current);
@@ -435,12 +427,12 @@ public class MainActivity extends Activity {
         root.addView(characterTrait);
 
         characterPreview = new ImageView(this);
-        characterPreview.setImageResource(R.drawable.happy);
+        try { characterPreview.setImageResource(R.drawable.happy); } catch (Throwable ignored) { }
         int charPreviewW = Math.min(dp(170), Math.max(dp(80),
                 getResources().getDisplayMetrics().widthPixels - dp(72)));
         LinearLayout.LayoutParams previewLp =
                 new LinearLayout.LayoutParams(charPreviewW,
-                        Math.round(charPreviewW * 294f / 170f));
+                        Math.round(charPreviewW * 640f / 512f));
         previewLp.gravity = Gravity.CENTER_HORIZONTAL;
         root.addView(characterPreview, previewLp);
 
@@ -552,6 +544,12 @@ public class MainActivity extends Activity {
         root.addView(version);
 
         setContentView(scroll);
+        // 설정 화면이 실제로 떴음을 기록합니다. 다음 실행 때
+        // "뜨기 전에 멈춤"으로 잘못 기록하지 않기 위해서입니다.
+        try {
+            getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit()
+                .putLong("main_shown_at", System.currentTimeMillis()).commit();
+        } catch (Throwable ignored) { }
         // 업데이트 뒤에도 이미 한 설정 안내를 다시 하지 않습니다.
         micAskedInGuide = getSharedPreferences("dongchimi_pet", MODE_PRIVATE)
                 .getBoolean("mic_guide_done", false);
@@ -561,23 +559,9 @@ public class MainActivity extends Activity {
         refreshStatus();
         refreshName();
         refreshCharacter();
-        guideTts = new TextToSpeech(this, status -> {
-            if (status == TextToSpeech.SUCCESS && guideTts != null) {
-                guideTts.setLanguage(Locale.KOREAN);
-                guideTts.setPitch(1.35f);
-                guideTts.setSpeechRate(1.00f);
-                guideTtsReady = true;
-                if (pendingGuideSpeech != null) {
-                    if (SpeechGate.shouldSpeak(this, false)) {
-                        guideTts.speak(pendingGuideSpeech,
-                                TextToSpeech.QUEUE_FLUSH, null, "guide");
-                    }
-                    pendingGuideSpeech = null;
-                }
-            }
-        });
-        // 앱이 켜질 때 새 버전을 조용히 확인합니다.
-        try {
+        // 기기 TTS 기계음은 켜지 않습니다. 제작 음성만 씁니다.
+        // 앱이 켜질 때 새 버전을 조용히 확인합니다. 첫 화면이 뜬 뒤에 합니다.
+        scroll.postDelayed(() -> { try {
             updateManager = new UpdateManager(this);
             updateManager.setStatusListener(text -> {
                 if (updateStatus != null) updateStatus.setText(text);
@@ -585,7 +569,7 @@ public class MainActivity extends Activity {
             if (!Flavor.PLAY) updateManager.checkOnStart();
         } catch (Throwable t) {
             OverlayService.recordCrash(this, "main-update-check", t);
-        }
+        } }, 2500);
     }
 
 
@@ -610,6 +594,9 @@ public class MainActivity extends Activity {
             return;
         }
         EditText input = new EditText(this);
+        input.setFocusable(true);
+        input.setFocusableInTouchMode(true);
+        input.setInputType(android.text.InputType.TYPE_CLASS_TEXT);
         input.setHint("이름을 적어 주세요");
         input.setSingleLine(true);
         input.setTextSize(22);
@@ -754,7 +741,7 @@ public class MainActivity extends Activity {
         new AlertDialog.Builder(this)
                 .setTitle(title)
                 .setMessage(NameStore.name(this) + " · " + character.name + "\n" + character.trait
-                        + "이에요.\n후드 색이 바뀐 " + NameStore.name(this) + "가 화면 위에 떠요.")
+                        + "이에요.\n망토 색이 바뀐 " + NameStore.name(this) + "가 화면 위에 떠요.")
                 .setView(image)
                 .setPositiveButton("확인", null)
                 .show();
@@ -809,11 +796,9 @@ public class MainActivity extends Activity {
             pendingGuideSpeech = null;
             return;
         }
-        if (guideTts != null && guideTtsReady) {
-            guideTts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "guide");
-        } else {
-            pendingGuideSpeech = text;
-        }
+        // 제작 음성이 있는 짧은 안내만 목소리로 말하고,
+        // 나머지는 화면 글자로만 보여 줍니다.
+        CraftedVoice.play(this, text, null);
     }
 
     /** 딸기 말풍선처럼 큰 글자로 단계 안내를 보여 주고 음성으로도 읽어 줍니다. */
@@ -829,7 +814,7 @@ public class MainActivity extends Activity {
         ImageView pet = new ImageView(this);
         pet.setImageResource(R.drawable.idle);
         pet.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        box.addView(pet, new LinearLayout.LayoutParams(dp(96), dp(140)));
+        box.addView(pet, new LinearLayout.LayoutParams(dp(112), dp(140)));
         TextView stepView = new TextView(this);
         stepView.setText(step);
         stepView.setTextSize(22);
@@ -1027,24 +1012,17 @@ public class MainActivity extends Activity {
     }
 
     private void launchPet(boolean moveBack) {
-        if (Build.VERSION.SDK_INT >= 33
-                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
-                != PackageManager.PERMISSION_GRANTED
-                && !getSharedPreferences("dongchimi_pet", MODE_PRIVATE)
-                        .getBoolean("notification_asked", false)) {
-            getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit()
-                    .putBoolean("notification_asked", true).apply();
-            status.setText("알림 허용을 물어볼게요. 허용하지 않아도 " + petName() + "는 떠요.");
-            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 3);
-            return;
-        }
+        // 알림 권한 창을 마이크 허용 직후에 겹쳐 띄우지 않습니다.
+        // 허용 창이 겹치면 삼성 패드에서 앱이 튕겨나가는 일이 있어,
+        // 알림 권한은 시작 흐름에서 묻지 않습니다. 허용하지 않아도
+        // 무파는 뜨고, 알림은 시스템이 알아서 숨깁니다.
         Intent svc = new Intent(this, OverlayService.class);
         svc.putExtra("user_launch", true);
         try {
-            // 설정 화면이 앞에 있을 때 시작하므로 일반 시작을 씁니다.
-            // 포그라운드 계약을 못 지켜 앱이 중단되는 일을 막습니다.
-            // 서비스가 스스로 알림을 띄워 포그라운드가 됩니다.
-            startService(svc);
+            // 포그라운드 서비스로 정식 시작합니다. 서비스는 곧바로
+            // 알림을 띄워 포그라운드가 됩니다.
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(svc);
+            else startService(svc);
         } catch (Throwable t) {
             OverlayService.recordCrash(this, "main-launch", t);
             status.setText(petName() + "를 띄우지 못했어요. 이유: "
@@ -1060,8 +1038,10 @@ public class MainActivity extends Activity {
             status.postDelayed(this::refreshStatus, 800);
         }
         // 안내 완료 상태는 지우지 않습니다. 업데이트할 때마다 다시 켜라고 하지 않기 위해서입니다.
-        status.setText(petName() + "를 띄우는 중이에요. 실제로 보이는지 확인할게요.");
-        if (moveBack) status.postDelayed(() -> moveTaskToBack(true), 600);
+        status.setText(petName() + "를 띄우는 중이에요. 설정 화면은 그대로 두고, 실제로 보이는지 확인할게요.");
+        // 설정 화면을 저절로 내리지 않습니다. 허용 직후 화면이
+        // 사라지면 튕겨나간 것처럼 보이기 때문입니다. 무파를 보려면
+        // 홈 화면으로 나가면 됩니다.
         // 실제로 보일 때만 떴다고 말합니다. 안 보이면 한 번 복구하고,
         // 그래도 안 보이면 이유를 짧게 보여 줍니다.
         status.postDelayed(() -> {
@@ -1232,6 +1212,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        CraftedVoice.stop();
         if (guideTts != null) {
             guideTts.stop();
             guideTts.shutdown();
@@ -1280,7 +1261,26 @@ public class MainActivity extends Activity {
             // 거부해도 안내를 반복하지 않습니다. 설정에서 직접 다시 켤 수 있습니다.
             getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit()
                     .putBoolean("mic_guide_done", true).apply();
-            startPet();
+            boolean granted = grantResults.length > 0
+                    && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            if (status != null) {
+                status.setText(granted
+                        ? "마이크를 허용했어요. 잠깐 뒤에 " + petName() + "를 띄울게요. 이 화면은 그대로 있어요."
+                        : "마이크를 허용하지 않았어요. 그래도 " + petName() + "는 띄울게요. 이 화면은 그대로 있어요.");
+            }
+            // 허용 결과 콜백은 화면이 다시 앞에 오기 전에 옵니다.
+            // 그 자리에서 바로 서비스를 띄우지 않고, 화면이 돌아온
+            // 뒤에 이어서 시작합니다. 허용 직후 튕겨나가는 일을 막기
+            // 위해서입니다.
+            if (status != null) {
+                status.postDelayed(() -> {
+                    boolean hiddenLater = getSharedPreferences("dongchimi_pet",
+                            MODE_PRIVATE).getBoolean("pet_hidden", false);
+                    if (!hiddenLater && mainForeground && pendingStart) {
+                        startPet();
+                    }
+                }, 700);
+            }
         }
     }
 

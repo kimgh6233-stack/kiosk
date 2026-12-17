@@ -76,18 +76,18 @@ public class OverlayService extends Service {
 
     // 그림 자체에 투명 여백을 넉넉히 넣고 칸도 그만큼 키웠습니다.
     // 보이는 캐릭터 크기는 거의 그대로이고, 옆과 귀가 창 경계에서 멀리 떨어집니다.
-    private static final int PET_W_DP = 176;
-    private static final int PET_H_DP = 244;
+    private static final int PET_W_DP = 192;
+    private static final int PET_H_DP = 240;
     // 그림 투명 여백까지 더하면 몸 옆에서 창 경계까지 약 85dp 남아,
     // 어떤 움직임에서도 옆과 귀가 창 밖으로 나가지 않습니다.
     private static final int PAD_X_DP = 36;
     private static final int PAD_TOP_DP = 40;
     private static final int PAD_BOTTOM_DP = 32;
     // 그림 투명 여백이 칸 안에서 차지하는 크기입니다. 실제 몸 위치 계산에 씁니다.
-    private static final int VIS_INSET_X_DP = 48;
-    private static final int VIS_INSET_BOTTOM_DP = 52;
+    private static final int VIS_INSET_X_DP = 52;
+    private static final int VIS_INSET_BOTTOM_DP = 23;
     private static final int WIN_W_DP = PET_W_DP + PAD_X_DP * 2;
-    private static final int WIN_H_DP = PET_H_DP + PAD_TOP_DP + PAD_BOTTOM_DP;
+    private static final int WIN_H_DP = PET_H_DP + PAD_TOP_DP + PAD_BOTTOM_DP + 26;
     // 꾹 누르기는 4초 이상 눌렀을 때만입니다. 두 번 누르면 앱 화면이 나오지 않고 바로 듣습니다.
     private static final long LONG_PRESS_MS = 4000;
     // 사용자가 옮긴 자리에서는 한동안 돌아다니지 않습니다.
@@ -100,6 +100,8 @@ public class OverlayService extends Service {
     private static final long IDLE_LIFE_MAX_MS = 8000L;
 
     private WindowManager wm;
+    private Notification foregroundNotification;
+    private boolean micTypeUpgraded = false;
     private LinearLayout root;
     private ImageView pet;
     private TextView bubble;
@@ -111,6 +113,7 @@ public class OverlayService extends Service {
     private String ownTtsId = "";
     private android.content.BroadcastReceiver screenReceiver;
     private Boolean bubbleAbove;
+    private int bubbleSide = 0;
     private WindowManager.LayoutParams params;
     private final Handler handler = new SafeHandler();
 
@@ -307,8 +310,47 @@ public class OverlayService extends Service {
 
     /** 중단 원인을 다음 실행에서 보여 주기 위해 오류 종류만 기기 안에 남깁니다. */
     static void recordCrash(android.content.Context ctx, String where, Throwable t) {
-        // 위치·종류·시각에 스택(클래스·줄 번호)까지 함께 남깁니다.
-        CrashKeeper.save(ctx, where, t);
+        try {
+            ctx.getSharedPreferences("dongchimi_pet", android.content.Context.MODE_PRIVATE)
+                    .edit()
+                    .putString("last_crash_where", where)
+                    .putString("last_crash_type", describeCrash(t))
+                    .putLong("last_crash_at", System.currentTimeMillis())
+                    .commit();
+        } catch (Exception ignored) { }
+    }
+
+    /** 감싸진 오류는 속 원인과 우리 코드 위치까지 적어, 다음 실행 때
+     *  이유만 보고도 어디서 꺼졌는지 알 수 있게 합니다. 민감 정보는
+     *  적지 않고 오류 이름·짧은 메시지·코드 위치만 남깁니다. */
+    static String describeCrash(Throwable t) {
+        if (t == null) return "";
+        StringBuilder out = new StringBuilder();
+        Throwable cur = t;
+        for (int depth = 0; cur != null && depth < 4; depth++) {
+            if (depth > 0) out.append(" <- ");
+            out.append(cur.getClass().getSimpleName());
+            String msg = cur.getMessage();
+            if (msg != null && !msg.isEmpty()) {
+                out.append(": ").append(msg.length() > 100
+                        ? msg.substring(0, 100) : msg);
+            }
+            Throwable next = cur.getCause();
+            if (next == cur) break;
+            cur = next;
+        }
+        for (StackTraceElement frame : t.getStackTrace()) {
+            if (frame.getClassName().startsWith("com.dongchimi")) {
+                out.append(" @").append(frame.getClassName()
+                                .substring(frame.getClassName()
+                                        .lastIndexOf('.') + 1))
+                        .append('.').append(frame.getMethodName())
+                        .append(':').append(frame.getLineNumber());
+                break;
+            }
+        }
+        String text = out.toString();
+        return text.length() > 320 ? text.substring(0, 320) : text;
     }
 
     /** 예약 작업 하나가 죽어도 앱 전체가 중단되지 않게 감쌉니다. */
@@ -384,6 +426,7 @@ public class OverlayService extends Service {
                     service.pet.setScaleX(1f);
                     service.pet.setScaleY(1f);
                 }
+                CraftedVoice.stop();
                 if (service.tts != null) {
                     try { service.tts.stop(); } catch (Exception ignored) { }
                 }
@@ -460,6 +503,7 @@ public class OverlayService extends Service {
                 service.resetRootScale();
                 service.stopWakeListening();
                 service.cancelInlineListening();
+                CraftedVoice.stop();
                 if (service.tts != null) {
                     try { service.tts.stop(); } catch (Exception ignored) { }
                 }
@@ -741,7 +785,7 @@ public class OverlayService extends Service {
 
     private final String[] mutters = {
             "여기 있어요.", "무엇을 열어 드릴까요?", "두 번 누르면 들을게요.",
-            "오늘도 같이 있어요.", "앱 이름을 말해 주세요.", "살랑살랑 다닐게요.",
+            "오늘도 같이 있어요.", "앱 이름을 말해 주세요.", "깡충깡충 다닐게요.",
             "저 블록 위에 올라가 볼까요?", "오늘 기분은 어때요?",
             "심심하면 같이 놀아요.", "궁금한 게 생겼어요."
     };
@@ -779,7 +823,7 @@ public class OverlayService extends Service {
         }
         if (pet != null) {
             pet.setPivotX(sdp(PET_W_DP / 2f));
-            pet.setPivotY(sdp(PET_H_DP - 52));
+            pet.setPivotY(sdp(PET_H_DP - 23));
             android.view.ViewGroup.LayoutParams lp = pet.getLayoutParams();
             if (lp != null) {
                 lp.width = sdp(PET_W_DP);
@@ -1055,8 +1099,6 @@ public class OverlayService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
-        // 부팅·업데이트로 서비스가 화면보다 먼저 떠도 오류 기록기가 걸려 있게 합니다.
-        CrashKeeper.install(this);
         try { onCreateInner(); }
         catch (Throwable t) { recordCrash(this, "overlay-onCreate", t); try { stopSelf(); } catch (Throwable ignored) {} }
     }
@@ -1080,46 +1122,7 @@ public class OverlayService extends Service {
             stopSelf();
             return;
         }
-        try {
-            tts = new TextToSpeech(this, status -> {
-                if (status == TextToSpeech.SUCCESS && tts != null) {
-                    tts.setLanguage(Locale.KOREAN);
-                // 대파 AI 개성별 목소리: 이름에 맞는 높이·속도를 씁니다.
-                float[] vp = daepaVoiceProfile();
-                tts.setPitch(vp[0]);
-                tts.setSpeechRate(vp[1]);
-                    ttsReady = true;
-                    try {
-                        tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
-                            @Override public void onStart(String id) {
-                                ownTtsSpeaking = true;
-                                ownTtsId = id == null ? "" : id;
-                                final String startedId = ownTtsId;
-                                // 종료 신호를 놓쳐도 이름 부르기가 영원히 막히지 않게 합니다.
-                                // 다음 말이 시작됐으면 옛 타이머가 풀지 않습니다.
-                                handler.postDelayed(() -> {
-                                    if (startedId.equals(ownTtsId)) {
-                                        ownTtsSpeaking = false;
-                                    }
-                                }, 20000);
-                            }
-                            @Override public void onDone(String id) {
-                                if (id == null || id.equals(ownTtsId)) {
-                                    ownTtsSpeaking = false;
-                                }
-                            }
-                            @Override public void onError(String id) {
-                                if (id == null || id.equals(ownTtsId)) {
-                                    ownTtsSpeaking = false;
-                                }
-                            }
-                        });
-                    } catch (Exception ignored) { }
-                }
-            });
-        } catch (Exception ignored) {
-            tts = null;
-        }
+        // 기기 TTS 기계음은 켜지 않습니다. 목소리는 제작 음성(CraftedVoice)만 씁니다.
         synchronized (hiddenOwners) {
             foregroundHidden = !hiddenOwners.isEmpty();
         }
@@ -1376,7 +1379,7 @@ public class OverlayService extends Service {
         choiceParams.x = Math.max(dp(8), Math.min(x, Math.max(dp(8), dm.widthPixels - cw - dp(8))));
         // 선택지는 머리 바로 위에 붙입니다. 창 여백만큼 떨어지지 않게요.
         int y = params.y + visualY(90) - ch;
-        if (y < dp(8)) y = params.y + visualY(252);
+        if (y < dp(8)) y = params.y + visualY(302);
         // 독·검색 띠를 가리지 않게, 아래에 붙을 때는 띠 위에서 끝냅니다.
         int dockLimit = dm.heightPixels - dp(132);
         int kbTop = ChatTapService.keyboardTop();
@@ -1423,9 +1426,8 @@ public class OverlayService extends Service {
         try {
             n = b.setContentTitle("동치미")
                 .setContentText(NameStore.name(this) + "가 화면 위에 있어요. 누르면 설정이 열려요.")
-                .setSmallIcon(R.drawable.ic_launcher)
+                .setSmallIcon(android.R.drawable.ic_dialog_info)
                 .setContentIntent(pi)
-                .addAction(R.drawable.ic_launcher, NameStore.name(this) + " 숨기기", stopPi)
                 .setOngoing(true)
                 .build();
         } catch (Throwable t) {
@@ -1443,29 +1445,68 @@ public class OverlayService extends Service {
                 return false;
             }
         }
-        // SpeechRecognizer가 인식기 앱을 통해 마이크를 쓰므로 microphone 타입은
-        // 넣지 않습니다. specialUse 타입이 기기에서 거부되면, 포그라운드
-        // 계약을 못 지켜 앱이 중단되는 일이 없게 타입 없이 한 번 더 시도합니다.
+        // "앱 사용 중에만 허용"으로 마이크를 허용하면, 다른 앱 위에
+        // 떠 있는 동안 마이크를 쓰려면 microphone 타입 포그라운드
+        // 서비스여야 합니다. 타입이 없으면 두 번 터치해 듣는 순간
+        // 시스템이 앱을 멈출 수 있어, 마이크 권한이 있을 때는
+        // microphone 타입을 함께 선언해 시작합니다.
+        // 부팅 직후처럼 마이크 타입 시작이 막히는 자리에서는
+        // specialUse 타입만으로 다시 시도해 앱이 중단되지 않게 합니다.
+        foregroundNotification = n;
+        boolean micGranted = false;
         try {
             // specialUse 타입은 안드로이드 14(API 34)에서 생긴 타입입니다.
             // 그 아래 기기에서 타입을 넘기면 매번 실패로 기록되어,
             // 설정 화면에 엉뚱한 "지난번 중단 이유"가 남습니다.
             if (Build.VERSION.SDK_INT >= 34) {
-                startForeground(1, n,
-                        android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+                // 처음 뜰 때는 마이크 타입으로 시작하지 않습니다.
+                // "앱 사용 중에만 허용" 상태에서 마이크 타입 시작이
+                // 삼성 패드에서 앱을 멈추게 할 수 있어, 두 번 터치해
+                // 실제로 들을 때만 마이크 타입으로 올립니다.
+                startForeground(1, n, android.content.pm.ServiceInfo
+                        .FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
             } else {
                 startForeground(1, n);
             }
             return true;
         } catch (Throwable t) {
+            // 마이크 타입 시작이 막힌 자리(부팅 등)에서는 이유를
+            // 중단으로 남기지 않고 specialUse만으로 이어 갑니다.
+            // 두 번 터치 듣기는 그때 다시 확인합니다.
             recordCrash(this, "startForeground-typed", t);
         }
         try {
-            startForeground(1, n);
+            if (Build.VERSION.SDK_INT >= 34) {
+                startForeground(1, n,
+                        android.content.pm.ServiceInfo
+                                .FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+            } else {
+                startForeground(1, n);
+            }
             return true;
         } catch (Throwable t) {
             recordCrash(this, "startForeground-untyped", t);
             return false;
+        }
+    }
+
+    /** 두 번 터치해 실제로 들을 때만 마이크 타입으로 올립니다. 실패해도 앱은 멈추지 않습니다. */
+    private void upgradeForegroundForMic() {
+        if (micTypeUpgraded || foregroundNotification == null) return;
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) return;
+        try {
+            if (Build.VERSION.SDK_INT >= 34) {
+                startForeground(1, foregroundNotification,
+                        android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                        | android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
+            } else if (Build.VERSION.SDK_INT >= 29) {
+                startForeground(1, foregroundNotification,
+                        android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
+            }
+            micTypeUpgraded = true;
+        } catch (Throwable t) {
+            recordCrash(this, "startForeground-mic-upgrade", t);
         }
     }
 
@@ -1521,7 +1562,7 @@ public class OverlayService extends Service {
         pet.setOutlineProvider(null);
         setPetImage(R.drawable.idle);
         pet.setPivotX(sdp(PET_W_DP / 2));
-        pet.setPivotY(sdp(PET_H_DP - 52));
+        pet.setPivotY(sdp(PET_H_DP - 23));
         pet.setCameraDistance(dp(900));
         CharacterStore.Character savedCharacter = CharacterStore.saved(this);
         pet.setContentDescription(savedCharacter == null
@@ -1529,7 +1570,29 @@ public class OverlayService extends Service {
         CharacterStore.applyCharacter(pet, savedCharacter, R.drawable.idle);
         root.addView(pet, new LinearLayout.LayoutParams(sdp(PET_W_DP), sdp(PET_H_DP)));
 
-        // 고유번호는 왼쪽 발바닥 스프라이트 이미지 자체에 등급 색으로 새겨져 있습니다.
+        // 이름과 발 밑 고유 번호를 캐릭터 아래에 작게 보여 줍니다.
+        // 배정 번호를 저장한 경우에만 번호가 나옵니다.
+        try {
+            String foot = DaepaRegistry.footLabel(this);
+            TextView nameFoot = new TextView(this);
+            nameFoot.setText(NameStore.name(this)
+                    + (foot == null || foot.isEmpty() ? "" : " · " + foot));
+            nameFoot.setTextSize(11);
+            nameFoot.setTextColor(Color.rgb(90, 60, 55));
+            nameFoot.setGravity(Gravity.CENTER);
+            nameFoot.setTextIsSelectable(false);
+            nameFoot.setLongClickable(false);
+            GradientDrawable footBg = new GradientDrawable();
+            footBg.setColor(Color.argb(215, 255, 250, 244));
+            footBg.setCornerRadius(dp(10));
+            nameFoot.setBackground(footBg);
+            nameFoot.setPadding(dp(8), dp(2), dp(8), dp(2));
+            LinearLayout.LayoutParams footLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            footLp.gravity = Gravity.CENTER_HORIZONTAL;
+            root.addView(nameFoot, footLp);
+        } catch (Throwable ignored) { }
 
         int type = Build.VERSION.SDK_INT >= 26
                 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -1612,16 +1675,39 @@ public class OverlayService extends Service {
             Object listener = java.lang.reflect.Proxy.newProxyInstance(
                     getClass().getClassLoader(), new Class<?>[]{listenerClass},
                     (proxy, method, args) -> {
-                        if ("onComputeInternalInsets".equals(method.getName())
-                                && args != null && args.length == 1) {
-                            Object info = args[0];
-                            info.getClass().getMethod("setTouchableInsets", int.class)
-                                    .invoke(info, 3); // TOUCHABLE_INSETS_REGION
-                            Object region = info.getClass()
-                                    .getField("touchableRegion").get(info);
-                            region.getClass().getMethod("set", int.class, int.class,
-                                            int.class, int.class)
-                                    .invoke(region, sdp(80), sdp(92), sdp(168), sdp(235));
+                        // 이 콜백은 화면을 그릴 때 시스템이 부릅니다.
+                        // 안에서 반사 호출이 실패하면 그 오류가
+                        // UndeclaredThrowableException으로 감싸져 앱
+                        // 전체가 꺼집니다(패드 4.75 중단 이유). 어떤
+                        // 실패도 밖으로 내보내지 않고, 막히면 창
+                        // 전체가 터치를 받는 지금 방식으로 둡니다.
+                        try {
+                            String name = method.getName();
+                            if ("hashCode".equals(name)) {
+                                return System.identityHashCode(proxy);
+                            }
+                            if ("equals".equals(name)) {
+                                return args != null && args.length == 1
+                                        && proxy == args[0];
+                            }
+                            if ("toString".equals(name)) {
+                                return "DongchimiInsetsListener";
+                            }
+                            if ("onComputeInternalInsets".equals(name)
+                                    && args != null && args.length == 1
+                                    && args[0] != null) {
+                                Object info = args[0];
+                                info.getClass().getMethod(
+                                                "setTouchableInsets", int.class)
+                                        .invoke(info, 3); // TOUCHABLE_INSETS_REGION
+                                Object region = info.getClass()
+                                        .getField("touchableRegion").get(info);
+                                region.getClass().getMethod("set", int.class,
+                                                int.class, int.class, int.class)
+                                        .invoke(region, sdp(80), sdp(56),
+                                                sdp(184), sdp(262));
+                            }
+                        } catch (Throwable ignored) {
                         }
                         return null;
                     });
@@ -2048,15 +2134,20 @@ public class OverlayService extends Service {
     }
 
     /**
-     * 말풍선은 따뜻한 크림색에 캐릭터 후드 색 테두리를 두릅니다.
+     * 말풍선은 따뜻한 크림색에 캐릭터 망토 색 테두리를 두릅니다.
      * 딸기 쪽 모서리만 작게 둥글려 꼬리처럼 보이게 합니다.
      * above가 참이면 말풍선이 딸기 위에 있어 아래쪽 모서리가 꼬리입니다.
      */
     private Drawable bubbleBackground(boolean above) {
+        return bubbleBackground(above, 0);
+    }
+
+    /** side: 1=말풍선이 머리 오른쪽(꼬리 왼쪽), -1=머리 왼쪽(꼬리 오른쪽), 0=위·아래 */
+    private Drawable bubbleBackground(boolean above, int side) {
         CharacterStore.Character character = CharacterStore.saved(this);
         int stroke = character == null
                 ? Color.rgb(240, 180, 165) : character.color;
-        return new BubbleDrawable(above, stroke);
+        return new BubbleDrawable(above, stroke, side);
     }
 
     private Drawable bubbleBackground() {
@@ -2070,12 +2161,14 @@ public class OverlayService extends Service {
      */
     private class BubbleDrawable extends Drawable {
         private final boolean above;
+        private final int side;
         private final int strokeColor;
         private int alpha = 255;
 
-        BubbleDrawable(boolean above, int strokeColor) {
+        BubbleDrawable(boolean above, int strokeColor, int side) {
             this.above = above;
             this.strokeColor = strokeColor;
+            this.side = side;
         }
 
         @Override
@@ -2084,10 +2177,10 @@ public class OverlayService extends Service {
             if (b.width() <= 0 || b.height() <= 0) return;
             float tailH = dp(8);
             float r = dp(18);
-            float left = b.left + dp(1);
-            float right = b.right - dp(1);
-            float top = b.top + (above ? dp(1) : tailH);
-            float bottom = b.bottom - (above ? tailH : dp(1));
+            float left = b.left + dp(1) + (side > 0 ? tailH : 0);
+            float right = b.right - dp(1) - (side < 0 ? tailH : 0);
+            float top = b.top + (side != 0 || above ? dp(1) : tailH);
+            float bottom = b.bottom - (side == 0 && above ? tailH : dp(1));
             if (bottom - top < r * 2) {
                 top = b.top + dp(1);
                 bottom = b.bottom - dp(1);
@@ -2103,7 +2196,7 @@ public class OverlayService extends Service {
             path.lineTo(right, bottom - r);
             path.arcTo(new RectF(right - 2 * r, bottom - 2 * r,
                     right, bottom), 0f, 90f);
-            if (above) {
+            if (side == 0 && above) {
                 path.lineTo(tailCx + tailHalf, bottom);
                 path.lineTo(tailCx, b.bottom - dp(1));
                 path.lineTo(tailCx - tailHalf, bottom);
@@ -2115,7 +2208,22 @@ public class OverlayService extends Service {
             path.arcTo(new RectF(left, top, left + 2 * r, top + 2 * r),
                     180f, 90f);
             path.close();
-            if (!above) {
+            if (side != 0) {
+                Path tail = new Path();
+                float tailCy = Math.max(top + dp(22),
+                        Math.min(bottom - dp(22), b.top + bubbleTailCenterPx));
+                if (side > 0) {
+                    tail.moveTo(left, tailCy - tailHalf);
+                    tail.lineTo(b.left + dp(1), tailCy);
+                    tail.lineTo(left, tailCy + tailHalf);
+                } else {
+                    tail.moveTo(right, tailCy - tailHalf);
+                    tail.lineTo(b.right - dp(1), tailCy);
+                    tail.lineTo(right, tailCy + tailHalf);
+                }
+                tail.close();
+                path.addPath(tail);
+            } else if (!above) {
                 Path tail = new Path();
                 tail.moveTo(tailCx - tailHalf, top);
                 tail.lineTo(tailCx, b.top + dp(1));
@@ -2189,7 +2297,7 @@ public class OverlayService extends Service {
     /** 발과 발 밑 번호가 아래 독·검색 띠를 가리지 않는 가장 아래 창 자리입니다. */
     private int dockSafeY() {
         int h = getResources().getDisplayMetrics().heightPixels;
-        return Math.max(dp(8), h - dp(132) - sdp(252));
+        return Math.max(dp(8), h - dp(132) - sdp(300));
     }
 
     private void safeUpdate() {
@@ -2207,19 +2315,40 @@ public class OverlayService extends Service {
         refreshListenBadge();
     }
 
+    /**
+     * 말풍선은 머리 옆에 붙이고, 화면 가장자리 안쪽에만 둡니다.
+     * 옆자리가 모자란 작은 화면에서만 머리 위·발 아래로 붙입니다.
+     */
     private void positionBubble() {
         if (bubble == null || bubbleParams == null || wm == null
                 || params == null) return;
         DisplayMetrics dm = getResources().getDisplayMetrics();
-        int maxBubbleW = Math.max(dp(40),
-                Math.min(dp(220), dm.widthPixels - dp(16)));
+        int kbTop = ChatTapService.keyboardTop();
+        int bottomMargin = kbTop > 0
+                ? Math.max(dp(132), dm.heightPixels - kbTop + dp(8))
+                : dp(132);
+        int topLimitY = dm.heightPixels >= dp(560) ? dp(64) : dp(8);
+        // 몸이 보이는 가로 범위입니다. 말풍선은 이 옆에 붙습니다.
+        int bodyLeft = params.x + visualX(PAD_X_DP + VIS_INSET_X_DP);
+        int bodyRight = params.x + visualX(
+                PAD_X_DP + PET_W_DP - VIS_INSET_X_DP);
+        int headCenterY = params.y + visualY(118);
+        int roomRight = dm.widthPixels - dp(8) - (bodyRight + dp(6));
+        int roomLeft = bodyLeft - dp(6) - dp(8);
+        int side = 0;
+        if (roomRight >= dp(120) && roomRight >= roomLeft) side = 1;
+        else if (roomLeft >= dp(120)) side = -1;
+        else if (roomRight >= dp(96)) side = 1;
+        else if (roomLeft >= dp(96)) side = -1;
+        int maxBubbleW = side != 0
+                ? Math.min(dp(220), side > 0 ? roomRight : roomLeft)
+                : Math.max(dp(40),
+                        Math.min(dp(220), dm.widthPixels - dp(16)));
+        maxBubbleW = Math.max(dp(40), maxBubbleW);
         bubble.setMaxWidth(maxBubbleW);
-        // 꼬리 여백까지 포함해 재야 머리와의 간격이 어긋나지 않습니다.
-        boolean guessAbove = bubbleAbove == null || bubbleAbove;
-        bubble.setPadding(dp(15), guessAbove ? dp(10) : dp(18),
-                dp(15), guessAbove ? dp(18) : dp(10));
-        // 말풍선이 위쪽 검색 띠와 아래 독·검색 띠 사이에만 들어가게
-        // 높이를 제한합니다. 긴 문장이 독·폴더·검색을 가리지 않게요.
+        if (side > 0) bubble.setPadding(dp(23), dp(10), dp(15), dp(10));
+        else if (side < 0) bubble.setPadding(dp(15), dp(10), dp(23), dp(10));
+        else bubble.setPadding(dp(15), dp(10), dp(15), dp(18));
         int maxBubbleH = Math.max(dp(60), Math.min(
                 Math.round(dm.heightPixels * 0.45f),
                 dm.heightPixels - dp(168)));
@@ -2230,57 +2359,43 @@ public class OverlayService extends Service {
                         View.MeasureSpec.AT_MOST));
         int bw = bubble.getMeasuredWidth();
         int bh = bubble.getMeasuredHeight();
-        // 딸기 몸 가운데에 맞추되 화면 밖으로 나가지 않게 합니다.
-        int x = params.x + params.width / 2 - bw / 2;
-        bubbleParams.x = Math.max(dp(8), Math.min(x,
-                Math.max(dp(8), dm.widthPixels - bw - dp(8))));
-        // 말풍선 아래쪽이 머리 바로 위에 닿게 붙입니다.
-        // 창 투명 여백(머리까지 약 96dp)만큼 떨어져 보이지 않게요.
-        int aboveY = params.y + visualY(94) - bh;
-        // 발 아래에 붙일 때는 발밑 번호까지 가리지 않게 번호 아래에 붙입니다.
-        int belowY = params.y + visualY(252);
-        // 아래에 붙을 때도 독·검색 띠(dp 132)를 가리지 않게 합니다.
-        int kbTop = ChatTapService.keyboardTop();
-        int bottomMargin = kbTop > 0
-                ? Math.max(dp(132), dm.heightPixels - kbTop + dp(8))
-                : dp(132);
-        boolean above = PetMotion.bubbleAbove(aboveY, belowY, bh,
-                dm.heightPixels, dp(96), bottomMargin);
-        if (above != guessAbove) {
-            bubble.setPadding(dp(15), above ? dp(10) : dp(18),
-                    dp(15), above ? dp(18) : dp(10));
-            bubble.measure(
-                    View.MeasureSpec.makeMeasureSpec(maxBubbleW,
-                            View.MeasureSpec.AT_MOST),
-                    View.MeasureSpec.makeMeasureSpec(maxBubbleH,
-                            View.MeasureSpec.AT_MOST));
-            bw = bubble.getMeasuredWidth();
-            bh = bubble.getMeasuredHeight();
-            aboveY = params.y + visualY(94) - bh;
-            bubbleParams.x = Math.max(dp(8), Math.min(
-                    params.x + params.width / 2 - bw / 2,
+        boolean above = true;
+        if (side > 0) {
+            bubbleParams.x = Math.min(bodyRight + dp(6),
+                    Math.max(dp(8), dm.widthPixels - bw - dp(8)));
+        } else if (side < 0) {
+            bubbleParams.x = Math.max(dp(8), bodyLeft - dp(6) - bw);
+        } else {
+            int x = params.x + params.width / 2 - bw / 2;
+            bubbleParams.x = Math.max(dp(8), Math.min(x,
                     Math.max(dp(8), dm.widthPixels - bw - dp(8))));
         }
-        int y = above ? aboveY : belowY;
-        // 위쪽 상태바·검색 띠를 가리지 않게 말풍선은 그 아래에서
-        // 시작합니다. 자리가 모자란 작은 화면에서만 맨 위를 씁니다.
-        int topLimitY = dm.heightPixels >= dp(560) ? dp(64) : dp(8);
+        int y;
+        if (side != 0) {
+            // 머리 높이에 맞추되 위쪽 띠와 아래 독·검색 띠를 가리지 않습니다.
+            y = headCenterY - bh / 2;
+        } else {
+            int aboveY = params.y + visualY(62) - bh;
+            int belowY = params.y + visualY(302);
+            above = PetMotion.bubbleAbove(aboveY, belowY, bh,
+                    dm.heightPixels, dp(64), bottomMargin);
+            y = above ? aboveY : belowY;
+            bubble.setPadding(dp(15), above ? dp(10) : dp(18),
+                    dp(15), above ? dp(18) : dp(10));
+        }
         if (y < topLimitY) y = topLimitY;
-        // 말풍선 아래쪽이 독·검색 띠(또는 키보드)를 가리지 않게
-        // 화면 안쪽으로 붙입니다. 몸을 조금 가리더라도 독·검색을
-        // 가리는 자리까지 끌어내리지 않습니다.
         int dockLimitY = dm.heightPixels - bottomMargin - bh;
         if (y > dockLimitY) y = Math.max(topLimitY, dockLimitY);
         bubbleParams.y = y;
-        // 꼬리가 딸기 몸 가운데를 가리키게 하고, 꼬리 자리는 글자와 겹치지
-        // 않게 위·아래 여백을 바꿉니다.
-        bubbleTailCenterPx = params.x + params.width / 2 - bubbleParams.x;
-        bubble.setPadding(dp(15), above ? dp(10) : dp(18),
-                dp(15), above ? dp(18) : dp(10));
-        // 이동 중 매 프레임 배경을 새로 만들지 않습니다.
-        if (bubbleAbove == null || bubbleAbove != above) {
+        // 옆 말풍선 꼬리는 머리 높이를, 위·아래 말풍선 꼬리는 몸 가운데를 가리킵니다.
+        bubbleTailCenterPx = side != 0
+                ? headCenterY - bubbleParams.y
+                : params.x + params.width / 2 - bubbleParams.x;
+        if (bubbleAbove == null || bubbleAbove != above
+                || bubbleSide != side) {
             bubbleAbove = above;
-            bubble.setBackground(bubbleBackground(above));
+            bubbleSide = side;
+            bubble.setBackground(bubbleBackground(above, side));
         } else if (bubble.getBackground() != null) {
             bubble.getBackground().invalidateSelf();
         }
@@ -3180,27 +3295,17 @@ public class OverlayService extends Service {
     }
 
     /**
-     * 지금 쓸 발판입니다.
-     *
-     * 1) 접근성이 켜져 있고 화면이 안정됐으면 그때 확인한 아이콘·위젯·큰 글자 자리
-     * 2) 아니면(플레이스토어 출시본처럼 접근성 권한이 없는 경우) 화면 크기만으로
-     *    계산한 표준 홈 화면 격자(휴대폰 4×5 · 패드 6×4)와 화면 모서리
-     *
-     * 2번은 좌표와 타이머만 쓰므로 권한도, 화면 읽기도 필요 없습니다.
+     * 지금 확정된 투명 블록입니다.
+     * 접근성이 꺼져 있거나 화면이 아직 안정되지 않았으면 빈 목록이고,
+     * 그때는 기존 오버레이 이동만 합니다.
      */
     private java.util.List<TransparentBlocks.Block> currentBlocks() {
         if (overlayBlocked() || ChatTapService.keyboardTop() > 0) {
             return new java.util.ArrayList<>();
         }
-        DisplayMetrics dm = getResources().getDisplayMetrics();
         ChatTapService tapper = ChatTapService.running();
-        if (tapper != null) {
-            java.util.List<TransparentBlocks.Block> blocks =
-                    tapper.refreshBlocksNow(footOffsetPx());
-            if (blocks != null && !blocks.isEmpty()) return blocks;
-        }
-        return TransparentBlocks.gridBlocks(dm.widthPixels, dm.heightPixels,
-                dm.density, footOffsetPx());
+        if (tapper == null) return new java.util.ArrayList<>();
+        return tapper.refreshBlocksNow(footOffsetPx());
     }
 
     private TransparentBlocks.Block pickBlock() {
@@ -3294,7 +3399,7 @@ public class OverlayService extends Service {
         });
     }
 
-    /** 블록 위에 앉아 쉬고, 노래를 부르거나 둘러보거나 작은 점프를 한 뒤 내려옵니다. */
+    /** 블록 위에 앉아 쉬고, 둘러보거나 작은 점프를 한 뒤 내려옵니다. */
     private void sitOnBlock(int generation) {
         if (destroyed || pet == null || touching
                 || generation != blockGeneration) {
@@ -3314,65 +3419,14 @@ public class OverlayService extends Service {
                         return;
                     }
                     int roll = random.nextInt(100);
-                    if (PetMotion.humsOnBlock(roll)) {
-                        humOnBlock(generation);
-                    } else if (roll < 75) {
+                    if (roll < 35) {
                         lookOnBlock(generation);
-                    } else if (roll < 90) {
+                    } else if (roll < 60) {
                         smallJumpOnBlock(generation);
                     } else {
                         descendFromBlock(generation);
                     }
                 }, 2300 + random.nextInt(2600))).start();
-    }
-
-    /**
-     * 블록 위에 걸터앉아 콧노래를 흥얼거립니다.
-     *
-     * 소리(TTS)는 내지 않고 말풍선과 몸 흔들기로만 표현합니다. 아이콘·카드 위에
-     * 앉아 있는 동안 사용자의 화면을 가리지 않도록 말풍선은 짧게 보여 주고,
-     * 두어 소절 뒤에는 다른 블록으로 건너뛰거나 바닥으로 내려옵니다.
-     */
-    private void humOnBlock(int generation) {
-        if (destroyed || pet == null || touching
-                || generation != blockGeneration) {
-            return;
-        }
-        acting = true;
-        stopBreathing();
-        autonomousExpression(R.drawable.happy);
-        humLineOnBlock(generation, 0);
-    }
-
-    private void humLineOnBlock(final int generation, final int line) {
-        if (destroyed || pet == null || touching
-                || generation != blockGeneration) {
-            return;
-        }
-        if (line >= 3) {
-            if (random.nextInt(100) < 55 && goBlockPath()) return;
-            descendFromBlock(generation);
-            return;
-        }
-        autonomousExpression(R.drawable.happy);
-        say(PetMotion.humLine(line * 7 + random.nextInt(7)), false, 2300);
-        // 노래에 맞춰 몸을 좌우로 살짝 흔듭니다.
-        float tilt = line % 2 == 0 ? 2.6f : -2.6f;
-        pet.animate().rotation(tilt).translationY(dp(1))
-                .scaleX(1.02f).scaleY(0.97f)
-                .setDuration(520)
-                .withEndAction(() -> handler.postDelayed(() -> {
-                    if (destroyed || generation != blockGeneration
-                            || touching) {
-                        return;
-                    }
-                    pet.animate().rotation(tilt * -0.8f)
-                            .setDuration(460)
-                            .withEndAction(() -> handler.postDelayed(() ->
-                                    humLineOnBlock(generation, line + 1),
-                                    PetMotion.humStepMs(random.nextInt(700))))
-                            .start();
-                }, PetMotion.humStepMs(random.nextInt(700)))).start();
     }
 
     /** 높은 곳에서 둘러봅니다. 생각 표정과 몸 기울임으로 표현합니다. */
@@ -3620,6 +3674,8 @@ public class OverlayService extends Service {
         // 아래에 남는 범위로 제한합니다(clampY와 머리 자리 기준).
         int heightRoll = random.nextInt(100);
         int targetY;
+        boolean idleLong = System.currentTimeMillis() - lastUserTouchAt
+                >= 60000L;
         if (heightRoll < 30) {
             targetY = floorY;
         } else if (heightRoll < 55) {
@@ -3633,6 +3689,9 @@ public class OverlayService extends Service {
             int spanY = Math.max(1, floorY - dp(320) - highY);
             targetY = clampY(highY + random.nextInt(spanY));
         }
+        // 터치한 지 1분이 안 됐으면 아래로 내려가지 않습니다.
+        // 아래 이동은 1분 이상 터치가 없을 때만 합니다.
+        if (!idleLong && targetY > params.y) targetY = params.y;
         if (Math.abs(targetX - params.x) < dp(110)) {
             targetX = clampX(w - sdp(WIN_W_DP) - params.x);
         }
@@ -3643,6 +3702,9 @@ public class OverlayService extends Service {
                 || targetX >= w - sdp(WIN_W_DP) - margin - dp(4);
         // 높이 차이가 크면 날아가지 않고 점프로 오르내립니다.
         Runnable wanderDone = () -> {
+            // 도착하면 바로 다시 떠나지 않고 그 자리에서 한동안 머뭅니다.
+            restUntil = System.currentTimeMillis()
+                    + 10000L + random.nextInt(8000);
             if (hitsEdge && random.nextInt(100) < 5) {
                 bumpPain(params.x > w / 2);
             } else if (random.nextInt(100) < 55) {
@@ -3974,7 +4036,7 @@ public class OverlayService extends Service {
         boolean corner = random.nextInt(100) < 40;
         int targetX = toRight ? clampX(w) : clampX(0);
         // 모서리에 부딪혀도 아래 독·검색 띠 위에 서서 가리지는 않습니다.
-        int dockSafeY = Math.max(dp(8), h - dp(132) - sdp(252));
+        int dockSafeY = Math.max(dp(8), h - dp(132) - sdp(300));
         // 모서리 부딪히기도 아래쪽에서만 하지 않고 높이를 바꿉니다.
         int edgeRoll = random.nextInt(100);
         int targetY = edgeRoll < 50 ? dockSafeY
@@ -4187,7 +4249,7 @@ public class OverlayService extends Service {
         handler.postDelayed(() -> {
             if (pet != null && !destroyed) pet.setAlpha(1f);
             turnFacingToFront(generation);
-        }, 140);
+        }, 90);
     }
 
     private void animateTo(int targetX, int targetY, long durationMs) {
@@ -4228,9 +4290,15 @@ public class OverlayService extends Service {
         final boolean fly = nextMoveFly
                 || distanceDp > PetMotion.FLY_DISTANCE_DP;
         nextMoveFly = false;
-        final int effectiveHopPx = PetMotion.hopForMove(dy, hopHeightPx,
-                getResources().getDisplayMetrics().density, explicitJump,
-                fly);
+        int distanceDpForHop = Math.round((float) Math.hypot(dx, dy)
+                / getResources().getDisplayMetrics().density);
+        // 평지에서도 토끼 두 발로 깡충깡충 갑니다. 가까우면 작게,
+        // 빠르게 걷거나 뛸 때는 조금 더 높이 뜁니다.
+        final int effectiveHopPx = Math.max(
+                PetMotion.hopForMove(dy, hopHeightPx,
+                        getResources().getDisplayMetrics().density,
+                        explicitJump, fly),
+                dp(PetMotion.rabbitHopDp(distanceDpForHop)));
         final double distance = Math.hypot(dx, dy);
         // 이동 방향이 곧 바라보는 방향입니다. 짧은 이동도 예외 없이 맞춥니다.
         final double targetAngle = distance > 1
@@ -4252,10 +4320,9 @@ public class OverlayService extends Service {
         double startTurnDiff = Math.abs(targetAngle - facingAngleDeg);
         // 정확히 180도(앞에서 뒤로)일 때 무한 반복하지 않게 합니다.
         while (startTurnDiff > 180) startTurnDiff = Math.abs(startTurnDiff - 360);
-        // 45도 그림 한 장이 약 125ms씩 보이게 천천히 돌립니다.
-        // 너무 빠르면 8방향이 한 번에 튀어 보입니다.
-        final long turnMs = Math.min(500L,
-                Math.round(startTurnDiff / 360.0 * 1000.0));
+        // 45도씩 빠르게 돌립니다. 한 칸이 약 85ms씩 보입니다.
+        final long turnMs = Math.min(340L,
+                Math.round(startTurnDiff / 45.0 * 85.0));
         Runnable step = new Runnable() {
             @Override
             public void run() {
@@ -4278,7 +4345,7 @@ public class OverlayService extends Service {
                 long nowMs = System.currentTimeMillis();
                 long frameMs = Math.max(1L, Math.min(80L, nowMs - lastStepAt[0]));
                 lastStepAt[0] = nowMs;
-                double maxTurn = 360.0 * frameMs / 1000.0;
+                double maxTurn = 540.0 * frameMs / 1000.0;
                 if (Math.abs(diff) <= maxTurn) facingAngleDeg = targetAngle;
                 else facingAngleDeg += Math.signum(diff) * maxTurn;
                 int image = directionImageFromAngle(facingAngleDeg);
@@ -4417,6 +4484,7 @@ public class OverlayService extends Service {
             wakeArmedThisInstance = false;
             return;
         }
+        upgradeForegroundForMic();
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
             say("이 기기에서는 음성 인식을 열지 못했어요. 글로 써 주세요.", true, 4000);
             showVoiceFallbackChoice();
@@ -4444,7 +4512,7 @@ public class OverlayService extends Service {
         // 두 번 터치하면 17살 목소리로 "네! 말씀하세요" 대답한 뒤 바로 듣습니다.
         // 공공장소·소리 나는 앱·무음에서는 말풍선으로만 대답합니다(SpeechGate).
         // 목소리가 마이크에 녹음되지 않게 대답이 끝날 만큼 기다린 뒤 엽니다.
-        boolean willSpeak = greet && ttsReady && tts != null
+        boolean willSpeak = greet
                 && SpeechGate.shouldSpeak(this, ownTtsSpeaking)
                 && !SpeechGate.needsPlaceChoice(this);
         if (greet) {
@@ -4454,7 +4522,7 @@ public class OverlayService extends Service {
         // 이름 부르기 인식기가 완전히 멈춘 뒤에 듣기 시작해야
         // 인식기가 바쁘다는 오류로 음성 인식이 실패하지 않습니다.
         handler.removeCallbacks(inlineStart);
-        handler.postDelayed(inlineStart, willSpeak ? 1150 : 450);
+        handler.postDelayed(inlineStart, willSpeak ? 1600 : 450);
     }
 
     private void listenInlineOnce() {
@@ -4649,7 +4717,10 @@ public class OverlayService extends Service {
                     inlineMissed();
                 }
             }, accessibilityAlive ? 15000 : 8000);
-        } catch (Exception e) {
+        } catch (Throwable e) {
+            recordCrash(this, "inline-listen-start", e);
+            inlineListening = false;
+            refreshListenBadge();
             say("음성 인식을 열지 못했어요. 다시 두 번 눌러 주세요.", true, 4000);
             finishInlineListening();
         }
@@ -5666,14 +5737,16 @@ public class OverlayService extends Service {
         // 처음 한 번만, 시작할 때 checkPlaceChoice가 물어봅니다.
         // 유튜브·넷플릭스·인스타 같은 소리 나는 앱을 쓰거나, 소리가 꺼져 있거나,
         // 말풍선으로 골랐으면 음성으로 말하지 않고 말풍선으로만 말합니다.
-        if (speak && ttsReady && tts != null
+        // 기기 TTS 기계음은 쓰지 않습니다. 제작된 17살 느낌 목소리가
+        // 있는 짧은 안내만 목소리로 말하고, 나머지는 말풍선으로만
+        // 보여 줍니다.
+        if (speak && CraftedVoice.hasVoice(text)
                 && SpeechGate.shouldSpeak(this, ownTtsSpeaking)
                 && !SpeechGate.needsPlaceChoice(this)) {
-            try {
-                tts.speak(text, TextToSpeech.QUEUE_FLUSH, null,
-                        "dongchimi-" + System.currentTimeMillis());
-            } catch (Exception ignored) {
-            }
+            ownTtsSpeaking = true;
+            boolean started = CraftedVoice.play(this, text,
+                    () -> ownTtsSpeaking = false);
+            if (!started) ownTtsSpeaking = false;
         }
     }
 
@@ -5842,6 +5915,7 @@ public class OverlayService extends Service {
                     cancelInlineListening();
                     // 화면이 꺼진 뒤에도 목소리가 이어지지 않게 합니다.
                     sayGeneration++;
+                    CraftedVoice.stop();
                     if (tts != null) {
                         try { tts.stop(); } catch (Exception ignored) { }
                     }
@@ -5924,6 +5998,7 @@ public class OverlayService extends Service {
             } catch (Exception ignored) {
             }
         }
+        CraftedVoice.stop();
         if (tts != null) {
             try {
                 tts.stop();

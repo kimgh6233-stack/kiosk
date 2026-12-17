@@ -28,71 +28,37 @@ public final class PetMotion {
         return "wave";
     }
 
-    /* ── 접근성 없이 쓰는 아이콘 격자 발판 ──
-       표준 홈 화면은 휴대폰 4×5, 패드 6×4 격자입니다. 화면 크기만으로
-       아이콘 자리와 모서리를 계산해 발판으로 씁니다. 글자를 읽지 않습니다. */
-    public static final int GRID_COLS_PHONE = 4;
-    public static final int GRID_ROWS_PHONE = 5;
-    public static final int GRID_COLS_PAD = 6;
-    public static final int GRID_ROWS_PAD = 4;
-    /** 이 폭(dp)부터 패드로 봅니다. */
-    public static final float PAD_MIN_WIDTH_DP = 600f;
+    /** 가까우면 걷고, 조금 멀면 빠르게 걷고, 많이 멀면 뜁니다. */
+    public static final int FAST_WALK_DISTANCE_DP = 130;
+    public static final int RUN_DISTANCE_DP = 280;
 
-    public static boolean isPadWidth(float widthDp) {
-        return widthDp >= PAD_MIN_WIDTH_DP;
-    }
-
-    public static int gridColumns(float widthDp) {
-        return isPadWidth(widthDp) ? GRID_COLS_PAD : GRID_COLS_PHONE;
-    }
-
-    public static int gridRows(float widthDp) {
-        return isPadWidth(widthDp) ? GRID_ROWS_PAD : GRID_ROWS_PHONE;
-    }
-
-    /* ── 블록 위에서 흥얼거리는 노래 ──
-       소리 없이 말풍선으로만 부릅니다. 사용자가 터치하기 전에는 조용합니다. */
-    public static final String[] HUM_LINES = {
-        "♪ ♫ 흥얼흥얼~",
-        "♪ 라라라, 좋은 하루야 ♫",
-        "♫ 냥, 냥냥 ♪",
-        "♪ 여기 앉으니 좋다 ♫",
-        "♪ ♫ 음~ 흥~ (콧노래)",
-        "♪ 높은 데서 부르니 더 잘 들리네 ♫"
-    };
-
-    public static String humLine(int roll) {
-        return HUM_LINES[Math.floorMod(roll, HUM_LINES.length)];
-    }
-
-    /** 블록 위에 앉았을 때 노래를 부를지 정합니다(55%). */
-    public static boolean humsOnBlock(int roll) {
-        return Math.floorMod(roll, 100) < 55;
-    }
-
-    /** 노래 한 소절 사이 간격입니다. */
-    public static long humStepMs(int roll) {
-        return 1900L + Math.floorMod(roll, 700);
-    }
-
-    /** 블록에 부딪혔을 때 놀란 표정을 유지하는 시간입니다. */
-    public static final long BUMP_SURPRISE_MS = 600L;
-
-    /** 이 거리보다 멀면 뛰고, 가까우면 걷습니다. */
     public static boolean isRun(int distanceDp) {
-        return distanceDp > 190;
+        return distanceDp > RUN_DISTANCE_DP;
     }
 
-    /**
-     * 거리에 따라 속도가 조금씩 빨라지는 이동 시간입니다.
-     * 걷기와 뛰기 경계에서 속도가 갑자기 튀지 않게 한 식으로 계산합니다.
-     * 도착 전 감속은 이동 곡선이 맡습니다.
-     */
+    public static boolean isFastWalk(int distanceDp) {
+        return distanceDp > FAST_WALK_DISTANCE_DP && !isRun(distanceDp);
+    }
+
+    /** 거리 단계별 속도입니다. 걷기·빠르게 걷기·뛰기 세 단계입니다. */
+    public static double speedDpPerSec(int distanceDp) {
+        if (isRun(distanceDp)) return 310.0;
+        if (isFastWalk(distanceDp)) return 195.0;
+        return 115.0;
+    }
+
+    /** 토끼 두 발 깡충 높이입니다. 빠르게 갈수록 조금 더 뜁니다. */
+    public static int rabbitHopDp(int distanceDp) {
+        if (isRun(distanceDp)) return 16;
+        if (isFastWalk(distanceDp)) return 11;
+        return 7;
+    }
+
     public static long durationMs(int distanceDp) {
         if (distanceDp <= 0) return 460L;
-        double speedDpPerSec = 140.0 + Math.min(170.0, distanceDp * 0.55);
-        long duration = Math.round(distanceDp / speedDpPerSec * 1000.0);
-        return Math.max(520L, Math.min(1750L, duration));
+        long duration = Math.round(
+                distanceDp / speedDpPerSec(distanceDp) * 1000.0);
+        return Math.max(560L, Math.min(2600L, duration));
     }
 
     /** 이 거리보다 멀면 날아갑니다. 보통 거리는 뛰어가고 가까우면 걷습니다. */
