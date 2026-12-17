@@ -658,6 +658,22 @@ img{display:block;max-width:100%}
 .daepa-note{margin:18px 0 0;padding:16px 18px;border:1px solid rgba(245,226,180,.45);border-radius:16px;background:rgba(10,38,38,.78);line-height:1.85;word-break:keep-all}
 .daepa-note b{color:var(--gold-2)}
 body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animation-play-state:paused!important}
+/* 주문 문장 준비: 크몽에서 헤매지 않게, 개인정보는 저장하지 않는다 */
+.order-prep{margin-top:clamp(16px,2.8vw,22px);padding:clamp(18px,3vw,26px);border-radius:18px;background:rgba(255,248,233,.06);border:1px solid rgba(232,196,118,.28)}
+.order-prep h3{margin:0;font-family:var(--f-serif);font-size:clamp(17px,4.4vw,21px);color:#FFF8E9;font-weight:600}
+.order-prep p{font-size:13px;line-height:1.8;color:rgba(247,240,226,.84);word-break:keep-all}
+.order-prep .op-row{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.order-prep .op-chip{border:1px solid rgba(232,196,118,.45);background:transparent;color:#F7F0E2;border-radius:999px;padding:10px 15px;font-weight:700;cursor:pointer;transition:background .18s ease-out,color .18s ease-out}
+.order-prep .op-chip[aria-pressed="true"]{background:#E8C476;color:#17130C}
+.order-prep label{display:block;margin:14px 0 7px;font-size:13px;font-weight:700;color:#FFF8E9}
+.order-prep textarea,.order-prep input{width:100%;box-sizing:border-box;border:1px solid rgba(247,240,226,.28);border-radius:12px;background:rgba(5,20,20,.55);color:#FFF8E9;padding:13px 14px;font:inherit;font-size:15px}
+.order-prep textarea{min-height:92px;resize:vertical}
+.order-prep .op-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:15px}
+.order-prep .op-copy{border:0;border-radius:999px;background:#E8C476;color:#17130C;padding:13px 20px;font-weight:800;cursor:pointer}
+.order-prep .op-clear{border:1px solid rgba(247,240,226,.35);border-radius:999px;background:transparent;color:#F7F0E2;padding:13px 17px;font-weight:700;cursor:pointer}
+.order-prep .op-state{min-height:24px;margin:10px 0 0;font-weight:700}
+@media (prefers-reduced-motion:reduce){.order-prep .op-chip{transition:none}}
+
 </style>
 </head>
 <body>
@@ -1005,6 +1021,27 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
         </div>
       </div>
 
+
+      <div class="order-prep" id="orderPrep">
+        <h3>크몽 주문 문장, 미리 준비해 두세요</h3>
+        <p>장수와 질문 하나, 마음이 가는 번호를 적으면 크몽 메시지에 붙여 넣을 문장을 만들어 드려요. 적은 내용은 이 화면에만 있고 저장하거나 보내지 않아요. 결제는 크몽 안에서만 하며, 계좌 이체나 따로 입금받는 일은 없어요.</p>
+        <div class="op-row" role="group" aria-label="리딩 장수 고르기">
+          <button class="op-chip" type="button" data-op-cards="1" data-op-price="5,000" aria-pressed="false">1장 · 5,000원</button>
+          <button class="op-chip" type="button" data-op-cards="3" data-op-price="8,000" aria-pressed="true">3장 · 8,000원</button>
+          <button class="op-chip" type="button" data-op-cards="5" data-op-price="12,000" aria-pressed="false">5장 · 12,000원</button>
+        </div>
+        <label for="opQuestion">질문 하나</label>
+        <textarea id="opQuestion" maxlength="600" placeholder="예: 그 사람이 요즘 저를 어떻게 보고 있는지 궁금해요."></textarea>
+        <label for="opNumbers">마음이 가는 번호 (1~10번 중, 쉼표로 나눠 적어 주세요)</label>
+        <input id="opNumbers" inputmode="numeric" maxlength="30" placeholder="예: 3, 7, 10">
+        <div class="op-actions">
+          <button class="op-copy" id="opCopy" type="button">주문 문장 복사하기</button>
+          <button class="op-clear" id="opClear" type="button">적은 내용 지우기</button>
+        </div>
+        <p class="op-state" id="opState" role="status" aria-live="polite"></p>
+        <p class="tiny">카드 번호·계좌 비밀번호·인증번호·주민등록번호·전화번호는 적지 말아 주세요. 그런 내용이 보이면 복사를 막아요.</p>
+      </div>
+
       <div class="notify-wrap" data-luna-block>
         <h3>지금은 심사 중이에요. 열리면 가장 먼저 알려드릴게요.</h3>
         <p>인스타 <b>@tonight.animaltarot</b>을 팔로우해 두시면 크몽 1:1 리딩이 열리는 즉시 피드·스토리로 알려드려요. 이 게시물에 <b>댓글로 참여</b>해 주신 선착순 25분께는 오픈 DM도 따로 드려요.</p>
@@ -1316,5 +1353,51 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
 
 
 
+<script>
+/* 주문 문장 준비 + 오류 복구 안내. 적은 질문은 저장·전송하지 않는다. */
+(function(){
+  var cards='3', price='8,000';
+  var chips=document.querySelectorAll('[data-op-cards]');
+  var q=document.getElementById('opQuestion'), nums=document.getElementById('opNumbers');
+  var state=document.getElementById('opState');
+  Array.prototype.forEach.call(chips,function(chip){
+    chip.addEventListener('click',function(){
+      cards=chip.getAttribute('data-op-cards'); price=chip.getAttribute('data-op-price');
+      Array.prototype.forEach.call(chips,function(c){c.setAttribute('aria-pressed',c===chip?'true':'false');});
+    });
+  });
+  function sensitive(t){
+    var digits=t.replace(/\D/g,'');
+    return /(카드\s*번호|계좌\s*(번호|비밀번호)|인증\s*번호|주민\s*(등록)?\s*번호|비밀번호|보안\s*코드|cvc|cvv)/i.test(t)
+      || /\b\d{6}[- ]?[1-4]\d{6}\b/.test(t)
+      || /\b01[016789][- ]?\d{3,4}[- ]?\d{4}\b/.test(t)
+      || digits.length>=13;
+  }
+  var copyBtn=document.getElementById('opCopy');
+  if(copyBtn) copyBtn.addEventListener('click',function(){
+    var question=(q.value||'').trim(), picked=(nums.value||'').trim();
+    if(!question){state.textContent='질문 하나를 먼저 적어 주세요.';q.focus();return;}
+    if(sensitive(question+' '+picked)){state.textContent='**** 민감한 내용이 보여 복사를 막았어요. 지우고 다시 적어 주세요.';return;}
+    var list=picked.split(/[^0-9]+/).filter(Boolean).map(Number).filter(function(n){return n>=1&&n<=10;});
+    if(picked && !list.length){state.textContent='번호는 1번부터 10번 사이로 적어 주세요.';nums.focus();return;}
+    var text='안녕하세요. '+cards+'장 리딩('+price+'원) 신청합니다.\n질문: '+question+(list.length?'\n마음이 가는 번호: '+list.join(', ')+'번':'')+'\n결제는 크몽 안에서 하겠습니다.';
+    function done(){state.textContent='복사했어요. 크몽이 열리면 메시지에 붙여 넣어 주세요.';}
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(done,function(){state.textContent=text;});}
+    else{state.textContent=text;}
+  });
+  var clearBtn=document.getElementById('opClear');
+  if(clearBtn) clearBtn.addEventListener('click',function(){q.value='';nums.value='';state.textContent='적은 내용을 지웠어요.';});
+  var shown=false;
+  window.addEventListener('error',function(){
+    if(shown) return; shown=true;
+    var bar=document.createElement('div');
+    bar.setAttribute('role','alert');
+    bar.style.cssText='position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;background:#FFF8E9;color:#17130C;border-radius:14px;padding:14px 16px;font-size:14px;line-height:1.6;box-shadow:0 10px 30px rgba(0,0,0,.35)';
+    bar.innerHTML='화면 일부가 멈췄어요. 적은 내용은 저장되지 않았어요. <button type="button" style="margin-left:8px;border:0;border-radius:999px;background:#17130C;color:#FFF8E9;padding:8px 14px;font-weight:800">새로 열기</button>';
+    bar.querySelector('button').addEventListener('click',function(){location.reload();});
+    document.body.appendChild(bar);
+  });
+})();
+</script>
 </body>
 </html>

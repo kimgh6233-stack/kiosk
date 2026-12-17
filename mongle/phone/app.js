@@ -1,10 +1,10 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=120';
-import { FACE_3D } from './faces3d.js?v=120';
+import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=122';
+import { FACE_3D } from './faces3d.js?v=122';
 
 // 공통 대파 AI 모델: 루나와 은리는 같은 움직임·표정·자율 행동을 쓰고,
 // 이름(은리)·등급(은결)·고유번호(000003)·목소리만 개성으로 다르다.
-const VER = '120';            // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
+const VER = '122';            // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
 let lastErrorToastAt = 0;
 function showToast(message, ms = 4200) {
   try {
@@ -194,8 +194,9 @@ const cleanCounts = (o) => (isObj(o) ? Object.fromEntries(Object.entries(o)
   .map(([k, v]) => [String(k).slice(0, 60), clampNum(v, 0, 100000, NaN)])
   .filter(([, v]) => Number.isFinite(v) && v > 0).slice(0, 60)) : {});
 const store = {
-  get key() { return localStorage.getItem('mongle.key') || ''; },
-  set key(v) { v ? safeSet('mongle.key', v) : safeRemove('mongle.key'); },
+  // API 키는 오래 남기지 않는다: 예전 저장본은 지우고, 이번 화면에서만 잠깐 보관한다.
+  get key() { safeRemove('mongle.key'); try { return sessionStorage.getItem('mongle.key') || ''; } catch { return ''; } },
+  set key(v) { safeRemove('mongle.key'); try { v ? sessionStorage.setItem('mongle.key', v) : sessionStorage.removeItem('mongle.key'); } catch { /* 보관 실패 시 키 없이 동작 */ } },
   get voice() { return localStorage.getItem('mongle.voice') !== 'off'; },
   set voice(v) { safeSet('mongle.voice', v ? 'on' : 'off'); },
   get shortcut() { return localStorage.getItem('mongle.shortcut') === 'on'; },
@@ -5847,6 +5848,14 @@ form.addEventListener('submit', (e) => {
   if (!t) return;
   handle(t);
 });
+// 자주 쓰는 기능은 말하거나 길게 찾지 않고 한 번 눌러 바로 쓴다.
+document.querySelectorAll('#quick-actions [data-quick]').forEach((btn) => {
+  btn.addEventListener('click', (e) => {
+    if (!e.isTrusted) return;
+    primeSpeech();
+    handle(btn.getAttribute('data-quick') || '');
+  });
+});
 
 // ---------- 설정 ----------
 const keyInput = $('#key');
@@ -5901,7 +5910,7 @@ $('#save-key').addEventListener('click', (e) => { if (!e.isTrusted) return;   //
   const v = keyInput.value.trim();
   if (v && !v.startsWith('••')) store.key = v;
   keyInput.value = store.key ? '••••••••' : '';
-  $('#key-state').textContent = store.key ? '저장됨 (이 폰에만)' : '';
+  $('#key-state').textContent = store.key ? '이번 화면에서만 보관 중' : '';
 });
 $('#clear-key').addEventListener('click', (e) => { if (!e.isTrusted) return; store.key = ''; keyInput.value = ''; $('#key-state').textContent = '지웠어요'; });
 $('#voice').addEventListener('change', (e) => {
