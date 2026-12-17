@@ -147,12 +147,12 @@
     /* 블록 위에 높이 올라가 머리 위가 막히면 말풍선을 옆(왼쪽)으로 붙입니다 */
     '#luna-guide.lg-bub-low .lg-bubble{top:24px;bottom:auto;right:calc(100% - 26px);max-width:min(52vw,206px);border-radius:14px 4px 14px 14px;text-align:right}',
     /* 상시 버튼 */
-    '#luna-ask{touch-action:manipulation;-webkit-user-select:none;user-select:none;position:fixed;right:10px;bottom:calc(194px + env(safe-area-inset-bottom));z-index:99992;display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border:1px solid rgba(223,189,105,.52);border-radius:999px;background:rgba(9,11,24,.9);color:#F2DEA9;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-size:12px;letter-spacing:.02em;cursor:pointer;-webkit-tap-highlight-color:transparent;box-shadow:0 10px 26px -16px #000;transition:opacity .3s,transform .3s,border-color .3s}',
-    '#luna-ask:active,#luna-ask:hover{border-color:rgba(223,189,105,.9);transform:translateY(-1px)}',
+    '#luna-ask{touch-action:manipulation;-webkit-user-select:none;user-select:none;position:fixed;left:0;top:0;z-index:99992;display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border:1px solid rgba(223,189,105,.52);border-radius:999px;background:rgba(9,11,24,.9);color:#F2DEA9;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-size:12px;letter-spacing:.02em;cursor:pointer;-webkit-tap-highlight-color:transparent;box-shadow:0 10px 26px -16px #000;transition:opacity .3s,border-color .3s;will-change:transform}',
+    '#luna-ask:active,#luna-ask:hover{border-color:rgba(223,189,105,.9)}',
     '#luna-ask i{width:5px;height:5px;border-radius:50%;background:#DFBD69;box-shadow:0 0 8px #DFBD69;display:block}',
-    'body.luna-talking #luna-ask{opacity:0;pointer-events:none;transform:translateY(6px)}',
+    'body.luna-talking #luna-ask{opacity:0;pointer-events:none}',
     'body.luna-open #luna-ask{opacity:0;pointer-events:none}',
-    '#luna-ask.lg-pill-hide{opacity:0!important;pointer-events:none!important;transform:translateY(8px)}',
+    '#luna-ask.lg-pill-hide{opacity:0!important;pointer-events:none!important}',
     /* 패널 */
     '#luna-dim{position:fixed;inset:0;z-index:99993;background:rgba(3,5,9,.52);opacity:0;pointer-events:none;transition:opacity .3s}',
     'body.luna-open #luna-dim{opacity:1;pointer-events:auto}',
@@ -199,7 +199,7 @@
     '@keyframes lunaSpot{0%{box-shadow:0 0 0 0 rgba(223,189,105,.42)}100%{box-shadow:0 0 0 18px rgba(223,189,105,0)}}',
     '.lg-ripple{position:fixed;z-index:99989;width:18px;height:18px;margin:-9px 0 0 -9px;border:2px solid rgba(216,178,106,.95);border-radius:50%;pointer-events:none;animation:lg-ripple .5s ease-out forwards}',
     '@keyframes lg-ripple{from{transform:scale(.4);opacity:1}to{transform:scale(2.6);opacity:0}}',
-    '@media(max-width:759px){#luna-guide{right:4px;bottom:calc(10px + env(safe-area-inset-bottom));width:168px;height:168px}#luna-guide .lg-pet{right:4px;bottom:0;width:96px;height:96px}#luna-guide .lg-pet img{left:50%;right:auto;margin-left:-84px;width:168px;max-width:none;height:164px}#luna-guide .lg-bubble{bottom:176px;max-width:min(74vw,262px)}#luna-ask{right:8px;bottom:calc(184px + env(safe-area-inset-bottom));font-size:11.5px;padding:7px 12px}}',
+    '@media(max-width:759px){#luna-guide{right:4px;bottom:calc(10px + env(safe-area-inset-bottom));width:168px;height:168px}#luna-guide .lg-pet{right:4px;bottom:0;width:96px;height:96px}#luna-guide .lg-pet img{left:50%;right:auto;margin-left:-84px;width:168px;max-width:none;height:164px}#luna-guide .lg-bubble{bottom:176px;max-width:min(74vw,262px)}#luna-ask{font-size:11.5px;padding:7px 12px}}',
     /* 루나가 커진 만큼 모바일 하단 스크롤 문구가 캐릭터 뒤로 숨지 않게 오른쪽 여백 확보 */
     '@media(max-width:480px){.hero-foot{padding:0 168px 0 12px}}',
     '@media(prefers-reduced-motion:reduce){#luna-sheet{transition:none}.luna-spot{animation:none}}'
@@ -1407,12 +1407,27 @@
   }
 
   /* 상시 버튼이 본문 글자를 가릴 자리에 있으면 잠시 비켜 줍니다 */
+  function syncPillPos() {
+    if (!pill || !pet || root.style.display === 'none') return;
+    var pr = pet.getBoundingClientRect();
+    if (pr.width < 10 || pr.height < 10) return;
+    var pw = pill.offsetWidth || 138;
+    var ph = pill.offsetHeight || 32;
+    var px = Math.max(8, Math.min(window.innerWidth - pw - 8, pr.left + pr.width / 2 - pw / 2));
+    var py = Math.max(62, Math.min(window.innerHeight - ph - 14, pr.bottom - 10));
+    pill.style.transform = 'translate3d(' + Math.round(px) + 'px,' + Math.round(py) + 'px,0)';
+  }
+  (function tickPill() {
+    syncPillPos();
+    requestAnimationFrame(tickPill);
+  })();
+
   function pillGuard() {
     if (!pill || sheetOpen) return;
     var r = pill.getBoundingClientRect();
     if (r.width < 10) return;
     var bad = false;
-    var els = document.querySelectorAll('main p, main li, main h1, main h2, main h3, main a, main button, footer p, footer a');
+    var els = document.querySelectorAll('main a, main button, footer a');
     for (var i = 0; i < els.length; i++) {
       var el = els[i];
       if (el.closest('#luna-guide,#luna-ask,#luna-sheet')) continue;
