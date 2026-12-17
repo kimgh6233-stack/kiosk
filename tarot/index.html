@@ -674,6 +674,23 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
 .order-prep .op-state{min-height:24px;margin:10px 0 0;font-weight:700}
 @media (prefers-reduced-motion:reduce){.order-prep .op-chip{transition:none}}
 
+/* 인앱 브라우저(인스타·카카오) 안내 · 자동재생 안내: 내비게이션 바로 아래, 화면을 가리지 않는 작은 띠 */
+.media-tip{position:fixed;top:calc(60px + env(safe-area-inset-top));right:12px;z-index:90;display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100vw - 24px);padding:9px 10px 9px 14px;border-radius:14px;background:rgba(8,26,27,.95);border:1px solid rgba(245,226,180,.34);color:#F7F0E2;font-family:var(--f-sans);font-size:12.5px;line-height:1.55;box-shadow:0 16px 38px rgba(0,0,0,.46);opacity:0;pointer-events:none;transform:translateY(-8px);transition:opacity .3s ease-out,transform .3s ease-out;word-break:keep-all}
+.media-tip.show{opacity:1;transform:none;pointer-events:auto}
+.media-tip.wide{left:12px;right:12px;width:auto;max-width:none;padding:9px 9px 9px 13px}
+.media-tip.wide p{flex:1 1 auto;min-width:0}
+.media-tip.wide .mt-acts{flex:none}
+.media-tip[hidden]{display:none}
+.media-tip .mt-acts[hidden]{display:none}
+.media-tip p{margin:0;color:rgba(247,240,226,.9)}
+.media-tip b{color:var(--gold-2);font-weight:700}
+.media-tip .mt-acts{display:flex;gap:6px;flex:none}
+.media-tip button{border:0;border-radius:999px;padding:9px 13px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent;white-space:nowrap}
+.media-tip .mt-copy{background:#E8C476;color:#17130C}
+.media-tip .mt-x{background:transparent;color:rgba(247,240,226,.72);border:1px solid rgba(247,240,226,.26)}
+@media(max-width:430px){.media-tip{font-size:12px;padding:9px 9px 9px 13px;gap:8px}.media-tip.wide{left:10px;right:10px;padding:10px 11px 10px 13px}.media-tip button{padding:8px 12px}}
+@media (prefers-reduced-motion:reduce){.media-tip{transition:none}}
+
 </style>
 </head>
 <body>
@@ -709,7 +726,74 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
       <span class="bgm-ic" aria-hidden="true"><i></i><i></i><i></i></span><span class="bgm-tx">음악 끄기</span>
     </button>
 </header>
-<audio id="bgmAudio" loop preload="auto" autoplay playsinline></audio>
+<audio id="bgmAudio" loop preload="auto" autoplay playsinline webkit-playsinline></audio>
+
+<!-- 인앱 브라우저·자동재생 안내: 한 번 누르면 음악이 나오고, 링크 복사로 크롬·사파리에 열 수 있어요 -->
+<div class="media-tip" id="mediaTip" role="status" aria-live="polite" hidden>
+  <p id="mediaTipText"></p>
+  <span class="mt-acts" id="mediaTipActs" hidden>
+    <button class="mt-copy" id="mediaTipCopy" type="button">링크 복사</button>
+    <button class="mt-x" id="mediaTipClose" type="button">닫기</button>
+  </span>
+</div>
+<script>
+/* 인앱 브라우저·자동재생 안내. 입력한 내용·키는 저장하지 않고, 지금 주소만 복사합니다. */
+(function(){
+  var tip = document.getElementById('mediaTip'), txt = document.getElementById('mediaTipText');
+  var acts = document.getElementById('mediaTipActs'), copyBtn = document.getElementById('mediaTipCopy'), closeBtn = document.getElementById('mediaTipClose');
+  if (!tip || !txt || !acts) return;
+  var ua = navigator.userAgent || '';
+  var inApp = /KAKAOTALK|Instagram|FBAN|FBAV|Line\/|NAVER\(|Daum|Twitter/i.test(ua);
+  var mode = null, hideTimer = null, inAppCard = false;
+  function hide(){
+    clearTimeout(hideTimer);
+    tip.classList.remove('show');
+    setTimeout(function(){ if (!tip.classList.contains('show')) tip.hidden = true; }, 320);
+  }
+  function show(html, withActs, stay){
+    mode = withActs ? 'inapp' : 'bgm';
+    inAppCard = !!withActs;
+    txt.innerHTML = html;
+    acts.hidden = !withActs;
+    copyBtn.textContent = '링크 복사';
+    tip.classList.toggle('wide', !!withActs);
+    tip.hidden = false;
+    requestAnimationFrame(function(){ tip.classList.add('show'); });
+    clearTimeout(hideTimer);
+    if (!stay) hideTimer = setTimeout(hide, 6500);
+  }
+  function close(){ mode = null; inAppCard = false; hide(); }
+  closeBtn.addEventListener('click', function(){ try { sessionStorage.setItem('tarotInappTip','off'); } catch (e) {} close(); });
+  copyBtn.addEventListener('click', function(){
+    var url = location.href;
+    function done(){ txt.innerHTML = '링크를 복사했어요. 오른쪽 위 <b>⋯</b>에서 브라우저로 열거나, 주소창에 붙여 넣어 주세요.'; copyBtn.textContent = '복사했어요'; try { sessionStorage.setItem('tarotInappTip','off'); } catch (e) {} }
+    function manual(){ txt.innerHTML = '주소창의 주소를 길게 눌러 복사한 뒤 <b>크롬·사파리</b>에서 열어 주세요.'; }
+    function legacy(){
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = url; ta.setAttribute('readonly', '');
+        ta.style.cssText = 'position:fixed;top:-120px;left:0;opacity:0';
+        document.body.appendChild(ta); ta.select();
+        var ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        if (ok) done(); else manual();
+      } catch (e) { manual(); }
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, legacy);
+    else legacy();
+  });
+  var hideInApp = false;
+  try { hideInApp = sessionStorage.getItem('tarotInappTip') === 'off'; } catch (e) {}
+  if (inApp && !hideInApp) {
+    show('<b>음성이 막혀요</b> · 브라우저로 열면 루나와 말로 대화하고 음악도 나와요.', true, true);
+  }
+  document.addEventListener('bgmstate', function(e){
+    if (mode === 'inapp') return;
+    if (e.detail === 'playing') { if (mode === 'bgm') close(); }
+    else if (e.detail === 'blocked' && !mode) show('화면을 한 번 누르면 <b>음악</b>이 나와요.', false, false);
+  });
+})();
+</script>
 <script>
 (function(){
   "use strict";
@@ -720,13 +804,15 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
   var btn = document.getElementById("bgmBtn");
   var audio = document.getElementById("bgmAudio");
   if (!btn || !audio) { if (btn) btn.hidden = true; return; }
-  var VOL = 0.4, DUCK = 0.28, on = true, ducked = false, fadeTimer = null;
+  var VOL = 0.4, DUCK = 0.28, on = true, ducked = false, fadeTimer = null, started = false;
   var probe = document.createElement("audio");
   var SRC = (probe.canPlayType && probe.canPlayType('audio/ogg; codecs="opus"') ? "bgm/kingcarrot-tarot-bgm.ogg" : "bgm/kingcarrot-tarot-bgm.mp3") + "?v=20261217-loop2";
   audio.loop = true;
   audio.src = SRC;
   audio.volume = VOL;
   function targetVol(){ return ducked ? DUCK : VOL; }
+  /* 자동재생이 막혔는지 안내 쪽에 알려 줍니다. */
+  function tell(kind){ try { document.dispatchEvent(new CustomEvent('bgmstate', { detail: kind })); } catch (e) {} }
   function setUI(){
     btn.setAttribute("aria-pressed", on ? "true" : "false");
     btn.setAttribute("aria-label", on ? "배경 음악 끄기" : "배경 음악 켜기");
@@ -741,15 +827,25 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
     }, 60);
   }
   function tryPlay(){
-    if (!on || document.hidden) return;
-    audio.volume = targetVol();
+    if (!on || document.hidden || !audio.paused) return;
+    /* 자동재생이 허용된 곳에서는 40%로 바로, 터치로 처음 켜질 때는 0에서 40%로 부드럽게 올립니다. */
+    audio.volume = started ? targetVol() : 0;
     var pr = audio.play();
-    if (pr && pr.catch) pr.catch(function(){ /* 첫 터치에서 다시 시도 */ });
+    if (pr && pr.then) {
+      pr.then(function () {
+        if (!started) { started = true; fadeTo(targetVol()); }
+        tell('playing');
+      }, function () { tell('blocked'); });
+    } else {
+      started = true; audio.volume = targetVol(); tell('playing');
+    }
   }
   setUI();
   tryPlay();
-  ["pointerdown","touchstart","click","keydown"].forEach(function(ev){
-    document.addEventListener(ev, function(){ if (on && audio.paused) tryPlay(); }, {passive:true});
+  /* 인스타·카카오 인앱 브라우저는 터치 없이 소리를 막으므로, 화면 어디를 처음 누르는 순간 바로 켭니다.
+     capture로 먼저 받아 다른 버튼·링크 동작에도 음악이 같이 시작됩니다. */
+  ["pointerdown","touchstart","touchend","mousedown","click","keydown","wheel","scroll"].forEach(function(ev){
+    document.addEventListener(ev, function(){ if (on && (audio.paused || audio.ended)) tryPlay(); }, {passive:true, capture:true});
   });
   btn.addEventListener("click", function(e){
     e.stopPropagation();
