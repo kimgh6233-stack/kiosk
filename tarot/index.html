@@ -161,7 +161,7 @@ img{display:block;max-width:100%}
 .nav-links a b{font-size:9.5px;color:var(--gold);opacity:.85;font-weight:600;letter-spacing:.1em}
 .nav-links a:hover{color:#fff}
 .nav-cta{display:none;padding:10px 18px;font-size:12px}
-@media(min-width:820px){.nav-links{display:flex}.nav-cta{display:inline-flex}}
+@media(min-width:820px){.nav-links{display:flex}.nav-cta{display:inline-flex}.bgm-btn{margin-left:0}}
 
 /* ───────────────── HERO ───────────────── */
 .bokeh{position:absolute;inset:0;overflow:hidden;pointer-events:none}
@@ -607,7 +607,7 @@ img{display:block;max-width:100%}
 #luna-sheet .lg-form input:focus{border-color:rgba(245,226,180,.7)!important}
 #luna-sheet .lg-chips button{border-color:rgba(245,226,180,.28)!important;color:#D8D2C2!important}
 
-.bgm-btn{display:inline-flex;align-items:center;flex:none;position:relative;z-index:50;margin-left:2px;border:1px solid rgba(245,226,180,.55);background:rgba(10,34,34,.42);color:#F7E7BE;border-radius:999px;padding:7px 12px;font-size:12.5px;font-weight:600;line-height:1.35;white-space:nowrap;text-shadow:0 1px 8px rgba(6,24,24,.6)}
+.bgm-btn{display:inline-flex;align-items:center;flex:none;position:relative;z-index:50;margin-left:auto;border:1px solid rgba(245,226,180,.55);background:rgba(10,34,34,.42);color:#F7E7BE;border-radius:999px;padding:7px 12px;font-size:12.5px;font-weight:600;line-height:1.35;white-space:nowrap;text-shadow:0 1px 8px rgba(6,24,24,.6)}
 .bgm-btn.on{background:rgba(223,189,105,.34);border-color:rgba(245,226,180,.65)}
 
 /* 아이폰 안정화: 고정 블러와 상시 애니메이션 부담을 줄입니다 */
@@ -648,7 +648,6 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
     </svg>
     <b>kingcarrot<em>타로</em></b>
   </a>
-  <button type="button" class="bgm-btn" id="bgmBtn" aria-pressed="false">♪ BGM 켜기</button>
   <nav class="nav-links" aria-label="섹션">
     <a href="#sanctuary"><b>01</b>무료 3장 뽑기</a>
     <a href="#sample"><b>02</b>리딩 맛보기</a>
@@ -656,6 +655,7 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
     <a href="#series"><b>04</b>시리즈</a>
   </nav>
   <a class="btn solid nav-cta" href="#sanctuary">무료로 뽑아 보기</a>
+  <button type="button" class="bgm-btn" id="bgmBtn" aria-pressed="false">♪ BGM 켜기</button>
 </header>
 
 <main id="top">
@@ -1251,9 +1251,9 @@ function bell(m,t){
 }
 function scheduleChord(i,t){
  var ch=chords[i%chords.length];var first=(chordIdx===0&&t<ctx.currentTime+1);
- ch.forEach(function(m,j){voice(m,t,7.2,j===0?.058:.044,'triangle',first?.18:1.1)});
- voice(ch[0]-12,t,6.8,.048,'sine',first?.15:1.0);
- bell(ch[2]+12,t+(first?.02:.35));
+ ch.forEach(function(m,j){voice(m,t,7.2,j===0?.075:.055,'triangle',first?.05:1.1)});
+ voice(ch[0]-12,t,6.8,.06,'sine',first?.05:1.0);
+ bell(ch[2]+12,t+(first?0:.35));if(first)bell(ch[3]+12,t+.18);
  bell(ch[3]+12,t+2.9);
  if(i%2===0)bell(ch[1]+24,t+4.05);
 }
@@ -1279,19 +1279,26 @@ btn.addEventListener('click',function(){
    master=ctx.createGain();master.gain.value=0;
    var comp=ctx.createDynamicsCompressor(),delay=ctx.createDelay(1),fb=ctx.createGain(),wet=ctx.createGain();
    delay.delayTime.value=.42;fb.gain.value=.26;wet.gain.value=.16;
-   master.connect(comp);comp.connect(ctx.destination);
+   master.connect(comp);
+   /* 아이폰 무음 스위치에서도 들리게 미디어 요소로 내보냅니다. */
+   try{
+    var dest=ctx.createMediaStreamDestination();comp.connect(dest);
+    var el=document.createElement('audio');el.setAttribute('playsinline','');el.srcObject=dest.stream;
+    window.__bgmEl=el;
+   }catch(e){comp.connect(ctx.destination)}
    master.connect(delay);delay.connect(fb);fb.connect(delay);delay.connect(wet);wet.connect(comp);
   }
+  if(window.__bgmEl){try{var pr=window.__bgmEl.play();if(pr&&pr.catch)pr.catch(function(){})}catch(e){}}
   /* 아이폰 소리 잠금 해제: 누른 순간 무음 버퍼를 재생하고 resume이 끝난 뒤 예약합니다. */
   try{var ub=ctx.createBuffer(1,1,22050),us=ctx.createBufferSource();us.buffer=ub;us.connect(ctx.destination);us.start(0)}catch(e){}
   gen++;var myGen=gen;
   var startBgm=function(){
    if(!on||myGen!==gen)return;
-   var t=ctx.currentTime;master.gain.cancelScheduledValues(t);master.gain.setValueAtTime(master.gain.value,t);master.gain.linearRampToValueAtTime(ducked?.68:.95,t+.25);
+   var t=ctx.currentTime;master.gain.cancelScheduledValues(t);master.gain.setValueAtTime(master.gain.value,t);master.gain.setValueAtTime(ducked?.68:.95,t);
    chordIdx=0;nextChord=t+.01;scheduler(myGen);
   };
-  if(ctx.state!=='running'){try{ctx.resume()}catch(e){}}
   startBgm();
+  if(ctx.state!=='running'){try{var rp=ctx.resume();if(rp&&rp.then)rp.then(function(){if(window.__bgmEl)window.__bgmEl.play().catch(function(){})})}catch(e){}}
  }else stopAll();
 });
 document.addEventListener('pointerdown',function(){if(on&&ctx&&ctx.state!=='running')ctx.resume()});
