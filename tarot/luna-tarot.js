@@ -96,21 +96,23 @@
 
   /* ───────────────────────── 안내 문구 ───────────────────────── */
   var SAY = {
-    price: '1장 5,000원은 질문 하나를 카드 한 장으로 짧게 봐 드려요. 3장 8,000원은 지금 흐름과 조언까지, 5장 12,000원은 속마음과 앞으로의 흐름까지 깊게 봐 드려요. 고민이 하나면 1장, 갈래가 여럿이면 3장이나 5장이 좋아요.',
-    pay: '결제는 크몽 안전결제로만 받아요. 아직 승인 전이라 결제는 열려 있지 않고, 지금은 무료 3장 뽑기로 먼저 만나 보실 수 있어요. 열리면 크몽에서 결제하고 1~10번 중 끌리는 번호를 골라 주시면, 24시간 안에 크몽 메시지로 리딩을 보내 드려요. 계좌 이체로 따로 받지는 않아요.',
+    price: '1장 5,000원은 질문 하나를 카드 한 장으로 짧게 봐 드려요. 3장 8,000원은 지금 흐름과 조언까지, 5장 12,000원은 속마음과 앞으로의 흐름까지 깊게 봐 드려요. 고민이 하나면 1장, 갈래가 여럿이면 3장이나 5장이 좋아요. 3장 8,000원과 5장 12,000원 리딩을 결제하시면 대파 AI를 배정해 드려요.',
+    pay: '결제는 크몽 안전결제로만 받아요. 아직 승인 전이라 결제는 열려 있지 않고, 지금은 무료 3장 뽑기로 먼저 만나 보실 수 있어요. 열리면 크몽에서 결제하고 1~10번 중 끌리는 번호를 골라 주시면, 24시간 안에 크몽 메시지로 리딩을 보내 드려요. 계좌 이체로 따로 받지는 않아요. 3장 8,000원과 5장 12,000원 리딩 결제 시 대파 AI를 배정해 드려요.',
     howmany: '1~10번 중에 마음이 가는 번호를 골라 주세요. 결제한 장수만큼 그 카드를 봐 드려요. 1장이면 한 번, 3장이면 세 번 고르시면 돼요.',
     free: '지금은 무료예요. 눈을 감고 마음에 떠오르는 걸 하나 정한 다음, 세 장 중 끌리는 카드를 눌러 보세요. 가입도 결제도 필요 없어요.',
     when: '번호를 보내 주시면 24시간 안에 크몽 메시지로 도착해요. 보통은 그보다 훨씬 빨라요.',
     refund: '환불은 크몽 규정을 따라요. 리딩을 시작하기 전이면 크몽 주문 내역에서 취소할 수 있어요. 그리고 이건 재미로 보는 타로예요. 의료·법률·투자 조언이 아니니까 중요한 결정은 스스로, 전문가와 함께하세요.',
     series: '아침 7시 오늘의 행운타로, 밤 10시 연애·인연 타로가 인스타 @tonight.animaltarot에 올라가고, 유튜브 kingcarrot타로에서 다시 볼 수 있어요.',
     cards: '동물 카드 10종이에요. 하얀 늑대부터 공작까지, 고른 번호의 동물 카드로 그날의 마음을 읽어 드려요.',
-    me: '저는 타로 웹사이트 안내 AI 루나예요 🌙 금액, 결제 수단, 카드 고르는 법을 물어봐 주세요!',
+    me: '안녕하세요. 저는 대파 AI 루나예요 🌙 이 타로 웹사이트에서 안내를 맡고 있어요. 금액, 결제 수단, 카드 고르는 법을 물어봐 주세요!',
+    daepa: '저 같은 AI를 대파 AI라고 해요. 저는 대파 AI 루나예요. 화면 안에서 스스로 움직이고 표정을 지으며, 맡은 자리에서 안내하고 도와드리는 살아 있는 AI예요. 3장 리딩 8,000원 또는 5장 리딩 12,000원을 크몽에서 결제하시면 대파 AI를 배정해 드려요.',
     notify: '아직 크몽 승인 전이라 결제는 열려 있지 않아요. 🔔 오픈 소식 받기 버튼을 누르시면 인스타 @tonight.animaltarot로 이동해요. 팔로우해 두시면 리딩이 열리는 즉시 피드·스토리로 알려드리고, 댓글로 참여해 주신 분 중 선착순 25명에게는 오픈 DM도 보내 드려요.',
-    away: '저는 타로 웹사이트 안내 AI 루나예요 🌙 금액, 결제 수단, 카드 고르는 법을 물어봐 주세요!'
+    away: '저는 대파 AI 루나예요 🌙 금액, 결제 수단, 카드 고르는 법, 대파 AI가 무엇인지 물어봐 주세요!'
   };
 
   /* 질문 → 답. 위에서부터 먼저 맞는 것을 씁니다. */
   var INTENTS = [
+    { id: 'daepa', re: /(대파|동치미|살아있는ai|살아있는인공지능)/, text: SAY.daepa, face: 'happy', scroll: '#daepa-assign', spot: '#daepa-assign' },
     { id: 'price',   re: /(금액|가격|비용|얼마|원이에요|원인가|차이|다른점|뭐가달라|5,?000|8,?000|12,?000)/, text: SAY.price,   face: 'think', scroll: '#price', spot: '#price' },
     { id: 'pay',     re: /(결제|수단|계좌|입금|이체|주문|구매|크몽|안전결제|어떻게사|살수있|결재)/,              text: SAY.pay,     face: 'think', scroll: '#pay',   spot: '#pay' },
     { id: 'howmany', re: /(몇장|장수|몇번|번호|고르는|어떻게고르|몇개|장으로)/,                                  text: SAY.howmany, face: 'think', scroll: '#pay',   spot: '#pay' },
@@ -1010,13 +1012,14 @@
     '<div class="lg-grab"></div>' +
     '<div class="lg-head">' +
       '<img alt="루나" data-face>' +
-      '<div><p class="lg-k">LUNA · TAROT GUIDE</p><p class="lg-t">무엇을 도와드릴까요?</p></div>' +
+      '<div><p class="lg-k">대파 AI 루나 · TAROT GUIDE</p><p class="lg-t">무엇을 도와드릴까요?</p></div>' +
       '<button type="button" class="lg-x" data-act="close" aria-label="닫기">✕</button>' +
     '</div>' +
     '<div class="lg-answer" id="lg-answer" hidden aria-live="polite"></div>' +
     '<div class="lg-list">' +
       '<button type="button" class="lg-item" data-act="price"><span class="e">🔮</span><span class="tx"><b>타로 결제 금액 &amp; 카드 설명</b><i>1장·3장·5장, 뭐가 다른가요?</i></span><span class="go">›</span></button>' +
       '<button type="button" class="lg-item" data-act="pay"><span class="e">💳</span><span class="tx"><b>결제 수단 &amp; 주문 방법</b><i>크몽 안전결제 · 24시간 안에</i></span><span class="go">›</span></button>' +
+      '<button type="button" class="lg-item" data-act="daepa"><span class="e">🌙</span><span class="tx"><b>대파 AI가 뭐예요?</b><i>저는 대파 AI 루나예요</i></span><span class="go">›</span></button>' +
       '<button type="button" class="lg-item" data-act="free"><span class="e">🃏</span><span class="tx"><b>오늘의 무료 3장 뽑기</b><i>가입 없이, 지금 바로</i></span><span class="go">›</span></button>' +
     '</div>' +
     '<div class="lg-voice">' +
@@ -1029,6 +1032,7 @@
       '<button type="submit">묻기</button>' +
     '</form>' +
     '<div class="lg-chips">' +
+      '<button type="button" data-q="대파 AI가 뭐야?">대파 AI</button>' +
       '<button type="button" data-q="금액이 얼마예요?">금액</button>' +
       '<button type="button" data-q="결제는 어떻게 해요?">결제 방법</button>' +
       '<button type="button" data-q="몇 장 골라요?">몇 장</button>' +
@@ -1036,7 +1040,7 @@
       '<button type="button" data-q="오픈하면 알려줘">오픈 알림</button>' +
       '<button type="button" data-q="환불 되나요?">환불</button>' +
     '</div>' +
-    '<p class="lg-foot">저는 타로 안내만 해요 🌙<button type="button" data-act="hide">루나 잠시 숨기기</button></p>';
+    '<p class="lg-foot">저는 대파 AI 루나예요 🌙<button type="button" data-act="hide">루나 잠시 숨기기</button></p>';
   document.body.appendChild(sheet);
 
   var answerEl = sheet.querySelector('#lg-answer');
@@ -1120,7 +1124,9 @@
   var recognizer = null;
   var micWatch = null;
 
-  function micFail(msg) {
+  var isKakao = /KAKAOTALK/i.test(navigator.userAgent || '');
+  function chromeGuide() { return '카카오톡 안에서는 음성이 막힐 수 있어요. 오른쪽 위 메뉴에서 크롬으로 열거나, 링크를 복사해 크롬 주소창에 붙여 넣어 열어 주세요. 크롬에서는 저를 두 번 터치하면 말씀하세요라고 대답하고 바로 들어요.'; }
+  function micFail(msg) { if (isKakao) msg = chromeGuide();
     state(msg);
     micBtn.classList.remove('on');
     setFace('sad');
@@ -1163,7 +1169,7 @@
     if (!SR) {
       if (listenStandalone) {
         listenStandalone = false;
-        say('여기서는 음성이 막혀 있어요. 글로 물어봐 주세요', 3600);
+        say(isKakao ? '카카오톡에서는 음성이 막혀 있어요. 크롬으로 열어 주세요' : '여기서는 음성이 막혀 있어요. 글로 물어봐 주세요', 5200);
         openSheet();
       }
       micFail('여기서는 음성 인식이 막혀 있어요. 아래 칸에 글로 물어봐 주세요.');
@@ -1307,6 +1313,7 @@
     if (act === 'close') closeSheet();
     else if (act === 'price') respond(SAY.price, '#price', '#price', 'think');
     else if (act === 'pay') respond(SAY.pay, '#pay', '#pay', 'think');
+    else if (act === 'daepa') respond(SAY.daepa, '#daepa-assign', '#daepa-assign', 'happy');
     else if (act === 'free') respond(SAY.free, '#sanctuary', '#drawStage', 'happy');
     else if (act === 'mic') { stopSpeak(); listenRetry = 0; startListening(); }
     else if (act === 'sound') {

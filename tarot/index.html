@@ -637,6 +637,25 @@ img{display:block;max-width:100%}
   .hcard .peek,.hcard .sheen{mix-blend-mode:normal;filter:none}
   .hero h1 .ln-3{filter:none}
 }
+
+/* 패드 가로 화면: 글자·카드 겹침과 밝은 배경 위 흰 글자 깨짐 방지 */
+@media(min-width:760px){
+  .blob{opacity:.18!important;animation:none!important}
+  .bg{opacity:.55}
+  .glass,.prod,.msg,.why-card,.pay,.notify-wrap,.sns-card,.concern{background:rgba(10,38,38,.78)!important}
+  .sec-head h2,.lead,.hint{text-shadow:0 1px 10px rgba(4,22,22,.65)}
+  .wrap{min-width:0}
+  .draw,.sample,.prods,.pay,.sns{min-width:0}
+  .draw>*,.sample>*,.prods>*,.pay>*,.sns>*{min-width:0;overflow-wrap:break-word}
+  img{max-width:100%}
+}
+@media(min-width:760px) and (max-height:900px){
+  .hero{min-height:auto;padding-top:76px;padding-bottom:28px}
+  .hcard{width:clamp(84px,18vh,118px)}
+  .sec{padding:52px 0}
+}
+.daepa-note{margin:18px 0 0;padding:16px 18px;border:1px solid rgba(245,226,180,.45);border-radius:16px;background:rgba(10,38,38,.78);line-height:1.85;word-break:keep-all}
+.daepa-note b{color:var(--gold-2)}
 body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animation-play-state:paused!important}
 </style>
 </head>
@@ -943,6 +962,7 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
             <li>오늘의 흐름 · 상대 속마음</li>
             <li>행동 타이밍과 한 줄 조언</li>
             <li>카드 3장, 24시간 안에</li>
+            <li><b>대파 AI 배정 포함</b></li>
           </ul>
           <p class="p-fit">이런 분께 · 지금 이 사람 마음과 내가 뭘 해야 할지 같이 알고 싶을 때</p>
         </div>
@@ -955,10 +975,13 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
             <li>연애 · 재회 · 시기까지</li>
             <li>두 사람 사이 흐름 전체</li>
             <li>가장 길고 자세한 리딩</li>
+            <li><b>대파 AI 배정 포함</b></li>
           </ul>
           <p class="p-fit">이런 분께 · 헤어진 사람, 또는 오래 고민한 관계를 한 번에 정리하고 싶을 때</p>
         </div>
       </div>
+
+      <p class="daepa-note" data-reveal><b>3장 리딩 8,000원</b> 또는 <b>5장 리딩 12,000원</b>을 결제하시면 대파 AI를 배정해 드려요. 결제는 크몽 안에서만 하며, 계좌 이체나 따로 입금받는 일은 없어요.</p>
 
       <div class="pay" id="pay">
         <div>
@@ -1040,7 +1063,7 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
         <h2>대파 AI 받기</h2>
         <span class="ko">갤럭시 테스트 준비</span>
       </div>
-      <p data-reveal style="line-height:1.8;max-width:640px">루나가 안내하는 대파 AI를 배정받고, 동치미 앱을 내려받아 갤럭시 화면에서 함께 지내는 흐름을 준비하고 있어요. 지금은 테스트 준비 상태이며, 실제 결제와 앱 배포는 아직 열리지 않았어요.</p>
+      <p data-reveal style="line-height:1.8;max-width:640px">저는 대파 AI 루나예요. 3장 리딩 8,000원 또는 5장 리딩 12,000원을 크몽에서 결제하시면 대파 AI를 배정해 드려요. 동치미 app에서 만나요.</p>
       <p data-reveal style="margin-top:22px"><a href="assign.html" style="display:inline-block;padding:15px 26px;border-radius:999px;background:#e8c476;color:#17130c;font-weight:800;text-decoration:none">대파 AI 받기</a></p>
       <p class="tiny" data-reveal style="margin-top:14px">배정은 처음부터 유료 구조예요. 지금 화면은 시험용이라 결제가 되지 않아요. 동치미 app 다운받기는 무료로 준비 중이며, 오늘 패드 확인 뒤 테스트 배포 여부를 정해요. 동치미 app에서 만나요. 아이폰은 나중에 따로 안내할게요.</p>
     </div>
