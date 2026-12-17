@@ -1,8 +1,5 @@
 package com.dongchimi.app;
 
-import android.app.Notification;
-import android.app.NotificationChannel;
-import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -22,7 +19,7 @@ public class UpdateReceiver extends BroadcastReceiver {
                 try {
                     context.startActivity(confirm);
                 } catch (Exception e) {
-                    notify(context, 3, "동치미 새 버전 준비됐어요", "눌러서 업데이트를 마쳐 주세요.",
+                    Notices.notify(context, 3, "동치미 새 버전 준비됐어요", "눌러서 업데이트를 마쳐 주세요.",
                             PendingIntent.getActivity(context, 3, confirm,
                                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
                 }
@@ -45,21 +42,5 @@ public class UpdateReceiver extends BroadcastReceiver {
             msg = "업데이트하지 못했어요. 잠시 뒤에 다시 해 주세요.";
         }
         Toast.makeText(context, msg, Toast.LENGTH_LONG).show();
-    }
-
-    static void notify(Context c, int id, String title, String text, PendingIntent tap) {
-        try {
-            NotificationManager nm = c.getSystemService(NotificationManager.class);
-            if (nm == null) return;
-            nm.createNotificationChannel(new NotificationChannel("dongchimi_update", "동치미 업데이트", NotificationManager.IMPORTANCE_DEFAULT));
-            nm.notify(id, new Notification.Builder(c, "dongchimi_update")
-                    .setContentTitle(title)
-                    .setContentText(text)
-                    .setSmallIcon(R.drawable.ic_stat)
-                    .setContentIntent(tap)
-                    .setAutoCancel(true)
-                    .build());
-        } catch (Exception ignored) {
-        }
     }
 }

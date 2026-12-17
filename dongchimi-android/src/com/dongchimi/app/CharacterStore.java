@@ -60,7 +60,7 @@ public final class CharacterStore {
             new Character("fox", "여우 후드", "다듬은 보석처럼 눈치 빠르고 섬세한 성향", "#e07a3f", R.drawable.char_fox, "신금"),
             new Character("mouse", "쥐 후드", "큰 물처럼 넓게 보고 기회를 잡는 성향", "#8a8f98", R.drawable.char_mouse, "임수"),
             new Character("owl", "부엉이 후드", "빗물처럼 차분히 스며들어 기억하는 성향", "#7a5a3c", R.drawable.char_owl, "계수"),
-            new Character("bear", "곰 후드", "곁에서 천천히 챙기는 성향", "#8b5e3c", R.drawable.char_bear, null),
+            new Character("bear", "곰 후드", "느긋하게 기다리며 하나씩 챙기는 성향", "#8b5e3c", R.drawable.char_bear, null),
             new Character("deer", "사슴 후드", "조용히 다가와 귀 기울이는 성향", "#a67c52", R.drawable.char_deer, null),
             new Character("cat", "고양이 후드", "호기심 많고 재빠른 성향", "#7d7f86", R.drawable.char_cat, null),
             new Character("dog", "강아지 후드", "곁에서 믿음직하게 지키는 성향", "#d9a441", R.drawable.char_dog, null),

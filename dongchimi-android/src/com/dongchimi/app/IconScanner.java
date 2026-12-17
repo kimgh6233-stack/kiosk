@@ -25,6 +25,20 @@ import java.util.Set;
  */
 public class IconScanner extends AccessibilityService {
 
+    // ───────── 동의 ─────────
+    private static volatile boolean consented;
+
+    static boolean hasConsent(Context c) {
+        return c.getSharedPreferences("dongchimi_pet", 0).getBoolean("a11y_consent", false);
+    }
+
+    static void setConsent(Context c, boolean yes) {
+        c.getSharedPreferences("dongchimi_pet", 0).edit().putBoolean("a11y_consent", yes).apply();
+        consented = yes;
+        if (!yes) clearBlocks();
+    }
+
+
     private static volatile List<Rect> blocks = Collections.emptyList();
     private static volatile long updatedAt = 0;
     private static volatile boolean onHome = false;
@@ -36,17 +50,26 @@ public class IconScanner extends AccessibilityService {
 
     /** 최근 4초 안에 읽은 아이콘 자리. 홈 화면이 아니거나 오래됐으면 빈 목록. */
     public static List<Rect> blocks() {
-        if (!onHome || System.currentTimeMillis() - updatedAt > 4000) return Collections.emptyList();
+        if (simBlocks != null) return simBlocks;
+        if (!onHome || android.os.SystemClock.uptimeMillis() - updatedAt > 4000) return Collections.emptyList();
         return blocks;
     }
 
     public static boolean isOnHome() {
-        return onHome && System.currentTimeMillis() - updatedAt < 4000;
+        return onHome && android.os.SystemClock.uptimeMillis() - updatedAt < 4000;
     }
 
     public static boolean isConnected() {
-        return instance != null;
+        return simBlocks != null || (instance != null && consented);
     }
+
+    static void clearBlocks() {
+        blocks = Collections.emptyList();
+        onHome = false;
+    }
+
+    /** 시뮬레이션 전용: 실제 홈 화면 대신 정해 둔 아이콘 자리를 쓴다. 앱에서는 늘 null. */
+    static volatile List<Rect> simBlocks = null;
 
     /** 설정에서 켜져 있는지 (서비스가 아직 연결 전이어도 알 수 있게). */
     public static boolean isEnabled(Context c) {
@@ -64,6 +87,7 @@ public class IconScanner extends AccessibilityService {
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
+        consented = hasConsent(this);
         instance = this;
         launchers = findLaunchers();
         queueScan();
@@ -85,7 +109,7 @@ public class IconScanner extends AccessibilityService {
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent e) {
-        if (e == null) return;
+        if (e == null || !consented) return;           // 앱 안에서 동의하지 않았으면 아무것도 읽지 않는다
         CharSequence pkg = e.getPackageName();
         if (pkg != null && pkg.toString().equals(getPackageName())) return;   // 딸기 자신의 움직임은 무시
         if (pkg != null && launchers != null && !launchers.contains(pkg.toString())
@@ -123,7 +147,7 @@ public class IconScanner extends AccessibilityService {
         if (!home) {
             onHome = false;
             blocks = Collections.emptyList();
-            updatedAt = System.currentTimeMillis();
+            updatedAt = android.os.SystemClock.uptimeMillis();
             return;
         }
         float d = getResources().getDisplayMetrics().density;
@@ -131,7 +155,7 @@ public class IconScanner extends AccessibilityService {
         collect(root, found, d, 0);
         blocks = Collections.unmodifiableList(found);
         onHome = true;
-        updatedAt = System.currentTimeMillis();
+        updatedAt = android.os.SystemClock.uptimeMillis();
         // 홈 화면에 가만히 있어도 자리가 낡지 않도록 2.5초마다 다시 읽는다
         handler.removeCallbacks(rescan);
         handler.postDelayed(rescan, 2500);

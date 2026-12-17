@@ -5,3 +5,5 @@ signing/*
 *.pass
 keypass*
 __pycache__/
+# 클라우드 키로 서명한 플레이 빌드는 올리지 않는다 (서명은 구름이 키로 통일)
+release/play/
