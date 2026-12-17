@@ -392,15 +392,15 @@
      빠른 걸음은 뛰기 그림이 아니라 걷기 그림을 더 자주 넘기는 단계입니다. */
   var PACES = {
     walk:  { id: 'walk',  label: '천천히 걷기', from: 0,   under: 150,
-             speedFrom: 115, speedTo: 165, accelFrom: 320, accelTo: 460,
+             speedFrom: 66,  speedTo: 98,  accelFrom: 170, accelTo: 250,
              stride: 62,  bob: 2.6, roll: 1.4, squash: 0.022, leanMax: 2.2,
              turnMs: 85, creepMs: 90, runRows: false },
     brisk: { id: 'brisk', label: '빠른 걸음',   from: 150, under: 340,
-             speedFrom: 185, speedTo: 285, accelFrom: 520, accelTo: 720,
+             speedFrom: 106, speedTo: 178, accelFrom: 290, accelTo: 420,
              stride: 88,  bob: 4.6, roll: 2.1, squash: 0.036, leanMax: 2.9,
              turnMs: 75, creepMs: 80, runRows: false },
     run:   { id: 'run',   label: '뛰어가기',    from: 340, under: 720,
-             speedFrom: 320, speedTo: 470, accelFrom: 800, accelTo: 980,
+             speedFrom: 190, speedTo: 282, accelFrom: 450, accelTo: 560,
              stride: 130, bob: 8.0, roll: 3.0, squash: 0.052, leanMax: 3.8,
              turnMs: 65, creepMs: 70, runRows: true }
   };
@@ -1926,6 +1926,7 @@
   }
 
   function act() {
+    if (typeof lastScrollAt !== 'undefined' && Date.now() - lastScrollAt < 4500) return;  /* 스크롤 직후 점프·자율 행동 금지 */
     if (stayMode || payHidden) return;   /* 만진 뒤 1분 동안은 자리 이동 없음 */
     if (isMoving() || arcRaf) return;    /* 목적지 도착까지는 새 행동으로 끊지 않음 */
     if (Date.now() < dwellUntil) return; /* 도착 뒤 잠시 머무름 */
@@ -2180,10 +2181,10 @@
     var from = { x: pos.x, y: pos.y };
     var dx = target.x - from.x, dy = target.y - from.y;
     var dist = Math.sqrt(dx * dx + dy * dy);
-    var dur = Math.max(200, Math.min(340, dist * 0.8));  /* 150px면 약 200ms, 즉시 비켜남 */
-    gaitPace = paceForDist(500, 'run', 1); gaitRun = true;
+    var dur = Math.max(480, Math.min(1150, dist * 3.4));  /* 점프하지 않고 걷기·빠른 걸음으로 비켜남 */
+    gaitPace = paceForDist(dist, null, 0); gaitRun = gaitPace.runRows;
     phase = 'evade';
-    turnStepToward(headingFor(dx, dy), 36);
+    turnStepToward(headingFor(dx, dy), 75);
     var t0 = 0;
     function frame(ts) {
       if (my !== evadeSeq) { evadeRaf = 0; return; }
@@ -2192,12 +2193,12 @@
       var e = 1 - Math.pow(1 - p, 3);                    /* 처음 빠르게, 착지 부드럽게 */
       pos.x = from.x + dx * e;
       pos.y = from.y + dy * e;
-      var hop = 0; /* 스크롤할 때 점프하지 않음 */
+      /* 스크롤 비켜나기는 점프가 아닙니다. 발은 땅에 붙이고 걸어서만 옮깁니다. */
       if (posture === 'quad') {
         gaitPhase += (dist * (e - (frame.prevE || 0))) / gaitPace.stride;
-        gaitPoseFromPhase(); airLift = hop; renderGait();
+        gaitPoseFromPhase(); airLift = 0; renderGait();
       } else {
-        petBtn.style.transform = 'translateY(' + (-hop).toFixed(1) + 'px)';
+        petBtn.style.transform = '';
       }
       frame.prevE = e;
       applyFramePos();
@@ -2213,14 +2214,9 @@
     if (document.hidden || busy || sheetOpen || reduceMotion || payHidden) return;
     if (typeof recognizer !== 'undefined' && recognizer) return;  /* 듣는 중에는 자리 유지 */
     if (phase === 'evade') return;   /* 비켜나는 중에는 목적지를 바꾸지 않음 */
-    var wasHome = !!evadeHome;
-    if (!evadeHome) { evadeHome = { x: pos.x, y: pos.y }; evadeTouchSeq = userTapSeq; }
+    if (evadeHome) return;  /* 한 번 비켜나면 스크롤이 멈출 때까지 다시 움직이지 않음(점프점프 방지) */
+    evadeHome = { x: pos.x, y: pos.y }; evadeTouchSeq = userTapSeq;
     var feet = curFeet();
-    /* 이미 비켜난 뒤에는 지금 자리가 비어 있으면 다시 재지 않습니다(스크롤 중 끊김 방지). */
-    if (wasHome) {
-      var curNow = coverAt(feet.x, feet.y);
-      if (curNow.ctl <= 240 && curNow.text <= 1700) return;
-    }
     var W = window.innerWidth, H = window.innerHeight;
     var xs = [54, W - 54];
     var ys = [feet.y, H - 76, Math.max(200, H * 0.45)];
@@ -2306,26 +2302,60 @@
     if (root.contains(e.target) || sheet.contains(e.target)) return;
     lookAtPoint(e.clientX, e.clientY);
   }, { passive: true });
-  function reactToCard(el) {
-    if (!el || busy || sheetOpen || payHidden || reduceMotion) return;
+  var pendingCardEl = null, pendingCardTimer = null;
+  function cardSideTarget(el) {
     var r = el.getBoundingClientRect();
-    if (r.bottom < 0 || r.top > window.innerHeight) return;
+    var W = window.innerWidth, H = window.innerHeight;
+    /* 카드 바로 옆: 몸 중심이 카드 가장자리에서 38px, 발은 카드 아래쪽과 나란히 */
+    var goRight = (W - r.right) >= r.left;
+    var sideX = goRight ? r.right + 38 : r.left - 38;
+    sideX = Math.max(54, Math.min(W - 54, sideX));
+    var feetY = Math.max(170, Math.min(H - 64, r.bottom - 4));
+    return { x: sideX, y: feetY, rect: r };
+  }
+  function cardVisible(el) {
+    var r = el.getBoundingClientRect();
+    return r.bottom > 90 && r.top < window.innerHeight - 90 && r.right > 0 && r.left < window.innerWidth;
+  }
+  function approachCard(el) {
+    if (!el || busy || sheetOpen || payHidden || reduceMotion) return;
+    if (!cardVisible(el)) {  /* 카드가 화면 밖에 있으면 무리해서 가지 않고, 보일 때 다가감 */
+      pendingCardEl = el;
+      clearTimeout(pendingCardTimer);
+      pendingCardTimer = setTimeout(function () { approachCard(el); }, 600);
+      return;
+    }
+    pendingCardEl = null;
     aliveQuietUntil = Date.now() + 30000;
-    lookAtPoint(r.left + r.width / 2, r.top + r.height / 2);
-    var sideX = r.left > window.innerWidth / 2 ? Math.max(54, r.left - 30) : Math.min(window.innerWidth - 54, r.right + 30);
-    var feetY = Math.min(window.innerHeight - 72, Math.max(150, r.bottom + 8));
+    var t = cardSideTarget(el);
+    lookAtPoint(t.rect.left + t.rect.width / 2, t.rect.top + t.rect.height / 2);
     setTimeout(function () {
-      if (busy || sheetOpen || payHidden) return;
-      var p = clampXY(feetXY(sideX, feetY));
+      if (busy || sheetOpen || payHidden || !cardVisible(el)) { pendingCardEl = el; return; }
+      var t2 = cardSideTarget(el);  /* 이동 직전 카드 위치를 다시 재서 바로 옆에 섬 */
+      var p = clampXY(feetXY(t2.x, t2.y));
       moveTo(p.x, p.y, null, null, function () {
-        lookAtPoint(r.left + r.width / 2, r.top + r.height / 2);
+        var r2 = el.getBoundingClientRect();
+        lookAtPoint(r2.left + r2.width / 2, r2.top + r2.height / 2);
         root.classList.remove('lg-tap'); void root.offsetWidth; root.classList.add('lg-tap');
         setFace('happy');
         say(aliveCardLines[aliveCardLineAt++ % aliveCardLines.length], 2400);
         setTimeout(function () { if (!busy && !sheetOpen) setFace('idle'); }, 2600);
       });
-    }, 60);
+    }, 260);
   }
+  function reactToCard(el) { approachCard(el); }
+  /* 스크롤이 멈춘 뒤 열린 카드가 보이면 카드 바로 옆으로 다시 다가감 */
+  var cardScrollTimer = null;
+  window.addEventListener('scroll', function () {
+    clearTimeout(cardScrollTimer);
+    cardScrollTimer = setTimeout(function () {
+      var el = pendingCardEl || document.querySelector('.pick.is-picked');
+      if (!el || busy || sheetOpen || payHidden || isMoving() || !cardVisible(el)) return;
+      var t = cardSideTarget(el), feet = curFeet();
+      var dx = t.x - feet.x, dy = t.y - feet.y;
+      if (Math.sqrt(dx * dx + dy * dy) > 130) approachCard(el);
+    }, 750);
+  }, { passive: true });
   if (window.MutationObserver) {
     var cardObserver = new MutationObserver(function (records) {
       records.forEach(function (rec) {
