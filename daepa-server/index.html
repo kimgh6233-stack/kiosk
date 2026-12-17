@@ -1031,21 +1031,31 @@ function speedProfile(p){p=Math.max(0,Math.min(1,p));return 0.16+0.84*Math.sin(M
    마지막 칸부터 천천히 출발해 완전히 멈추지 않음, 이동 중 방향 고정, 속도 적분으로 매 프레임 조금씩,
    최근 두 행동 제외·최소 이동 130px·도착 뒤 5.6초 이상 머무름으로 왕복 억제. */
 var MOTION={turnStepMs:95,turnCreepSpeed:30,dwellMs:6500,minTravelPx:150,recentExclude:2,accel:240,decel:460,brakeDecel:520,
-  maxSpeed:{walk:76,run:112,fly:238}}; /* 유리는 토끼 깡충 속도표 */
+  /* 거리별 3단계 (2026-12-17 사용자 지시): ≤200px 천천히 걷기, 201~450px 빠른 걸음, >450px 뛰어가기.
+     클릭 이동에서 날지 않는다. 보폭·다리 스윙·몸 오르내림·가감속이 단계마다 함께 달라진다. */
+  paceTiers:{walk:{maxDistPx:200,label:"천천히 걷기"},brisk:{maxDistPx:450,label:"빠른 걸음"},run:{maxDistPx:Infinity,label:"뛰어가기"}},
+  accelByMode:{walk:180,brisk:260,run:380},decelByMode:{walk:320,brisk:460,run:620},
+  maxSpeed:{walk:64,brisk:108,run:168}, /* 유리는 토끼 깡충 속도표 */
+  hopStridePx:{walk:42,brisk:58,run:78},hopHeightPx:{walk:14,brisk:22,run:32},hopLegSwingPx:{walk:4,brisk:7,run:11}};
+function paceForDistance(dist){return reduced?"walk":dist<=MOTION.paceTiers.walk.maxDistPx?"walk":dist<=MOTION.paceTiers.brisk.maxDistPx?"brisk":"run";}
 /* 보폭 게이트: 전진 자체를 보폭 위상에 묶는다. 웅크림·회복에서 전진 0, 공중에서만 전진.
    그림 한 장이 미끄러지는 느낌의 근본 원인은 웅크린 채 몸이 앞으로 가는 것이었다. */
-function gaitWarp(u){
+function gaitWarp(u,mode){
   var i=Math.floor(u),f=u-i,g;
   function ss(t){t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);}
-  if(f<0.22)g=0; else if(f<0.72)g=0.94*ss((f-0.22)/0.50);
-  else if(f<0.88)g=0.94+0.06*ss((f-0.72)/0.16); else g=1;
+  var crouch=mode==="run"?0.10:mode==="brisk"?0.16:0.22;
+  var airEnd=mode==="run"?0.80:mode==="brisk"?0.76:0.72;
+  var landEnd=mode==="run"?0.92:mode==="brisk"?0.90:0.88;
+  if(f<crouch)g=0; else if(f<airEnd)g=0.94*ss((f-crouch)/(airEnd-crouch));
+  else if(f<landEnd)g=0.94+0.06*ss((f-airEnd)/(landEnd-airEnd)); else g=1;
   return i+g;
 }
 function stepSpeed(speed,remaining,dt,mode,factor){
-  var max=reduced?58:(MOTION.maxSpeed[mode]||76); /* 게이트는 속도에 곱하지 않는다 */
-  var allow=Math.sqrt(2*MOTION.accel*Math.max(0,remaining))+4;
+  var max=reduced?58:(MOTION.maxSpeed[mode]||64); /* 게이트는 속도에 곱하지 않는다 */
+  var accel=MOTION.accelByMode[mode]||MOTION.accel, decel=MOTION.decelByMode[mode]||MOTION.decel;
+  var allow=Math.sqrt(2*accel*Math.max(0,remaining))+4;
   var target=Math.min(max,allow);
-  return Math.max(0,speed+Math.max(-MOTION.decel*dt,Math.min(MOTION.accel*dt,target-speed)));}
+  return Math.max(0,speed+Math.max(-decel*dt,Math.min(accel*dt,target-speed)));}
 var WORK_ACTIVITIES=[
  {id:"registry-check",kind:"duty",target:"#hall",act:"look",label:"등록부 점검",say:"등록부를 살펴볼게요"},
  {id:"assignment-check",kind:"duty",target:"#tbody",act:"tap",label:"배정 상태 확인",say:"배정 상태를 확인할게요"},
@@ -1167,11 +1177,16 @@ DaepaAI.prototype.moveTo=function(x,y,tap,activity){
   var tx=Math.max(6,Math.min(x,innerWidth-this.w-6));
   var ty=Math.max(76,Math.min(y,innerHeight-this.h-52));
   var dx=tx-fromX,dy=ty-fromY,dist=Math.hypot(dx,dy);
-  var mode=reduced?"walk":(dist>460?"fly":dist>190?"run":"walk");
-  var strides=Math.max(1,Math.round(dist/(mode==="walk"?48:66)));
+  var mode=paceForDistance(dist);
+  var strides=Math.max(1,Math.ceil(dist/MOTION.hopStridePx[mode]));
   /* 직선 경로: 몸 방향과 속도 방향이 항상 같다 */
-  this.plan={fromX:fromX,fromY:fromY,tx:tx,ty:ty,dist:dist,mode:mode,
+  this.plan={fromX:fromX,fromY:fromY,tx:tx,ty:ty,dist:dist,mode:mode,paceTier:mode,
+    paceLabel:MOTION.paceTiers[mode].label,maxSpeed:MOTION.maxSpeed[mode],
+    cadenceHz:MOTION.maxSpeed[mode]/MOTION.hopStridePx[mode],
+    legSwingPx:MOTION.hopLegSwingPx[mode],bobHeightPx:MOTION.hopHeightPx[mode],
+    accel:MOTION.accelByMode[mode],decel:MOTION.decelByMode[mode],
     strides:strides,stride:dist/strides,ux:dist?dx/dist:0,uy:dist?dy/dist:0};
+  this.el.dataset.pace=mode;
   this.tx=tx; this.ty=ty; this.tapOnArrive=!!tap;
   this.currentActivity=activity||this.currentActivity;
   this.targetHeading=headingFor(dx,dy); this.turnDelayUntil=0;
@@ -1419,14 +1434,16 @@ DaepaAI.prototype.send=function(){
   this.input.value=""; this.ask.classList.remove("open"); this.heard=true; this.speechStarted=true; this.handle(t);};
 /* 깡충 주기: 웅크리기 → 뛰어오르기 → 공중 → 착지 눌림 → 회복.
    앞으로 나아가는 건 공중에 있을 때뿐이라 발이 미끄러지지 않는다. */
-function hopPose(p,height){
+function hopPose(p,height,mode){
   p=((p%1)+1)%1;
-  var ear=-13*Math.sin((p-0.16)*Math.PI*2), cape=9*Math.sin((p-0.24)*Math.PI*2);
-  if(p<0.22){var a=p/0.22;return{lift:0,sy:1-0.13*a,sx:1+0.09*a,fwd:0,contact:1,roll:0,earLag:ear,capeLag:cape};}
-  if(p<0.40){var b=(p-0.22)/0.18;return{lift:height*0.62*b,sy:0.87+0.23*b,sx:1.09-0.16*b,fwd:1,contact:0,roll:-2.5*b,earLag:ear,capeLag:cape};}
-  if(p<0.72){var c=(p-0.40)/0.32;return{lift:height*(0.62+0.38*Math.sin(c*Math.PI)),sy:1.10,sx:0.93,fwd:1,contact:0,roll:-2.5+5*c,earLag:ear,capeLag:cape};}
-  if(p<0.88){var d=(p-0.72)/0.16;return{lift:height*0.62*(1-d)*(1-d),sy:1.06-0.17*Math.sin(d*Math.PI),sx:0.95+0.13*Math.sin(d*Math.PI),fwd:0,contact:d>0.45?1:0,roll:2.5*(1-d),earLag:ear,capeLag:cape};}
-  var e=(p-0.88)/0.12;return{lift:0,sy:0.95+0.05*e,sx:1.04-0.04*e,fwd:0,contact:1,roll:0,earLag:ear,capeLag:cape};
+  var lagAmp=mode==="run"?1.35:mode==="brisk"?1:0.7;
+  var ear=-13*lagAmp*Math.sin((p-0.16)*Math.PI*2), cape=9*lagAmp*Math.sin((p-0.24)*Math.PI*2);
+  var crouch=mode==="run"?0.10:mode==="brisk"?0.16:0.22, airEnd=mode==="run"?0.80:mode==="brisk"?0.76:0.72, landEnd=mode==="run"?0.92:mode==="brisk"?0.90:0.88;
+  if(p<crouch){var a=p/crouch;return{lift:0,sy:1-0.13*a,sx:1+0.09*a,fwd:0,contact:1,roll:0,earLag:ear,capeLag:cape};}
+  if(p<crouch+0.18){var b=(p-crouch)/0.18;return{lift:height*0.62*b,sy:0.87+0.23*b,sx:1.09-0.16*b,fwd:1,contact:0,roll:-2.5*b,earLag:ear,capeLag:cape};}
+  if(p<airEnd){var c=(p-crouch-0.18)/Math.max(0.01,airEnd-crouch-0.18);return{lift:height*(0.62+0.38*Math.sin(c*Math.PI)),sy:1.10,sx:0.93,fwd:1,contact:0,roll:-2.5+5*c,earLag:ear,capeLag:cape};}
+  if(p<landEnd){var d=(p-airEnd)/(landEnd-airEnd);return{lift:height*0.62*(1-d)*(1-d),sy:1.06-0.17*Math.sin(d*Math.PI),sx:0.95+0.13*Math.sin(d*Math.PI),fwd:0,contact:d>0.45?1:0,roll:2.5*(1-d),earLag:ear,capeLag:cape};}
+  var e=(p-landEnd)/(1-landEnd);return{lift:0,sy:0.95+0.05*e,sx:1.04-0.04*e,fwd:0,contact:1,roll:0,earLag:ear,capeLag:cape};
 }
 DaepaAI.prototype.step=function(now,t){
   var dt=Math.min(33,Math.max(0,now-this.lastStep)); this.lastStep=now;
@@ -1464,16 +1481,16 @@ DaepaAI.prototype.step=function(now,t){
     }
     /* 전진은 보폭 게이트로만: 웅크림·착지·회복에서는 위치가 얼어 있다 */
     var u=this.traveled/this.pathLength*plan.strides;
-    var rendered=plan.mode==="fly"?this.traveled:gaitWarp(u)/plan.strides*this.pathLength;
+    var rendered=gaitWarp(u,plan.mode)/plan.strides*this.pathLength;
     var nx=plan.fromX+plan.ux*rendered, ny=plan.fromY+plan.uy*rendered;
     this.vx=dt?(nx-this.x)/(dt/1000):0; this.vy=dt?(ny-this.y)/(dt/1000):0;
     this.x=nx; this.y=ny;
     this.hopPhase=((u%1)+1)%1;
-    var height=reduced?7:(plan.mode==="fly"?30:plan.mode==="run"?26:19)*(0.65+scale*0.45);
-    var pose=hopPose(this.hopPhase,height);
-    var speedRatio=Math.max(0,Math.min(1,this.speed/(MOTION.maxSpeed[plan.mode]||76)));
-    lift=pose.lift*(0.55+0.45*speedRatio)+(plan.mode==="fly"?16*Math.sin(Math.min(1,this.traveled/this.pathLength)*Math.PI):0);
-    sx=pose.sx; sy=pose.sy; roll=pose.roll; contact=pose.contact;
+    var height=reduced?7:MOTION.hopHeightPx[plan.mode]*(0.65+scale*0.45);
+    var pose=hopPose(this.hopPhase,height,plan.mode);
+    var speedRatio=Math.max(0,Math.min(1,this.speed/(MOTION.maxSpeed[plan.mode]||64)));
+    lift=pose.lift*(0.55+0.45*speedRatio);
+    sx=pose.sx; sy=pose.sy; roll=pose.roll*(plan.mode==="run"?1.35:plan.mode==="brisk"?1:0.7); contact=pose.contact;
     this._earLag=pose.earLag; this._capeLag=pose.capeLag;
     if(this.state==="brake"&&this.speed<=6){
       this.speed=0; this.vx=0; this.vy=0;
