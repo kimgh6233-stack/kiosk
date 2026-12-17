@@ -10,7 +10,10 @@
  *    쥐 종종, 뱀 꿈틀, 새 파닥, 고래·돌고래 둥실.
  *  - 8방향으로 몸을 돌린다. 없는 방향 그림은 가까운 방향으로 대신한다.
  *    방향을 바꿀 때는 중간 45도 각도를 거쳐 한 칸씩 돌고, 몸을 살짝 웅크렸다 펴는
- *    200ms 안팎의 회전 동작과 그림 크로스페이드로 그림이 뚝 바뀌어 보이지 않게 한다.
+ *    220ms 회전 동작(정점 110ms)을 쓴다.
+ *    그림은 언제나 한 장만(opacity 1) 보여 준다. 두 장을 겹쳐 투명하게 넘기는
+ *    크로스페이드는 쓰지 않는다(겹치면 눈·귀·망토가 두 겹으로 보인다).
+ *    그림 교체는 몸이 가장 좁아진 순간(110ms)에 한 번에 한다.
  *  - 두 번 누르면 그 자리에 서서 듣는다. 3초 동안 말이 없으면 천천히 말하라고 한다.
  *  - 1분 이상 아무 터치가 없으면 아래로 내려가 웃으며 발바닥을 보여 준다. 다시 만지면 바로 멈춘다.
  *  - 말풍선은 한 번에 하나만 띄운다. 새 말이 나오면 이전 말풍선과 타이머는 즉시 취소하고 바꾼다.
@@ -27,7 +30,7 @@
   if (window.DaepaAI) return;
 
   var T = { doubleTap: 380, silence: 3000, listenMax: 12000, idleBottom: 60000,
-            turnDur: 210, bubbleGap: 1000, idleThink: 1200, idleSolo: 25000 };
+            turnDur: 220, bubbleGap: 1000, idleThink: 1200, idleSolo: 25000 };
   var DIRS = ["back", "back_right", "right", "front_right", "front", "front_left", "left", "back_left"];
   var FALLBACK = {
     front: ["front", "idle"],
@@ -62,7 +65,7 @@
     ".ai.inbox{position:absolute}" +
     ".fig{position:relative;width:100%;height:100%;transform-origin:50% 100%;will-change:transform}" +
     ".shadow{position:absolute;left:18%;right:18%;bottom:-4px;height:10px;border-radius:50%;background:rgba(20,30,25,.18);filter:blur(2px);transition:transform .2s ease-out,opacity .2s ease-out}" +
-    "img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 100%;pointer-events:none;-webkit-user-drag:none;transition:opacity .2s ease-out}" +
+    "img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 100%;pointer-events:none;-webkit-user-drag:none;opacity:1}" +
     ".bubble{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translate(-50%,4px);opacity:0;pointer-events:none;" +
     "background:#FFFDF8;color:#22302A;font:600 13px/1.45 -apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;" +
     "padding:7px 12px;border-radius:14px;white-space:nowrap;max-width:68vw;overflow:hidden;text-overflow:ellipsis;" +
@@ -70,7 +73,6 @@
     ".bubble:after{content:'';position:absolute;left:50%;top:100%;margin-left:-6px;border:6px solid transparent;border-top-color:#FFFDF8}" +
     ".bubble.on{opacity:1;transform:translate(-50%,0)}" +
     // 뱀 모양: 1분 무터치 때 꼬리(아랫몸)만 흔든다. 윗몸은 그대로.
-    "img.prev{opacity:0;transition:none}img.prev.fade{opacity:0;transition:opacity .2s ease-out}img.prev.show{opacity:1}" +
     "img.tail{display:none;transform-origin:50% 64%;-webkit-mask-image:linear-gradient(to bottom,transparent 58%,#000 64%);mask-image:linear-gradient(to bottom,transparent 58%,#000 64%)}" +
     ".ai.wag img.tail{display:block;animation:wag 2.6s ease-in-out infinite}" +
     ".ai.wag img.body{-webkit-mask-image:linear-gradient(to bottom,#000 62%,transparent 68%);mask-image:linear-gradient(to bottom,#000 62%,transparent 68%)}" +
@@ -115,13 +117,13 @@
     var shadow = el("div", "shadow"), ring = el("div", "ring");
     if (def.canvas) { shadow.style.bottom = (36 / 512 * 100 - 1.5) + "%"; ring.style.bottom = (36 / 512 * 100 - 1.5) + "%"; }
     var img = el("img", "body"); img.alt = ""; img.draggable = false; img.decoding = "async";
-    var prev = el("img", "prev"); prev.alt = ""; prev.draggable = false;
     var tail = el("img", "tail"); tail.alt = ""; tail.draggable = false; tail.decoding = "async";
     var bubble = el("div", "bubble");
-    fig.appendChild(shadow); fig.appendChild(ring); fig.appendChild(prev); fig.appendChild(tail); fig.appendChild(img);
+    fig.appendChild(shadow); fig.appendChild(ring); fig.appendChild(tail); fig.appendChild(img);
     ai.appendChild(fig); ai.appendChild(bubble); root.appendChild(ai);
     (this.box || document.body).appendChild(host);
-    this.host = host; this.ai = ai; this.fig = fig; this.img = img; this.prev = prev; this.tail = tail; this.bubble = bubble; this.shadowEl = shadow;
+    this.host = host; this.ai = ai; this.fig = fig; this.img = img; this.tail = tail; this.bubble = bubble; this.shadowEl = shadow;
+    this._swap = null;   // 그림 교체 예약 { src, tf, at }
 
     // 그림 미리 받기
     this.cache = {};
@@ -178,6 +180,13 @@
     return Object.keys(this.def.sprites)[0];
   };
 
+  // 그림은 언제나 한 장만, 선명하게(opacity 1). 겹쳐 보이는 순간을 만들지 않는다.
+  Daepa.prototype.paint = function (src, tf) {
+    this.img.src = src;
+    this.img.style.transform = tf || "";
+    if (this.ai.classList.contains("wag") && this.tail.getAttribute("src") !== src) this.tail.src = src;
+  };
+
   Daepa.prototype.render = function () {
     var s = this.s, key, flip = false;
     if (s.face) key = this.sprite(s.face);
@@ -187,28 +196,31 @@
       if (this.def.mirror && /left|right/.test(s.facing) && !/left|right/.test(key)) flip = /left/.test(s.facing);
     }
     var src = this.cache[key], tf = flip ? "scaleX(-1)" : "";
-    var prevSrc = this.img.getAttribute("src"), prevTf = this.img.style.transform;
-    var changed = prevSrc !== src || prevTf !== tf;
-    if (changed) {
-      if (prevSrc && !reduced) {
-        // 바뀌기 전 그림을 잠깐 남겨 두고 흐리게 사라지게 해서 뚝 끊기지 않게 (크로스페이드)
-        var pv = this.prev; pv.src = prevSrc; pv.style.transform = prevTf;
-        pv.className = "prev show"; void pv.offsetWidth; pv.className = "prev fade";
-      }
-      this.img.src = src;
-      if (!reduced && this.img.animate) {
-        try { this.img.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: 180, easing: "ease-out" }); } catch (e) {}
-      }
-      // 방향이 바뀐 순간이면 짧게 몸을 돌리는 동작을 시작한다 (표정 변화에는 쓰지 않는다)
+
+    // 예약된 교체가 있으면: 몸이 가장 좁아진 순간(110ms)까지 기다렸다가 한 번에 바꾼다.
+    // 기다리는 동안 방향이 또 바뀌면 예약 시각은 그대로 두고 바꿀 그림만 최신 것으로 갱신한다.
+    if (this._swap) {
+      this._swap.src = src; this._swap.tf = tf;
+      if (now() < this._swap.at) return;
+      this.paint(src, tf); this._swap = null;
+    }
+
+    var prevSrc = this.img.getAttribute("src"), prevTf = this.img.style.transform || "";
+    if (prevSrc !== src || prevTf !== tf) {
+      // 방향이 바뀐 순간이면 짧게 몸을 돌리는 동작을 걸고, 그 정점에서 그림을 바꾼다 (표정 변화에는 쓰지 않는다)
+      var dir = 0;
       if (!s.face && prevSrc) {
-        var dir = this._turnDir;
+        dir = this._turnDir;
         if (!dir && flip !== this._prevFlip) dir = flip ? -1 : 1;   // 4방향 캐릭터: 좌우 반전이 바뀐 순간
-        if (dir) this.turnAnim = { t0: now(), dur: reduced ? 0 : T.turnDur, dir: dir };
+      }
+      if (dir && !reduced) {
+        this._swap = { src: src, tf: tf, at: now() + Math.round(T.turnDur / 2) };
+        this.turnAnim = { t0: now(), dur: T.turnDur, dir: dir };
+      } else {
+        this.paint(src, tf);
       }
       if (!s.face) { this._prevFlip = flip; this._turnDir = 0; }
     }
-    if (this.ai.classList.contains("wag") && this.tail.getAttribute("src") !== src) this.tail.src = src;
-    this.img.style.transform = tf;
     this.ai.dataset.state = s.state; this.ai.dataset.facing = s.facing; this.ai.dataset.sprite = key;
     this.ai.classList.toggle("listen", s.state === "listen");
   };
