@@ -81,7 +81,7 @@
   /* ───────────────────────── 스타일 ───────────────────────── */
   var CSS = [
     /* 캐릭터 */
-    '#luna-guide{position:fixed;right:10px;bottom:12px;width:176px;height:176px;z-index:99990;pointer-events:none;transition:transform .55s ease-out;will-change:transform;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}',
+    '#luna-guide{position:fixed;right:10px;bottom:56px;width:176px;height:176px;z-index:99990;pointer-events:none;transition:transform .55s ease-out;will-change:transform;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}',
     '#luna-guide *{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}',
     '#luna-guide .lg-pet{pointer-events:auto;position:absolute;right:12px;bottom:2px;width:116px;height:116px;padding:0;margin:0;border:0;background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent;border-radius:50%}',
     '#luna-guide .lg-pet img{pointer-events:none;position:absolute;left:50%;bottom:0;margin-left:-88px;width:176px;max-width:none;height:170px;object-fit:contain;object-position:50% 100%;display:block;filter:drop-shadow(0 6px 14px rgba(0,0,0,.55));animation:lg-breathe 2.8s ease-in-out infinite;transform-origin:50% 92%}',
@@ -199,7 +199,7 @@
     '@keyframes lunaSpot{0%{box-shadow:0 0 0 0 rgba(223,189,105,.42)}100%{box-shadow:0 0 0 18px rgba(223,189,105,0)}}',
     '.lg-ripple{position:fixed;z-index:99989;width:18px;height:18px;margin:-9px 0 0 -9px;border:2px solid rgba(216,178,106,.95);border-radius:50%;pointer-events:none;animation:lg-ripple .5s ease-out forwards}',
     '@keyframes lg-ripple{from{transform:scale(.4);opacity:1}to{transform:scale(2.6);opacity:0}}',
-    '@media(max-width:759px){#luna-guide{right:4px;bottom:calc(10px + env(safe-area-inset-bottom));width:168px;height:168px}#luna-guide .lg-pet{right:4px;bottom:0;width:96px;height:96px}#luna-guide .lg-pet img{left:50%;right:auto;margin-left:-84px;width:168px;max-width:none;height:164px}#luna-guide .lg-bubble{bottom:176px;max-width:min(74vw,262px)}#luna-ask{font-size:11.5px;padding:7px 12px}}',
+    '@media(max-width:759px){#luna-guide{right:4px;bottom:calc(54px + env(safe-area-inset-bottom));width:168px;height:168px}#luna-guide .lg-pet{right:4px;bottom:0;width:96px;height:96px}#luna-guide .lg-pet img{left:50%;right:auto;margin-left:-84px;width:168px;max-width:none;height:164px}#luna-guide .lg-bubble{bottom:176px;max-width:min(74vw,262px)}#luna-ask{font-size:11.5px;padding:7px 12px}}',
     /* 루나가 커진 만큼 모바일 하단 스크롤 문구가 캐릭터 뒤로 숨지 않게 오른쪽 여백 확보 */
     '@media(max-width:480px){.hero-foot{padding:0 168px 0 12px}}',
     '@media(prefers-reduced-motion:reduce){#luna-sheet{transition:none}.luna-spot{animation:none}}'
@@ -273,7 +273,7 @@
   function clampXY(p) {
     var b = baseRect();
     var minX = 6 - b.left, maxX = window.innerWidth - 6 - (b.left + b.w);
-    var minY = 6 - b.top, maxY = window.innerHeight - 6 - (b.top + b.h);
+    var minY = 6 - b.top, maxY = window.innerHeight - 50 - (b.top + b.h); /* 발끝 아래 안내 알약 공간을 남깁니다 */
     return { x: Math.max(minX, Math.min(maxX, p.x)), y: Math.max(minY, Math.min(maxY, p.y)) };
   }
   function feetXY(px, py) {         /* 발끝 중앙을 화면 좌표 (px,py) 로 */
@@ -1422,7 +1422,7 @@
     /* 안내 알약은 항상 루나 바로 밑에 붙어 따라다닙니다. 떨어져 떠 있으면 안 됩니다. */
     var px = Math.max(8, Math.min(window.innerWidth - pw - 8, pr.left + pr.width / 2 - pw / 2));
     var py = pr.bottom - 10;
-    if (py + ph > window.innerHeight - 8) py = pr.top - ph - 6;
+    /* 알약은 항상 루나 밑에 붙습니다. 머리 위로 뒤집지 않습니다. */
     py = Math.max(8, Math.min(window.innerHeight - ph - 8, py));
     pill.style.left = '0px'; pill.style.top = '0px';
     pill.style.right = 'auto'; pill.style.bottom = 'auto';
