@@ -135,7 +135,7 @@ img{display:block;max-width:100%}
 /* nav — 투명 고정 바(불투명 초록 띠 없음) */
 .nav{
   position:fixed;top:0;left:0;right:0;z-index:40;
-  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  display:flex;align-items:center;justify-content:flex-start;gap:10px;
   padding:calc(12px + env(safe-area-inset-top)) var(--pad) 12px;
   background:transparent;border-bottom:1px solid transparent;
   transition:background .45s ease,border-color .45s ease;
@@ -156,7 +156,7 @@ img{display:block;max-width:100%}
 .brand svg{width:22px;height:22px;flex:none;filter:drop-shadow(0 1px 6px rgba(6,24,24,.5))}
 .brand b{font-size:13.5px;letter-spacing:.02em;color:var(--cream);font-weight:700;white-space:nowrap;text-shadow:0 1px 10px rgba(6,24,24,.55),0 1px 2px rgba(6,24,24,.45)}
 .brand b em{font-style:normal;color:var(--gold-2);font-weight:500}
-.nav-links{display:none;gap:26px;align-items:center}
+.nav-links{display:none;gap:26px;align-items:center;margin-left:auto}
 .nav-links a{font-size:12px;letter-spacing:.06em;color:rgba(247,240,226,.78);display:flex;align-items:baseline;gap:6px;transition:color .3s;text-shadow:0 1px 8px rgba(6,24,24,.5)}
 .nav-links a b{font-size:9.5px;color:var(--gold);opacity:.85;font-weight:600;letter-spacing:.1em}
 .nav-links a:hover{color:#fff}
@@ -607,7 +607,7 @@ img{display:block;max-width:100%}
 #luna-sheet .lg-form input:focus{border-color:rgba(245,226,180,.7)!important}
 #luna-sheet .lg-chips button{border-color:rgba(245,226,180,.28)!important;color:#D8D2C2!important}
 
-.bgm-btn{flex:none;margin-left:auto;border:1px solid rgba(245,226,180,.38);background:rgba(10,34,34,.26);color:#F2DEA9;border-radius:999px;padding:7px 12px;font-size:12.5px;line-height:1.35;white-space:nowrap;text-shadow:0 1px 8px rgba(6,24,24,.5)}
+.bgm-btn{display:inline-flex;align-items:center;flex:none;position:relative;z-index:50;margin-left:2px;border:1px solid rgba(245,226,180,.55);background:rgba(10,34,34,.42);color:#F7E7BE;border-radius:999px;padding:7px 12px;font-size:12.5px;font-weight:600;line-height:1.35;white-space:nowrap;text-shadow:0 1px 8px rgba(6,24,24,.6)}
 .bgm-btn.on{background:rgba(223,189,105,.34);border-color:rgba(245,226,180,.65)}
 
 /* 아이폰 안정화: 고정 블러와 상시 애니메이션 부담을 줄입니다 */
@@ -648,6 +648,7 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
     </svg>
     <b>kingcarrot<em>타로</em></b>
   </a>
+  <button type="button" class="bgm-btn" id="bgmBtn" aria-pressed="false">♪ BGM 켜기</button>
   <nav class="nav-links" aria-label="섹션">
     <a href="#sanctuary"><b>01</b>무료 3장 뽑기</a>
     <a href="#sample"><b>02</b>리딩 맛보기</a>
@@ -655,7 +656,6 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
     <a href="#series"><b>04</b>시리즈</a>
   </nav>
   <a class="btn solid nav-cta" href="#sanctuary">무료로 뽑아 보기</a>
-  <button type="button" class="bgm-btn" id="bgmBtn" aria-pressed="false">♪ BGM 켜기</button>
 </header>
 
 <main id="top">
@@ -1250,10 +1250,10 @@ function bell(m,t){
  o.connect(g);g.connect(master);o.start(t);o.stop(t+3.3);nodes.push(o);o.onended=function(){var i=nodes.indexOf(o);if(i>=0)nodes.splice(i,1);try{o.disconnect();g.disconnect()}catch(e){}};
 }
 function scheduleChord(i,t){
- var ch=chords[i%chords.length];
- ch.forEach(function(m,j){voice(m,t,7.2,j===0?.058:.044,'triangle',1.1)});
- voice(ch[0]-12,t,6.8,.048,'sine',1.0);
- bell(ch[2]+12,t+.35);
+ var ch=chords[i%chords.length];var first=(chordIdx===0&&t<ctx.currentTime+1);
+ ch.forEach(function(m,j){voice(m,t,7.2,j===0?.058:.044,'triangle',first?.18:1.1)});
+ voice(ch[0]-12,t,6.8,.048,'sine',first?.15:1.0);
+ bell(ch[2]+12,t+(first?.02:.35));
  bell(ch[3]+12,t+2.9);
  if(i%2===0)bell(ch[1]+24,t+4.05);
 }
@@ -1287,11 +1287,11 @@ btn.addEventListener('click',function(){
   gen++;var myGen=gen;
   var startBgm=function(){
    if(!on||myGen!==gen)return;
-   var t=ctx.currentTime;master.gain.cancelScheduledValues(t);master.gain.setValueAtTime(master.gain.value,t);master.gain.linearRampToValueAtTime(ducked?.68:.95,t+1.2);
-   chordIdx=0;nextChord=t+.05;scheduler(myGen);
+   var t=ctx.currentTime;master.gain.cancelScheduledValues(t);master.gain.setValueAtTime(master.gain.value,t);master.gain.linearRampToValueAtTime(ducked?.68:.95,t+.25);
+   chordIdx=0;nextChord=t+.01;scheduler(myGen);
   };
-  if(ctx.state==='running')startBgm();
-  else{var rp=ctx.resume();if(rp&&rp.then)rp.then(startBgm).catch(startBgm);else startBgm()}
+  if(ctx.state!=='running'){try{ctx.resume()}catch(e){}}
+  startBgm();
  }else stopAll();
 });
 document.addEventListener('pointerdown',function(){if(on&&ctx&&ctx.state!=='running')ctx.resume()});
