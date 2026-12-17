@@ -161,7 +161,7 @@ img{display:block;max-width:100%}
 .nav-links a b{font-size:9.5px;color:var(--gold);opacity:.85;font-weight:600;letter-spacing:.1em}
 .nav-links a:hover{color:#fff}
 .nav-cta{display:none;padding:10px 18px;font-size:12px}
-@media(min-width:820px){.nav-links{display:flex}.nav-cta{display:inline-flex}.bgm-btn{margin-left:0}}
+@media(min-width:820px){.nav-links{display:flex}.nav-cta{display:inline-flex}.nav{padding-right:128px}}
 
 /* ───────────────── HERO ───────────────── */
 .bokeh{position:absolute;inset:0;overflow:hidden;pointer-events:none}
@@ -607,7 +607,7 @@ img{display:block;max-width:100%}
 #luna-sheet .lg-form input:focus{border-color:rgba(245,226,180,.7)!important}
 #luna-sheet .lg-chips button{border-color:rgba(245,226,180,.28)!important;color:#D8D2C2!important}
 
-.bgm-btn{display:inline-flex;align-items:center;flex:none;position:relative;z-index:50;margin-left:auto;border:1px solid rgba(245,226,180,.55);background:rgba(10,34,34,.42);color:#F7E7BE;border-radius:999px;padding:7px 12px;font-size:12.5px;font-weight:600;line-height:1.35;white-space:nowrap;text-shadow:0 1px 8px rgba(6,24,24,.6)}
+.bgm-btn{display:inline-flex;align-items:center;flex:none;position:absolute;right:10px;top:calc(10px + env(safe-area-inset-top));z-index:50;margin:0;border:1px solid rgba(245,226,180,.55);background:rgba(10,34,34,.42);color:#F7E7BE;border-radius:999px;padding:7px 12px;font-size:12.5px;font-weight:600;line-height:1.35;white-space:nowrap;text-shadow:0 1px 8px rgba(6,24,24,.6)}
 .bgm-btn.on{background:rgba(223,189,105,.34);border-color:rgba(245,226,180,.65)}
 
 /* 아이폰 안정화: 고정 블러와 상시 애니메이션 부담을 줄입니다 */
@@ -655,7 +655,7 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
     <a href="#series"><b>04</b>시리즈</a>
   </nav>
   <a class="btn solid nav-cta" href="#sanctuary">무료로 뽑아 보기</a>
-  <button type="button" class="bgm-btn" id="bgmBtn" aria-pressed="false">♪ BGM 켜기</button>
+  <button type="button" class="bgm-btn on" id="bgmBtn" aria-pressed="true">♪ BGM 끄기</button>
 </header>
 
 <main id="top">
@@ -6568,7 +6568,7 @@ var BGM_SRC='data:audio/mpeg;base64,'+
 'VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU=';
 var audio=new Audio();audio.loop=true;audio.preload='auto';
 audio.setAttribute('playsinline','');audio.volume=.55;
-var on=false,ducked=false,fadeTimer=null;
+var on=true,ducked=false,fadeTimer=null,gen=0;
 function targetVol(){return ducked?.38:.55}
 function fadeTo(v,ms){
  clearInterval(fadeTimer);var from=audio.volume,t0=Date.now();
@@ -6578,25 +6578,31 @@ function fadeTo(v,ms){
   if(k>=1)clearInterval(fadeTimer);
  },40);
 }
+function updateBtn(){
+ btn.classList.toggle('on',on);
+ btn.setAttribute('aria-pressed',on?'true':'false');
+ btn.textContent=on?'♪ BGM 끄기':'♪ BGM 켜기';
+}
+function startBgm(){
+ if(!on||!audio.paused)return;
+ if(!audio.src)audio.src=BGM_SRC;
+ audio.volume=targetVol();
+ var g=gen,pr=audio.play();
+ if(pr&&pr.catch)pr.catch(function(){/* 자동 재생이 막히면 첫 터치 때 다시 켭니다 */});
+}
+function stopBgm(){gen++;audio.pause()}
 btn.addEventListener('click',function(){
- if(!on){
-  if(!audio.src)audio.src=BGM_SRC;
-  audio.volume=targetVol();
-  var pr=audio.play();
-  on=true;btn.classList.add('on');btn.setAttribute('aria-pressed','true');
-  btn.textContent='♪ BGM 끄기';
-  if(pr&&pr.catch)pr.catch(function(){
-   on=false;btn.classList.remove('on');btn.setAttribute('aria-pressed','false');
-   btn.textContent='♪ BGM 켜기';
-  });
- }else{
-  on=false;btn.classList.remove('on');btn.setAttribute('aria-pressed','false');
-  btn.textContent='♪ BGM 켜기';audio.pause();
- }
+ on=!on;updateBtn();
+ if(on)startBgm();else stopBgm();
+});
+/* BGM은 기본 켜짐입니다. 브라우저가 자동 재생을 막으면 화면을 처음 터치하는 순간 바로 켜집니다. */
+updateBtn();startBgm();
+['pointerdown','touchstart','click','keydown'].forEach(function(ev){
+ document.addEventListener(ev,function(){startBgm()},{passive:true});
 });
 document.addEventListener('visibilitychange',function(){
  document.body.classList.toggle('page-hidden',document.hidden);
- if(document.hidden&&on)btn.click();
+ if(document.hidden)audio.pause();else startBgm();
 });
 /* 루나가 말할 때는 BGM을 부드럽게 조금만 줄이고, 끝나면 다시 올립니다. */
 window.addEventListener('luna-speaking-start',function(){ducked=true;if(on)fadeTo(targetVol(),700)});
