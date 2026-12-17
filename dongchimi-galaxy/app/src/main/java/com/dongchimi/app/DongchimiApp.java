@@ -8,6 +8,10 @@ import android.content.SharedPreferences;
 public class DongchimiApp extends Application {
     @Override public void onCreate() {
         super.onCreate();
+        // 오류 기록기를 앱에서 가장 먼저 겁니다. 처리되지 않은 오류는
+        // 스택과 시스템 종료 이유까지 남겨야 기기에서만 나는 중단을
+        // 다음 실행 때 바로 짚을 수 있습니다.
+        try { CrashKeeper.install(this); } catch (Throwable ignored) { }
         try {
             SharedPreferences prefs = getSharedPreferences("dongchimi_pet", MODE_PRIVATE);
             long prevStart = prefs.getLong("process_start_at", 0L);
@@ -24,19 +28,5 @@ public class DongchimiApp extends Application {
             }
             prefs.edit().putLong("process_start_at", System.currentTimeMillis()).commit();
         } catch (Throwable ignored) { }
-        final Thread.UncaughtExceptionHandler prev =
-                Thread.getDefaultUncaughtExceptionHandler();
-        Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
-            try {
-                getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit()
-                    .putString("last_crash_where", "uncaught")
-                    .putString("last_crash_type",
-                        error == null ? "알 수 없음"
-                                : OverlayService.describeCrash(error))
-                    .putLong("last_crash_at", System.currentTimeMillis())
-                    .commit();
-            } catch (Throwable ignored) { }
-            if (prev != null) prev.uncaughtException(thread, error);
-        });
     }
 }

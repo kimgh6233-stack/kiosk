@@ -49,6 +49,38 @@ final class CrashKeeper implements Thread.UncaughtExceptionHandler {
         if (prev != null) prev.uncaughtException(th, ex);
     }
 
+    /** 오류 이름·짧은 설명·우리 코드 위치를 한 줄로 만듭니다.
+     *  설정 화면의 "지난번에 꺼진 이유"에 그대로 보입니다. */
+    static String describe(Throwable t) {
+        if (t == null) return "";
+        StringBuilder out = new StringBuilder();
+        Throwable cur = t;
+        for (int depth = 0; cur != null && depth < 4; depth++) {
+            if (depth > 0) out.append(" <- ");
+            out.append(cur.getClass().getSimpleName());
+            String msg = cur.getMessage();
+            if (msg != null && !msg.isEmpty()) {
+                out.append(": ").append(msg.length() > 100
+                        ? msg.substring(0, 100) : msg);
+            }
+            Throwable next = cur.getCause();
+            if (next == cur) break;
+            cur = next;
+        }
+        for (StackTraceElement frame : t.getStackTrace()) {
+            if (frame.getClassName().startsWith("com.dongchimi")) {
+                out.append(" @").append(frame.getClassName()
+                                .substring(frame.getClassName()
+                                        .lastIndexOf('.') + 1))
+                        .append('.').append(frame.getMethodName())
+                        .append(':').append(frame.getLineNumber());
+                break;
+            }
+        }
+        String text = out.toString();
+        return text.length() > 320 ? text.substring(0, 320) : text;
+    }
+
     /** 오류 위치·종류·시각·스택을 저장합니다. 이미 잡은 오류(recordCrash)도 여기로 옵니다. */
     static void save(Context ctx, String where, Throwable t) {
         try {

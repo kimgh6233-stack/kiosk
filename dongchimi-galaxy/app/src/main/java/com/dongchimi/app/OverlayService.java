@@ -311,6 +311,8 @@ public class OverlayService extends Service {
     /** 중단 원인을 다음 실행에서 보여 주기 위해 오류 종류만 기기 안에 남깁니다. */
     static void recordCrash(android.content.Context ctx, String where, Throwable t) {
         try {
+            // 스택까지 남깁니다(작은 CrashKeeper만 씁니다).
+            CrashKeeper.save(ctx, where, t);
             ctx.getSharedPreferences("dongchimi_pet", android.content.Context.MODE_PRIVATE)
                     .edit()
                     .putString("last_crash_where", where)
@@ -324,33 +326,8 @@ public class OverlayService extends Service {
      *  이유만 보고도 어디서 꺼졌는지 알 수 있게 합니다. 민감 정보는
      *  적지 않고 오류 이름·짧은 메시지·코드 위치만 남깁니다. */
     static String describeCrash(Throwable t) {
-        if (t == null) return "";
-        StringBuilder out = new StringBuilder();
-        Throwable cur = t;
-        for (int depth = 0; cur != null && depth < 4; depth++) {
-            if (depth > 0) out.append(" <- ");
-            out.append(cur.getClass().getSimpleName());
-            String msg = cur.getMessage();
-            if (msg != null && !msg.isEmpty()) {
-                out.append(": ").append(msg.length() > 100
-                        ? msg.substring(0, 100) : msg);
-            }
-            Throwable next = cur.getCause();
-            if (next == cur) break;
-            cur = next;
-        }
-        for (StackTraceElement frame : t.getStackTrace()) {
-            if (frame.getClassName().startsWith("com.dongchimi")) {
-                out.append(" @").append(frame.getClassName()
-                                .substring(frame.getClassName()
-                                        .lastIndexOf('.') + 1))
-                        .append('.').append(frame.getMethodName())
-                        .append(':').append(frame.getLineNumber());
-                break;
-            }
-        }
-        String text = out.toString();
-        return text.length() > 320 ? text.substring(0, 320) : text;
+        // 기록기와 같은 문구를 씁니다(한 곳에서만 관리).
+        return CrashKeeper.describe(t);
     }
 
     /** 예약 작업 하나가 죽어도 앱 전체가 중단되지 않게 감쌉니다. */
@@ -1666,56 +1643,11 @@ public class OverlayService extends Service {
                 : savedX >= 0 ? savedX : dm.widthPixels - params.width - dp(64));
         params.y = clampY(ratioY >= 0 ? Math.round(ratioY * dm.heightPixels)
                 : savedY >= 0 ? savedY : dm.heightPixels - params.height - dp(96));
-        // 투명한 여백은 터치가 아래 앱으로 통과하게 합니다.
-        // 창이 커서 폰 화면의 큰 부분을 막지 않기 위해서입니다.
-        // 기기가 막으면 지금처럼 창 전체가 터치를 받습니다.
-        try {
-            Class<?> listenerClass = Class.forName(
-                    "android.view.ViewTreeObserver$OnComputeInternalInsetsListener");
-            Object listener = java.lang.reflect.Proxy.newProxyInstance(
-                    getClass().getClassLoader(), new Class<?>[]{listenerClass},
-                    (proxy, method, args) -> {
-                        // 이 콜백은 화면을 그릴 때 시스템이 부릅니다.
-                        // 안에서 반사 호출이 실패하면 그 오류가
-                        // UndeclaredThrowableException으로 감싸져 앱
-                        // 전체가 꺼집니다(패드 4.75 중단 이유). 어떤
-                        // 실패도 밖으로 내보내지 않고, 막히면 창
-                        // 전체가 터치를 받는 지금 방식으로 둡니다.
-                        try {
-                            String name = method.getName();
-                            if ("hashCode".equals(name)) {
-                                return System.identityHashCode(proxy);
-                            }
-                            if ("equals".equals(name)) {
-                                return args != null && args.length == 1
-                                        && proxy == args[0];
-                            }
-                            if ("toString".equals(name)) {
-                                return "DongchimiInsetsListener";
-                            }
-                            if ("onComputeInternalInsets".equals(name)
-                                    && args != null && args.length == 1
-                                    && args[0] != null) {
-                                Object info = args[0];
-                                info.getClass().getMethod(
-                                                "setTouchableInsets", int.class)
-                                        .invoke(info, 3); // TOUCHABLE_INSETS_REGION
-                                Object region = info.getClass()
-                                        .getField("touchableRegion").get(info);
-                                region.getClass().getMethod("set", int.class,
-                                                int.class, int.class, int.class)
-                                        .invoke(region, sdp(80), sdp(56),
-                                                sdp(184), sdp(262));
-                            }
-                        } catch (Throwable ignored) {
-                        }
-                        return null;
-                    });
-            root.getViewTreeObserver().getClass()
-                    .getMethod("addOnComputeInternalInsetsListener", listenerClass)
-                    .invoke(root.getViewTreeObserver(), listener);
-        } catch (Exception ignored) {
-        }
+        // 투명한 여백은 터치가 아래 앱으로 통과하게 하던 보조 장치를 냈습니다.
+        // 화면을 그릴 때 시스템이 부르는 콜백 안에서 반사 호출을 했는데,
+        // 삼성 패드에서 그 호출이 막히면 UndeclaredThrowableException으로
+        // 앱이 꺼졌습니다(4.75 실기기). 지금은 창 전체가 터치를 받습니다.
+        // 캐릭터 그림이 있는 자리만 보이므로 큰 불편은 없습니다.
         wm.addView(root, params);
         wm.addView(bubble, bubbleParams);
         wm.addView(choiceBox, choiceParams);
