@@ -86,7 +86,7 @@
 const ORDER=['유결','은결','달결','햇결','별결','흙결'];
 const ZODIAC=['쥐','소','호랑이','용','뱀','말','양','원숭이','닭','개','돼지'];
 const EARTH=['곰','부엉이','독수리','참새','늑대','고래','돌고래','사슴','수달'];
-const TOP=['yugyeol','mupa','luna','ttalgi'];   // 사용자 검수표 순서: 유결 · 은결 토끼 · 루나 · 달결 고양이
+const TOP=['yugyeol','mupa','luna','ttalgi','s-moon-rabbit'];   // 사용자 검수표 순서: 유결 · 은결 토끼 · 루나 · 달결 고양이
 const GROUPS=[
   {key:'all',label:'전체',test:()=>true},
   {key:'top',label:'유결 · 은결 · 달결',test:a=>['유결','은결','달결'].includes(a.grade)},
@@ -103,6 +103,7 @@ function subtitle(a){
   if(a.id==='yugyeol')return '총괄 관리자';
   if(a.id==='mupa')return '은결 토끼';
   if(a.id==='ttalgi')return '달결 고양이';
+  if(a.id==='s-moon-rabbit')return '토끼 · 견본';
   if(a.id==='luna')return '은결 고양이';
   return a.animal;
 }

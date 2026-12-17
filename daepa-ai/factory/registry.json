@@ -144,6 +144,33 @@
   ],
   "samples": [
     {
+      "id": "s-moon-rabbit",
+      "sample": true,
+      "name": "달결 토끼",
+      "josa": "야",
+      "grade": "달결",
+      "animal": "토끼",
+      "gait": "hop",
+      "role": "달결 견본 · 8방향 (은결 토끼 몸에 달결 장미빛 망토·은회색 털을 입힌 임시본)",
+      "assigned": "미배정",
+      "status": "견본 · 번호 미배정",
+      "dir": "assets/s-moon-rabbit/",
+      "sprites": {
+        "front": "front.webp",
+        "front_left": "front_left.webp",
+        "left": "left.webp",
+        "back_left": "back_left.webp",
+        "back": "back.webp",
+        "back_right": "back_right.webp",
+        "right": "right.webp",
+        "front_right": "front_right.webp"
+      },
+      "scale": 1.0,
+      "canvas": 512,
+      "todo": "표정·발바닥 그림은 아래가 잘린 원본이라 빼 둠. 구름이 전신 원본(512, 발끝까지) 받으면 다시 넣기",
+      "voice": "토끼"
+    },
+    {
       "id": "s-sun-tiger",
       "sample": true,
       "name": "햇결 호랑이",
