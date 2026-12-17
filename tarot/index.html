@@ -2,6 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="description" content="동물 타로 · 매일 아침 7시 행운, 밤 10시 그 사람의 속마음. 가입 없이 무료 3장 뽑기, 크몽 1:1 심층 리딩.">
 <title>kingcarrot타로 · 오늘 밤, 당신의 마음을 읽는 수호 동물</title>
@@ -1164,7 +1165,23 @@ img{display:block;max-width:100%}
   }
 })();
 </script>
-<script src="luna-tarot-20261217z.js?v=20261217z"></script>
+<script>
+/* 루나 자동 최신 불러오기: 기본 링크만 열어도 최신 루나가 나옵니다.
+   업데이트할 때는 luna-tarot.js와 luna-version.json의 version만 바꾸면 됩니다. */
+(function(){
+  function loadLuna(v){
+    var s=document.createElement('script');
+    s.src='luna-tarot.js'+(v?('?v='+encodeURIComponent(v)):'');
+    document.body.appendChild(s);
+  }
+  try{
+    fetch('luna-version.json?t='+Date.now(),{cache:'no-store'})
+      .then(function(r){return r.ok?r.json():null;})
+      .then(function(d){loadLuna(d&&d.version?String(d.version):'');})
+      .catch(function(){loadLuna('');});
+  }catch(e){loadLuna('');}
+})();
+</script>
 
 </body>
 </html>
