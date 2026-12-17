@@ -33,16 +33,17 @@
 <script src="daepa.js"></script>
 <script>
 (function(){
-  var id=(new URLSearchParams(location.search).get("id")||"").replace(/\D/g,"").padStart(6,"0");
+  var raw=(new URLSearchParams(location.search).get("id")||"").trim();
+  var id=/^\d+$/.test(raw)?raw.padStart(6,"0"):raw.replace(/[^a-z0-9-]/gi,"");
   var nameEl=document.getElementById("name"),meta=document.getElementById("meta");
   DaepaAI.registry().then(function(reg){
-    var d=reg.ai.filter(function(a){return a.id===id})[0];
+    var d=reg.ai.concat(reg.samples||[]).filter(function(a){return a.id===id})[0];
     if(!d){nameEl.textContent="찾을 수 없어요";meta.textContent="대파 AI 번호를 다시 확인해 주세요.";return}
     var g=reg.grades[d.grade]||{};
     document.title=d.name+" · 대파 AI "+d.id;
     nameEl.textContent=d.name;
     meta.innerHTML='<span class="grade" style="background:'+(g.color||"#ccc")+'"></span><b>'+d.grade+'</b> · '+d.animal+
-      ' · <span class="id">대파AI '+d.id+'</span><br>'+d.role;
+      ' · <span class="id">'+(d.sample?'견본 · 번호 미배정':'대파AI '+d.id)+'</span><br>'+d.role;
     var size=Math.min(170,Math.max(120,Math.round(innerHeight*0.2)));
     DaepaAI.spawn({id:id,size:size,x:(innerWidth-size*0.82*(d.scale||1))/2,y:innerHeight*0.52});
   }).catch(function(){nameEl.textContent="잠시 후 다시 열어 주세요";meta.textContent="등록부를 불러오지 못했어요."});

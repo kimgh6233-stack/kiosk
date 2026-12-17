@@ -1,15 +1,46 @@
 {
   "company": "pasesip",
   "updated": "2026-12-17",
-  "note": "대파 AI 제작·배정 등록부. 번호는 다시 쓰지 않는다. 경로는 이 파일이 있는 폴더 기준.",
+  "note": "대파 AI 제작·배정 등록부. 번호는 다시 쓰지 않는다. 견본(samples)은 번호를 쓰지 않고, 배정할 때 nextSerial부터 번호를 준다. 경로는 이 파일이 있는 폴더 기준.",
   "nextSerial": "000004",
   "grades": {
-    "유결": { "label": "총괄 관리자", "color": "#1F4D3A", "ink": "#F7F3EA", "probability": null, "assignable": false },
-    "은결": { "color": "#BFEFFF", "ink": "#123040", "probability": 0.0001, "idPlace": "왼쪽 발목" },
-    "달결": { "color": "#EDE6D6", "ink": "#3A3326", "probability": 0.001, "idPlace": "왼쪽 발바닥" },
-    "햇결": { "color": "#D9A93F", "ink": "#2E2208", "probability": 3.5, "idPlace": "왼쪽 발바닥" },
-    "별결": { "color": "#C9CDD2", "ink": "#22262B", "probability": 16, "idPlace": "왼쪽 발바닥" },
-    "흙결": { "color": "#B5703A", "ink": "#FFF6EC", "probability": 80.4989, "idPlace": "왼쪽 발바닥" }
+    "유결": {
+      "label": "총괄 관리자",
+      "color": "#1F4D3A",
+      "ink": "#F7F3EA",
+      "probability": null,
+      "assignable": false
+    },
+    "은결": {
+      "color": "#BFEFFF",
+      "ink": "#123040",
+      "probability": 0.0001,
+      "idPlace": "왼쪽 발목"
+    },
+    "달결": {
+      "color": "#EDE6D6",
+      "ink": "#3A3326",
+      "probability": 0.001,
+      "idPlace": "왼쪽 발바닥"
+    },
+    "햇결": {
+      "color": "#D9A93F",
+      "ink": "#2E2208",
+      "probability": 3.5,
+      "idPlace": "왼쪽 발바닥"
+    },
+    "별결": {
+      "color": "#C9CDD2",
+      "ink": "#22262B",
+      "probability": 16,
+      "idPlace": "왼쪽 발바닥"
+    },
+    "흙결": {
+      "color": "#B5703A",
+      "ink": "#FFF6EC",
+      "probability": 80.4989,
+      "idPlace": "왼쪽 발바닥"
+    }
   },
   "ai": [
     {
@@ -24,10 +55,22 @@
       "status": "총괄 · 배정·판매 대상 아님",
       "idConfirmed": false,
       "dir": "assets/000000/",
-      "sprites": { "front": "front.webp" },
-      "mirror": true,
-      "scale": 1.15,
-      "paw": { "x": 0.6, "y": 0.95 },
+      "sprites": {
+        "front": "front.webp",
+        "front_left": "front_left.webp",
+        "left": "left.webp",
+        "back_left": "back_left.webp",
+        "back": "back.webp",
+        "back_right": "back_right.webp",
+        "right": "right.webp",
+        "front_right": "front_right.webp",
+        "happy": "happy.webp"
+      },
+      "scale": 1.1,
+      "paw": {
+        "x": 0.66,
+        "y": 0.95
+      },
       "voice": "유결"
     },
     {
@@ -42,12 +85,22 @@
       "status": "배정됨",
       "dir": "assets/000001/",
       "sprites": {
-        "front": "idle.webp", "left": "left.webp", "right": "right.webp", "back": "back.webp",
-        "idle": "idle.webp", "listen": "listen.webp", "think": "think.webp",
-        "happy": "happy.webp", "sad": "sad.webp", "surprised": "surprised.webp"
+        "front": "idle.webp",
+        "left": "left.webp",
+        "right": "right.webp",
+        "back": "back.webp",
+        "idle": "idle.webp",
+        "listen": "listen.webp",
+        "think": "think.webp",
+        "happy": "happy.webp",
+        "sad": "sad.webp",
+        "surprised": "surprised.webp"
       },
       "scale": 1.45,
-      "paw": { "x": 0.57, "y": 0.75 },
+      "paw": {
+        "x": 0.57,
+        "y": 0.75
+      },
       "voice": "루나"
     },
     {
@@ -62,15 +115,28 @@
       "status": "배정됨",
       "dir": "assets/000002/",
       "sprites": {
-        "front": "front.webp", "front_left": "diag_front_left.webp", "left": "side_left.webp",
-        "back_left": "diag_back_left.webp", "back": "back.webp", "back_right": "diag_back_right.webp",
-        "right": "side_right.webp", "front_right": "diag_front_right.webp",
-        "idle": "idle.webp", "listen": "listen.webp", "think": "think.webp", "happy": "happy.webp",
-        "sad": "sad.webp", "surprised": "surprised.webp", "sole": "yawn.webp"
+        "front": "front.webp",
+        "front_left": "diag_front_left.webp",
+        "left": "side_left.webp",
+        "back_left": "diag_back_left.webp",
+        "back": "back.webp",
+        "back_right": "diag_back_right.webp",
+        "right": "side_right.webp",
+        "front_right": "diag_front_right.webp",
+        "idle": "idle.webp",
+        "listen": "listen.webp",
+        "think": "think.webp",
+        "happy": "happy.webp",
+        "sad": "sad.webp",
+        "surprised": "surprised.webp",
+        "sole": "yawn.webp"
       },
       "idOnSprite": true,
       "scale": 1.0,
-      "paw": { "x": 0.62, "y": 0.93 },
+      "paw": {
+        "x": 0.62,
+        "y": 0.93
+      },
       "voice": "무파"
     },
     {
@@ -85,13 +151,168 @@
       "status": "배정됨 · 루나 스타일로 디자인 교체 대기",
       "dir": "assets/000003/",
       "sprites": {
-        "front": "idle.png", "idle": "idle.png", "listen": "listen.png", "think": "think.png",
-        "happy": "happy.png", "sad": "sad.png", "surprised": "surprised.png"
+        "front": "idle.png",
+        "idle": "idle.png",
+        "listen": "listen.png",
+        "think": "think.png",
+        "happy": "happy.png",
+        "sad": "sad.png",
+        "surprised": "surprised.png"
       },
       "mirror": true,
       "scale": 1.0,
-      "paw": { "x": 0.63, "y": 0.95 },
+      "paw": {
+        "x": 0.63,
+        "y": 0.95
+      },
       "voice": "딸기"
+    }
+  ],
+  "samples": [
+    {
+      "id": "s-teal-rabbit",
+      "sample": true,
+      "name": "청록 망토 토끼",
+      "josa": "야",
+      "grade": "은결",
+      "animal": "토끼",
+      "gait": "hop",
+      "role": "은결 토끼 망토 디자인 견본 (무파와 같은 디자인인지 확인 필요)",
+      "assigned": "미배정",
+      "status": "견본 · 번호 미배정",
+      "dir": "assets/s-teal-rabbit/",
+      "sprites": {
+        "front": "front.webp",
+        "front_left": "front_left.webp",
+        "left": "left.webp",
+        "back_left": "back_left.webp",
+        "back": "back.webp",
+        "back_right": "back_right.webp",
+        "right": "right.webp",
+        "front_right": "front_right.webp"
+      },
+      "scale": 1.05,
+      "paw": {
+        "x": 0.64,
+        "y": 0.95
+      },
+      "voice": "토끼"
+    },
+    {
+      "id": "s-pink-cat",
+      "sample": true,
+      "name": "분홍 망토 고양이",
+      "josa": "야",
+      "grade": "달결",
+      "animal": "고양이",
+      "gait": "walk",
+      "role": "딸기를 루나 스타일로 바꿀 후보",
+      "assigned": "미배정",
+      "status": "견본 · 번호 미배정",
+      "dir": "assets/s-pink-cat/",
+      "sprites": {
+        "front": "front.webp",
+        "front_left": "front_left.webp",
+        "left": "left.webp",
+        "back_left": "back_left.webp",
+        "back": "back.webp",
+        "back_right": "back_right.webp",
+        "right": "right.webp",
+        "front_right": "front_right.webp"
+      },
+      "scale": 1.05,
+      "paw": {
+        "x": 0.64,
+        "y": 0.95
+      },
+      "voice": "딸기"
+    },
+    {
+      "id": "s-sun-tiger",
+      "sample": true,
+      "name": "햇빛 망토 호랑이",
+      "josa": "야",
+      "grade": "햇결",
+      "animal": "호랑이",
+      "gait": "walk",
+      "role": "햇결 견본",
+      "assigned": "미배정",
+      "status": "견본 · 번호 미배정",
+      "dir": "assets/s-sun-tiger/",
+      "sprites": {
+        "front": "front.webp",
+        "front_left": "front_left.webp",
+        "left": "left.webp",
+        "back_left": "back_left.webp",
+        "back": "back.webp",
+        "back_right": "back_right.webp",
+        "right": "right.webp",
+        "front_right": "front_right.webp"
+      },
+      "scale": 1.05,
+      "paw": {
+        "x": 0.65,
+        "y": 0.95
+      },
+      "voice": "햇결"
+    },
+    {
+      "id": "s-star-tiger",
+      "sample": true,
+      "name": "별빛 망토 호랑이",
+      "josa": "야",
+      "grade": "별결",
+      "animal": "호랑이",
+      "gait": "walk",
+      "role": "별결 견본",
+      "assigned": "미배정",
+      "status": "견본 · 번호 미배정",
+      "dir": "assets/s-star-tiger/",
+      "sprites": {
+        "front": "front.webp",
+        "front_left": "front_left.webp",
+        "left": "left.webp",
+        "back_left": "back_left.webp",
+        "back": "back.webp",
+        "back_right": "back_right.webp",
+        "right": "right.webp",
+        "front_right": "front_right.webp"
+      },
+      "scale": 1.05,
+      "paw": {
+        "x": 0.64,
+        "y": 0.95
+      },
+      "voice": "별결"
+    },
+    {
+      "id": "s-earth-bear",
+      "sample": true,
+      "name": "숲 망토 곰",
+      "josa": "야",
+      "grade": "흙결",
+      "animal": "곰",
+      "gait": "waddle",
+      "role": "흙결 견본",
+      "assigned": "미배정",
+      "status": "견본 · 번호 미배정",
+      "dir": "assets/s-earth-bear/",
+      "sprites": {
+        "front": "front.webp",
+        "front_left": "front_left.webp",
+        "left": "left.webp",
+        "back_left": "back_left.webp",
+        "back": "back.webp",
+        "back_right": "back_right.webp",
+        "right": "right.webp",
+        "front_right": "front_right.webp"
+      },
+      "scale": 1.05,
+      "paw": {
+        "x": 0.64,
+        "y": 0.95
+      },
+      "voice": "흙결"
     }
   ]
 }
