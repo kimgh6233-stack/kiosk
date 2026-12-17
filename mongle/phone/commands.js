@@ -258,14 +258,14 @@ export function parseLocal(raw, opts = {}) {
     }
     if (!kakaoSend && isNegatedCommand(rawText)) return { action: 'negated' };
   }
-  // "딸기야 카톡 열어줘"처럼 한 번에 말해도 이름 뒤 명령을 알아듣는다.
-  // 단, "딸기 열어줘"(자기 앱 열기)는 이름을 떼지 않는다.
-  const text = /^(?:딸기|몽글이|동치미)\s*(?:앱)?\s*(?:좀\s*)?(?:열어|켜|실행|틀어|보여)/.test(rawText)
+  // "은리야 카톡 열어줘"처럼 한 번에 말해도 이름 뒤 명령을 알아듣는다.
+  // 단, "은리 열어줘"(자기 앱 열기)는 이름을 떼지 않는다.
+  const text = /^(?:은리|몽글이|동치미)\s*(?:앱)?\s*(?:좀\s*)?(?:열어|켜|실행|틀어|보여)/.test(rawText)
     ? rawText : stripWakePrefix(rawText, opts.petName);
   // 카톡으로 보낼 문장 속 말은 명령이 아니다. "엄마한테 버스 언제 와냐고 보내줘"를
   // 교통 안내로, "패드 화면 보여줘라고 보내줘"를 기기 틀로 실행하지 않는다.
   const inKakaoMsg = kakaoSend && !malgoBeforeKakao;
-  // 기기 틀은 아이폰 화면 안 테스트(딸기) 전용이다. 실제 삼성 무파·웹 루나에서는 열지 않는다.
+  // 기기 틀은 아이폰 화면 안 테스트(은리) 전용이다. 실제 삼성 무파·웹 루나에서는 열지 않는다.
   const frameCmd = inKakaoMsg ? null : parseDeviceFrame(text);
   if (frameCmd) {
     if (opts.surface && opts.surface !== 'dalgi') return { action: 'feature_off', feature: 'deviceFrame' };
@@ -312,7 +312,7 @@ export function parseLocal(raw, opts = {}) {
   // 로또·복권 당첨 번호는 예측하지 않는다. 버스 번호로 오인하지도 않는다.
   if (!inKakaoMsg && /(로또|복권|당첨\s*번호)/.test(text) && /(번호|뽑|예측|당첨|알려|추천)/.test(text)) return { action: 'lotto_guard' };
   if (feat) return feat;
-  // 교통 안내는 동치미 앱(무파·딸기) 전용이다. 웹 안내 루나에서는 열지 않는다.
+  // 교통 안내는 동치미 앱(무파·은리) 전용이다. 웹 안내 루나에서는 열지 않는다.
   if (opts.surface === 'luna' && (parseTransit(text) || parseBus(text) || parseSubway(text))) {
     return { action: 'feature_off', feature: 'transit' };
   }
@@ -377,7 +377,7 @@ export function parseLocal(raw, opts = {}) {
   if (m && m[2].trim() && m[2].trim().length <= 20 && !/(싶어|싶다|하겠다)$/.test(m[2].trim())) return { action: 'web_search', app: 'naver', query: `${m[2].trim()} ${m[1]} 번역` };   // "영어로 말하고 싶어"는 혼잣말이라 검색하지 않는다
 
   // 3-0) 자기 이름으로 앱 열기: "몽글이 열어줘" (이름이 흔한 낱말이라 따로 처리)
-  if (/^(?:딸기|몽글이|동치미)\s*(?:앱)?\s*(?:좀\s*)?(?:열어|켜|실행|틀어|보여)/.test(text)) return { action: 'open_app', app: 'mongle' };
+  if (/^(?:은리|몽글이|동치미)\s*(?:앱)?\s*(?:좀\s*)?(?:열어|켜|실행|틀어|보여)/.test(text)) return { action: 'open_app', app: 'mongle' };
 
   // 3) 앱 열기: "크롬 열어줘", "넷플릭스 켜줘", "주차등록 눌러줘"
   m = text.match(/^(.+?)\s*(?:앱|어플)?\s*(?:좀\s*)?(열어|켜|실행|틀어|눌러|들어가|보여|해)(?:줘|주세요|요)?$/);
@@ -386,7 +386,7 @@ export function parseLocal(raw, opts = {}) {
     if (app) return { action: 'open_app', app };
     const name = m[1].trim();
     // "심심해"·"이야기 해줘" 같은 일상 말은 앱 열기가 아니다. 모르는 이름은 열기 동사일 때만 받는다.
-    // "딸기야채 열어줘"처럼 호출형에 다른 낱말이 붙은 말에도 반응하지 않는다.
+    // "은리케이크 열어줘"처럼 호출형에 다른 낱말이 붙은 말에도 반응하지 않는다.
     const gluedWake = wakeCallForms(opts.petName).some((f) => name.startsWith(f) && name.length > f.length);
     if (name && name.length <= 12 && m[2] !== '해' && !gluedWake && !/\s시$/.test(name) && !/^(?:배달|주문|예약|결제|송금|이체)$/.test(name)) return { action: 'open_app', app: '', name };
     return null;
@@ -399,12 +399,12 @@ export function parseLocal(raw, opts = {}) {
   return null;
 }
 
-// 이름만 부르기: "딸기야", "몽글아", "동치미야", "동치아"
+// 이름만 부르기: "은리야", "몽글아", "동치미야", "동치아"
 // 부르는 말 만들기: 몽글이 → 몽글아, 코코 → 코코야.
-// 딸기·동치미는 끝 글자(기·미)를 떼지 않는다. 기본 이름 표시는 언제나 "딸기야"다.
+// 은리·동치미는 끝 글자(기·미)를 떼지 않는다. 기본 이름 표시는 언제나 "은리야"다.
 export function callName(name) {
-  const n = (name || '딸기').trim() || '딸기';
-  if (n === '딸기') return '딸기야';
+  const n = (name || '은리').trim() || '은리';
+  if (n === '은리') return '은리야';
   if (n === '동치미') return '동치미야';
   if (n.endsWith('이') && n.length > 1) return n.slice(0, -1) + '아';
   const last = n.charCodeAt(n.length - 1);
@@ -412,21 +412,21 @@ export function callName(name) {
   return n + (hasFinal ? '아' : '야');
 }
 // 부르는 말(호출형)과 이름만 말한 경우를 나눈다.
-// 딸기는 "딸기·딸기야·딸기아"만, 동치미는 "동치미·동치미야·동치아"만 알아듣는다.
+// 은리는 "은리·은리야·은리아"만, 동치미는 "동치미·동치미야·동치아"만 알아듣는다.
 // "딸", "딸야", "동치", "동치야" 같은 줄인 말은 일상 말 오반응이라 만들지 않는다.
 export function wakeCallForms(name) {
-  const n = (name || '딸기').trim() || '딸기';
-  const forms = [callName(n), '딸기야', '딸기아', '몽글아', '동치미야', '동치아'];
-  if (n !== '딸기' && n !== '동치미') {
+  const n = (name || '은리').trim() || '은리';
+  const forms = [callName(n), '은리야', '은리아', '몽글아', '동치미야', '동치아'];
+  if (n !== '은리' && n !== '동치미') {
     const stem = n.endsWith('이') && n.length > 1 ? n.slice(0, -1) : n;
     forms.push(stem + '야', stem + '이야', n + '야', n + '아');
   }
   return [...new Set(forms)].sort((a, b) => b.length - a.length);
 }
 export function wakeBareForms(name) {
-  const n = (name || '딸기').trim() || '딸기';
-  const forms = [n, '딸기', '몽글이', '몽글', '동치미'];
-  if (n !== '딸기' && n !== '동치미' && n.endsWith('이') && n.length > 1) forms.push(n.slice(0, -1));
+  const n = (name || '은리').trim() || '은리';
+  const forms = [n, '은리', '몽글이', '몽글', '동치미'];
+  if (n !== '은리' && n !== '동치미' && n.endsWith('이') && n.length > 1) forms.push(n.slice(0, -1));
   return [...new Set(forms)].sort((a, b) => b.length - a.length);
 }
 export function wakeForms(name) {
@@ -434,30 +434,30 @@ export function wakeForms(name) {
 }
 const escWake = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // 한 글자씩 띄어 말해도 알아듣는다: "딸 기 야", "동 치 아".
-// 단, "딸기야채"처럼 다른 낱말에 붙은 경우는 호출이 아니다(뒤 경계를 본다).
+// 단, "은리케이크"처럼 다른 낱말에 붙은 경우는 호출이 아니다(뒤 경계를 본다).
 export function spacedWakePattern(form) {
   return [...String(form || '')].map(escWake).join('\\s*');
 }
-// 호출형 뒤에 바로 붙어도 명령으로 보는 시작 낱말 ("딸기야카톡 열어줘").
-// "채소" 같은 일상 낱말은 여기 없어서 "딸기야채"는 깨지 않는다.
+// 호출형 뒤에 바로 붙어도 명령으로 보는 시작 낱말 ("은리야카톡 열어줘").
+// "채소" 같은 일상 낱말은 여기 없어서 "은리케이크"는 깨지 않는다.
 const WAKE_CMD_STARTERS = '카카오톡|카톡|네이버|유튜브|크롬|인스타그램|인스타|교통|버스|지하철|검색|열어|켜줘|사진|카메라|날씨|시계|메모|지도|음악|설정|넷플릭스|컬리|전화|문자|메일|달력|캘린더|알람';
 export function wakeRegexSource(name) {
   const call = wakeCallForms(name).map(spacedWakePattern).join('|');
   const bare = wakeBareForms(name).map(spacedWakePattern).join('|');
   return '^\\s*(?:헤이[\\s,]*|안녕[\\s,]+|야\\s+|저기[\\s,]*)?(?:(?:' + call + ')(?=$|[\\s,.!?~]|' + WAKE_CMD_STARTERS + ')|(?:' + bare + ')(?=[\\s,.!?~]*$))';
 }
-export function isWake(raw, petName = '딸기') {
-  // 기본 이름은 딸기다. "몽글아"와 "동치미야", "동치아"도 계속 알아들음.
-  // 띄어 말한 "딸 기 야"도 같은 호출로 본다. "딸기야채"는 붙인 낱말이라 아니다.
+export function isWake(raw, petName = '은리') {
+  // 기본 이름은 은리다. "몽글아"와 "동치미야", "동치아"도 계속 알아들음.
+  // 띄어 말한 "딸 기 야"도 같은 호출로 본다. "은리케이크"는 붙인 낱말이라 아니다.
   const t = String(raw || '').trim()
     .replace(/^(?:헤이|안녕|야|저기)[\s,]+/, '')
     .replace(/[\s.!?,~]+/g, '');
   return wakeForms(petName).includes(t);
 }
-// 문장 앞의 호출형만 떼어 낸다: "딸기야, 카톡 열어줘" → "카톡 열어줘"
-// 띄어 말한 "딸기 야 카톡 열어줘", 붙여 말한 "딸기야카톡 열어줘"도 떼어 낸다.
+// 문장 앞의 호출형만 떼어 낸다: "은리야, 카톡 열어줘" → "카톡 열어줘"
+// 띄어 말한 "은리 야 카톡 열어줘", 붙여 말한 "은리야카톡 열어줘"도 떼어 낸다.
 // 이름만 있고 뒤 명령이 없으면 그대로 돌려준다(wake 판정은 isWake가 한다).
-export function stripWakePrefix(raw, petName = '딸기') {
+export function stripWakePrefix(raw, petName = '은리') {
   const t = String(raw || '').trim();
   const call = wakeCallForms(petName).map(spacedWakePattern).join('|');
   const head = '^(?:헤이[\\s,]*|안녕[\\s,]+|야\\s+|저기[\\s,]*)?(?:' + call + ')';
@@ -470,12 +470,12 @@ export function stripWakePrefix(raw, petName = '딸기') {
 
 // ---------- 캐릭터 배정 (재미용 성향 표현만, 운세 보장 아님) ----------
 export const CHARACTERS = [
-  { id: 'rabbit', name: '토끼 후드', trait: '빠르게 달려가 먼저 살펴보는 성향', color: '#ee8a72' },
-  { id: 'bear', name: '곰 후드', trait: '천천히 곁에서 챙기는 성향', color: '#b08968' },
-  { id: 'fox', name: '여우 후드', trait: '눈치 빠르게 길을 찾는 성향', color: '#e07a3f' },
-  { id: 'owl', name: '부엉이 후드', trait: '차분히 보고 기억하는 성향', color: '#5b7a99' },
-  { id: 'deer', name: '사슴 후드', trait: '조용히 다가와 듣는 성향', color: '#7a9e6e' },
-  { id: 'cat', name: '고양이 후드', trait: '호기심 많고 재빠른 성향', color: '#8a7ca8' },
+  { id: 'rabbit', name: '루나 디자인 은결 토끼 은리', trait: '빠르게 달려가 먼저 살펴보는 성향', color: '#0f766e' },
+  { id: 'bear', name: '루나 디자인 은결 토끼 은리', trait: '천천히 곁에서 챙기는 성향', color: '#0f766e' },
+  { id: 'fox', name: '루나 디자인 은결 토끼 은리', trait: '눈치 빠르게 길을 찾는 성향', color: '#0f766e' },
+  { id: 'owl', name: '루나 디자인 은결 토끼 은리', trait: '차분히 보고 기억하는 성향', color: '#0f766e' },
+  { id: 'deer', name: '루나 디자인 은결 토끼 은리', trait: '조용히 다가와 듣는 성향', color: '#0f766e' },
+  { id: 'cat', name: '루나 디자인 은결 토끼 은리', trait: '호기심 많고 재빠른 성향', color: '#0f766e' },
 ];
 // 생년월일 숫자 합으로 배정한다. 같은 생년월일이면 같은 캐릭터가 나온다.
 export function assignCharacter(birth, salt = 0) {
@@ -751,7 +751,7 @@ export function faceForAction({ hearing = false, jumpH = 0, act = '', mode = 're
 }
 
 
-// ---------- 공통 대파 AI 핵심 v11: 움직임·자율 행동 (무파·딸기·루나 공통) ----------
+// ---------- 공통 대파 AI 핵심 v11: 움직임·자율 행동 (무파·은리·루나 공통) ----------
 // 기기별 화면(삼성 오버레이·아이폰 화면 안·웹 안내)이 달라도 같은 곡선과
 // 같은 행동 선택 규칙을 쓰게 순수 함수로 둔다. 시뮬레이션으로 검사할 수 있다.
 const clamp01 = (v) => Math.max(0, Math.min(1, Number.isFinite(v) ? v : 0));
@@ -817,7 +817,7 @@ export function planTravel(dx, dy, { urgent = false } = {}) {
 }
 
 
-// ---------- 공통 대파 AI 기능 확장 (무파·딸기·루나, 쓰이는 곳에 맞게 열기) ----------
+// ---------- 공통 대파 AI 기능 확장 (무파·은리·루나, 쓰이는 곳에 맞게 열기) ----------
 // 같은 기능을 공통 핵심에 올리고, 표면(surface)마다 필요한 것만 연다.
 // mupa: 삼성 패드·폰 오버레이 / dalgi: 아이폰 화면 안 테스트 / luna: 웹 안내
 export const DAEPA_FEATURES = {
@@ -1364,7 +1364,7 @@ export function parseRest(text) {
   if (/^(?:잠깐\s*)?(?:걷자|걸어\s*보자|산책하자|산책\s*가자)$/.test(t)) return { action: 'rest_guide', kind: 'walk' };   // 가벼운 휴식 안내만(의료 조언 아님)
   return null;
 }
-// 함께 있기: 도움말, 이리 오기, 비켜나기, 표정 지어 주기 (무파·딸기·루나 공통).
+// 함께 있기: 도움말, 이리 오기, 비켜나기, 표정 지어 주기 (무파·은리·루나 공통).
 // 화면을 가릴 때 "비켜줘"로 가장자리로 물러나고, "이리 와"로 가운데 아래로 온다.
 export function parseCompanion(text) {
   const t = String(text || '').trim();
@@ -1661,9 +1661,9 @@ export function parseDaepaFeature(text) {
     || parsePick(text) || parsePlay(text) || parseQuiet(text);
 }
 
-// ---------- 아이폰 화면 안 기기 틀(딸기 전용 테스트) ----------
+// ---------- 아이폰 화면 안 기기 틀(은리 전용 테스트) ----------
 // 실제 삼성 패드·폰·노트북이 없을 때, 아이폰 동치미 화면 안에 그 기기처럼
-// 보이는 틀을 그려 딸기가 그 안에서 다니게 한다. 무파(실제 삼성 오버레이)와
+// 보이는 틀을 그려 은리가 그 안에서 다니게 한다. 무파(실제 삼성 오버레이)와
 // 루나(웹 안내)에서는 켜지 않는다.
 export const DEVICE_FRAMES = {
   'galaxy-phone': { label: '삼성 폰', aspect: 0.462, cols: 4, rows: 5, dock: 4, top: 124, bottom: 108, radius: 36 },
@@ -1680,7 +1680,7 @@ export function deviceFrameRect(mode, vw, vh, { topReserve = 92, bottomReserve =
   if (h > availH) { h = availH; w = h * f.aspect; }
   return { x: Math.round((vw - w) / 2), y: Math.round(topReserve + (availH - h) / 2), w: Math.round(w), h: Math.round(h) };
 }
-// 틀 안에서 딸기가 다닐 수 있는 자리: 상태 표시줄·검색·독(작업 표시줄)을
+// 틀 안에서 은리가 다닐 수 있는 자리: 상태 표시줄·검색·독(작업 표시줄)을
 // 가리지 않게 위·아래를 비우고, 키보드가 올라오면 키보드 위로 당긴다.
 export function deviceSafeArea(mode, rect, petW = 88, petH = 146, { keyboardInset = 0, viewportH = 0 } = {}) {
   const f = DEVICE_FRAMES[mode];
@@ -1688,12 +1688,12 @@ export function deviceSafeArea(mode, rect, petW = 88, petH = 146, { keyboardInse
   const minX = rect.x + 8;
   const maxX = Math.max(minX, rect.x + rect.w - petW - 8);
   // 노트북처럼 높이가 낮은 틀에서는 위·아래 여백을 비율로 줄인다.
-  // 고정 여백을 그대로 쓰면 딸기가 세로로 거의 움직이지 못한다.
+  // 고정 여백을 그대로 쓰면 은리가 세로로 거의 움직이지 못한다.
   const tight = rect.h < petH + f.top + f.bottom + 40;
   let topReserve = tight ? Math.min(f.top, rect.h * 0.22) : Math.min(f.top, Math.max(40, rect.h * 0.32));
   let bottomReserve = tight ? Math.min(f.bottom, rect.h * 0.2) : f.bottom;
   // 노트북처럼 낮은 틀에서도 세로로 최소 36px은 움직이게 여백을 더 줄인다.
-  // 여백을 그대로 두면 minY=maxY가 돼 딸기가 한 줄에 붙어 버린다.
+  // 여백을 그대로 두면 minY=maxY가 돼 은리가 한 줄에 붙어 버린다.
   if (rect.h - topReserve - bottomReserve - petH < 36) {
     const avail = Math.max(16, rect.h - petH - 36);
     topReserve = avail * 0.55;
