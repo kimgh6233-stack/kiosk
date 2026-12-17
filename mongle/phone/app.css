@@ -1355,3 +1355,26 @@ body.device-frame-on .top { position: relative; z-index: 3; }
 }
 .device-dock .device-app-name { display: none; }
 .device-homebar { width: 110px; height: 4px; border-radius: 2px; background: rgba(251,248,241,.75); margin: 7px auto 1px; }
+
+/* v110: 안내 알약은 몸 중심 아래에 바짝, 말풍선은 머리 옆에 작게 */
+#guide-pill {
+  position: absolute; left: 0; top: 0; z-index: 3;
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 5px 10px; border: 0; border-radius: 999px;
+  background: rgba(28, 28, 30, 0.88); color: #fbf8f1;
+  font-size: 12px; font-weight: 600; letter-spacing: -0.01em;
+  white-space: nowrap; cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+  will-change: transform; touch-action: manipulation;
+  -webkit-touch-callout: none; user-select: none;
+}
+#guide-pill .pill-dot { width: 6px; height: 6px; border-radius: 50%; background: #7fd08c; flex: none; }
+#guide-pill:active { background: rgba(28, 28, 30, 0.96); }
+body.folder-open #guide-pill, body.page-open #guide-pill, body.settings-open #guide-pill,
+body.show-ask #guide-pill, body.typing #guide-pill, body.keyboard-open #guide-pill,
+body.sensitive-folder #guide-pill, body.wait-tap #guide-pill, body.picking #guide-pill,
+body.carrying #guide-pill { display: none !important; }
+#bubble { max-width: min(168px, calc(100vw - 28px)); padding: 6px 9px 7px; border-radius: 12px; }
+#bubble-text { font-size: 12.5px; line-height: 1.35; }
+#bubble.has-field { max-width: min(260px, calc(100vw - 24px)); }
+#bubble.long { max-width: min(216px, calc(100vw - 28px)); }
