@@ -392,15 +392,15 @@
      빠른 걸음은 뛰기 그림이 아니라 걷기 그림을 더 자주 넘기는 단계입니다. */
   var PACES = {
     walk:  { id: 'walk',  label: '천천히 걷기', from: 0,   under: 150,
-             speedFrom: 66,  speedTo: 98,  accelFrom: 170, accelTo: 250,
+             speedFrom: 115, speedTo: 165, accelFrom: 320, accelTo: 460,
              stride: 62,  bob: 2.6, roll: 1.4, squash: 0.022, leanMax: 2.2,
              turnMs: 85, creepMs: 90, runRows: false },
     brisk: { id: 'brisk', label: '빠른 걸음',   from: 150, under: 340,
-             speedFrom: 106, speedTo: 178, accelFrom: 290, accelTo: 420,
+             speedFrom: 185, speedTo: 285, accelFrom: 520, accelTo: 720,
              stride: 88,  bob: 4.6, roll: 2.1, squash: 0.036, leanMax: 2.9,
              turnMs: 75, creepMs: 80, runRows: false },
     run:   { id: 'run',   label: '뛰어가기',    from: 340, under: 720,
-             speedFrom: 190, speedTo: 282, accelFrom: 450, accelTo: 560,
+             speedFrom: 320, speedTo: 470, accelFrom: 800, accelTo: 980,
              stride: 130, bob: 8.0, roll: 3.0, squash: 0.052, leanMax: 3.8,
              turnMs: 65, creepMs: 70, runRows: true }
   };
@@ -2192,7 +2192,7 @@
       var e = 1 - Math.pow(1 - p, 3);                    /* 처음 빠르게, 착지 부드럽게 */
       pos.x = from.x + dx * e;
       pos.y = from.y + dy * e;
-      var hop = Math.sin(p * Math.PI) * 16;
+      var hop = 0; /* 스크롤할 때 점프하지 않음 */
       if (posture === 'quad') {
         gaitPhase += (dist * (e - (frame.prevE || 0))) / gaitPace.stride;
         gaitPoseFromPhase(); airLift = hop; renderGait();
@@ -2312,7 +2312,7 @@
     if (r.bottom < 0 || r.top > window.innerHeight) return;
     aliveQuietUntil = Date.now() + 30000;
     lookAtPoint(r.left + r.width / 2, r.top + r.height / 2);
-    var sideX = r.left > window.innerWidth / 2 ? Math.max(54, r.left - 42) : Math.min(window.innerWidth - 54, r.right + 42);
+    var sideX = r.left > window.innerWidth / 2 ? Math.max(54, r.left - 30) : Math.min(window.innerWidth - 54, r.right + 30);
     var feetY = Math.min(window.innerHeight - 72, Math.max(150, r.bottom + 8));
     setTimeout(function () {
       if (busy || sheetOpen || payHidden) return;
@@ -2324,7 +2324,7 @@
         say(aliveCardLines[aliveCardLineAt++ % aliveCardLines.length], 2400);
         setTimeout(function () { if (!busy && !sheetOpen) setFace('idle'); }, 2600);
       });
-    }, 260);
+    }, 60);
   }
   if (window.MutationObserver) {
     var cardObserver = new MutationObserver(function (records) {
