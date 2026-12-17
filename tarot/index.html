@@ -36,7 +36,7 @@
   --r:18px;
 }
 *,*::before,*::after{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%;scroll-behavior:smooth;color-scheme:dark;background-color:#0B0F14}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth;color-scheme:dark;background-color:#1A4240}
 body{
   margin:0;min-height:100vh;min-height:100dvh;overflow-x:hidden;
   font-family:var(--f-sans);font-size:16px;line-height:1.72;color:var(--cream);
@@ -59,7 +59,7 @@ img{display:block;max-width:100%}
 
 /* ───────────────── 부드러운 자연 메시 배경 (밴딩 방지) ───────────────── */
 .bg{
-  position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;
+  position:fixed;inset:-25vh 0;z-index:0;overflow:hidden;pointer-events:none;
   background:
     radial-gradient(90% 70% at 12% -4%,rgba(86,168,176,.30) 0%,rgba(86,168,176,.10) 40%,rgba(86,168,176,0) 72%),
     radial-gradient(85% 65% at 100% -4%,rgba(248,204,140,.22) 0%,rgba(248,204,140,.07) 40%,rgba(248,204,140,0) 72%),
@@ -97,14 +97,9 @@ img{display:block;max-width:100%}
 @keyframes drift-d{0%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(-5vmax,-6vmax,0) scale(1.12)}100%{transform:translate3d(4vmax,-3vmax,0) scale(.95)}}
 @keyframes drift-e{0%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(-7vmax,-4vmax,0) scale(1.09)}100%{transform:translate3d(3vmax,-7vmax,0) scale(.97)}}
 @keyframes drift-f{0%{transform:translate3d(0,0,0) scale(1)}100%{transform:translate3d(-4vmax,6vmax,0) scale(1.14)}}
-.veil{
-  position:absolute;inset:0;
-  background:
-    radial-gradient(130% 76% at 50% 6%,rgba(12,42,44,0) 0%,rgba(12,42,44,.1) 62%,rgba(10,32,34,.28) 100%),
-    linear-gradient(180deg,rgba(10,34,36,.16) 0%,rgba(10,34,36,0) 28%,rgba(10,34,36,0) 74%,rgba(9,30,31,.28) 100%);
-}
+.veil{display:none}
 .grain{
-  position:fixed;inset:0;z-index:3;pointer-events:none;opacity:.05;mix-blend-mode:normal;
+  position:fixed;inset:-25vh 0;z-index:3;pointer-events:none;opacity:.05;mix-blend-mode:normal;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
@@ -1169,7 +1164,7 @@ img{display:block;max-width:100%}
   }
 })();
 </script>
-<script src="luna-tarot-20261217r.js"></script>
+<script src="luna-tarot-20261217s.js"></script>
 
 </body>
 </html>
