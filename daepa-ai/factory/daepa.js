@@ -225,6 +225,25 @@
     this.ai.classList.toggle("listen", s.state === "listen");
   };
 
+  // 말풍선이 화면(또는 무대 상자) 밖으로 잘리지 않게 좌우로 밀어 넣는다.
+  // 매 프레임 남은 거리만큼만 더 밀기 때문에 두 값 사이에서 떨지 않는다.
+  Daepa.prototype.fitBubble = function () {
+    var b = this.bubble;
+    if (!b || !b.classList.contains("on")) return;
+    var pad = 8, limL = pad, limR = window.innerWidth - pad;
+    if (this.box) {
+      var br = this.box.getBoundingClientRect();
+      limL = Math.max(limL, br.left + pad); limR = Math.min(limR, br.right - pad);
+    }
+    var r = b.getBoundingClientRect(), dx = 0;
+    if (r.right > limR) dx = limR - r.right;
+    if (r.left + dx < limL) dx = limL - r.left;
+    if (dx) {
+      var cur = parseFloat(b.style.marginLeft) || 0;
+      b.style.marginLeft = Math.round(cur + dx) + "px";
+    }
+  };
+
   // 한 번에 말풍선 하나만. 새 말이 나오면 이전 말풍선·타이머는 즉시 취소하고 바꾼다.
   // kind: "user"(직접 반응) | "auto"(맥락·관찰) | "solo"(혼자 노래)
   Daepa.prototype.say = function (text, ms, kind) {
@@ -232,7 +251,8 @@
     kind = kind || "user";
     if (kind !== "user" && this.s.state === "listen") return;   // 질문 기다리는 중에는 혼잣말 금지
     clearTimeout(this._bt); this._bt = null;
-    var b = this.bubble; b.textContent = text; b.classList.add("on");
+    var b = this.bubble; b.textContent = text; b.style.marginLeft = "0px"; b.classList.add("on");
+    this.fitBubble();
     this.bubbleKind = kind; this.bubbleUntil = now() + (ms || 2600);
     if (kind !== "user") this.lastAutoSay = now();
     var self = this;
@@ -451,6 +471,7 @@
     this.fig.style.transform = "translateY(" + (-lift - turnLift).toFixed(1) + "px) rotate(" + (tilt + turnRot).toFixed(2) + "deg) scale(" + ((2 - squash) * turnScale).toFixed(4) + "," + squash.toFixed(4) + ")";
     this.shadowEl.style.transform = "scale(" + (1 - lift / 40).toFixed(3) + ")";
     this.ai.style.transform = "translate(" + s.x.toFixed(1) + "px," + s.y.toFixed(1) + "px)";
+    this.fitBubble();
     this.render();
 
     // 맥락 추론: 1초에 한 번 페이지·시간·머문 시간을 읽어 말을 건다
