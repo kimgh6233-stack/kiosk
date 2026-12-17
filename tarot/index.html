@@ -697,14 +697,24 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
 <script>
 (function(){
   "use strict";
-  /* 배경 음악: 기본 켜짐(40%). 들어오면 바로 재생을 시도하고,
+  /* 배경 음악: 기본 켜짐(40%), 끝과 처음을 겹쳐 끊김 없이 반복. 들어오면 바로 재생을 시도하고,
      아이폰이 터치 없는 소리를 막으면 첫 터치에 바로 켜집니다. */
   var btn = document.getElementById("bgmBtn");
   var audio = document.getElementById("bgmAudio");
   if (!btn || !audio) { if (btn) btn.hidden = true; return; }
   var VOL = 0.4, DUCK = 0.28, on = true, ducked = false, fadeTimer = null;
+  var CROSS = 2.4; /* 끝과 처음을 겹쳐 이어 붙이는 시간(초) */
   var probe = document.createElement("audio");
-  audio.src = probe.canPlayType && probe.canPlayType('audio/ogg; codecs="opus"') ? "bgm/kingcarrot-tarot-bgm.ogg" : "bgm/kingcarrot-tarot-bgm.mp3";
+  var SRC = (probe.canPlayType && probe.canPlayType('audio/ogg; codecs="opus"') ? "bgm/kingcarrot-tarot-bgm.ogg" : "bgm/kingcarrot-tarot-bgm.mp3") + "?v=20261217-loop";
+  /* 두 개의 재생기를 번갈아 써서, 곡이 끝나기 전에 처음을 겹쳐 재생합니다.
+     그래서 끝과 처음 사이에 끊김이나 빈틈이 없습니다. */
+  audio.removeAttribute("loop");
+  audio.src = SRC;
+  var other = document.createElement("audio");
+  other.preload = "auto"; other.playsInline = true; other.src = SRC;
+  var players = [audio, other], cur = 0, crossing = false, crossTimer = null;
+  function targetVol(){ return ducked ? DUCK : VOL; }
+  players.forEach(function(a){ a.volume = 0; });
   audio.volume = VOL;
   function setUI(){
     btn.setAttribute("aria-pressed", on ? "true" : "false");
@@ -714,36 +724,75 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
   function fadeTo(to){
     if (fadeTimer) clearInterval(fadeTimer);
     fadeTimer = setInterval(function(){
-      var v = audio.volume, d = to - v;
-      if (Math.abs(d) < 0.02) { audio.volume = to; clearInterval(fadeTimer); fadeTimer = null; return; }
-      audio.volume = Math.max(0, Math.min(1, v + d * 0.25));
+      if (crossing) return;
+      var a = players[cur], v = a.volume, d = to - v;
+      if (Math.abs(d) < 0.02) { a.volume = to; clearInterval(fadeTimer); fadeTimer = null; return; }
+      a.volume = Math.max(0, Math.min(1, v + d * 0.25));
     }, 60);
   }
   function tryPlay(){
     if (!on || document.hidden) return;
-    audio.volume = ducked ? DUCK : VOL;
-    var pr = audio.play();
+    var a = players[cur];
+    if (!crossing) a.volume = targetVol();
+    var pr = a.play();
     if (pr && pr.catch) pr.catch(function(){ /* 첫 터치에서 다시 시도 */ });
   }
+  function startCross(){
+    if (crossing || !on || document.hidden) return;
+    var from = players[cur], to = players[1 - cur];
+    crossing = true;
+    try { to.currentTime = 0; } catch(e) {}
+    to.volume = 0;
+    var pr = to.play();
+    if (pr && pr.catch) pr.catch(function(){});
+    var t0 = Date.now(), span = CROSS * 1000;
+    if (crossTimer) clearInterval(crossTimer);
+    crossTimer = setInterval(function(){
+      var p = Math.min(1, (Date.now() - t0) / span);
+      var tv = targetVol();
+      from.volume = tv * Math.cos(p * Math.PI / 2);
+      to.volume = tv * Math.sin(p * Math.PI / 2);
+      if (p >= 1) {
+        clearInterval(crossTimer); crossTimer = null;
+        from.pause(); try { from.currentTime = 0; } catch(e) {}
+        from.volume = 0; to.volume = targetVol();
+        cur = 1 - cur; crossing = false;
+      }
+    }, 50);
+  }
+  setInterval(function(){
+    if (!on || document.hidden || crossing) return;
+    var a = players[cur];
+    if (!a.paused && isFinite(a.duration) && a.duration > CROSS + 1 &&
+        a.duration - a.currentTime <= CROSS) startCross();
+  }, 120);
+  players.forEach(function(a){
+    a.addEventListener("ended", function(){
+      if (a === players[cur] && !crossing && on && !document.hidden) {
+        try { a.currentTime = 0; } catch(e) {}
+        tryPlay();
+      }
+    });
+  });
   setUI();
   tryPlay();
   // 아이폰이 자동 재생을 막은 경우: 첫 터치/클릭/키 입력에 바로 켭니다
   ["pointerdown","touchstart","click","keydown"].forEach(function(ev){
-    document.addEventListener(ev, function(){ if (on && audio.paused) tryPlay(); }, {passive:true});
+    document.addEventListener(ev, function(){ if (on && players[cur].paused) tryPlay(); }, {passive:true});
   });
   btn.addEventListener("click", function(e){
     e.stopPropagation();
     on = !on; setUI();
-    if (on) { tryPlay(); } else { audio.pause(); }
+    if (on) { tryPlay(); } else { players.forEach(function(a){ a.pause(); }); }
   });
   document.addEventListener("visibilitychange", function(){
     document.body.classList.toggle("page-hidden", document.hidden);
-    if (document.hidden) { audio.pause(); }
+    if (document.hidden) { players.forEach(function(a){ a.pause(); }); }
     else if (on) { tryPlay(); }
   });
   // 루나가 말할 때는 부드럽게 조금만 줄이고, 끝나면 다시 올립니다
-  window.addEventListener("luna-speaking-start", function(){ ducked = true; if (on && !audio.paused) fadeTo(DUCK); });
-  window.addEventListener("luna-speaking-end", function(){ ducked = false; if (on && !audio.paused) fadeTo(VOL); });
+  window.addEventListener("luna-speaking-start", function(){ ducked = true; if (on && !players[cur].paused) fadeTo(DUCK); });
+  window.addEventListener("luna-speaking-end", function(){ ducked = false; if (on && !players[cur].paused) fadeTo(VOL); });
 })();
 </script>
 
