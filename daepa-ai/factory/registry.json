@@ -1,8 +1,7 @@
 {
   "company": "pasesip",
   "updated": "2026-12-17",
-  "note": "대파 AI 제작·배정 등록부. 번호는 다시 쓰지 않는다. 견본(samples)은 번호를 쓰지 않고, 배정할 때 nextSerial부터 번호를 준다. 경로는 이 파일이 있는 폴더 기준.",
-  "nextSerial": "000004",
+  "note": "대파 AI 공개 등록부 (제작: 클라우드). 고유번호는 이 파일과 캐릭터 어디에도 없다. 대파 AI와 고유번호의 짝은 서버 통제실에서 뮤즈가 기억하고 관리한다. id는 링크용 이름이다.",
   "grades": {
     "유결": {
       "label": "총괄 관리자",
@@ -14,37 +13,32 @@
     "은결": {
       "color": "#BFEFFF",
       "ink": "#123040",
-      "probability": 0.0001,
-      "idPlace": "왼쪽 발목"
+      "probability": 0.0001
     },
     "달결": {
       "color": "#EDE6D6",
       "ink": "#3A3326",
-      "probability": 0.001,
-      "idPlace": "왼쪽 발바닥"
+      "probability": 0.001
     },
     "햇결": {
       "color": "#D9A93F",
       "ink": "#2E2208",
-      "probability": 3.5,
-      "idPlace": "왼쪽 발바닥"
+      "probability": 3.5
     },
     "별결": {
       "color": "#C9CDD2",
       "ink": "#22262B",
-      "probability": 16,
-      "idPlace": "왼쪽 발바닥"
+      "probability": 16
     },
     "흙결": {
       "color": "#B5703A",
       "ink": "#FFF6EC",
-      "probability": 80.4989,
-      "idPlace": "왼쪽 발바닥"
+      "probability": 80.4989
     }
   },
   "ai": [
     {
-      "id": "000000",
+      "id": "yugyeol",
       "name": "유결",
       "josa": "이야",
       "grade": "유결",
@@ -53,8 +47,7 @@
       "role": "모든 대파 AI 총괄 관리자 · 사용자 소유",
       "assigned": "대파 AI 서버실",
       "status": "총괄 · 배정·판매 대상 아님",
-      "idConfirmed": false,
-      "dir": "assets/000000/",
+      "dir": "assets/yugyeol/",
       "sprites": {
         "front": "front.webp",
         "front_left": "front_left.webp",
@@ -67,15 +60,11 @@
         "happy": "happy.webp"
       },
       "scale": 1.0,
-      "paw": {
-        "x": 0.601,
-        "y": 0.9
-      },
       "voice": "유결",
       "canvas": 512
     },
     {
-      "id": "000001",
+      "id": "luna",
       "name": "루나",
       "josa": "야",
       "grade": "은결",
@@ -84,7 +73,7 @@
       "role": "타로 웹사이트 안내",
       "assigned": "kingcarrot타로 웹사이트",
       "status": "배정됨",
-      "dir": "assets/000001/",
+      "dir": "assets/luna/",
       "sprites": {
         "front": "idle.webp",
         "left": "left.webp",
@@ -98,15 +87,11 @@
         "surprised": "surprised.webp"
       },
       "scale": 1.0,
-      "paw": {
-        "x": 0.58,
-        "y": 0.9
-      },
       "voice": "루나",
       "canvas": 512
     },
     {
-      "id": "000002",
+      "id": "mupa",
       "name": "무파",
       "josa": "야",
       "grade": "은결",
@@ -115,7 +100,7 @@
       "role": "일상생활 비서 · 은결 토끼",
       "assigned": "삼성 패드 · 동치미 앱",
       "status": "배정됨",
-      "dir": "assets/000002/",
+      "dir": "assets/mupa/",
       "sprites": {
         "front": "front.webp",
         "front_left": "front_left.webp",
@@ -134,16 +119,11 @@
         "sole": "sole.webp"
       },
       "scale": 1.0,
-      "paw": {
-        "x": 0.557,
-        "y": 0.9
-      },
       "voice": "무파",
-      "canvas": 512,
-      "soleHasId": true
+      "canvas": 512
     },
     {
-      "id": "000003",
+      "id": "ttalgi",
       "name": "딸기",
       "josa": "야",
       "grade": "달결",
@@ -152,7 +132,7 @@
       "role": "일상생활 비서 · 달결 고양이",
       "assigned": "아이폰 · 동치미 웹앱",
       "status": "배정됨",
-      "dir": "assets/000003/",
+      "dir": "assets/ttalgi/",
       "sprites": {
         "front": "front.webp",
         "front_left": "front_left.webp",
@@ -164,10 +144,6 @@
         "front_right": "front_right.webp"
       },
       "scale": 1.0,
-      "paw": {
-        "x": 0.578,
-        "y": 0.9
-      },
       "voice": "딸기",
       "canvas": 512
     }
@@ -196,10 +172,6 @@
         "front_right": "front_right.webp"
       },
       "scale": 1.0,
-      "paw": {
-        "x": 0.592,
-        "y": 0.9
-      },
       "voice": "햇결",
       "canvas": 512
     },
@@ -226,10 +198,6 @@
         "front_right": "front_right.webp"
       },
       "scale": 1.0,
-      "paw": {
-        "x": 0.585,
-        "y": 0.9
-      },
       "voice": "별결",
       "canvas": 512
     },
@@ -256,10 +224,6 @@
         "front_right": "front_right.webp"
       },
       "scale": 1.0,
-      "paw": {
-        "x": 0.58,
-        "y": 0.9
-      },
       "voice": "흙결",
       "canvas": 512
     },
@@ -282,10 +246,6 @@
       "frontOnly": true,
       "canvas": 512,
       "scale": 1.0,
-      "paw": {
-        "x": 0.604,
-        "y": 0.9
-      },
       "voice": "햇결"
     },
     {
@@ -307,10 +267,6 @@
       "frontOnly": true,
       "canvas": 512,
       "scale": 1.0,
-      "paw": {
-        "x": 0.596,
-        "y": 0.9
-      },
       "voice": "햇결"
     },
     {
@@ -332,10 +288,6 @@
       "frontOnly": true,
       "canvas": 512,
       "scale": 1.0,
-      "paw": {
-        "x": 0.579,
-        "y": 0.9
-      },
       "voice": "햇결"
     },
     {
@@ -357,10 +309,6 @@
       "frontOnly": true,
       "canvas": 512,
       "scale": 1.0,
-      "paw": {
-        "x": 0.596,
-        "y": 0.9
-      },
       "voice": "햇결"
     },
     {
@@ -382,10 +330,6 @@
       "frontOnly": true,
       "canvas": 512,
       "scale": 1.0,
-      "paw": {
-        "x": 0.639,
-        "y": 0.9
-      },
       "voice": "햇결"
     },
     {
@@ -407,10 +351,6 @@
       "frontOnly": true,
       "canvas": 512,
       "scale": 1.0,
-      "paw": {
-        "x": 0.578,
-        "y": 0.9
-      },
       "voice": "햇결"
     },
     {
@@ -432,10 +372,6 @@
       "frontOnly": true,
       "canvas": 512,
       "scale": 1.0,
-      "paw": {
-        "x": 0.61,
-        "y": 0.9
-      },
       "voice": "햇결"
     },
     {
@@ -457,10 +393,6 @@
       "frontOnly": true,
       "canvas": 512,
       "scale": 1.0,
-      "paw": {
-        "x": 0.588,
-        "y": 0.9
-      },
       "voice": "햇결"
     },
     {
@@ -482,10 +414,6 @@
       "frontOnly": true,
       "canvas": 512,
       "scale": 1.0,
-      "paw": {
-        "x": 0.591,
-        "y": 0.9
-      },
       "voice": "햇결"
     },
     {
@@ -507,10 +435,6 @@
       "frontOnly": true,
       "canvas": 512,
       "scale": 1.0,
-      "paw": {
-        "x": 0.585,
-        "y": 0.9
-      },
       "voice": "햇결"
     },
     {
@@ -532,10 +456,6 @@
       "frontOnly": true,
       "canvas": 512,
       "scale": 1.0,
-      "paw": {
-        "x": 0.582,
-        "y": 0.9
-      },
       "voice": "별결"
     },
     {
@@ -557,10 +477,6 @@
       "frontOnly": true,
       "canvas": 512,
       "scale": 1.0,
-      "paw": {
-        "x": 0.593,
-        "y": 0.9
-      },
       "voice": "별결"
     },
     {
@@ -582,10 +498,6 @@
       "frontOnly": true,
       "canvas": 512,
       "scale": 1.0,
-      "paw": {
-        "x": 0.574,
-        "y": 0.9
-      },
       "voice": "별결"
     },
     {
@@ -607,10 +519,6 @@
       "frontOnly": true,
       "canvas": 512,
       "scale": 1.0,
-      "paw": {
-        "x": 0.577,
-        "y": 0.9
-      },
       "voice": "별결"
     },
     {
@@ -632,10 +540,6 @@
       "frontOnly": true,
       "canvas": 512,
       "scale": 1.0,
-      "paw": {
-        "x": 0.576,
-        "y": 0.9
-      },
       "voice": "별결"
     },
     {
@@ -657,10 +561,6 @@
       "frontOnly": true,
       "canvas": 512,
       "scale": 1.0,
-      "paw": {
-        "x": 0.573,
-        "y": 0.9
-      },
       "voice": "별결"
     },
     {
@@ -682,10 +582,6 @@
       "frontOnly": true,
       "canvas": 512,
       "scale": 1.0,
-      "paw": {
-        "x": 0.565,
-        "y": 0.9
-      },
       "voice": "별결"
     },
     {
@@ -707,10 +603,6 @@
       "frontOnly": true,
       "canvas": 512,
       "scale": 1.0,
-      "paw": {
-        "x": 0.579,
-        "y": 0.9
-      },
       "voice": "별결"
     },
     {
@@ -732,10 +624,6 @@
       "frontOnly": true,
       "canvas": 512,
       "scale": 1.0,
-      "paw": {
-        "x": 0.583,
-        "y": 0.9
-      },
       "voice": "별결"
     },
     {
@@ -757,10 +645,6 @@
       "frontOnly": true,
       "canvas": 512,
       "scale": 1.0,
-      "paw": {
-        "x": 0.603,
-        "y": 0.9
-      },
       "voice": "별결"
     },
     {
@@ -782,10 +666,6 @@
       "frontOnly": true,
       "canvas": 512,
       "scale": 1.0,
-      "paw": {
-        "x": 0.603,
-        "y": 0.9
-      },
       "voice": "흙결"
     },
     {
@@ -807,10 +687,6 @@
       "frontOnly": true,
       "canvas": 512,
       "scale": 1.0,
-      "paw": {
-        "x": 0.642,
-        "y": 0.9
-      },
       "voice": "흙결"
     },
     {
@@ -832,10 +708,6 @@
       "frontOnly": true,
       "canvas": 512,
       "scale": 1.0,
-      "paw": {
-        "x": 0.613,
-        "y": 0.9
-      },
       "voice": "흙결"
     },
     {
@@ -857,10 +729,6 @@
       "frontOnly": true,
       "canvas": 512,
       "scale": 1.0,
-      "paw": {
-        "x": 0.586,
-        "y": 0.9
-      },
       "voice": "흙결"
     },
     {
@@ -882,10 +750,6 @@
       "frontOnly": true,
       "canvas": 512,
       "scale": 1.0,
-      "paw": {
-        "x": 0.569,
-        "y": 0.9
-      },
       "voice": "흙결"
     },
     {
@@ -907,10 +771,6 @@
       "frontOnly": true,
       "canvas": 512,
       "scale": 1.0,
-      "paw": {
-        "x": 0.585,
-        "y": 0.9
-      },
       "voice": "흙결"
     },
     {
@@ -932,10 +792,6 @@
       "frontOnly": true,
       "canvas": 512,
       "scale": 1.0,
-      "paw": {
-        "x": 0.562,
-        "y": 0.9
-      },
       "voice": "흙결"
     },
     {
@@ -957,10 +813,6 @@
       "frontOnly": true,
       "canvas": 512,
       "scale": 1.0,
-      "paw": {
-        "x": 0.595,
-        "y": 0.9
-      },
       "voice": "흙결"
     }
   ],

@@ -1,7 +1,7 @@
 /* pasesip 대파 AI 공용 엔진
  * 붙이는 법 (한 줄):
- *   <script src=".../daepa-ai/factory/daepa.js" data-id="000001" async></script>
- * 직접 부르기:  DaepaAI.spawn({ id: "000001", size: 120, container: 요소(선택) })
+ *   <script src=".../daepa-ai/factory/daepa.js" data-id="luna" async></script>
+ * 직접 부르기:  DaepaAI.spawn({ id: "luna", size: 120, container: 요소(선택) })
  * 듣기 결과:   window.addEventListener("daepa:heard", e => e.detail.text)
  *
  * 공통 규칙 (루나·무파·딸기·유결 모두 같음)
@@ -9,8 +9,9 @@
  *    쥐 종종, 뱀 꿈틀, 새 파닥, 고래·돌고래 둥실.
  *  - 8방향으로 몸을 돌린다. 없는 방향 그림은 가까운 방향으로 대신한다.
  *  - 두 번 누르면 그 자리에 서서 듣는다. 3초 동안 말이 없으면 천천히 말하라고 한다.
- *  - 1분 이상 아무 터치가 없으면 아래로 내려가 웃으며 왼쪽 발바닥 고유번호를 보여 준다.
- *    화면을 다시 만지면 바로 멈춘다.
+ *  - 1분 이상 아무 터치가 없으면 아래로 내려가 웃으며 발바닥을 보여 준다. 다시 만지면 바로 멈춘다.
+ *  - 고유번호는 캐릭터 어디에도 표시하지 않고, 보여 달라고 해도 보여 주지 않는다.
+ *    번호는 서버 통제실에서만 기억하고 관리한다.
  *  - 목소리는 17살 목소리 파일만 쓴다.
  */
 (function () {
@@ -57,11 +58,8 @@
     "padding:7px 12px;border-radius:14px;white-space:nowrap;box-shadow:0 4px 14px rgba(20,30,25,.14);transition:opacity .2s ease-out,transform .2s ease-out;word-break:keep-all}" +
     ".bubble:after{content:'';position:absolute;left:50%;top:100%;margin-left:-6px;border:6px solid transparent;border-top-color:#FFFDF8}" +
     ".bubble.on{opacity:1;transform:translate(-50%,0)}" +
-    ".paw{position:absolute;transform:translate(-50%,-50%) scale(.6);opacity:0;pointer-events:none;" +
     "font:700 10px/1 'SF Mono',ui-monospace,Menlo,Consolas,monospace;letter-spacing:.02em;padding:4px 7px;border-radius:999px;" +
     "box-shadow:0 1px 4px rgba(0,0,0,.18);white-space:nowrap;transition:opacity .2s ease-out,transform .2s ease-out}" +
-    ".paw small{display:block;font:600 7.5px/1.2 -apple-system,sans-serif;opacity:.8;margin-bottom:1px;text-align:center}" +
-    ".ai.sole .paw{opacity:1;transform:translate(-50%,-50%) scale(1)}" +
     ".ring{position:absolute;left:50%;bottom:-2px;width:64%;height:14px;transform:translateX(-50%);border-radius:50%;" +
     "border:2px solid #D9775B;opacity:0;transition:opacity .2s ease-out}" +
     ".ai.listen .ring{opacity:.9;animation:ring 1.4s ease-out infinite}" +
@@ -102,15 +100,7 @@
     if (def.canvas) { shadow.style.bottom = (36 / 512 * 100 - 1.5) + "%"; ring.style.bottom = (36 / 512 * 100 - 1.5) + "%"; }
     var img = el("img"); img.alt = ""; img.draggable = false; img.decoding = "async";
     var bubble = el("div", "bubble");
-    var paw = el("div", "paw");
-    paw.innerHTML = "<small>pasesip · 대파AI</small>" + def.id;
-    paw.style.background = this.grade.color || "#EDE6D6";
-    paw.style.color = this.grade.ink || "#22302A";
-    paw.style.left = ((def.paw && def.paw.x) || 0.6) * 100 + "%";
-    paw.style.top = ((def.paw && def.paw.y) || 0.93) * 100 + "%";
-    // 발바닥 그림에 번호가 이미 새겨져 있으면 띠를 겹쳐 붙이지 않는다
-    if (def.idOnSprite || def.soleHasId) paw.style.display = "none";
-    fig.appendChild(shadow); fig.appendChild(ring); fig.appendChild(img); fig.appendChild(paw);
+    fig.appendChild(shadow); fig.appendChild(ring); fig.appendChild(img);
     ai.appendChild(fig); ai.appendChild(bubble); root.appendChild(ai);
     (this.box || document.body).appendChild(host);
     this.host = host; this.ai = ai; this.fig = fig; this.img = img; this.bubble = bubble; this.shadowEl = shadow;
@@ -221,6 +211,8 @@
         r.onresult = function (e) {
           heard = true; var t = (e.results[0][0].transcript || "").trim(); if (!t) return;
           window.dispatchEvent(new CustomEvent("daepa:heard", { detail: { id: self.def.id, name: self.def.name, text: t } }));
+          // 고유번호는 보여 주지 않는다 (서버 통제실에서만 관리)
+          if (/번호|고유|아이디|ID/i.test(t)) { self.say("고유번호는 서버 통제실에서만 관리해요", 3200); setTimeout(function () { self.stopListen(); }, 1800); return; }
           if (/발바닥/.test(t)) { self.showSole(); return; }
           if (/도와|도움/.test(t)) { self.say("뭐든 말해 주세요", 3000); self.voice("도움"); }
           else self.say("“" + t.slice(0, 18) + "” 알겠어요", 3200);
@@ -237,12 +229,13 @@
     if (this.s.state === "listen") { this.s.state = "rest"; this.s.face = null; this.s.until = now() + 1500; this.render(); }
   };
 
-  // 1분 무터치: 아래로 내려가 웃으며 왼쪽 발바닥 번호를 보여 준다. 다시 만지면 멈춘다.
+  // 1분 무터치: 아래로 내려가 웃으며 발바닥을 보여 준다 (번호 없음). 다시 만지면 멈춘다.
   Daepa.prototype.showSole = function () {
     var s = this.s; this.stopListen();
     s.state = "sole"; s.tx = s.ty = null; s.facing = "front"; s.face = "sole";
     this.ai.classList.add("sole"); this.render();
-    this.say("방긋! 발바닥 보여 줄게", 3000); this.voice("발바닥");
+    if (this.def.sprites.sole) { this.say("방긋! 발바닥 보여 줄게", 3000); this.voice("발바닥"); }
+    else this.say("방긋!", 2400);
   };
 
   Daepa.prototype.clamp = function () {

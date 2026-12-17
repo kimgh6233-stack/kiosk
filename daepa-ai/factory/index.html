@@ -76,17 +76,17 @@
 <div class="wrap">
   <p class="eyebrow">pasesip · 대파 AI 제작소</p>
   <h1>대파 AI를 만들고<br>배정받은 곳으로 보내요</h1>
-  <p class="lead">모든 대파 AI는 같은 엔진으로 움직여요. 링크나 동치미 앱에 번호를 배정하면 그 대파 AI가 그대로 찾아가요.</p>
+  <p class="lead">모든 대파 AI는 같은 엔진으로 움직여요. 링크나 동치미 앱으로 배정하면 그 대파 AI가 그대로 찾아가요.</p>
 
   <section>
     <h2>등록된 대파 AI</h2>
-    <p class="sub">번호는 다시 쓰지 않아요. 유결은 총괄 관리자라 배정하지 않아요.</p>
+    <p class="sub">고유번호는 캐릭터와 이 페이지 어디에도 없어요. 서버 통제실에서만 관리해요. 유결은 총괄 관리자라 배정하지 않아요.</p>
     <div class="list" id="list"></div>
   </section>
 
   <section>
     <h2>견본</h2>
-    <p class="sub">배정할 때 다음 번호를 줘요. 호랑이 둘과 곰은 8방향, 나머지는 정면 그림만 있어요.</p>
+    <p class="sub">배정하면 서버 통제실에서 고유번호를 정해요. 호랑이 둘과 곰은 8방향, 나머지는 정면 그림만 있어요.</p>
     <div class="grid" id="samples"></div>
   </section>
 
@@ -98,7 +98,7 @@
       <div class="step"><b>B</b><h3>링크로 보내기</h3>
         <p>코드를 넣기 어려운 곳에는 대파 AI 전용 링크를 보내요. 문자·메신저로도 보낼 수 있어요.</p></div>
       <div class="step"><b>C</b><h3>동치미 앱</h3>
-        <p>앱에 번호를 배정하면 앱이 등록부에서 그 대파 AI의 그림과 목소리를 받아 와요.</p></div>
+        <p>앱에 대파 AI를 배정하면 앱이 등록부에서 그 대파 AI의 그림과 목소리를 받아 와요.</p></div>
     </div>
     <pre id="sample"></pre>
   </section>
@@ -109,7 +109,8 @@
       <li>스스로 돌아다니고, 동물 특성대로 움직여요. 토끼는 깡충, 고양이는 사뿐, 곰은 뒤뚱, 새는 파닥, 고래는 둥실.</li>
       <li>8방향으로 몸을 돌려요.</li>
       <li>두 번 누르면 그 자리에 서서 들어요. 3초 동안 말이 없으면 천천히 말하라고 해요.</li>
-      <li>1분 넘게 아무도 만지지 않으면 아래로 내려가 웃으며 왼쪽 발바닥 고유번호를 보여 줘요. 다시 만지면 바로 멈춰요.</li>
+      <li>1분 넘게 아무도 만지지 않으면 아래로 내려가 웃으며 발바닥을 보여 줘요. 다시 만지면 바로 멈춰요.</li>
+      <li>고유번호는 캐릭터 어디에도 표시하지 않고, 보여 달라고 해도 보여 주지 않아요.</li>
       <li>목소리는 17살 목소리만 써요.</li>
     </ul>
   </section>
@@ -129,7 +130,7 @@
     else{prompt("복사해 주세요",text)}
   }
   function snippet(id){return '<script src="'+base+'daepa.js" data-id="'+id+'" async><\/script>'}
-  document.getElementById("sample").textContent=snippet("000001");
+  document.getElementById("sample").textContent=snippet("luna");
 
   DaepaAI.registry().then(function(reg){
     function add(list,d){
@@ -137,7 +138,7 @@
       var thumb=d.sprites.front||d.sprites.idle;
       var row=document.createElement("div");row.className="row";
       row.innerHTML='<img class="thumb" alt="" src="'+d.dir+thumb+'" style="transform:scale('+(d.scale>1.3?1.4:1)+');transform-origin:50% 100%">'+
-        '<div><div class="name">'+d.name+'<span class="id">'+(d.sample?'번호 미배정':'대파AI '+d.id+(d.idConfirmed===false?' (임시)':''))+'</span></div>'+
+        '<div><div class="name">'+d.name+'</div>'+
         '<div class="info"><span class="dot" style="background:'+(g.color||"#ccc")+'"></span>'+d.grade+' · '+d.animal+' · '+d.assigned+'</div>'+
         '<span class="tag'+(/대기|견본/.test(d.status)?' wait':'')+'">'+d.status+'</span></div>'+
         '<div class="acts"><a class="btn main" href="ai.html?id='+d.id+'">만나 보기</a>'+
@@ -154,7 +155,7 @@
         '<span><span class="dot" style="background:'+(g.color||"#ccc")+'"></span>'+(d.frontOnly?'정면만':'8방향')+'</span>';
       grid.appendChild(a);
     });
-    DaepaAI.spawn({id:"000000",size:110});
+    DaepaAI.spawn({id:"yugyeol",size:110});
   });
 })();
 </script>

@@ -15,7 +15,6 @@
   h1{font-size:34px;line-height:1.2;font-weight:800;letter-spacing:-.02em;margin-top:10px}
   .meta{margin-top:10px;font-size:14px;line-height:1.7;color:var(--muted)}
   .meta b{color:var(--ink);font-weight:700}
-  .id{font-family:"SF Mono",ui-monospace,Menlo,Consolas,monospace;font-size:13px}
   .grade{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:1px;box-shadow:0 0 0 1px rgba(0,0,0,.12)}
   .help{margin-top:14px;max-width:420px;font-size:13px;line-height:1.65;color:var(--muted)}
   .floor{position:fixed;left:0;right:0;bottom:0;height:34%;background:linear-gradient(to bottom,rgba(31,77,58,0),rgba(31,77,58,.06));pointer-events:none}
@@ -28,7 +27,7 @@
   <p class="eyebrow">pasesip · 대파 AI</p>
   <h1 id="name">불러오는 중</h1>
   <p class="meta" id="meta"></p>
-  <p class="help">한 번 누르면 인사하고, 두 번 누르면 서서 들어요. 1분 동안 만지지 않으면 왼쪽 발바닥 번호를 보여 줘요.</p>
+  <p class="help">한 번 누르면 인사하고, 두 번 누르면 서서 들어요. 1분 동안 만지지 않으면 아래로 내려가 웃으며 발바닥을 보여 줘요.</p>
 </header>
 <script src="daepa.js"></script>
 <script>
@@ -38,12 +37,12 @@
   var nameEl=document.getElementById("name"),meta=document.getElementById("meta");
   DaepaAI.registry().then(function(reg){
     var d=reg.ai.concat(reg.samples||[]).filter(function(a){return a.id===id})[0];
-    if(!d){nameEl.textContent="찾을 수 없어요";meta.textContent="대파 AI 번호를 다시 확인해 주세요.";return}
+    if(!d){nameEl.textContent="찾을 수 없어요";meta.textContent="링크 주소를 다시 확인해 주세요.";return}
     var g=reg.grades[d.grade]||{};
-    document.title=d.name+" · 대파 AI "+d.id;
+    document.title=d.name+" · 대파 AI";
     nameEl.textContent=d.name;
     meta.innerHTML='<span class="grade" style="background:'+(g.color||"#ccc")+'"></span><b>'+d.grade+'</b> · '+d.animal+
-      ' · <span class="id">'+(d.sample?'견본 · 번호 미배정':'대파AI '+d.id)+'</span><br>'+d.role;
+      (d.sample?' · 견본':'')+'<br>'+d.role;
     var size=Math.min(170,Math.max(120,Math.round(innerHeight*0.2)));
     DaepaAI.spawn({id:id,size:size,x:(innerWidth-size*0.82*(d.scale||1))/2,y:innerHeight*0.52});
   }).catch(function(){nameEl.textContent="잠시 후 다시 열어 주세요";meta.textContent="등록부를 불러오지 못했어요."});
