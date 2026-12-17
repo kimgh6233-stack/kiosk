@@ -680,7 +680,12 @@ public class VoiceActivity extends Activity {
         bg.setColor(Color.rgb(238, 110, 95));
         bg.setCornerRadius(dp(16));
         b.setBackground(bg);
-        b.setOnClickListener(click);
+        b.setOnClickListener(v -> {
+            try { if (click != null) click.onClick(v); }
+            catch (Throwable t) {
+                OverlayService.recordCrash(this, "voice-button", t);
+            }
+        });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);

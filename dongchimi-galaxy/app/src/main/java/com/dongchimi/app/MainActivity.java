@@ -70,88 +70,20 @@ public class MainActivity extends Activity {
         return Math.round(v * getResources().getDisplayMetrics().density);
     }
 
-    /** 화면이 이미 닫혔는지 봅니다. 닫힌 화면에 창을 띄우면
-     *  BadTokenException으로 앱이 꺼지기 때문에 먼저 확인합니다. */
-    private boolean alive() {
-        try {
-            if (isFinishing()) return false;
-            if (Build.VERSION.SDK_INT >= 17 && isDestroyed()) return false;
-        } catch (Throwable ignored) { }
-        return true;
-    }
-
-    /** 닫힌 화면에 창을 띄우다 나는 오류로 앱이 꺼지지 않게 합니다.
-     *  오류 기록기는 작은 CrashKeeper만 씁니다. 오버레이 서비스 클래스를
-     *  부르면 그 클래스가 기기에서 안 열릴 때 오류 처리 자체가 또 터집니다. */
-    private AlertDialog showSafely(AlertDialog.Builder builder) {
-        if (builder == null || !alive()) return null;
-        try {
-            return builder.show();
-        } catch (Throwable t) {
-            CrashKeeper.save(this, "main-dialog", t);
-            if (status != null) status.setText("창을 띄우지 못했어요. 이유: "
-                    + t.getClass().getSimpleName());
-            return null;
-        }
-    }
-
-    /** 화면이 닫힌 뒤 늦게 도착한 약속이 앱을 꺼뜨리지 않게 감쌉니다. */
-    private void safePost(android.view.View anchor, Runnable work, long delayMs) {
-        if (anchor == null || work == null) return;
-        anchor.postDelayed(() -> {
-            if (!alive()) return;
-            try {
-                work.run();
-            } catch (Throwable t) {
-                CrashKeeper.save(this, "main-delayed", t);
-            }
-        }, delayMs);
-    }
-
-    /** 오류 기록에서 우리 코드 위치 한 줄만 뽑습니다. */
-    private static String firstCodeLine(String stack) {
-        if (stack == null) return "";
-        for (String line : stack.split("\n")) {
-            String s = line.trim();
-            if (s.contains("com.dongchimi")) return s;
-        }
-        return "";
-    }
-
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         try {
             onCreateInner(savedInstanceState);
         } catch (Throwable t) {
-            // 오류 기록은 작은 CrashKeeper에만 맡깁니다. 여기서 오버레이
-            // 서비스를 부르면, 그 클래스가 기기에서 안 열릴 때 이 처리
-            // 자체가 또 터져 아무 안내도 없이 앱이 꺼집니다.
-            CrashKeeper.save(this, "main-onCreate", t);
-            LinearLayout box = new LinearLayout(this);
-            box.setOrientation(LinearLayout.VERTICAL);
+            OverlayService.recordCrash(this, "main-onCreate", t);
             TextView err = new TextView(this);
             err.setText("동치미를 여는 중에 문제가 생겼어요.\n이유: "
-                    + CrashKeeper.describe(t)
+                    + t.getClass().getSimpleName()
                     + "\n앱을 다시 열어 주세요. 계속 이러면 이 이유를 알려 주세요.");
             err.setTextSize(22);
-            err.setPadding(dp(28), dp(40), dp(28), dp(16));
-            box.addView(err);
-            Button again = new Button(this);
-            again.setAllCaps(false);
-            again.setText("동치미 다시 열기");
-            again.setTextSize(22);
-            again.setMinHeight(dp(76));
-            again.setOnClickListener(v -> {
-                try {
-                    startActivity(new Intent(this, MainActivity.class));
-                    finish();
-                } catch (Throwable ignored) { }
-            });
-            box.addView(again);
-            try {
-                setContentView(box);
-            } catch (Throwable ignored) { }
+            err.setPadding(dp(28), dp(40), dp(28), dp(40));
+            setContentView(err);
         }
     }
 
@@ -211,11 +143,9 @@ public class MainActivity extends Activity {
             long crashAt = cp.getLong("last_crash_at", 0L);
             String crashWhere = cp.getString("last_crash_where", "");
             String crashType = cp.getString("last_crash_type", "");
-            String crashCode = firstCodeLine(cp.getString("last_crash_stack", ""));
             if (crashAt > 0 && crashWhere != null && !crashWhere.isEmpty()) {
                 final String reasonText = "지난번에 동치미가 꺼진 이유: " + crashWhere
-                        + (crashType == null || crashType.isEmpty() ? "" : " / " + crashType)
-                        + (crashCode.isEmpty() ? "" : "\n" + crashCode);
+                        + (crashType == null || crashType.isEmpty() ? "" : " / " + crashType);
                 TextView crashView = new TextView(this);
                 crashView.setText(reasonText);
                 crashView.setTextSize(19);
@@ -227,14 +157,8 @@ public class MainActivity extends Activity {
                     try {
                         android.content.ClipboardManager cm =
                             (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                        // 복사에는 스택과 시스템 종료 이유까지 넣습니다.
-                        String full = reasonText;
-                        try {
-                            String report = CrashKeeper.fullReport(this);
-                            if (report != null && !report.isEmpty()) full = report;
-                        } catch (Throwable ignored) { }
                         if (cm != null) cm.setPrimaryClip(
-                            android.content.ClipData.newPlainText("동치미 꺼진 이유", full));
+                            android.content.ClipData.newPlainText("동치미 꺼진 이유", reasonText));
                         Toast.makeText(this, "꺼진 이유를 복사했어요.", Toast.LENGTH_SHORT).show();
                     } catch (Throwable ignored) { }
                 }));
@@ -254,7 +178,7 @@ public class MainActivity extends Activity {
             OverlayService.stopListeningNow();
             stopService(new Intent(this, OverlayService.class));
             // 서비스가 실제로 멈춘 뒤에 상태를 다시 봅니다.
-            safePost(status, this::refreshStatus, 300);
+            status.postDelayed(this::refreshStatus, 300);
             Toast.makeText(this, NameStore.name(this) + "를 숨겼어요.", Toast.LENGTH_SHORT).show();
         });
         root.addView(hideButton);
@@ -637,14 +561,14 @@ public class MainActivity extends Activity {
         refreshCharacter();
         // 기기 TTS 기계음은 켜지 않습니다. 제작 음성만 씁니다.
         // 앱이 켜질 때 새 버전을 조용히 확인합니다. 첫 화면이 뜬 뒤에 합니다.
-        safePost(scroll, () -> { try {
+        scroll.postDelayed(() -> { try {
             updateManager = new UpdateManager(this);
             updateManager.setStatusListener(text -> {
                 if (updateStatus != null) updateStatus.setText(text);
             });
             if (!Flavor.PLAY) updateManager.checkOnStart();
         } catch (Throwable t) {
-            CrashKeeper.save(this, "main-update-check", t);
+            OverlayService.recordCrash(this, "main-update-check", t);
         } }, 2500);
     }
 
@@ -660,12 +584,13 @@ public class MainActivity extends Activity {
 
     private void editName() {
         if (NameStore.isSet(this)) {
-            showSafely(new AlertDialog.Builder(this)
+            new AlertDialog.Builder(this)
                     .setTitle("이름 바꾸기는 결제 예정이에요")
                     .setMessage("처음 이름 정하기는 무료였어요.\n"
                             + "그다음부터는 이름을 바꿀 때마다 결제가 필요해요.\n"
                             + "아직 결제 연결은 하지 않았고 가격은 정하지 않았어요.")
-                    .setPositiveButton("확인", null));
+                    .setPositiveButton("확인", null)
+                    .show();
             return;
         }
         EditText input = new EditText(this);
@@ -677,7 +602,7 @@ public class MainActivity extends Activity {
         input.setTextSize(22);
         int pad = dp(24);
         input.setPadding(pad, dp(16), pad, dp(8));
-        showSafely(new AlertDialog.Builder(this)
+        new AlertDialog.Builder(this)
                 .setTitle("이름 짓기 (처음 무료)")
                 .setMessage("처음 한 번은 무료로 정할 수 있어요. 그다음 변경부터는 결제가 필요해요.")
                 .setView(input)
@@ -690,13 +615,14 @@ public class MainActivity extends Activity {
                         return;
                     }
                     if (NameStore.isBlockedName(name)) {
-                        showSafely(new AlertDialog.Builder(this)
+                        new AlertDialog.Builder(this)
                                 .setTitle("그 이름은 정할 수 없어요")
                                 .setMessage("시리, 지니, 빅스비, 클로바 같은 음성 AI 서비스 이름과"
                                         + " 흔한 사람 이름은 캐릭터 이름으로 정할 수 없어요.\n"
                                         + "다른 이름을 정해 주세요.")
                                 .setPositiveButton("다른 이름 정하기", (d2, w2) -> editName())
-                                .setNegativeButton("취소", null));
+                                .setNegativeButton("취소", null)
+                                .show();
                         return;
                     }
                     if (NameStore.setFirst(this, name)) {
@@ -706,7 +632,8 @@ public class MainActivity extends Activity {
                         Toast.makeText(this, "이름을 " + name + "로 정했어요.", Toast.LENGTH_SHORT).show();
                     }
                 })
-                .setNegativeButton("취소", null));
+                .setNegativeButton("취소", null)
+                .show();
     }
 
     private void pickBirth() {
@@ -733,12 +660,7 @@ public class MainActivity extends Activity {
         Calendar oldest = Calendar.getInstance();
         oldest.set(1900, Calendar.JANUARY, 1);
         dialog.getDatePicker().setMinDate(oldest.getTimeInMillis());
-        if (!alive()) return;
-        try {
-            dialog.show();
-        } catch (Throwable t) {
-            CrashKeeper.save(this, "main-birth-dialog", t);
-        }
+        dialog.show();
     }
 
     private void assignCharacter() {
@@ -769,14 +691,15 @@ public class MainActivity extends Activity {
         for (CharacterStore.Character c : CharacterStore.CHARACTERS) {
             list.append("· ").append(c.name).append(" — ").append(c.trait).append("\n");
         }
-        showSafely(new AlertDialog.Builder(this)
+        new AlertDialog.Builder(this)
                 .setTitle("VIP에서만 고를 수 있어요")
                 .setMessage("무료 사용자는 사주 성향으로 배정받은 캐릭터를 써요.\n"
                         + "원하는 캐릭터로 바꾸는 선택은 VIP 결제 시에만 열려요.\n"
                         + "아직 결제 연결은 하지 않았어요.\n\n"
                         + "고를 수 있는 캐릭터 " + CharacterStore.CHARACTERS.length + "개\n"
                         + list.toString())
-                .setPositiveButton("확인", null));
+                .setPositiveButton("확인", null)
+                .show();
         characterState.setText("원하는 캐릭터로 바꾸는 선택은 VIP 결제 시에만 열려요.");
         refreshCharacter();
     }
@@ -815,12 +738,13 @@ public class MainActivity extends Activity {
         ImageView image = new ImageView(this);
         CharacterStore.applyCharacter(image, character, R.drawable.happy);
         image.setPadding(dp(24), dp(12), dp(24), 0);
-        showSafely(new AlertDialog.Builder(this)
+        new AlertDialog.Builder(this)
                 .setTitle(title)
                 .setMessage(NameStore.name(this) + " · " + character.name + "\n" + character.trait
                         + "이에요.\n망토 색이 바뀐 " + NameStore.name(this) + "가 화면 위에 떠요.")
                 .setView(image)
-                .setPositiveButton("확인", null));
+                .setPositiveButton("확인", null)
+                .show();
     }
 
     private Button bigButton(String text, boolean primary, android.view.View.OnClickListener click) {
@@ -837,14 +761,14 @@ public class MainActivity extends Activity {
         bg.setCornerRadius(dp(18));
         if (!primary) bg.setStroke(dp(2), Color.rgb(238, 150, 140));
         b.setBackground(bg);
-        // 버튼 처리 중 오류가 나도 앱이 꺼지지 않게 감쌉니다.
-        b.setOnClickListener(view -> {
-            try {
-                click.onClick(view);
-            } catch (Throwable t) {
-                CrashKeeper.save(this, "main-button", t);
-                if (status != null) status.setText("이 버튼을 처리하지 못했어요. 이유: "
-                        + t.getClass().getSimpleName());
+        // 버튼 처리 중 오류가 나도 설정 화면이 튕겨나가지 않게 합니다.
+        b.setOnClickListener(v -> {
+            try { if (click != null) click.onClick(v); }
+            catch (Throwable t) {
+                OverlayService.recordCrash(this, "main-button", t);
+                if (status != null) status.setText(
+                        "처리하지 못했어요. 이유: " + t.getClass().getSimpleName()
+                                + ". 다시 눌러 주세요.");
             }
         });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -943,9 +867,9 @@ public class MainActivity extends Activity {
             dialog.dismiss();
             try { go.run(); }
             catch (Throwable t) {
-                CrashKeeper.save(this, "main-guide-go", t);
+                OverlayService.recordCrash(this, "main-guide-go", t);
                 status.setText("설정 화면을 열지 못했어요. 이유: "
-                        + CrashKeeper.describe(t));
+                        + t.getClass().getSimpleName());
             }
         });
         goButton.setTextSize(28);
@@ -957,9 +881,9 @@ public class MainActivity extends Activity {
                 dialog.dismiss();
                 try { skip.run(); }
                 catch (Throwable t) {
-                    CrashKeeper.save(this, "main-guide-skip", t);
+                    OverlayService.recordCrash(this, "main-guide-skip", t);
                     status.setText("시작하지 못했어요. 이유: "
-                            + CrashKeeper.describe(t)
+                            + t.getClass().getSimpleName()
                             + ". 시작하기를 다시 눌러 주세요.");
                 }
             });
@@ -974,13 +898,7 @@ public class MainActivity extends Activity {
                 android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
                 android.widget.FrameLayout.LayoutParams.WRAP_CONTENT));
         dialog.setView(scroll);
-        if (!alive()) return;
-        try {
-            dialog.show();
-        } catch (Throwable t) {
-            CrashKeeper.save(this, "main-guide-dialog", t);
-            return;
-        }
+        dialog.show();
         // 패드에서도 창이 넓게 보이게 합니다.
         if (dialog.getWindow() != null) {
             int screenW = getResources().getDisplayMetrics().widthPixels;
@@ -1115,9 +1033,9 @@ public class MainActivity extends Activity {
             if (Build.VERSION.SDK_INT >= 26) startForegroundService(svc);
             else startService(svc);
         } catch (Throwable t) {
-            CrashKeeper.save(this, "main-launch", t);
+            OverlayService.recordCrash(this, "main-launch", t);
             status.setText(petName() + "를 띄우지 못했어요. 이유: "
-                    + CrashKeeper.describe(t)
+                    + t.getClass().getSimpleName()
                     + ". 잠시 뒤에 다시 눌러 주세요.");
             return;
         }
@@ -1126,7 +1044,7 @@ public class MainActivity extends Activity {
                 .putBoolean("pet_started_once", true).commit();
         // 자동으로 뜬 뒤에도 숨기기 버튼을 바로 쓸 수 있게 상태를 다시 봅니다.
         if (status != null) {
-            safePost(status, this::refreshStatus, 800);
+            status.postDelayed(this::refreshStatus, 800);
         }
         // 안내 완료 상태는 지우지 않습니다. 업데이트할 때마다 다시 켜라고 하지 않기 위해서입니다.
         status.setText(petName() + "를 띄우는 중이에요. 설정 화면은 그대로 두고, 실제로 보이는지 확인할게요.");
@@ -1135,7 +1053,7 @@ public class MainActivity extends Activity {
         // 홈 화면으로 나가면 됩니다.
         // 실제로 보일 때만 떴다고 말합니다. 안 보이면 한 번 복구하고,
         // 그래도 안 보이면 이유를 짧게 보여 줍니다.
-        safePost(status, () -> {
+        status.postDelayed(() -> {
             if (OverlayService.isVisibleOnScreen()) {
                 status.setText("다 켜졌어요. " + petName() + "가 화면 위에 떴어요.");
                 speakGuide("다 켜졌어요. 저 왔어요.");
@@ -1144,7 +1062,7 @@ public class MainActivity extends Activity {
                 return;
             }
             OverlayService.recoverVisibility();
-            safePost(status, () -> {
+            status.postDelayed(() -> {
                 if (OverlayService.isVisibleOnScreen()) {
                     status.setText("다 켜졌어요. " + petName() + "가 화면 위에 떴어요.");
                     Toast.makeText(this, petName() + "가 화면 위에 떴어요.",
@@ -1198,9 +1116,9 @@ public class MainActivity extends Activity {
         super.onResume();
         try { onResumeInner(); }
         catch (Throwable t) {
-            CrashKeeper.save(this, "main-onResume", t);
+            OverlayService.recordCrash(this, "main-onResume", t);
             if (status != null) status.setText("화면을 여는 중에 문제가 생겼어요. 이유: "
-                    + CrashKeeper.describe(t));
+                    + t.getClass().getSimpleName());
         }
     }
 
@@ -1219,7 +1137,7 @@ public class MainActivity extends Activity {
             // 제한된 설정을 허용하고 돌아오면 접근성 화면을 바로 엽니다.
             accessibilityStage = 2;
             status.setText("이제 접근성 화면을 열게요. 설치된 앱에서 동치미 채팅 눌러 주기를 켜 주세요.");
-            safePost(status, () -> {
+            status.postDelayed(() -> {
                 try {
                     startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
                 } catch (Exception ignored) {
@@ -1230,7 +1148,7 @@ public class MainActivity extends Activity {
             accessibilityStage = 0;
             if (ChatTapService.isEnabled(this)) {
                 status.setText("화면 눌러 주기가 켜졌어요. 업데이트해도 그대로 유지돼요.");
-                if (pendingStart) safePost(status, this::startPet, 400);
+                if (pendingStart) status.postDelayed(this::startPet, 400);
             }
         }
         if (chatTapStatus != null) {
@@ -1254,7 +1172,7 @@ public class MainActivity extends Activity {
                 && Settings.canDrawOverlays(this)
                 && !OverlayService.isRunning() && !pendingStart) {
             // 설정을 보러 연 경우까지 화면을 내려 버리지 않습니다.
-            safePost(status, () -> {
+            status.postDelayed(() -> {
                 // 약속이 실행될 때 다시 봅니다. 그 사이 다른 앱으로
                 // 나갔거나 숨겼으면 늦게 띄워 마이크를 되살리지 않습니다.
                 boolean hiddenNow = getSharedPreferences("dongchimi_pet",
@@ -1284,7 +1202,7 @@ public class MainActivity extends Activity {
         if (pendingStart && awaitingGuideReturn) {
             awaitingGuideReturn = false;
             // 설정 화면에서 돌아오면 다음 단계를 이어서 안내하거나 바로 시작합니다.
-            safePost(status, () -> {
+            status.postDelayed(() -> {
                 boolean hiddenNow = getSharedPreferences("dongchimi_pet",
                         MODE_PRIVATE).getBoolean("pet_hidden", false);
                 // 그 사이 알림에서 숨겼으면 늦은 약속이 숨김을 풀고
@@ -1317,7 +1235,7 @@ public class MainActivity extends Activity {
         mainForeground = false;
         super.onPause();
         try { onPauseInner(); }
-        catch (Throwable t) { CrashKeeper.save(this, "main-onPause", t); }
+        catch (Throwable t) { OverlayService.recordCrash(this, "main-onPause", t); }
     }
 
     private void onPauseInner() {
@@ -1331,9 +1249,9 @@ public class MainActivity extends Activity {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         try { onRequestPermissionsResultInner(requestCode, permissions, grantResults); }
         catch (Throwable t) {
-            CrashKeeper.save(this, "main-permission-result", t);
+            OverlayService.recordCrash(this, "main-permission-result", t);
             if (status != null) status.setText("권한 결과를 처리하지 못했어요. 이유: "
-                    + CrashKeeper.describe(t));
+                    + t.getClass().getSimpleName());
         }
     }
 
@@ -1364,7 +1282,7 @@ public class MainActivity extends Activity {
             // 뒤에 이어서 시작합니다. 허용 직후 튕겨나가는 일을 막기
             // 위해서입니다.
             if (status != null) {
-                safePost(status, () -> {
+                status.postDelayed(() -> {
                     boolean hiddenLater = getSharedPreferences("dongchimi_pet",
                             MODE_PRIVATE).getBoolean("pet_hidden", false);
                     if (!hiddenLater && mainForeground && pendingStart) {
@@ -1380,9 +1298,9 @@ public class MainActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, data);
         try { onActivityResultInner(requestCode, resultCode, data); }
         catch (Throwable t) {
-            CrashKeeper.save(this, "main-activity-result", t);
+            OverlayService.recordCrash(this, "main-activity-result", t);
             if (status != null) status.setText("설정 결과를 처리하지 못했어요. 이유: "
-                    + CrashKeeper.describe(t));
+                    + t.getClass().getSimpleName());
         }
     }
 

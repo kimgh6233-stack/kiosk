@@ -56,7 +56,7 @@ public final class CraftedVoice {
     public static boolean isPlaying() {
         try {
             return player != null && player.isPlaying();
-        } catch (Exception e) {
+        } catch (Throwable e) {
             return false;
         }
     }
@@ -80,7 +80,7 @@ public final class CraftedVoice {
             });
             player.start();
             return true;
-        } catch (Exception e) {
+        } catch (Throwable e) {
             finish();
             return false;
         }
@@ -91,8 +91,8 @@ public final class CraftedVoice {
         player = null;
         pendingDone = null;
         if (mp != null) {
-            try { mp.stop(); } catch (Exception ignored) { }
-            try { mp.release(); } catch (Exception ignored) { }
+            try { mp.stop(); } catch (Throwable ignored) { }
+            try { mp.release(); } catch (Throwable ignored) { }
         }
     }
 
@@ -102,10 +102,10 @@ public final class CraftedVoice {
         Done done = pendingDone;
         pendingDone = null;
         if (mp != null) {
-            try { mp.release(); } catch (Exception ignored) { }
+            try { mp.release(); } catch (Throwable ignored) { }
         }
         if (done != null) {
-            try { done.onDone(); } catch (Exception ignored) { }
+            try { done.onDone(); } catch (Throwable ignored) { }
         }
     }
 }

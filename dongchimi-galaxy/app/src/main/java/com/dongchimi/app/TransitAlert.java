@@ -352,7 +352,7 @@ public class TransitAlert {
                 event = parser.next();
             }
             return null;
-        } catch (Exception e) {
+        } catch (Throwable e) {
             return null;
         }
     }
@@ -401,7 +401,7 @@ public class TransitAlert {
                 long min = Math.max(1, Math.round(sec / 60.0));
                 return "약 " + min + "분 뒤에 와요.";
             }
-        } catch (Exception ignored) {
+        } catch (Throwable ignored) {
         }
         return null;
     }
@@ -450,7 +450,7 @@ public class TransitAlert {
                     .append(" 지하철은 ").append(first);
             if (second != null) sb.append(" 다음 열차는 ").append(second);
             return sb.toString();
-        } catch (Exception e) {
+        } catch (Throwable e) {
             return null;
         }
     }
@@ -466,7 +466,7 @@ public class TransitAlert {
             if (sec == 0 && arvlMsg2 != null && !arvlMsg2.isEmpty()) {
                 return arvlMsg2 + "예요.";
             }
-        } catch (Exception ignored) {
+        } catch (Throwable ignored) {
         }
         if (arvlMsg2 != null && !arvlMsg2.isEmpty()) {
             return arvlMsg2 + "예요.";
@@ -490,7 +490,7 @@ public class TransitAlert {
                 while ((line = reader.readLine()) != null) sb.append(line);
             }
             return sb.toString();
-        } catch (Exception e) {
+        } catch (Throwable e) {
             return null;
         } finally {
             if (conn != null) conn.disconnect();

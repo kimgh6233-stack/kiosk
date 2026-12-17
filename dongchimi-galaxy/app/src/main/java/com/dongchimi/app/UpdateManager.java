@@ -72,7 +72,7 @@ public class UpdateManager {
             }
             return activity.getPackageManager()
                     .getPackageInfo(activity.getPackageName(), 0).versionCode;
-        } catch (Exception e) {
+        } catch (Throwable e) {
             return 0;
         }
     }
@@ -81,7 +81,7 @@ public class UpdateManager {
         try {
             return activity.getPackageManager()
                     .getPackageInfo(activity.getPackageName(), 0).versionName;
-        } catch (Exception e) {
+        } catch (Throwable e) {
             return "";
         }
     }
@@ -125,7 +125,7 @@ public class UpdateManager {
                             "지금이 최신 버전이에요.", Toast.LENGTH_SHORT).show());
                     }
                 }
-            } catch (Exception e) {
+            } catch (Throwable e) {
                 checking = false;
                 if (manual) {
                     status("업데이트를 확인하지 못했어요. 인터넷 연결을 확인해 주세요.");
@@ -143,7 +143,7 @@ public class UpdateManager {
         if (dialogShowing) return;
         dialogShowing = true;
         status("새 버전 동치미 " + latestName + "이 있어요. 지금 업데이트를 눌러 주세요.");
-        showDialog(new AlertDialog.Builder(activity)
+        new AlertDialog.Builder(activity)
                 .setTitle("새 버전이 있어요")
                 .setMessage(message)
                 .setPositiveButton("지금 업데이트", (d, w) -> startDownload(info))
@@ -154,17 +154,8 @@ public class UpdateManager {
                         .putLong("update_snooze_at", System.currentTimeMillis())
                         .apply())
                 .setOnCancelListener(d -> snooze(info))
-                .setOnDismissListener(d -> dialogShowing = false));
-    }
-
-    /** 화면이 닫히는 순간에 창을 띄우다 나는 오류로 앱이 꺼지지 않게 합니다. */
-    private void showDialog(AlertDialog.Builder builder) {
-        try {
-            if (activity.isFinishing() || activity.isDestroyed()) return;
-            builder.show();
-        } catch (Throwable t) {
-            CrashKeeper.save(activity, "update-dialog", t);
-        }
+                .setOnDismissListener(d -> dialogShowing = false)
+                .show();
     }
 
     private void snooze(JSONObject info) {
@@ -181,25 +172,22 @@ public class UpdateManager {
                 && !activity.getPackageManager().canRequestPackageInstalls()) {
             pendingUpdate = info;
             pendingInstallAfterPermission = true;
-            showDialog(new AlertDialog.Builder(activity)
+            new AlertDialog.Builder(activity)
                     .setTitle("처음 한 번만 허용해 주세요")
                     .setMessage("앱 안에서 업데이트를 설치하려면, 처음 한 번만 "
                             + "“이 앱에서 설치 허용”을 켜 주세요.\n"
                             + "한 번 켜 두면 다음 업데이트부터는 바로 설치돼요.")
                     .setPositiveButton("허용하러 가기", (d, w) -> {
-                        try {
-                            Intent i = new Intent(
-                                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                                    Uri.parse("package:" + activity.getPackageName()));
-                            activity.startActivity(i);
-                        } catch (Throwable t) {
-                            CrashKeeper.save(activity, "update-permission", t);
-                        }
+                        Intent i = new Intent(
+                                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                Uri.parse("package:" + activity.getPackageName()));
+                        activity.startActivity(i);
                     })
                     .setNegativeButton("나중에", (d, w) -> {
                         pendingInstallAfterPermission = false;
                         snooze(info);
-                    }));
+                    })
+                    .show();
             return;
         }
         downloadAndInstall(info);
@@ -269,12 +257,15 @@ public class UpdateManager {
                 status(message);
                 activity.runOnUiThread(() -> {
                     Toast.makeText(activity, message, Toast.LENGTH_LONG).show();
-                    showDialog(new AlertDialog.Builder(activity)
-                            .setTitle("새로 설치해 주세요")
-                            .setMessage(message)
-                            .setPositiveButton("알겠어요", null));
+                    if (!activity.isFinishing() && !activity.isDestroyed()) {
+                        new AlertDialog.Builder(activity)
+                                .setTitle("새로 설치해 주세요")
+                                .setMessage(message)
+                                .setPositiveButton("알겠어요", null)
+                                .show();
+                    }
                 });
-            } catch (Exception e) {
+            } catch (Throwable e) {
                 downloading = false;
                 status("업데이트를 받지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.");
                 activity.runOnUiThread(() -> Toast.makeText(activity,
@@ -293,7 +284,7 @@ public class UpdateManager {
         try {
             activity.startActivity(i);
             status("설치 화면이 떴어요. “설치”를 눌러 주세요.");
-        } catch (Exception e) {
+        } catch (Throwable e) {
             status("설치 화면을 열지 못했어요.");
         }
     }
@@ -329,7 +320,7 @@ public class UpdateManager {
             java.util.Set<String> theirs = signatureDigests(archive);
             if (mine.isEmpty() || theirs.isEmpty()) return VERIFY_INVALID;
             return mine.equals(theirs) ? VERIFY_OK : VERIFY_SIGNATURE_MISMATCH;
-        } catch (Exception e) {
+        } catch (Throwable e) {
             return VERIFY_INVALID;
         }
     }
