@@ -29,6 +29,12 @@
     말풍선만, 첫 터치 뒤에는 짧은 차임 소리를 곁들입니다.
   · 블록과 블록 사이를 뛰어 건너고, 측면에 닿으면 깜짝 놀란 표정 0.6초 뒤 방향을 바꿉니다.
   · 기존 기능은 그대로: 발바닥 고유번호 000001 · 몸 크기 · 만세/손 핥기/하품 · 두 번 터치 듣기
+
+  2026-12-17 v6 (걷기 · 뛰기 · 두 발/네 발 자율 모션)
+  · 가까운 이동과 평소 산책은 거리에 비례한 느긋한 걷기. 걸을 때마다 두 발 통통 걷기(lg-walk)와
+    네 발 낮게 종종 걷기(lg-quad)를 루나가 무작위로 고릅니다.
+  · 180px 이상 먼 곳을 터치할 때와 혼자 신나게 노는 블록 점프·장난스러운 산책 일부는 lg-run으로 달립니다.
+  · 대화·안내 패널이 열리면 이동·점프·노래를 그 자리에서 즉시 멈춥니다.
 */
 (function () {
   'use strict';
@@ -83,6 +89,12 @@
     '#luna-guide.lg-tap .lg-pet img{animation:lg-tap .32s ease-out}',
     '#luna-guide.lg-walk .lg-pet img{animation:lg-walk .34s ease-in-out infinite}',
     '@keyframes lg-walk{0%,100%{transform:translateY(0) rotate(-1.6deg) scale(1.01,.99)}50%{transform:translateY(-6px) rotate(1.6deg) scale(.99,1.01)}}',
+    /* 네 발 걷기: 몸을 살짝 앞으로 숙이고 낮게 종종걸음 */
+    '#luna-guide.lg-quad .lg-pet img{animation:lg-quad .26s ease-in-out infinite}',
+    '@keyframes lg-quad{0%,100%{transform:translateY(8px) rotate(-5deg) scale(1.05,.88)}50%{transform:translateY(4px) rotate(-2.5deg) scale(1.02,.92)}}',
+    /* 뛰기: 더 빠르고 크게 튀는 바운스 */
+    '#luna-guide.lg-run .lg-pet img{animation:lg-run .22s cubic-bezier(.35,.05,.4,1) infinite}',
+    '@keyframes lg-run{0%,100%{transform:translateY(0) rotate(-4deg) scale(1.05,.94)}45%{transform:translateY(-12px) rotate(4deg) scale(.95,1.06)}75%{transform:translateY(-3px) rotate(1deg) scale(1.02,.98)}}',
     '@keyframes lg-breathe{0%,100%{transform:translateY(0) scale(1,1)}50%{transform:translateY(-3px) scale(1.015,.985)}}',
     '@keyframes lg-blink{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.965)}}',
     '@keyframes lg-tap{0%{transform:translateY(0) rotate(0)}35%{transform:translateY(-10px) rotate(-5deg)}70%{transform:translateY(2px) rotate(3deg)}100%{transform:translateY(0) rotate(0)}}',
@@ -265,7 +277,56 @@
     return { x: px - b.w / 2 - b.left, y: py - (b.top + b.h) + FOOT };
   }
 
-  function moveTo(x, y, ms) {
+  var WALK_MIN_MS = 650, WALK_MS_PER_PX = 3.2;
+  var RUN_DIST = 180, RUN_MIN_MS = 320, RUN_MS_PER_PX = 1.05;
+
+  function clearWalkClass() {
+    root.classList.remove('lg-walk', 'lg-quad', 'lg-run');
+  }
+  function isMoving() {
+    return root.classList.contains('lg-walk')
+      || root.classList.contains('lg-quad')
+      || root.classList.contains('lg-run');
+  }
+  function readMovePos() {
+    try {
+      var tr = window.getComputedStyle(root).transform;
+      var m = tr && tr.match(/matrix\(([^)]+)\)/);
+      if (m) {
+        var v = m[1].split(',');
+        var cx = parseFloat(v[4]), cy = parseFloat(v[5]);
+        if (!isNaN(cx) && !isNaN(cy)) return { x: cx, y: cy };
+      }
+    } catch (e) {}
+    return { x: pos.x, y: pos.y };
+  }
+  function pickWalkClass() {
+    return Math.random() < 0.5 ? 'lg-quad' : 'lg-walk';
+  }
+  function travelMs(dist, run) {
+    return run ? Math.max(RUN_MIN_MS, dist * RUN_MS_PER_PX)
+               : Math.max(WALK_MIN_MS, dist * WALK_MS_PER_PX);
+  }
+
+  /* 대화창·버튼 동작이 시작되면 하던 이동·점프·노래를 지금 보이는 자리에서 딱 멈춥니다. */
+  function stopActiveMotion() {
+    if (typeof stopArc === 'function') stopArc();
+    if (typeof stopSing === 'function') stopSing();
+    clearTimeout(walkTimer);
+    clearTimeout(motionTimer);
+    var cur = readMovePos();
+    pos = { x: cur.x, y: cur.y };
+    root.style.transitionDuration = '0ms';
+    root.style.transform = 'translate(' + cur.x + 'px,' + cur.y + 'px)';
+    root.classList.remove('lg-walk', 'lg-quad', 'lg-run', 'lg-hop', 'lg-fall',
+      'lg-sit', 'lg-sing', 'lg-land', 'lg-bump', 'lg-jump',
+      'lg-manse', 'lg-lick', 'lg-yawn', 'lg-tilt');
+  }
+
+  /* mode: 'walk' | 'run' | 'instant' | (생략 시 거리 180px 기준 자동)
+     ms 를 넘기면 그 시간을 쓰되, 걷기/뛰기 모션은 거리·mode 로 고릅니다. */
+  function moveTo(x, y, ms, mode) {
+    if (isMoving()) pos = readMovePos();            /* 이동 중 다른 목적지면 실제 위치부터 */
     if (typeof stopArc === 'function') stopArc();   /* 뛰는 중이면 궤도를 멈춥니다 */
     if (typeof stopSing === 'function') stopSing();
     onBlock = null;
@@ -273,23 +334,33 @@
     x = c.x; y = c.y;
     var dx = x - pos.x;
     var dy = y - pos.y;
-    if (!reduceMotion && (Math.abs(dx) > 24 || Math.abs(dy) > 24)) {
+    var dist = Math.sqrt(dx * dx + dy * dy);
+    var run = mode === 'run' || (mode !== 'walk' && mode !== 'instant' && dist >= RUN_DIST);
+    var dur = mode === 'instant' ? 10
+      : reduceMotion ? 0
+      : typeof ms === 'number' ? ms
+      : travelMs(dist, run);
+    clearTimeout(walkTimer);
+    clearWalkClass();
+    if (!reduceMotion && mode !== 'instant' && dist > 24) {
       if (Math.abs(dx) >= Math.abs(dy) * 0.7) setFace(dx < 0 ? 'left' : 'right');
       else if (dy < 0) setFace('back');
       else setFace('idle');
-      root.classList.add('lg-walk');
-      clearTimeout(walkTimer);
+      root.classList.add(run ? 'lg-run' : pickWalkClass());
       walkTimer = setTimeout(function () {
-        root.classList.remove('lg-walk');
-        if (!busy && (face === 'left' || face === 'right' || face === 'back')) setFace('idle');
-      }, (ms || 550) + 30);
+        clearWalkClass();
+        if (!busy && !sheetOpen && (face === 'left' || face === 'right' || face === 'back')) setFace('idle');
+      }, dur + 30);
     }
     pos = { x: x, y: y };
-    root.style.transitionDuration = (ms || 550) + 'ms';
+    root.style.transitionDuration = dur + 'ms';
     root.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+    return dur;
   }
 
-  function home(ms) { moveTo(0, 0, ms || 550); }
+  function home(ms) {
+    return moveTo(0, 0, ms == null ? null : ms, ms === 0 ? 'instant' : null);
+  }
 
   function ripple(cx, cy) {
     var r = document.createElement('div');
@@ -303,20 +374,20 @@
   function tapAt(cx, cy, done) {
     var targetX = cx - (window.innerWidth - 72);
     var targetY = cy - (window.innerHeight - 92);
-    moveTo(targetX, targetY, reduceMotion ? 0 : 380);
+    var dur = moveTo(targetX, targetY);
     setTimeout(function () {
+      clearWalkClass();
       root.classList.remove('lg-tap');
       void root.offsetWidth;
-      root.classList.remove('lg-walk');
       setFace('happy');
       root.classList.add('lg-tap');
       ripple(cx, cy);
       setTimeout(function () {
         setFace('idle');
         if (done) done();
-        setTimeout(function () { home(600); }, 320);
+        setTimeout(function () { if (!busy && !sheetOpen) home(); }, 320);
       }, reduceMotion ? 0 : 280);
-    }, reduceMotion ? 0 : 400);
+    }, dur + 10);
   }
 
   /* ───────────────────────── 음성 ───────────────────────── */
@@ -428,8 +499,8 @@
   function state(t) { stateEl.textContent = t || ''; }
 
   function openSheet() {
-    if (typeof stopSing === 'function') stopSing();
     sheetOpen = true;
+    stopActiveMotion();
     document.body.classList.add('luna-open');
     setFace('listen');
     faceImg.src = FACES.listen;
@@ -466,7 +537,7 @@
       setTimeout(function () {
         closeSheet();
         goTo(scrollSel, spotSel);
-        setTimeout(function () { home(700); }, 700);
+        setTimeout(function () { home(); }, 700);
       }, reduceMotion ? 200 : 900);
     }
   }
@@ -626,7 +697,7 @@
   var motionTimer = null;
   function motion(kind) {
     if (reduceMotion) return;
-    root.classList.remove('lg-manse', 'lg-lick', 'lg-yawn', 'lg-jump', 'lg-tilt', 'lg-walk');
+    root.classList.remove('lg-manse', 'lg-lick', 'lg-yawn', 'lg-jump', 'lg-tilt', 'lg-walk', 'lg-quad', 'lg-run');
     void root.offsetWidth;
     root.classList.add('lg-' + kind);
     if (kind === 'manse') setFace('happy');
@@ -642,12 +713,14 @@
 
   /* 화면의 빈 곳을 누르면 그 자리로 걸어가 콕 치고 그 근처에 머뭅니다 */
   function goTap(cx, cy) {
+    stopActiveMotion();
     var p = clampXY(feetXY(cx, cy));
-    moveTo(p.x, p.y, reduceMotion ? 0 : 560);
+    var dur = moveTo(p.x, p.y);
     setTimeout(function () {
+      if (busy || sheetOpen) { clearWalkClass(); return; }
+      clearWalkClass();
       root.classList.remove('lg-tap');
       void root.offsetWidth;
-      root.classList.remove('lg-walk');
       setFace('happy');
       root.classList.add('lg-tap');
       ripple(cx, cy);
@@ -656,7 +729,7 @@
         setFace('think');
         lastAct = Date.now();
       }, reduceMotion ? 0 : 360);
-    }, reduceMotion ? 0 : 580);
+    }, dur + 10);
   }
 
   document.addEventListener('click', function (e) {
@@ -684,6 +757,7 @@
     e.preventDefault();
     e.stopPropagation();
     busy = true;
+    stopActiveMotion();
     stopSpeak();
     var isCard = !!(el.closest && el.closest('.pick, .hcard'));
     var isChip = !!(el.closest && el.closest('.chip-btn, .notify-btn'));
@@ -844,7 +918,7 @@
      블록 윗면이 발판이고, 바닥으로 내려오면 다시 바닥입니다. */
   function stopArc() {
     if (arcRaf) { cancelAnimationFrame(arcRaf); arcRaf = 0; }
-    root.classList.remove('lg-hop', 'lg-fall');
+    root.classList.remove('lg-hop', 'lg-fall', 'lg-run');
   }
 
   function applyPos(x, y) {
@@ -864,8 +938,8 @@
     return { x: b.left + pos.x + b.w / 2, y: b.top + pos.y + b.h - FOOT };
   }
 
-  /* 블록 윗면으로 뛰어오릅니다(포물선). */
-  function arcTo(px, py, apex, ms, done) {
+  /* 블록 윗면으로 뛰어오릅니다(포물선). pose='lg-run' 이면 신난 달리기 자세로 건너갑니다. */
+  function arcTo(px, py, apex, ms, done, pose) {
     stopArc();
     clearTimeout(walkTimer);
     var from = { x: pos.x, y: pos.y };
@@ -873,9 +947,10 @@
     var dx = to.x - from.x, dy = to.y - from.y;
     var dur = Math.max(160, ms || 640);
     var up = apex == null ? Math.max(46, Math.abs(dy) * 0.4 + 30) : apex;
+    var airClass = pose || 'lg-hop';
     root.style.transitionDuration = '0ms';
-    root.classList.remove('lg-walk');
-    root.classList.add('lg-hop');
+    clearWalkClass();
+    root.classList.add(airClass);
     var t0 = 0;
     function frame(ts) {
       if (!t0) t0 = ts;
@@ -885,7 +960,7 @@
       applyPos(from.x + dx * e, y);
       if (p < 1) { arcRaf = requestAnimationFrame(frame); return; }
       arcRaf = 0;
-      root.classList.remove('lg-hop');
+      root.classList.remove(airClass);
       applyPos(to.x, to.y);
       landFx();
       if (done) done();
@@ -902,6 +977,7 @@
     var dx = to.x - from.x, dy = to.y - from.y;
     var dur = Math.max(240, Math.min(900, Math.sqrt(Math.max(40, dy)) * 30));
     root.style.transitionDuration = '0ms';
+    clearWalkClass();
     root.classList.add('lg-fall');
     var t0 = 0;
     function frame(ts) {
@@ -1069,8 +1145,8 @@
     var rise = Math.max(0, f.y - p.y);
     onBlock = bl;
     setFace(p.x > f.x ? 'right' : 'left');
-    arcTo(p.x, p.y, Math.max(58, rise * 0.45 + 48),
-      Math.max(420, Math.min(900, dist * 1.45)), function () {
+    arcTo(p.x, p.y, Math.max(62, rise * 0.48 + 52),
+      Math.max(340, Math.min(760, dist * 1.15)), function () {
         if (my !== actSeq) return;
         onBlock = bl;
         if (busy || sheetOpen) return;
@@ -1081,7 +1157,7 @@
           root.classList.remove('lg-sit');
           if (!busy && !sheetOpen) setFace('idle');
         }, 3400);
-      });
+      }, 'lg-run');
     return true;
   }
 
@@ -1115,29 +1191,28 @@
         && !bodyClear(endX, topY, 1800, bl.el)) return;
     onBlock = bl;
     arcTo(startX, topY, 40, 480, function () {
-      root.classList.add('lg-walk');
-      var steps = 3;
-      for (var i = 1; i <= steps; i++) {
-        (function (i) {
+      var steps = 3, i = 0;
+      function nextStep() {
+        if (busy || sheetOpen) { clearWalkClass(); return; }
+        i++;
+        var px = startX + (endX - startX) * (i / steps);
+        if (!bodyClear(px, topY, 1800, bl.el)) {
+          clearWalkClass();
+          return;
+        }
+        var p = clampXY(feetXY(px, topY));
+        setFace(dir > 0 ? 'right' : 'left');
+        var dur = moveTo(p.x, p.y, null, 'walk');
+        if (i === steps) {
           setTimeout(function () {
-            if (busy || sheetOpen) { root.classList.remove('lg-walk'); return; }
-            var px = startX + (endX - startX) * (i / steps);
-            if (!bodyClear(px, topY, 1800, bl.el)) {
-              root.classList.remove('lg-walk');
-              return;
-            }
-            var p = clampXY(feetXY(px, topY));
-            setFace(dir > 0 ? 'right' : 'left');
-            moveTo(p.x, p.y, 600);
-            if (i === steps) {
-              setTimeout(function () {
-                root.classList.remove('lg-walk');
-                if (!busy) setFace('happy');
-              }, 640);
-            }
-          }, 260 + i * 600);
-        })(i);
+            clearWalkClass();
+            if (!busy && !sheetOpen) setFace('happy');
+          }, dur + 30);
+        } else {
+          setTimeout(nextStep, dur + 20);
+        }
       }
+      setTimeout(nextStep, 80);
     });
   }
 
@@ -1157,7 +1232,7 @@
     if (px === null) { roam(); return; }
     var p = clampXY(feetXY(px, py));
     onBlock = null;
-    moveTo(p.x, p.y, 800);
+    var dur = moveTo(p.x, p.y, null, 'walk');
     setTimeout(function () {
       if (busy || sheetOpen) return;
       setFace('surprised');
@@ -1166,27 +1241,31 @@
       root.classList.add('lg-bump');
       setTimeout(function () { root.classList.remove('lg-bump'); }, 620);
       setTimeout(function () {
+        if (busy || sheetOpen) return;
         var back = clampXY(feetXY(fromLeft ? px + 58 : px - 58, py));
         setFace(fromLeft ? 'left' : 'right');
-        moveTo(back.x, back.y, 460);
-        setTimeout(function () { if (!busy) setFace('idle'); }, 520);
+        var backDur = moveTo(back.x, back.y, null, 'walk');
+        setTimeout(function () { if (!busy && !sheetOpen) setFace('idle'); }, backDur + 20);
       }, 620);
-    }, 860);
+    }, dur + 30);
   }
 
-  /* 빈 자리로 자유롭게 산책 */
-  function roam() {
+  /* 빈 자리로 자유롭게 산책 — playful 이면 신나게 달리는 산책 */
+  function roam(playful) {
     stopSing();
     onBlock = null;
-    for (var t = 0; t < 16; t++) {
+    var run = playful === true;
+    for (var t = 0; t < 24; t++) {
       var px = 40 + Math.random() * (window.innerWidth - 80);
       var py = 120 + Math.random() * (window.innerHeight - 230);
       if (!bodyClear(px, py, 1000)) continue;
       var p = clampXY(feetXY(px, py));
-      moveTo(p.x, p.y, 880);
+      var dist = Math.sqrt(Math.pow(p.x - pos.x, 2) + Math.pow(p.y - pos.y, 2));
+      if (run && dist < 160) continue;          /* 달리기 산책은 멀리 있는 빈 자리로 */
+      moveTo(p.x, p.y, null, run ? 'run' : 'walk');
       return;
     }
-    moveTo(0, 0, 820);
+    moveTo(0, 0, null, run ? 'run' : 'walk');
   }
 
   function act() {
@@ -1217,7 +1296,7 @@
       return;
     }
     if (onBlock) { fallDown(); return; }
-    roam();
+    roam(Math.random() < 0.4);
   }
 
   function scheduleAct() {
@@ -1233,16 +1312,16 @@
   /* 혹시 글자 위에 서 있으면 스스로 비켜서기 */
   setInterval(function () {
     if (document.hidden || busy || sheetOpen || reduceMotion) return;
-    if (arcRaf || root.classList.contains('lg-walk') || root.classList.contains('lg-jump')
+    if (arcRaf || isMoving() || root.classList.contains('lg-jump')
         || root.classList.contains('lg-sit') || root.classList.contains('lg-sing')) return;
     var b = baseRect();
     var cx = b.left + pos.x + b.w / 2;
     var feet = b.top + pos.y + b.h - FOOT;
     if (bodyClear(cx, feet, 1700)) return;
     var up = clampXY({ x: pos.x, y: pos.y - 120 });
-    if (bodyClear(cx, feet - 120, 1700)) { moveTo(up.x, up.y, 380); return; }
+    if (bodyClear(cx, feet - 120, 1700)) { moveTo(up.x, up.y, null, 'walk'); return; }
     var corner = pos.x < -(window.innerWidth / 2) ? clampXY({ x: -(window.innerWidth - 128), y: 0 }) : clampXY({ x: 0, y: 0 });
-    moveTo(corner.x, corner.y, 520);
+    moveTo(corner.x, corner.y, null, 'walk');
   }, 2600);
 
   /* 스크롤이 멈추면 갸웃 — "여기 볼 게 있나?" */
@@ -1301,7 +1380,10 @@
     if (Math.random() < 0.6) say(mutters[Math.floor(Math.random() * mutters.length)], 2800);
   }, 15000);
 
-  window.addEventListener('resize', function () { blockAt = 0; home(200); });
+  window.addEventListener('resize', function () {
+    blockAt = 0;
+    if (!busy && !sheetOpen) home(0);
+  });
 
   /* 리딩 영역에 처음 닿으면 먼저 말을 걸어 봅니다 */
   var greetedReading = false;
@@ -1399,7 +1481,7 @@
     setFace: setFace,
     home: home,
     moveTo: moveTo,
-    place: function (px, py) { var p = clampXY(feetXY(px, py)); moveTo(p.x, p.y, 10); },
+    place: function (px, py) { var p = clampXY(feetXY(px, py)); moveTo(p.x, p.y, 10, 'instant'); },
     clear: bodyClear,
     guard: pillGuard,
     blocks: lunaBlocks,
@@ -1416,7 +1498,7 @@
     onBlock: function () { return onBlock; },
     pause: function (v) {
       paused = !!v;
-      if (paused) { stopArc(); stopSing(); }
+      if (paused) stopActiveMotion();
     },
     hide: function () { root.style.display = 'none'; pill.style.display = 'none'; },
     show: function () { root.style.display = ''; pill.style.display = ''; }
