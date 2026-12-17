@@ -143,7 +143,7 @@ public class UpdateManager {
         if (dialogShowing) return;
         dialogShowing = true;
         status("새 버전 동치미 " + latestName + "이 있어요. 지금 업데이트를 눌러 주세요.");
-        new AlertDialog.Builder(activity)
+        showDialog(new AlertDialog.Builder(activity)
                 .setTitle("새 버전이 있어요")
                 .setMessage(message)
                 .setPositiveButton("지금 업데이트", (d, w) -> startDownload(info))
@@ -154,8 +154,17 @@ public class UpdateManager {
                         .putLong("update_snooze_at", System.currentTimeMillis())
                         .apply())
                 .setOnCancelListener(d -> snooze(info))
-                .setOnDismissListener(d -> dialogShowing = false)
-                .show();
+                .setOnDismissListener(d -> dialogShowing = false));
+    }
+
+    /** 화면이 닫히는 순간에 창을 띄우다 나는 오류로 앱이 꺼지지 않게 합니다. */
+    private void showDialog(AlertDialog.Builder builder) {
+        try {
+            if (activity.isFinishing() || activity.isDestroyed()) return;
+            builder.show();
+        } catch (Throwable t) {
+            CrashKeeper.save(activity, "update-dialog", t);
+        }
     }
 
     private void snooze(JSONObject info) {
@@ -172,22 +181,25 @@ public class UpdateManager {
                 && !activity.getPackageManager().canRequestPackageInstalls()) {
             pendingUpdate = info;
             pendingInstallAfterPermission = true;
-            new AlertDialog.Builder(activity)
+            showDialog(new AlertDialog.Builder(activity)
                     .setTitle("처음 한 번만 허용해 주세요")
                     .setMessage("앱 안에서 업데이트를 설치하려면, 처음 한 번만 "
                             + "“이 앱에서 설치 허용”을 켜 주세요.\n"
                             + "한 번 켜 두면 다음 업데이트부터는 바로 설치돼요.")
                     .setPositiveButton("허용하러 가기", (d, w) -> {
-                        Intent i = new Intent(
-                                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                                Uri.parse("package:" + activity.getPackageName()));
-                        activity.startActivity(i);
+                        try {
+                            Intent i = new Intent(
+                                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                    Uri.parse("package:" + activity.getPackageName()));
+                            activity.startActivity(i);
+                        } catch (Throwable t) {
+                            CrashKeeper.save(activity, "update-permission", t);
+                        }
                     })
                     .setNegativeButton("나중에", (d, w) -> {
                         pendingInstallAfterPermission = false;
                         snooze(info);
-                    })
-                    .show();
+                    }));
             return;
         }
         downloadAndInstall(info);
@@ -257,13 +269,10 @@ public class UpdateManager {
                 status(message);
                 activity.runOnUiThread(() -> {
                     Toast.makeText(activity, message, Toast.LENGTH_LONG).show();
-                    if (!activity.isFinishing() && !activity.isDestroyed()) {
-                        new AlertDialog.Builder(activity)
-                                .setTitle("새로 설치해 주세요")
-                                .setMessage(message)
-                                .setPositiveButton("알겠어요", null)
-                                .show();
-                    }
+                    showDialog(new AlertDialog.Builder(activity)
+                            .setTitle("새로 설치해 주세요")
+                            .setMessage(message)
+                            .setPositiveButton("알겠어요", null));
                 });
             } catch (Throwable e) {
                 downloading = false;
