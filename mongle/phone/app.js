@@ -4,7 +4,7 @@ import { FACE_3D } from './faces3d.js?v=112';
 
 // 공통 대파 AI 모델: 루나와 은리는 같은 움직임·표정·자율 행동을 쓰고,
 // 이름(은리)·등급(은결)·고유번호(000003)·목소리만 개성으로 다르다.
-const VER = '112';            // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
+const VER = '113';            // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
 let lastErrorToastAt = 0;
 function showToast(message, ms = 4200) {
   try {
@@ -352,7 +352,18 @@ function viewTurnDiff(from, to) {
   return d;
 }
 // 방향 전환은 언제나 45도 한 칸씩만. 앞(0)에서 옆(2)으로 바로 가지 않고 앞45(1)를 거친다.
-const TURN_STEP_MS = 95;   // v112: 45도 한 칸 95ms. 앞→옆 두 칸 약 190ms, 중간 45도 그림은 그대로 거친다
+const TURN_STEP_MS = 70;   // v113: 45도 한 칸 70ms. 앞→옆 두 칸 약 140ms, 중간 45도 그림은 그대로 거치고 답답하게 멈추지 않는다
+// v113 거리별 속도 3단계(클릭 이동 기준, 전체 거리로 정한다):
+//  가까운 거리(150px 이하) 천천히 걷기=작은 깡충 / 조금 먼 거리(151~340px) 빠른 걸음=큰 깡충 /
+//  너무 먼 거리(340px 초과) 뛰어가기=더 큰 깡충에 공중 시간이 길다.
+// 단계마다 보폭·한 깡충 시간·공중 비율·뜀 높이·웅크림/착지 눌림(다리·몸 오르내림)·기울임·
+// 귀/망토 흔들림(lag)이 함께 달라져, 그림만 빠르게 미끄러지지 않는다. 땅에 닿은 동안 위치 고정.
+const GAIT_PACES = [
+  { name: 'walk', stride: 36, hopDur: 520, crouch: 0.24, air: 0.42, lift: 13, squash: 0.11, stretch: 0.06, tilt: 3.5, sway: 1.0, lag: 0.016, lagMax: 3.5 },
+  { name: 'fast', stride: 56, hopDur: 450, crouch: 0.20, air: 0.52, lift: 21, squash: 0.15, stretch: 0.09, tilt: 6, sway: 1.6, lag: 0.020, lagMax: 5 },
+  { name: 'run', stride: 84, hopDur: 420, crouch: 0.15, air: 0.62, lift: 32, squash: 0.19, stretch: 0.13, tilt: 9, sway: 2.4, lag: 0.024, lagMax: 7 },
+];
+const paceForDistance = (d) => d <= 150 ? 0 : d <= 340 ? 1 : 2;
 function nextTurnIndex(from, to) {
   const d = viewTurnDiff(from, to);
   return d === 0 ? from : (from + Math.sign(d) + 8) % 8;
@@ -585,7 +596,7 @@ function talk(text) {
 
 // ---------- 돌아다니기 ----------
 let W = 76, H = 127;   // 기본 크기: 앱 아이콘보다 조금 큰 정도(화면 너비 약 12~15%). 표정이 보이는 크기
-const st = { x: 0, y: 0, tx: 0, ty: 0, mode: 'rest', until: 0, phase: 0, busy: false, jump: null, bonk: 0, pageOffsetX: 0, pageOffsetY: 0, tilt: 0, act: null, speed: 0, vx: 0, vy: 0, run: false, turnStepAt: 0, turnDoneAt: 0, headingX: 0, headingY: 1, walkStartX: 0, walkStartY: 0, lastWalkEndAt: 0, mood: 'idle', onBlock: null, groundTrip: null, gait: null };
+const st = { x: 0, y: 0, tx: 0, ty: 0, mode: 'rest', until: 0, phase: 0, busy: false, jump: null, bonk: 0, pageOffsetX: 0, pageOffsetY: 0, tilt: 0, act: null, speed: 0, vx: 0, vy: 0, run: false, turnStepAt: 0, turnDoneAt: 0, headingX: 0, headingY: 1, walkStartX: 0, walkStartY: 0, lastWalkEndAt: 0, mood: 'idle', onBlock: null, groundTrip: null, gait: null, pace: 0 };
 let arriveStayUntil = 0;   // 도착한 뒤 한동안 그 자리에 머문다(바로 되돌아가지 않는다)
 const recentTargets = [];  // 최근 목적지. 같은 자리·출발점으로 되돌아가는 왕복을 피한다
 let lagSkew = 0, lagSway = 0;   // 귀·망토가 몸보다 늦게 따라오는 흔들림
@@ -815,9 +826,10 @@ function pickTarget() {
   st.turnStepAt = performance.now() + 70; st.gait = null;   // 출발 전 한 박자 쉬고 45도씩 돈다
   recentTargets.push({ x: best.x, y: best.y });
   if (recentTargets.length > 3) recentTargets.shift();
-  // 멀면 뛰고 가까우면 걷는다. 위로 멀리 갈 때도 뛰어서 뒷모습이 오래 보이지 않게 한다.
-  // 공통 이동 규칙: 가까우면 걷고, 보통 거리(200px 초과)면 뛰고, 아주 멀면 날아간다(travelTo).
-  st.run = Math.hypot(st.tx - st.x, st.ty - st.y) > 200 || st.ty - st.y < -120;
+  // 거리별 3단계: 가까우면 작은 깡충, 조금 멀면 큰 깡충, 너무 멀면 더 큰 깡충으로 뛴다.
+  st.pace = paceForDistance(Math.hypot(st.tx - st.x, st.ty - st.y));
+  if (st.ty - st.y < -160) st.pace = Math.min(2, st.pace + 1);   // 위로 멀리 갈 때 뒷모습이 오래 보이지 않게 한 단계 빠르게
+  st.run = st.pace === 2;
   setFacing(st.tx < st.x);
 }
 // 혼잣말·쓰다듬을 때 대사 (공유판 2026-12-14 뮤즈 대사 목록 그대로, 표정 함께)
@@ -1193,7 +1205,9 @@ function tickFrame(now) {
       const tx = clamp(st.tx, wa.minX, wa.maxX), ty = clamp(st.ty, wa.minY, wa.maxY);
       const d0 = Math.hypot(tx - st.x, ty - st.y);
       st.gait = { tx, ty, view: desiredViewIndex(tx - st.x, ty - st.y, VIEWS.indexOf(currentView)),
-        hopT0: 0, hx: st.x, hy: st.y, ex: st.x, ey: st.y, readyAt: 0 };
+        hopT0: 0, hx: st.x, hy: st.y, ex: st.x, ey: st.y, readyAt: 0,
+        pace: paceForDistance(d0), total: d0, hops: 0, spec: GAIT_PACES[paceForDistance(d0)] };
+      st.pace = st.gait.pace; st.run = st.pace === 2;
       st.tx = tx; st.ty = ty;
       if (d0 < 3) st.gait.view = VIEWS.indexOf(currentView);
       // 걷기 회전은 이 블록이 맡는다. 쉬는 동안 걸어 둔 앞모습 회전 타이머와 겹치지 않게 끈다.
@@ -1218,8 +1232,10 @@ function tickFrame(now) {
     } else {
       // 마지막 한 칸(또는 다 돈 뒤): 도는 동안 웅크리며 천천히 출발한다.
       // 공중 전진은 아래에서 방향이 다 맞은 뒤에만 시작하므로 뒤로 걷지 않는다.
-      const stride = st.run ? 64 : 40;                // 한 번 깡충으로 가는 거리
-      const hopDur = st.run ? 440 : 540;
+      // 뒷모습이 오래 이어지면 한 단계 올려 빨리 끝낸다(아래 backView 처리에서 st.pace를 올린다).
+      const spec = GAIT_PACES[Math.max(g.pace, Math.min(2, st.pace || 0))];
+      const stride = spec.stride;                     // 한 번 깡충으로 가는 거리(단계별)
+      const hopDur = spec.hopDur;
       if (!g.hopT0) {
         const dx = g.tx - st.x, dy = g.ty - st.y, d = Math.hypot(dx, dy);
         if (d < 2.5) {
@@ -1235,42 +1251,51 @@ function tickFrame(now) {
             say(LINES[Math.floor(Math.random() * LINES.length)], { ms: 2000, speak: false });
           }
         } else {
-          const len = Math.min(stride, d);
+          // 출발·도착 가감속: 첫 깡충은 짧게(55%)→둘째 82%→이후 100%로 붙고,
+          // 마지막 깡충은 남은 거리만큼만 가며 시간을 늘려(×1.3) 부드럽게 착지한다.
+          const ramp = g.hops === 0 ? 0.55 : g.hops === 1 ? 0.82 : 1;
+          const len = Math.min(stride * ramp, d);
+          const lastHop = d <= stride * ramp + 0.5;
+          g.spec = spec; g.hops += 1;
           g.hx = st.x; g.hy = st.y;
           g.ex = st.x + dx / d * len; g.ey = st.y + dy / d * len;
-          g.hopT0 = now; g.hopDur = hopDur * (0.55 + 0.45 * len / stride);
+          g.hopT0 = now;
+          g.hopDur = hopDur * (0.55 + 0.45 * len / stride) * (lastHop && g.hops > 1 ? 1.3 : 1);
           g.dirX = dx / d; g.dirY = dy / d;
         }
       }
       if (g.hopT0) {
         let p = Math.min(1, (now - g.hopT0) / g.hopDur);
         // 마지막 칸이 아직 도는 중이면 웅크린 채 기다리고, 방향이 맞은 뒤에만 공중으로 뜬다.
-        if (p >= 0.20 && viewTurnDiff(VIEWS.indexOf(currentView), g.view) !== 0) {
-          g.hopT0 = now - 0.20 * g.hopDur; p = 0.20;
+        const crouchFrac = (g.spec || GAIT_PACES[0]).crouch;
+        if (p >= crouchFrac && viewTurnDiff(VIEWS.indexOf(currentView), g.view) !== 0) {
+          g.hopT0 = now - crouchFrac * g.hopDur; p = crouchFrac;
         }
         const prevX = st.x, prevY = st.y;
-        if (p < 0.20) {                               // 웅크리기: 땅에 붙어 위치 고정
-          const q = p / 0.20, e = q * q * (3 - 2 * q);
-          st.x = g.hx; st.y = g.hy; lift = -2 * e;
-          sy *= 1 - 0.15 * e; sx *= 1 + 0.11 * e;
-          bodyTilt += g.dirX * 3 * e;
-        } else if (p < 0.70) {                        // 공중: 이때만 전진한다
-          const q = (p - 0.20) / 0.50;
+        const sp = g.spec || GAIT_PACES[0];
+        const crouchEnd = sp.crouch, airEnd = sp.crouch + sp.air, landEnd = airEnd + (1 - airEnd) * 0.62;
+        if (p < crouchEnd) {                          // 웅크리기: 땅에 붙어 위치 고정, 다리·몸 눌림은 단계별
+          const q = p / crouchEnd, e = q * q * (3 - 2 * q);
+          st.x = g.hx; st.y = g.hy; lift = -(1.4 + sp.squash * 6) * e;
+          sy *= 1 - sp.squash * e; sx *= 1 + sp.squash * 0.72 * e;
+          bodyTilt += g.dirX * sp.tilt * 0.45 * e;
+        } else if (p < airEnd) {                      // 공중: 이때만 전진한다(뛰기는 공중 비율이 가장 길다)
+          const q = (p - crouchEnd) / sp.air;
           const e = q - Math.sin(2 * Math.PI * q) / (2 * Math.PI) * 0.30;   // 뜰 때·내릴 때 느리고 가운데 빠르다
           st.x = g.hx + (g.ex - g.hx) * e;
           st.y = g.hy + (g.ey - g.hy) * e;
-          lift = Math.sin(Math.PI * q) * (st.run ? 27 : 18);
+          lift = Math.sin(Math.PI * q) * sp.lift;
           const stretch = Math.sin(Math.PI * q);
-          sy *= 1 + 0.09 * stretch; sx *= 1 - 0.06 * stretch;
-          bodyTilt += g.dirX * (st.run ? 7 : 5) * stretch;
-          swayX += Math.sin(Math.PI * q) * g.dirX * 1.5;
-        } else if (p < 0.87) {                        // 착지 눌림: 발이 닿고 위치 고정
-          const q = (p - 0.70) / 0.17, e = Math.sin(Math.PI * Math.min(1, q * 1.15));
+          sy *= 1 + sp.stretch * stretch; sx *= 1 - sp.stretch * 0.66 * stretch;
+          bodyTilt += g.dirX * sp.tilt * stretch;
+          swayX += Math.sin(Math.PI * q) * g.dirX * sp.sway;
+        } else if (p < landEnd) {                     // 착지 눌림: 발이 닿고 위치 고정, 빠를수록 깊게 눌린다
+          const q = (p - airEnd) / (landEnd - airEnd), e = Math.sin(Math.PI * Math.min(1, q * 1.15));
           st.x = g.ex; st.y = g.ey; lift = 0;
-          sy *= 1 - 0.16 * e; sx *= 1 + 0.12 * e;
-          bodyTilt -= g.dirX * 2.5 * e;
-        } else {                                      // 회복: 다음 깡충 준비
-          const q = (p - 0.87) / 0.13;
+          sy *= 1 - (sp.squash + 0.03) * e; sx *= 1 + (sp.squash + 0.03) * 0.75 * e;
+          bodyTilt -= g.dirX * sp.tilt * 0.32 * e;
+        } else {                                      // 회복: 다음 깡충 준비(뛰기는 짧게, 걷기는 여유 있게)
+          const q = (p - landEnd) / (1 - landEnd);
           st.x = g.ex; st.y = g.ey; lift = 0;
           sy *= 0.97 + 0.03 * q; sx *= 1.02 - 0.02 * q;
         }
@@ -1343,8 +1368,8 @@ function tickFrame(now) {
     if (!backViewSince) backViewSince = now;
     else if (now - backViewSince > 1400 && !st.jump && !st.groundTrip && st.mode !== 'walk' && st.mode !== 'block') requestView('front');
     else if (now - backViewSince > 1200 && st.mode === 'walk' && !st.jump) {
-      // 위로 오래 걸을 때는 뛰기로 바꿔 뒷모습 구간을 짧게 끝낸다.
-      st.run = true;
+      // 위로 오래 걸을 때는 한 단계 빠르게 바꿔 뒷모습 구간을 짧게 끝낸다.
+      st.pace = Math.min(2, (st.pace || 0) + 1); st.run = st.pace === 2;
     }
   } else backViewSince = 0;
   // 가만히 있을 때도 숨 쉬듯 부드럽게 움직이고, 가끔 눈을 깜빡인다
@@ -1508,7 +1533,8 @@ function tickFrame(now) {
   tiltDeg = clamp(tiltDeg, -maxTilt, maxTilt);
   st.liftVisual = lift;
   // 귀·망토 늦은 흔들림: 몸 기울임·속도를 한 박자 늦게 따라가게 비튼다.
-  const lagTarget = clamp(-(st.vx || 0) * 0.016 - tiltDeg * 0.22, -4.5, 4.5);
+  const lagSpec = GAIT_PACES[st.mode === 'walk' ? (st.pace || 0) : 0];
+  const lagTarget = clamp(-(st.vx || 0) * lagSpec.lag - tiltDeg * 0.22, -lagSpec.lagMax, lagSpec.lagMax);
   lagSkew += (lagTarget - lagSkew) * (1 - Math.exp(-7 * dt));
   lagSway += (swayX - lagSway) * (1 - Math.exp(-6 * dt));
   setStyle(hop, 'transform', `translate(${(shiftX + lagSway * 0.35).toFixed(2)}px, ${(-lift * petScale).toFixed(2)}px) rotate(${tiltDeg.toFixed(2)}deg) skewX(${lagSkew.toFixed(2)}deg) scale(${(sx * petScale).toFixed(4)}, ${(sy * petScale).toFixed(4)})`);
@@ -1520,6 +1546,7 @@ function tickFrame(now) {
   setDataset(pet, 'alive', alive() ? '1' : '0');
   setDataset(pet, 'dancing', now < danceUntil ? '1' : '0');
   setDataset(pet, 'act', st.act ? st.act.kind : st.mode);
+  setDataset(pet, 'pace', st.mode === 'walk' ? GAIT_PACES[st.pace || 0].name : 'rest');
   setDataset(pet, 'hearing', hearing() ? '1' : '0');
   const sbNow = stageBox();
   setStyle(pet, 'transform', `translate(${(st.x - sbNow.left + (st.pageOffsetX || 0)).toFixed(2)}px, ${(st.y - sbNow.top + (st.pageOffsetY || 0)).toFixed(2)}px) rotate(${st.tilt || 0}deg)`);   // 화면 좌표를 무대 좌표로 바꿔 그린다
@@ -3647,8 +3674,9 @@ function walkToGround(x, y, run = false) {
     const finish = () => { if (!finished) { finished = true; done(); } };
     st.groundTrip = { seq, done: finish };
     const dist = Math.hypot(tx - st.x, ty - st.y);
+    const paceSpeed = [55, 105, 180][paceForDistance(dist)];   // 단계별 평균 속도(px/s)보다 여유 있게
     setTimeout(() => { if (st.groundTrip && st.groundTrip.seq === seq) st.groundTrip = null; finish(); },
-      Math.round(dist / (run ? 130 : 68) * 1000) + 6000);
+      Math.round(dist / paceSpeed * 1000) + 6000);
   });
 }
 // 이동 원칙: 가까우면 걷기, 보통 거리는 뛰기, 너무 멀거나 급한 업무만 날아가기.
@@ -3656,8 +3684,8 @@ function walkToGround(x, y, run = false) {
 async function travelTo(x, y, { urgent = false, noFly = false } = {}) {
   const plan = planTravel(x - st.x, y - st.y, { urgent });
   if (plan.mode === 'stay') return;
-  if (plan.fly && !noFly) {
-    await jumpTo(x, y, 54, Math.round(clamp(plan.dist * 0.6, 300, 620)));   // 너무 멀거나 급할 때만 날아간다
+  if (plan.fly && urgent && !noFly) {
+    await jumpTo(x, y, 54, Math.round(clamp(plan.dist * 0.6, 300, 620)));   // 급한 업무만 날아간다. 클릭으로 너무 멀면 더 큰 깡충으로 뛰어가기
     return;
   }
   const a = area();
@@ -3668,7 +3696,7 @@ async function travelTo(x, y, { urgent = false, noFly = false } = {}) {
     if (!noFly && st.y < a.minY - 40 && Math.abs(x - st.x) > 70) {
       await jumpTo(clamp(st.x, a.minX, Math.max(a.minX, a.maxX)), groundY, 44, 420);
     }
-    await walkToGround(groundX, groundY, plan.ground === 'run' || plan.fly);
+    await walkToGround(groundX, groundY, plan.ground === 'run' || plan.fly);   // 실제 단계는 거리로 gait가 정한다
   }
   if (!noFly && Math.abs(y - st.y) > 40) {
     // 높이 차이만 점프로 오른다(블록 점프점프와 같은 원칙).
@@ -6810,7 +6838,7 @@ let tapMoveSeq = 0;   // 새 터치가 오면 옛 이동의 도착 톡 치기는
 function tapToListen(x, y) {
   if (st.busy || pending || picking || learning) return;
   const seq = ++tapMoveSeq;
-  // 터치한 곳으로 간다: 가까우면 걷고, 보통 거리면 뛰고, 아주 멀거나 급할 때만 날아간다.
+  // 터치한 곳으로 간다: 가까우면 작은 깡충으로 걷고, 조금 멀면 큰 깡충 빠른 걸음, 너무 멀면 더 큰 깡충으로 뛰어가기.
   // 8방향으로 몸을 돌려 뒤로 걷지 않고, 도착 전에는 속도를 줄인다(tick 걷기).
   // 도착하면 터치한 곳을 톡 치고, 바로 아래로 내려가지 않고 그 자리에서 머물며 표정을 짓는다.
   const a = area();
