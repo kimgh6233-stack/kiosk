@@ -4,7 +4,7 @@ import { FACE_3D } from './faces3d.js?v=104';
 
 // 공통 대파 AI 모델: 루나와 딸기는 같은 움직임·표정·자율 행동을 쓰고,
 // 이름(딸기)·등급(달결)·고유번호(000003)·목소리만 개성으로 다르다.
-const VER = '108';            // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
+const VER = '109';            // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
 let lastErrorToastAt = 0;
 function showToast(message, ms = 4200) {
   try {
@@ -560,7 +560,7 @@ function talk(text) {
 }
 
 // ---------- 돌아다니기 ----------
-let W = 112, H = 168;   // 딸기도 루나와 같은 112px 기준. 이보다 작게 줄이지 않는다
+let W = 76, H = 127;   // 기본 크기: 앱 아이콘보다 조금 큰 정도(화면 너비 약 12~15%). 표정이 보이는 크기
 const st = { x: 0, y: 0, tx: 0, ty: 0, mode: 'rest', until: 0, phase: 0, busy: false, jump: null, bonk: 0, pageOffsetX: 0, pageOffsetY: 0, tilt: 0, act: null, speed: 0, run: false, turnStepAt: 0, mood: 'idle', onBlock: null, groundTrip: null };
 // 투명 블록 상태: 화면이 2.5초 이상 안정될 때만 stableBlocks가 채워진다.
 let stableBlocks = [];
@@ -625,7 +625,7 @@ function folderLane() {
     folderPanelRectCache = panel ? panel.getBoundingClientRect() : { top: 0, bottom: innerHeight * 0.72, left: 0, right: innerWidth, height: innerHeight * 0.72 };
   }
   const rect = folderPanelRectCache;
-  const visualH = H;   // 112px 공통 크기 그대로라 폴더 길도 실제 높이로 계산한다
+  const visualH = H;   // 폴더 길도 실제 높이로 계산한다
   let bottomLimitY = Math.max(safeTop() + 2 - (H - visualH), stageBox().bottom - H - 18);   // 발밑까지 무대 안에
   if (screenMode()) bottomLimitY = Math.min(bottomLimitY, Math.max(safeTop() + 2 - (H - visualH), dockSearchTop() - 8 - H));   // 폴더 길에서도 독·검색을 가리지 않는다
   let belowY = Math.min(rect.bottom + 10 - (H - visualH), bottomLimitY);
@@ -3816,7 +3816,7 @@ let dragGhost = null;
 let carryWasBusy = false;
 let carryLast = null;
 function petScaleNow() {
-  // 루나와 같은 공통 크기: 폴더·앱 보관함에서도 112px보다 작게 줄이지 않는다.
+  // 기본 크기는 W·H(76×127)가 정하고, 폴더·앱 보관함에서도 같은 크기를 유지한다.
   // 잘림 방지는 reachableRange·area의 자리 계산이 맡는다.
   return 1;
 }
@@ -5925,7 +5925,7 @@ function applyScreenMode() {
   // 사진 모드·기기 틀에서는 몽글이를 아이콘 크기에 맞게 작게.
   // 크기가 바뀌어도 발 가운데 자리가 그대로라 위치가 튀지 않는다.
   const feetX = st.x + W / 2, feetY = st.y + H;
-  [W, H] = (shot || deviceMode) ? [44, 74] : [88, 146];
+  [W, H] = (shot || deviceMode) ? [44, 74] : [76, 127];
   pet.style.width = W + 'px'; pet.style.height = H + 'px';
   st.x = feetX - W / 2; st.y = feetY - H;
   const reachNow = reachableRange();
