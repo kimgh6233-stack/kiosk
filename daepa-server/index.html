@@ -1018,12 +1018,24 @@ function loadBrain(){
 }
 function saveBrain(b){
   try{localStorage.setItem("pasesip-yuri-brain-v1",JSON.stringify({
-    lastActivityId:b.lastActivityId||"", recentActivities:(b.recentActivities||[]).slice(0,6),
+    lastActivityId:b.lastActivityId||"", recentActivities:(b.recentActivities||[]).slice(0,6), lastDest:b.lastDest||null,
     shortcomings:(b.shortcomings||[]).slice(-20),
     approvals:b.approvals||{}, taught:b.taught||{}}));}catch(e){}
 }
 function easeInOut(t){t=Math.max(0,Math.min(1,t));return t<0.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;}
 function speedProfile(p){p=Math.max(0,Math.min(1,p));return 0.16+0.84*Math.sin(Math.PI*Math.pow(p,0.92));}
+/* 공통 움직임 규칙 (2026-12-17 사용자 피드백): 45도 단계 최소 190ms 표시·앞→옆 직접 전환 금지,
+   돌 때는 늦추거나 멈춤, 이동 중 방향 고정, 속도 적분으로 매 프레임 조금씩,
+   최근 두 행동 제외·최소 이동 130px·도착 뒤 5.6초 이상 머무름으로 왕복 억제. */
+var MOTION={turnStepMs:190,dwellMs:5600,minTravelPx:130,recentExclude:2,accel:300,decel:380,
+  maxSpeed:{walk:118,run:205,fly:315}};
+function gaitSpeedFactor(phase,mode){ /* 토끼 깡충: 웅크림·착지에서 늦추되 멈추지는 않는다 */
+  var f=hopPose(phase,16).fwd; return Math.max(0.24,Math.min(1.12,0.24+f*0.55));}
+function stepSpeed(speed,remaining,dt,mode,factor){
+  var max=(reduced?80:MOTION.maxSpeed[mode]||118)*(factor||1);
+  var allow=Math.sqrt(2*MOTION.accel*Math.max(0,remaining))+4;
+  var target=Math.min(max,allow);
+  return Math.max(0,speed+Math.max(-MOTION.decel*dt,Math.min(MOTION.accel*dt,target-speed)));}
 var WORK_ACTIVITIES=[
  {id:"registry-check",kind:"duty",target:"#hall",act:"look",label:"등록부 점검",say:"등록부를 살펴볼게요"},
  {id:"assignment-check",kind:"duty",target:"#tbody",act:"tap",label:"배정 상태 확인",say:"배정 상태를 확인할게요"},
@@ -1033,7 +1045,13 @@ var WORK_ACTIVITIES=[
  {id:"patrol-rest",kind:"autonomy",target:null,act:"sit",label:"순찰 후 쉬기",say:""}
 ];
 function chooseWorkActivity(snap,memory,restNeed){
-  var scored=WORK_ACTIVITIES.map(function(a,i){
+  /* 왕복 억제: 최근 두 행동은 후보에서 아예 뺀다. 주의·중지·새 대파 AI 가르치기만 예외다. */
+  var recentIds=(memory.recentActivities||[]).slice(0,MOTION.recentExclude);
+  var urgent=function(a){return (a.id==="attention-review"&&snap&&snap.attention>0)||
+    (a.id==="teach-newcomer"&&snap&&snap.newcomers>0);};
+  var pool=WORK_ACTIVITIES.filter(function(a){return urgent(a)||recentIds.indexOf(a.id)<0;});
+  if(!pool.length)pool=WORK_ACTIVITIES;
+  var scored=pool.map(function(a,i){
     var score=a.kind==="duty"?50:18;
     if(a.id==="attention-review"&&snap&&snap.attention>0)score+=75;
     if(a.id==="teach-newcomer"&&snap&&snap.newcomers>0)score+=70;
@@ -1062,7 +1080,7 @@ function DaepaAI(cfg,i){
   this.brain=loadBrain(); this.brain.shortcomings=this.brain.shortcomings||[];
   this.brain.approvals=this.brain.approvals||{}; this.brain.taught=this.brain.taught||{};
   this.restNeed=0.25; this.currentActivity=null; this.plan=null;
-  this.moveStartedAt=0; this.moveDuration=0; this.prepareUntil=0; this.settleUntil=0;
+  this.speed=0; this.traveled=0; this.pathLength=0; this.prepareUntil=0; this.settleUntil=0;
   this.lagX=0; this.lagY=0; this.blinkAt=Date.now()+2200; this.blinkUntil=0; this.speechStarted=false;
   var el=document.createElement("div");
   el.className="daepa"; el.setAttribute("role","button"); el.tabIndex=0;
@@ -1083,8 +1101,9 @@ function DaepaAI(cfg,i){
   this.shadow=el.querySelector(".shadow"); this.bubble=el.querySelector(".bubble");
   this.pill=el.querySelector(".pill"); this.ask=el.querySelector(".ask");
   this.input=el.querySelector("input"); this.fx=el.querySelector(".fx");
-  /* 8방향 그림을 미리 받아 둬야 돌 때 끊기지 않는다 */
-  Object.keys(cfg.imgs).forEach(function(k){var im=new Image(); im.src=cfg.imgs[k];});
+  /* 8방향 그림을 미리 디코딩해 둬야 45도 단계가 건너뛰어지지 않는다 */
+  Object.keys(cfg.imgs).forEach(function(k){var im=new Image(); im.src=cfg.imgs[k];
+    if(im.decode)im.decode().catch(function(){});});
   var me=this,lastTap=0;
   el.addEventListener("click",function(e){
     if(e.target.closest(".pill,.ask"))return;
@@ -1108,10 +1127,12 @@ DaepaAI.prototype.setSprite=function(dir){
   this.dir=dir;
   var next=this.sprites[1-this.spriteTop], cur=this.sprites[this.spriteTop];
   next.src=this.cfg.imgs[dir];
-  /* 새 방향 그림이 준비된 뒤 짧게 겹쳐 바꿔, 몸이 도는 것처럼 보이게 한다 */
-  var swap=function(){next.classList.add("on"); cur.classList.remove("on");};
+  /* 교체 순서를 지킨다: 늦게 도착한 옛 방향 그림이 중간 45도 단계를 덮어
+     앞→옆으로 바로 이어 보이게 만들지 않는다. */
+  var token=(this._spriteToken=(this._spriteToken||0)+1), me=this;
+  var swap=function(){if(me._spriteToken!==token)return;
+    next.classList.add("on"); cur.classList.remove("on"); me.spriteTop=1-me.spriteTop;};
   if(next.complete&&next.naturalWidth)swap(); else next.onload=swap;
-  this.spriteTop=1-this.spriteTop;
 };
 /* 목표 방향까지 45도씩 한 칸씩만 돈다. 반대 방향이면 4칸을 차례로 거쳐 돈다. */
 DaepaAI.prototype.turnToward=function(now,stepMs){
@@ -1120,11 +1141,13 @@ DaepaAI.prototype.turnToward=function(now,stepMs){
   if(now<this.nextTurnAt)return d;
   this.heading=((this.heading+(d>0?1:-1))%8+8)%8;
   this.setSprite(DIRS[this.heading]);
-  this.nextTurnAt=now+(reduced?40:(stepMs||115));
+  this.nextTurnAt=now+(reduced?90:(stepMs||MOTION.turnStepMs));
   return turnDiff(this.heading,this.targetHeading);
 };
 DaepaAI.prototype.moveTo=function(x,y,tap,activity){
   if(this.state==="listen"||this.state==="answer")return;
+  /* 목적지까지 유지: 가는 중에는 자율 재계획으로 방향을 바꾸지 않는다(직접 터치만 예외) */
+  if((this.state==="roam"||this.state==="prepare")&&!tap)return;
   var fromX=this.x,fromY=this.y;
   var tx=Math.max(6,Math.min(x,innerWidth-this.w-6));
   var ty=Math.max(76,Math.min(y,innerHeight-this.h-52));
@@ -1140,14 +1163,13 @@ DaepaAI.prototype.moveTo=function(x,y,tap,activity){
   this.targetHeading=headingFor(dx,dy);
   /* 출발 전 준비: 가려는 쪽을 보고 45도씩 돌며 웅크린 뒤 출발한다. */
   this.state="prepare"; this.expr="think"; this.hopPhase=0;
-  this.prepareUntil=Date.now()+(reduced?140:320)+Math.abs(turnDiff(this.heading,this.targetHeading))*100;
+  this.prepareUntil=Date.now()+(reduced?160:340)+Math.abs(turnDiff(this.heading,this.targetHeading))*MOTION.turnStepMs;
   this.until=Date.now()+30000;
 };
 DaepaAI.prototype.beginMove=function(){
-  var speed=this.plan.mode==="fly"?340:this.plan.mode==="run"?225:130;
-  if(reduced)speed=85;
-  this.moveDuration=Math.max(560,this.plan.dist/speed*1000);
-  this.moveStartedAt=Date.now(); this.state="roam"; this.expr="bright";
+  /* 시간 곡선이 아니라 속도 적분으로 간다. 출발 속도에서 부드럽게 오른다. */
+  this.traveled=0; this.pathLength=Math.max(1,this.plan.dist*1.02);
+  this.state="roam"; this.expr="bright";
 };
 DaepaAI.prototype.think=function(){
   if(this.state==="listen"||this.state==="answer"||this.state==="roam"||this.state==="prepare")return;
@@ -1164,12 +1186,16 @@ DaepaAI.prototype.think=function(){
       y=Math.max(86,Math.min(r.top+r.height*0.45,innerHeight-this.h-60));
     }
   }
-  if(x===undefined){x=10+Math.random()*Math.max(1,innerWidth-this.w-20);
-    y=innerHeight-this.h-90-Math.random()*70;}
-  x+=(Math.random()*64-32); y+=(Math.random()*36-18); /* 매번 똑같은 자리에 서지 않는다 */
-  if(Math.hypot(x-this.x,y-this.y)<70){
+  if(x===undefined){x=innerWidth*0.60+(Math.random()*60-30); /* 순찰 쉼터는 한쪽으로 고정해 화면을 가로질러 왕복하지 않는다 */
+    y=innerHeight-this.h-90-Math.random()*40;}
+  x+=(Math.random()*36-18); y+=(Math.random()*20-10); /* 매번 똑같은 자리에 서지 않게 아주 조금만 */
+  var prevDest=this.brain.lastDest;
+  if(Math.hypot(x-this.x,y-this.y)<MOTION.minTravelPx||
+     (prevDest&&Math.hypot(x-prevDest.x,y-prevDest.y)<150)){
+    /* 가까운 자리·방금 온 자리로는 짧게 왕복하지 않고 그 자리에서 행동하며 머문다 */
     this.currentActivity=a; this.finishArrive(); return;
   }
+  this.brain.lastDest={x:this.x,y:this.y};
   this.moveTo(x,y,false,a);
 };
 DaepaAI.prototype.roam=function(){this.think();};
@@ -1191,10 +1217,10 @@ DaepaAI.prototype.act=function(forced){
   if(this.currentActivity&&this.currentActivity.say&&Math.random()<0.8)
     this.say(this.currentActivity.say,2600);
   else if(Math.random()<0.45)this.say(o.say,2200);
-  this.until=Date.now()+3200+Math.random()*2600;
+  this.until=Date.now()+MOTION.dwellMs+Math.random()*2800; /* 도착 뒤 잠시 머문다 */
 };
 DaepaAI.prototype.arrive=function(){
-  this.state="settle"; this.settleUntil=Date.now()+380;
+  this.state="settle"; this.settleUntil=Date.now()+520; this.speed=0;
   this.expr=this.tapOnArrive?"happy":"think"; this.actName="look"; this.actStart=Date.now();
   this.targetHeading=4;
   if(this.tapOnArrive)this.say("여기 있어요!",1700);
@@ -1381,30 +1407,39 @@ DaepaAI.prototype.step=function(now,t){
   this.el.dataset.activity=this.currentActivity?this.currentActivity.id:"";
   if(now>this.blinkAt){this.blinkUntil=now+130; this.blinkAt=now+2200+Math.random()*3200;}
   if(this.state==="prepare"&&this.plan){
-    this.turnToward(now,100);
+    /* 몸을 돌리는 동안 이동을 늦춘다 */
+    this.speed=Math.max(0,this.speed-MOTION.decel*(dt/1000));
+    var decay=Math.exp(-(dt/1000)*6); this.vx*=decay; this.vy*=decay;
+    this.x+=this.vx*(dt/1000); this.y+=this.vy*(dt/1000);
+    this.turnToward(now,MOTION.turnStepMs);
     var prep=Math.max(0,Math.min(1,1-(this.prepareUntil-now)/420));
     sy=1-0.07*Math.sin(prep*Math.PI); sx=1+0.05*Math.sin(prep*Math.PI);
     if(now>=this.prepareUntil&&turnDiff(this.heading,this.targetHeading)===0)this.beginMove();
   }else if(this.state==="roam"&&this.plan){
-    var raw=Math.max(0,Math.min(1,(now-this.moveStartedAt)/this.moveDuration));
-    var eased=easeInOut(raw),plan=this.plan;
-    var pr=plan.mode==="fly"?eased:hopProgress(eased,plan.dist/plan.stride),q=1-pr;
+    var plan=this.plan, dts=dt/1000;
+    /* 매 프레임 조금씩: 가속·감속 한계 안에서 속도를 올리고 내리며 간 거리만큼만 전진.
+       방향은 목적지 쪽으로 고정한다(속도 방향으로 매 프레임 정하면 경계에서 흔들린다). */
+    var remaining=Math.max(0,this.pathLength-this.traveled);
+    var factor=plan.mode==="fly"?1:gaitSpeedFactor(this.hopPhase,plan.mode);
+    this.speed=stepSpeed(this.speed,remaining,dts,plan.mode,factor);
+    this.traveled=Math.min(this.pathLength,this.traveled+this.speed*dts);
+    var pr=Math.max(0,Math.min(1,this.traveled/this.pathLength)),q=1-pr;
     var nx=q*q*plan.fromX+2*q*pr*plan.controlX+pr*pr*plan.tx;
     var ny=q*q*plan.fromY+2*q*pr*plan.controlY+pr*pr*plan.ty;
-    this.vx=dt?(nx-this.x)/(dt/1000):0; this.vy=dt?(ny-this.y)/(dt/1000):0;
+    this.vx=dt?(nx-this.x)/dts:0; this.vy=dt?(ny-this.y)/dts:0;
     this.x=nx; this.y=ny;
-    if(Math.hypot(this.vx,this.vy)>20)this.targetHeading=headingFor(this.vx,this.vy);
-    this.turnToward(now,100);
-    /* 보폭과 이동 속도를 맞춘다. 간 거리만큼만 깡충 주기가 돈다. */
-    this.hopPhase=(eased*plan.dist/plan.stride)%1;
+    this.turnToward(now,MOTION.turnStepMs);
+    /* 보폭은 실제 간 거리로만 돈다: 발 미끄러짐 없음 */
+    this.hopPhase=(this.traveled/plan.stride)%1;
     var height=reduced?5:(plan.mode==="fly"?27:plan.mode==="run"?19:12)*(0.65+scale*0.45);
     var pose=hopPose(this.hopPhase,height);
-    lift=pose.lift*speedProfile(raw)+(plan.mode==="fly"?18*Math.sin(raw*Math.PI):0);
+    var speedRatio=Math.max(0,Math.min(1,this.speed/(MOTION.maxSpeed[plan.mode]||118)));
+    lift=pose.lift*(0.35+0.65*speedRatio)+(plan.mode==="fly"?18*Math.sin(pr*Math.PI):0);
     sx=pose.sx; sy=pose.sy;
-    if(raw>=1){this.x=plan.tx; this.y=plan.ty; this.vx=0; this.vy=0; this.arrive();}
+    if(pr>=1){this.x=plan.tx; this.y=plan.ty; this.vx=0; this.vy=0; this.arrive();}
   }else if(this.state==="settle"){
-    this.turnToward(now,110);
-    var st=Math.max(0,Math.min(1,1-(this.settleUntil-now)/380));
+    this.turnToward(now,MOTION.turnStepMs);
+    var st=Math.max(0,Math.min(1,1-(this.settleUntil-now)/520));
     lift=Math.sin(st*Math.PI)*3; sy=1-0.06*Math.sin(st*Math.PI); sx=1+0.04*Math.sin(st*Math.PI);
     if(now>=this.settleUntil)this.finishArrive();
   }else{
@@ -1416,13 +1451,13 @@ DaepaAI.prototype.step=function(now,t){
       if(now>=this.nextTurnAt){
         this.heading=((this.heading+1)%8+8)%8;
         this.setSprite(DIRS[this.heading]); this.targetHeading=this.heading;
-        this.nextTurnAt=now+(reduced?60:140); this.turnStepsLeft--;
+        this.nextTurnAt=now+(reduced?90:MOTION.turnStepMs); this.turnStepsLeft--;
         lift=Math.abs(Math.sin(age*6))*4;
       }
     }else if(this.actName==="look"&&this.state==="rest"){
-      this.targetHeading=age<0.8?5:(age<1.6?4:(age<2.4?3:4));
-      this.turnToward(now,125);
-    }else this.turnToward(now,this.state==="listen"||this.state==="answer"?95:125);
+      this.targetHeading=age<1.1?5:4; /* 한쪽만 살펴보고 앞으로 돌아온다. 좌우로 왔다 갔다 하지 않는다 */
+      this.turnToward(now,MOTION.turnStepMs);
+    }else this.turnToward(now,MOTION.turnStepMs);
     if(this.actName==="wave"&&age<1.4){lift=Math.abs(Math.sin(age*6.2))*8; sy=1+Math.sin(age*12.4)*0.025;}
     if(this.actName==="answer"&&age<1.1){lift=Math.abs(Math.sin(age*5.6))*7; sy=1+Math.sin(age*11.2)*0.022;}
     if(this.actName==="sit")sy*=0.92;
@@ -1433,8 +1468,9 @@ DaepaAI.prototype.step=function(now,t){
   }
   if(now<this.blinkUntil)sy*=0.985;
   /* 2차 움직임: 귀·망토·몸이 본 움직임보다 살짝 늦게 따라온다. */
-  this.lagX+=((-this.vx*0.016)-this.lagX)*0.12;
-  this.lagY+=((lift*0.15)-this.lagY)*0.10;
+  var lagA=1-Math.exp(-(dt/1000)*7); /* 귀·망토·몸의 늦은 흔들림, 프레임률 무관 */
+  this.lagX+=(Math.max(-7,Math.min(7,-this.vx*0.016))-this.lagX)*lagA;
+  this.lagY+=((lift*0.15)-this.lagY)*(1-Math.exp(-(dt/1000)*6));
   this.x=Math.max(4,Math.min(this.x,innerWidth-this.w-4));
   this.y=Math.max(70,Math.min(this.y,innerHeight-this.h-46));
   this.el.style.transform="translate("+this.x+"px,"+this.y+"px)";
