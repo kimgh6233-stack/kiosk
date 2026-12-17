@@ -1374,6 +1374,9 @@ body.folder-open #guide-pill, body.page-open #guide-pill, body.settings-open #gu
 body.show-ask #guide-pill, body.typing #guide-pill, body.keyboard-open #guide-pill,
 body.sensitive-folder #guide-pill, body.wait-tap #guide-pill, body.picking #guide-pill,
 body.carrying #guide-pill { display: none !important; }
+/* v123: 답변이 떠 있는 동안에는 '무엇을 도와드릴까요?' 알약을 잠시 숨긴다.
+   버튼 줄 아래로 내려온 말풍선과 겹쳐 마지막 줄이 가려지지 않게 한다. */
+#bubble.show ~ #guide-pill { display: none !important; }
 #bubble { max-width: min(168px, calc(100vw - 28px)); padding: 6px 9px 7px; border-radius: 12px; }
 #bubble-text { font-size: 12.5px; line-height: 1.35; }
 #bubble.has-field { max-width: min(260px, calc(100vw - 24px)); }

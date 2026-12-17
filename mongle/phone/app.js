@@ -1648,6 +1648,11 @@ function bubbleProtectedRects(r) {
     const search = document.querySelector('.library-search');
     if (search) { const sr = search.getBoundingClientRect(); add(sr.left, sr.top, sr.width, sr.height); }
   }
+  // '무엇을 도와드릴까요?' 알약도 말풍선에 가려지지 않게 보호 구역에 넣는다(v123).
+  if (guidePill && getComputedStyle(guidePill).display !== 'none') {
+    const gp = guidePill.getBoundingClientRect();
+    if (gp.height > 0) add(gp.left - 4, gp.top - 6, gp.width + 8, gp.height + 12);
+  }
   bubbleProtCache = { key, at: now, rects };
   return rects;
 }
@@ -1655,7 +1660,15 @@ function placeBubble() {
   const r = stageRect();
   const { w: bw, h: bh } = bubbleSize();
   // 무대 좌표로 환산한 화면 한계 (사진 없는 모드에서는 무대가 머리글 아래에서 시작한다)
-  const topLimit = Math.max(6, safeTop() + 6 - r.top);
+  // 상단 빠른 기능 버튼(#quick-actions)은 말풍선보다 위에 있으므로, 그 아래를 말풍선의 위 한계로 삼아
+  // 말풍선이 버튼 뒤로 가려지지 않게 한다(v123).
+  let quickBottom = 0;
+  const qa = document.getElementById('quick-actions');
+  if (qa && getComputedStyle(qa).display !== 'none') {
+    const qb = qa.getBoundingClientRect();
+    if (qb.height > 0) quickBottom = qb.bottom + 8;
+  }
+  const topLimit = Math.max(6, Math.max(safeTop() + 6, quickBottom) - r.top);
   // 말풍선은 화면 안에 붙이고, 사진 바탕에서는 독·검색 위까지만 내려간다.
   const dockLimit = (screenMode() && homePage === 0 && !document.body.classList.contains('folder-open'))
     ? dockSearchTop() - r.top - 6 : Infinity;
