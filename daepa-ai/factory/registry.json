@@ -1,7 +1,7 @@
 {
   "company": "pasesip",
   "updated": "2026-12-17",
-  "note": "대파 AI 공개 등록부 (제작: 클라우드). 고유번호는 이 파일과 캐릭터 어디에도 없다. 대파 AI와 고유번호의 짝은 서버 통제실에서 뮤즈가 기억하고 관리한다. id는 링크용 이름이다.",
+  "note": "대파 AI 공개 등록부 (제작: 클라우드). 고유번호는 이 파일과 캐릭터 어디에도 없다. 대파 AI와 고유번호의 짝은 서버 통제실에서 뮤즈가 기억하고 관리한다. id는 링크용 이름이다. 번호는 그림 속에 보이지 않게 새겨져 있고, 숨김 열쇠 없이는 읽을 수 없다.",
   "grades": {
     "유결": {
       "label": "총괄 관리자",
@@ -56,12 +56,12 @@
         "back": "back.webp",
         "back_right": "back_right.webp",
         "right": "right.webp",
-        "front_right": "front_right.webp",
-        "happy": "happy.webp"
+        "front_right": "front_right.webp"
       },
       "scale": 1.0,
       "voice": "유결",
-      "canvas": 512
+      "canvas": 512,
+      "todo": "웃는 그림 원본이 발끝에서 잘려 빼 둠. 전신 원본 받으면 다시 넣기"
     },
     {
       "id": "luna",
@@ -109,18 +109,12 @@
         "back": "back.webp",
         "back_right": "back_right.webp",
         "right": "right.webp",
-        "front_right": "front_right.webp",
-        "idle": "idle.webp",
-        "listen": "listen.webp",
-        "think": "think.webp",
-        "happy": "happy.webp",
-        "sad": "sad.webp",
-        "surprised": "surprised.webp",
-        "sole": "sole.webp"
+        "front_right": "front_right.webp"
       },
       "scale": 1.0,
       "voice": "무파",
-      "canvas": 512
+      "canvas": 512,
+      "todo": "표정·발바닥 그림은 아래가 잘린 원본이라 빼 둠. 구름이 전신 원본(512, 발끝까지) 받으면 다시 넣기"
     },
     {
       "id": "ttalgi",
@@ -817,5 +811,10 @@
     }
   ],
   "sizeStandard": "512×512 캔버스, 캐릭터 높이 440px, 발끝 y=476 (2026-12-17 사용자 검수표 기준)",
-  "pending": "견본 28종은 검수표 화면에서 잘라 낸 정면 1장(저해상도 임시)이다. 512 원본과 8방향이 오면 교체한다."
+  "pending": "견본 28종은 검수표 화면에서 잘라 낸 정면 1장(저해상도 임시)이다. 512 원본과 8방향이 오면 교체한다.",
+  "dispatch": {
+    "rule": "등급은 누구나 확률표대로 무작위. 구독해도 무작위이며, 흙결이 아닌 등급을 받을 확률만 높아진다.",
+    "subscriberOdds": "미정 (대표님·뮤즈가 정함)",
+    "flow": "피클·뮤즈가 링크 주소 전달 → 클라우드가 생성·숨은 번호 새김 → 파견. 구독 계정 전달 시 재배정·재생성·재파견."
+  }
 }

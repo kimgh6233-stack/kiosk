@@ -58,8 +58,12 @@
     "padding:7px 12px;border-radius:14px;white-space:nowrap;box-shadow:0 4px 14px rgba(20,30,25,.14);transition:opacity .2s ease-out,transform .2s ease-out;word-break:keep-all}" +
     ".bubble:after{content:'';position:absolute;left:50%;top:100%;margin-left:-6px;border:6px solid transparent;border-top-color:#FFFDF8}" +
     ".bubble.on{opacity:1;transform:translate(-50%,0)}" +
-    "font:700 10px/1 'SF Mono',ui-monospace,Menlo,Consolas,monospace;letter-spacing:.02em;padding:4px 7px;border-radius:999px;" +
-    "box-shadow:0 1px 4px rgba(0,0,0,.18);white-space:nowrap;transition:opacity .2s ease-out,transform .2s ease-out}" +
+    // 뱀 모양: 1분 무터치 때 꼬리(아랫몸)만 흔든다. 윗몸은 그대로.
+    "img.tail{display:none;transform-origin:50% 64%;-webkit-mask-image:linear-gradient(to bottom,transparent 58%,#000 64%);mask-image:linear-gradient(to bottom,transparent 58%,#000 64%)}" +
+    ".ai.wag img.tail{display:block;animation:wag 2.6s ease-in-out infinite}" +
+    ".ai.wag img.body{-webkit-mask-image:linear-gradient(to bottom,#000 62%,transparent 68%);mask-image:linear-gradient(to bottom,#000 62%,transparent 68%)}" +
+    "@keyframes wag{0%,58%,100%{transform:skewX(0)}10%{transform:skewX(8deg)}22%{transform:skewX(-8deg)}34%{transform:skewX(6deg)}46%{transform:skewX(-4deg)}}" +
+    "@media (prefers-reduced-motion:reduce){.ai.wag img.tail{animation:none}}" +
     ".ring{position:absolute;left:50%;bottom:-2px;width:64%;height:14px;transform:translateX(-50%);border-radius:50%;" +
     "border:2px solid #D9775B;opacity:0;transition:opacity .2s ease-out}" +
     ".ai.listen .ring{opacity:.9;animation:ring 1.4s ease-out infinite}" +
@@ -98,12 +102,13 @@
     var fig = el("div", "fig");
     var shadow = el("div", "shadow"), ring = el("div", "ring");
     if (def.canvas) { shadow.style.bottom = (36 / 512 * 100 - 1.5) + "%"; ring.style.bottom = (36 / 512 * 100 - 1.5) + "%"; }
-    var img = el("img"); img.alt = ""; img.draggable = false; img.decoding = "async";
+    var img = el("img", "body"); img.alt = ""; img.draggable = false; img.decoding = "async";
+    var tail = el("img", "tail"); tail.alt = ""; tail.draggable = false; tail.decoding = "async";
     var bubble = el("div", "bubble");
-    fig.appendChild(shadow); fig.appendChild(ring); fig.appendChild(img);
+    fig.appendChild(shadow); fig.appendChild(ring); fig.appendChild(tail); fig.appendChild(img);
     ai.appendChild(fig); ai.appendChild(bubble); root.appendChild(ai);
     (this.box || document.body).appendChild(host);
-    this.host = host; this.ai = ai; this.fig = fig; this.img = img; this.bubble = bubble; this.shadowEl = shadow;
+    this.host = host; this.ai = ai; this.fig = fig; this.img = img; this.tail = tail; this.bubble = bubble; this.shadowEl = shadow;
 
     // 그림 미리 받기
     this.cache = {};
@@ -160,6 +165,7 @@
     }
     var src = this.cache[key];
     if (this.img.getAttribute("src") !== src) this.img.src = src;
+    if (this.ai.classList.contains("wag") && this.tail.getAttribute("src") !== src) this.tail.src = src;
     this.img.style.transform = flip ? "scaleX(-1)" : "";
     this.ai.dataset.state = s.state; this.ai.dataset.facing = s.facing; this.ai.dataset.sprite = key;
     this.ai.classList.toggle("listen", s.state === "listen");
@@ -180,7 +186,7 @@
 
   Daepa.prototype.touched = function () {
     var s = this.s; s.last = now(); s.idleDone = false;
-    if (this.ai.classList.contains("sole")) { this.ai.classList.remove("sole"); s.face = null; s.state = "rest"; s.until = now() + 800; this.render(); }
+    if (this.ai.classList.contains("sole")) { this.ai.classList.remove("sole", "wag"); s.face = null; s.state = "rest"; s.until = now() + 800; this.render(); }
   };
 
   Daepa.prototype.greet = function () {
@@ -196,7 +202,7 @@
   Daepa.prototype.listen = function () {
     var self = this, s = this.s;
     s.state = "listen"; s.tx = s.ty = null; s.facing = "front"; s.face = "listen";
-    this.ai.classList.remove("sole"); this.render();
+    this.ai.classList.remove("sole", "wag"); this.render();
     this.say("네! 듣고 있어요", 3000); this.voice("네");
     clearTimeout(this._silence); clearTimeout(this._lmax);
     var heard = false;
@@ -230,11 +236,14 @@
   };
 
   // 1분 무터치: 아래로 내려가 웃으며 발바닥을 보여 준다 (번호 없음). 다시 만지면 멈춘다.
+  // 발이 없는 뱀 모양(slither)은 발바닥 대신 꼬리를 흔든다.
   Daepa.prototype.showSole = function () {
     var s = this.s; this.stopListen();
     s.state = "sole"; s.tx = s.ty = null; s.facing = "front"; s.face = "sole";
-    this.ai.classList.add("sole"); this.render();
-    if (this.def.sprites.sole) { this.say("방긋! 발바닥 보여 줄게", 3000); this.voice("발바닥"); }
+    var wag = this.def.idle === "tail" || (this.def.gait === "slither" && !this.def.sprites.sole);
+    this.ai.classList.add("sole"); this.ai.classList.toggle("wag", wag); this.render();
+    if (wag) this.say("방긋! 꼬리 살랑살랑", 2800);
+    else if (this.def.sprites.sole) { this.say("방긋! 발바닥 보여 줄게", 3000); this.voice("발바닥"); }
     else this.say("방긋!", 2400);
   };
 
