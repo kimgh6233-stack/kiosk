@@ -39,7 +39,7 @@
   2026-12-17 v7 (390px 검수 보완)
   · 몸 중심을 틀 중심과 맞춰 오른쪽 잘림을 없애고, 보이는 몸 높이를 앱 아이콘보다 조금 큰 정도로 줄임
   · 안내 알약은 몸 중심 아래에 바짝 붙고, 말풍선은 머리 옆에서 화면 안에 들어가게 방향·너비를 맞춤
-  · 빈 곳을 누르면 그곳으로 가서 머물고, 1분 동안 터치가 없을 때만 하단으로 돌아가 발바닥 번호를 보여 줌
+  · 빈 곳을 누르면 그곳으로 가서 머물고, 1분 동안 터치가 없을 때만 하단으로 돌아감(고유번호는 알리지 않고 왼쪽 발바닥에만 작게 숨김)
   · 두 번 터치하면 그 자리에 서서 듣고, 결제 영역에서도 루나와 알약은 사라지지 않고 버튼을 가릴 때만 비켜남
 
   2026-12-17 v12 (빠른 사용자: 빠른 스크롤 비켜나기 · 마지막 터치만 따라가기)
@@ -107,11 +107,13 @@
     me: '안녕하세요. 저는 대파 AI 루나예요 🌙 이 타로 웹사이트에서 안내를 맡고 있어요. 금액, 결제 수단, 카드 고르는 법을 물어봐 주세요!',
     daepa: '저 같은 AI를 대파 AI라고 해요. 저는 대파 AI 루나예요. 화면 안에서 스스로 움직이고 표정을 지으며, 맡은 자리에서 안내하고 도와드리는 살아 있는 AI예요. 루나와 같은 대파 AI를 배정받으실 수 있도록 동치미 앱을 준비 중이에요. 3장·5장 리딩을 결제하시면 무료로 테스트용 대파 AI를 만나 보실 수 있어요.',
     notify: '아직 크몽 승인 전이라 결제는 열려 있지 않아요. 🔔 오픈 소식 받기 버튼을 누르시면 인스타 @tonight.animaltarot로 이동해요. 팔로우해 두시면 리딩이 열리는 즉시 피드·스토리로 알려드리고, 댓글로 참여해 주신 분 중 선착순 25명에게는 오픈 DM도 보내 드려요.',
-    away: '저는 대파 AI 루나예요 🌙 금액, 결제 수단, 카드 고르는 법, 대파 AI가 무엇인지 물어봐 주세요!'
+    away: '저는 대파 AI 루나예요 🌙 금액, 결제 수단, 카드 고르는 법, 대파 AI가 무엇인지 물어봐 주세요!',
+    sole: '네, 왼쪽 발바닥이에요.'
   };
 
   /* 질문 → 답. 위에서부터 먼저 맞는 것을 씁니다. */
   var INTENTS = [
+    { id: 'sole',    re: /(발바닥|발밑)/,                                                                                 text: SAY.sole,    face: 'happy', scroll: null, spot: null },
     { id: 'daepa', re: /(대파|동치미|살아있는ai|살아있는인공지능)/, text: SAY.daepa, face: 'happy', scroll: '#daepa-assign', spot: '#daepa-assign' },
     { id: 'price',   re: /(금액|가격|비용|얼마|원이에요|원인가|차이|다른점|뭐가달라|5,?000|8,?000|12,?000)/, text: SAY.price,   face: 'think', scroll: '#price', spot: '#price' },
     { id: 'pay',     re: /(결제|수단|계좌|입금|이체|주문|구매|크몽|안전결제|어떻게사|살수있|결재)/,              text: SAY.pay,     face: 'think', scroll: '#pay',   spot: '#pay' },
@@ -185,7 +187,7 @@
     '@keyframes lg-lick{0%,100%{transform:rotate(0) translateY(0)}26%{transform:rotate(-6deg) translateY(4px)}52%{transform:rotate(3deg) translateY(6px)}76%{transform:rotate(-4deg) translateY(3px)}}',
     '#luna-guide.lg-yawn .lg-pet img{animation:lg-yawn 1.5s ease-in-out}',
     '@keyframes lg-yawn{0%,100%{transform:scale(1,1)}36%{transform:scale(1.05,.92) translateY(4px)}68%{transform:scale(.98,1.02) translateY(-1px)}}',
-    /* 왼쪽 발바닥 고유번호 (1분 넘게 손이 없으면 보여 줍니다) */
+    /* 왼쪽 발바닥 고유번호 (몸에 숨겨 두고, "발바닥 보여 줘"라고 할 때만 보여 줍니다) */
     '#luna-guide .lg-paw{position:absolute;z-index:3;left:2px;bottom:34px;display:none;align-items:center;gap:6px;padding:4px 9px 4px 5px;border-radius:999px;background:rgba(11,18,32,.94);border:1px solid rgba(223,189,105,.55);color:#F0DA9E;font-size:10.5px;letter-spacing:.06em;pointer-events:none}',
     '#luna-guide .lg-paw b{font-weight:600;color:#DFBD69}',
     '#luna-guide .lg-paw i{width:13px;height:13px;border-radius:50%;display:block;background:#DFBD69;box-shadow:0 -4px 0 -2px #DFBD69,-5px -1px 0 -2px #DFBD69,5px -1px 0 -2px #DFBD69}',
@@ -1143,6 +1145,11 @@
       var it = INTENTS[i];
       if (it.re.test(q)) {
         respond(it.text, it.scroll, it.spot, it.face);
+        if (it.id === 'sole') {
+          /* 고유번호는 몸에 숨겨 두고, "발바닥 보여 줘"라고 할 때만 왼쪽 발바닥을 보여 줍니다. */
+          root.classList.add('lg-paw-show');
+          setTimeout(function () { root.classList.remove('lg-paw-show'); }, 5200);
+        }
         if (it.id === 'notify') {
           var n = document.getElementById('notifyNote');
           if (n) n.hidden = false;
@@ -2114,7 +2121,7 @@
   }, { passive: true });
 
   /* 한동안 아무 일 없으면 꾸벅꾸벅 */
-  /* 한동안 아무 일 없으면 꾸벅꾸벅, 1분이 넘으면 왼쪽 발바닥 고유번호를 보여 줍니다 */
+  /* 한동안 아무 일 없으면 꾸벅꾸벅. 1분이 넘어도 고유번호는 알리지 않습니다(왼쪽 발바닥에만 작게 숨김). */
   var pawTimer = null;
   function markActive() {
     stayMode = true;   /* 사용자가 만지는 동안은 그 자리에 머뭅니다 */
@@ -2134,13 +2141,9 @@
       if (payHidden) return;
       home(null, function () {
         if (busy || sheetOpen || payHidden) return;
-        setFace('think');
-        root.classList.add('lg-paw-show');
-        say('제 발바닥 고유번호는 000001이에요 🌙', 3800);
-        setTimeout(function () {
-          root.classList.remove('lg-paw-show');
-          if (!busy && face === 'think') setFace('idle');
-        }, 5200);
+        /* 하단으로 돌아와 쉬기만 합니다. 고유번호 말풍선·음성은 내지 않습니다. */
+        setFace('idle');
+        root.classList.add('lg-sleep');
       });
     }, 60000);
   }
