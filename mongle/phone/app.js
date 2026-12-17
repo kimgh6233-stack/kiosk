@@ -1,10 +1,10 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
 import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=97';
-import { FACE_3D } from './faces3d.js?v=111';
+import { FACE_3D } from './faces3d.js?v=112';
 
 // 공통 대파 AI 모델: 루나와 은리는 같은 움직임·표정·자율 행동을 쓰고,
 // 이름(은리)·등급(은결)·고유번호(000003)·목소리만 개성으로 다르다.
-const VER = '111';            // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
+const VER = '112';            // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
 let lastErrorToastAt = 0;
 function showToast(message, ms = 4200) {
   try {
@@ -352,7 +352,7 @@ function viewTurnDiff(from, to) {
   return d;
 }
 // 방향 전환은 언제나 45도 한 칸씩만. 앞(0)에서 옆(2)으로 바로 가지 않고 앞45(1)를 거친다.
-const TURN_STEP_MS = 190;   // 45도 한 칸을 눈으로 따라갈 수 있게 천천히 돈다
+const TURN_STEP_MS = 95;   // v112: 45도 한 칸 95ms. 앞→옆 두 칸 약 190ms, 중간 45도 그림은 그대로 거친다
 function nextTurnIndex(from, to) {
   const d = viewTurnDiff(from, to);
   return d === 0 ? from : (from + Math.sign(d) + 8) % 8;
@@ -405,8 +405,8 @@ function requestView(view) {
     setView(VIEWS[nextTurnIndex(VIEWS.indexOf(currentView), VIEWS.indexOf(viewTurnTarget))]);
     if (viewTurnTarget !== currentView) viewTurnTimer = setTimeout(step, TURN_STEP_MS);
   };
-  // 한 칸 차이도 바로 바꾸지 않고 한 박자 뒤에 45도씩 돈다(앞→옆 직접 연결 금지).
-  viewTurnTimer = setTimeout(step, 70);
+  // 한 칸 차이도 바로 바꾸지 않고 한 칸 시간(95ms) 뒤에 45도씩 돈다(앞→옆 직접 연결 금지).
+  viewTurnTimer = setTimeout(step, TURN_STEP_MS);
 }
 let explicitFaceUntil = 0;   // 안내·터치처럼 일부러 정한 표정은 행동 표정보다 먼저다
 function setFace(name, holdMs = 0) {
@@ -1184,7 +1184,8 @@ function tickFrame(now) {
     requestView('front');
   } else if (st.mode === 'walk' && (alive() || st.groundTrip)) {
     // 토끼 깡충 보행: 목적지를 한 번 정하면 그 직선으로만 간다.
-    // ① 제자리에서 45도씩 돌아 방향을 맞춘 뒤에야 출발 ② 웅크리기(땅, 위치 고정)
+    // ① 제자리에서 45도씩(한 칸 95ms) 돌되, 마지막 한 칸부터는 웅크리며 출발을 겹친다
+    // ② 웅크리기(땅, 위치 고정)
     // ③ 공중에서만 전진 ④ 착지 눌림(땅, 위치 고정) ⑤ 회복. 땅에 닿은 동안은
     // 위치가 1px도 움직이지 않으므로 그림이 미끄러져 보일 수 없다.
     if (!st.gait) {
@@ -1195,25 +1196,28 @@ function tickFrame(now) {
         hopT0: 0, hx: st.x, hy: st.y, ex: st.x, ey: st.y, readyAt: 0 };
       st.tx = tx; st.ty = ty;
       if (d0 < 3) st.gait.view = VIEWS.indexOf(currentView);
+      // 걷기 회전은 이 블록이 맡는다. 쉬는 동안 걸어 둔 앞모습 회전 타이머와 겹치지 않게 끈다.
+      clearTimeout(viewTurnTimer); viewTurnTimer = null; viewTurnTarget = currentView;
+      st.turnStepAt = now + TURN_STEP_MS;   // 첫 칸도 95ms 보여 준 뒤 45도씩 돈다
     }
     const g = st.gait;
+    // 45도 한 칸씩, 한 칸에 95ms. 앞→옆은 앞45를 거쳐 약 190ms에 옆모습이 된다.
+    if (viewTurnDiff(VIEWS.indexOf(currentView), g.view) !== 0 && now >= st.turnStepAt) {
+      setView(VIEWS[nextTurnIndex(VIEWS.indexOf(currentView), g.view)]);
+      st.turnStepAt = now + TURN_STEP_MS;
+    }
     const turn = viewTurnDiff(VIEWS.indexOf(currentView), g.view);
-    if (turn !== 0) {
-      // 도는 동안 제자리 회전만 한다. 위치·속도는 0이다.
+    if (Math.abs(turn) > 1) {
+      // 두 칸 이상 남았을 때만 제자리에서 돈다. 완전히 멈추지 않게 다음 칸까지
+      // 웅크림이 차오르고 몸이 도는 쪽으로 기운다(위치는 땅에 고정, 미끄러지지 않는다).
       st.vx = 0; st.vy = 0; st.speed = 0;
-      if (now >= st.turnStepAt) {
-        setView(VIEWS[nextTurnIndex(VIEWS.indexOf(currentView), g.view)]);
-        st.turnStepAt = now + TURN_STEP_MS;
-        if (VIEWS.indexOf(currentView) === g.view) g.readyAt = now + 140;   // 다 돌고 한 박자 쉰 뒤 출발
-      }
-      lift = 0; sx *= 0.97; sy *= 0.99;
-      bodyTilt += Math.sign(turn) * 2.6;
+      const p = clamp(1 - (st.turnStepAt - now) / TURN_STEP_MS, 0, 1);
+      lift = -1.6 * p; sx *= 1 + 0.06 * p; sy *= 1 - 0.09 * p;
+      bodyTilt += Math.sign(turn) * (2.6 + 1.6 * p);
       swayX += Math.sign(turn) * 1.2;
-    } else if (now < g.readyAt) {
-      st.vx = 0; st.vy = 0; st.speed = 0;
-      const p = 1 - (g.readyAt - now) / 140;          // 출발 직전 웅크리기
-      sy *= 1 - 0.10 * p; sx *= 1 + 0.07 * p; lift = -1.5 * p;
     } else {
+      // 마지막 한 칸(또는 다 돈 뒤): 도는 동안 웅크리며 천천히 출발한다.
+      // 공중 전진은 아래에서 방향이 다 맞은 뒤에만 시작하므로 뒤로 걷지 않는다.
       const stride = st.run ? 64 : 40;                // 한 번 깡충으로 가는 거리
       const hopDur = st.run ? 440 : 540;
       if (!g.hopT0) {
@@ -1239,7 +1243,11 @@ function tickFrame(now) {
         }
       }
       if (g.hopT0) {
-        const p = Math.min(1, (now - g.hopT0) / g.hopDur);
+        let p = Math.min(1, (now - g.hopT0) / g.hopDur);
+        // 마지막 칸이 아직 도는 중이면 웅크린 채 기다리고, 방향이 맞은 뒤에만 공중으로 뜬다.
+        if (p >= 0.20 && viewTurnDiff(VIEWS.indexOf(currentView), g.view) !== 0) {
+          g.hopT0 = now - 0.20 * g.hopDur; p = 0.20;
+        }
         const prevX = st.x, prevY = st.y;
         if (p < 0.20) {                               // 웅크리기: 땅에 붙어 위치 고정
           const q = p / 0.20, e = q * q * (3 - 2 * q);
@@ -3599,7 +3607,7 @@ async function jumpTo(x, y, h = 70, dur = 520) {
   st.act = null;
   if (st.groundTrip) { const gt = st.groundTrip; st.groundTrip = null; gt.done(); }
   if (st.jump && st.jump.done) { const prev = st.jump.done; st.jump = null; prev(); }
-  // 점프 전에 45도씩 끝까지 돌리고 한 박자 쉰 뒤 뛴다(앞→옆 직접 연결 금지).
+  // 점프 전에 45도씩(한 칸 95ms) 끝까지 돌리고 바로 뛴다(앞→옆 직접 연결 금지, 쉼 없음).
   if (Math.hypot(x - st.x, y - st.y) >= 3) {
     const targetView = viewIndexFor(x - st.x, y - st.y);
     while (VIEWS.indexOf(currentView) !== targetView) {
@@ -3607,7 +3615,6 @@ async function jumpTo(x, y, h = 70, dur = 520) {
       if (seq !== jumpSeq) return;
       setView(VIEWS[nextTurnIndex(VIEWS.indexOf(currentView), targetView)]);
     }
-    await wait(90);
     if (seq !== jumpSeq) return;
   }
   return new Promise((done) => {
