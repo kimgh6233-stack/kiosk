@@ -1,0 +1,227 @@
+// 아이폰 딸기 v62 시뮬레이션 테스트 (실제 아이폰 확인 아님)
+// 실행: node phone-v62-tests.mjs
+import { readFileSync } from 'node:fs';
+import {
+  callName, wakeForms, isWake, parseLocal, isSensitiveText, isSensitiveName,
+  BLOCK_STABLE_MS, filterBlocks, createBlockTracker, planBlockPath,
+  reachableBlockIds, chooseBubbleSpot, rectOverlapArea, faceForAction,
+} from './phone/commands.js';
+
+let pass = 0, fail = 0;
+const failures = [];
+function ok(cond, label) {
+  if (cond) pass += 1;
+  else { fail += 1; failures.push(label); console.log('FAIL:', label); }
+}
+function eq(a, b, label) { ok(JSON.stringify(a) === JSON.stringify(b), `${label} (got ${JSON.stringify(a)}, want ${JSON.stringify(b)})`); }
+
+const app = readFileSync(new URL('./phone/app.js', import.meta.url), 'utf8');
+const css = readFileSync(new URL('./phone/app.css', import.meta.url), 'utf8');
+const html = readFileSync(new URL('./phone/index.html', import.meta.url), 'utf8');
+
+// ---------- 이름 호출 ----------
+eq(callName('딸기'), '딸기야', '기본 이름 호출 표시는 딸기야');
+eq(callName(''), '딸기야', '빈 이름도 딸기야');
+eq(callName(null), '딸기야', '이름 없음도 딸기야');
+eq(callName('동치미'), '동치미야', '동치미 호출 표시');
+eq(callName('몽글이'), '몽글아', '몽글이 호출 표시');
+eq(callName('코코'), '코코야', '코코 호출 표시');
+ok(!wakeForms('딸기').includes('딸아'), '딸아 형태를 만들지 않음');
+ok(isWake('딸기야'), '딸기야 알아들음');
+ok(isWake('동치아'), '동치아 알아들음');
+ok(isWake('동치미야'), '동치미야 알아들음');
+ok(isWake('몽글아'), '몽글아 알아들음');
+ok(isWake('동치아!'), '동치아! 알아들음');
+ok(!isWake('딸기 케이크'), '일상 말은 호출 아님');
+eq(parseLocal('동치아', { petName: '딸기' })?.action, 'wake', '동치아 명령은 wake');
+eq(parseLocal('딸기야', { petName: '딸기' })?.action, 'wake', '딸기야 명령은 wake');
+ok(app.includes("'동치아'"), 'app.js 이름 호출 정규식에 동치아 포함');
+ok(html.includes('동치아'), '설정 안내에 동치아 포함');
+
+// ---------- 민감 이름·민감 정보 차단 ----------
+for (const n of ['금융', 'KB국민은행', '토스', '카드', '결제', '비밀번호', 'mPOP', '지갑']) {
+  ok(isSensitiveName(n), `민감 이름: ${n}`);
+}
+for (const n of ['카카오톡', '네이버', '사진', '생산성', '탐색']) {
+  ok(!isSensitiveName(n), `일반 이름: ${n}`);
+}
+ok(isSensitiveText('비밀번호는 1234'), '비밀번호 문장 차단 유지');
+ok(isSensitiveText('카드 번호 알려줘'), '카드 번호 문장 차단 유지');
+ok(!isSensitiveText('카카오톡 열어줘'), '일반 명령은 통과');
+eq(parseLocal('카톡 열어줘', { petName: '딸기' })?.action, 'open_app', '앱 열기 명령 유지');
+
+// ---------- 화면 안정성 2.5초 ----------
+eq(BLOCK_STABLE_MS, 2500, '안정 확인 시간 2.5초');
+{
+  const tr = createBlockTracker();
+  ok(tr.observe('home', 0) === false, '0초에는 블록 없음');
+  ok(tr.observe('home', 1000) === false, '1초에는 블록 없음');
+  ok(tr.observe('home', 2499) === false, '2.499초에는 블록 없음');
+  ok(tr.observe('home', 2500) === true, '2.5초부터 블록 생김');
+  ok(tr.observe('home', 4000) === true, '안정 유지 중 블록 유지');
+  tr.disturb(4100); // 폴더 열림
+  ok(tr.observe('folder', 4100) === false, '폴더 열면 블록 버림');
+  ok(tr.observe('folder', 6599) === false, '폴더 화면 2.5초 전 블록 없음');
+  tr.disturb(6600); // 키보드 등장
+  ok(tr.observe('kb', 9100) === false, '키보드 뒤 처음부터 다시 셈');
+  ok(tr.observe('kb', 9101) === false, '키보드 화면 안정 전 블록 없음');
+  const tr2 = createBlockTracker();
+  tr2.observe('a', 0);
+  ok(tr2.observe('b', 2600) === false, '화면이 바뀌면 안정 시간 초기화');
+  ok(tr2.observe('b', 5099) === false, '바뀐 화면 2.499초 블록 없음');
+  ok(tr2.observe('b', 5100) === true, '바뀐 화면 2.5초 뒤 블록');
+  const tr3 = createBlockTracker();
+  let everStable = false;
+  for (let t = 0; t <= 10000; t += 500) everStable = tr3.observe('scroll-' + t, t) || everStable;
+  ok(!everStable, '스크롤 반복 중에는 블록이 생기지 않음');
+}
+
+// ---------- 실제 홈 격자 기하로 블록 후보·등반 시뮬레이션 ----------
+const cols = JSON.parse(app.match(/const HOME_COLS = (\[[^\]]+\])/)[1]);
+const rows = JSON.parse(app.match(/const HOME_ROWS = (\[[^\]]+\])/)[1]);
+const Wpx = 393, Hpx = 852, petW = 44 * 0.9, petH = 74 * 0.9, safeTop = 47;
+const size = Math.min(68, Math.max(52, Wpx * 0.158));
+function gridBlocks(occupied) {
+  const cands = [];
+  rows.forEach((ry, row) => cols.forEach((cx, col) => {
+    const key = `cell-${col}-${row}`;
+    if (!occupied[key]) return;
+    cands.push({ id: key, kind: 'icon', name: occupied[key],
+      left: cx * Wpx - size / 2, top: ry * Hpx - size / 2, w: size, h: size });
+  }));
+  // 위젯 후보 (위 여유 부족으로 빠져야 함)
+  cands.push({ id: 'widget-calendar', kind: 'widget', name: '캘린더', left: Wpx * 0.052, top: Hpx * 0.051, w: Wpx * 0.426, h: Hpx * 0.222 });
+  cands.push({ id: 'widget-clock', kind: 'widget', name: '시계', left: Wpx * (1 - 0.052 - 0.426), top: Hpx * 0.051, w: Wpx * 0.426, h: Hpx * 0.222 });
+  return filterBlocks(cands, { petW, petH, safeTop, width: Wpx, height: Hpx });
+}
+const full = {};
+rows.forEach((_, row) => cols.forEach((__, col) => { full[`cell-${col}-${row}`] = '앱'; }));
+full['cell-1-4'] = '토스';            // 민감 아이콘은 발판 제외
+full['cell-2-3'] = '금융 토스 KB국민은행'; // 금융 앱 든 폴더 제외
+const blocks = gridBlocks(full);
+ok(!blocks.some((b) => b.id.startsWith('widget')), '위 여유 없는 위젯은 발판 제외');
+ok(!blocks.some((b) => b.id === 'cell-1-4'), '토스 아이콘은 발판 제외');
+ok(!blocks.some((b) => b.id === 'cell-2-3'), '금융 폴더는 발판 제외');
+eq(blocks.length, 20 - 2, '나머지 아이콘·폴더는 발판 후보');
+ok(blocks.every((b) => b.w >= petW * 0.8 && b.h >= 28), '블록 최소 크기 기준');
+ok(blocks.every((b) => b.top - safeTop >= petH * 1.2), '블록 위 여유 1.2배 기준');
+// 작은 글자·작은 버튼은 발판 아님
+eq(filterBlocks([{ id: 'label', name: '제목', left: 100, top: 300, w: 80, h: 22 }],
+  { petW, petH, safeTop, width: Wpx, height: Hpx }).length, 0, '높이 28 미만 큰 텍스트 제외');
+eq(filterBlocks([{ id: 'tiny', name: '버튼', left: 100, top: 300, w: 20, h: 40 }],
+  { petW, petH, safeTop, width: Wpx, height: Hpx }).length, 0, '너비 부족 버튼 제외');
+
+const floor = { x: cols[0] * Wpx, y: Hpx - 124 }; // 자율 이동 바닥 발바닥
+const opts = { maxJumpUp: Math.round(74 * 0.9 * 1.75), maxJumpSide: Math.round(Math.max(130, Wpx * 0.38)) };
+const path = planBlockPath(blocks, floor, 'cell-0-0', opts);
+ok(!!path, '바닥에서 맨 윗줄까지 길 있음');
+eq(path.map((b) => b.id), ['cell-0-4', 'cell-0-3', 'cell-0-2', 'cell-0-1', 'cell-0-0'],
+  '낮은→중간→높은 블록 점프점프 순서');
+{
+  // 점프 궤적 시뮬레이션: 착지 발바닥 = 블록 윗면, 상승폭 한계, 화면 밖으로 안 나감
+  let feet = floor.y, cx = floor.x, allOk = true;
+  for (const b of path) {
+    const rise = feet - b.top;
+    if (rise > opts.maxJumpUp) allOk = false;
+    if (Math.abs(b.left + b.w / 2 - cx) > opts.maxJumpSide) allOk = false;
+    for (let p = 0; p <= 1.0001; p += 0.05) {
+      const lift = Math.sin(Math.PI * Math.min(1, p)) * 60;
+      const y = (feet - 74) + ((b.top - 74) - (feet - 74)) * (1 - Math.pow(1 - Math.min(1, p), 2)) - lift;
+      if (y < safeTop - 74) allOk = false; // 귀가 화면 위로 크게 나가지 않음(상자 기준)
+    }
+    feet = b.top; cx = b.left + b.w / 2;
+  }
+  ok(allOk, '등반 궤적: 상승폭·옆거리·화면 경계 안');
+  // 내려오기: 왔던 길 거꾸로 + 빈자리
+  const down = path.slice(0, -1).reverse();
+  eq(down.map((b) => b.id), ['cell-0-1', 'cell-0-2', 'cell-0-3', 'cell-0-4'], '내려오기 역순 경로');
+  ok(down.every((b, i) => (i === 0 ? path[path.length - 1].top : down[i - 1].top) < b.top),
+    '내려오기는 아래 블록으로만');
+}
+// 중간 블록이 없으면 높은 블록에 무리해서 가지 않음
+{
+  const sparse = gridBlocks({ 'cell-0-0': '앱' });
+  eq(planBlockPath(sparse, floor, 'cell-0-0', opts), null, '중간 블록 없으면 길 없음');
+  eq(reachableBlockIds(sparse, floor, opts), [], '닿을 수 있는 블록 없음');
+  const lowOnly = gridBlocks({ 'cell-3-4': '앱', 'cell-3-3': '앱' });
+  const p2 = planBlockPath(lowOnly, { x: cols[3] * Wpx, y: Hpx - 124 }, 'cell-3-3', opts);
+  eq(p2?.map((b) => b.id), ['cell-3-4', 'cell-3-3'], '낮은 블록 거쳐 한 칸 위로');
+}
+
+// ---------- 말풍선 가림 방지 ----------
+{
+  const dock = { left: 0, top: Hpx * 0.885, w: Wpx, h: Hpx * 0.115 };
+  const spots = [
+    { kind: 'above', left: 100, top: 560, w: 180, h: 60, fits: true },
+    { kind: 'below', left: 100, top: 720, w: 180, h: 60, fits: true },
+  ];
+  eq(chooseBubbleSpot(spots, [dock]).kind, 'above', '독을 가리는 아래 자리 대신 위 선택');
+  const panel = { left: 30, top: 180, w: 333, h: 380 };
+  const folderSpots = [
+    { kind: 'above', left: 100, top: 500, w: 180, h: 60, fits: true },
+    { kind: 'below', left: 100, top: 760, w: 180, h: 60, fits: true },
+    { kind: 'side-right', left: 200, top: 580, w: 180, h: 60, fits: true },
+  ];
+  const chosen = chooseBubbleSpot(folderSpots, [panel]);
+  ok(rectOverlapArea(chosen, panel) === 0, '폴더 패널을 가리지 않는 자리 선택');
+  const search = { left: Wpx / 2 - 27, top: Hpx - 152, w: 54, h: 30 };
+  const searchSpots = [
+    { kind: 'below', left: 110, top: Hpx - 160, w: 180, h: 60, fits: true },
+    { kind: 'above', left: 110, top: Hpx - 300, w: 180, h: 60, fits: true },
+  ];
+  eq(chooseBubbleSpot(searchSpots, [search]).kind, 'above', '검색 표시를 가리지 않음');
+  eq(chooseBubbleSpot([{ kind: 'above', left: 0, top: 0, w: 10, h: 10, fits: false },
+    { kind: 'below', left: 0, top: 100, w: 10, h: 10, fits: true }], []).kind, 'below',
+    '화면에 들어가는 자리 우선');
+  eq(rectOverlapArea({ left: 0, top: 0, w: 10, h: 10 }, { left: 20, top: 0, w: 10, h: 10 }), 0, '겹침 없음 계산');
+}
+
+// ---------- 자율 표정 ----------
+eq(faceForAction({ hearing: true, act: 'sit' }), 'listen', '듣기 표정 우선');
+eq(faceForAction({ jumpH: 30 }), 'happy', '작은 점프 기쁨');
+eq(faceForAction({ jumpH: 60 }), 'surprised', '높은 점프 놀람');
+eq(faceForAction({ act: 'sit' }), 'happy', '앉기 싱글벙글');
+eq(faceForAction({ act: 'look' }), 'think', '둘러보기 생각');
+eq(faceForAction({ act: 'wave' }), 'happy', '손흔들기 기쁨');
+eq(faceForAction({ act: 'sleep' }), 'idle', '졸기 기본(몸 움직임)');
+eq(faceForAction({ mode: 'walk', run: true }), 'happy', '뛰기 기쁨');
+eq(faceForAction({ mode: 'walk', mood: 'think' }), 'think', '걷기 가끔 생각');
+eq(faceForAction({ mode: 'rest', mood: 'happy' }), 'happy', '쉬기 가끔 싱글벙글');
+eq(faceForAction({ mode: 'rest' }), 'idle', '쉬기 기본');
+
+// ---------- 기존 동작 보존 (정적 검사) ----------
+ok(!app.includes('?v=61') && !html.includes('?v=61'), 'v61 잔재 없음');
+ok(app.includes("const VER = '62'"), 'VER 62');
+ok((html.match(/\?v=62/g) || []).length >= 4, 'index v62 캐시 버전');
+ok(app.includes('const LONG_PRESS_MS = 4000'), '4초 꾹 눌러 설정 유지');
+ok(app.includes('const DOUBLE_TAP_MS = 450'), '두 번 눌러 듣기 유지');
+ok(app.includes("action: 'ignore'"), '세 번째 누르기 창 없음 유지');
+ok(app.includes('viewIndexFor') && app.includes('front_left_45'), '8방향 유지');
+ok(app.includes('st.run ? 285 : 102'), '걷기·뛰기 속도 유지');
+ok(app.includes('Math.max(16, d * 2.1)'), '도착 전 감속 유지');
+ok(app.includes('isSensitiveText'), '민감정보 차단 유지');
+ok(app.includes('sensitiveFolderOpen()') && app.includes("classList.add('sensitive-folder')"),
+  '민감 폴더 중단 연결');
+ok(app.includes('if (!field && sensitiveFolderOpen())') || app.includes('sensitiveFolderOpen()) { hideBubble(); return; }'),
+  '민감 폴더 말풍선 중단');
+ok(app.includes('!blockTrip') && app.includes('!sensitiveFolderOpen()'), '자율 이동 가드');
+ok(app.includes('disturbBlocks({ descend: false })'), '폴더·페이지·설정에서 블록 버림');
+ok(app.includes("addEventListener('pointerdown'") && app.includes('disturbBlocks({ descend: !keep'),
+  '터치 시 블록 버리고 비켜남');
+ok(app.includes("addEventListener('scroll'"), '스크롤 시 블록 버림');
+ok(app.includes('키보드가 오르내리면 블록을 버린다'), '키보드 시 블록 버림');
+ok(app.includes("cell.kind === 'dock') continue"), '독은 발판 제외');
+ok(app.includes('bubbleProtectedRects') && app.includes('chooseBubbleSpot'), '말풍선 가림 방지 연결');
+ok(app.includes("currentView !== 'front'"), '옆·뒷모습 표정 몸짓');
+ok(css.includes('body.folder-open.show-ask #ask'), '폴더 안 키보드 입력줄 표시');
+ok(css.includes('body.folder-open.show-ask #mic'), '폴더 안 마이크 버튼 표시');
+ok(css.includes('body.sensitive-folder #bubble'), '민감 폴더 말풍선 숨김 CSS');
+ok(css.includes('#pet[data-face="happy"]'), '표정별 호흡 속도 CSS');
+ok(html.includes('data-face="idle"'), '초기 표정 속성');
+ok(app.includes('runBlockTrip') && app.includes("kind: 'sit'") && app.includes("kind: 'look'"),
+  '블록 위 앉기·둘러보기');
+ok(app.includes('앉았다가 점프해서'), '앉았다 점프해 내려오기');
+ok(app.includes('setInterval(updateBlocks, 400)'), '안정성 주기 확인');
+
+console.log(`\n결과: ${pass}개 통과, ${fail}개 실패 (총 ${pass + fail}개)`);
+if (fail) { console.log('실패 목록:', failures.join(' / ')); process.exit(1); }

@@ -62,10 +62,11 @@ button { font: inherit; color: inherit; }
 #bubble {
   position: absolute; left: 0; top: 0;
   max-width: min(300px, calc(100vw - 24px));
-  padding: 12px 16px 13px;
-  border-radius: 18px;
+  padding: 13px 16px 14px;
+  border-radius: 19px;
   background: var(--ivory);
-  box-shadow: 0 8px 22px rgba(29, 36, 32, 0.12), 0 0 0 1px rgba(29, 36, 32, 0.06);
+  border: 1px solid rgba(29, 36, 32, 0.07);
+  box-shadow: 0 10px 26px rgba(29, 36, 32, 0.13);
   opacity: 0;
   transform: translateY(6px) scale(0.97);
   transform-origin: var(--tail-x, 50%) 100%;
@@ -74,6 +75,11 @@ button { font: inherit; color: inherit; }
   z-index: 2;
 }
 #bubble.show { opacity: 1; transform: none; pointer-events: auto; }
+#bubble.repop { animation: bubbleRepop 190ms var(--ease); }
+@keyframes bubbleRepop {
+  0% { transform: translateY(3px) scale(0.975); }
+  100% { transform: translateY(0) scale(1); }
+}
 #bubble::after {
   content: ""; position: absolute; left: var(--tail-x, 50%); bottom: -6px;
   width: 12px; height: 12px; margin-left: -6px;
@@ -87,7 +93,7 @@ button { font: inherit; color: inherit; }
 #bubble-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 #bubble-actions:not(:empty) { margin-top: 12px; }
 #bubble-actions button, .row button {
-  min-height: 40px; padding: 0 16px;
+  min-height: 44px; padding: 0 16px;
   border: 0; border-radius: 12px;
   background: rgba(29, 36, 32, 0.07);
   font-size: 15px; font-weight: 600;
@@ -233,7 +239,7 @@ body.screen-mode #pet .shadow { height: 7px; }
 /* 아이콘 묻는 중 말풍선: 꼬리 없이, 글자 위를 눌러도 아래 아이콘이 눌리게 */
 #bubble.fixed::after { display: none; }
 body.picking #bubble { pointer-events: none; }
-body.picking #bubble-actions button { pointer-events: auto; }
+body.picking #bubble.show #bubble-actions button { pointer-events: auto; }
 
 /* 아이콘 배우기: 지금 묻는 아이콘 표시 */
 .focus-ring {
@@ -253,7 +259,7 @@ body.picking #bubble-actions button { pointer-events: auto; }
   -webkit-user-select: text; user-select: text;
 }
 .bubble-field input:focus { outline: none; box-shadow: inset 0 0 0 1.5px var(--green); }
-body.picking #bubble-actions input { pointer-events: auto; }
+body.picking #bubble.show #bubble-actions input { pointer-events: auto; }
 
 /* 말풍선 안 아이콘 확대 그림 */
 .bubble-img { display: block; width: 64px; height: 64px; border-radius: 14px; margin: 0 0 10px; background: #000; }
@@ -261,7 +267,7 @@ body.picking #bubble-actions input { pointer-events: auto; }
 
 /* 아이콘을 눌러 달라고 할 때: 말풍선·동치미가 아이콘을 가려도 사진까지 눌리게 (버튼만 누름) */
 body.wait-tap #bubble, body.wait-tap #pet { pointer-events: none; }
-body.wait-tap #bubble-actions button { pointer-events: auto; }
+body.wait-tap #bubble.show #bubble-actions button { pointer-events: auto; }
 
 /* 화면 고정: 두 번 탭 확대 막기, 사진 바탕은 끌어도 안 움직이게 */
 html, body { touch-action: manipulation; }
@@ -290,7 +296,6 @@ body.screen-mode { height: auto; min-height: calc(100% + env(safe-area-inset-top
 
 /* 숨 쉬는 움직임: 가만히 있어도 살아 있는 것처럼 아주 조금 오르내림 */
 #hop img.mongle-img, #hop svg.mongle {
-  animation: breathe 4.4s ease-in-out infinite;
   transform-origin: 50% 100%;
   will-change: transform;
 }
@@ -299,16 +304,32 @@ body.screen-mode { height: auto; min-height: calc(100% + env(safe-area-inset-top
   42% { transform: translateY(-1.6%) scale(1.014, 0.986); }
   68% { transform: translateY(0.4%) scale(0.996, 1.006); }
 }
-/* 걷는 동안은 숨쉬기를 조금 빠르게 */
-body:has(#pet.walking) #hop img.mongle-img { animation-duration: 1.5s; }
+/* 호흡은 app.js tick이 표정별 박자로 한곳에서 만든다. CSS 호흡과 겹치면 두 박자가 어긋난다. */
 @media (prefers-reduced-motion: reduce) {
   #hop img.mongle-img, #hop svg.mongle { animation: none; }
 }
 
-/* 아이폰 길게 누르기(사진 저장·공유) 메뉴 막기 */
-html, body, #pet, #hop img.mongle-img, #hop svg {
+/* 아이폰 길게 누르기(사진 저장·공유) 메뉴와 텍스트 선택 돋보기 막기.
+   딸기는 버튼이라 자식 요소까지 선택 금지를 직접 걸어야 돋보기가 안 뜬다.
+   입력칸 안 글자 선택은 그대로 둔다. */
+html, body, #pet, #pet *, #hop img.mongle-img, #hop svg {
   -webkit-touch-callout: none;
   -webkit-user-drag: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+*:not(input):not(textarea) {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* 딸기 자식은 터치를 받지 않는다. 꾹 누르기는 버튼 자체만 받아 돋보기·콜아웃이 끼지 않는다. */
+#pet * { pointer-events: none; }
+#stage, #bubble, #bubble *, #folder-overlay, #folder-overlay *, #page-overlay, #page-overlay *,
+.top, .top *, #listen-state, .sheet *:not(input):not(textarea), #onboarding *:not(input):not(textarea) {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 /* 설정 창: 동치미 기억 목록 */
@@ -408,7 +429,8 @@ button:disabled { opacity: 0.45; }
 /* 말풍선과 듣고 있어요 표시는 아이콘 터치를 가로채지 않는다. 버튼과 입력칸만 누를 수 있다. */
 #bubble { pointer-events: none !important; }
 #bubble.show { pointer-events: none !important; }
-#bubble-actions button, #bubble-actions input, #bubble-actions form { pointer-events: auto !important; }
+#bubble-actions button, #bubble-actions input, #bubble-actions form { pointer-events: none !important; }
+#bubble.show #bubble-actions button, #bubble.show #bubble-actions input, #bubble.show #bubble-actions form { pointer-events: auto !important; }
 #listen-state { pointer-events: none !important; }
 
 
@@ -1101,7 +1123,7 @@ img.mini-empty { visibility: hidden; }
   opacity: 0.34;
   pointer-events: none;
 }
-#hop img.mongle-img { animation: breathe53 3.4s ease-in-out infinite; }
+/* 호흡 단일화: 그림 자체 호흡 애니메이션은 끈다(tick 호흡만 쓴다). */
 @keyframes breathe53 {
   0%, 100% { transform: translateY(0) scale(1, 1); }
   45% { transform: translateY(-0.8%) scale(1.008, 0.994); }
@@ -1113,10 +1135,15 @@ img.mini-empty { visibility: hidden; }
 }
 
 
-/* v54: 옆모습·뒷모습 그림은 이미 방향이 정해져 있어 거울처럼 뒤집지 않는다. */
+/* v54: 옆모습·뒷모습 그림은 이미 방향이 정해져 있어 거울처럼 뒤집지 않는다.
+   v57: 45도 여덟 방향 그림도 방향이 그림 안에 들어 있어 뒤집지 않는다. */
 #pet[data-view="sideLeft"] #flip,
 #pet[data-view="sideRight"] #flip,
-#pet[data-view="back"] #flip { transform: none !important; }
+#pet[data-view="back"] #flip,
+#pet[data-view="front_left_45"] #flip,
+#pet[data-view="front_right_45"] #flip,
+#pet[data-view="back_left_45"] #flip,
+#pet[data-view="back_right_45"] #flip { transform: none !important; }
 
 /* v54: 폴더 화면 이름 겹침 방지.
    긴 이름은 두 줄까지만 보이고, 다음 줄 아이콘 위로 넘치지 않는다. */
@@ -1137,3 +1164,194 @@ img.mini-empty { visibility: hidden; }
 body.folder-open .layout-cell,
 body.folder-open .live-widget,
 body.page-open .layout-cell { visibility: hidden !important; }
+
+/* v58: 뒤로 걷기·마이크 안내·키보드 가림 수정 */
+/* 마이크 막힘 안내는 잠깐만 크게 보이고 작은 점으로 줄어 화면을 가리지 않는다. */
+#listen-state.blocked.quiet {
+  left: auto; right: 14px; top: calc(env(safe-area-inset-top) + 8px);
+  width: 11px; height: 11px; max-width: 11px; padding: 0;
+  transform: none; color: transparent; font-size: 0;
+  opacity: 0.72;
+}
+body.screen-mode #listen-state.blocked.quiet {
+  width: 8px; height: 8px; max-width: 8px; right: 10px;
+  top: calc(env(safe-area-inset-top) + 6px);
+}
+/* 키보드가 올라오면 입력줄은 키보드 바로 위에 붙고, 딸기와 말풍선은 그 위로 비켜난다. */
+body.keyboard-open #ask {
+  top: auto;
+  bottom: calc(var(--keyboard-inset, 0px) + 10px);
+  z-index: 6;
+}
+body.keyboard-open #bubble { z-index: 7; }
+body.keyboard-open #listen-state.blocked:not(.quiet) {
+  top: calc(env(safe-area-inset-top) + 8px);
+  max-width: calc(100vw - 28px);
+}
+
+/* v59 후보: 귀·몸통이 흔들릴 때 잘리지 않게 딸기 상자는 넘침을 자르지 않는다. */
+#pet, #flip, #hop { overflow: visible; }
+@media (max-width: 360px) {
+  #bubble, #bubble.has-field { max-width: calc(100vw - 20px); }
+  #ask { left: 8px; right: 8px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .sheet { max-height: 94dvh; }
+  #bubble { max-width: min(340px, calc(100vw - 24px)); }
+}
+
+/* 2차 패치: 사진 없는 모드에서도 무대가 화면을 채우고, 말풍선은 딸기에 붙어 다닌다 */
+#stage { flex: 1 1 auto; position: relative; min-height: 0; }
+body.screen-mode #stage { position: fixed; inset: 0; }
+/* 숨은 말풍선 버튼은 투명하게 눌리지 않는다 */
+#bubble:not(.show) #bubble-actions button,
+#bubble:not(.show) #bubble-actions input,
+#bubble:not(.show) #bubble-actions form { pointer-events: none !important; }
+/* 긴 말풍선은 화면을 넘지 않고 글자만 스크롤된다 */
+#bubble { max-height: calc(100dvh - var(--keyboard-inset, 0px) - 24px); }   /* 키보드 위에서도 잘리지 않게 */
+#bubble.long #bubble-text {
+  max-height: 30dvh; overflow-y: auto; overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch; touch-action: pan-y; pointer-events: auto;
+}
+#bubble:not(.show) #bubble-text { pointer-events: none; }
+/* 가장자리에 붙으면 그쪽 모서리가 접히고, 꼬리는 딸기를 따라간다 */
+#bubble.edge-left { border-bottom-left-radius: 6px; }
+#bubble.edge-right { border-bottom-right-radius: 6px; }
+#bubble.below.edge-left { border-bottom-left-radius: 13px; border-top-left-radius: 6px; }
+#bubble.below.edge-right { border-bottom-right-radius: 13px; border-top-right-radius: 6px; }
+/* 옆에 붙을 때 꼬리는 딸기 쪽을 향한다 */
+#bubble.side-right::after {
+  left: -6px; right: auto; top: var(--tail-y, 50%); bottom: auto;
+  margin: -6px 0 0 0; box-shadow: -1px 1px 0 rgba(29, 36, 32, 0.06);
+}
+#bubble.side-left::after {
+  left: auto; right: -6px; top: var(--tail-y, 50%); bottom: auto;
+  margin: -6px 0 0 0; box-shadow: 1px -1px 0 rgba(29, 36, 32, 0.06);
+}
+#bubble.side-right { transform-origin: 0 var(--tail-y, 50%); }
+#bubble.side-left { transform-origin: 100% var(--tail-y, 50%); }
+
+/* v61: 동작 줄이기·키보드 위 설정·작은/가로 화면 */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+body.keyboard-open .sheet { max-height: calc(100dvh - var(--keyboard-inset, 0px) - 12px); }
+@media (orientation: landscape) and (max-height: 500px) {
+  .folder-panel { max-height: calc(100dvh - 56px); }
+  #bubble.long #bubble-text { max-height: 22dvh; }
+}
+
+/* v61 2차: 폴더 안에서도 듣기·확인 말풍선과 막힘 안내는 보인다 */
+body.folder-open #bubble.show:not(.has-field) {
+  opacity: 1 !important; visibility: visible !important; z-index: 8;
+}
+body.folder-open #listen-state.blocked {
+  display: block !important; opacity: 1 !important; visibility: visible !important;
+}
+body.keyboard-open.folder-open #bubble.has-field {
+  bottom: calc(var(--keyboard-inset, 0px) + 10px);
+}
+#bubble-actions { max-height: 28dvh; overflow-y: auto; overscroll-behavior: contain; }
+
+/* v62: 폴더 안에서도 키보드 마이크 안내가 보인다.
+   폴더에서는 입력줄을 숨기지만, 키보드로 말하기를 고르면 입력줄과 마이크 버튼을 폴더 위에 띄운다. */
+body.folder-open.show-ask #ask, body.folder-open.typing #ask {
+  display: flex !important;
+  z-index: 9;
+  top: auto;
+  bottom: calc(var(--keyboard-inset, 0px) + 10px);
+}
+body.folder-open.show-ask #mic, body.folder-open.typing #mic { display: grid !important; }
+/* 금융·결제·비밀번호 폴더에서는 말풍선과 듣기 표시를 숨긴다 (이름 입력칸만 예외). */
+body.sensitive-folder #bubble:not(.has-field),
+body.sensitive-folder #listen-state {
+  opacity: 0 !important; visibility: hidden !important; pointer-events: none !important;
+}
+/* 표정별 호흡 박자는 app.js tick이 만든다. 여기서는 표정 바뀔 때의 작은 팝만 둔다. */
+#hop .face-pop { animation: facePop 190ms var(--ease); }
+#pet[data-face="happy"] #hop .face-pop { animation-duration: 160ms; }
+#pet[data-face="sad"] #hop .face-pop { animation-duration: 260ms; }
+@keyframes facePop {
+  0% { transform: scale(0.965, 1.02); }
+  55% { transform: scale(1.015, 0.99); }
+  100% { transform: scale(1, 1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #pet[data-face] #hop img.mongle-img { animation: none; }
+}
+
+/* v63: 작은·가로 화면에서 긴 말풍선 버튼이 화면 밖으로 나가지 않게 */
+@media (orientation: landscape) and (max-height: 500px) {
+  #bubble-actions { max-height: 22dvh; }
+  #bubble { max-width: min(320px, calc(100vw - 24px)); }
+}
+
+/* v98: 발밑 대파 AI 고유 번호. 몸을 따라다니고 화면 가장자리에서는 안쪽으로 밀린다. */
+.daepa-foot {
+  position: absolute; left: 50%; top: calc(100% - 2px);
+  transform: translateX(-50%) translateX(var(--foot-shift, 0px));
+  padding: 1px 5px; border-radius: 6px;
+  background: rgba(10, 18, 14, 0.62);
+  color: rgba(245, 240, 226, 0.92);
+  font-size: 8.5px; line-height: 1.25; font-weight: 600; letter-spacing: 0.01em;
+  white-space: nowrap; pointer-events: none; z-index: 3;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+body.screen-mode .daepa-foot, body.device-frame-on .daepa-foot { font-size: 7px; padding: 0.5px 4px; border-radius: 5px; }
+
+/* v64: 금융·결제·비밀번호 폴더에서는 딸기도 숨기고 멈춘다. 폴더를 닫으면 다시 보인다. */
+body.sensitive-folder #pet {
+  opacity: 0 !important; visibility: hidden !important; pointer-events: none !important;
+}
+
+/* 기기 틀: 삼성 폰·패드·노트북처럼 보이는 테스트 화면 (아이폰 화면 안) */
+body.device-frame-on #stage { position: fixed; inset: 0; z-index: 1; }
+body.device-frame-on .top { position: relative; z-index: 3; }
+#device-frame {
+  position: fixed; z-index: 0; overflow: hidden;
+  background: linear-gradient(165deg, #2e4a3f 0%, #476b58 55%, #7d9b84 100%);
+  border: 3px solid #14181a;
+  box-shadow: 0 18px 44px rgba(0,0,0,.45), inset 0 0 0 2px rgba(255,255,255,.08);
+  color: #fbf8f1; touch-action: none;
+  display: flex; flex-direction: column;
+  padding: 10px 14px 8px;
+}
+#device-frame[hidden] { display: none; }
+.device-status { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; padding: 2px 4px 6px; }
+.device-widget { padding: 8px 6px 4px; }
+.device-clock { font-size: 40px; font-weight: 300; letter-spacing: -0.02em; line-height: 1.05; }
+.device-date { font-size: 13px; opacity: .85; }
+.device-laptop .device-widget { display: none; }
+.device-search {
+  margin: 8px 2px 12px; padding: 9px 16px; border-radius: 999px;
+  background: rgba(251,248,241,.92); color: #5b655f; font-size: 14px;
+}
+.device-windowbar { display: flex; align-items: center; gap: 6px; padding: 4px 2px 10px; }
+.device-dot { width: 10px; height: 10px; border-radius: 50%; background: rgba(251,248,241,.55); }
+.device-window-title { margin-left: 8px; font-size: 13px; font-weight: 600; }
+.device-grid { display: grid; gap: 14px 6px; padding: 4px 2px; flex: 1 1 auto; align-content: start; }
+.device-app {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  background: none; border: 0; padding: 2px 0; color: #fbf8f1; cursor: pointer;
+  -webkit-touch-callout: none; user-select: none;
+}
+.device-app-icon {
+  width: 46px; height: 46px; border-radius: 13px; display: grid; place-items: center;
+  font-size: 19px; font-weight: 700; color: #fff;
+  box-shadow: 0 3px 8px rgba(0,0,0,.25);
+  transition: transform 160ms var(--ease);
+}
+.device-laptop .device-app-icon { width: 40px; height: 40px; border-radius: 10px; font-size: 16px; }
+.device-app:active .device-app-icon { transform: scale(.9); }
+.device-app-name { font-size: 11px; text-shadow: 0 1px 3px rgba(0,0,0,.5); white-space: nowrap; }
+.device-dock {
+  display: flex; justify-content: space-around; gap: 4px;
+  background: rgba(20,24,26,.32); border-radius: 22px; padding: 8px 6px 4px; margin-top: 8px;
+}
+.device-dock .device-app-name { display: none; }
+.device-homebar { width: 110px; height: 4px; border-radius: 2px; background: rgba(251,248,241,.75); margin: 7px auto 1px; }

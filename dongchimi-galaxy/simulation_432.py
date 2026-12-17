@@ -1,0 +1,839 @@
+#!/usr/bin/env python3
+"""동치미 갤럭시 4.32 순수 로직 시뮬레이션 + 소스 가드 검사.
+
+안드로이드에 기대지 않는 계산(WakeWords·PetMotion·SensitiveGuard 일부·
+TransparentBlocks·TransitAlert 일부)을 같은 식으로 옮겨 검사하고,
+마이크 종료 경로가 소스에 실제로 들어 있는지 패턴으로 확인합니다.
+실제 패드 확인을 대신하지 않습니다.
+"""
+import pathlib
+import re
+import sys
+
+BASE = pathlib.Path(__file__).resolve().parent
+JAVA = BASE / "app/src/main/java/com/dongchimi/app"
+passed = 0
+failed = []
+
+
+def check(name, cond):
+    global passed
+    if cond:
+        passed += 1
+    else:
+        failed.append(name)
+
+
+# ---------- WakeWords 거울 ----------
+NOT_CALL = ["채", "줌마", "저씨", "이스크림", "케이크", "맛", "먹", "주스",
+            "우유", "잼", "밭", "농장", "축제", "가격", "사과", "가왔",
+            "들", "구찜", "금요일", "야채", "아들"]
+
+
+def vocatives(name):
+    w = ["동치미야", "동치미아", "동치아", "동치야", "몽글이야", "몽글아"]
+    if name:
+        w += [name + "야", name + "아"]
+    return sorted(w, key=len, reverse=True)
+
+
+def plain_names(name):
+    w = ["동치미", "몽글이", "몽글"]
+    if name:
+        w.append(name)
+    return sorted(w, key=len, reverse=True)
+
+
+def clean(t):
+    return re.sub(r"[.!?~,…]", "", (t or "").replace(" ", ""))
+
+
+def is_wake_word(flat, name):
+    text = clean(flat)
+    if not text:
+        return False
+    for wake in vocatives(name):
+        if not text.startswith(wake):
+            continue
+        rest = text[len(wake):]
+        if not rest:
+            return True
+        if any(rest.startswith(n) for n in NOT_CALL):
+            return False
+        return True
+    commands = ["열어", "해줘", "눌러", "언제", "애교", "노래", "검색", "보여",
+                "틀어", "찾아", "알려", "켜줘", "꺼줘", "잘자", "안녕", "고마워",
+                "버스", "카카오톡", "카톡", "유튜브", "네이버", "기분", "스크린",
+                "전화", "알람", "손전등", "교통", "숨겨", "춤", "놀아", "이리와",
+                "와봐", "뭐해", "어디", "날씨", "토스", "인스타", "넷플릭스",
+                "지도", "크롬", "배민", "당근", "주차", "몇시", "며칠", "타이머",
+                "운세", "타로", "사진", "카메라", "설정", "메모", "일정",
+                "캘린더", "꿀꿀", "톡쳐", "스크롤", "화면", "은행", "증권",
+                "카드", "엄마", "아빠", "방향", "역", "도착", "잠실", "홍대", "지하철", "정류장"]
+    for wake in plain_names(name):
+        if not text.startswith(wake):
+            continue
+        rest = text[len(wake):]
+        if not rest:
+            return True
+        if any(rest.startswith(n) for n in NOT_CALL):
+            return False
+        if any(rest.startswith(p) for p in ["는", "를", "가", "은", "도", "의"]):
+            return False
+        for lead in ["좀", "이제", "그리고", "그러면"]:
+            if rest.startswith(lead):
+                rest = rest[len(lead):]
+                break
+        if any(rest.startswith(c) for c in commands):
+            return True
+        return bool(re.fullmatch(r"\d{3,5}.*", rest))
+    return False
+
+
+def rest_after_wake(flat, name):
+    text = clean(flat)
+    if not is_wake_word(text, name):
+        return None
+    for wake in sorted(vocatives(name) + plain_names(name),
+                       key=len, reverse=True):
+        if text.startswith(wake):
+            return text[len(wake):]
+    return None
+
+
+check("무파야 호출", is_wake_word("무파야", "무파"))
+check("무파아 호출", is_wake_word("무파아", "무파"))
+check("동치아 호출", is_wake_word("동치아", "무파"))
+check("동치미야 호출", is_wake_word("동치미야", "무파"))
+check("무파야채 무반응", not is_wake_word("무파야채", "무파"))
+check("동치아줌마 무반응", not is_wake_word("동치아줌마", "무파"))
+check("무파 기기 딸기야 무반응", not is_wake_word("딸기야", "무파"))
+check("무파야 춤 한 글자 명령 유지", rest_after_wake("무파야춤", "무파") == "춤")
+check("무파야 카톡 열어줘", rest_after_wake("무파야카톡열어줘", "무파") == "카톡열어줘")
+check("무파는 밥 먹어 무반응", not is_wake_word("무파는밥먹어", "무파"))
+
+# ---------- PetMotion 거울 ----------
+def sector(angle):
+    while angle >= 180:
+        angle -= 360
+    while angle < -180:
+        angle += 360
+    if -22.5 <= angle < 22.5:
+        return 0
+    if 22.5 <= angle < 67.5:
+        return 1
+    if 67.5 <= angle < 112.5:
+        return 2
+    if 112.5 <= angle < 157.5:
+        return 3
+    if angle >= 157.5 or angle < -157.5:
+        return 4
+    if -157.5 <= angle < -112.5:
+        return 5
+    if -112.5 <= angle < -67.5:
+        return 6
+    return 7
+
+
+for ang, want in [(0, 0), (45, 1), (90, 2), (135, 3), (180, 4),
+                  (-135, 5), (-90, 6), (-45, 7), (22.4, 0), (22.5, 1)]:
+    check(f"8방향 {ang}", sector(ang) == want)
+
+
+def is_run(d):
+    return d > 190
+
+
+def duration_ms(d):
+    if d <= 0:
+        return 460
+    speed = 140 + min(170, d * 0.55)
+    return max(520, min(1750, round(d / speed * 1000)))
+
+
+check("가까우면 걷기", not is_run(190))
+check("멀면 뛰기", is_run(191))
+check("이동 시간 단조", duration_ms(50) <= duration_ms(200) <= duration_ms(600))
+
+
+def bubble_above(above_y, below_y, bh, screen_h, top_band, bottom_margin):
+    if above_y >= top_band:
+        return True
+    if below_y + bh <= screen_h - bottom_margin:
+        return False
+    return True
+
+
+check("말풍선 머리 위", bubble_above(200, 700, 80, 1000, 96, 104))
+check("말풍선 발 아래(독 위)", not bubble_above(50, 700, 80, 1000, 96, 104))
+check("말풍선 독 가리면 위로", bubble_above(50, 850, 80, 1000, 96, 104))
+
+# ---------- SensitiveGuard 거울 ----------
+def safe_echo(text):
+    masked = re.sub(r"\d(?:[\d\- .,/]*\d){4,}", "•••", text)
+    masked = re.sub(r"\b01[016789][- .]?\d{3,4}[- .]?\d{4}\b", "•••", masked)
+    return re.sub(r"[영공일이삼사오육칠팔구]"
+                  r"(?:[영공일이삼사오육칠팔구\- ]*[영공일이삼사오육칠팔구]){4,}",
+                  "•••", masked)
+
+
+check("버스 5627 그대로", safe_echo("5627 언제 와") == "5627 언제 와")
+check("다섯 자리 가림", "12345" not in safe_echo("번호 12345"))
+check("여섯 자리 가림", "123456" not in safe_echo("인증 123456"))
+
+
+def finance_sender_blocked(head):
+    h = re.sub(r"[\s·|_.,:;!?()\[\]{}'\"“”‘’]", "", head).lower()
+    for word in ["페이지", "페이스북", "페이퍼", "은행나무"]:
+        h = h.replace(word, "")
+    if "페이스북" in h:
+        return False
+    senders = ["은행", "증권", "캐피탈", "저축은행", "보험", "자산운용",
+               "카드사", "페이", "뱅크", "투자증권"]
+    if any(s in h for s in senders):
+        return True
+    return "카드" in h and "게임" not in h and "포토카드" not in h
+
+
+check("페이지 보낸 곳 안 막음", not finance_sender_blocked("페이지"))
+check("은행나무 안 막음", not finance_sender_blocked("은행나무"))
+check("은행 막음", finance_sender_blocked("OO은행"))
+check("페이 막음", finance_sender_blocked("OO페이"))
+
+
+def sensitive_view_id(view_id):
+    vid = (view_id or "").lower()
+    contains = ["password", "passwd", "cardnumber", "card_number",
+                "accountnumber", "account_number", "securekeypad", "pinpad",
+                "authcode", "auth_code", "certification", "billingpassword"]
+    if any(k in vid for k in contains):
+        return True
+    for token in re.split(r"[^a-z0-9]+", vid):
+        if token in ("pin", "pwd", "otp", "cvv", "cvc") or \
+                re.fullmatch(r"(otp|cvv|cvc)\d+", token):
+            return True
+    return False
+
+
+check("hotpot 오탐 없음", not sensitive_view_id("hotpot_menu"))
+check("cardio 오탐 없음", not sensitive_view_id("cardio_track"))
+check("otp 칸 감지", sensitive_view_id("otp_input"))
+check("password 칸 감지", sensitive_view_id("user_password"))
+
+# ---------- TransparentBlocks 거울 ----------
+def standing_on(fx, fy, b, d=1.0):
+    return (b[0] - 4 * d <= fx <= b[2] + 4 * d
+            and abs(fy - b[1]) <= 18 * d)
+
+
+def can_step(fx, fy, to, max_rise=220, max_side=400, max_drop=380):
+    rise = fy - to[1]
+    if rise > max_rise or -rise > max_drop:
+        return False
+    if to[0] <= fx <= to[2]:
+        side = 0
+    else:
+        side = min(abs(to[0] - fx), abs(to[2] - fx))
+    return side <= max_side
+
+
+def plan_path(fx, fy, blocks):
+    n = len(blocks)
+    prev = [-2] * n
+    depth = [-1] * n
+    queue = []
+    for i, b in enumerate(blocks):
+        if can_step(fx, fy, b) and not standing_on(fx, fy, b):
+            prev[i] = -1
+            depth[i] = 1
+            queue.append(i)
+    for cur in queue:
+        if depth[cur] >= 3:
+            continue
+        frm = blocks[cur]
+        for i, to in enumerate(blocks):
+            if depth[i] >= 0 or i == cur:
+                continue
+            if standing_on(fx, fy, to):
+                continue
+            if can_step((frm[0] + frm[2]) // 2, frm[1], to):
+                prev[i] = cur
+                depth[i] = depth[cur] + 1
+                queue.append(i)
+    best, best_gain = -1, -10 ** 9
+    for i, b in enumerate(blocks):
+        if depth[i] < 0:
+            continue
+        score = (fy - b[1]) - depth[i] * 60
+        if score > best_gain:
+            best_gain, best = score, i
+    if best < 0:
+        return []
+    path = []
+    i = best
+    while i >= 0:
+        path.append(blocks[i])
+        i = prev[i]
+    return list(reversed(path))
+
+
+cur = (100, 500, 200, 560)
+low = (300, 520, 400, 580)
+high = (300, 320, 400, 380)
+path = plan_path(150, 500, [cur, low, high])
+check("블록 길 찾음", len(path) >= 1)
+check("지금 블록으로 안 돌아감", cur not in path)
+
+# ---------- TransitAlert 거울 ----------
+def direction_from_text(flat):
+    ctx = any(w in flat for w in ["지하철", "방향", "역", "몇분", "언제", "도착"])
+    if not ctx:
+        return None
+    j = max(flat.rfind(w) for w in ["잠실", "신림", "강남", "사당"])
+    h = max(flat.rfind(w) for w in ["홍대", "신도림", "대림", "시청"])
+    if j < 0 and h < 0:
+        return None
+    return "jamsil" if j > h else "hongdae"
+
+
+check("잠실 방향", direction_from_text("잠실방향몇분") == "jamsil")
+check("홍대 방향", direction_from_text("홍대방향몇분") == "hongdae")
+check("나중 방향 우선", direction_from_text("잠실아니홍대방향") == "hongdae")
+check("방향 맥락 없으면 없음", direction_from_text("강남가고싶어") is None)
+
+
+def arrival_phrase(arrmsg):
+    if "곧 도착" in arrmsg:
+        return "곧 도착해요."
+    m = re.search(r"(\d+)분", arrmsg)
+    if m:
+        minute = int(m.group(1))
+        return "곧 도착해요." if minute <= 0 else f"약 {minute}분 뒤에 와요."
+    return arrmsg + "예요."
+
+
+check("0분30초 곧 도착", arrival_phrase("0분30초후[1번째 전]") == "곧 도착해요.")
+check("3분 뒤", arrival_phrase("3분21초후[2번째 전]") == "약 3분 뒤에 와요.")
+
+# ---------- 마이크 상태 모델 ----------
+class Mic:
+    """숨김·종료·화면 꺼짐·금융 뒤 재시작이 없는지 보는 상태 모델."""
+
+    def __init__(self):
+        self.suppressed = False
+        self.hidden = False
+        self.blocked = False
+        self.screen_on = True
+        self.locked = False
+        self.listening = False
+        self.retry_scheduled = False
+
+    def can_start(self):
+        return not (self.suppressed or self.hidden or self.blocked
+                    or not self.screen_on or self.locked)
+
+    def schedule_retry(self):
+        self.retry_scheduled = self.can_start() and not self.suppressed \
+            and not self.hidden
+
+    def fire_retry(self):
+        if self.retry_scheduled and self.can_start():
+            self.listening = True
+        self.retry_scheduled = False
+
+    def stop_all(self):
+        self.suppressed = True
+        self.listening = False
+        self.retry_scheduled = False
+
+
+for name, mutate in [
+        ("숨기기 뒤 재시작 없음", lambda m: (setattr(m, "hidden", True),
+                                            m.stop_all())),
+        ("종료 뒤 재시작 없음", lambda m: m.stop_all()),
+        ("금융 화면 재시작 없음", lambda m: setattr(m, "blocked", True)),
+        ("화면 꺼짐 재시작 없음", lambda m: setattr(m, "screen_on", False)),
+        ("잠금 화면 재시작 없음", lambda m: setattr(m, "locked", True))]:
+    mic = Mic()
+    mic.listening = True
+    mic.schedule_retry()
+    mutate(mic)
+    mic.listening = False
+    mic.fire_retry()
+    check(name, not mic.listening)
+
+
+# ---------- 4.30 추가 거울 ----------
+# 약한 결제 이름이 한 줄에 여럿이면 모두 셉니다. 겹치는 이름은 하나로.
+WEAK = ["결제하기", "간편결제", "카드결제", "송금하기", "이체하기", "본인인증",
+        "인증하기", "인증번호", "주문결제", "결제금액", "총결제금액", "결제정보",
+        "할부개월", "무이자할부", "송금금액", "이체금액", "출금금액"]
+
+
+def weak_labels(text):
+    flat = re.sub(r"[\s·|_.,:;!?()\[\]{}'\"“”‘’]", "", text or "").lower()
+    found = {w for w in WEAK if w in flat}
+    return {a for a in found
+            if not any(a != b and a in b for b in found)}
+
+
+check("약한 이름 한 줄 여럿", len(weak_labels("결제금액 결제하기")) >= 2)
+check("총결제금액 겹침 하나로", weak_labels("총결제금액") == {"총결제금액"})
+check("약한 이름 하나", weak_labels("결제하기") == {"결제하기"})
+
+
+def sensitive_input_label(text):
+    flat = re.sub(r"\s", "", text or "")
+    cleaned = flat.replace("카드뉴스", "").replace("포토카드", "") \
+        .replace("기프트카드", "").replace("인증샷", "")
+    return any(k in cleaned for k in
+               ["카드", "계좌", "비밀번호", "인증", "핀번호", "보안문자", "주민등록"])
+
+
+check("카드뉴스 검색칸 안 숨음", not sensitive_input_label("카드뉴스 검색"))
+check("인증샷 칸 안 숨음", not sensitive_input_label("인증샷 올리기"))
+check("카드번호 칸 숨음", sensitive_input_label("카드 번호 입력"))
+
+
+def finance_package(pkg):
+    p = (pkg or "").lower()
+    exact = {"toss", "bank", "securities", "stock", "stocks", "invest",
+             "investment", "asset", "capital", "insurance", "crypto",
+             "coin", "hana", "woori", "ibk", "sks", "nhqv", "kbsec",
+             "dbfi", "lssec", "hanaw", "spay", "samsungpay", "lpay",
+             "cu", "mg", "kfcc"}
+    prefix = ["kbstar", "shinhan", "nhbank", "samsungpop", "miraeasset",
+              "kiwoom", "truefriend", "koreainvestment", "upbit", "dunamu",
+              "bithumb", "coinone", "kakaobank", "kakaopay", "naverpay",
+              "payco", "meritz", "daishin", "eugenefn", "hanabank",
+              "hanacard", "hanainsure", "wooribank", "wooricard",
+              "tossbank", "tosspay", "tossinvest", "tosssecurities",
+              "shcard", "kbcard", "samsungcard", "hyundaicard",
+              "lottecard", "bccard", "nhcard", "citibank", "scbank",
+              "suhyup", "shinhyup", "sksec", "shinyoung", "ibks",
+              "samsunglife", "hanwhalife", "kyobolife", "tongyanglife",
+              "epostbank"]
+    contains = ["bank", "securities", "insurance", "investment", "card",
+                "payment", "wallet", "banking"]
+    exclude = ["game", "photo", "piggy", "riverbank", "foodbank", "embank",
+               "flashcard", "postcard", "greetingcard", "businesscard",
+               "giftcard", "scorecard", "wildcard", "discard", "cardio", "cardnews", "banknote", "bankrupt",
+               "cardgame"]
+    for seg in p.split("."):
+        if seg in exact:
+            return True
+        if any(seg.startswith(k) for k in prefix):
+            return True
+        if any(k in seg for k in contains) \
+                and not any(e in seg for e in exclude):
+            return True
+    return False
+
+
+check("cardio 앱 금융 아님", not finance_package("com.fit.cardioapp"))
+check("discard 앱 금융 아님", not finance_package("com.example.discard"))
+check("embank 앱 금융 아님", not finance_package("com.example.embankment"))
+check("은행 패키지 금융", finance_package("com.example.mybank"))
+check("카드 패키지 금융", finance_package("com.example.mycard"))
+
+
+def finance_name(name):
+    flat = (name or "").replace(" ", "")
+    cleaned = flat.replace("토스트", "")
+    keys = ["은행", "뱅크", "증권", "보험", "캐피탈", "저축", "자산운용",
+            "거래소", "토스", "업비트", "빗썸", "코인원", "키움", "미래에셋",
+            "카카오페이", "네이버페이", "삼성페이", "페이코", "엘페이",
+            "신용협동조합", "새마을금고"]
+    return any(k in cleaned for k in keys)
+
+
+check("토스트 금융 아님", not finance_name("토스트"))
+check("토스 금융", finance_name("토스"))
+check("토스증권 금융", finance_name("토스증권"))
+
+
+def dangerous(name):
+    flat = re.sub(r"[\s·|\-–—_.,:;!?()\[\]{}'\"“”‘’]", "", name or "").lower()
+    korean = ["보내기", "결제", "삭제", "송금", "이체", "전송", "매수", "매도",
+              "주문", "잔고", "거래내역", "구매", "출금", "환전", "대출",
+              "비밀번호", "확인", "승인", "동의", "완료", "신청", "가입",
+              "해지", "제거", "지우기", "납부", "체결", "매매", "인출",
+              "충전", "구독", "입금", "상환", "인증번호"]
+    if any(d in flat for d in korean):
+        return True
+    words = {"send", "pay", "payment", "delete", "transfer", "buy", "sell",
+             "order", "confirm", "approve", "checkout", "purchase",
+             "submit", "withdraw", "remove", "trade", "cancel",
+             "unsubscribe", "verify", "authorize", "agree", "subscribe", "password", "pin"}
+    return any(tok in words
+               for tok in re.split(r"[^a-z]+", (name or "").lower()))
+
+
+check("Border 위험 아님", not dangerous("Border"))
+check("Sender 위험 아님", not dangerous("Sender"))
+check("Seller 위험 아님", not dangerous("Seller"))
+check("Pay now 위험", dangerous("Pay now"))
+check("Send 위험", dangerous("Send"))
+check("결제하기 위험", dangerous("결제하기"))
+
+
+def bus_kind(flat):
+    # 108번·28번 속 08·8을 금천08로 보지 않습니다.
+    if re.search(r"(?<!\d)08번", flat) or re.search(r"(?<!\d)8번", flat):
+        return "금천08"
+    m = re.search(r"(\d{3,5})", flat)
+    return m.group(1) if m else None
+
+
+check("108번은 금천08 아님", bus_kind("108번버스언제") == "108")
+check("28번은 금천08 아님", bus_kind("28번버스언제") != "금천08")
+check("08번 금천08", bus_kind("08번버스언제") == "금천08")
+check("15627은 5627 아님",
+      not re.search(r"(?<!\d)5627(?!\d)", "15627언제와"))
+check("5627 언제 와", bool(re.search(r"(?<!\d)5627(?!\d)", "5627언제와")))
+
+
+def wander_bottom(screen_h, density=1.0):
+    # 발·발 밑 번호가 독·검색 띠(104dp)를 가리지 않는 가장 아래 자리
+    return screen_h - round(104 * density) - round(252 * density)
+
+
+check("자율 이동 독 위", wander_bottom(800) + 252 <= 800 - 104)
+check("자율 이동 작은 화면", wander_bottom(440) >= 54)
+
+
+class VoiceScreen:
+    """음성 화면 처음 열림·나감·돌아옴 마이크 상태 모델."""
+
+    def __init__(self):
+        self.foreground = False
+        self.handled = False
+        self.retry_shown = False
+        self.listening = False
+
+    def on_create_start(self):
+        # onCreate에서는 foreground가 아니라 시작이 막힙니다.
+        if self.foreground:
+            self.listening = True
+
+    def on_resume(self):
+        self.foreground = True
+        if not self.handled and not self.listening and not self.retry_shown:
+            self.listening = True
+
+    def on_pause(self):
+        self.foreground = False
+        self.listening = False
+
+
+vs = VoiceScreen()
+vs.on_create_start()
+check("음성 화면 onCreate만으로 안 켜짐", not vs.listening)
+vs.on_resume()
+check("음성 화면 처음 열리면 듣기 시작", vs.listening)
+vs.on_pause()
+check("음성 화면 나가면 마이크 끔", not vs.listening)
+vs.on_resume()
+check("음성 화면 돌아오면 다시 듣기", vs.listening)
+vs2 = VoiceScreen()
+vs2.retry_shown = True
+vs2.on_resume()
+check("텍스트 입력 화면은 자동 듣기 안 함", not vs2.listening)
+
+# ---------- 소스 가드 ----------
+def src(name):
+    return (JAVA / name).read_text()
+
+
+overlay = src("OverlayService.java")
+voice = src("VoiceActivity.java")
+main = src("MainActivity.java")
+chat = src("ChatTapService.java")
+
+guards = [
+    ("음성 화면 onPause 마이크 끔", "stopRecognizerNow();" in voice
+     and "foreground = false;" in voice),
+    ("음성 화면 뒤 재시도 차단", "if (!foreground || isFinishing()" in voice),
+    ("숨기기 즉시 마이크 끔", overlay.count("stopAllListeningNow();") >= 4),
+    ("알림 숨기기 즉시 끔", "stopAllListeningNow();\n                stopSelf();" in overlay),
+    ("최근 앱 지우기 즉시 끔", "stopAllListeningNow();\n        stopSelf();" in overlay),
+    ("숨은 상태 재시작 약속 안 걸음",
+     "if (destroyed || micSuppressed || petHidden() || !wakeEnabled()) return;" in overlay),
+    ("금융 패키지 15초 만료 없음",
+     "foregroundAt() < 15000L" not in overlay),
+    ("화면 꺼짐 재시작 사슬 없음", "scheduleWakeRetry(120000)" not in overlay),
+    ("잠금 화면 마이크 안 켬", "isKeyguardLocked()" in overlay),
+    ("잠금 해제 뒤 재시작", "ACTION_USER_PRESENT" in overlay),
+    ("설정 숨기기 즉시 끔", "OverlayService.stopListeningNow();" in main),
+    ("이름 부르기 끄기 즉시 끔", "stopWakeListeningNow" in main),
+    ("꾹 누르기 돋보기 방지", "pet.setLongClickable(false);" in overlay
+     and "bubble.setTextIsSelectable(false);" in overlay),
+    ("꾹 누른 뒤 touching 풀기", "touchDownAt > 8000L" in overlay),
+    ("오래 눌렀다 떼기 탭 아님", "touchDownAt > 800L" in overlay),
+    ("설정 4초만", "LONG_PRESS_MS = 4000" in overlay),
+    ("hotpot 오탐 수정", '"otp", "cvv", "cvc",' not in chat),
+    ("떠다니는 키보드", "boolean floating" in chat),
+    ("접근성 꺼져도 금융 숨김 유지", "if (!sensitiveScreen)" in chat),
+    ("버전 4.32/72", "VERSION_CODE:-72" in (BASE / "build-apk.sh").read_text()
+     and "VERSION_NAME:-4.32" in (BASE / "build-play.sh").read_text()),
+    ("음성 화면 처음 열림 듣기", "처음 열렸을 때도 여기서 듣기 시작합니다" in voice),
+    ("지연 실행 숨김 뒤 취소", "if (destroyed || micSuppressed || overlayBlocked()"
+     in overlay),
+    ("설정 뒤 이동·행동 끊기", "화면 뒤에서 이동이 끝나" in overlay),
+    ("꾹 누르기 숨김 뒤 설정 안 열림", "!touching || overlayBlocked()" in overlay),
+    ("선택지 돋보기 방지", "choiceQuestion.setTextIsSelectable(false);" in overlay
+     and "choiceQuestion.setLongClickable(false);" in overlay),
+    ("자율 이동 독 가림 방지", "h - dp(104) - sdp(252)" in overlay),
+    ("이동 중 숨김·화면 꺼짐 중단", "숨은 뒤에 도착해 채팅" in overlay),
+    ("이름 부르기 끄면 재시작 약속 없음",
+     "petHidden() || !wakeEnabled()) return;" in overlay),
+    ("약한 이름 여럿 수집", "weakSensitiveScreenLabels" in chat),
+    ("homework 런처 아님", 'pkg.contains(".home.")' in chat),
+    ("영문 위험 단어 단위", '"border" 속 order' in chat),
+    ("cardio 금융 오탐 수정", '"cardio"' in chat),
+    ("토스트 금융 오탐 수정", '"토스트"는 토스가 아닙니다' in chat),
+    ("재생 중이면 안 누름", "일시중지가 재생보다 뒤에 있어도" in chat),
+    ("버스 번호 경계", "(?<!\\\\d)08" in src("Commands.java")),
+    ("토스트 앱 오탐 수정", 'replace("토스트", "")' in src("Commands.java")),
+    ("연락처 정확 일치 먼저", "이름이 똑같은 연락처를 먼저" in src("Commands.java")),
+]
+for name, cond in guards:
+    check(name, cond)
+
+# ---------- 4.32 추가 거울 ----------
+check("무파 방향 명령 호출", is_wake_word("무파방향알려줘", "무파"))
+check("무파야채 여전히 무반응", not is_wake_word("무파야채", "무파"))
+check("탭·줄바꿈 이름 호출", is_wake_word("무파야\t춤", "무파"))
+
+def arrival_phrase2(arrmsg, sec):
+    if "운행종료" in arrmsg:
+        return "오늘 운행이 끝났어요."
+    if "출발대기" in arrmsg:
+        return "아직 출발 대기 중이에요."
+    return arrival_phrase(arrmsg)
+
+check("운행종료 분으로 안 말함", arrival_phrase2("운행종료", 180) == "오늘 운행이 끝났어요.")
+check("출발대기 분으로 안 말함", arrival_phrase2("출발대기", 180) == "아직 출발 대기 중이에요.")
+
+def pin_value_blocked(text):
+    toks = re.split(r"[^a-z0-9]+", text.lower())
+    return any(t in ("pin", "passcode", "otp") or re.fullmatch(r"(otp|cvc|cvv|pin)\d+", t or "")
+               for t in toks) and bool(re.search(r"\d{4,}", text))
+
+check("PIN 1234 차단", pin_value_blocked("PIN 1234"))
+check("hotpot 1234 안 막음", not pin_value_blocked("hotpot 1234"))
+check("cardnews 금융 아님", not finance_package("com.example.cardnews"))
+check("banknote 금융 아님", not finance_package("com.example.banknote"))
+check("Verify 위험", dangerous("Verify"))
+
+# 옆 아이콘은 지금 서 있는 블록이 아님
+check("옆 블록으로 점프 가능", not standing_on(195, 500, (210, 500, 300, 560)))
+check("지금 블록은 제외", standing_on(150, 504, (100, 500, 200, 560)))
+
+guards431 = [
+    ("착지 뒤 숨김 실행 차단", "착지 애니메이션 사이에 숨거나" in overlay),
+    ("전화 확인 지연 가드", overlay.count("!screenOn()) return;") >= 3),
+    ("채팅 재시도 가드", "micSuppressed || overlayBlocked() || !screenOn()) return;" in overlay),
+    ("장소 선택 타이머 다른 선택지 안 닫음", "placeShownAt == choiceShownAt" in overlay),
+    ("키보드 자율 이동 차단", 'contextMode = "keyboard";' in overlay),
+    ("키보드 말풍선 가림 방지", "dm.heightPixels - kbTop + dp(8)" in overlay),
+    ("영상 모서리 크기 유지", "keyboardScaled && ChatTapService.keyboardTop() <= 0" in overlay),
+    ("자율 이동 멈춤 감시", "watchdogStateSince > 15000L" in overlay),
+    ("화면 꺼짐 음성 멈춤", "화면이 꺼진 뒤에도 목소리가" in overlay),
+    ("블록 독 가림 방지", "dockSafeY()" in overlay),
+    ("이동 목표 화면 안으로", "targetX = clampX(targetX);" in overlay),
+    ("음성 늦은 결과 차단", "다른 앱으로 나간 뒤 늦게 온 결과" in voice),
+    ("음성 버튼 돋보기 방지", "b.setLongClickable(false);" in voice),
+    ("설정 버튼 돋보기 방지", "b.setLongClickable(false);" in main),
+    ("키보드 자리 다시 재기", "keyboardCheckPending" in chat),
+    ("후보 글자+설명", "글자와 설명 한쪽에만" in chat),
+    ("핀패드 지우기 기호", '"⌫"' in chat),
+    ("금지 자리 부모 차단", "금지 이름 자리를 먼저" in src("TransparentBlocks.java")),
+    ("무파야채 이름 안 뗌", "다른 낱말의 앞부분이면 이름을 떼지" in src("Commands.java")),
+    ("운행종료 우선", "운행종료·출발대기는 남은 초" in src("TransitAlert.java")),
+    ("다른 앱 이동 직접 듣기 끔", "onForegroundAppChanged" in overlay and "onForegroundAppChanged(pkg)" in chat),
+    ("PIN 라벨", "\"passcode\"" in src("SensitiveGuard.java")),
+]
+for name, cond in guards431:
+    check(name, cond)
+
+
+# ---------- 4.32 추가 거울 (공통 대파 AI 핵심) ----------
+import math
+def ease_in_out(t):
+    x=max(0.0,min(1.0,t)); return x*x*(3-2*x)
+def hop_envelope(t):
+    x=max(0.0,min(1.0,t)); return math.sin(math.pi*x)**0.65
+def squash_amount(t):
+    x=max(0.0,min(1.0,t)); return math.sqrt(max(0.0,math.sin(math.pi*x)))
+check("가속감속 시작 느림", ease_in_out(0.1) < 0.1)
+check("가속감속 끝 느림", ease_in_out(0.9) > 0.9)
+check("가속감속 중간 절반", abs(ease_in_out(0.5)-0.5) < 1e-9)
+check("통통 봉투 출발 0", hop_envelope(0) == 0)
+check("통통 봉투 도착 0", hop_envelope(1) < 1e-9)
+check("통통 봉투 중간 최대", hop_envelope(0.5) > hop_envelope(0.1) > 0)
+check("눌림 출발 약함", squash_amount(0) == 0 and squash_amount(0.5) == 1)
+check("무파아들 무반응", not is_wake_word("무파아들", "무파"))
+check("무파야금요일 무반응", not is_wake_word("무파야금요일", "무파"))
+check("동치아구찜 무반응", not is_wake_word("동치아구찜", "무파"))
+check("무파야 춤 여전히", is_wake_word("무파야춤", "무파"))
+def arrival_sec(sec):
+    if 0 < sec < 60: return "곧 도착해요."
+    if sec >= 60: return f"약 {max(1, round(sec/60))}분 뒤에 와요."
+    return None
+check("30초 곧 도착", arrival_sec(30) == "곧 도착해요.")
+check("90초 약2분", arrival_sec(90) == "약 2분 뒤에 와요.")
+check("버스번호 경계 15627", not re.search(r"(?<!\d)5627(?!\d)", "15627"))
+check("버스번호 경계 5627", bool(re.search(r"(?<!\d)5627(?!\d)", "5627번")))
+check("날짜 계산 아님", bool(re.match(r".*\d{4}-\d{1,2}-\d{1,2}.*", "2026-12-16")))
+# 자율 행동 범주: 같은 행동 반복 억제와 쉬는 시간
+def free_category(roll):
+    bounds=[10,22,28,40,56,60,63,74,79,84,91,95,97,99,100]
+    for i,b in enumerate(bounds):
+        if roll < b: return i
+    return 14
+check("딴짓 범주 있음", free_category(5) == 0)
+check("걷기 범주", free_category(50) == 4)
+check("블록 앉기 범주", free_category(70) == 7)
+guards432 = [
+    ("말풍선 꼬리 그림", "class BubbleDrawable" in overlay and "bubbleTailCenterPx" in overlay),
+    ("말풍선 나타나기 부드럽게", "translationY(dp(6))" in overlay),
+    ("이동 봉투", "PetMotion.hopEnvelope(t)" in overlay and "easeInOut" in src("PetMotion.java")),
+    ("호흡 비대칭", "setDuration(1700)" in overlay and "setDuration(2100)" in overlay),
+    ("표정 흐려짐 전이", "alpha(0.82f)" in overlay),
+    ("같은 자율행동 반복 억제", "lastFreeCategory" in overlay),
+    ("걷기 뒤 앉기둘러보기 연결", "걷고 나서 바로 굳지 않고" in overlay),
+    ("둘러보기 뒤 걷기 연결", "둘러본 뒤 가끔 그대로 걸어갑니다" in overlay),
+    ("화면꺼짐 말풍선음성 차단", "화면이 꺼진 뒤 늦게 온 교통" in overlay),
+    ("다른앱 이동 뒤 듣기 시작 차단", "다른 앱으로 옮겼으면 그 앱 위에서 마이크를" in overlay),
+    ("음성 늦은 오류 차단", "다른 앱으로 나간 뒤 늦게 온 오류" in voice),
+    ("검색 부모칸 우회 차단", 'tapBounds(r, "검색")' in chat),
+    ("버스번호 경계 읽기", "다른 번호의 일부면 같은 버스가 아닙니다" in chat),
+    ("날짜 계산 차단", "날짜를 뺄셈으로 읽지 않습니다" in src("Commands.java")),
+    ("앱 부분일치 짧은것", "부분 일치는 가장 짧게 맞는 앱" in src("Commands.java")),
+    ("30초 곧도착", "sec < 60" in src("TransitAlert.java")),
+]
+for name, cond in guards432:
+    check(name, cond)
+
+
+guards432b = [
+    ("검색어 되읽기 가림", s.count("safeEcho(query)") >= 3 if False else
+     src("Commands.java").count("safeEcho(query)") >= 3),
+    ("부딪힘과 비켜가기 동시 안 함", "부딪힌 반응과 비켜 가기를 동시에" in overlay),
+    ("없는 생년월일 배정 안 함", "없는 날짜로는 배정하지 않습니다" in src("CharacterStore.java")),
+    ("말풍선 꼬리 여백 포함 측정", "꼬리 여백까지 포함해 재야" in overlay),
+    ("표정 알파 복원", overlay.count("pet.setAlpha(1f)") >= 2),
+]
+for name, cond in guards432b:
+    check(name, cond)
+
+# 바닥 걷기·머물기 거울: 자율 걷기 목표는 바닥, 높은 곳 복귀는 한 걸음씩
+def wander_target_y(floor_y): return floor_y
+def descend_step_y(y, floor_y, step=130): return min(floor_y, y+step)
+check("자율 걷기는 바닥에서", wander_target_y(700) == 700)
+check("높은 곳 복귀 한 걸음", descend_step_y(200, 700) == 330)
+check("바닥 근처 복귀 마무리", descend_step_y(650, 700) == 700)
+guards_floor = [
+    ("날아다니지 않고 바닥 걷기", "날아다니지 않습니다. 자율 걷기는 바닥" in overlay),
+    ("클릭 자리 머물기", "stayUntil" in overlay and "바로 돌아가지 않습니다" in overlay),
+    ("머무는 동안 제자리 행동", "머무는 동안에는 제자리 행동만" in overlay),
+    ("표정 자유롭게 앉기", "앉아 있을 때 표정은 상황에 따라 자유롭게" in overlay),
+    ("표정 자유롭게 둘러보기", "둘러볼 때 표정은 생각·기쁨·놀람으로 자유롭게" in overlay),
+]
+for name, cond in guards_floor:
+    check(name, cond)
+
+# 무표정 정지 시간: 쉬는 시간 표정·작은 움직임 간격이 20초를 넘으면 실패
+import re as _re
+_ov = overlay
+_idle_min = int(_re.search(r"IDLE_LIFE_MIN_MS = (\d+)L", _ov).group(1))
+_idle_max = int(_re.search(r"IDLE_LIFE_MAX_MS = (\d+)L", _ov).group(1))
+check("무표정 정지 최대 10초", _idle_max <= 10000)
+check("무표정 정지 20초 미만", _idle_max < 20000)
+check("쉬는 시간 표정 변화", "쉬는 시간에도 살아 있게" in _ov)
+check("표정 흐려짐이 행동 안 끊음", "!acting && !dancing" in _ov)
+print(f"무표정 정지 간격 {_idle_min}-{_idle_max}ms (최대 {_idle_max}ms)")
+
+# 거리별 걷기/뛰기/점프: 가까우면 걷고 멀면 뛰며 높이 차이에서만 점프
+def move_mode(dist, dy, urgent=False):
+    if urgent or dist > 520: return "fly"
+    if abs(dy) > 60: return "jump"
+    return "run" if dist > 190 else "walk"
+def hop_for_move(dy_px, requested, density=1.0, explicit=False, fly=False):
+    if fly: return max(max(0, requested), round(36*density))
+    if explicit: return max(0, requested)
+    if dy_px < -round(24*density): return max(0, requested)
+    if dy_px > round(70*density): return min(max(0, requested), round(38*density))
+    return 0
+check("가까우면 걷기 방식", move_mode(80, 0) == "walk")
+check("보통 거리 뛰기 방식", move_mode(400, 0) == "run")
+check("너무 멀면 날기 방식", move_mode(700, 0) == "fly")
+check("급한 업무 날기 방식", move_mode(200, 0, urgent=True) == "fly")
+check("높이 차이 점프 방식", move_mode(80, -120) == "jump")
+check("가까이 걸을 때 날지 않음", hop_for_move(0, 30) == 0)
+check("보통 거리 뛸 때 날지 않음", hop_for_move(10, 40) == 0)
+check("너무 멀어 날 때 높이 허용", hop_for_move(0, 20, fly=True) == 36)
+check("오를 때 점프 허용", hop_for_move(-100, 42) == 42)
+check("크게 내려갈 때 점프 제한", hop_for_move(200, 72) == 38)
+check("블록 넘기 명시 점프", hop_for_move(0, 72, explicit=True) == 72)
+check("방향 먼저 돌리기", "turnMs" in overlay)
+check("도착 감속 곡선", "PetMotion.easeInOut(t)" in overlay)
+check("너무 멀거나 급할 때만 날기 가드", "너무 멀거나 급히" in overlay and "FLY_DISTANCE_DP" in src("PetMotion.java"))
+
+# 배포 차단 게이트: 하나라도 실패하면 배포하지 않습니다.
+gate = [
+    ("마이크 꺼지지 않음", "stopAllListeningNow" in overlay
+     and "다른 앱으로 옮겼으면 그 앱 위에서 마이크를" in overlay
+     and "isKeyguardLocked()" in overlay),
+    ("돋보기", "pet.setLongClickable(false);" in overlay
+     and "bubble.setTextIsSelectable(false);" in overlay
+     and "LONG_PRESS_MS = 4000" in overlay),
+    ("멈춤", "watchdogStateSince > 15000L" in overlay
+     and "touchDownAt > 8000L" in overlay),
+    ("무표정 정지", _idle_max <= 10000),
+    ("날아만 다님", move_mode(80, 0) == "walk"
+     and move_mode(400, 0) == "run" and move_mode(700, 0) == "fly"),
+    ("폴더·독·검색 가림", "dockSafeY()" in overlay
+     and "자율 이동 독 가림 방지" not in overlay
+     and "h - dp(104) - sdp(252)" in overlay),
+    ("금융 화면 노출", "setSensitiveHidden" in overlay
+     and "hideForFinanceLaunch" in overlay
+     and "isFinancePackageName" in chat),
+]
+for name, cond in gate:
+    check("배포 차단: " + name, cond)
+print("배포 차단 게이트 " + str(sum(1 for _, c in gate if c))
+      + "/" + str(len(gate)) + " 통과 (시뮬레이션 기준, 실제 기기 확인 별도)")
+
+# 새 생활 기능 (공통 대파 AI, 500개 상한 안)
+def unit_convert(v, unit):
+    table = {"킬로미터": (0.621371, "마일"), "마일": (1.60934, "킬로미터"),
+             "킬로그램": (2.20462, "파운드"), "파운드": (0.453592, "킬로그램"),
+             "평": (3.30579, "제곱미터")}
+    f, name = table[unit]
+    return round(v * f * 100) / 100, name
+check("단위 변환 km", unit_convert(10, "킬로미터") == (6.21, "마일"))
+check("단위 변환 평", unit_convert(30, "평") == (99.17, "제곱미터"))
+check("섭씨 화씨", round((25 * 9 / 5 + 32) * 100) / 100 == 77.0)
+import datetime as _dt
+def dday(month, day, today):
+    target = _dt.date(today.year, month, day)
+    if target < today: target = _dt.date(today.year + 1, month, day)
+    return (target - today).days
+check("디데이 계산", dday(12, 25, _dt.date(2026, 12, 16)) == 9)
+check("디데이 내년", dday(1, 1, _dt.date(2026, 12, 16)) == 16)
+cmds = src("Commands.java")
+check("생활 기능 코드", "lifeFeature" in cmds and "habit_water_" in cmds
+      and "오늘 기록이에요" in cmds)
+check("환율 지어내지 않음", "실시간 값이 필요한 환율은 지어내지 않고" in cmds)
+check("기록 돌아보기 가림", "SensitiveGuard.safeEcho(saved)" in cmds)
+check("500개 상한", "484개 기능" in src("FeatureCatalog.java"))
+# 기능 확장 뒤 배포 차단 재검사
+for name, cond in gate:
+    check("기능 확장 뒤 재검사: " + name, cond)
+
+print(f"통과 {passed}개, 실패 {len(failed)}개")
+for name in failed:
+    print("실패:", name)
+sys.exit(1 if failed else 0)

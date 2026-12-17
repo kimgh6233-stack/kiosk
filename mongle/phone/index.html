@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -10,10 +10,56 @@
   <meta name="theme-color" content="#000000">
   <meta name="description" content="동치미 앱 안 화면을 함께 다니는 캐릭터 딸기가 앱을 열어 주고, 폴더와 아이콘을 옮겨 주는 살아 있는 AI 펫">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="apple-touch-icon" href="icon-180.png?v=56">
+  <link rel="apple-touch-icon" href="icon-180.png?v=97">
   <title>동치미</title>
   <meta name="claude:search" content="휴대폰 화면을 돌아다니는 캐릭터가 있는 동치미 앱. 앱 이름을 말하거나 입력하면 딸기가 그 아이콘 자리로 가서 앱을 열어 주고, 표정이 여섯 가지로 바뀐다. 검은 바탕에 코랄 후드와 딥그린 부츠. 데스크 펫, 음성 비서와 비슷한 장난감.">
-  <link rel="stylesheet" href="app.css?v=56">
+  <link rel="stylesheet" href="app.css?v=97">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <script>
+    // 옛 캐시·서비스 워커가 옛 화면을 주면 새 코드가 안 뜬다.
+    // app.js보다 먼저 최신 버전을 확인해 다르면 캐시를 비우고 강제로 새로 받는다(세 번까지).
+    (function () {
+      var CURRENT = 108;
+      // app.js가 이 약속을 보고, 새 버전으로 갈아타는 중이면 옛 코드가 마이크를 켜지 않게 기다린다.
+      window.__dongchimiUpdateChecking = true;   // 확인이 끝날 때까지 마이크를 켜지 않는다(주황 점 방지)
+      window.__dongchimiUpdateCheck = new Promise(function (resolve) {
+        window.__dongchimiUpdateResolve = function (v) {
+          window.__dongchimiUpdateChecking = false;
+          resolve(v);
+        };
+      });
+      try {
+        // 확인이 느리다고 먼저 풀어 주면, 확인 중에 이름 호출을 켜 주황 점이 켜진다.
+        // 8초 안에 답이 없으면 확인 자체를 끊고 그때 푼다.
+        var ctrl = ('AbortController' in window) ? new AbortController() : null;
+        var abortTimer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) { /* 무시 */ } }, 8000)
+          : setTimeout(function () { window.__dongchimiUpdateResolve(false); }, 8000);   // 끊을 수 없는 옛 화면은 8초 뒤 확인을 포기한다
+        fetch('index.html?check=' + Date.now(), { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
+          .then(function (r) { return r.text(); }).then(function (t) {
+          if (abortTimer) clearTimeout(abortTimer);
+          var m = t.match(/app\.js\?v=(\d+)/);
+          if (!m || Number(m[1]) <= CURRENT) { window.__dongchimiUpdateResolve(false); return; }
+          window.__dongchimiUpdatePending = true;   // 새 버전이 있다: 갈아타기 전에는 옛 코드가 마이크를 켜지 않는다
+          try { window.dispatchEvent(new Event('dongchimi-update-pending')); } catch (e) { /* app.js가 아직 없으면 보류 약속으로 막힌다 */ }
+          var key = 'mongle.upd', prev = sessionStorage.getItem(key) || '';
+          var parts = prev.split(':'), tries = parts[0] === m[1] ? Number(parts[1] || 0) : 0;
+          if (tries >= 3) { window.__dongchimiUpdateResolve(true); return; }   // 못 갈아타도 옛 마이크는 켜지 않는다
+          window.__dongchimiUpdateResolve(true);   // 갈아타는 중: 이 화면에서는 마이크를 켜지 않는다
+          sessionStorage.setItem(key, m[1] + ':' + (tries + 1));
+          var done = function () {
+            var q = location.search ? location.search + '&' : '?';
+            location.replace(location.pathname + q + 'u=' + m[1] + '&t=' + Date.now());
+          };
+          var jobs = [];
+          if ('caches' in window) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
+          if ('serviceWorker' in navigator) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
+          Promise.all(jobs).then(done, done);
+        }).catch(function () { if (abortTimer) clearTimeout(abortTimer); window.__dongchimiUpdateResolve(false); });
+      } catch (e) { window.__dongchimiUpdateResolve(false); }
+    })();
+  </script>
 </head>
 <body>
   <div id="shot" aria-hidden="true"></div>
@@ -23,11 +69,12 @@
   </div>
   <div id="folder-thumbs" aria-hidden="true"></div>
   <header class="top">
-    <span class="name">동치미 <small id="pet-name-label" class="pet-name-label">딸기</small></span>
+    <span class="name">동치미 <small id="pet-name-label" class="pet-name-label">딸기 · 달결 · 000003</small></span>
   </header>
 
-  <div id="listen-state" role="status">계속 듣고 있어요 · "딸기야" 하고 불러 주세요</div>
+  <div id="listen-state" role="status">마이크 꺼져 있어요 · 딸기를 두 번 누르면 들어요</div>
   <main id="stage">
+    <div id="device-frame" aria-label="기기 화면 테스트" hidden></div>
     <section id="folder-overlay" aria-label="폴더" hidden>
       <div class="folder-backdrop" data-folder-close></div>
       <div class="folder-panel" role="dialog" aria-modal="true" aria-labelledby="folder-title">
@@ -44,7 +91,7 @@
       <p id="bubble-text"></p>
       <div id="bubble-actions"></div>
     </div>
-    <button id="pet" type="button" aria-label="캐릭터 부르기">
+    <button id="pet" type="button" aria-label="캐릭터 부르기" data-face="idle" data-view="front">
       <span class="shadow"></span>
       <span id="flip"><span id="hop"></span></span>
     </button>
@@ -67,8 +114,8 @@
         <li><b>딸기 부르기</b><span>“딸기야, 카카오톡 열어줘”처럼 말해 보세요.</span></li>
         <li><b>아이콘 누르기</b><span>딸기가 빠르게 가서 앱을 열어 줘요.</span></li>
         <li><b>꾹 눌러 옮기기</b><span>폴더와 아이콘을 끌어 새 자리에 놓을 수 있어요.</span></li>
-        <li><b>두 번 눌러 입력</b><span>딸기를 두 번 누르면 입력창이 나와요.</span></li>
-        <li><b>꾹 눌러 설정</b><span>딸기를 꾹 누르면 사진, 영상, 기억 지우기를 찾을 수 있어요.</span></li>
+        <li><b>두 번 눌러 듣기</b><span>딸기를 두 번 누르면 그 자리에서 듣기 시작해요.</span></li>
+        <li><b>4초 꾹 눌러 설정</b><span>딸기를 4초 이상 꾹 누르면 사진, 영상, 기억 지우기를 찾을 수 있어요.</span></li>
       </ol>
       <p class="hint">사진과 영상은 이 기기 안에서만 처리하고 밖으로 보내지 않아요. 마이크는 말로 부를 때 필요하며, 음성 인식은 기기나 브라우저 제공자의 서버로 전송될 수 있어요. 허용하지 않아도 아이콘을 눌러 쓸 수 있어요.</p>
       <div class="row">
@@ -86,7 +133,7 @@
         <h2>설정 <small id="ver" class="ver"></small></h2>
         <button id="close-settings" type="button" class="text-btn">닫기</button>
       </div>
-      <p class="hint">아이콘을 누르면 캐릭터가 빠르게 가서 열어 줘요. 폴더를 누르면 크게 열리고, 날짜 위젯은 캘린더로, 시간 위젯은 시계로 연결해요. 빈 곳을 누르면 듣기 시작하고, 딸기를 두 번 누르면 입력창이 나오고, 꾹 누르면 설정이 열려요. 앱에 들어가면 바로 계속 듣고 있어요.</p>
+      <p class="hint">아이콘을 누르면 캐릭터가 빠르게 가서 열어 줘요. 폴더를 누르면 크게 열리고, 날짜 위젯은 캘린더로, 시간 위젯은 시계로 연결해요. 빈 곳을 누르면 딸기가 그쪽으로 가서 톡 치고 머물고, 딸기를 두 번 누르면 그 자리에서 한 번 듣고, 4초 이상 꾹 누르면 설정이 열려요. 딸기는 만세·손 핥기·앉기·점프·두리번거리기·하품·기지개·손 흔들기를 스스로 해요. 마이크는 기본으로 꺼져 있어요.</p>
       <div class="quick-actions" aria-label="빠른 설정">
         <button class="file-btn primary" type="button" data-file-target="shot-file">사진 넣기</button>
         <button class="file-btn" type="button" data-file-target="video-file">영상 넣기</button>
@@ -107,6 +154,16 @@
       </div>
       <p class="hint">홈 화면을 캡처해 고르면 그 화면 그대로 바탕이 돼요. 위치를 바꾼 뒤에는 사진 한 장이나 영상만 다시 넣어 주세요. 아이폰이 실제 바탕화면을 스스로 보여 주지 않아서예요. 기억한 아이콘 그림과 이름으로 알아보고 자리만 자동으로 맞추고, 이름을 다시 묻지 않아요. 동치미 안에서는 폴더와 아이콘을 꾹 눌러 끌어 옮길 수 있어요. 폴더 속 아이콘을 밖으로 끌면 홈 화면에 단일 아이콘으로 놓고, 단일 아이콘을 폴더 위로 끌면 폴더에 넣어요.</p>
 
+      <p class="field-label section-gap">삼성 화면처럼 보기 (테스트)</p>
+      <p class="hint">실제 삼성 패드·폰·노트북이 없을 때, 동치미 화면 안에 그 기기처럼 보이는 틀을 그려 딸기가 그 안에서 다니는 모습을 확인해요. "패드 화면으로 보여줘", "삼성 폰처럼", "노트북 화면", "기기 화면 꺼줘"라고 말해도 돼요. 틀 안 아이콘은 테스트용이라 실제 앱이 열리지는 않아요. 삼성 컴퓨터 동치미 실제 앱은 아직 없어서, 노트북 틀은 보이는 모습 테스트일 뿐이에요.</p>
+      <div class="row" role="group" aria-label="기기 화면 고르기">
+        <button type="button" data-device-frame="galaxy-phone">삼성 폰</button>
+        <button type="button" data-device-frame="galaxy-pad">삼성 패드</button>
+        <button type="button" data-device-frame="laptop">노트북</button>
+        <button type="button" data-device-frame="">끄기</button>
+        <span id="device-frame-state" class="hint"></span>
+      </div>
+
       <p class="field-label section-gap">바탕화면 영상 가져오기</p>
       <p class="hint">동치미 앱 안 화면이 아니라 실제 바탕화면을 찍은 영상을 고르면, 폴더가 열린 큰 화면에서 아이콘을 선명하게 잘라 기억하고 폴더 이름과 앱 순서를 읽어 자동으로 맞춰요. 영상은 이 기기 안에서만 처리하고 밖으로 보내지 않아요. 읽은 내용은 아래에서 확인하고 고칠 수 있어요.</p>
       <div class="row">
@@ -120,7 +177,7 @@
       </div>
 
       <p class="field-label">내 캐릭터</p>
-      <p class="hint">동치미는 앱 이름이에요. 캐릭터 이름 기본값은 딸기예요. "딸기야"라고 부르면 대답해요. "몽글아"와 "동치미야"도 계속 알아들어요.</p>
+      <p class="hint">동치미는 앱 이름이에요. 캐릭터 이름 기본값은 딸기예요. "딸기야"나 "딸기아"라고 부르면 대답해요. "몽글아"와 "동치미야", "동치아"도 계속 알아들어요.</p>
       <div class="row">
         <input id="pet-name" class="text-field grow" type="text" maxlength="12" placeholder="캐릭터 이름 (기본: 딸기)" autocomplete="off">
         <button id="save-pet-name" type="button" class="primary">이름 저장</button>
@@ -169,8 +226,12 @@
       <p class="hint">키는 이 폰에만 저장되고, 대화할 때만 Claude(Anthropic) 서버로 전송돼요. 키가 없어도 앱 열기·검색·카톡 입력은 쓸 수 있어요.</p>
 
       <label class="switch"><input id="voice" type="checkbox"> 캐릭터 목소리로 대답</label>
-      <label class="switch"><input id="wake" type="checkbox"> 이름 부르면 대답 (항상 듣기)</label>
-      <p class="hint">앱에 들어가면 바로 계속 듣고, 끊기면 자동으로 다시 들어요. 아이폰이 마이크를 막으면 화면에 표시하니 한 번 눌러 주세요. 위쪽 마이크 표시(주황 점)가 계속 켜져 있어요.</p>
+      <label class="switch"><input id="wake" type="checkbox"> 이름 부르면 대답 (이름 호출, 기본 꺼짐)</label>
+      <p class="hint">기본은 꺼짐이에요. 앱을 열 때마다 꺼진 상태로 시작하고, 여기서 직접 켠 경우에만 이름 호출을 들어요. 앱을 나가거나 다른 앱으로 가면 마이크가 바로 꺼지고, 돌아와도 저절로 다시 켜지지 않아요. 다시 쓰려면 여기서 다시 켜거나 딸기를 두 번 눌러 주세요. 켠 동안에는 위쪽 마이크 표시(주황 점)가 켜져 있어요. 끄면 두 번 눌러 듣기만 돼요.</p>
+      <div class="row">
+        <button id="mic-off" type="button">마이크 완전히 끄기</button>
+        <span id="mic-off-state" class="hint">주황 점이 켜져 있으면 눌러 주세요. 이름 호출도 함께 꺼져요.</span>
+      </div>
       <div class="row">
         <button id="diag-run" type="button">음성 점검</button>
         <span class="hint">마이크·말 알아듣기·딸기 목소리를 하나씩 확인해요</span>
@@ -223,7 +284,7 @@
     </div>
   </section>
 
-  <script src="mongle-hood.js?v=56"></script>
-  <script type="module" src="app.js?v=56"></script>
+  <script src="mongle-hood.js?v=97"></script>
+  <script type="module" src="app.js?v=108"></script>
 </body>
 </html>

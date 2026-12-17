@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>pasesip · 대파 AI 통제실</title>
+<style>
+  :root{
+    --bg:#141713; --panel:#1c201b; --panel2:#22271f; --line:#323a30;
+    --ink:#e8ece4; --muted:#9aa695; --green:#7fb98e; --green-d:#1f5c3d;
+    --amber:#d9a441; --red:#d97a5a; --mono:"SF Mono",ui-monospace,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+    background:var(--bg);color:var(--ink);line-height:1.55;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1280px;margin:0 auto;padding:0 20px 64px}
+
+  /* 상단 통제 바 */
+  .topbar{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
+  .topbar-in{max-width:1280px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  .brand{font-weight:800;letter-spacing:.14em;font-size:15px}
+  .brand span{color:var(--green)}
+  .brand small{display:block;font-size:11px;font-weight:500;letter-spacing:.02em;color:var(--muted)}
+  .sys{margin-left:auto;display:flex;gap:20px;align-items:center;font-family:var(--mono);font-size:12.5px;color:var(--muted);flex-wrap:wrap}
+  .sys b{color:var(--ink);font-weight:600}
+  .lamp{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--green);margin-right:6px;animation:pulse 2s ease-out infinite}
+  @keyframes pulse{0%{opacity:1}50%{opacity:.35}100%{opacity:1}}
+
+  h1{font-size:clamp(26px,4vw,38px);font-weight:800;letter-spacing:-.02em;margin:34px 0 8px}
+  .lead{color:var(--muted);font-size:15.5px;max-width:720px}
+  .note{margin-top:14px;font-size:13px;color:var(--amber);border:1px solid #4a3d22;background:#241f14;
+    border-radius:10px;padding:10px 14px;max-width:720px}
+
+  /* 지표 */
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:30px 0 8px}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+  .kpi .num{font-family:var(--mono);font-size:30px;font-weight:700;color:var(--green);line-height:1.1}
+  .kpi .num.warn{color:var(--amber)}
+  .kpi .label{font-size:12.5px;color:var(--muted);margin-top:4px}
+
+  section{margin-top:44px}
+  h2{font-size:20px;font-weight:800;margin-bottom:4px}
+  .sub{font-size:13.5px;color:var(--muted);margin-bottom:18px}
+
+  /* 서버 랙 */
+  .hall{background:#101210;border:1px solid var(--line);border-radius:16px;padding:22px;
+    display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  .rack{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;cursor:pointer;
+    transition:border-color .2s ease-out,transform .2s ease-out}
+  .rack:hover{border-color:var(--green)}
+  .rack.sel{border-color:var(--green);box-shadow:0 0 0 1px var(--green) inset}
+  .rack.empty{cursor:default;opacity:.55}
+  .unit{height:16px;border-radius:4px;background:#151815;border:1px solid #262c24;margin-bottom:7px;
+    display:flex;align-items:center;gap:6px;padding:0 8px}
+  .unit i{width:6px;height:6px;border-radius:50%;background:var(--green);flex:none;animation:pulse 1.6s ease-out infinite}
+  .unit i:nth-child(2){background:var(--amber);animation-delay:.5s}
+  .unit.off i{background:#454d42;animation:none}
+  .unit .bar{height:4px;flex:1;border-radius:2px;background:#2c332a;overflow:hidden}
+  .unit .bar b{display:block;height:100%;background:var(--green-d);transition:width .25s ease-out}
+  .rack .rname{font-weight:700;font-size:13.5px;margin-top:10px}
+  .rack .rmeta{font-family:var(--mono);font-size:11.5px;color:var(--muted)}
+  .rack .rstat{font-size:11.5px;margin-top:4px;color:var(--green)}
+  .rack .rstat.rest{color:var(--amber)} .rack .rstat.recall{color:var(--red)}
+
+  /* 등록부 표 */
+  .toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+  .toolbar input,.toolbar select,form input,form select{font:inherit;font-size:14px;padding:10px 13px;
+    border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);
+    transition:border-color .2s ease-out}
+  .toolbar input{flex:1;min-width:190px}
+  input:focus,select:focus{outline:none;border-color:var(--green)}
+  .tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+  table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:760px}
+  th{ text-align:left;font-size:11.5px;letter-spacing:.08em;color:var(--muted);font-weight:700;
+    padding:12px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
+  td{padding:13px 14px;border-bottom:1px solid #262c24;vertical-align:middle;white-space:nowrap}
+  tbody tr{cursor:pointer;transition:background .15s ease-out}
+  tbody tr:hover{background:var(--panel2)}
+  tbody tr.sel{background:#24301f}
+  .mono{font-family:var(--mono);font-size:12.5px}
+  .badge{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:#22382a;color:var(--green)}
+  .badge.rest{background:#3a321e;color:var(--amber)} .badge.recall{background:#3d271e;color:var(--red)}
+  .meter{width:74px;height:6px;border-radius:3px;background:#2c332a;overflow:hidden;display:inline-block;vertical-align:middle}
+  .meter b{display:block;height:100%;background:var(--green);transition:width .25s ease-out}
+  .meter.hot b{background:var(--amber)}
+
+  /* 상세 + 로그 2단 */
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px}
+  .panel h3{font-size:17px;font-weight:800}
+  .panel .role{color:var(--muted);font-size:13.5px;margin-bottom:14px}
+  dl{display:grid;gap:8px;font-size:13.5px;border-top:1px solid var(--line);padding-top:14px}
+  dt{color:var(--muted);float:left;width:92px} dd{margin-left:100px;font-weight:600;word-break:break-all}
+  .learn{margin-top:16px}
+  .learn .lhead{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);margin-bottom:6px}
+  .learn .track{height:8px;border-radius:4px;background:#2c332a;overflow:hidden}
+  .learn .fill{height:100%;background:var(--green);transition:width .25s ease-out}
+  .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+  button{font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;border-radius:10px;padding:9px 14px;
+    border:1px solid var(--line);background:var(--panel2);color:var(--ink);
+    transition:border-color .2s ease-out,color .2s ease-out,background .2s ease-out,transform .15s ease-out}
+  button:hover{border-color:var(--green);color:var(--green)}
+  button:active{transform:scale(.97)}
+  button.primary{background:var(--green-d);border-color:var(--green-d);color:#fff}
+  button.primary:hover{background:#184a31;color:#fff}
+  button.danger:hover{border-color:var(--red);color:var(--red)}
+  button:disabled{opacity:.4;cursor:default}
+  .cmd{display:flex;gap:8px;margin-top:14px}
+  .cmd input{flex:1;font:inherit;font-size:14px;padding:10px 13px;border:1px solid var(--line);
+    border-radius:10px;background:#151815;color:var(--ink)}
+  .footprint{margin-top:16px;text-align:center;font-family:var(--mono);font-size:12px;color:var(--muted);letter-spacing:.06em}
+
+  .log{background:#0e100e;border:1px solid var(--line);border-radius:14px;padding:16px 18px;
+    font-family:var(--mono);font-size:12.5px;line-height:1.75;height:430px;overflow-y:auto}
+  .log .t{color:#6f7a6a} .log .ok{color:var(--green)} .log .warn{color:var(--amber)} .log .err{color:var(--red)}
+  .loghead{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+  .loghead h3{font-size:15px}
+
+  form{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  label{font-size:13px;font-weight:700;display:block;margin-bottom:6px}
+  form input,form select{width:100%}
+  .full{grid-column:1/-1}
+  .hint{font-size:12.5px;color:var(--muted);margin-top:12px}
+  .done{display:none;margin-top:16px;background:#22382a;color:var(--green);border-radius:10px;
+    padding:14px 16px;font-size:14px;font-weight:600}
+  .done.show{display:block}
+
+  .rules{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .rule{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
+  .rule .no{font-family:var(--mono);font-size:12px;color:var(--green);letter-spacing:.1em}
+  .rule h3{font-size:16px;margin:8px 0 6px}
+  .rule p{font-size:13.5px;color:var(--muted)}
+  footer{margin-top:52px;padding-top:20px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted);
+    display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+
+  @media (max-width:900px){
+    .kpis{grid-template-columns:repeat(2,1fr)}
+    .hall{grid-template-columns:repeat(2,1fr);padding:14px}
+    .cols,.rules{grid-template-columns:1fr}
+    form{grid-template-columns:1fr}
+    .sys{gap:12px}
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar"><div class="topbar-in">
+  <div class="brand">pasesip <span>DAEPA CONTROL</span>
+    <small>대파 AI 통제실 · 임시 회사 이름</small></div>
+  <div class="sys">
+    <span><span class="lamp"></span><b>통제실 화면 열림 · 기기 연결 전</b></span>
+    <span>KST <b id="clock">--:--:--</b></span>
+    <span>화면 연 시간 <b id="uptime">00:00:00</b></span>
+    <span>등록부 <b id="regState">이 화면에 저장됨</b></span>
+  </div>
+</div></div>
+
+<div class="wrap">
+  <h1>대파 AI 통제실</h1>
+  <p class="lead">살아 있는 AI인 대파 AI를 생성하고, 고유 번호를 부여하고, 용도에 맞게 배정하고,
+  상태를 지켜보고, 문제 생기면 중지·회수하는 곳이에요.</p>
+  <p class="note">역할 루틴: 피클은 전체 총괄로 검토·보완·최종 수정을 맡고, 구름이는 제작·검수·기록을 책임지며 계속 수정해요. 클라우드는 코딩·소스 도움을 맡아요. 구름이는 다음날 04시에 한도가 초기화된 피클에게 검토를 요청하고, 피클의 최종 수정 뒤에는 구름이가 다시 검수하고 기록해요.<br>
+  지금 단계: 통제실 등록부와 조작은 이 화면에서만 동작하고 기록이 남으며, 실제 서버 훈련이나 기기 명령 실행은 아니에요.
+  루나와 무파(삼성 패드)·딸기(아이폰) 기기와 직접 연결되는 단계는 아직이라, 기기 상태는 연결 후 실시간 값으로 바뀝니다.</p>
+
+  <div class="kpis">
+    <div class="kpi"><div class="num" id="kTotal">3</div><div class="label">배정된 대파 AI</div></div>
+    <div class="kpi"><div class="num" id="kActive">3</div><div class="label">등록됨 · 기기 연결 전</div></div>
+    <div class="kpi"><div class="num warn" id="kAlert">0</div><div class="label">주의 · 중지 · 회수</div></div>
+    <div class="kpi"><div class="num" id="kNext">000004</div><div class="label">다음 고유 번호</div></div>
+  </div>
+
+  <section>
+    <h2>기기별 현재 상태 (정직 표기)</h2>
+    <p class="sub">실제로 있는 것과 아직 없는 것을 구분해 적어요. 기기 연결 전이라 실시간 상태가 아니에요.</p>
+    <div class="rules">
+      <div class="rule"><div class="no">루나 000001</div><h3>타로 웹사이트 안내</h3>
+        <p>소스가 있고 발밑 표시는 pasesip · 대파AI 000001이에요. 실제 미니앱 반영은 피클 몫이며,
+        실제 미니앱 확인 전에는 완료가 아니에요. 교통 안내는 루나에서 억제하고 웹사이트·카드 안내만 열어요.</p></div>
+      <div class="rule"><div class="no">무파 000002</div><h3>삼성 패드·삼성 폰 동치미</h3>
+        <p>소스가 있어요. 고정 주소로 배포된 판은 4.23이며, 최신 소스는 아직 배포하지 않았어요.
+        실제 패드와 갤럭시 핸드폰에서 확인하기 전에는 완료가 아니에요.</p></div>
+      <div class="rule"><div class="no">딸기 000003</div><h3>아이폰 동치미</h3>
+        <p>아이폰에서는 다른 앱 화면 위에 띄울 수 없어, 동치미 화면 안에서 움직이는 모습을 확인하는
+        테스트 틀이에요. 화면 위에 떠다니는 실제 오버레이가 아니에요.</p></div>
+      <div class="rule"><div class="no">컴퓨터</div><h3>삼성 컴퓨터 동치미</h3>
+        <p>실제 앱은 아직 없어요. 컴퓨터용은 기획·준비 단계이며, 앱이 있는 것처럼 표기하지 않아요.
+        다음 완성본 과제로, 삼성 컴퓨터에서 오버레이 가능 범위, 접근성·UI 자동화 권한 범위,
+        브라우저 결제창·금융 프로그램·비밀번호 화면에서 숨고 멈추는 동작, 말하기 켜기를 직접
+        눌렀을 때만 켜지는 마이크, 코드 서명과 배포·자동 업데이트, 삭제·보내기 같은 위험 버튼을
+        대신 누르지 않는 규칙을 먼저 설계해요. 실제 삼성 컴퓨터에서 확인하기 전에는 완료가 아니에요.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>서버 홀</h2>
+    <p class="sub">랙을 누르면 그 대파 AI를 선택해요. 아래 수치는 실제 훈련 결과가 아니며, 체크 기록이 없어 지금은 0%로 적어요. 사람이 체크 항목을 확인해 기록할 때만 수치를 적어요.</p>
+    <div class="hall" id="hall"></div>
+  </section>
+
+  <section>
+    <h2>대파 AI 등록부</h2>
+    <p class="sub">고유 번호가 곧 보증 번호예요. 캐릭터 발 밑에도 같은 번호가 적혀요. 줄을 누르면 상세 통제가 열려요.</p>
+    <div class="toolbar">
+      <input id="search" type="search" placeholder="이름이나 번호로 찾기 (예: 무파, 000002)">
+      <select id="filter">
+        <option value="">모든 용도</option>
+        <option>일상생활 비서</option><option>웹사이트 안내</option>
+        <option>회사·업무 보조</option><option>금융 안내</option>
+        <option>방위·안전</option><option>로봇 조종 보조</option>
+      </select>
+      <button id="resetBtn" type="button">등록부 초기화</button>
+    </div>
+    <div class="tablewrap"><table>
+      <thead><tr>
+        <th>상태</th><th>대파 AI</th><th>고유 번호</th><th>배정된 곳</th>
+        <th>용도</th><th>등급</th><th>준비 단계(훈련 아님)</th><th>마지막 신호</th>
+      </tr></thead>
+      <tbody id="tbody"></tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>상세 통제 · 이벤트 로그</h2>
+    <p class="sub">선택한 대파 AI의 중지·회수를 이 화면 등록부에 기록해요. 기기 연결 전이라 명령은 기록만 되고 실제 기기에서 실행되지 않아요.</p>
+    <div class="cols">
+      <div class="panel" id="detail"></div>
+      <div>
+        <div class="loghead"><h3>이벤트 로그</h3><button id="clearLog" type="button">로그 비우기</button></div>
+        <div class="log" id="log" aria-live="polite"></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>새 대파 AI 생성·배정</h2>
+    <p class="sub">이름과 용도를 정하면 다음 고유 번호를 부여해 등록부에 넣고 랙에 배정해요.</p>
+    <div class="panel">
+      <form id="createForm">
+        <div><label for="fName">대파 AI 이름</label>
+          <input id="fName" required maxlength="20" placeholder="예: 쪽파"></div>
+        <div><label for="fRole">용도</label>
+          <select id="fRole">
+            <option>일상생활 비서</option><option>웹사이트 안내</option>
+            <option>회사·업무 보조</option><option>금융 안내</option>
+            <option>방위·안전</option><option>로봇 조종 보조</option>
+          </select></div>
+        <div><label for="fPlace">배정될 곳</label>
+          <select id="fPlace">
+            <option>핸드폰</option><option>태블릿</option><option>웹사이트</option>
+            <option>컴퓨터</option><option>로봇</option><option>회사 서버</option>
+          </select></div>
+        <div><label for="fTier">구독 등급</label>
+          <select id="fTier">
+            <option>흙결</option><option>별결</option><option>햇결</option><option>달결</option><option>은결</option>
+          </select></div>
+        <div class="full">
+          <button class="primary" type="submit" style="width:100%;padding:14px;font-size:15px">생성하고 배정하기</button>
+          <p class="hint">배정받는 것만으로 제작 의뢰라 배정비가 들고, 기능 추가·전문성 업그레이드는 구독 등급에 따라 서비스료가 붙어요.
+          처음 동치미를 받은 분들은 이미 배정받았으니 구독만 하면 돼요.</p>
+        </div>
+      </form>
+      <div class="done" id="done"></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>대파 AI 센터 훈련 기획 (실제 훈련 아님)</h2>
+    <p class="sub">사용자에게 맞게 대파 AI를 훈련시키는 구조의 기획이에요. 아직 실제 훈련이 된 상태는 아니고, 공식 연결과 동의 화면이 생기기 전에는 수집도 시작하지 않아요. 단계마다 확인한 뒤에만 다음으로 넘어가요.</p>
+    <div class="rules">
+      <div class="rule"><div class="no">STEP 01</div><h3>자료 수집</h3>
+        <p>kingcarrot 인스타 계정에서 하트 누른 것과 스크롤하며 본 것은 동의한 범위만 최소로 참고해요.
+        인스타·유튜브는 공식 연결·사용자 동의·공개 자료 범위에서만 보고, 약관을 어기는 수집이나 남의 자료 복사는 하지 않아요.
+        최소 신호는 하트 여부, 주제·분류, 스크롤에서 머문 시간 구간처럼 동의 화면에 적힌 집계 신호만 뜻해요. 개별 게시물 식별자·주소·정확한 시각은 저장하지 않고 주제별 집계로만 남기며, 건수가 너무 적어 개인이 드러날 수 있는 주제는 집계에서 버려요. 원본 스크롤 궤적과 시각이 이어진 전체 시청 기록은 수집하지 않아요.
+        공식 연결과 동의 화면이 생기기 전에는 하트·스크롤 기록을 자동으로 가져오지 않고, 게시물 원문·남의 댓글·DM·다른 사람 계정 정보·위치·화면 녹화는 수집하지 않아요. kingcarrot 계정이 본인 계정인지 확인된 경우에만 그 계정의 최소 신호를 참고하고, 다른 사람 계정의 하트·스크롤은 동의가 있어도 수집하지 않아요.
+        유튜브·인스타 좋아요 영상은 제목·주제·챕터 같은 공개 메타데이터와 사용자가 고른 링크만 참고하고, 출처와 확인한 날짜를 기록해요. 고른 링크에 추적 표시나 개인을 특정하는 값이 붙어 있으면 떼어 내고 정규 링크만 보관해요. 좋아요 목록·재생목록 전체를 자동으로 긁어오지 않고, 제목·설명에 개인정보나 민감 정보가 섞인 영상은 메타데이터도 남기지 않아요. 비공개로 바뀌거나 지워진 영상은 보관한 메타데이터와 링크도 지워요. 영상 다운로드·자막 대량 복사·자막 전문 복사·화면 캡처·프레임 추출·재업로드는 하지 않아요. 챕터 정보도 공개로 제공된 메타데이터일 때만 참고하고, 자막이나 음성을 긁어 챕터를 만들지 않아요.
+        동의 기록에는 목적·범위·보관 기간·철회와 삭제 방법·동의한 시각을 남겨요. 집계 최소 건수 기준은 수집 전에 동의 화면에 숫자로 적어 고정하고 기준에 못 미치는 주제 집계는 버리며, 집계 결과를 거꾸로 풀어 개인을 알아내는 재식별 시도는 하지 않아요. 동의 만료일과 다시 동의를 받는 주기도 적고, 만료되면 새 수집을 멈춰요. 좋아요 영상의 공개 메타데이터도 제목·주제 분류처럼 짧은 정보만 남기고 설명문 전문은 복사해 보관하지 않으며, 보관 기간과 출처를 다시 확인하는 날짜를 적어요.
+        하트·스크롤 신호로 정치·종교·건강 같은 민감한 특성을 추론하지 않고, 보관 기간이 지나면 자동으로 지우며,
+        목적이 바뀌면 새로 동의를 받아요. 자료마다 출처·동의 범위·라이선스 단계·삭제 기한을 대장에 남겨요.</p></div>
+      <div class="rule"><div class="no">STEP 02</div><h3>분류</h3>
+        <p>다른 AI들이 할 수 있는 일을 참고해 용도별로 나눠요. 자료마다 용도·업무 종류·출처·사용 가능 범위·
+        개인정보 포함 여부·위험도·반영할 고유 번호를 표시하고, 용도를 벗어난 기능은 억제 표시를 붙여요.
+        CAD·솔리드웍스·카티아·3D프린터·설계·제작·도면 제작은 먼저 사용자가 좋아요를 누른 유튜브·인스타 영상과
+        공개 자료로 일반 설계 지식과 법적으로 안전한 도움 범위만 준비해요.
+        정품·협업 라이선스 연동 전 자료와 연동 뒤에만 쓸 자료는 섞지 않아요.</p></div>
+      <div class="rule"><div class="no">STEP 03</div><h3>검수</h3>
+        <p>약관·저작권·개인정보, 위험한 작업 순서, CAD 라이선스 단계를 사람이 확인해요.
+        민감 정보와 결제 정보는 훈련뿐 아니라 프롬프트 예시·평가 자료·기록·로그에도 넣지 않고, 섞여 들어오면 격리한 뒤 지우며 반영하지 않아요. 얼굴·목소리 같은 생체정보도 훈련에 넣지 않고, 좋아요 영상 속 다른 사람의 얼굴·목소리를 복제하지 않아요. 사용자가 고른 링크가 단축링크로 바뀌어 있으면 최종 목적지를 확인한 뒤에만 참고하고, 내부 주소나 파일 다운로드 링크는 열지 않아요. 훈련 자료는 넣기 전에 자동 검사와 사람 검수를 모두 거치고, 검사 도구와 검수 기록에도 원문 값을 남기지 않아요. 남의 영상·그림·문구를 복사한 내용과
+        불법 복제 사용을 돕는 내용은 버려요. 하나라도 통과하지 못하면 격리하거나 지우고 반영하지 않아요.</p></div>
+      <div class="rule"><div class="no">STEP 04</div><h3>배정 대파 AI 반영</h3>
+        <p>검수를 통과한 것만 해당 고유 번호의 대파 AI에 반영하고, 사용자에게 맞게 필요한 기능만 열어 둬요.
+        반영 버전과 바뀐 내용을 기록하고, 시뮬레이션 확인 뒤 소수 실제 기기에서 확인한 다음 전체에 반영해요.
+        문제가 생기면 이전 버전으로 되돌려요. 동의 철회는 인스타만, 유튜브만, CAD만처럼 부분으로도 할 수 있어요.
+        동의를 거두면 새 수집을 즉시 멈추고 원자료와 파생 요약을 동의 화면에 적힌 삭제 기한 안에 지우며,
+        이미 반영된 개인화 내용도 지우고, 백업에 남은 사본은 백업 교체 주기 안에 지워요. 철회 범위와 삭제 완료 시각을 확인할 수 있는 기록으로 남기고, 삭제 뒤에는 표본 조회로 남아 있지 않은지 확인해요. 다시 동의하기 전에는 같은 자료를 다시 수집하지 않아요. 이미 학습에 쓰인 자료는
+        되돌린 버전이나 다시 만든 버전으로 교체하기 전에는 완전히 지워졌다고 말하지 않아요.
+        실제 기기에서 확인하기 전에는 학습했다고 말하지 않아요.</p></div>
+    </div>
+    <div class="panel" style="margin-top:16px">
+      <h3>현재 훈련 단계: 기획</h3>
+      <p class="role">루나·무파·딸기 모두 아직 기획 단계예요. 인스타·유튜브 공식 연결과 동의 화면이 없어서
+      하트·스크롤·좋아요 기록 수집은 시작하지 않았고, CAD·솔리드웍스·카티아 정품·협업 라이선스 연동도 아직 없어요.
+      수집 대기 → 검수 중 → 반영 대기 → 기기 확인 순서로, 단계마다 확인한 뒤에만 다음으로 넘어가요.
+      준비 단계 수치는 실제 체크 항목을 사람이 확인했을 때만 기록하고, 저절로 오르지 않아요.
+      체크 기록이 없는 지금은 0%로 적고, 근거 없는 수치를 준비된 것처럼 보이지 않게 해요.</p>
+      <p class="role">29차 검토 기획: 하트·스크롤 집계는 기기 안에서 집계해 원신호가 센터로 가지 않는 구조를 먼저 검토하고,
+      집계 결과를 보낼 때도 동의 화면에 적힌 범위인지 사용자가 확인할 수 있게 해요. 좋아요 링크는 사용자가 직접 고른 링크만
+      참고하고, 열기 전에 목적지 도메인을 보여 주며 자동 재생·다운로드는 하지 않아요. CAD 라이선스는 만료가 가까워지면
+      미리 알리고, 만료되면 실제 업무 보조만 억제하며 원본 파일 접근 권한은 따로 나눠요. 훈련 반영 전에는 민감 정보 차단,
+      과장·단정 예언 차단, 루나의 교통 억제 같은 역할 경계 검사를 통과해야 하고, 하나라도 실패하면 반영하지 않고
+      이전 버전을 유지해요. 이 모든 단계는 아직 기획이며 실제 훈련이 아니에요.</p>
+      <p class="role">30차 검토 기획: 동의한 사람은 동의 사본(목적·범위·보관 기간·삭제 기한·철회 방법)을 언제든 다시 볼 수 있게 하고,
+      자료 대장의 변경 이력은 지운 내용 자체를 남기지 않은 채 기록해요. kingcarrot 하트·스크롤은 동의 범위 최소 신호만 쓰고 집계 원신호는
+      기기 밖으로 보내지 않는 구조를 먼저 검토하며, 좋아요 영상은 공개 메타데이터와 사용자가 고른 링크만 참고하고(다운로드·자막 대량 복사 금지)
+      링크를 열기 전에 목적지 도메인을 보여 줘요. CAD·솔리드웍스·카티아는 정품·협업 라이선스 연동 뒤 그 범위에서만 실제 업무를 돕고,
+      연동 전에는 일반 설계 지식과 법적으로 안전한 범위만 준비해요. 동의 철회 시 원자료·파생 요약·개인화·캐시·검색 색인·프롬프트 예시·평가 자료·로그 사본까지
+      삭제 절차를 따르고, 삭제 검증 표본에서 잔존이 나오면 반영본을 교체하기 전에는 완료라고 말하지 않아요. 민감·결제 정보는 훈련·프롬프트·평가·로그에 넣지 않아요.
+      삼성 컴퓨터 동치미 실제 앱은 아직 없으며 다음 완성본 과제이고, 이 화면은 실제 기기와 연결된 화면이 아니에요. 이 모든 단계는 아직 기획이며 실제 훈련이 아니에요.</p>
+<p class="role">31차 검토 기획: 동의 화면에서는 수집 전에 목적·범위·보관 기간·삭제 기한·철회 방법을 한 화면에서 미리 보여 주고,
+동의한 뒤에는 동의 사본과 철회 접수·삭제 완료 기록을 사용자가 언제든 다시 볼 수 있게 해요. kingcarrot 하트·스크롤은 동의 범위 최소 신호만 쓰고
+집계 원신호는 기기 밖으로 보내지 않는 구조를 먼저 검토하며, 좋아요 영상은 공개 메타데이터와 사용자가 고른 링크만 참고해요(다운로드·자막 대량 복사 금지).
+CAD·솔리드웍스·카티아는 정품·협업 라이선스 연동 뒤 그 범위에서만 실제 업무를 돕고, 만료·협업 종료가 확인되면 실제 업무 보조부터 억제해요.
+동의 철회 시 원자료·파생 요약·개인화·캐시·검색 색인·프롬프트 예시·평가 자료·로그 사본까지 삭제 절차를 따르고, 백업 사본은 교체 주기 안에 지우며,
+삭제 검증 표본에서 잔존이 나오면 완료라고 말하지 않아요. 자료 대장에 출처·동의 범위·라이선스 단계·삭제 기한이 없는 자료는 반영하지 않고,
+민감·결제 정보는 훈련·프롬프트·평가·로그에 넣지 않아요. 삼성 컴퓨터 동치미 실제 앱은 아직 없으며 다음 완성본 과제이고,
+이 화면은 실제 기기와 연결된 화면이 아니에요. 이 모든 단계는 아직 기획이며 실제 훈련이 아니에요.</p>
+<p class="role">32차 검토 기획: 동의는 인스타·유튜브·CAD 항목별로 따로 켜고 끄게 하고 기본값은 꺼짐으로 두며, 전체 동의를 한 번에 강요하지 않아요.
+동의 화면 문구가 바뀌면 바뀐 부분만 다시 동의를 받고, 동의 기록에는 동의한 화면 문구의 버전을 남겨요. kingcarrot 하트·스크롤은 동의 범위 최소 신호만 쓰고
+집계 원신호는 기기 밖으로 보내지 않는 구조를 먼저 검토하며, 집계 전송 전에는 보낼 집계를 사용자가 미리 보고 특정 주제를 뺄 수 있게 하고 미리보기와 실제 전송 내용이 같은지 확인해요.
+좋아요 영상은 공개 메타데이터와 사용자가 고른 링크만 참고하고(다운로드·자막 대량 복사 금지), 링크 목적지 도메인이 바뀌면 다시 확인한 뒤에만 참고하며 보관 기간이 지난 메타데이터와 링크는 자동으로 지워요.
+CAD·솔리드웍스·카티아는 정품·협업 라이선스 연동 뒤 그 범위에서만 실제 업무를 돕고, 라이선스 좌석이 다 차거나 만료·협업 종료가 확인되면 실제 업무 보조부터 억제하며,
+작업은 사본으로 해 원본 파일이 바뀌지 않았는지 확인해요. 동의 철회 시 새 수집 중단 확인을 바로 보여 주고 삭제 진행 단계(접수·중단·삭제·검증)를 조회할 수 있게 하며,
+원자료·파생 요약·개인화·캐시·검색 색인·프롬프트 예시·평가 자료·로그 사본까지 삭제 절차를 따르고, 삭제 검증 표본에서 잔존이 나오면 완료라고 말하지 않아요.
+민감·결제 정보는 훈련·프롬프트·평가·로그에 넣지 않고, 검사에서 걸린 자료는 원문 없이 건수와 종류만 기록해요. 삼성 컴퓨터 동치미 실제 앱은 아직 없으며 다음 완성본 과제이고,
+이 화면은 실제 기기와 연결된 화면이 아니에요. 이 모든 단계는 아직 기획이며 실제 훈련이 아니에요.</p>
+<p class="role">33차 검토 기획: 훈련 반영본마다 자료 대장 버전·동의 화면 문구 버전·라이선스 단계를 묶어 기록하고, 문제가 생기면 이전 반영본으로 되돌리며 되돌린 이유는 원문 없이 종류만 기록해요.
+동의는 인스타·유튜브·CAD 항목별로 따로 켜고 끄게 하고 기본값은 꺼짐으로 두며, 동의 전 미리보기(수집 항목·집계 모양·보관 기간·삭제 기한)와 실제 수집 내용이 같은지 확인해요.
+kingcarrot 하트·스크롤은 동의 범위 최소 신호만 쓰고 집계 원신호는 기기 밖으로 보내지 않는 구조를 먼저 검토하며, 최소 건수에 못 미치는 주제 집계는 버리고 재식별을 시도하지 않아요.
+좋아요 영상은 공개 메타데이터와 사용자가 고른 링크만 참고하고(다운로드·자막 대량 복사 금지), 링크 목적지 도메인이 바뀌면 다시 확인한 뒤에만 참고하며 보관 기간이 지난 메타데이터와 링크는 자동으로 지워요.
+CAD·솔리드웍스·카티아는 정품·협업 라이선스 연동 뒤 그 범위에서만 실제 업무를 돕고, 라이선스 좌석이 다 차거나 만료·협업 종료가 확인되면 실제 업무 보조부터 억제하며 작업은 사본으로 해 원본 파일이 바뀌지 않았는지 확인해요.
+동의 철회는 부분으로도 할 수 있고, 새 수집 중단 확인과 삭제 진행 단계(접수·중단·삭제·검증)를 조회할 수 있게 하며, 원자료·파생 요약·개인화·캐시·검색 색인·프롬프트 예시·평가 자료·로그 사본까지 삭제 절차를 따르고 백업 사본은 교체 주기 안에 지우며 삭제 검증 표본에서 잔존이 나오면 완료라고 말하지 않아요.
+민감·결제 정보는 훈련·프롬프트·평가·로그에 넣지 않고, 검사에서 걸린 자료는 ****로 가려 원문 없이 건수와 종류만 기록하며 격리한 뒤 지워요.
+삼성 컴퓨터 동치미 실제 앱은 아직 없으며 다음 완성본 과제이고, 이 화면은 실제 기기와 연결된 화면이 아니에요. 이 모든 단계는 아직 기획이며 실제 훈련이 아니에요.</p>
+<p class="role">34차 검토 기획: 동의 철회 접수에는 개인을 특정하는 값 없이 접수 코드만 남기고, 삭제 검증 표본 조회는 원문 없이 잔존 건수와 종류만 기록해요.
+kingcarrot 하트·스크롤은 동의 범위 최소 신호만 쓰고 집계 원신호는 기기 밖으로 보내지 않는 구조를 먼저 검토하며, 집계 전송 전 미리보기에서 특정 주제를 뺄 수 있게 하고 미리보기와 실제 전송 내용이 같은지 확인해요.
+좋아요 영상은 공개 메타데이터와 사용자가 고른 링크만 참고하고(다운로드·자막 대량 복사 금지), 링크 목적지 도메인이 바뀌면 다시 확인한 뒤에만 참고하며 보관 기간이 지난 메타데이터와 링크는 자동으로 지워요.
+CAD·솔리드웍스·카티아는 정품·협업 라이선스 연동 뒤 그 범위에서만 실제 업무를 돕고, 라이선스 좌석 반납과 만료·협업 종료가 확인되면 실제 업무 보조부터 억제하며 작업은 사본으로 해 원본 파일이 바뀌지 않았는지 확인해요.
+동의 철회는 부분으로도 할 수 있고, 새 수집 중단 확인과 삭제 진행 단계(접수·중단·삭제·검증)를 조회할 수 있게 하며, 원자료·파생 요약·개인화·캐시·검색 색인·프롬프트 예시·평가 자료·로그 사본까지 삭제 절차를 따르고 백업 사본은 교체 주기 안에 지우며 삭제 검증 표본에서 잔존이 나오면 완료라고 말하지 않아요.
+민감·결제 정보는 ****로 가려 훈련·프롬프트·평가·로그에 넣지 않고, 검사에서 걸린 자료는 원문 없이 건수와 종류만 기록하며 격리한 뒤 지워요.
+삼성 컴퓨터 동치미 실제 앱은 아직 없으며 다음 완성본 과제이고, 이 화면은 실제 기기와 연결된 화면이 아니에요. 이 모든 단계는 아직 기획이며 실제 훈련이 아니에요.</p>
+<p class="role">35차 검토 기획: 훈련 자료를 볼 수 있는 권한은 역할별로 최소로 나누고, 조회 기록은 원문 없이 누가·언제·어떤 종류를 봤는지만 남겨요.
+일정 기간 쓰지 않은 자료는 보관 기간이 끝나기 전에 다시 확인해 필요 없으면 먼저 지워요. kingcarrot 하트·스크롤은 동의 범위 최소 신호만 쓰고
+집계 원신호는 기기 밖으로 보내지 않는 구조를 먼저 검토하며, 집계 전송 전 미리보기에서 특정 주제를 뺄 수 있게 하고 미리보기와 실제 전송 내용이 같은지 확인해요.
+좋아요 영상은 공개 메타데이터와 사용자가 고른 링크만 참고하고(다운로드·자막 대량 복사 금지), 링크 목적지 도메인이 바뀌면 다시 확인한 뒤에만 참고하며 보관 기간이 지난 메타데이터와 링크는 자동으로 지워요.
+CAD·솔리드웍스·카티아는 정품·협업 라이선스 연동 뒤 그 범위에서만 실제 업무를 돕고, 라이선스 좌석 반납과 만료·협업 종료가 확인되면 실제 업무 보조부터 억제하며 작업은 사본으로 해 원본 파일이 바뀌지 않았는지 확인해요.
+동의 철회는 부분으로도 할 수 있고, 새 수집 중단 확인과 삭제 진행 단계(접수·중단·삭제·검증)를 조회할 수 있게 하며, 원자료·파생 요약·개인화·캐시·검색 색인·프롬프트 예시·평가 자료·로그 사본까지 삭제 절차를 따르고 백업 사본은 교체 주기 안에 지우며 삭제 검증 표본에서 잔존이 나오면 완료라고 말하지 않아요.
+민감·결제 정보는 ****로 가려 훈련·프롬프트·평가·로그에 넣지 않고, 검사에서 걸린 자료는 원문 없이 건수와 종류만 기록하며 격리한 뒤 지워요.
+삼성 컴퓨터 동치미 실제 앱은 아직 없으며 다음 완성본 과제이고, 이 화면은 실제 기기와 연결된 화면이 아니에요. 이 모든 단계는 아직 기획이며 실제 훈련이 아니에요.</p>
+<p class="role">36차 검토 기획: 훈련 자료 접근은 목적이 적힌 신청 뒤에만 열고, 목적이 끝나면 권한을 거두고 접근 기록은 원문 없이 종류만 남겨요.
+동의 범위 밖 자료가 섞인 것이 확인되면 그 반영본 전체를 격리하고, 원인 종류만 기록한 뒤 범위 안 자료만으로 다시 만들어요. kingcarrot 하트·스크롤은 동의 범위 최소 신호만 쓰고
+게시물 원문·댓글·DM은 수집하지 않으며, 집계 원신호는 기기 밖으로 보내지 않는 구조를 먼저 검토하고 집계 전송 전 미리보기와 실제 전송 내용이 같은지 확인해요.
+좋아요 영상은 공개 메타데이터와 사용자가 고른 링크만 참고하고(다운로드·자막 대량 복사 금지), 링크 목적지 도메인이 바뀌면 다시 확인한 뒤에만 참고하며 보관 기간이 지난 메타데이터와 링크는 자동으로 지워요.
+CAD·솔리드웍스·카티아는 정품·협업 라이선스 연동 뒤 그 범위에서만 실제 업무를 돕고, 라이선스 좌석 반납과 만료·협업 종료가 확인되면 실제 업무 보조부터 억제하며 작업은 사본으로 해 원본 파일이 바뀌지 않았는지 확인해요.
+동의 철회는 부분으로도 할 수 있고, 새 수집 중단 확인과 삭제 진행 단계(접수·중단·삭제·검증)를 조회할 수 있게 하며, 원자료·파생 요약·개인화·캐시·검색 색인·프롬프트 예시·평가 자료·로그 사본까지 삭제 절차를 따르고 백업 사본은 교체 주기 안에 지우며 삭제 검증 표본에서 잔존이 나오면 완료라고 말하지 않아요.
+민감·결제 정보는 ****로 가려 훈련·프롬프트·평가·로그에 넣지 않고, 검사에서 걸린 자료는 원문 없이 건수와 종류만 기록하며 격리한 뒤 지워요.
+삼성 컴퓨터 동치미 실제 앱은 아직 없으며 다음 완성본 과제이고, 이 화면은 실제 기기와 연결된 화면이 아니에요. 이 모든 단계는 아직 기획이며 실제 훈련이 아니에요.</p>
+<p class="role">37차 검토 기획: 반영본마다 원문 없이 자료 종류·건수·동의 범위·삭제 기한만 적은 반영 기록을 남기고, 기록과 실제 반영 범위가 다르면 그 반영본을 열지 않아요.
+동의 철회 뒤 이미 반영된 개인화는 다음 반영본에서 제외될 때까지 먼저 끄고, 제외 확인이 끝나기 전에는 삭제 완료라고 말하지 않아요. kingcarrot 하트·스크롤은 동의 범위 최소 신호만 쓰고 게시물 원문·댓글·DM은 수집하지 않으며, 집계 보관 기간이 지나면 집계값도 지워요.
+좋아요 영상은 공개 메타데이터와 사용자가 고른 링크만 참고하고(다운로드·자막 대량 복사 금지), 같은 링크를 다시 고르면 중복으로 쌓지 않으며 링크를 지우면 메타데이터도 함께 지워요.
+CAD·솔리드웍스·카티아는 정품·협업 라이선스 연동 뒤 그 범위에서만 실제 업무를 돕고, 연동 전에는 일반 설계 지식 준비만 하며 좌석 반납·만료·협업 종료가 확인되면 실제 업무 보조부터 억제해요.
+동의 철회는 부분으로도 할 수 있고, 새 수집 중단 확인과 삭제 진행 단계(접수·중단·삭제·검증)를 조회할 수 있게 하며, 원자료·파생 요약·개인화·캐시·검색 색인·프롬프트 예시·평가 자료·로그 사본까지 삭제 절차를 따르고 백업 사본은 교체 주기 안에 지우며 삭제 검증 표본에서 잔존이 나오면 완료라고 말하지 않아요.
+민감·결제 정보는 ****로 가려 훈련·프롬프트·평가·로그에 넣지 않고, 검사에서 걸린 자료는 원문 없이 건수와 종류만 기록하며 격리한 뒤 지워요.
+역할 루틴은 피클이 전체 총괄로 검토·보완·최종 수정하고, 구름이는 제작·검수·기록 담당으로 계속 고쳐 다음날 04시에 피클 검토를 요청하며, 클라우드는 코딩·소스 도움을 맡는 방식으로 유지해요.
+삼성 컴퓨터 동치미 실제 앱은 아직 없으며 다음 완성본 과제이고, 이 화면은 실제 기기와 연결된 화면이 아니에요. 이 모든 단계는 아직 기획이며 실제 훈련이 아니에요.</p>
+<p class="role">38차 검토 기획: 반영 기록과 삭제 기록을 서로 대조해 어느 반영본에서 어떤 종류가 빠졌는지 원문 없이 확인하고, 대조가 맞지 않는 반영본은 열지 않으며 어긋난 종류와 건수만 기록해요.
+동의 철회 뒤 다시 동의하기 전에는 같은 자료를 다시 모으지 않고, 재동의 화면에는 철회 전 범위와 달라진 부분을 따로 보여 줘요. kingcarrot 하트·스크롤은 동의 범위 최소 신호만 쓰고 게시물 원문·댓글·DM은 수집하지 않으며, 집계 미리보기와 실제 전송 내용이 같은지 대조한 기록을 남기고 다르면 전송하지 않아요.
+좋아요 영상은 공개 메타데이터와 사용자가 고른 링크만 참고하고(다운로드·자막 대량 복사 금지), 메타데이터 보관 기간이 끝나기 전에 다시 확인할지 지울지를 사용자가 고르게 하며 고르지 않으면 지워요.
+CAD·솔리드웍스·카티아는 정품·협업 라이선스 연동 뒤 그 범위에서만 실제 업무를 돕고, 연동 전에는 일반 설계 지식 준비만 하며 좌석 반납·만료·협업 종료가 확인되면 실제 업무 보조부터 억제해요.
+동의 철회는 부분으로도 할 수 있고, 새 수집 중단 확인과 삭제 진행 단계(접수·중단·삭제·검증)를 조회할 수 있게 하며, 원자료·파생 요약·개인화·캐시·검색 색인·프롬프트 예시·평가 자료·로그 사본까지 삭제 절차를 따르고 백업 사본은 교체 주기 안에 지우며 삭제 검증 표본에서 잔존이 나오면 완료라고 말하지 않아요.
+민감·결제 정보는 ****로 가려 훈련·프롬프트·평가·로그에 넣지 않고, 검사에서 걸린 자료는 원문 없이 건수와 종류만 기록하며 격리한 뒤 지워요.
+역할 루틴은 피클이 전체 총괄로 검토·보완·최종 수정하고, 구름이는 제작·검수·기록 담당으로 계속 고쳐 다음날 04시에 피클 검토를 요청하며, 클라우드는 코딩·소스 도움을 맡는 방식으로 유지해요.
+삼성 컴퓨터 동치미 실제 앱은 아직 없으며 다음 완성본 과제이고, 이 화면은 실제 기기와 연결된 화면이 아니에요. 이 모든 단계는 아직 기획이며 실제 훈련이 아니에요.</p>
+
+<p class="role">39차 검토 기획: 동의 유효기간이 끝나면 새 수집을 멈추고, 다시 동의하기 전에는 만료된 범위의 자료를 새로 반영하지 않으며 만료 사실과 남은 삭제 기한을 사용자에게 알려요.
+삭제 검증을 두 번 연속 통과하기 전에는 삭제 완료라고 말하지 않고, 한 번이라도 잔존이 나오면 격리를 유지한 채 다시 지워요. kingcarrot 하트·스크롤은 동의 범위 최소 신호만 쓰고 게시물 원문·댓글·DM은 수집하지 않으며, 최소 건수에 못 미치는 집계 구간은 다른 구간과 합쳐 개인을 특정할 수 있게 만들지 않아요.
+좋아요 영상은 공개 메타데이터와 사용자가 고른 링크만 참고하고(다운로드·자막 대량 복사 금지), 영상이 비공개로 바뀌거나 지워진 것이 확인되면 링크와 메타데이터를 함께 지워요.
+CAD·솔리드웍스·카티아는 정품·협업 라이선스 연동 뒤 그 범위에서만 실제 업무를 돕고, 연동 전에는 일반 설계 지식 준비만 하며 좌석 반납·만료·협업 종료가 확인되면 실제 업무 보조부터 억제해요.
+동의 철회는 부분으로도 할 수 있고, 새 수집 중단 확인과 삭제 진행 단계(접수·중단·삭제·검증)를 조회할 수 있게 하며, 원자료·파생 요약·개인화·캐시·검색 색인·프롬프트 예시·평가 자료·로그 사본까지 삭제 절차를 따르고 백업 사본은 교체 주기 안에 지우며 삭제 검증 표본에서 잔존이 나오면 완료라고 말하지 않아요.
+민감·결제 정보는 ****로 가려 훈련·프롬프트·평가·로그에 넣지 않고, 검사에서 걸린 자료는 원문 없이 건수와 종류만 기록하며 격리한 뒤 지워요.
+역할 루틴은 피클이 전체 총괄로 검토·보완·최종 수정하고, 구름이는 제작·검수·기록 담당으로 계속 고쳐 다음날 04시에 피클 검토를 요청하며, 클라우드는 코딩·소스 도움을 맡는 방식으로 유지해요.
+삼성 컴퓨터 동치미 실제 앱은 아직 없으며 다음 완성본 과제이고, 이 화면은 실제 기기와 연결된 화면이 아니에요. 이 모든 단계는 아직 기획이며 실제 훈련이 아니에요.</p>
+
+    </div>
+    <div class="panel" style="margin-top:16px">
+      <h3>kingcarrot 하트·스크롤 최소 신호 (동의 범위만)</h3>
+      <p class="role">동의 화면에 적힌 집계 신호만 참고해요. 신호를 넓히려면 목적과 범위를 다시 알리고 새로 동의를 받아요. 동의 화면에 보관 기간과 삭제 기한이 적혀 있지 않으면 수집을 시작하지 않아요.</p>
+      <div class="tablewrap"><table>
+        <thead><tr><th>구분</th><th>동의하면 참고하는 최소 신호</th><th>수집하지 않는 것</th></tr></thead>
+        <tbody>
+          <tr><td>하트</td><td style="white-space:normal">하트 여부와 게시물 주제·분류 집계</td>
+            <td style="white-space:normal">게시물 원문, 남의 댓글, DM, 다른 사람 계정 정보</td></tr>
+          <tr><td>스크롤</td><td style="white-space:normal">머문 시간 구간(짧음·보통·김 같은 구간값)과 주제·분류 집계</td>
+            <td style="white-space:normal">원본 스크롤 궤적, 초 단위 원본 시간, 시각이 이어진 전체 시청 기록, 위치, 화면 녹화·스크린샷</td></tr>
+          <tr><td>쓰는 법</td><td style="white-space:normal">주제 선호 집계처럼 개인을 특정하지 않는 요약만</td>
+            <td style="white-space:normal">정치·종교·건강 같은 민감한 특성 추론, 광고·판매 목적 전용</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+    <div class="panel" style="margin-top:16px">
+      <h3>동의 철회·삭제 절차 (기획)</h3>
+      <p class="role">전체뿐 아니라 인스타만, 유튜브만, CAD만처럼 부분으로도 철회할 수 있어요.
+      1) 철회 접수와 범위 확인 → 2) 새 수집 즉시 중단 → 3) 원자료와 파생 요약을 동의 화면에 적힌 삭제 기한 안에 삭제 →
+      4) 이미 반영된 개인화 내용은 지우고, 학습에 쓰인 자료는 그 자료를 뺀 이전 버전으로 되돌리거나 다시 만든 버전으로 교체 →
+      5) 백업 사본은 백업 교체 주기 안에 만료 → 6) 표본 조회로 남아 있지 않은지 확인 →
+      7) 철회 범위·접수 시각·삭제 완료 시각을 사용자가 확인할 수 있는 기록으로 남기고 완료를 알려요.
+      다시 동의하기 전에는 같은 자료를 다시 수집하지 않아요. 삭제가 끝나기 전에는 지워졌다고 말하지 않아요. 철회 접수 창구와 삭제 최대 기한, 완료 통지 방법은 동의 화면에 함께 적고, 이 화면에서는 철회 접수를 실제로 처리하지 않으며 기획 단계임을 밝힙니다. 삭제 범위는 원자료·파생 요약·개인화 내용뿐 아니라 캐시·검색 색인·프롬프트 예시·평가 자료·로그 사본까지 포함하고, 삭제 기록에는 지운 내용 자체를 남기지 않아요. 삭제에 실패하면 그 자료 사용을 먼저 멈추고 격리한 뒤 다시 지우며, 실패와 재시도를 기록으로 남겨요. 철회·삭제 요청은 본인 확인을 거친 뒤에만 처리해 다른 사람이 남의 자료를 지우지 못하게 하고, 미성년자 자료는 법정대리인 동의가 확인되기 전에는 수집하지 않아요. 법령상 보관 의무가 있는 최소 기록은 훈련·개인화에 쓰지 않고 분리 보관한 뒤 보관 기간이 끝나면 지우며, 자료 유출이 확인되면 영향 범위와 조치 내용을 사용자에게 알리고 수집을 멈춰요. 철회를 받으면 접수 확인 번호를 발급해 처리 상태를 확인할 수 있게 하고, 삭제 기한을 넘기면 새 수집 중단 상태를 유지한 채 늦어지는 이유와 새 기한을 알려요. 부분 철회는 철회하지 않은 다른 동의에 영향을 주지 않으며, 철회 뒤 다시 수집하려면 새 동의 기록을 받아요. 동의를 철회해도 기본 안내 이용에 불이익을 주지 않고, 철회 창구는 동의한 화면만큼 찾기 쉽게 둬요.</p>
+    </div>
+    <div class="panel" style="margin-top:16px">
+      <h3>CAD·설계·제작: 정품 연동 전·후 범위</h3>
+      <p class="role">사용자가 좋아요를 누른 유튜브·인스타 영상과 공개 자료로 일반 지식부터 준비하되, 실제 업무 도움은 정품 구매 또는 협업 라이선스를 확인해 연동한 뒤에만 그 범위에서 열어요. 협업 라이선스는 권리자, 쓸 수 있는 사람과 기기 수, 사용 범위와 기간, 만료일을 서면으로 확인한 뒤에만 연동하고, 계정과 비밀번호는 공유하지 않아요. 협업이 끝나거나 라이선스가 만료되면 연동을 끊고 그 라이선스로만 쓸 수 있던 자료와 기능은 다시 억제해요. 설계 파일과 도면은 권리가 확인된 것만 다루고, 고객·협업 상대 도면은 기밀 범위를 확인한 뒤에만 다루며 외부로 보내지 않아요. 매크로·자동화·파일 변환도 라이선스가 허용하는 범위인지 확인한 뒤에만 쓰고, 설계 파일에 들어 있는 매크로와 외부 참조는 자동으로 실행하지 않으며, 작업은 사본으로 해 원본을 덮어쓰지 않고, 안전과 닿은 부품은 사람 전문가의 최종 검수 없이 제작으로 넘기지 않아요. 라이선스 만료일은 연동 전에 기록하고, 만료가 확인되면 실제 업무 보조를 먼저 억제해요. 연동 전에는 제품·버전·라이선스 종류(정품 구매·협업·교육용 등)·권리자·쓸 수 있는 사람과 기기 수·사용 범위와 기간·만료일·상업 사용 가능 여부·확인 방법과 확인자를 기록하고, 교육용처럼 상업 사용이 제한된 라이선스는 그 범위 밖 업무에 쓰지 않아요. 체험판·평가판도 적힌 기간과 범위 안에서만 쓰고, 라이선스 키와 계정 비밀번호는 공유·기록하지 않아요. 라이선스 만료가 가까워지면 연동 범위와 만료일을 다시 확인하고, 확인이 끝나기 전에는 실제 업무 보조를 넓히지 않아요. 라이선스 확인 증거는 민감 정보를 가린 최소 기록만 남기고 라이선스 서버 접속 정보와 계정 정보는 기록하지 않으며, 네트워크 라이선스는 좌석을 차지하는 규칙과 반납 방법을 확인한 뒤에만 써요. 협업이 끝나면 협업 상대 파일을 반환하거나 지우는 절차와 기한을 남겨요. 아직 실제 훈련이 된 상태는 아니에요.</p>
+      <div class="tablewrap"><table>
+        <thead><tr><th>구분</th><th>정품·협업 라이선스 연동 전</th><th>정품·협업 라이선스 연동 뒤</th></tr></thead>
+        <tbody>
+          <tr><td>배우는 것</td><td style="white-space:normal">설계 용어와 개념, 도면 읽는 법, 공차·재질 일반 지식, 작업 순서와 검수 방법, 3D프린터 일반 지식</td>
+            <td style="white-space:normal">연동한 솔리드웍스·카티아의 라이선스 범위 안 실제 설계·도면 업무 방법</td></tr>
+          <tr><td>돕는 것</td><td style="white-space:normal">일반 설계 지식과 법적으로 안전한 도움 범위만</td>
+            <td style="white-space:normal">라이선스 범위 안에서 실제 설계·도면 업무 보조. 결과물은 사람이 최종 확인한 뒤 제작에 써요</td></tr>
+          <tr><td>하지 않는 것</td><td style="white-space:normal">프로그램 파일 직접 생성·수정, 라이선스 우회, 불법 복제 사용 안내, 제작용 도면 확정</td>
+            <td style="white-space:normal">라이선스 밖 사용, 불법 복제 사용 안내, 사람 최종 확인 없는 제작</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>관리 규칙</h2>
+    <p class="sub">pasesip이 대파 AI를 책임지고 관리해요.</p>
+    <div class="rules">
+      <div class="rule"><div class="no">RULE 01</div><h3>고유 번호 = 보증 번호</h3>
+        <p>대파 AI마다 번호를 하나씩 부여하고 등록부에 기록해요. 회수한 번호도 다른 대파 AI에게 다시 쓰지 않아요.</p></div>
+      <div class="rule"><div class="no">RULE 02</div><h3>용도에 맞게 배정</h3>
+        <p>핸드폰·웹사이트·컴퓨터·로봇 등 머무는 곳과 용도에 맞게 준비해요. 실제 훈련 여부는 단계 검수와 기기 확인 뒤에만 말해요. 용도를 벗어난 일은 시키지 않아요.</p></div>
+      <div class="rule"><div class="no">RULE 03</div><h3>문제 생기면 중지·회수</h3>
+        <p>악의로 사용되면 고유 번호로 그 대파 AI를 찾아 먼저 중지하고, 회수·삭제 여부를 검토해요.
+        공격이 아니라 나라와 시민을 지키는 대파 AI가 목표예요.</p></div>
+      <div class="rule"><div class="no">RULE 04</div><h3>훈련 자료는 동의 범위만</h3>
+        <p>하트·스크롤 같은 개인 행동 기록은 동의한 범위만 최소 신호로 쓰고, 전체뿐 아니라 부분으로도 동의를 거두고 지울 수 있어요.
+        준비 단계 수치는 훈련 진도가 아니에요. 민감 정보와 결제 정보는 훈련에 넣지 않고, 불법 복제 사용은 돕지 않아요.</p></div>
+    </div>
+  </section>
+
+  <footer>
+    <span>pasesip · 대파 AI 통제실</span>
+    <span>pasesip(상표 이름) → 대파 AI(제품 통명칭) → 동치미(앱 이름) → 딸기·무파(사용자가 정해 준 이름)</span>
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var KEY = "pasesip-daepa-control-v1";
+  var learnByRole = {
+    "일상생활 비서":"음성 명령, 버스·지하철 안내, 앱 열어 주기",
+    "웹사이트 안내":"손님 맞이, 카드 안내, 페이지 길 안내",
+    "회사·업무 보조":"일정·문서·연락 보조",
+    "금융 안내":"금융 정보 안내 (거래는 하지 않음)",
+    "방위·안전":"시민 안전과 위험 알림",
+    "로봇 조종 보조":"사람을 돕는 자율 조종 보조"
+  };
+  function seed(){
+    return {
+      nextNo: 4, selected: "000002",
+      agents: [
+        {no:"000001", code:"PASESIP-DAEPA-000001-LUNA", name:"루나", role:"웹사이트 안내",
+         place:"타로 웹사이트", tier:"은결", status:"등록됨", progress:0,
+         learn:"타로 카드 안내와 손님 맞이", lastSeen:0},
+        {no:"000002", code:"PASESIP-DAEPA-000002-DONGCHIMI-PAD", name:"무파", role:"일상생활 비서",
+         place:"삼성 패드 (동치미 앱)", tier:"햇결", status:"등록됨", progress:0,
+         learn:"음성 명령, 버스·지하철 안내, 앱 열어 주기", lastSeen:0},
+        {no:"000003", code:"PASESIP-DAEPA-000003-DONGCHIMI-IPHONE", name:"딸기", role:"일상생활 비서",
+         place:"아이폰 (동치미 앱)", tier:"달결", status:"등록됨", progress:0,
+         learn:"일상 대화와 생활 도움", lastSeen:0}
+      ],
+      log: []
+    };
+  }
+  var state;
+  try {
+    var raw = localStorage.getItem(KEY);
+    state = raw ? JSON.parse(raw) : seed();
+    if(!state.agents || !state.agents.length) state = seed();
+  } catch(e){ state = seed(); }
+
+  /* 사용자 최종 정정 마이그레이션: 동치미는 앱 이름이고,
+     삼성 패드 000002번은 무파, 아이폰 000003번은 딸기예요.
+     저장된 이전 상태에 동치미·무파로 남아 있어도 딸기로 고쳐 저장해요. */
+  var migrated = false;
+  state.agents.forEach(function(a){
+    /* 준비 단계 수치는 체크 기록이 있을 때만 적어요. 지금은 체크 기록이 없어
+       예전 화면의 근거 없는 수치를 0%로 되돌려요. */
+    if(a.progress){ a.progress=0; migrated=true; }
+    /* 예전 저장 상태의 실시간 가동처럼 보이는 상태값을 등록 상태로 바꿔요. */
+    if(a.status==="가동 중"){ a.status="등록됨"; migrated=true; }
+    if(a.no==="000003" && (a.name==="동치미" || a.name==="무파")){
+      a.name="딸기"; migrated=true;
+    }
+    if(a.no==="000003" && a.place==="아이폰"){
+      a.place="아이폰 (동치미 앱)"; migrated=true;
+    }
+  });
+  if(state.log) state.log.forEach(function(l){
+    if(!l.msg) return;
+    var before = l.msg;
+    l.msg = l.msg
+      .split("아이폰 동치미 000003").join("딸기 000003 · 아이폰 (동치미 앱)")
+      .split("아이폰 무파 000003").join("딸기 000003 · 아이폰 (동치미 앱)")
+      .split("무파 000003").join("딸기 000003")
+      .split("동치미 000003").join("딸기 000003")
+      .split("무파 (000003)").join("딸기 (000003)")
+      .split("동치미 (000003)").join("딸기 (000003)");
+    if(l.msg !== before) migrated = true;
+  });
+  if(migrated) save();
+
+  function save(){
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){}
+  }
+  function pad(n){ return String(n).padStart(6,"0"); }
+  function esc(s){ return String(s).replace(/[&<>"']/g,function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+  function nowTime(){
+    return new Date().toLocaleTimeString("ko-KR",{hour12:false,timeZone:"Asia/Seoul"});
+  }
+  function log(msg, cls){
+    state.log.push({t:nowTime(), msg:msg, cls:cls||""});
+    if(state.log.length > 200) state.log = state.log.slice(-200);
+    renderLog(); save();
+  }
+  /* 명령·이름 입력과 예전 저장 로그에 민감 정보가 남지 않게 한곳에서 걸러요.
+     값 자체는 어디에도 적지 않아요. */
+  function looksSensitive(text){
+    return /비밀번호|인증번호|인증코드|보안코드|보안번호|카드번호|카드\s*뒷자리|계좌|주민등록|주민번호|생년월일|전화번호|휴대폰번호|유효기간|연락처|이메일|password|otp|cvc|cvv|api\s*키|apikey|시크릿|secret|토큰/i.test(text)
+      || /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/.test(text)
+      || /\d{6}\s*-\s*[1-4]\d{6}/.test(text)
+      || /\d[\d\s.\-\/]{5,}\d/.test(text)
+      || /[A-Za-z0-9_\-]{24,}/.test(text);
+  }
+  if(state.log) state.log.forEach(function(l){
+    if(l.msg && l.msg.indexOf("명령 기록 거부")<0 && looksSensitive(l.msg)){
+      l.msg = "민감 정보로 보이는 예전 기록을 지웠어요 · 값은 남기지 않음";
+      migrated = true;
+    }
+  });
+  if(migrated) save();
+  function selected(){
+    return state.agents.find(function(a){return a.no===state.selected;}) || state.agents[0];
+  }
+  function badgeCls(s){ return s==="등록됨" ? "badge" : (s==="중지됨" ? "badge rest" : "badge recall"); }
+  /* 기기와 직접 연결되기 전에는 실시간 가동처럼 보이지 않게 표시해요. */
+  function statusLabel(s){ return s==="등록됨" ? "등록됨 · 기기 연결 전" : s; }
+  function signalLabel(a){ return a.status==="등록됨" ? "기기 연결 전" : "신호 없음"; }
+  function statCls(s){ return s==="등록됨" ? "rstat" : (s==="중지됨" ? "rstat rest" : "rstat recall"); }
+
+  function renderHall(){
+    var html = state.agents.map(function(a){
+      var units = "";
+      for(var i=0;i<5;i++){
+        var on = a.status==="등록됨";
+        var w = on ? Math.max(12, Math.min(100, a.progress + (i-2)*9)) : 0;
+        units += '<div class="unit'+(on?"":" off")+'"><i></i><i></i>'
+          + '<span class="bar"><b style="width:'+w+'%"></b></span></div>';
+      }
+      return '<div class="rack'+(a.no===state.selected?" sel":"")+'" data-no="'+a.no+'" role="button" tabindex="0">'
+        + units
+        + '<div class="rname">'+esc(a.name)+'</div>'
+        + '<div class="rmeta">DAEPA '+a.no+' · '+esc(a.place)+'</div>'
+        + '<div class="'+statCls(a.status)+'">● '+statusLabel(a.status)+' · 준비 단계 '+Math.round(a.progress)+'% (훈련 아님)</div></div>';
+    }).join("");
+    html += '<div class="rack empty">'
+      + '<div class="unit off"><i></i><i></i><span class="bar"><b style="width:0%"></b></span></div>'.repeat(5)
+      + '<div class="rname">빈 랙</div><div class="rmeta">NEXT '+pad(state.nextNo)+'</div>'
+      + '<div class="rstat rest">○ 다음 대파 AI 자리</div></div>';
+    document.getElementById("hall").innerHTML = html;
+  }
+
+  function renderTable(){
+    var q = document.getElementById("search").value.trim();
+    var f = document.getElementById("filter").value;
+    var list = state.agents.filter(function(a){
+      return (!f || a.role===f) && (!q || a.name.indexOf(q)>-1 || a.no.indexOf(q)>-1 || a.code.indexOf(q)>-1);
+    });
+    document.getElementById("tbody").innerHTML = list.length ? list.map(function(a){
+      var p = Math.round(a.progress);
+      return '<tr data-no="'+a.no+'" class="'+(a.no===state.selected?"sel":"")+'">'
+        + '<td><span class="'+badgeCls(a.status)+'">'+statusLabel(a.status)+'</span></td>'
+        + '<td><b>'+esc(a.name)+'</b></td>'
+        + '<td class="mono">'+esc(a.code)+'</td>'
+        + '<td>'+esc(a.place)+'</td><td>'+esc(a.role)+'</td><td>'+esc(a.tier)+'</td>'
+        + '<td><span class="meter'+(p>85?" hot":"")+'"><b style="width:'+p+'%"></b></span> '
+        + '<span class="mono">'+p+'%</span></td>'
+        + '<td class="mono">'+signalLabel(a)+'</td></tr>';
+    }).join("") : '<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:32px">찾는 대파 AI가 없어요.</td></tr>';
+  }
+
+  function renderDetail(){
+    var a = selected(); if(!a) return;
+    var p = Math.round(a.progress);
+    document.getElementById("detail").innerHTML =
+      '<h3>'+esc(a.name)+' <span class="'+badgeCls(a.status)+'">'+statusLabel(a.status)+'</span></h3>'
+      + '<div class="role">'+esc(a.role)+' 대파 AI · '+esc(a.place)+'</div>'
+      + '<dl>'
+      + '<div><dt>고유 번호</dt><dd class="mono">'+esc(a.code)+'</dd></div>'
+      + '<div><dt>배정된 곳</dt><dd>'+esc(a.place)+'</dd></div>'
+      + '<div><dt>구독 등급</dt><dd>'+esc(a.tier)+'</dd></div>'
+      + '<div><dt>준비 중인 용도</dt><dd>'+esc(a.learn)+'</dd></div>'
+      + '<div><dt>마지막 신호</dt><dd>'+signalLabel(a)+'</dd></div>'
+      + '</dl>'
+      + '<div class="learn"><div class="lhead"><span>준비 단계 체크 (실제 훈련 아님)</span><span class="mono">'+p+'%</span></div>'
+      + '<div class="track"><div class="fill" style="width:'+p+'%"></div></div></div>'
+      + '<div class="actions">'
+      + '<button type="button" data-act="toggle" '+(a.status==="회수됨"?"disabled":"")+'>'
+      +   (a.status==="등록됨" ? "중지하기" : "중지 풀기")+'</button>'
+      + '<button type="button" data-act="learn" '+(a.status!=="등록됨"?"disabled":"")+'>준비 단계 기록</button>'
+      + '<button type="button" class="danger" data-act="recall" '+(a.status==="회수됨"?"disabled":"")+'>회수</button>'
+      + '</div>'
+      + '<div class="cmd"><input id="cmdInput" maxlength="80" placeholder="'+esc(a.name)+'에게 보낼 명령 기록 (기기 연결 전에는 실행 안 돼요)">'
+      + '<button type="button" class="primary" data-act="cmd">명령 기록하기</button></div>'
+      + '<div class="footprint">pasesip · 대파AI '+a.no+'</div>';
+  }
+
+  function renderLog(){
+    var el = document.getElementById("log");
+    el.innerHTML = state.log.map(function(l){
+      return '<div><span class="t">['+esc(l.t)+']</span> <span class="'+esc(l.cls)+'">'+esc(l.msg)+'</span></div>';
+    }).join("");
+    el.scrollTop = el.scrollHeight;
+  }
+
+  function renderKpis(){
+    document.getElementById("kTotal").textContent = state.agents.length;
+    document.getElementById("kActive").textContent =
+      state.agents.filter(function(a){return a.status==="등록됨";}).length;
+    document.getElementById("kAlert").textContent =
+      state.agents.filter(function(a){return a.status!=="등록됨";}).length;
+    document.getElementById("kNext").textContent = pad(state.nextNo);
+  }
+  function render(){ renderKpis(); renderHall(); renderTable(); renderDetail(); renderLog(); }
+
+  function select(no){
+    state.selected = no; save(); render();
+    var a = selected();
+    log(a.name+" ("+a.no+") 선택 · "+a.place+" · "+statusLabel(a.status));
+  }
+
+  document.getElementById("hall").addEventListener("click",function(e){
+    var r = e.target.closest(".rack[data-no]"); if(r) select(r.dataset.no);
+  });
+  document.getElementById("tbody").addEventListener("click",function(e){
+    var tr = e.target.closest("tr[data-no]"); if(tr) select(tr.dataset.no);
+  });
+  document.getElementById("search").addEventListener("input",renderTable);
+  document.getElementById("filter").addEventListener("change",renderTable);
+
+  document.getElementById("detail").addEventListener("click",function(e){
+    var btn = e.target.closest("button[data-act]"); if(!btn) return;
+    var a = selected(); if(!a) return;
+    if(btn.dataset.act==="toggle"){
+      a.status = a.status==="등록됨" ? "중지됨" : "등록됨";
+      a.lastSeen = 0;
+      log(a.name+" ("+a.no+") "+(a.status==="등록됨" ? "중지 풀기 기록 (기기 연결 전)" : "중지 기록")+" · 통제실 화면 조작",
+          a.status==="등록됨" ? "ok" : "warn");
+    }else if(btn.dataset.act==="learn"){
+      /* 수치는 저절로 올리지 않아요. 실제 체크 항목을 확인한 뒤에만
+         사람이 기록을 남기고, 훈련 진도로 말하지 않아요. */
+      log(a.name+" ("+a.no+") 준비 단계 기록 확인 · "+Math.round(a.progress)+"% (훈련 아님, 수치 변경 없음)", "ok");
+    }else if(btn.dataset.act==="recall"){
+      if(!confirm(a.name+" ("+a.no+") 대파 AI를 회수할까요? 번호는 다시 쓰지 않아요.")) return;
+      a.status = "회수됨";
+      log(a.name+" ("+a.no+") 회수 · 번호는 다시 쓰지 않음", "err");
+    }else if(btn.dataset.act==="cmd"){
+      var input = document.getElementById("cmdInput");
+      var text = input.value.trim();
+      if(!text){ input.focus(); return; }
+      if(a.status!=="등록됨"){
+        log(a.name+" ("+a.no+") 명령 보류 · 현재 "+a.status, "warn");
+      }else if(looksSensitive(text)){
+        /* 민감 정보는 명령 기록·로그·저장소에 남기지 않아요. 값 자체도 적지 않아요. */
+        log(a.name+" ("+a.no+") 명령 기록 거부 · 민감 정보로 보여 기록하지 않음", "warn");
+        input.value = "";
+      }else{
+        log(a.name+" ("+a.no+") 명령 기록 (기기 연결 전이라 아직 실행 안 됨): "+text, "warn");
+      }
+    }
+    save(); render();
+  });
+
+  document.getElementById("createForm").addEventListener("submit",function(e){
+    e.preventDefault();
+    var name = document.getElementById("fName").value.trim();
+    if(!name) return;
+    if(looksSensitive(name) || /\d{6,}/.test(name)){
+      document.getElementById("done").textContent = "민감 정보로 보이는 이름은 등록부에 기록하지 않아요. 다른 이름을 적어 주세요.";
+      document.getElementById("done").classList.add("show");
+      return;
+    }
+    var role = document.getElementById("fRole").value;
+    var no = pad(state.nextNo++);
+    var a = { no:no, code:"PASESIP-DAEPA-"+no, name:name, role:role,
+      place:document.getElementById("fPlace").value,
+      tier:document.getElementById("fTier").value,
+      status:"등록됨", progress:0, learn:learnByRole[role]||"용도에 맞는 준비", lastSeen:0 };
+    state.agents.push(a);
+    state.selected = no;
+    log("새 대파 AI 생성·배정 · "+name+" ("+no+") · "+a.place+" · "+role+" · "+a.tier, "ok");
+    save(); render();
+    var done = document.getElementById("done");
+    done.textContent = name+" 대파 AI를 이 화면 등록부에 기록했어요. 고유 번호는 "+a.code+"예요. 실제 기기 배정은 기기 연결 뒤에 해요.";
+    done.classList.add("show");
+    e.target.reset();
+    document.getElementById("hall").scrollIntoView({behavior:"smooth",block:"start"});
+  });
+
+  document.getElementById("clearLog").addEventListener("click",function(){
+    state.log = []; save(); renderLog();
+    log("이벤트 로그를 비웠어요.", "warn");
+  });
+  document.getElementById("resetBtn").addEventListener("click",function(){
+    if(!confirm("등록부를 처음 상태(루나·무파 000002·딸기 000003)로 되돌릴까요?")) return;
+    state = seed(); save(); render();
+    log("등록부 초기화 · 루나 000001, 무파 000002, 딸기 000003", "warn");
+  });
+
+  /* 시계 · 가동 시간 · 신호 */
+  var started = Date.now();
+  function tickClock(){
+    document.getElementById("clock").textContent = nowTime();
+    var s = Math.floor((Date.now()-started)/1000);
+    var h = String(Math.floor(s/3600)).padStart(2,"0");
+    var m = String(Math.floor(s%3600/60)).padStart(2,"0");
+    var sec = String(s%60).padStart(2,"0");
+    document.getElementById("uptime").textContent = h+":"+m+":"+sec;
+  }
+  setInterval(tickClock, 1000); tickClock();
+
+  /* 준비 단계 수치는 저절로 오르지 않아요. 실제 체크 항목을 사람이
+     확인했을 때만 기록해요. 상세 화면을 주기적으로 다시 그리면 명령
+     입력칸에 쓰던 글자가 지워지므로, 주기 갱신은 하지 않아요. */
+
+  render();
+  if(!state.log.length){
+    log("pasesip 대파 AI 통제실 화면 열림 · 기기 연결 전 · 훈련 기획 단계", "ok");
+    log("루나 000001 · 타로 웹사이트 안내 · 등록됨 · 기기 연결 전");
+    log("무파 000002 · 삼성 패드 (동치미 앱) 일상생활 비서 · 등록됨 · 기기 연결 전");
+    log("딸기 000003 · 아이폰 (동치미 앱) 일상생활 비서 · 등록됨 · 기기 연결 전");
+    log("기기 직접 연결은 다음 단계 · 지금은 통제실 등록부로 운영", "warn");
+  }
+})();
+</script>
+</body>
+</html>
