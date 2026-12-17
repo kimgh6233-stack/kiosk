@@ -117,7 +117,7 @@
     // 그림 미리 받기
     this.cache = {};
     Object.keys(def.sprites).forEach(function (k) {
-      var im = new Image(); im.src = BASE + def.dir + def.sprites[k]; self.cache[k] = im.src;
+      var im = new Image(); im.src = BASE + def.dir + def.sprites[k] + (def.rev ? "?v=" + def.rev : ""); self.cache[k] = im.src;
     });
 
     var vw = this.vw(), vh = this.vh();

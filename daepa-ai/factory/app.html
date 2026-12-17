@@ -113,7 +113,7 @@ function rank(a){
   const z=a.grade==='흙결'?EARTH.indexOf(a.animal):ZODIAC.indexOf(a.animal);
   return g+(z<0?99:z);
 }
-const thumb=a=>REG&&(a.dir+(a.sprites.front||a.sprites.idle||Object.values(a.sprites)[0]));
+const thumb=a=>REG&&(a.dir+(a.sprites.front||a.sprites.idle||Object.values(a.sprites)[0])+(a.rev?'?v='+a.rev:''));
 
 function clear(){live.forEach(d=>{try{d.remove()}catch{}});live=[]}
 
