@@ -62,7 +62,7 @@
       "voice": "유결",
       "canvas": 512,
       "todo": "웃는 그림 원본이 발끝에서 잘려 빼 둠. 전신 원본 받으면 다시 넣기",
-      "shadowW": 0.514
+      "shadowW": 0.549
     },
     {
       "id": "luna",
@@ -117,7 +117,7 @@
       "voice": "무파",
       "canvas": 512,
       "todo": "표정·발바닥 그림은 아래가 잘린 원본이라 빼 둠. 구름이 전신 원본(512, 발끝까지) 받으면 다시 넣기",
-      "shadowW": 0.322
+      "shadowW": 0.324
     },
     {
       "id": "ttalgi",
@@ -143,7 +143,7 @@
       "scale": 1.0,
       "voice": "딸기",
       "canvas": 512,
-      "shadowW": 0.363
+      "shadowW": 0.365
     }
   ],
   "samples": [
@@ -199,7 +199,7 @@
       "scale": 1.0,
       "voice": "별결",
       "canvas": 512,
-      "shadowW": 0.479
+      "shadowW": 0.541
     },
     {
       "id": "s-earth-bear",
@@ -248,7 +248,7 @@
       "canvas": 512,
       "scale": 1.0,
       "voice": "햇결",
-      "shadowW": 0.502
+      "shadowW": 0.387
     },
     {
       "id": "s-sun-ox",
@@ -270,7 +270,7 @@
       "canvas": 512,
       "scale": 1.0,
       "voice": "햇결",
-      "shadowW": 0.52
+      "shadowW": 0.387
     },
     {
       "id": "s-sun-dragon",
@@ -297,7 +297,7 @@
       "canvas": 512,
       "scale": 1.0,
       "voice": "햇결",
-      "shadowW": 0.363
+      "shadowW": 0.346
     },
     {
       "id": "s-sun-snake",
@@ -324,7 +324,7 @@
       "canvas": 512,
       "scale": 1.0,
       "voice": "햇결",
-      "shadowW": 0.383
+      "shadowW": 0.379
     },
     {
       "id": "s-sun-horse",
@@ -351,7 +351,7 @@
       "canvas": 512,
       "scale": 1.0,
       "voice": "햇결",
-      "shadowW": 0.508
+      "shadowW": 0.439
     },
     {
       "id": "s-sun-goat",
@@ -378,7 +378,7 @@
       "canvas": 512,
       "scale": 1.0,
       "voice": "햇결",
-      "shadowW": 0.414
+      "shadowW": 0.33
     },
     {
       "id": "s-sun-monkey",
@@ -405,7 +405,7 @@
       "canvas": 512,
       "scale": 1.0,
       "voice": "햇결",
-      "shadowW": 0.467
+      "shadowW": 0.389
     },
     {
       "id": "s-sun-rooster",
@@ -427,7 +427,7 @@
       "canvas": 512,
       "scale": 1.0,
       "voice": "햇결",
-      "shadowW": 0.572
+      "shadowW": 0.377
     },
     {
       "id": "s-sun-dog",
@@ -454,7 +454,7 @@
       "canvas": 512,
       "scale": 1.0,
       "voice": "햇결",
-      "shadowW": 0.449
+      "shadowW": 0.436
     },
     {
       "id": "s-sun-pig",
@@ -476,7 +476,7 @@
       "canvas": 512,
       "scale": 1.0,
       "voice": "햇결",
-      "shadowW": 0.6
+      "shadowW": 0.412
     },
     {
       "id": "s-star-rat",
@@ -503,7 +503,7 @@
       "canvas": 512,
       "scale": 1.0,
       "voice": "별결",
-      "shadowW": 0.521
+      "shadowW": 0.514
     },
     {
       "id": "s-star-ox",
@@ -728,7 +728,7 @@
       "canvas": 512,
       "scale": 1.0,
       "voice": "흙결",
-      "shadowW": 0.508
+      "shadowW": 0.469
     },
     {
       "id": "s-earth-eagle",
@@ -799,7 +799,7 @@
       "canvas": 512,
       "scale": 1.0,
       "voice": "흙결",
-      "shadowW": 0.346
+      "shadowW": 0.309
     },
     {
       "id": "s-earth-whale",
@@ -870,7 +870,7 @@
       "canvas": 512,
       "scale": 1.0,
       "voice": "흙결",
-      "shadowW": 0.482
+      "shadowW": 0.273
     },
     {
       "id": "s-earth-otter",
