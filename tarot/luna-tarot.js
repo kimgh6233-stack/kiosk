@@ -1408,13 +1408,16 @@
 
   /* 상시 버튼이 본문 글자를 가릴 자리에 있으면 잠시 비켜 줍니다 */
   function syncPillPos() {
-    if (!pill || !pet || root.style.display === 'none') return;
-    var pr = pet.getBoundingClientRect();
+    if (!pill || !petBtn || root.style.display === 'none') return;
+    var pr = petBtn.getBoundingClientRect();
     if (pr.width < 10 || pr.height < 10) return;
     var pw = pill.offsetWidth || 138;
     var ph = pill.offsetHeight || 32;
+    /* 안내 알약은 항상 루나 바로 밑에 붙어 따라다닙니다. 떨어져 떠 있으면 안 됩니다. */
     var px = Math.max(8, Math.min(window.innerWidth - pw - 8, pr.left + pr.width / 2 - pw / 2));
-    var py = Math.max(62, Math.min(window.innerHeight - ph - 14, pr.bottom - 10));
+    var py = pr.bottom - 10;
+    if (py + ph > window.innerHeight - 8) py = pr.top - ph - 6;
+    py = Math.max(8, Math.min(window.innerHeight - ph - 8, py));
     pill.style.transform = 'translate3d(' + Math.round(px) + 'px,' + Math.round(py) + 'px,0)';
   }
   (function tickPill() {
