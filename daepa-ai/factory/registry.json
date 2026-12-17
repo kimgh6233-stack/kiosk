@@ -1,0 +1,97 @@
+{
+  "company": "pasesip",
+  "updated": "2026-12-17",
+  "note": "대파 AI 제작·배정 등록부. 번호는 다시 쓰지 않는다. 경로는 이 파일이 있는 폴더 기준.",
+  "nextSerial": "000004",
+  "grades": {
+    "유결": { "label": "총괄 관리자", "color": "#1F4D3A", "ink": "#F7F3EA", "probability": null, "assignable": false },
+    "은결": { "color": "#BFEFFF", "ink": "#123040", "probability": 0.0001, "idPlace": "왼쪽 발목" },
+    "달결": { "color": "#EDE6D6", "ink": "#3A3326", "probability": 0.001, "idPlace": "왼쪽 발바닥" },
+    "햇결": { "color": "#D9A93F", "ink": "#2E2208", "probability": 3.5, "idPlace": "왼쪽 발바닥" },
+    "별결": { "color": "#C9CDD2", "ink": "#22262B", "probability": 16, "idPlace": "왼쪽 발바닥" },
+    "흙결": { "color": "#B5703A", "ink": "#FFF6EC", "probability": 80.4989, "idPlace": "왼쪽 발바닥" }
+  },
+  "ai": [
+    {
+      "id": "000000",
+      "name": "유결",
+      "josa": "이야",
+      "grade": "유결",
+      "animal": "토끼",
+      "gait": "hop",
+      "role": "모든 대파 AI 총괄 관리자 · 사용자 소유",
+      "assigned": "대파 AI 서버실",
+      "status": "총괄 · 배정·판매 대상 아님",
+      "idConfirmed": false,
+      "dir": "assets/000000/",
+      "sprites": { "front": "front.webp" },
+      "mirror": true,
+      "scale": 1.15,
+      "paw": { "x": 0.6, "y": 0.95 },
+      "voice": "유결"
+    },
+    {
+      "id": "000001",
+      "name": "루나",
+      "josa": "야",
+      "grade": "은결",
+      "animal": "고양이",
+      "gait": "walk",
+      "role": "타로 웹사이트 안내",
+      "assigned": "kingcarrot타로 웹사이트",
+      "status": "배정됨",
+      "dir": "assets/000001/",
+      "sprites": {
+        "front": "idle.webp", "left": "left.webp", "right": "right.webp", "back": "back.webp",
+        "idle": "idle.webp", "listen": "listen.webp", "think": "think.webp",
+        "happy": "happy.webp", "sad": "sad.webp", "surprised": "surprised.webp"
+      },
+      "scale": 1.45,
+      "paw": { "x": 0.57, "y": 0.75 },
+      "voice": "루나"
+    },
+    {
+      "id": "000002",
+      "name": "무파",
+      "josa": "야",
+      "grade": "햇결",
+      "animal": "토끼",
+      "gait": "hop",
+      "role": "일상생활 비서",
+      "assigned": "삼성 패드 · 동치미 앱",
+      "status": "배정됨",
+      "dir": "assets/000002/",
+      "sprites": {
+        "front": "front.webp", "front_left": "diag_front_left.webp", "left": "side_left.webp",
+        "back_left": "diag_back_left.webp", "back": "back.webp", "back_right": "diag_back_right.webp",
+        "right": "side_right.webp", "front_right": "diag_front_right.webp",
+        "idle": "idle.webp", "listen": "listen.webp", "think": "think.webp", "happy": "happy.webp",
+        "sad": "sad.webp", "surprised": "surprised.webp", "sole": "yawn.webp"
+      },
+      "idOnSprite": true,
+      "scale": 1.0,
+      "paw": { "x": 0.62, "y": 0.93 },
+      "voice": "무파"
+    },
+    {
+      "id": "000003",
+      "name": "딸기",
+      "josa": "야",
+      "grade": "달결",
+      "animal": "토끼",
+      "gait": "hop",
+      "role": "일상생활 비서",
+      "assigned": "아이폰 · 동치미 웹앱",
+      "status": "배정됨 · 루나 스타일로 디자인 교체 대기",
+      "dir": "assets/000003/",
+      "sprites": {
+        "front": "idle.png", "idle": "idle.png", "listen": "listen.png", "think": "think.png",
+        "happy": "happy.png", "sad": "sad.png", "surprised": "surprised.png"
+      },
+      "mirror": true,
+      "scale": 1.0,
+      "paw": { "x": 0.63, "y": 0.95 },
+      "voice": "딸기"
+    }
+  ]
+}

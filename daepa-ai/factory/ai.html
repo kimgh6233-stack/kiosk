@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>대파 AI</title>
+<style>
+  :root{--bg:#F7F3EA;--ink:#22302A;--muted:#6B746E;--green:#1F4D3A;--coral:#D9775B}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+    -webkit-font-smoothing:antialiased;word-break:keep-all;overflow-wrap:break-word;overflow:hidden}
+  header{position:fixed;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top) + 28px) 28px 0}
+  .eyebrow{font-size:12px;letter-spacing:.16em;color:var(--muted);text-transform:uppercase}
+  h1{font-size:34px;line-height:1.2;font-weight:800;letter-spacing:-.02em;margin-top:10px}
+  .meta{margin-top:10px;font-size:14px;line-height:1.7;color:var(--muted)}
+  .meta b{color:var(--ink);font-weight:700}
+  .id{font-family:"SF Mono",ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+  .grade{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:1px;box-shadow:0 0 0 1px rgba(0,0,0,.12)}
+  .help{margin-top:14px;max-width:420px;font-size:13px;line-height:1.65;color:var(--muted)}
+  .floor{position:fixed;left:0;right:0;bottom:0;height:34%;background:linear-gradient(to bottom,rgba(31,77,58,0),rgba(31,77,58,.06));pointer-events:none}
+  .err{padding:120px 28px 0;font-size:15px;line-height:1.7}
+</style>
+</head>
+<body>
+<div class="floor"></div>
+<header>
+  <p class="eyebrow">pasesip · 대파 AI</p>
+  <h1 id="name">불러오는 중</h1>
+  <p class="meta" id="meta"></p>
+  <p class="help">한 번 누르면 인사하고, 두 번 누르면 서서 들어요. 1분 동안 만지지 않으면 왼쪽 발바닥 번호를 보여 줘요.</p>
+</header>
+<script src="daepa.js"></script>
+<script>
+(function(){
+  var id=(new URLSearchParams(location.search).get("id")||"").replace(/\D/g,"").padStart(6,"0");
+  var nameEl=document.getElementById("name"),meta=document.getElementById("meta");
+  DaepaAI.registry().then(function(reg){
+    var d=reg.ai.filter(function(a){return a.id===id})[0];
+    if(!d){nameEl.textContent="찾을 수 없어요";meta.textContent="대파 AI 번호를 다시 확인해 주세요.";return}
+    var g=reg.grades[d.grade]||{};
+    document.title=d.name+" · 대파 AI "+d.id;
+    nameEl.textContent=d.name;
+    meta.innerHTML='<span class="grade" style="background:'+(g.color||"#ccc")+'"></span><b>'+d.grade+'</b> · '+d.animal+
+      ' · <span class="id">대파AI '+d.id+'</span><br>'+d.role;
+    var size=Math.min(170,Math.max(120,Math.round(innerHeight*0.2)));
+    DaepaAI.spawn({id:id,size:size,x:(innerWidth-size*0.82*(d.scale||1))/2,y:innerHeight*0.52});
+  }).catch(function(){nameEl.textContent="잠시 후 다시 열어 주세요";meta.textContent="등록부를 불러오지 못했어요."});
+})();
+</script>
+</body>
+</html>
