@@ -23,8 +23,14 @@ python3 - <<'PYEOF'
 import base64, pathlib
 for p in pathlib.Path("app/src/main/res").rglob("*.b64.txt"):
     out = pathlib.Path(str(p)[:-len(".b64.txt")])
+    # 같은 이름의 webp가 있으면 png는 건너뜁니다(리소스 이름 충돌 방지, 4.71과 같은 webp 사용).
+    if out.suffix == ".png" and (pathlib.Path(str(out)[:-4] + ".webp.b64.txt").exists() or pathlib.Path(str(out)[:-4] + ".webp").exists()):
+        p.unlink()
+        continue
     if not out.exists():
         out.write_bytes(base64.b64decode(p.read_text()))
+    # 되돌린 뒤 원본 텍스트는 앱에 넣지 않습니다.
+    p.unlink()
 PYEOF
 
 OUT=build
