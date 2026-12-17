@@ -230,15 +230,13 @@ img{display:block;max-width:100%}
 }
 .hcard{
   position:relative;width:clamp(92px,27vw,150px);aspect-ratio:2/3;flex:none;
-  border-radius:10px;overflow:hidden;transform-style:preserve-3d;
-  border:1px solid rgba(245,226,180,.5);
-  box-shadow:0 30px 52px -28px rgba(4,24,24,.95),0 0 0 3px rgba(12,40,40,.24);
+  transform-style:preserve-3d;
 }
 .hcard img{width:100%;height:100%;object-fit:cover}
 .hcard.c1{transform:translateX(11%) rotateY(20deg) rotateX(4deg) translateZ(-56px);z-index:1}
-.hcard.c2{transform:translateY(-2%) rotateX(3deg) translateZ(44px);z-index:3;box-shadow:0 40px 66px -26px rgba(4,24,24,.95),0 0 0 4px rgba(20,58,56,.3),0 0 44px -6px rgba(245,226,180,.35)}
+.hcard.c2{transform:translateY(-2%) rotateX(3deg) translateZ(44px);z-index:3}.hcard.c2 .hfloat{box-shadow:0 40px 66px -26px rgba(4,24,24,.95),0 0 0 4px rgba(20,58,56,.3),0 0 44px -6px rgba(245,226,180,.35)}
 .hcard.c3{transform:translateX(-11%) rotateY(-20deg) rotateX(4deg) translateZ(-56px);z-index:2}
-.hfloat{width:100%;height:100%;animation:breathe 8.4s ease-in-out infinite}
+.hfloat{position:relative;width:100%;height:100%;border-radius:10px;overflow:hidden;border:1px solid rgba(245,226,180,.5);box-shadow:0 30px 52px -28px rgba(4,24,24,.95),0 0 0 3px rgba(12,40,40,.24);animation:breathe 8.4s ease-in-out infinite;will-change:transform}
 .hcard.c1 .hfloat{animation-delay:-1.6s}
 .hcard.c2 .hfloat{animation-delay:-3.4s;animation-duration:7.4s}
 .hcard.c3 .hfloat{animation-delay:-5.2s}
@@ -608,6 +606,9 @@ img{display:block;max-width:100%}
 #luna-sheet .lg-form button{background:linear-gradient(180deg,#F9ECCC,#D6AE68)!important;color:#1E302C!important}
 #luna-sheet .lg-form input:focus{border-color:rgba(245,226,180,.7)!important}
 #luna-sheet .lg-chips button{border-color:rgba(245,226,180,.28)!important;color:#D8D2C2!important}
+
+.bgm-btn{position:fixed;left:14px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:60;border:1px solid rgba(245,226,180,.45);background:rgba(10,34,34,.72);color:#F2DEA9;border-radius:999px;padding:9px 13px;font-size:12.5px;backdrop-filter:blur(8px)}
+.bgm-btn.on{background:rgba(223,189,105,.28)}
 </style>
 </head>
 <body>
@@ -1197,5 +1198,17 @@ img{display:block;max-width:100%}
 })();
 </script>
 
+<button type="button" class="bgm-btn" id="bgmBtn" aria-pressed="false">♪ BGM 켜기</button>
+
+<script>
+(function(){var btn=document.getElementById('bgmBtn'),ctx=null,nodes=[],timer=null,on=false;
+var chords=[[220,261.63,329.63],[174.61,220,261.63],[196,246.94,293.66],[164.81,196,246.94]],step=0;
+function tone(f,t,d){var o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.035,t+1.2);g.gain.linearRampToValueAtTime(0,t+d);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+d+.1);nodes.push(o)}
+function play(){if(!on)return;var t=ctx.currentTime+.05;chords[step%chords.length].forEach(function(f){tone(f,t,7)});tone(chords[step%chords.length][0]*2,t+1.5,4);step++;timer=setTimeout(play,5200)}
+btn.addEventListener('click',function(){on=!on;btn.classList.toggle('on',on);btn.setAttribute('aria-pressed',on);btn.textContent=on?'♪ BGM 끄기':'♪ BGM 켜기';
+if(on){ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx.resume();play()}else{clearTimeout(timer);nodes.forEach(function(o){try{o.stop()}catch(e){}});nodes=[]}});
+document.addEventListener('visibilitychange',function(){if(document.hidden&&on)btn.click()});
+})();
+</script>
 </body>
 </html>
