@@ -1,7 +1,7 @@
 {
-  "versionCode": 112,
-  "versionName": "4.72",
-  "notes": "앱이 꺼지면 다음에 열 때 이유를 보여 주고 복사할 수 있게 했어요.",
+  "versionCode": 117,
+  "versionName": "4.77",
+  "notes": "동치미 4.77: 튕김 원인 제거와 오류 기록기 연결",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "91ac09ef9601ff2062cbab79513de4f41d083ba9d654b5ac247a87d1806a7856"
+  "sha256": "a32ff06a0dfbf42f4b7ff1a8093dd17279603cfede0edeae32a103546a8c8a8b"
 }
