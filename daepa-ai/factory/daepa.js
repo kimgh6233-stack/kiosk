@@ -115,6 +115,11 @@
     ai.setAttribute("aria-label", "대파 AI " + def.name + ", 두 번 누르면 서서 들어요");
     var fig = el("div", "fig");
     var shadow = el("div", "shadow"), ring = el("div", "ring");
+    if (def.shadowW) {
+      var padPct = ((1 - def.shadowW) * 50).toFixed(1) + "%";
+      shadow.style.left = padPct;
+      shadow.style.right = padPct;
+    }
     if (def.canvas) { shadow.style.bottom = (36 / 512 * 100 - 1.5) + "%"; ring.style.bottom = (36 / 512 * 100 - 1.5) + "%"; }
     var img = el("img", "body"); img.alt = ""; img.draggable = false; img.decoding = "async";
     var tail = el("img", "tail"); tail.alt = ""; tail.draggable = false; tail.decoding = "async";
@@ -371,9 +376,11 @@
 
   Daepa.prototype.clamp = function () {
     var s = this.s, vw = this.vw(), vh = this.vh();
-    var padX = this.box ? 10 : 18;
+    var padX = this.box ? 10 : 20;
+    var padTop = this.box ? 44 : 68;
+    var padBot = this.box ? 12 : 20;
     s.x = Math.max(padX, Math.min(s.x, vw - this.W - padX));
-    s.y = Math.max(40, Math.min(s.y, vh - this.H - 16));
+    s.y = Math.max(padTop, Math.min(s.y, vh - this.H - padBot));
   };
 
   // 목적지로 갈 때 곧게 가지 않고 살짝 휘어 가도록 중간 지점을 하나 둔다
