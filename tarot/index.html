@@ -612,9 +612,16 @@ img{display:block;max-width:100%}
 
 /* 아이폰 안정화: 고정 블러와 상시 애니메이션 부담을 줄입니다 */
 @media(max-width:759px){
-  .topbar,.bgm-btn{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
-  .blob{will-change:auto}
+  .nav.solid,.bgm-btn{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  .blob{will-change:auto;animation:none!important;-webkit-mask-image:none;mask-image:none}
+  .b-olive,.b-rose,.b-cream,.b-deep{display:none}
+  .grain{display:none}
   .bokeh i{animation:none}
+  .hero-stage{transform:none;transform-style:flat;perspective:none}
+  .hcard{transform:none!important;transform-style:flat}
+  .hfloat{will-change:auto}
+  .hcard .peek,.hcard .sheen{mix-blend-mode:normal;filter:none}
+  .hero h1 .ln-3{filter:none}
 }
 body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animation-play-state:paused!important}
 </style>
@@ -1277,7 +1284,7 @@ btn.addEventListener('click',function(){
   gen++;var myGen=gen;
   var startBgm=function(){
    if(!on||myGen!==gen)return;
-   var t=ctx.currentTime;master.gain.cancelScheduledValues(t);master.gain.setValueAtTime(master.gain.value,t);master.gain.linearRampToValueAtTime(ducked?.12:.95,t+1.2);
+   var t=ctx.currentTime;master.gain.cancelScheduledValues(t);master.gain.setValueAtTime(master.gain.value,t);master.gain.linearRampToValueAtTime(ducked?.68:.95,t+1.2);
    chordIdx=0;nextChord=t+.05;scheduler(myGen);
   };
   if(ctx.state==='running')startBgm();
@@ -1286,7 +1293,7 @@ btn.addEventListener('click',function(){
 });
 document.addEventListener('pointerdown',function(){if(on&&ctx&&ctx.state!=='running')ctx.resume()});
 document.addEventListener('visibilitychange',function(){document.body.classList.toggle('page-hidden',document.hidden);if(document.hidden&&on)btn.click()});
-/* 루나가 말할 때는 BGM을 확 줄이고, 음성이 끝나면 다시 잔잔하게 올립니다. */
+/* 루나가 말할 때는 BGM을 부드럽게 조금만 줄이고, 음성이 끝나면 다시 잔잔하게 올립니다. */
 var ducked=false;
 function setDuck(d){
  ducked=d;
@@ -1294,7 +1301,7 @@ function setDuck(d){
  var t=ctx.currentTime;
  master.gain.cancelScheduledValues(t);
  master.gain.setValueAtTime(master.gain.value,t);
- master.gain.linearRampToValueAtTime(d?.12:.95,t+(d?.18:1.2));
+ master.gain.linearRampToValueAtTime(d?.68:.95,t+(d?.7:1.4));
 }
 window.addEventListener('luna-speaking-start',function(){setDuck(true)});
 window.addEventListener('luna-speaking-end',function(){setDuck(false)});
