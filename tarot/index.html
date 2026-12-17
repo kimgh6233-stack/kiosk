@@ -655,13 +655,13 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
     <a href="#series"><b>04</b>시리즈</a>
   </nav>
   <a class="btn solid nav-cta" href="#sanctuary">무료로 뽑아 보기</a>
-  <button type="button" class="bgm-btn on" id="bgmBtn" aria-pressed="true">♪ BGM 끄기</button>
+  <button type="button" class="bgm-btn on" id="bgmBtn" aria-pressed="true" data-bgm-version="20261217-user-v2">♪ BGM 끄기</button>
   <audio id="bgmAudio" loop preload="auto" autoplay playsinline webkit-playsinline style="display:none"></audio>
 </header>
 <script>
 (function(){
 var btn=document.getElementById('bgmBtn');if(!btn)return;
-/* 사용자가 준 kingcarrot타로 BGM 파일(1분)을 웹용으로 가볍게 변환해 페이지 안에 넣었습니다.
+/* 사용자가 준 kingcarrot타로 BGM 파일(1분, v2)을 웹용으로 가볍게 변환해 페이지 안에 다시 넣었습니다. (2026-12-17 재확인 배포)
    들어오면 터치 없이 자동 재생을 먼저 시도하고, 아이폰이 막으면 화면 처음 터치 순간 바로 소리를 엽니다.
    반복 재생하며, 루나가 말할 때는 부드럽게 조금만 줄입니다. */
 var BGM_SRC='data:audio/mpeg;base64,'+
@@ -814,7 +814,7 @@ function unlock(){
 function stopBgm(){audio.pause();audio.muted=true;started=false;}
 btn.addEventListener('click',function(ev){
  ev.stopPropagation();
- if(on&&!started){unlock();return;}
+ if(on&&(!started||audio.paused||audio.muted)){unlock();return;}
  on=!on;updateBtn();
  if(on)unlock();else stopBgm();
 });
@@ -827,7 +827,7 @@ window.addEventListener('load',autoStart);
 window.addEventListener('pageshow',autoStart);window.addEventListener('focus',autoStart);
 /* 터치 시작·끝, 클릭 어느 쪽으로든 첫 움직임에서 바로 소리를 엽니다. */
 ['touchstart','touchend','pointerdown','pointerup','click','keydown'].forEach(function(ev){
- document.addEventListener(ev,function(e){if(e.target&&e.target.closest&&e.target.closest('#bgmBtn'))return;if(on&&!started)unlock();},{passive:true,capture:true});
+ document.addEventListener(ev,function(e){if(e.target&&e.target.closest&&e.target.closest('#bgmBtn'))return;if(on&&(!started||audio.paused||audio.muted))unlock();},{passive:true,capture:true});
 });
 document.addEventListener('visibilitychange',function(){
  document.body.classList.toggle('page-hidden',document.hidden);
