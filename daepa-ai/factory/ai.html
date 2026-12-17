@@ -43,8 +43,16 @@
     nameEl.textContent=d.name;
     meta.innerHTML='<span class="grade" style="background:'+(g.color||"#ccc")+'"></span><b>'+d.grade+'</b> · '+d.animal+
       (d.sample?' · 견본':'')+'<br>'+d.role;
-    var size=Math.min(170,Math.max(120,Math.round(innerHeight*0.2)));
-    DaepaAI.spawn({id:id,size:size,x:(innerWidth-size*0.82*(d.scale||1))/2,y:innerHeight*0.52});
+    // 넓은 화면에서는 캐릭터를 더 크게, 좌우는 실제 상자 너비로 가운데 정렬한다
+    var wide=innerWidth>=760;
+    var size=wide?Math.min(300,Math.max(200,Math.round(innerHeight*0.44))):Math.min(190,Math.max(130,Math.round(innerHeight*0.22)));
+    var H=Math.round(size*512/440*(d.scale||1));
+    var W=d.canvas?H:Math.round(H*0.82);
+    var head=document.querySelector("header").getBoundingClientRect();
+    var top=Math.max(head.bottom+14,16), bottomPad=wide?40:24;
+    var y=Math.max(top, Math.min(innerHeight-H-bottomPad, top+Math.max(0,(innerHeight-top-bottomPad-H)/2)));
+    var x=Math.max(8, Math.round((innerWidth-W)/2));
+    DaepaAI.spawn({id:id,size:size,x:x,y:y});
   }).catch(function(){nameEl.textContent="잠시 후 다시 열어 주세요";meta.textContent="등록부를 불러오지 못했어요."});
 })();
 </script>

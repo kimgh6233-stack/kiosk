@@ -1,6 +1,6 @@
 {
   "company": "pasesip",
-  "updated": "2026-12-17",
+  "updated": "2026-12-18",
   "note": "대파 AI 공개 등록부 (제작: 클라우드). 고유번호는 이 파일과 캐릭터 어디에도 없다. 대파 AI와 고유번호의 짝은 서버 통제실에서 뮤즈가 기억하고 관리한다. id는 링크용 이름이다. 번호는 그림 속에 보이지 않게 새겨져 있고, 숨김 열쇠 없이는 읽을 수 없다.",
   "grades": {
     "유결": {
@@ -271,15 +271,20 @@
       "grade": "햇결",
       "animal": "용",
       "gait": "walk",
-      "role": "햇결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "role": "햇결 견본 · 8방향",
       "assigned": "미배정",
       "status": "견본 · 번호 미배정",
       "dir": "assets/s-sun-dragon/",
       "sprites": {
-        "front": "front.webp"
+        "front": "front.webp",
+        "front_left": "front_left.webp",
+        "left": "left.webp",
+        "back_left": "back_left.webp",
+        "back": "back.webp",
+        "back_right": "back_right.webp",
+        "right": "right.webp",
+        "front_right": "front_right.webp"
       },
-      "mirror": true,
-      "frontOnly": true,
       "canvas": 512,
       "scale": 1.0,
       "voice": "햇결"
@@ -292,15 +297,20 @@
       "grade": "햇결",
       "animal": "뱀",
       "gait": "slither",
-      "role": "햇결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "role": "햇결 견본 · 8방향",
       "assigned": "미배정",
       "status": "견본 · 번호 미배정",
       "dir": "assets/s-sun-snake/",
       "sprites": {
-        "front": "front.webp"
+        "front": "front.webp",
+        "front_left": "front_left.webp",
+        "left": "left.webp",
+        "back_left": "back_left.webp",
+        "back": "back.webp",
+        "back_right": "back_right.webp",
+        "right": "right.webp",
+        "front_right": "front_right.webp"
       },
-      "mirror": true,
-      "frontOnly": true,
       "canvas": 512,
       "scale": 1.0,
       "voice": "햇결"
@@ -313,15 +323,20 @@
       "grade": "햇결",
       "animal": "말",
       "gait": "walk",
-      "role": "햇결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "role": "햇결 견본 · 8방향",
       "assigned": "미배정",
       "status": "견본 · 번호 미배정",
       "dir": "assets/s-sun-horse/",
       "sprites": {
-        "front": "front.webp"
+        "front": "front.webp",
+        "front_left": "front_left.webp",
+        "left": "left.webp",
+        "back_left": "back_left.webp",
+        "back": "back.webp",
+        "back_right": "back_right.webp",
+        "right": "right.webp",
+        "front_right": "front_right.webp"
       },
-      "mirror": true,
-      "frontOnly": true,
       "canvas": 512,
       "scale": 1.0,
       "voice": "햇결"
@@ -334,15 +349,20 @@
       "grade": "햇결",
       "animal": "양",
       "gait": "walk",
-      "role": "햇결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "role": "햇결 견본 · 8방향",
       "assigned": "미배정",
       "status": "견본 · 번호 미배정",
       "dir": "assets/s-sun-goat/",
       "sprites": {
-        "front": "front.webp"
+        "front": "front.webp",
+        "front_left": "front_left.webp",
+        "left": "left.webp",
+        "back_left": "back_left.webp",
+        "back": "back.webp",
+        "back_right": "back_right.webp",
+        "right": "right.webp",
+        "front_right": "front_right.webp"
       },
-      "mirror": true,
-      "frontOnly": true,
       "canvas": 512,
       "scale": 1.0,
       "voice": "햇결"
@@ -355,15 +375,20 @@
       "grade": "햇결",
       "animal": "원숭이",
       "gait": "hop",
-      "role": "햇결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "role": "햇결 견본 · 8방향",
       "assigned": "미배정",
       "status": "견본 · 번호 미배정",
       "dir": "assets/s-sun-monkey/",
       "sprites": {
-        "front": "front.webp"
+        "front": "front.webp",
+        "front_left": "front_left.webp",
+        "left": "left.webp",
+        "back_left": "back_left.webp",
+        "back": "back.webp",
+        "back_right": "back_right.webp",
+        "right": "right.webp",
+        "front_right": "front_right.webp"
       },
-      "mirror": true,
-      "frontOnly": true,
       "canvas": 512,
       "scale": 1.0,
       "voice": "햇결"
@@ -397,15 +422,20 @@
       "grade": "햇결",
       "animal": "개",
       "gait": "walk",
-      "role": "햇결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "role": "햇결 견본 · 8방향",
       "assigned": "미배정",
       "status": "견본 · 번호 미배정",
       "dir": "assets/s-sun-dog/",
       "sprites": {
-        "front": "front.webp"
+        "front": "front.webp",
+        "front_left": "front_left.webp",
+        "left": "left.webp",
+        "back_left": "back_left.webp",
+        "back": "back.webp",
+        "back_right": "back_right.webp",
+        "right": "right.webp",
+        "front_right": "front_right.webp"
       },
-      "mirror": true,
-      "frontOnly": true,
       "canvas": 512,
       "scale": 1.0,
       "voice": "햇결"
@@ -439,15 +469,20 @@
       "grade": "별결",
       "animal": "쥐",
       "gait": "scurry",
-      "role": "별결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "role": "별결 견본 · 8방향",
       "assigned": "미배정",
       "status": "견본 · 번호 미배정",
       "dir": "assets/s-star-rat/",
       "sprites": {
-        "front": "front.webp"
+        "front": "front.webp",
+        "front_left": "front_left.webp",
+        "left": "left.webp",
+        "back_left": "back_left.webp",
+        "back": "back.webp",
+        "back_right": "back_right.webp",
+        "right": "right.webp",
+        "front_right": "front_right.webp"
       },
-      "mirror": true,
-      "frontOnly": true,
       "canvas": 512,
       "scale": 1.0,
       "voice": "별결"
@@ -649,15 +684,20 @@
       "grade": "흙결",
       "animal": "부엉이",
       "gait": "flap",
-      "role": "흙결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "role": "흙결 견본 · 8방향",
       "assigned": "미배정",
       "status": "견본 · 번호 미배정",
       "dir": "assets/s-earth-owl/",
       "sprites": {
-        "front": "front.webp"
+        "front": "front.webp",
+        "front_left": "front_left.webp",
+        "left": "left.webp",
+        "back_left": "back_left.webp",
+        "back": "back.webp",
+        "back_right": "back_right.webp",
+        "right": "right.webp",
+        "front_right": "front_right.webp"
       },
-      "mirror": true,
-      "frontOnly": true,
       "canvas": 512,
       "scale": 1.0,
       "voice": "흙결"
@@ -712,15 +752,20 @@
       "grade": "흙결",
       "animal": "늑대",
       "gait": "walk",
-      "role": "흙결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "role": "흙결 견본 · 8방향",
       "assigned": "미배정",
       "status": "견본 · 번호 미배정",
       "dir": "assets/s-earth-wolf/",
       "sprites": {
-        "front": "front.webp"
+        "front": "front.webp",
+        "front_left": "front_left.webp",
+        "left": "left.webp",
+        "back_left": "back_left.webp",
+        "back": "back.webp",
+        "back_right": "back_right.webp",
+        "right": "right.webp",
+        "front_right": "front_right.webp"
       },
-      "mirror": true,
-      "frontOnly": true,
       "canvas": 512,
       "scale": 1.0,
       "voice": "흙결"
@@ -775,15 +820,20 @@
       "grade": "흙결",
       "animal": "사슴",
       "gait": "walk",
-      "role": "흙결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "role": "흙결 견본 · 8방향",
       "assigned": "미배정",
       "status": "견본 · 번호 미배정",
       "dir": "assets/s-earth-deer/",
       "sprites": {
-        "front": "front.webp"
+        "front": "front.webp",
+        "front_left": "front_left.webp",
+        "left": "left.webp",
+        "back_left": "back_left.webp",
+        "back": "back.webp",
+        "back_right": "back_right.webp",
+        "right": "right.webp",
+        "front_right": "front_right.webp"
       },
-      "mirror": true,
-      "frontOnly": true,
       "canvas": 512,
       "scale": 1.0,
       "voice": "흙결"
@@ -811,7 +861,7 @@
     }
   ],
   "sizeStandard": "512×512 캔버스, 캐릭터 높이 440px, 발끝 y=476 (2026-12-17 사용자 검수표 기준)",
-  "pending": "견본 28종은 검수표 화면에서 잘라 낸 정면 1장(저해상도 임시)이다. 512 원본과 8방향이 오면 교체한다.",
+  "pending": "견본 19종은 검수표 화면에서 잘라 낸 정면 1장(저해상도 임시)이다. 512 원본과 8방향이 오면 교체한다. 8방향 12종은 구름이 8방향 원본(512×512 기준으로 맞춤).",
   "dispatch": {
     "rule": "등급은 누구나 확률표대로 무작위. 구독해도 무작위이며, 흙결이 아닌 등급을 받을 확률만 높아진다.",
     "subscriberOdds": "미정 (대표님·뮤즈가 정함)",

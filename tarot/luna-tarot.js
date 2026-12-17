@@ -1838,6 +1838,8 @@
 
   function humStep() {
     if (busy || sheetOpen || document.hidden) { stopSing(); return; }
+    /* 말풍선·안내 대기 중이거나 사용자가 방금 만졌으면 노래를 멈추고 그 상황에 맞는 말로 돌아갑니다 */
+    if (root.classList.contains('lg-say') || Date.now() < sayUntil + 300 || Date.now() - aliveLastTouchAt < 25000) { stopSing(); return; }
     var line = LYRICS[singLine % LYRICS.length];
     singLine++;
     setFace(singLine % 3 === 0 ? 'happy' : 'idle');
@@ -1847,6 +1849,7 @@
 
   /* 블록 위에 걸터앉아 콧노래를 부르고, 마치면 다른 블록으로 뛰거나 바닥으로 내려옵니다. */
   function sitAndSing(bl) {
+    if (Date.now() - aliveLastTouchAt < 25000) return false;   /* 조작 없이 한참 쉬고 있을 때만 노래 */
     var p = seatOn(bl);
     if (!p || !acceptAutoFeet(p.x, p.y)) return false;
     var my = ++actSeq;
@@ -2042,7 +2045,7 @@
     root.classList.remove('lg-sleep');
     var bl = blocks();
     var r = Math.random();
-    if (bl.length && r < 0.30) {           /* 블록 위에 올라앉아 콧노래 */
+    if (bl.length && r < 0.30 && Date.now() - aliveLastTouchAt >= 25000) {           /* 블록 위에 올라앉아 콧노래 (한참 조용할 때만) */
       var order = shuffled(bySolid(bl));
       for (var i = 0; i < order.length; i++) if (sitAndSing(order[i])) return;
     }
@@ -2125,6 +2128,8 @@
   var pawTimer = null;
   function markActive() {
     stayMode = true;   /* 사용자가 만지는 동안은 그 자리에 머뭅니다 */
+    if (typeof stopSing === 'function') stopSing();   /* 만지면 노래·혼잣말 즉시 중단 */
+    clearTimeout(singTimer); singTimer = null;
     clearTimeout(idleTimer);
     clearTimeout(pawTimer);
     root.classList.remove('lg-sleep');
@@ -2160,7 +2165,8 @@
     '저는 여기 있을게요'
   ];
   setInterval(function () {
-    if (document.hidden || busy || sheetOpen || payHidden || isMoving() || posture !== 'biped' || root.classList.contains('lg-say') || Date.now() < aliveQuietUntil) return;
+    if (document.hidden || busy || sheetOpen || payHidden || isMoving() || posture !== 'biped' || root.classList.contains('lg-say') || root.classList.contains('lg-sing') || root.classList.contains('lg-sit') || Date.now() < aliveQuietUntil) return;
+    if (Date.now() - aliveLastTouchAt < 20000) return;   /* 방금 만졌거나 대화 중이면 혼잣말 금지 */
     if (Math.random() < 0.6) say(mutters[Math.floor(Math.random() * mutters.length)], 2800);
   }, 15000);
 
@@ -2402,6 +2408,7 @@
   }
   document.addEventListener('pointerdown', function (e) {
     aliveLastTouchAt = Date.now();
+    if (typeof stopSing === 'function') stopSing();   /* 사용자가 만지면 노래를 바로 멈춥니다 */
     if (root.contains(e.target) || sheet.contains(e.target)) return;
     lookAtPoint(e.clientX, e.clientY);
   }, { passive: true });
