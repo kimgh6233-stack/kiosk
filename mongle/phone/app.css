@@ -1408,3 +1408,15 @@ body.show-ask #ask-input, body.typing #ask-input { pointer-events: auto !importa
   user-select: text !important;
   -webkit-touch-callout: default;
 }
+
+/* v117: 은결 토끼 은리(루나 디자인) 전용. 공통 상자 그림이라 귀·몸·발 둘레 여백이 있고,
+   상자 비율(296:484)에 맞춰 찌그러뜨리지 않고 발을 아래에 맞춘다. 말풍선은 화면 안쪽으로만. */
+#hop img.mongle-img {
+  inset: 3px 4px 1px;
+  width: calc(100% - 8px);
+  height: calc(100% - 4px);
+  object-fit: contain;
+  object-position: 50% 100%;
+}
+#bubble, #bubble.hint, #bubble.long { max-width: min(216px, calc(100vw - 32px)); }
+#bubble.has-field { max-width: min(260px, calc(100vw - 32px)); }

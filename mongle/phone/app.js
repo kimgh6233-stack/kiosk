@@ -1,6 +1,6 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
 import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=97';
-import { FACE_3D } from './faces3d.js?v=112';
+import { FACE_3D } from './faces3d.js?v=117';
 
 // 공통 대파 AI 모델: 루나와 은리는 같은 움직임·표정·자율 행동을 쓰고,
 // 이름(은리)·등급(은결)·고유번호(000003)·목소리만 개성으로 다르다.
@@ -690,7 +690,7 @@ function reachableRange() {
   const scale = petScaleNow();
   const visualW = W * scale, visualH = H * scale;
   const insetX = (W - visualW) / 2;
-  const padX = 12;   // 흔들림·기울임만큼만 여유를 둔다. 더 크면 가장자리 아이콘 위에 가운데로 못 선다
+  const padX = 20;   // v117 은리 귀·몸·발이 가장자리에서 잘리지 않게 흔들림·기울임 여유를 넉넉히 둔다
   const offX = clamp(st.pageOffsetX || 0, -28, 28);
   const sb = stageBox();
   const minX = sb.left + padX - insetX - offX;
@@ -1719,7 +1719,7 @@ function placeBubble() {
   const dockLimit = (screenMode() && homePage === 0 && !document.body.classList.contains('folder-open'))
     ? dockSearchTop() - r.top - 6 : Infinity;
   const bottomLimit = Math.min(innerHeight - r.top - 6 - (keyboardInset > 80 ? keyboardInset + 66 : 0), dockLimit);
-  const leftLimit = 8, rightLimit = Math.max(leftLimit, r.width - bw - 8);
+  const leftLimit = 12, rightLimit = Math.max(leftLimit, r.width - bw - 12);   // v117 말풍선도 가장자리에서 12px 안쪽
   // 아이콘 묻는 중: 아래 독 바로 위 가운데에 두어 아이콘을 덜 가림 (말풍선 위를 눌러도 아래 아이콘이 눌림)
   if (picking) {
     const it = picking.items[picking.i];
