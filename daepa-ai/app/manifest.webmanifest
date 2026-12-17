@@ -1,0 +1,9 @@
+{
+  "name": "대파AI 모아보기",
+  "short_name": "대파AI",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0f2820",
+  "theme_color": "#173a30",
+  "icons": [{ "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }]
+}
