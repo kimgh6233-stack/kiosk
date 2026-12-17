@@ -4,7 +4,7 @@ import { FACE_3D } from './faces3d.js?v=112';
 
 // 공통 대파 AI 모델: 루나와 은리는 같은 움직임·표정·자율 행동을 쓰고,
 // 이름(은리)·등급(은결)·고유번호(000003)·목소리만 개성으로 다르다.
-const VER = '113';            // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
+const VER = '114';            // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
 let lastErrorToastAt = 0;
 function showToast(message, ms = 4200) {
   try {
@@ -353,6 +353,16 @@ function viewTurnDiff(from, to) {
 }
 // 방향 전환은 언제나 45도 한 칸씩만. 앞(0)에서 옆(2)으로 바로 가지 않고 앞45(1)를 거친다.
 const TURN_STEP_MS = 70;   // v113: 45도 한 칸 70ms. 앞→옆 두 칸 약 140ms, 중간 45도 그림은 그대로 거치고 답답하게 멈추지 않는다
+// v114 빠른 사용자: 스크롤·터치가 연달아 오면 한동안 빠른 모드다. 회전 42ms, 뛰기 보폭·박자↑.
+let fastUntil = 0, lastFastInputAt = 0, fastInputStreak = 0;
+const isFastUser = () => performance.now() < fastUntil;
+const turnStepMs = () => isFastUser() ? 42 : TURN_STEP_MS;
+function noteFastInput(force = false) {
+  const now = performance.now();
+  fastInputStreak = now - lastFastInputAt < 900 ? fastInputStreak + 1 : 0;
+  lastFastInputAt = now;
+  if (force || fastInputStreak >= 2) fastUntil = now + 6000;
+}
 // v113 거리별 속도 3단계(클릭 이동 기준, 전체 거리로 정한다):
 //  가까운 거리(150px 이하) 천천히 걷기=작은 깡충 / 조금 먼 거리(151~340px) 빠른 걸음=큰 깡충 /
 //  너무 먼 거리(340px 초과) 뛰어가기=더 큰 깡충에 공중 시간이 길다.
@@ -363,7 +373,7 @@ const GAIT_PACES = [
   { name: 'fast', stride: 56, hopDur: 450, crouch: 0.20, air: 0.52, lift: 21, squash: 0.15, stretch: 0.09, tilt: 6, sway: 1.6, lag: 0.020, lagMax: 5 },
   { name: 'run', stride: 84, hopDur: 420, crouch: 0.15, air: 0.62, lift: 32, squash: 0.19, stretch: 0.13, tilt: 9, sway: 2.4, lag: 0.024, lagMax: 7 },
 ];
-const paceForDistance = (d) => d <= 150 ? 0 : d <= 340 ? 1 : 2;
+const paceForDistance = (d) => isFastUser() ? (d <= 110 ? 0 : d <= 260 ? 1 : 2) : (d <= 150 ? 0 : d <= 340 ? 1 : 2); // 빠른 모드에서는 더 일찍 빠른 걸음·뛰기
 function nextTurnIndex(from, to) {
   const d = viewTurnDiff(from, to);
   return d === 0 ? from : (from + Math.sign(d) + 8) % 8;
@@ -414,10 +424,10 @@ function requestView(view) {
     viewTurnTimer = null;
     if (document.hidden || viewTurnTarget === currentView) return;   // 숨은 동안에는 돌리지 않는다
     setView(VIEWS[nextTurnIndex(VIEWS.indexOf(currentView), VIEWS.indexOf(viewTurnTarget))]);
-    if (viewTurnTarget !== currentView) viewTurnTimer = setTimeout(step, TURN_STEP_MS);
+    if (viewTurnTarget !== currentView) viewTurnTimer = setTimeout(step, turnStepMs());
   };
   // 한 칸 차이도 바로 바꾸지 않고 한 칸 시간(95ms) 뒤에 45도씩 돈다(앞→옆 직접 연결 금지).
-  viewTurnTimer = setTimeout(step, TURN_STEP_MS);
+  viewTurnTimer = setTimeout(step, turnStepMs());
 }
 let explicitFaceUntil = 0;   // 안내·터치처럼 일부러 정한 표정은 행동 표정보다 먼저다
 function setFace(name, holdMs = 0) {
@@ -489,7 +499,20 @@ function memDrop(pred) {
 // ---------- 말풍선 ----------
 let bubbleTimer = null;
 let bubbleSpotLock = '';   // 말풍선이 떠 있는 동안 붙은 쪽을 바꾸지 않는다(이동 중 옆↔위 점프 방지)
+const HINT_BUBBLE = '저를 두 번 터치하고 말씀해 주세요';
+let hintTimer = null;
+function showHintBubble() {
+  clearTimeout(hintTimer);
+  try { if (document.hidden || sensitiveFolderOpen() || overlayOpen() || hearing() || st.busy || pending || picking || learning || scrollDodge.active) return; } catch { return; }
+  if (bubble.classList.contains('show') && !bubble.classList.contains('hint')) return;
+  bubbleText.textContent = HINT_BUBBLE;
+  bubbleActions.innerHTML = ''; bubbleImg.hidden = true;
+  bubble.classList.remove('long', 'has-field'); bubble.classList.add('hint', 'show');
+  bubbleSpotLock = ''; placeBubble();
+}
+function hideHintBubble() { if (bubble.classList.contains('hint')) { bubble.classList.remove('show', 'hint'); bubbleSpotLock = ''; } }
 function say(text, { ms = 0, actions = [], speak = true, field = null, img = '' } = {}) {
+  clearTimeout(hintTimer); bubble.classList.remove('hint');
   // 금융·결제·비밀번호 폴더에서는 말풍선을 띄우지 않는다.
   // 사용자가 직접 연 이름 입력칸(field)만 예외로 둔다.
   try { if (!field && sensitiveFolderOpen()) { hideBubble(); return; } } catch { /* 초기화 전이면 그대로 진행 */ }
@@ -534,8 +557,10 @@ function say(text, { ms = 0, actions = [], speak = true, field = null, img = '' 
   if (speak) talk(text);
 }
 function hideBubble() {
+  const wasHint = bubble.classList.contains('hint');
   bubbleSpotLock = '';
-  bubble.classList.remove('show');
+  bubble.classList.remove('show', 'hint');
+  if (!wasHint) { clearTimeout(hintTimer); hintTimer = setTimeout(showHintBubble, 450); }   // 안내 말풍선은 머리 옆으로 돌아온다
   // 숨은 말풍선의 버튼·입력칸은 투명하게 눌리지 않게 꺼 둔다
   for (const el of bubbleActions.querySelectorAll('button, input')) el.disabled = true;
 }
@@ -597,6 +622,7 @@ function talk(text) {
 // ---------- 돌아다니기 ----------
 let W = 76, H = 127;   // 기본 크기: 앱 아이콘보다 조금 큰 정도(화면 너비 약 12~15%). 표정이 보이는 크기
 const st = { x: 0, y: 0, tx: 0, ty: 0, mode: 'rest', until: 0, phase: 0, busy: false, jump: null, bonk: 0, pageOffsetX: 0, pageOffsetY: 0, tilt: 0, act: null, speed: 0, vx: 0, vy: 0, run: false, turnStepAt: 0, turnDoneAt: 0, headingX: 0, headingY: 1, walkStartX: 0, walkStartY: 0, lastWalkEndAt: 0, mood: 'idle', onBlock: null, groundTrip: null, gait: null, pace: 0 };
+const scrollDodge = { active: false, x: 0, y: 0, timer: null, lastTop: null, lastAt: 0 };
 let arriveStayUntil = 0;   // 도착한 뒤 한동안 그 자리에 머문다(바로 되돌아가지 않는다)
 const recentTargets = [];  // 최근 목적지. 같은 자리·출발점으로 되돌아가는 왕복을 피한다
 let lagSkew = 0, lagSway = 0;   // 귀·망토가 몸보다 늦게 따라오는 흔들림
@@ -823,7 +849,7 @@ function pickTarget() {
   st.walkStartX = st.x; st.walkStartY = st.y;
   { const d = Math.hypot(best.x - st.x, best.y - st.y) || 1;
     st.headingX = (best.x - st.x) / d; st.headingY = (best.y - st.y) / d; }
-  st.turnStepAt = performance.now() + 70; st.gait = null;   // 출발 전 한 박자 쉬고 45도씩 돈다
+  st.turnStepAt = performance.now() + turnStepMs(); st.gait = null;   // 출발 전 한 박자 쉬고 45도씩 돈다
   recentTargets.push({ x: best.x, y: best.y });
   if (recentTargets.length > 3) recentTargets.shift();
   // 거리별 3단계: 가까우면 작은 깡충, 조금 멀면 큰 깡충, 너무 멀면 더 큰 깡충으로 뛴다.
@@ -1140,13 +1166,48 @@ setInterval(updateBlocks, 400);
 // 터치·스크롤은 화면이 바뀔 수 있다는 신호다. 블록을 버리고, 버튼 누름을 방해하지 않게 비켜난다.
 // 은리 몸이나 말풍선 버튼을 누른 경우에는 그 자리에서 듣기·선택이 먼저라 내려오지 않는다.
 document.addEventListener('pointerdown', (e) => {
+  if (e.isTrusted) noteFastInput();
   const keep = !!(e.target.closest && e.target.closest('#pet, #bubble-actions, #settings, #ask, #onboarding'));
   disturbBlocks({ descend: !keep, keepBlock: keep });
 }, { capture: true });
 document.addEventListener('scroll', (e) => {
-  const keep = !!(e.target && e.target.closest && e.target.closest('#bubble, .sheet'));
+  const keep = !!(e.target && e.target.closest && e.target.closest('#bubble'));
   disturbBlocks({ descend: !keep, keepBlock: keep });
+  if (!keep) dodgeForScroll(e);   // 스크롤 중에는 즉시 가장자리로 비켜 화면을 가리지 않는다
 }, { capture: true, passive: true });
+function dodgeForScroll(e) {
+  const now = performance.now();
+  const t = e && e.target;
+  const top = t === document ? scrollY : (t && typeof t.scrollTop === 'number' ? t.scrollTop : null);
+  if (top !== null && scrollDodge.lastTop !== null && now > scrollDodge.lastAt) {
+    if (Math.abs(top - scrollDodge.lastTop) / Math.max(1, now - scrollDodge.lastAt) > 1.2) noteFastInput(true);   // 빠른 스크롤
+    else noteFastInput();
+  } else noteFastInput();
+  if (top !== null) { scrollDodge.lastTop = top; scrollDodge.lastAt = now; }
+  clearTimeout(scrollDodge.timer);
+  // 멈춘 뒤 650ms 지나면 원래 자리로 자연스럽게 걸어 돌아온다.
+  scrollDodge.timer = setTimeout(returnFromScrollDodge, 650);
+  if (document.hidden || hearing() || st.busy || pending || picking || learning || sensitiveFolderOpen() || overlayOpen()) return;
+  hideHintBubble();
+  if (!scrollDodge.active) { scrollDodge.active = true; scrollDodge.x = st.x; scrollDodge.y = st.y; }
+  const a = area();
+  const edgeX = (st.x - a.minX < a.maxX - st.x) ? a.minX : a.maxX;   // 가까운 가장자리
+  const edgeY = clamp(st.y, a.minY, a.maxY);
+  if (Math.hypot(edgeX - st.x, edgeY - st.y) < 24) return;   // 이미 가장자리면 그대로
+  if (st.jump && Math.hypot(st.jump.tx - edgeX, st.jump.ty - edgeY) < 30) return;   // 이미 그 가장자리로 비키는 중이면 다시 시작하지 않는다(연속 스크롤에도 즉시 움직임)
+  st.act = null; placeStayUntil = 0; st.mode = 'rest'; st.gait = null; st.tx = edgeX; st.ty = edgeY; pet.classList.remove('walking');
+  // 걷기로 늦게 따라가지 않고 짧게 톡 비켜난다(빠른 스크롤에도 화면을 가리지 않게).
+  jumpTo(edgeX, edgeY, 30, isFastUser() ? 170 : 230);
+}
+function returnFromScrollDodge() {
+  if (!scrollDodge.active) return;
+  scrollDodge.active = false;
+  if (document.hidden || hearing() || st.busy || pending || picking || learning || sensitiveFolderOpen() || overlayOpen()) { showHintBubble(); return; }
+  const a = area();
+  const tx = clamp(scrollDodge.x, a.minX, a.maxX), ty = clamp(scrollDodge.y, a.minY, a.maxY);
+  if (Math.hypot(tx - st.x, ty - st.y) < 28) { showHintBubble(); return; }
+  walkToGround(tx, ty).then(() => showHintBubble());
+}
 
 let nextBlinkAt = performance.now() + 1800, blinkUntil = 0;
 const LINES = ['몽글', '산책 중이에요', '불러 주세요', '몽글몽글'];
@@ -1212,20 +1273,20 @@ function tickFrame(now) {
       if (d0 < 3) st.gait.view = VIEWS.indexOf(currentView);
       // 걷기 회전은 이 블록이 맡는다. 쉬는 동안 걸어 둔 앞모습 회전 타이머와 겹치지 않게 끈다.
       clearTimeout(viewTurnTimer); viewTurnTimer = null; viewTurnTarget = currentView;
-      st.turnStepAt = now + TURN_STEP_MS;   // 첫 칸도 95ms 보여 준 뒤 45도씩 돈다
+      st.turnStepAt = now + turnStepMs();   // 첫 칸도 한 박자 보여 준 뒤 45도씩 돈다(빠른 모드 42ms)
     }
     const g = st.gait;
     // 45도 한 칸씩, 한 칸에 95ms. 앞→옆은 앞45를 거쳐 약 190ms에 옆모습이 된다.
     if (viewTurnDiff(VIEWS.indexOf(currentView), g.view) !== 0 && now >= st.turnStepAt) {
       setView(VIEWS[nextTurnIndex(VIEWS.indexOf(currentView), g.view)]);
-      st.turnStepAt = now + TURN_STEP_MS;
+      st.turnStepAt = now + turnStepMs();
     }
     const turn = viewTurnDiff(VIEWS.indexOf(currentView), g.view);
     if (Math.abs(turn) > 1) {
       // 두 칸 이상 남았을 때만 제자리에서 돈다. 완전히 멈추지 않게 다음 칸까지
       // 웅크림이 차오르고 몸이 도는 쪽으로 기운다(위치는 땅에 고정, 미끄러지지 않는다).
       st.vx = 0; st.vy = 0; st.speed = 0;
-      const p = clamp(1 - (st.turnStepAt - now) / TURN_STEP_MS, 0, 1);
+      const p = clamp(1 - (st.turnStepAt - now) / turnStepMs(), 0, 1);
       lift = -1.6 * p; sx *= 1 + 0.06 * p; sy *= 1 - 0.09 * p;
       bodyTilt += Math.sign(turn) * (2.6 + 1.6 * p);
       swayX += Math.sign(turn) * 1.2;
@@ -1234,8 +1295,9 @@ function tickFrame(now) {
       // 공중 전진은 아래에서 방향이 다 맞은 뒤에만 시작하므로 뒤로 걷지 않는다.
       // 뒷모습이 오래 이어지면 한 단계 올려 빨리 끝낸다(아래 backView 처리에서 st.pace를 올린다).
       const spec = GAIT_PACES[Math.max(g.pace, Math.min(2, st.pace || 0))];
-      const stride = spec.stride;                     // 한 번 깡충으로 가는 거리(단계별)
-      const hopDur = spec.hopDur;
+      const fast = isFastUser();
+      const stride = spec.stride * (fast ? [1.15, 1.28, 1.4][spec === GAIT_PACES[2] ? 2 : spec === GAIT_PACES[1] ? 1 : 0] : 1);   // 빠른 모드: 보폭↑
+      const hopDur = spec.hopDur * (fast ? [0.8, 0.68, 0.56][spec === GAIT_PACES[2] ? 2 : spec === GAIT_PACES[1] ? 1 : 0] : 1);   // 빠른 모드: 박자↑(뛰기 가장 빠르게)
       if (!g.hopT0) {
         const dx = g.tx - st.x, dy = g.ty - st.y, d = Math.hypot(dx, dy);
         if (d < 2.5) {
@@ -1247,20 +1309,21 @@ function tickFrame(now) {
           st.until = now + restMs() + 2600 + Math.random() * 1800;
           st.mood = ['happy', 'think', 'listen', 'happy'][Math.floor(Math.random() * 4)];
           pet.classList.remove('walking');
+          setTimeout(showHintBubble, 500);
           if (Math.random() < 0.12 && !hearing() && now >= quietUntil && !bubble.classList.contains('show') && !document.body.classList.contains('folder-open')) {
             say(LINES[Math.floor(Math.random() * LINES.length)], { ms: 2000, speak: false });
           }
         } else {
           // 출발·도착 가감속: 첫 깡충은 짧게(55%)→둘째 82%→이후 100%로 붙고,
           // 마지막 깡충은 남은 거리만큼만 가며 시간을 늘려(×1.3) 부드럽게 착지한다.
-          const ramp = g.hops === 0 ? 0.55 : g.hops === 1 ? 0.82 : 1;
+          const ramp = isFastUser() ? (g.hops === 0 ? 0.9 : 1) : (g.hops === 0 ? 0.55 : g.hops === 1 ? 0.82 : 1);   // 빠른 모드에서는 첫 깡충부터 크게
           const len = Math.min(stride * ramp, d);
           const lastHop = d <= stride * ramp + 0.5;
           g.spec = spec; g.hops += 1;
           g.hx = st.x; g.hy = st.y;
           g.ex = st.x + dx / d * len; g.ey = st.y + dy / d * len;
           g.hopT0 = now;
-          g.hopDur = hopDur * (0.55 + 0.45 * len / stride) * (lastHop && g.hops > 1 ? 1.3 : 1);
+          g.hopDur = hopDur * (0.55 + 0.45 * len / stride) * (lastHop && g.hops > 1 ? (isFastUser() ? 1.05 : 1.3) : 1);
           g.dirX = dx / d; g.dirY = dy / d;
         }
       }
@@ -3638,7 +3701,7 @@ async function jumpTo(x, y, h = 70, dur = 520) {
   if (Math.hypot(x - st.x, y - st.y) >= 3) {
     const targetView = viewIndexFor(x - st.x, y - st.y);
     while (VIEWS.indexOf(currentView) !== targetView) {
-      await wait(TURN_STEP_MS);
+      await wait(turnStepMs());
       if (seq !== jumpSeq) return;
       setView(VIEWS[nextTurnIndex(VIEWS.indexOf(currentView), targetView)]);
     }
@@ -3658,26 +3721,38 @@ let groundTripSeq = 0;
 function walkToGround(x, y, run = false) {
   const a = area();
   const tx = clamp(x, a.minX, Math.max(a.minX, a.maxX));
-  const ty = clamp(y, a.minY, Math.max(a.minY, a.maxY));
-  if (Math.hypot(tx - st.x, ty - st.y) < 4) return Promise.resolve();
-  const seq = ++groundTripSeq;
+  const ty = clamp(y, a.minY, Math.max(a.maxY, a.maxY));
+  if (Math.hypot(tx - st.x, ty - st.y) < 4 && st.mode !== 'walk') { const p = Promise.resolve(); p.seq = groundTripSeq; return p; }
+  const seq = ++groundTripSeq;   // 마지막 목적지만 유효하다. 옛 이동은 여기서 버린다
   if (st.groundTrip) { const gt = st.groundTrip; st.groundTrip = null; gt.done(); }
-  st.act = null;
+  if (st.jump) { const j = st.jump; st.jump = null; j.done(); }   // 점프 중 새 목적지가 오면 바로 방향을 바꾼다
+  st.act = null; hideHintBubble();   // 이동 중에는 말풍선이 화면을 가리지 않는다
+  const retarget = st.mode === 'walk' && st.gait;   // 가는 중이면 멈춰 서지 않고 마지막 위치로만 꺾는다
   st.tx = tx; st.ty = ty; st.run = !!run;
-  st.walkStartX = st.x; st.walkStartY = st.y; st.turnStepAt = performance.now() + 70; st.gait = null;
+  st.walkStartX = st.x; st.walkStartY = st.y;
+  if (retarget) {
+    const g = st.gait;
+    g.tx = tx; g.ty = ty; g.total = Math.hypot(tx - st.x, ty - st.y);
+    g.pace = paceForDistance(g.total); st.pace = g.pace; st.run = st.pace === 2;
+    g.view = desiredViewIndex(tx - st.x, ty - st.y, VIEWS.indexOf(currentView));
+    g.hops = Math.max(g.hops, 2);   // 출발 가감속을 다시 시작하지 않는다(중간 목적지에서 늦어지지 않게)
+    st.turnStepAt = Math.min(st.turnStepAt || 0, performance.now() + turnStepMs());
+  } else { st.turnStepAt = performance.now() + turnStepMs(); st.gait = null; }
   { const d = Math.hypot(tx - st.x, ty - st.y) || 1; st.headingX = (tx - st.x) / d; st.headingY = (ty - st.y) / d; }
   st.mode = 'walk';
   pet.classList.add('walking');
   setFacing(tx < st.x);
-  return new Promise((done) => {
+  const promise = new Promise((done) => {
     let finished = false;
     const finish = () => { if (!finished) { finished = true; done(); } };
     st.groundTrip = { seq, done: finish };
     const dist = Math.hypot(tx - st.x, ty - st.y);
-    const paceSpeed = [55, 105, 180][paceForDistance(dist)];   // 단계별 평균 속도(px/s)보다 여유 있게
+    const paceSpeed = (isFastUser() ? [95, 190, 360] : [55, 105, 180])[paceForDistance(dist)];
     setTimeout(() => { if (st.groundTrip && st.groundTrip.seq === seq) st.groundTrip = null; finish(); },
       Math.round(dist / paceSpeed * 1000) + 6000);
   });
+  promise.seq = seq;
+  return promise;
 }
 // 이동 원칙: 가까우면 걷기, 보통 거리는 뛰기, 너무 멀거나 급한 업무만 날아가기.
 // 높이 차이는 바닥까지 간 뒤 점프로 오른다.
@@ -3696,7 +3771,9 @@ async function travelTo(x, y, { urgent = false, noFly = false } = {}) {
     if (!noFly && st.y < a.minY - 40 && Math.abs(x - st.x) > 70) {
       await jumpTo(clamp(st.x, a.minX, Math.max(a.minX, a.maxX)), groundY, 44, 420);
     }
-    await walkToGround(groundX, groundY, plan.ground === 'run' || plan.fly);   // 실제 단계는 거리로 gait가 정한다
+    const leg = walkToGround(groundX, groundY, plan.ground === 'run' || plan.fly);   // 실제 단계는 거리로 gait가 정한다
+    await leg;
+    if (leg.seq !== groundTripSeq) return;   // 그사이 마지막 터치로 목적지가 바뀌었으면 옛 자리로 가지 않는다
   }
   if (!noFly && Math.abs(y - st.y) > 40) {
     // 높이 차이만 점프로 오른다(블록 점프점프와 같은 원칙).
@@ -6861,8 +6938,10 @@ function tapToListen(x, y) {
     }
     setFace('happy', 1400);
   };
-  if (dist <= 28) arriveTap();
-  else travelTo(tx, ty).then(arriveTap);
+  clearTimeout(scrollDodge.timer); scrollDodge.active = false;   // 터치가 스크롤 복귀보다 먼저다
+  hideHintBubble();
+  if (dist <= 28 && st.mode !== 'walk') arriveTap();
+  else walkToGround(tx, ty).then(() => { if (seq === tapMoveSeq) arriveTap(); });   // 빠른 연속 터치는 마지막 위치만, 중간 목적지는 거치지 않는다
   if (!wakeArmed) setListenState('마이크 꺼져 있어요 · 은리를 두 번 누르면 들어요');
 }
 
@@ -7765,6 +7844,7 @@ if (clearAllBtn) clearAllBtn.addEventListener('click', (e) => { if (!e.isTrusted
 // 기기 틀은 화면 모습만 기억한다. 마이크는 이 기억으로 켜지지 않는다.
 setDeviceFrame(localStorage.getItem('dongchimi.deviceFrame') || '', { announce: false });
 startPet();
+setTimeout(showHintBubble, 900);   // 머리 옆 안내 말풍선
 setupOnboarding();
 migrateLayoutV33();
 migrateLayoutV35();

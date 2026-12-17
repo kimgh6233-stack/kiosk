@@ -1383,3 +1383,7 @@ body.carrying #guide-pill { display: none !important; }
    안내 알약은 몸 중심 아래에 바짝 붙어 같은 프레임에 같은 속도로 움직인다. */
 #hop img.mongle-img { object-fit: contain; object-position: 50% 100%; }
 #guide-pill { padding: 4px 9px; font-size: 11.5px; }
+
+/* v114 머리 옆 안내 말풍선: 작게, 터치는 통과 */
+#bubble.hint { padding: 8px 11px; max-width: min(215px, calc(100vw - 24px)); pointer-events: none !important; }
+#bubble.hint #bubble-text { font-size: 13.5px; line-height: 1.35; }
