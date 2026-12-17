@@ -59,6 +59,7 @@
     ".bubble:after{content:'';position:absolute;left:50%;top:100%;margin-left:-6px;border:6px solid transparent;border-top-color:#FFFDF8}" +
     ".bubble.on{opacity:1;transform:translate(-50%,0)}" +
     // 뱀 모양: 1분 무터치 때 꼬리(아랫몸)만 흔든다. 윗몸은 그대로.
+    "img.prev{opacity:0;transition:none}img.prev.fade{opacity:0;transition:opacity .16s ease-out}img.prev.show{opacity:1}" +
     "img.tail{display:none;transform-origin:50% 64%;-webkit-mask-image:linear-gradient(to bottom,transparent 58%,#000 64%);mask-image:linear-gradient(to bottom,transparent 58%,#000 64%)}" +
     ".ai.wag img.tail{display:block;animation:wag 2.6s ease-in-out infinite}" +
     ".ai.wag img.body{-webkit-mask-image:linear-gradient(to bottom,#000 62%,transparent 68%);mask-image:linear-gradient(to bottom,#000 62%,transparent 68%)}" +
@@ -103,12 +104,13 @@
     var shadow = el("div", "shadow"), ring = el("div", "ring");
     if (def.canvas) { shadow.style.bottom = (36 / 512 * 100 - 1.5) + "%"; ring.style.bottom = (36 / 512 * 100 - 1.5) + "%"; }
     var img = el("img", "body"); img.alt = ""; img.draggable = false; img.decoding = "async";
+    var prev = el("img", "prev"); prev.alt = ""; prev.draggable = false;
     var tail = el("img", "tail"); tail.alt = ""; tail.draggable = false; tail.decoding = "async";
     var bubble = el("div", "bubble");
-    fig.appendChild(shadow); fig.appendChild(ring); fig.appendChild(tail); fig.appendChild(img);
+    fig.appendChild(shadow); fig.appendChild(ring); fig.appendChild(prev); fig.appendChild(tail); fig.appendChild(img);
     ai.appendChild(fig); ai.appendChild(bubble); root.appendChild(ai);
     (this.box || document.body).appendChild(host);
-    this.host = host; this.ai = ai; this.fig = fig; this.img = img; this.tail = tail; this.bubble = bubble; this.shadowEl = shadow;
+    this.host = host; this.ai = ai; this.fig = fig; this.img = img; this.prev = prev; this.tail = tail; this.bubble = bubble; this.shadowEl = shadow;
 
     // 그림 미리 받기
     this.cache = {};
@@ -120,7 +122,8 @@
     this.s = {
       x: opt.x != null ? opt.x : vw - this.W - 24, y: opt.y != null ? opt.y : vh - this.H - 40,
       tx: null, ty: null, state: "rest", facing: "front", face: null, flip: false,
-      until: now() + 1500, last: now(), idleDone: false, phase: 0
+      until: now() + 1500, last: now(), idleDone: false, phase: 0,
+      vx: 0, vy: 0, want: "front", turnAt: 0, hold: 0
     };
     this.voiceEl = null;
 
@@ -163,10 +166,18 @@
       // 옆 그림이 없으면 앞 그림을 좌우로 뒤집어 방향을 보인다
       if (this.def.mirror && /left|right/.test(s.facing) && !/left|right/.test(key)) flip = /left/.test(s.facing);
     }
-    var src = this.cache[key];
-    if (this.img.getAttribute("src") !== src) this.img.src = src;
+    var src = this.cache[key], tf = flip ? "scaleX(-1)" : "";
+    if (this.img.getAttribute("src") !== src || this.img.style.transform !== tf) {
+      var old = this.img.getAttribute("src");
+      if (old && !reduced) {
+        // 바뀌기 전 그림을 잠깐 남겨 두고 흐리게 사라지게 해서 뚝 끊기지 않게
+        var pv = this.prev; pv.src = old; pv.style.transform = this.img.style.transform;
+        pv.className = "prev show"; void pv.offsetWidth; pv.className = "prev fade";
+      }
+      this.img.src = src;
+    }
     if (this.ai.classList.contains("wag") && this.tail.getAttribute("src") !== src) this.tail.src = src;
-    this.img.style.transform = flip ? "scaleX(-1)" : "";
+    this.img.style.transform = tf;
     this.ai.dataset.state = s.state; this.ai.dataset.facing = s.facing; this.ai.dataset.sprite = key;
     this.ai.classList.toggle("listen", s.state === "listen");
   };
@@ -191,7 +202,7 @@
 
   Daepa.prototype.greet = function () {
     if (this.s.state === "listen") return;
-    this.s.face = "happy"; this.s.tx = null; this.s.state = "rest"; this.s.until = now() + 1600;
+    this.s.face = "happy"; this.s.tx = null; this.s.vx = this.s.vy = 0; this.s.state = "rest"; this.s.until = now() + 1600;
     this.say("안녕! 나는 " + this.def.name + (this.def.josa || "야"), 2400); this.voice("인사");
     var f = this.fig; if (!reduced) { f.animate && f.animate([{ transform: "translateY(0)" }, { transform: "translateY(-10px)" }, { transform: "translateY(0)" }], { duration: 240, easing: "ease-out" }); }
     var self = this; setTimeout(function () { if (self.s.face === "happy" && self.s.state === "rest") { self.s.face = null; self.render(); } }, 1600);
@@ -201,7 +212,7 @@
   // 두 번 누르기: 그 자리에 서서 듣는다
   Daepa.prototype.listen = function () {
     var self = this, s = this.s;
-    s.state = "listen"; s.tx = s.ty = null; s.facing = "front"; s.face = "listen";
+    s.state = "listen"; s.tx = s.ty = null; s.vx = s.vy = 0; s.facing = s.want = "front"; s.face = "listen";
     this.ai.classList.remove("sole", "wag"); this.render();
     this.say("네! 듣고 있어요", 3000); this.voice("네");
     clearTimeout(this._silence); clearTimeout(this._lmax);
@@ -239,7 +250,7 @@
   // 발이 없는 뱀 모양(slither)은 발바닥 대신 꼬리를 흔든다.
   Daepa.prototype.showSole = function () {
     var s = this.s; this.stopListen();
-    s.state = "sole"; s.tx = s.ty = null; s.facing = "front"; s.face = "sole";
+    s.state = "sole"; s.tx = s.ty = null; s.vx = s.vy = 0; s.facing = s.want = "front"; s.face = "sole";
     var wag = this.def.idle === "tail" || (this.def.gait === "slither" && !this.def.sprites.sole);
     this.ai.classList.add("sole"); this.ai.classList.toggle("wag", wag); this.render();
     if (wag) this.say("방긋! 꼬리 살랑살랑", 2800);
@@ -253,59 +264,108 @@
     s.y = Math.max(40, Math.min(s.y, vh - this.H - 12));
   };
 
-  Daepa.prototype.go = function (x, y, then) { this.s.tx = x; this.s.ty = y; this.s.then = then || null; this.s.state = "move"; this.s.face = null; };
+  // 목적지로 갈 때 곧게 가지 않고 살짝 휘어 가도록 중간 지점을 하나 둔다
+  Daepa.prototype.go = function (x, y, then) {
+    var s = this.s, dx = x - s.x, dy = y - s.y, d = Math.sqrt(dx * dx + dy * dy);
+    var bend = d > 120 && !reduced ? (Math.random() - 0.5) * d * 0.35 : 0;
+    s.wx = s.x + dx * 0.5 - dy / (d || 1) * bend; s.wy = s.y + dy * 0.5 + dx / (d || 1) * bend;
+    s.useW = bend !== 0;
+    s.tx = x; s.ty = y; s.then = then || null; s.state = "move"; s.face = null;
+  };
+
+  // 방향 숫자 (0=back … 4=front)
+  function dirIndex(name) { return DIRS.indexOf(name); }
+
+  // 몸을 돌릴 때 한 번에 휙 바꾸지 않고 옆 방향을 거쳐 한 칸씩 돈다
+  Daepa.prototype.turn = function (t) {
+    var s = this.s;
+    if (s.facing === s.want || t < s.turnAt) return;
+    var a = dirIndex(s.facing), b = dirIndex(s.want);
+    if (a < 0 || b < 0) { s.facing = s.want; return; }
+    var diff = (b - a + 8) % 8, stepDir = diff <= 4 ? 1 : -1;
+    s.facing = DIRS[(a + stepDir + 8) % 8];
+    s.turnAt = t + (s.state === "move" ? 90 : 130);
+  };
+
+  var SPEED = { hop: 95, waddle: 55, scurry: 125, slither: 50, flap: 90, swim: 50 };
 
   Daepa.prototype.step = function () {
     var s = this.s, t = now(), vw = this.vw(), vh = this.vh();
     var dt = Math.min(0.05, (t - (s.prev || t)) / 1000); s.prev = t;
+    var speed = SPEED[this.def.gait] || 70;
 
     if (s.state === "move" && s.tx != null) {
-      var dx = s.tx - s.x, dy = s.ty - s.y, d = Math.sqrt(dx * dx + dy * dy);
-      var speed = { hop: 95, waddle: 55, scurry: 125, slither: 50, flap: 90, swim: 50 }[this.def.gait] || 70;
-      if (d < 3) {
-        s.state = "rest"; s.tx = null; s.facing = "front"; s.until = t + 2500 + Math.random() * 4000;
+      // 중간 지점 → 목적지. 출발은 천천히 빨라지고, 도착 전엔 서서히 느려진다
+      var gx = s.useW ? s.wx : s.tx, gy = s.useW ? s.wy : s.ty;
+      var dx = gx - s.x, dy = gy - s.y, d = Math.sqrt(dx * dx + dy * dy);
+      if (s.useW && d < 40) { s.useW = false; gx = s.tx; gy = s.ty; dx = gx - s.x; dy = gy - s.y; d = Math.sqrt(dx * dx + dy * dy); }
+      var arrive = s.useW ? 1 : Math.min(1, d / 70);
+      var want = speed * Math.max(arrive, 0.12);
+      var ux = d ? dx / d : 0, uy = d ? dy / d : 0;
+      var ax = ux * want - s.vx, ay = uy * want - s.vy, am = Math.sqrt(ax * ax + ay * ay), maxA = speed * 2.4 * dt;
+      if (am > maxA) { ax *= maxA / am; ay *= maxA / am; }
+      s.vx += ax; s.vy += ay;
+      var v = Math.sqrt(s.vx * s.vx + s.vy * s.vy);
+      if (!s.useW && d < 2.5) {
+        s.x = s.tx; s.y = s.ty; s.vx = s.vy = 0;
+        s.state = "rest"; s.tx = null; s.want = "front"; s.until = t + 2500 + Math.random() * 4000;
         if (s.then) { var fn = s.then; s.then = null; fn(); }
       } else {
-        var m = Math.min(d, speed * dt); s.x += dx / d * m; s.y += dy / d * m; s.phase += dt;
-        var a = Math.atan2(dx, -dy); // 위=back(0), 오른쪽=right
-        s.facing = DIRS[(Math.round(a / (Math.PI / 4)) + 8) % 8];
+        s.x += s.vx * dt; s.y += s.vy * dt;
+        s.phase += v * dt / speed; // 걸음 박자는 실제 움직인 거리에 맞춘다
+        if (v > 12 && t > s.hold) {
+          // 방향은 경계에서 흔들리지 않게 여유(약 10도)를 두고 바꾼다
+          var ang = Math.atan2(s.vx, -s.vy) / (Math.PI / 4);
+          var cur = dirIndex(s.want), off = ((ang - cur) % 8 + 12) % 8 - 4;
+          if (cur < 0 || Math.abs(off) > 0.5 + 0.22) { s.want = DIRS[(Math.round(ang) + 8) % 8]; s.hold = t + 200; }
+        }
       }
     } else if (s.state === "rest" && t > s.until) {
       if (!s.idleDone && t - s.last >= T.idleBottom) {
         s.idleDone = true; var self = this;
-        this.go((vw - this.W) / 2, vh - this.H - 12, function () { self.showSole(); });
+        this.go((vw - this.W) / 2, vh - this.H - 12, function () { self.s.want = "front"; self.s.facing = "front"; self.showSole(); });
       } else this.autonomy(vw, vh);
     }
+    if (s.state === "sole" || s.state === "listen") s.want = s.facing = "front";
+    this.turn(t);
     this.clamp();
 
-    // 걸음새: 토끼는 깡충, 고양이는 사뿐
-    var lift = 0, tilt = 0, squash = 1;
+    // 걸음새: 속도에 따라 크기가 자연스럽게 커지고 작아진다
+    var lift = 0, tilt = 0, squash = 1, k = Math.min(1, Math.sqrt(s.vx * s.vx + s.vy * s.vy) / speed), ph = s.phase;
     if (s.state === "move" && !reduced) {
-      if (this.def.gait === "hop") { var p = (s.phase * 2.4) % 1; lift = Math.sin(p * Math.PI) * 14; squash = p < 0.12 || p > 0.88 ? 0.94 : 1; }
-      else if (this.def.gait === "waddle") { lift = Math.abs(Math.sin(s.phase * 6)) * 2; tilt = Math.sin(s.phase * 6) * 5; }
-      else if (this.def.gait === "scurry") { lift = Math.abs(Math.sin(s.phase * 18)) * 1.5; tilt = Math.sin(s.phase * 18) * 1; }
-      else if (this.def.gait === "slither") { lift = 0; tilt = Math.sin(s.phase * 4) * 6; }
-      else if (this.def.gait === "flap") { var q = (s.phase * 3) % 1; lift = Math.sin(q * Math.PI) * 8; tilt = Math.sin(s.phase * 12) * 2; }
-      else if (this.def.gait === "swim") { lift = 4 + Math.sin(s.phase * 3) * 4; tilt = Math.sin(s.phase * 3) * 3; }
-      else { lift = Math.abs(Math.sin(s.phase * 9)) * 2.5; tilt = Math.sin(s.phase * 9) * 2.5; }
-    } else if (s.state === "rest" && !reduced) { squash = 1 + Math.sin(t / 700) * 0.008; }
-    this.fig.style.transform = "translateY(" + (-lift).toFixed(1) + "px) rotate(" + tilt.toFixed(1) + "deg) scale(" + (2 - squash).toFixed(3) + "," + squash.toFixed(3) + ")";
-    this.shadowEl.style.transform = "scale(" + (1 - lift / 40).toFixed(2) + ")";
+      var g = this.def.gait;
+      if (g === "hop") { var p = (ph * 2.4) % 1; lift = Math.sin(p * Math.PI) * 13 * k; squash = 1 - (p < 0.1 || p > 0.9 ? 0.05 : 0) * k; tilt = Math.sin(p * Math.PI * 2) * 2 * k; }
+      else if (g === "waddle") { lift = Math.abs(Math.sin(ph * 6)) * 2 * k; tilt = Math.sin(ph * 6) * 4.5 * k; }
+      else if (g === "scurry") { lift = Math.abs(Math.sin(ph * 16)) * 1.5 * k; tilt = Math.sin(ph * 16) * 1 * k; }
+      else if (g === "slither") { tilt = Math.sin(ph * 4) * 5 * k; squash = 1 + Math.sin(ph * 8) * 0.015 * k; }
+      else if (g === "flap") { var q = (ph * 3) % 1; lift = (4 + Math.sin(q * Math.PI) * 7) * k; tilt = Math.sin(ph * 6) * 2 * k; }
+      else if (g === "swim") { lift = (4 + Math.sin(ph * 3) * 4) * k; tilt = Math.sin(ph * 3) * 3 * k; }
+      else { lift = Math.abs(Math.sin(ph * 8)) * 2.2 * k; tilt = Math.sin(ph * 8) * 2 * k; squash = 1 - Math.abs(Math.cos(ph * 8)) * 0.012 * k; }
+    } else if (!reduced) { squash = 1 + Math.sin(t / 900) * 0.01; } // 숨쉬기
+    this.fig.style.transform = "translateY(" + (-lift).toFixed(1) + "px) rotate(" + tilt.toFixed(2) + "deg) scale(" + (2 - squash).toFixed(4) + "," + squash.toFixed(4) + ")";
+    this.shadowEl.style.transform = "scale(" + (1 - lift / 40).toFixed(3) + ")";
     this.ai.style.transform = "translate(" + s.x.toFixed(1) + "px," + s.y.toFixed(1) + "px)";
     this.render();
   };
 
-  // 스스로 하기: 돌아다니기·두리번·쉬기
+  // 스스로 하기: 산책(가까운 곳 위주)·두리번(옆을 거쳐 천천히)·쉬기
   Daepa.prototype.autonomy = function (vw, vh) {
-    var s = this.s, r = Math.random();
+    var s = this.s, r = Math.random(), self = this;
     if (reduced) { s.until = now() + 8000; return; }
-    if (r < 0.55) this.go(8 + Math.random() * (vw - this.W - 16), 60 + Math.random() * (vh - this.H - 80));
-    else if (r < 0.8) {
-      var dirs = ["left", "right", "front_left", "front_right", "back"];
-      s.facing = dirs[Math.floor(Math.random() * dirs.length)]; s.until = now() + 1400;
-      var self = this; setTimeout(function () { if (self.s.state === "rest") self.s.facing = "front"; }, 1300);
-    } else { s.face = Math.random() < 0.5 ? "think" : "idle"; s.until = now() + 2500;
-      var me = this; setTimeout(function () { if (me.s.state === "rest") me.s.face = null; }, 2400); }
+    if (r < 0.5) {
+      var reach = Math.max(120, Math.min(vw, vh) * 0.45), ang = Math.random() * Math.PI * 2, dist = reach * (0.4 + Math.random() * 0.6);
+      var x = Math.max(8, Math.min(vw - this.W - 8, s.x + Math.cos(ang) * dist));
+      var y = Math.max(60, Math.min(vh - this.H - 20, s.y + Math.sin(ang) * dist));
+      this.go(x, y);
+    } else if (r < 0.78) {
+      // 두리번: 한쪽을 보고 → 반대쪽 → 다시 앞
+      var side = Math.random() < 0.5 ? ["front_left", "left"] : ["front_right", "right"];
+      var other = side[0] === "front_left" ? "front_right" : "front_left";
+      s.want = side[Math.random() < 0.6 ? 0 : 1]; s.until = now() + 2600;
+      setTimeout(function () { if (self.s.state === "rest") self.s.want = other; }, 1000);
+      setTimeout(function () { if (self.s.state === "rest") self.s.want = "front"; }, 1900);
+    } else { s.face = Math.random() < 0.5 ? "think" : "idle"; s.until = now() + 2600;
+      setTimeout(function () { if (self.s.state === "rest") self.s.face = null; }, 2400); }
   };
 
   Daepa.prototype.remove = function () {
