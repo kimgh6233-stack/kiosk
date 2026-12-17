@@ -307,15 +307,8 @@ public class OverlayService extends Service {
 
     /** 중단 원인을 다음 실행에서 보여 주기 위해 오류 종류만 기기 안에 남깁니다. */
     static void recordCrash(android.content.Context ctx, String where, Throwable t) {
-        try {
-            ctx.getSharedPreferences("dongchimi_pet", android.content.Context.MODE_PRIVATE)
-                    .edit()
-                    .putString("last_crash_where", where)
-                    .putString("last_crash_type",
-                            t == null ? "" : t.getClass().getSimpleName())
-                    .putLong("last_crash_at", System.currentTimeMillis())
-                    .commit();
-        } catch (Exception ignored) { }
+        // 위치·종류·시각에 스택(클래스·줄 번호)까지 함께 남깁니다.
+        CrashKeeper.save(ctx, where, t);
     }
 
     /** 예약 작업 하나가 죽어도 앱 전체가 중단되지 않게 감쌉니다. */
@@ -1062,6 +1055,8 @@ public class OverlayService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        // 부팅·업데이트로 서비스가 화면보다 먼저 떠도 오류 기록기가 걸려 있게 합니다.
+        CrashKeeper.install(this);
         try { onCreateInner(); }
         catch (Throwable t) { recordCrash(this, "overlay-onCreate", t); try { stopSelf(); } catch (Throwable ignored) {} }
     }

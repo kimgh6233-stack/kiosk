@@ -1,7 +1,7 @@
 {
-  "versionCode": 111,
-  "versionName": "4.71",
-  "notes": "서명이 다르면 지우고 새로 설치하라고 알려 줘요. 앱을 열 때 바로 중단되지 않게 고쳤어요.",
+  "versionCode": 112,
+  "versionName": "4.72",
+  "notes": "앱이 꺼지면 다음에 열 때 이유를 보여 주고 복사할 수 있게 했어요.",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "bb5f81cb34b3da158f0942c799806ecb1cd9f637960dc1bdfe047aea6935322b"
+  "sha256": "91ac09ef9601ff2062cbab79513de4f41d083ba9d654b5ac247a87d1806a7856"
 }

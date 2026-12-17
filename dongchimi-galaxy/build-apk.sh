@@ -23,8 +23,14 @@ python3 - <<'PYEOF'
 import base64, pathlib
 for p in pathlib.Path("app/src/main/res").rglob("*.b64.txt"):
     out = pathlib.Path(str(p)[:-len(".b64.txt")])
+    # 같은 이름의 webp가 있으면 png는 건너뜁니다(리소스 이름 충돌 방지, 4.71과 같은 webp 사용).
+    if out.suffix == ".png" and (pathlib.Path(str(out)[:-4] + ".webp.b64.txt").exists() or pathlib.Path(str(out)[:-4] + ".webp").exists()):
+        p.unlink()
+        continue
     if not out.exists():
         out.write_bytes(base64.b64decode(p.read_text()))
+    # 되돌린 뒤 원본 텍스트는 앱에 넣지 않습니다.
+    p.unlink()
 PYEOF
 
 OUT=build
@@ -35,7 +41,7 @@ mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex"
 "$BT/aapt2" link -o "$OUT/unsigned.apk" -I "$AJAR" \
   --manifest app/src/main/AndroidManifest.xml \
   --java "$OUT/gen" \
-  --min-sdk-version 26 --target-sdk-version 34 --version-code "${VERSION_CODE:-111}" --version-name "${VERSION_NAME:-4.71}" \
+  --min-sdk-version 26 --target-sdk-version 34 --version-code "${VERSION_CODE:-112}" --version-name "${VERSION_NAME:-4.72}" \
   "$OUT/res.zip"
 
 find app/src/main/java "$OUT/gen" -name "*.java" > "$OUT/sources.txt"
@@ -56,5 +62,14 @@ fi
   --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS" \
   --out dongchimi-galaxy.apk "$OUT/aligned.apk"
 "$BT/apksigner" verify --verbose dongchimi-galaxy.apk
+# 4.63부터 쓰는 서명 키로만 내보냅니다. 키가 다르면 패드가 업데이트를 거부하므로 여기서 멈춥니다.
+# (인증서 SHA-256 지문 앞부분이라 비밀값이 아닙니다.)
+EXPECTED_CERT="${EXPECTED_CERT:-42:37:46:29:BD:23:DA:AE:B1:FD:89:D6:F6:04:D3:98}"
+GOT_CERT=$("$BT/apksigner" verify --print-certs dongchimi-galaxy.apk \
+  | grep -m1 "certificate SHA-256 digest" | awk '{print toupper($NF)}' | sed 's/../&:/g; s/:$//')
+case "$GOT_CERT" in
+  "$EXPECTED_CERT"*) echo "서명 키 확인: $GOT_CERT" ;;
+  *) echo "서명 키가 달라요($GOT_CERT). 패드가 업데이트를 거부하니 내보내지 않습니다." >&2; exit 1 ;;
+esac
 cp dongchimi-galaxy.apk "$SRC/"
 ls -la "$SRC/dongchimi-galaxy.apk"
