@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>대파 AI 모아보기</title>
+<meta name="claude:search" content="대파 AI 35종을 유결부터 흙결까지 한 화면에 모아 둔 앱입니다. 위쪽 무대에서 고른 등급의 캐릭터들이 걷고 뛰며 8방향으로 몸을 돌리고, 아래 도감 카드를 누르면 그 캐릭터 하나만 크게 나와 한 번 누르면 인사, 두 번 누르면 듣기를 합니다. 동물 캐릭터 도감, 펫 앱 미리보기와 비슷합니다.">
+<meta name="theme-color" content="#F7F3EA">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="대파 AI">
+<style>
+  :root{--bg:#F7F3EA;--ink:#22302A;--muted:#6B746E;--green:#1F4D3A;--coral:#D9775B;--line:rgba(34,48,42,.1)}
+  *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg)}
+  body{display:flex;flex-direction:column;color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Malgun Gothic",sans-serif;
+    -webkit-font-smoothing:antialiased;word-break:keep-all;overflow:hidden;overscroll-behavior:none}
+  button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+  button:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+
+  header{padding:calc(env(safe-area-inset-top) + 18px) 20px 0;display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+  h1{margin:0;font-size:30px;line-height:1.1;font-weight:800;letter-spacing:-.025em}
+  header p{margin:6px 0 0;font-size:14px;color:var(--muted)}
+  #count{flex:none;font-size:13px;color:var(--muted)}
+
+  header,#tabs{flex:none}
+  #tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:14px 20px 10px}
+  #tabs::-webkit-scrollbar{display:none}
+  #tabs button{flex:none;height:38px;padding:0 14px;border-radius:19px;background:rgba(34,48,42,.06);font-size:14px;font-weight:600;white-space:nowrap;
+    display:flex;align-items:center;gap:7px;transition:background 180ms ease-out,color 180ms ease-out,transform 150ms ease-out}
+  #tabs button:active{transform:scale(.96)}
+  #tabs button[aria-pressed=true]{background:var(--green);color:#F7F3EA}
+  #tabs i,.card i{width:9px;height:9px;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.12);flex:none}
+
+  #stage{position:relative;flex:0 0 auto;height:min(46dvh,440px);margin:0 12px;border-radius:24px;overflow:hidden;isolation:isolate;
+    background:linear-gradient(to bottom,#FBF8F1 0%,#F2ECDF 62%,#E6E3D3 100%)}
+  #stage:after{content:"";position:absolute;left:0;right:0;bottom:0;height:34%;background:linear-gradient(to bottom,rgba(31,77,58,0),rgba(31,77,58,.07));pointer-events:none}
+  #solo{position:absolute;left:16px;top:12px;right:16px;z-index:1;pointer-events:none}
+  #solo b{display:block;font-size:19px;line-height:1.25;font-weight:800}
+  #solo span{display:block;margin-top:2px;font-size:13px;color:var(--muted)}
+  #back{position:absolute;right:12px;top:10px;z-index:2;height:36px;padding:0 14px;border-radius:18px;background:rgba(255,253,248,.92);font-size:13px;font-weight:700;
+    box-shadow:0 2px 8px rgba(20,30,25,.08);opacity:0;pointer-events:none;transition:opacity 180ms ease-out}
+  body.one #back{opacity:1;pointer-events:auto}
+  #tip{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:12px;color:var(--muted);pointer-events:none;z-index:1}
+
+  #book{flex:1 1 auto;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:16px 12px calc(env(safe-area-inset-bottom) + 20px)}
+  #book h2{margin:18px 8px 10px;font-size:17px;font-weight:800;display:flex;align-items:center;gap:8px}
+  #book h2:first-child{margin-top:4px}
+  #book h2 small{font-size:13px;font-weight:600;color:var(--muted)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:10px}
+  .card{display:block;width:100%;text-align:center;border-radius:18px;padding:6px 6px 10px;background:#FFFDF8;box-shadow:0 1px 0 var(--line),0 0 0 1px var(--line) inset;
+    transition:transform 150ms ease-out,box-shadow 180ms ease-out}
+  .card:hover{box-shadow:0 6px 16px rgba(20,30,25,.08),0 0 0 1px var(--line) inset}
+  .card:active{transform:scale(.97)}
+  .card[aria-current=true]{box-shadow:0 0 0 2px var(--coral) inset}
+  .card .th{display:block;aspect-ratio:1;border-radius:13px;background:#F2ECDF center/contain no-repeat}
+  .card b{display:block;margin-top:6px;font-size:14px;line-height:1.3}
+  .card small{display:flex;justify-content:center;align-items:center;gap:5px;margin-top:2px;font-size:12px;color:var(--muted)}
+  .err{padding:40px 20px;color:var(--muted)}
+
+  @media(min-width:760px){
+    header{padding-left:32px;padding-right:32px}h1{font-size:40px}#tabs{padding-left:32px;padding-right:32px}
+    #stage{margin:0 24px;height:min(50dvh,480px)}#book{padding-left:24px;padding-right:24px}.grid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
+  }
+  @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>대파 AI</h1>
+    <p>유결부터 흙결까지 한곳에서</p>
+  </div>
+  <span id="count"></span>
+</header>
+<nav id="tabs" aria-label="등급 고르기"></nav>
+<main id="stage" aria-label="대파 AI 무대">
+  <div id="solo"></div>
+  <button id="back" type="button">모두 보기</button>
+  <div id="tip">한 번 누르면 인사 · 두 번 누르면 서서 들어요</div>
+</main>
+<section id="book" aria-label="대파 AI 도감"></section>
+
+<script src="daepa.js"></script>
+<script>
+{
+const ORDER=['유결','은결','달결','햇결','별결','흙결'];
+const ZODIAC=['쥐','소','호랑이','용','뱀','말','양','원숭이','닭','개','돼지'];
+const EARTH=['곰','부엉이','독수리','참새','늑대','고래','돌고래','사슴','수달'];
+const TOP=['yugyeol','mupa','luna','ttalgi'];   // 사용자 검수표 순서: 유결 · 은결 토끼 · 루나 · 달결 고양이
+const GROUPS=[
+  {key:'all',label:'전체',test:()=>true},
+  {key:'top',label:'유결 · 은결 · 달결',test:a=>['유결','은결','달결'].includes(a.grade)},
+  {key:'햇결',label:'햇결',test:a=>a.grade==='햇결'},
+  {key:'별결',label:'별결',test:a=>a.grade==='별결'},
+  {key:'흙결',label:'흙결',test:a=>a.grade==='흙결'}
+];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const stage=$('#stage');
+let REG=null,ALL=[],live=[],group='all',one=null,gen=0;
+
+function subtitle(a){
+  if(a.id==='yugyeol')return '총괄 관리자';
+  if(a.id==='mupa')return '은결 토끼';
+  if(a.id==='ttalgi')return '달결 고양이';
+  if(a.id==='luna')return '은결 고양이';
+  return a.animal;
+}
+function rank(a){
+  const t=TOP.indexOf(a.id);if(t>=0)return t;
+  const g=ORDER.indexOf(a.grade)*100;
+  const z=a.grade==='흙결'?EARTH.indexOf(a.animal):ZODIAC.indexOf(a.animal);
+  return g+(z<0?99:z);
+}
+const thumb=a=>REG&&(a.dir+(a.sprites.front||a.sprites.idle||Object.values(a.sprites)[0]));
+
+function clear(){live.forEach(d=>{try{d.remove()}catch{}});live=[]}
+
+// 무대 크기와 마릿수에 맞춰 캐릭터 키를 정하고, 겹치지 않게 칸을 나눠 세운다
+function show(list){
+  clear();const my=++gen;
+  const W=stage.clientWidth,H=stage.clientHeight,n=list.length;
+  const top=one?64:44,bottom=34,areaH=H-top-bottom;
+  let cols=Math.max(1,Math.round(Math.sqrt(n*W/Math.max(areaH,1))));
+  let rows=Math.ceil(n/cols);
+  while(rows>1&&(areaH/rows)<(W/cols)*0.55&&cols<n){cols++;rows=Math.ceil(n/cols)}
+  const cellW=W/cols,cellH=areaH/rows;
+  const size=Math.round(Math.max(40,Math.min(one?150:118,cellH*0.78*440/512,cellW*0.9*440/512)));
+  const box=Math.round(size*512/440);
+  list.forEach((a,i)=>{
+    const c=i%cols,r=Math.floor(i/cols);
+    const x=Math.max(4,Math.min(W-box-4,cellW*(c+.5)-box/2+(n>1?(Math.random()-.5)*cellW*.2:0)));
+    const y=Math.max(40,Math.min(H-box-12,top+cellH*(r+1)-box));
+    DaepaAI.spawn({id:a.id,size,container:stage,x,y,quiet:n>1}).then(d=>{
+      if(my!==gen){d.remove();return}
+      live.push(d);
+    }).catch(()=>{});
+  });
+}
+
+function render(){
+  const g=GROUPS.find(x=>x.key===group);
+  const list=one?ALL.filter(a=>a.id===one):ALL.filter(g.test);
+  document.body.classList.toggle('one',!!one);
+  $('#tabs').innerHTML=GROUPS.map(x=>{
+    const n=ALL.filter(x.test).length;
+    return `<button type="button" data-g="${x.key}" aria-pressed="${!one&&x.key===group}">${esc(x.label)} ${n}</button>`;
+  }).join('');
+  if(one){
+    const a=ALL.find(x=>x.id===one);
+    $('#solo').innerHTML=`<b>${esc(a.name)}</b><span>${esc(a.grade)} · ${esc(subtitle(a))}${a.frontOnly?' · 정면 임시본':''}</span>`;
+  }else $('#solo').innerHTML='';
+  document.querySelectorAll('.card').forEach(c=>c.setAttribute('aria-current',String(c.dataset.id===one)));
+  show(list);
+}
+
+function book(){
+  const by=ORDER.map(gr=>({gr,list:ALL.filter(a=>a.grade===gr)})).filter(x=>x.list.length);
+  $('#book').innerHTML=by.map(({gr,list})=>{
+    const gc=(REG.grades[gr]||{}).color||'#ccc';
+    return `<h2><i style="background:${esc(gc)};width:11px;height:11px;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.12)"></i>${esc(gr)}<small>${list.length}마리</small></h2>
+    <div class="grid">${list.map(a=>`<button class="card" type="button" data-id="${esc(a.id)}" aria-current="false">
+      <span class="th" style="background-image:url('${esc(thumb(a))}')"></span>
+      <b>${esc(a.name)}</b><small><i style="background:${esc(gc)}"></i>${esc(subtitle(a))}</small></button>`).join('')}</div>`;
+  }).join('');
+}
+
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;group=b.dataset.g;one=null;render();try{localStorage.setItem('daepa.group',group)}catch{}});
+$('#book').addEventListener('click',e=>{const c=e.target.closest('.card');if(!c)return;one=c.dataset.id;render();stage.scrollIntoView({block:'nearest',behavior:'smooth'})});
+$('#back').addEventListener('click',()=>{one=null;render()});
+let rt=0;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(render,250)});
+
+DaepaAI.registry().then(reg=>{
+  REG=reg;ALL=reg.ai.concat(reg.samples||[]).slice().sort((a,b)=>rank(a)-rank(b));
+  $('#count').textContent=`${ALL.length}종`;
+  try{const s=localStorage.getItem('daepa.group');if(GROUPS.some(g=>g.key===s))group=s}catch{}
+  book();render();
+}).catch(()=>{$('#book').innerHTML='<p class="err">등록부를 불러오지 못했어요. 잠시 후 다시 열어 주세요.</p>'});
+}
+</script>
+</body>
+</html>
