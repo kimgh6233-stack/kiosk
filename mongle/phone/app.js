@@ -1,10 +1,10 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=120';
-import { FACE_3D } from './faces3d.js?v=120';
+import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=119';
+import { FACE_3D } from './faces3d.js?v=119';
 
 // 공통 대파 AI 모델: 루나와 은리는 같은 움직임·표정·자율 행동을 쓰고,
 // 이름(은리)·등급(은결)·고유번호(000003)·목소리만 개성으로 다르다.
-const VER = '120';            // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
+const VER = '119';            // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
 let lastErrorToastAt = 0;
 function showToast(message, ms = 4200) {
   try {
@@ -530,7 +530,9 @@ function say(text, { ms = 0, actions = [], speak = true, field = null, img = '',
   clearTimeout(bubbleTimer);
   const showMs = ms || (!actions.length && !field ? 2600 : 0);
   if (showMs) bubbleTimer = setTimeout(hideBubble, showMs);
-  if (speak) talk(text, onDone); else if (onDone) onDone();
+  // 말풍선 자체에는 띵동 같은 소리를 곁들이지 않는다. 소리 없는 말풍선(speak:false)은
+  // 앞서 재생 중이던 제작 목소리도 멈춰, 말풍선이 뜰 때 소리가 나지 않게 한다.
+  if (speak) talk(text, onDone); else { stopProducedVoice(); if (onDone) onDone(); }
 }
 function hideBubble() {
   const wasHint = bubble.classList.contains('hint');
@@ -8085,7 +8087,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   addEventListener('load', async () => {
     try {
       // updateViaCache:'none'이라 서비스 워커 파일 자체는 HTTP 캐시를 거치지 않고 확인한다.
-      const reg = await navigator.serviceWorker.register('sw.js?v=120', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('sw.js?v=119', { updateViaCache: 'none' });
       reg.update().catch(() => {});
     } catch { /* 오프라인 껍데기가 없어도 앱은 그대로 쓴다 */ }
   });
@@ -8098,8 +8100,8 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   });
 }
 
-// 고유번호는 몸에 숨겨 둔다. 1분이 지나도 말풍선·음성으로 알리지 않는다.
-// 음성 "발바닥 보여 줘"라고 할 때만 왼쪽 발바닥을 보여 준다. 금융·결제·비밀번호 폴더·숨김·설정 중에는 실행하지 않는다.
+// 대파 AI 기본 모션: 1분 이상 터치가 없으면 왼쪽 발바닥을 들고 하품하며 고유번호를 보여 준다.
+// 음성 "발바닥 보여 줘"도 같은 동작이다. 금융·결제·비밀번호 폴더·숨김·설정 중에는 실행하지 않는다.
 // 터치하면 즉시 멈춘다. 마이크를 켜지 않는다.
 let soleBadge = null, soleUntil = 0, soleRaf = 0;
 function hideSole() {
@@ -8155,10 +8157,10 @@ window.__daepaShowSole = () => showSole();
     if (now - lastTouchAt < 60000 || now - lastYawnAt < 60000) return;
     if (hearing() || st.busy || pending || picking || learning || st.jump || blockTrip || bubble.classList.contains('show')) return;   // 듣기·업무 중에는 하품으로 끊지 않는다
     lastYawnAt = now;
-    // 1분 넘게 터치가 없을 때만 아래쪽으로 내려가 하품하며 쉰다. 고유번호는 알리지 않는다.
+    // 1분 넘게 터치가 없을 때만 아래쪽으로 내려가 하품하며 왼쪽 발바닥을 보여 준다.
     const a = area();
     const tx = clamp(st.x, a.minX, a.maxX), ty = a.maxY;
-    const show = () => { if (Date.now() - lastTouchAt >= 60000) { setFace('sad', 1800); say('하암…', { ms: 2200, speak: false }); } };
+    const show = () => { if (Date.now() - lastTouchAt >= 60000 && showSole(3000)) { setFace('sad', 1800); say('하암… 왼쪽 발바닥 000003이에요.', { ms: 3000, speak: false }); } };
     if (Math.hypot(tx - st.x, ty - st.y) < 24) show();
     else walkToGround(tx, ty).then(show);
   }, 5000);
