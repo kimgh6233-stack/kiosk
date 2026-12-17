@@ -1378,3 +1378,8 @@ body.carrying #guide-pill { display: none !important; }
 #bubble-text { font-size: 12.5px; line-height: 1.35; }
 #bubble.has-field { max-width: min(260px, calc(100vw - 24px)); }
 #bubble.long { max-width: min(216px, calc(100vw - 28px)); }
+
+/* v111: 은리 은결 토끼(루나 디자인) 8방향. 그림 비율을 찌그러뜨리지 않고 발을 아래에 맞춘다.
+   안내 알약은 몸 중심 아래에 바짝 붙어 같은 프레임에 같은 속도로 움직인다. */
+#hop img.mongle-img { object-fit: contain; object-position: 50% 100%; }
+#guide-pill { padding: 4px 9px; font-size: 11.5px; }
