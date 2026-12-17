@@ -38,6 +38,16 @@
   .btn.main:hover{background:#173D2E}
   .btn.done{background:var(--coral);color:#fff;box-shadow:none}
 
+  .grid{margin-top:24px;display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:28px 16px}
+  @media (max-width:760px){.grid{grid-template-columns:repeat(3,1fr);gap:20px 6px}.card img{width:84px;height:84px}.card b{font-size:13.5px}}
+  .card{display:block;text-decoration:none;color:inherit;text-align:center;border-radius:16px;padding:10px 6px 12px;
+    transition:background-color .18s ease-out,transform .15s ease-out}
+  .card:hover{background:#EFE9DC}
+  .card:active{transform:scale(.98)}
+  .card img{width:104px;height:104px;object-fit:contain}
+  .card b{display:block;margin-top:6px;font-size:14.5px;font-weight:800}
+  .card>span{display:block;margin-top:2px;font-size:12.5px;color:var(--muted)}
+  .card small{font-size:11.5px;color:#A2503A}
   .steps{margin-top:24px;display:grid;grid-template-columns:repeat(3,1fr);gap:40px}
   .step b{display:block;font-size:13px;color:var(--coral);letter-spacing:.06em}
   .step h3{margin-top:6px;font-size:17px;font-weight:800}
@@ -76,8 +86,8 @@
 
   <section>
     <h2>견본</h2>
-    <p class="sub">8방향 그림이 준비된 견본이에요. 배정할 때 다음 번호를 줘요.</p>
-    <div class="list" id="samples"></div>
+    <p class="sub">배정할 때 다음 번호를 줘요. 호랑이 둘과 곰은 8방향, 나머지는 정면 그림만 있어요.</p>
+    <div class="grid" id="samples"></div>
   </section>
 
   <section>
@@ -96,7 +106,7 @@
   <section>
     <h2>모든 대파 AI 공통 규칙</h2>
     <ul class="rules">
-      <li>스스로 돌아다니고, 동물 특성대로 움직여요. 토끼는 깡충, 고양이는 사뿐 걸어요.</li>
+      <li>스스로 돌아다니고, 동물 특성대로 움직여요. 토끼는 깡충, 고양이는 사뿐, 곰은 뒤뚱, 새는 파닥, 고래는 둥실.</li>
       <li>8방향으로 몸을 돌려요.</li>
       <li>두 번 누르면 그 자리에 서서 들어요. 3초 동안 말이 없으면 천천히 말하라고 해요.</li>
       <li>1분 넘게 아무도 만지지 않으면 아래로 내려가 웃으며 왼쪽 발바닥 고유번호를 보여 줘요. 다시 만지면 바로 멈춰요.</li>
@@ -137,7 +147,13 @@
       list.appendChild(row);
     }
     reg.ai.forEach(function(d){add(document.getElementById("list"),d)});
-    (reg.samples||[]).forEach(function(d){add(document.getElementById("samples"),d)});
+    var grid=document.getElementById("samples");
+    (reg.samples||[]).forEach(function(d){
+      var g=reg.grades[d.grade]||{};var a=document.createElement("a");a.className="card";a.href="ai.html?id="+d.id;
+      a.innerHTML='<img alt="" loading="lazy" src="'+d.dir+(d.sprites.front)+'"><b>'+d.name+'</b>'+
+        '<span><span class="dot" style="background:'+(g.color||"#ccc")+'"></span>'+(d.frontOnly?'정면만':'8방향')+'</span>';
+      grid.appendChild(a);
+    });
     DaepaAI.spawn({id:"000000",size:110});
   });
 })();

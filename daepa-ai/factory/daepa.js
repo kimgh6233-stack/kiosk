@@ -5,7 +5,8 @@
  * 듣기 결과:   window.addEventListener("daepa:heard", e => e.detail.text)
  *
  * 공통 규칙 (루나·무파·딸기·유결 모두 같음)
- *  - 스스로 돌아다닌다. 동물 특성대로: 토끼는 깡충, 고양이·호랑이는 사뿐, 곰은 뒤뚱.
+ *  - 스스로 돌아다닌다. 동물 특성대로: 토끼·원숭이 깡충, 고양이·호랑이·개 사뿐, 곰·소·돼지 뒤뚱,
+ *    쥐 종종, 뱀 꿈틀, 새 파닥, 고래·돌고래 둥실.
  *  - 8방향으로 몸을 돌린다. 없는 방향 그림은 가까운 방향으로 대신한다.
  *  - 두 번 누르면 그 자리에 서서 듣는다. 3초 동안 말이 없으면 천천히 말하라고 한다.
  *  - 1분 이상 아무 터치가 없으면 아래로 내려가 웃으며 왼쪽 발바닥 고유번호를 보여 준다.
@@ -258,7 +259,7 @@
 
     if (s.state === "move" && s.tx != null) {
       var dx = s.tx - s.x, dy = s.ty - s.y, d = Math.sqrt(dx * dx + dy * dy);
-      var speed = this.def.gait === "hop" ? 95 : this.def.gait === "waddle" ? 55 : 70;
+      var speed = { hop: 95, waddle: 55, scurry: 125, slither: 50, flap: 90, swim: 50 }[this.def.gait] || 70;
       if (d < 3) {
         s.state = "rest"; s.tx = null; s.facing = "front"; s.until = t + 2500 + Math.random() * 4000;
         if (s.then) { var fn = s.then; s.then = null; fn(); }
@@ -280,6 +281,10 @@
     if (s.state === "move" && !reduced) {
       if (this.def.gait === "hop") { var p = (s.phase * 2.4) % 1; lift = Math.sin(p * Math.PI) * 14; squash = p < 0.12 || p > 0.88 ? 0.94 : 1; }
       else if (this.def.gait === "waddle") { lift = Math.abs(Math.sin(s.phase * 6)) * 2; tilt = Math.sin(s.phase * 6) * 5; }
+      else if (this.def.gait === "scurry") { lift = Math.abs(Math.sin(s.phase * 18)) * 1.5; tilt = Math.sin(s.phase * 18) * 1; }
+      else if (this.def.gait === "slither") { lift = 0; tilt = Math.sin(s.phase * 4) * 6; }
+      else if (this.def.gait === "flap") { var q = (s.phase * 3) % 1; lift = Math.sin(q * Math.PI) * 8; tilt = Math.sin(s.phase * 12) * 2; }
+      else if (this.def.gait === "swim") { lift = 4 + Math.sin(s.phase * 3) * 4; tilt = Math.sin(s.phase * 3) * 3; }
       else { lift = Math.abs(Math.sin(s.phase * 9)) * 2.5; tilt = Math.sin(s.phase * 9) * 2.5; }
     } else if (s.state === "rest" && !reduced) { squash = 1 + Math.sin(t / 700) * 0.008; }
     this.fig.style.transform = "translateY(" + (-lift).toFixed(1) + "px) rotate(" + tilt.toFixed(1) + "deg) scale(" + (2 - squash).toFixed(3) + "," + squash.toFixed(3) + ")";

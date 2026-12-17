@@ -176,12 +176,12 @@
     {
       "id": "s-sun-tiger",
       "sample": true,
-      "name": "햇빛 망토 호랑이",
+      "name": "햇결 호랑이",
       "josa": "야",
       "grade": "햇결",
       "animal": "호랑이",
       "gait": "walk",
-      "role": "햇결 견본",
+      "role": "햇결 견본 · 8방향",
       "assigned": "미배정",
       "status": "견본 · 번호 미배정",
       "dir": "assets/s-sun-tiger/",
@@ -206,12 +206,12 @@
     {
       "id": "s-star-tiger",
       "sample": true,
-      "name": "별빛 망토 호랑이",
+      "name": "별결 호랑이",
       "josa": "야",
       "grade": "별결",
       "animal": "호랑이",
       "gait": "walk",
-      "role": "별결 견본",
+      "role": "별결 견본 · 8방향",
       "assigned": "미배정",
       "status": "견본 · 번호 미배정",
       "dir": "assets/s-star-tiger/",
@@ -236,12 +236,12 @@
     {
       "id": "s-earth-bear",
       "sample": true,
-      "name": "숲 망토 곰",
+      "name": "흙결 곰",
       "josa": "야",
       "grade": "흙결",
       "animal": "곰",
       "gait": "waddle",
-      "role": "흙결 견본",
+      "role": "흙결 견본 · 8방향",
       "assigned": "미배정",
       "status": "견본 · 번호 미배정",
       "dir": "assets/s-earth-bear/",
@@ -262,8 +262,708 @@
       },
       "voice": "흙결",
       "canvas": 512
+    },
+    {
+      "id": "s-sun-rat",
+      "sample": true,
+      "name": "햇결 쥐",
+      "josa": "야",
+      "grade": "햇결",
+      "animal": "쥐",
+      "gait": "scurry",
+      "role": "햇결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "assigned": "미배정",
+      "status": "견본 · 번호 미배정",
+      "dir": "assets/s-sun-rat/",
+      "sprites": {
+        "front": "front.webp"
+      },
+      "mirror": true,
+      "frontOnly": true,
+      "canvas": 512,
+      "scale": 1.0,
+      "paw": {
+        "x": 0.604,
+        "y": 0.9
+      },
+      "voice": "햇결"
+    },
+    {
+      "id": "s-sun-ox",
+      "sample": true,
+      "name": "햇결 소",
+      "josa": "야",
+      "grade": "햇결",
+      "animal": "소",
+      "gait": "waddle",
+      "role": "햇결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "assigned": "미배정",
+      "status": "견본 · 번호 미배정",
+      "dir": "assets/s-sun-ox/",
+      "sprites": {
+        "front": "front.webp"
+      },
+      "mirror": true,
+      "frontOnly": true,
+      "canvas": 512,
+      "scale": 1.0,
+      "paw": {
+        "x": 0.596,
+        "y": 0.9
+      },
+      "voice": "햇결"
+    },
+    {
+      "id": "s-sun-dragon",
+      "sample": true,
+      "name": "햇결 용",
+      "josa": "야",
+      "grade": "햇결",
+      "animal": "용",
+      "gait": "walk",
+      "role": "햇결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "assigned": "미배정",
+      "status": "견본 · 번호 미배정",
+      "dir": "assets/s-sun-dragon/",
+      "sprites": {
+        "front": "front.webp"
+      },
+      "mirror": true,
+      "frontOnly": true,
+      "canvas": 512,
+      "scale": 1.0,
+      "paw": {
+        "x": 0.579,
+        "y": 0.9
+      },
+      "voice": "햇결"
+    },
+    {
+      "id": "s-sun-snake",
+      "sample": true,
+      "name": "햇결 뱀",
+      "josa": "야",
+      "grade": "햇결",
+      "animal": "뱀",
+      "gait": "slither",
+      "role": "햇결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "assigned": "미배정",
+      "status": "견본 · 번호 미배정",
+      "dir": "assets/s-sun-snake/",
+      "sprites": {
+        "front": "front.webp"
+      },
+      "mirror": true,
+      "frontOnly": true,
+      "canvas": 512,
+      "scale": 1.0,
+      "paw": {
+        "x": 0.596,
+        "y": 0.9
+      },
+      "voice": "햇결"
+    },
+    {
+      "id": "s-sun-horse",
+      "sample": true,
+      "name": "햇결 말",
+      "josa": "야",
+      "grade": "햇결",
+      "animal": "말",
+      "gait": "walk",
+      "role": "햇결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "assigned": "미배정",
+      "status": "견본 · 번호 미배정",
+      "dir": "assets/s-sun-horse/",
+      "sprites": {
+        "front": "front.webp"
+      },
+      "mirror": true,
+      "frontOnly": true,
+      "canvas": 512,
+      "scale": 1.0,
+      "paw": {
+        "x": 0.639,
+        "y": 0.9
+      },
+      "voice": "햇결"
+    },
+    {
+      "id": "s-sun-goat",
+      "sample": true,
+      "name": "햇결 양",
+      "josa": "야",
+      "grade": "햇결",
+      "animal": "양",
+      "gait": "walk",
+      "role": "햇결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "assigned": "미배정",
+      "status": "견본 · 번호 미배정",
+      "dir": "assets/s-sun-goat/",
+      "sprites": {
+        "front": "front.webp"
+      },
+      "mirror": true,
+      "frontOnly": true,
+      "canvas": 512,
+      "scale": 1.0,
+      "paw": {
+        "x": 0.578,
+        "y": 0.9
+      },
+      "voice": "햇결"
+    },
+    {
+      "id": "s-sun-monkey",
+      "sample": true,
+      "name": "햇결 원숭이",
+      "josa": "야",
+      "grade": "햇결",
+      "animal": "원숭이",
+      "gait": "hop",
+      "role": "햇결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "assigned": "미배정",
+      "status": "견본 · 번호 미배정",
+      "dir": "assets/s-sun-monkey/",
+      "sprites": {
+        "front": "front.webp"
+      },
+      "mirror": true,
+      "frontOnly": true,
+      "canvas": 512,
+      "scale": 1.0,
+      "paw": {
+        "x": 0.61,
+        "y": 0.9
+      },
+      "voice": "햇결"
+    },
+    {
+      "id": "s-sun-rooster",
+      "sample": true,
+      "name": "햇결 닭",
+      "josa": "야",
+      "grade": "햇결",
+      "animal": "닭",
+      "gait": "flap",
+      "role": "햇결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "assigned": "미배정",
+      "status": "견본 · 번호 미배정",
+      "dir": "assets/s-sun-rooster/",
+      "sprites": {
+        "front": "front.webp"
+      },
+      "mirror": true,
+      "frontOnly": true,
+      "canvas": 512,
+      "scale": 1.0,
+      "paw": {
+        "x": 0.588,
+        "y": 0.9
+      },
+      "voice": "햇결"
+    },
+    {
+      "id": "s-sun-dog",
+      "sample": true,
+      "name": "햇결 개",
+      "josa": "야",
+      "grade": "햇결",
+      "animal": "개",
+      "gait": "walk",
+      "role": "햇결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "assigned": "미배정",
+      "status": "견본 · 번호 미배정",
+      "dir": "assets/s-sun-dog/",
+      "sprites": {
+        "front": "front.webp"
+      },
+      "mirror": true,
+      "frontOnly": true,
+      "canvas": 512,
+      "scale": 1.0,
+      "paw": {
+        "x": 0.591,
+        "y": 0.9
+      },
+      "voice": "햇결"
+    },
+    {
+      "id": "s-sun-pig",
+      "sample": true,
+      "name": "햇결 돼지",
+      "josa": "야",
+      "grade": "햇결",
+      "animal": "돼지",
+      "gait": "waddle",
+      "role": "햇결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "assigned": "미배정",
+      "status": "견본 · 번호 미배정",
+      "dir": "assets/s-sun-pig/",
+      "sprites": {
+        "front": "front.webp"
+      },
+      "mirror": true,
+      "frontOnly": true,
+      "canvas": 512,
+      "scale": 1.0,
+      "paw": {
+        "x": 0.585,
+        "y": 0.9
+      },
+      "voice": "햇결"
+    },
+    {
+      "id": "s-star-rat",
+      "sample": true,
+      "name": "별결 쥐",
+      "josa": "야",
+      "grade": "별결",
+      "animal": "쥐",
+      "gait": "scurry",
+      "role": "별결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "assigned": "미배정",
+      "status": "견본 · 번호 미배정",
+      "dir": "assets/s-star-rat/",
+      "sprites": {
+        "front": "front.webp"
+      },
+      "mirror": true,
+      "frontOnly": true,
+      "canvas": 512,
+      "scale": 1.0,
+      "paw": {
+        "x": 0.582,
+        "y": 0.9
+      },
+      "voice": "별결"
+    },
+    {
+      "id": "s-star-ox",
+      "sample": true,
+      "name": "별결 소",
+      "josa": "야",
+      "grade": "별결",
+      "animal": "소",
+      "gait": "waddle",
+      "role": "별결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "assigned": "미배정",
+      "status": "견본 · 번호 미배정",
+      "dir": "assets/s-star-ox/",
+      "sprites": {
+        "front": "front.webp"
+      },
+      "mirror": true,
+      "frontOnly": true,
+      "canvas": 512,
+      "scale": 1.0,
+      "paw": {
+        "x": 0.593,
+        "y": 0.9
+      },
+      "voice": "별결"
+    },
+    {
+      "id": "s-star-dragon",
+      "sample": true,
+      "name": "별결 용",
+      "josa": "야",
+      "grade": "별결",
+      "animal": "용",
+      "gait": "walk",
+      "role": "별결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "assigned": "미배정",
+      "status": "견본 · 번호 미배정",
+      "dir": "assets/s-star-dragon/",
+      "sprites": {
+        "front": "front.webp"
+      },
+      "mirror": true,
+      "frontOnly": true,
+      "canvas": 512,
+      "scale": 1.0,
+      "paw": {
+        "x": 0.574,
+        "y": 0.9
+      },
+      "voice": "별결"
+    },
+    {
+      "id": "s-star-snake",
+      "sample": true,
+      "name": "별결 뱀",
+      "josa": "야",
+      "grade": "별결",
+      "animal": "뱀",
+      "gait": "slither",
+      "role": "별결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "assigned": "미배정",
+      "status": "견본 · 번호 미배정",
+      "dir": "assets/s-star-snake/",
+      "sprites": {
+        "front": "front.webp"
+      },
+      "mirror": true,
+      "frontOnly": true,
+      "canvas": 512,
+      "scale": 1.0,
+      "paw": {
+        "x": 0.577,
+        "y": 0.9
+      },
+      "voice": "별결"
+    },
+    {
+      "id": "s-star-horse",
+      "sample": true,
+      "name": "별결 말",
+      "josa": "야",
+      "grade": "별결",
+      "animal": "말",
+      "gait": "walk",
+      "role": "별결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "assigned": "미배정",
+      "status": "견본 · 번호 미배정",
+      "dir": "assets/s-star-horse/",
+      "sprites": {
+        "front": "front.webp"
+      },
+      "mirror": true,
+      "frontOnly": true,
+      "canvas": 512,
+      "scale": 1.0,
+      "paw": {
+        "x": 0.576,
+        "y": 0.9
+      },
+      "voice": "별결"
+    },
+    {
+      "id": "s-star-goat",
+      "sample": true,
+      "name": "별결 양",
+      "josa": "야",
+      "grade": "별결",
+      "animal": "양",
+      "gait": "walk",
+      "role": "별결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "assigned": "미배정",
+      "status": "견본 · 번호 미배정",
+      "dir": "assets/s-star-goat/",
+      "sprites": {
+        "front": "front.webp"
+      },
+      "mirror": true,
+      "frontOnly": true,
+      "canvas": 512,
+      "scale": 1.0,
+      "paw": {
+        "x": 0.573,
+        "y": 0.9
+      },
+      "voice": "별결"
+    },
+    {
+      "id": "s-star-monkey",
+      "sample": true,
+      "name": "별결 원숭이",
+      "josa": "야",
+      "grade": "별결",
+      "animal": "원숭이",
+      "gait": "hop",
+      "role": "별결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "assigned": "미배정",
+      "status": "견본 · 번호 미배정",
+      "dir": "assets/s-star-monkey/",
+      "sprites": {
+        "front": "front.webp"
+      },
+      "mirror": true,
+      "frontOnly": true,
+      "canvas": 512,
+      "scale": 1.0,
+      "paw": {
+        "x": 0.565,
+        "y": 0.9
+      },
+      "voice": "별결"
+    },
+    {
+      "id": "s-star-rooster",
+      "sample": true,
+      "name": "별결 닭",
+      "josa": "야",
+      "grade": "별결",
+      "animal": "닭",
+      "gait": "flap",
+      "role": "별결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "assigned": "미배정",
+      "status": "견본 · 번호 미배정",
+      "dir": "assets/s-star-rooster/",
+      "sprites": {
+        "front": "front.webp"
+      },
+      "mirror": true,
+      "frontOnly": true,
+      "canvas": 512,
+      "scale": 1.0,
+      "paw": {
+        "x": 0.579,
+        "y": 0.9
+      },
+      "voice": "별결"
+    },
+    {
+      "id": "s-star-dog",
+      "sample": true,
+      "name": "별결 개",
+      "josa": "야",
+      "grade": "별결",
+      "animal": "개",
+      "gait": "walk",
+      "role": "별결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "assigned": "미배정",
+      "status": "견본 · 번호 미배정",
+      "dir": "assets/s-star-dog/",
+      "sprites": {
+        "front": "front.webp"
+      },
+      "mirror": true,
+      "frontOnly": true,
+      "canvas": 512,
+      "scale": 1.0,
+      "paw": {
+        "x": 0.583,
+        "y": 0.9
+      },
+      "voice": "별결"
+    },
+    {
+      "id": "s-star-pig",
+      "sample": true,
+      "name": "별결 돼지",
+      "josa": "야",
+      "grade": "별결",
+      "animal": "돼지",
+      "gait": "waddle",
+      "role": "별결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "assigned": "미배정",
+      "status": "견본 · 번호 미배정",
+      "dir": "assets/s-star-pig/",
+      "sprites": {
+        "front": "front.webp"
+      },
+      "mirror": true,
+      "frontOnly": true,
+      "canvas": 512,
+      "scale": 1.0,
+      "paw": {
+        "x": 0.603,
+        "y": 0.9
+      },
+      "voice": "별결"
+    },
+    {
+      "id": "s-earth-owl",
+      "sample": true,
+      "name": "흙결 부엉이",
+      "josa": "야",
+      "grade": "흙결",
+      "animal": "부엉이",
+      "gait": "flap",
+      "role": "흙결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "assigned": "미배정",
+      "status": "견본 · 번호 미배정",
+      "dir": "assets/s-earth-owl/",
+      "sprites": {
+        "front": "front.webp"
+      },
+      "mirror": true,
+      "frontOnly": true,
+      "canvas": 512,
+      "scale": 1.0,
+      "paw": {
+        "x": 0.603,
+        "y": 0.9
+      },
+      "voice": "흙결"
+    },
+    {
+      "id": "s-earth-eagle",
+      "sample": true,
+      "name": "흙결 독수리",
+      "josa": "야",
+      "grade": "흙결",
+      "animal": "독수리",
+      "gait": "flap",
+      "role": "흙결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "assigned": "미배정",
+      "status": "견본 · 번호 미배정",
+      "dir": "assets/s-earth-eagle/",
+      "sprites": {
+        "front": "front.webp"
+      },
+      "mirror": true,
+      "frontOnly": true,
+      "canvas": 512,
+      "scale": 1.0,
+      "paw": {
+        "x": 0.642,
+        "y": 0.9
+      },
+      "voice": "흙결"
+    },
+    {
+      "id": "s-earth-sparrow",
+      "sample": true,
+      "name": "흙결 참새",
+      "josa": "야",
+      "grade": "흙결",
+      "animal": "참새",
+      "gait": "flap",
+      "role": "흙결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "assigned": "미배정",
+      "status": "견본 · 번호 미배정",
+      "dir": "assets/s-earth-sparrow/",
+      "sprites": {
+        "front": "front.webp"
+      },
+      "mirror": true,
+      "frontOnly": true,
+      "canvas": 512,
+      "scale": 1.0,
+      "paw": {
+        "x": 0.613,
+        "y": 0.9
+      },
+      "voice": "흙결"
+    },
+    {
+      "id": "s-earth-wolf",
+      "sample": true,
+      "name": "흙결 늑대",
+      "josa": "야",
+      "grade": "흙결",
+      "animal": "늑대",
+      "gait": "walk",
+      "role": "흙결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "assigned": "미배정",
+      "status": "견본 · 번호 미배정",
+      "dir": "assets/s-earth-wolf/",
+      "sprites": {
+        "front": "front.webp"
+      },
+      "mirror": true,
+      "frontOnly": true,
+      "canvas": 512,
+      "scale": 1.0,
+      "paw": {
+        "x": 0.586,
+        "y": 0.9
+      },
+      "voice": "흙결"
+    },
+    {
+      "id": "s-earth-whale",
+      "sample": true,
+      "name": "흙결 고래",
+      "josa": "야",
+      "grade": "흙결",
+      "animal": "고래",
+      "gait": "swim",
+      "role": "흙결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "assigned": "미배정",
+      "status": "견본 · 번호 미배정",
+      "dir": "assets/s-earth-whale/",
+      "sprites": {
+        "front": "front.webp"
+      },
+      "mirror": true,
+      "frontOnly": true,
+      "canvas": 512,
+      "scale": 1.0,
+      "paw": {
+        "x": 0.569,
+        "y": 0.9
+      },
+      "voice": "흙결"
+    },
+    {
+      "id": "s-earth-dolphin",
+      "sample": true,
+      "name": "흙결 돌고래",
+      "josa": "야",
+      "grade": "흙결",
+      "animal": "돌고래",
+      "gait": "swim",
+      "role": "흙결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "assigned": "미배정",
+      "status": "견본 · 번호 미배정",
+      "dir": "assets/s-earth-dolphin/",
+      "sprites": {
+        "front": "front.webp"
+      },
+      "mirror": true,
+      "frontOnly": true,
+      "canvas": 512,
+      "scale": 1.0,
+      "paw": {
+        "x": 0.585,
+        "y": 0.9
+      },
+      "voice": "흙결"
+    },
+    {
+      "id": "s-earth-deer",
+      "sample": true,
+      "name": "흙결 사슴",
+      "josa": "야",
+      "grade": "흙결",
+      "animal": "사슴",
+      "gait": "walk",
+      "role": "흙결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "assigned": "미배정",
+      "status": "견본 · 번호 미배정",
+      "dir": "assets/s-earth-deer/",
+      "sprites": {
+        "front": "front.webp"
+      },
+      "mirror": true,
+      "frontOnly": true,
+      "canvas": 512,
+      "scale": 1.0,
+      "paw": {
+        "x": 0.562,
+        "y": 0.9
+      },
+      "voice": "흙결"
+    },
+    {
+      "id": "s-earth-otter",
+      "sample": true,
+      "name": "흙결 수달",
+      "josa": "야",
+      "grade": "흙결",
+      "animal": "수달",
+      "gait": "waddle",
+      "role": "흙결 견본 · 정면만 (검수표에서 잘라 냄, 저해상도 임시)",
+      "assigned": "미배정",
+      "status": "견본 · 번호 미배정",
+      "dir": "assets/s-earth-otter/",
+      "sprites": {
+        "front": "front.webp"
+      },
+      "mirror": true,
+      "frontOnly": true,
+      "canvas": 512,
+      "scale": 1.0,
+      "paw": {
+        "x": 0.595,
+        "y": 0.9
+      },
+      "voice": "흙결"
     }
   ],
   "sizeStandard": "512×512 캔버스, 캐릭터 높이 440px, 발끝 y=476 (2026-12-17 사용자 검수표 기준)",
-  "pending": "햇결 11·별결 11·흙결 9 중 호랑이 2·곰 1만 파일 있음. 나머지 28종은 512 원본 파일 필요."
+  "pending": "견본 28종은 검수표 화면에서 잘라 낸 정면 1장(저해상도 임시)이다. 512 원본과 8방향이 오면 교체한다."
 }
