@@ -1387,3 +1387,24 @@ body.carrying #guide-pill { display: none !important; }
 /* v114 머리 옆 안내 말풍선: 작게, 터치는 통과 */
 #bubble.hint { padding: 8px 11px; max-width: min(215px, calc(100vw - 24px)); pointer-events: none !important; }
 #bubble.hint #bubble-text { font-size: 13.5px; line-height: 1.35; }
+
+
+/* v115: 루나 말고 다른 대파 AI도 잘리지 않게 그림 안쪽 여백을 두고, 입력창 터치를 보장한다. */
+#hop img.mongle-img {
+  inset: 4px 5px 2px;
+  width: calc(100% - 10px);
+  height: calc(100% - 6px);
+  object-fit: contain;
+  object-position: 50% 100%;
+}
+#bubble, #bubble.hint, #bubble.long { max-width: min(216px, calc(100vw - 24px)); }
+#bubble.has-field { max-width: min(280px, calc(100vw - 24px)); }
+#ask { z-index: 30; touch-action: auto; }
+body.show-ask #ask, body.typing #ask,
+body.show-ask #ask-input, body.typing #ask-input { pointer-events: auto !important; }
+#ask-input, #bubble-actions input, .text-field {
+  touch-action: auto;
+  -webkit-user-select: text !important;
+  user-select: text !important;
+  -webkit-touch-callout: default;
+}

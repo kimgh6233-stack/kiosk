@@ -4,7 +4,7 @@ import { FACE_3D } from './faces3d.js?v=112';
 
 // 공통 대파 AI 모델: 루나와 은리는 같은 움직임·표정·자율 행동을 쓰고,
 // 이름(은리)·등급(은결)·고유번호(000003)·목소리만 개성으로 다르다.
-const VER = '114';            // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
+const VER = '115';            // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
 let lastErrorToastAt = 0;
 function showToast(message, ms = 4200) {
   try {
@@ -72,11 +72,11 @@ const guidePill = $('#guide-pill');
 let guidePillW = 0;
 function placeGuidePill(sb) {
   if (!guidePill) return;
-  if (!guidePillW) guidePillW = guidePill.offsetWidth || 150;
+  guidePillW = guidePill.offsetWidth || guidePillW || 150; // 글자·화면이 바뀌어도 낡은 너비로 잘리지 않게 매번 잰다
   const cx = st.x - sb.left + (st.pageOffsetX || 0) + W / 2;          // 몸 중심 바로 아래
   const top = st.y - sb.top + (st.pageOffsetY || 0) + H + 3;          // 발에 바짝 붙인다
-  const x = clamp(cx, guidePillW / 2 + 4, Math.max(guidePillW / 2 + 4, sb.w - guidePillW / 2 - 4));
-  const y = clamp(top, 4, Math.max(4, sb.h - 30));
+  const x = clamp(cx, guidePillW / 2 + 8, Math.max(guidePillW / 2 + 8, sb.w - guidePillW / 2 - 8));
+  const y = clamp(top, 8, Math.max(8, sb.h - 34));
   setStyle(guidePill, 'transform', `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translateX(-50%)`);
 }
 const form = $('#ask');
@@ -352,11 +352,11 @@ function viewTurnDiff(from, to) {
   return d;
 }
 // 방향 전환은 언제나 45도 한 칸씩만. 앞(0)에서 옆(2)으로 바로 가지 않고 앞45(1)를 거친다.
-const TURN_STEP_MS = 70;   // v113: 45도 한 칸 70ms. 앞→옆 두 칸 약 140ms, 중간 45도 그림은 그대로 거치고 답답하게 멈추지 않는다
+const TURN_STEP_MS = 46;   // v113: 45도 한 칸 70ms. 앞→옆 두 칸 약 140ms, 중간 45도 그림은 그대로 거치고 답답하게 멈추지 않는다
 // v114 빠른 사용자: 스크롤·터치가 연달아 오면 한동안 빠른 모드다. 회전 42ms, 뛰기 보폭·박자↑.
 let fastUntil = 0, lastFastInputAt = 0, fastInputStreak = 0;
 const isFastUser = () => performance.now() < fastUntil;
-const turnStepMs = () => isFastUser() ? 42 : TURN_STEP_MS;
+const turnStepMs = () => isFastUser() ? 30 : TURN_STEP_MS;
 function noteFastInput(force = false) {
   const now = performance.now();
   fastInputStreak = now - lastFastInputAt < 900 ? fastInputStreak + 1 : 0;
@@ -369,11 +369,11 @@ function noteFastInput(force = false) {
 // 단계마다 보폭·한 깡충 시간·공중 비율·뜀 높이·웅크림/착지 눌림(다리·몸 오르내림)·기울임·
 // 귀/망토 흔들림(lag)이 함께 달라져, 그림만 빠르게 미끄러지지 않는다. 땅에 닿은 동안 위치 고정.
 const GAIT_PACES = [
-  { name: 'walk', stride: 36, hopDur: 520, crouch: 0.24, air: 0.42, lift: 13, squash: 0.11, stretch: 0.06, tilt: 3.5, sway: 1.0, lag: 0.016, lagMax: 3.5 },
-  { name: 'fast', stride: 56, hopDur: 450, crouch: 0.20, air: 0.52, lift: 21, squash: 0.15, stretch: 0.09, tilt: 6, sway: 1.6, lag: 0.020, lagMax: 5 },
-  { name: 'run', stride: 84, hopDur: 420, crouch: 0.15, air: 0.62, lift: 32, squash: 0.19, stretch: 0.13, tilt: 9, sway: 2.4, lag: 0.024, lagMax: 7 },
+  { name: 'walk', stride: 52, hopDur: 340, crouch: 0.24, air: 0.42, lift: 13, squash: 0.11, stretch: 0.06, tilt: 3.5, sway: 1.0, lag: 0.016, lagMax: 3.5 },
+  { name: 'fast', stride: 82, hopDur: 300, crouch: 0.20, air: 0.52, lift: 21, squash: 0.15, stretch: 0.09, tilt: 6, sway: 1.6, lag: 0.020, lagMax: 5 },
+  { name: 'run', stride: 124, hopDur: 270, crouch: 0.15, air: 0.62, lift: 32, squash: 0.19, stretch: 0.13, tilt: 9, sway: 2.4, lag: 0.024, lagMax: 7 },
 ];
-const paceForDistance = (d) => isFastUser() ? (d <= 110 ? 0 : d <= 260 ? 1 : 2) : (d <= 150 ? 0 : d <= 340 ? 1 : 2); // 빠른 모드에서는 더 일찍 빠른 걸음·뛰기
+const paceForDistance = (d) => isFastUser() ? (d <= 90 ? 0 : d <= 210 ? 1 : 2) : (d <= 120 ? 0 : d <= 260 ? 1 : 2); // 가까우면 걷고, 조금 멀면 빠르게 걷고, 많이 멀면 뛴다 // 빠른 모드에서는 더 일찍 빠른 걸음·뛰기
 function nextTurnIndex(from, to) {
   const d = viewTurnDiff(from, to);
   return d === 0 ? from : (from + Math.sign(d) + 8) % 8;
@@ -609,10 +609,10 @@ function talk(text) {
   if (koVoice) u.voice = koVoice;
   const vp = daepaVoice(); u.pitch = vp.pitch; u.rate = vp.rate;
   // 말이 끝날 때까지 듣기를 막는다. 긴 문장도 중간에 풀리지 않게 상한을 두지 않는다.
-  talkMuteUntil = performance.now() + 700 + clean.length * 190;
+  talkMuteUntil = performance.now() + Math.min(900, 260 + clean.length * 55); // 자기 목소리만 거르고, 사용자가 바로 말한 내용은 버리지 않는다
   u.onend = u.onerror = () => {
     if (seq !== talkSeq) return;   // 취소된 옛 발화의 종료 신호가 새 발화의 차단을 풀지 않게
-    talkMuteUntil = performance.now() + 600;
+    talkMuteUntil = performance.now() + 180;
     if (typeof scheduleWake === 'function') scheduleWake(700);
   };
   speechSynthesis.speak(u);
@@ -794,26 +794,26 @@ function area() {
   const sb = stageBox();
   // 옆 페이지: 동치미 아이콘(위 왼쪽)과 검색 표시·독 폴더(아래)를 피해 가운데 빈 곳을 돌아다닌다.
   if (document.body.dataset.homePage === '1') {
-    return normArea({ minX: 10, maxX: Math.max(10, r.width - W - 10),
-      minY: safeTop() + 150, maxY: Math.max(safeTop() + 150, sb.bottom - H - 175) });
+    return normArea({ minX: 22, maxX: Math.max(22, r.width - W - 22),
+      minY: safeTop() + 164, maxY: Math.max(safeTop() + 164, sb.bottom - H - 190) });
   }
   // 앱 보관함: 아래쪽에만 머물지 않게 화면 곳곳을 다니되, 쉬는 자리는 카드·검색을 피해 고른다.
   if (document.body.dataset.homePage === '2') {
-    return normArea({ minX: 10, maxX: Math.max(10, r.width - W - 10),
-      minY: safeTop() + 120, maxY: Math.max(safeTop() + 120, sb.bottom - H - 160) });
+    return normArea({ minX: 22, maxX: Math.max(22, r.width - W - 22),
+      minY: safeTop() + 134, maxY: Math.max(safeTop() + 134, sb.bottom - H - 176) });
   }
   const kbReserve = keyboardInset > 80 ? keyboardInset + 72 : 0;
   if (screenMode()) {
     // 아래쪽에만 머물지 않게 화면 곳곳을 다닌다. 대신 발은 독 위 검색 표시보다
     // 위에 두고, 쉬는 자리는 pickTarget이 폴더 칸을 피해 고른다.
-    const minY = Math.max(safeTop() + 84, r.height * 0.14);
-    const maxY = Math.max(minY, dockSearchTop() - 8 - H - 30 - kbReserve);   // 안내 알약이 독·검색을 가리지 않게
-    return normArea({ minX: 10, maxX: Math.max(10, r.width - W - 10), minY, maxY });
+    const minY = Math.max(safeTop() + 98, r.height * 0.14);
+    const maxY = Math.max(minY, dockSearchTop() - 8 - H - 42 - kbReserve);   // 안내 알약이 독·검색을 가리지 않게
+    return normArea({ minX: 22, maxX: Math.max(22, r.width - W - 22), minY, maxY });
   }
   // 사진 바탕이 없어도 아래쪽에만 머물지 않게 무대 곳곳을 다닌다(머리글은 무대 위에 있다).
-  return normArea({ minX: sb.left + 10, maxX: Math.max(sb.left + 10, sb.right - W - 10),
-    minY: sb.top + Math.max(10, sb.h * 0.06),
-    maxY: Math.min(sb.bottom, keyboardInset > 80 ? innerHeight - keyboardInset - 54 : sb.bottom) - H - 18 });
+  return normArea({ minX: sb.left + 22, maxX: Math.max(sb.left + 22, sb.right - W - 22),
+    minY: sb.top + Math.max(24, sb.h * 0.06),
+    maxY: Math.min(sb.bottom, keyboardInset > 80 ? innerHeight - keyboardInset - 66 : sb.bottom) - H - 42 });
 }
 function pickTarget() {
   const a = area();
@@ -1316,14 +1316,14 @@ function tickFrame(now) {
         } else {
           // 출발·도착 가감속: 첫 깡충은 짧게(55%)→둘째 82%→이후 100%로 붙고,
           // 마지막 깡충은 남은 거리만큼만 가며 시간을 늘려(×1.3) 부드럽게 착지한다.
-          const ramp = isFastUser() ? (g.hops === 0 ? 0.9 : 1) : (g.hops === 0 ? 0.55 : g.hops === 1 ? 0.82 : 1);   // 빠른 모드에서는 첫 깡충부터 크게
+          const ramp = g.hops === 0 ? 0.88 : 1; // 첫 깡충부터 답답하게 줄이지 않는다   // 빠른 모드에서는 첫 깡충부터 크게
           const len = Math.min(stride * ramp, d);
           const lastHop = d <= stride * ramp + 0.5;
           g.spec = spec; g.hops += 1;
           g.hx = st.x; g.hy = st.y;
           g.ex = st.x + dx / d * len; g.ey = st.y + dy / d * len;
           g.hopT0 = now;
-          g.hopDur = hopDur * (0.55 + 0.45 * len / stride) * (lastHop && g.hops > 1 ? (isFastUser() ? 1.05 : 1.3) : 1);
+          g.hopDur = hopDur * (0.55 + 0.45 * len / stride) * (lastHop && g.hops > 1 ? 1.08 : 1);
           g.dirX = dx / d; g.dirY = dy / d;
         }
       }
@@ -1919,7 +1919,7 @@ function listen(auto = false) {
   const mySeq = ++recSeq;
   mine.lang = 'ko-KR';
   mine.interimResults = true;
-  mine.maxAlternatives = 1;
+  mine.continuous = false; mine.maxAlternatives = 3;
   let finalText = '', heard = '', quiet = null;
   const myGen = micGeneration;
   recStarting = true;
@@ -1931,7 +1931,7 @@ function listen(auto = false) {
     startTimedOut = true; recStarting = false; rec = null; st.busy = false;
     stopRecognition(mine);
     if (micForeground() && !overlayOpen() && !sensitiveFolderOpen()) voiceFallback(false, 'no-result');
-  }, 4000);
+  }, 2200);
   mine.onstart = () => {
     clearTimeout(startWatch);
     if (startTimedOut) { stopRecognition(mine); return; }   // 시간 초과로 버린 인식기가 늦게 켜지면 바로 끈다
@@ -1943,15 +1943,16 @@ function listen(auto = false) {
     if (performance.now() - petGreetedAt > 1500) say('듣고 있어요', { speak: false });   // 방금 "네! 말씀하세요"를 말했으면 덮지 않는다
     // 한참 아무 말도 안 들리면 멈추고 다른 방법 안내 ("듣고 있어요"에서 멈춰 있지 않게)
     // 옛 타이머가 새로 시작한 인식기를 끄지 않게 내 인식기만 멈춘다.
-    quiet = setTimeout(() => { if (myGen !== micGeneration) return; failed = failed || 'no-result'; try { mine.stop(); } catch { /* 무시 */ } }, 8000);
+    quiet = setTimeout(() => { if (myGen !== micGeneration) return; failed = failed || 'no-result'; try { mine.stop(); } catch { /* 무시 */ } }, 6500);
   };
   let wakeTimer = null;
   mine.onresult = (e) => {
     if (myGen !== micGeneration || mySeq !== recSeq || document.hidden || micSuspended || overlayOpen() || sensitiveFolderOpen() || !micForeground()) return;   // 끈 뒤·숨긴 뒤·설정/금융 폴더가 열린 뒤 늦게 온 결과는 쓰지 않는다(말풍선을 되살리지 않는다)
-    if (performance.now() < talkMuteUntil) return;   // 은리 자기 목소리는 명령으로 듣지 않는다
     let t = '';
-    for (const r of e.results) { t += r[0].transcript; if (r.isFinal) finalText = t; }
-    if (/뭘 하고 싶|불러 주세요|듣고 있어요|말씀하세요/.test(t)) return;
+    for (const r of e.results) { let best = r[0].transcript; for (let i = 1; i < r.length; i++) if ((r[i].transcript || '').length > best.length) best = r[i].transcript; t += best; if (r.isFinal) finalText = t; }
+    // 은리가 방금 한 안내 문장만 버린다. 사용자가 바로 이어 말하면 그대로 듣는다.
+    if (performance.now() < talkMuteUntil && /^(네[! ]*)?(뭘 하고 싶으세요|듣고 있어요|말씀하세요)[.! ]*$/.test(t.trim())) return;
+    if (/^(네[! ]*)?(뭘 하고 싶으세요|듣고 있어요|말씀하세요)[.! ]*$/.test(t.trim())) return;
     heard = t;
     clearTimeout(quiet);
     bubbleText.textContent = isSensitiveText(t) ? '****' : (t || '듣고 있어요');   // 민감한 말은 ****로만 보여 준다
@@ -5750,7 +5751,7 @@ function listenPet() {
     setFace('listen', 1200); say('듣고 있어요', { speak: false }); return;   // 이미 듣는 중이면 두 번 눌러도 끊지 않는다
   }
   if (wakeDeaf && !listening) { useKeyboardMic(); return; }
-  if (!listening) { micWindowFocused = true; micSuspended = false; setFace('listen', 1600); petGreetedAt = performance.now(); say(Math.random() < 0.5 ? '네! 말씀하세요' : '네! 듣고 있어요', { ms: 1600 }); listen(); return; }   // 17살 목소리로 말하고, 두 번 누른 그 순간 바로 듣는다. 음성이 끝나길 기다리면 아이폰이 사용자 동작으로 보지 않아 안 들을 수 있고, 자기 목소리는 talkMuteUntil이 막는다
+  if (!listening) { micWindowFocused = true; micSuspended = false; setFace('listen', 1600); petGreetedAt = performance.now(); listen(); say(Math.random() < 0.5 ? '네! 말씀하세요' : '네! 듣고 있어요', { ms: 1600 }); return; } // 인식기를 먼저 켜고 바로 대답한다   // 17살 목소리로 말하고, 두 번 누른 그 순간 바로 듣는다. 음성이 끝나길 기다리면 아이폰이 사용자 동작으로 보지 않아 안 들을 수 있고, 자기 목소리는 talkMuteUntil이 막는다
   listen();
 }
 pet.addEventListener('pointerdown', (e) => {
@@ -5853,8 +5854,12 @@ if (guidePill) guidePill.addEventListener('click', (e) => {
   openAsk();   // 알약을 누르면 작은 입력창이 열린다. 전송·닫기 뒤에는 사라진다
 });
 micBtn.addEventListener('click', (e) => { if (!e.isTrusted) return; wakeBlocked = false; closeKeyboard(); listen(); });   // 버튼도 한 번 듣기만, 계속 듣기 무장 없음
+let askComposing = false;
+input.addEventListener('compositionstart', () => { askComposing = true; });
+input.addEventListener('compositionend', () => { askComposing = false; });
 form.addEventListener('submit', (e) => {
   e.preventDefault();
+  if (askComposing || e.isComposing) return; // 한글 조합 중에는 글자를 지우거나 보내지 않는다
   if (!e.isTrusted) return;   // 합성 제출은 사용자 명령이 아니다
   primeSpeech();
   const t = input.value.trim();
@@ -7065,12 +7070,12 @@ async function askSlotName(sl, tapPt = null) {
 // 화면이 확대되거나 밀리지 않게 (두 번 탭 확대·두 손가락 확대·끌기 막기). 설정 창 안 스크롤만 허용
 for (const ev of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
 document.addEventListener('touchmove', (e) => {
-  if (e.touches.length > 1 || !e.target.closest('.sheet, #page-overlay, .folder-panel, .onboarding-card')) e.preventDefault();
+  if ((e.touches.length > 1 || !e.target.closest('.sheet, #page-overlay, .folder-panel, .onboarding-card, #ask, input, textarea, select, [contenteditable]')) && !e.target.closest('#ask, input, textarea, select, [contenteditable]')) e.preventDefault();
 }, { passive: false });
 let lastTouchEnd = 0;
 document.addEventListener('touchend', (e) => {
   const now = Date.now();
-  if (now - lastTouchEnd < 350 && !e.target.closest('button, input, .sheet')) e.preventDefault();
+  if (now - lastTouchEnd < 350 && !e.target.closest('button, input, textarea, select, [contenteditable], #ask, .sheet')) e.preventDefault();
   lastTouchEnd = now;
 }, { passive: false });
 
