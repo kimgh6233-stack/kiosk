@@ -340,17 +340,47 @@
       root.style.setProperty('--lg-pill-shift', shift.toFixed(1) + 'px');
     }
   }
-  function say(text, ms) {
+  /* 말풍선은 하나가 나오자마자 바로 또 나오지 않습니다.
+     앞 말풍선이 끝나고 최소 0.4초가 지난 뒤에야 다음 말풍선이 나옵니다.
+     자율 말풍선은 그때까지 기다리고, 사용자가 직접 부른 답만 앞당깁니다. */
+  var sayUntil = 0, sayQueueTimer = null, sayQueued = null;
+  function say(text, ms, urgent) {
+    var now = Date.now();
+    var wait = sayUntil + 400 - now;
+    if (wait > 0 && !urgent) {
+      sayQueued = { text: text, ms: ms };
+      clearTimeout(sayQueueTimer);
+      sayQueueTimer = setTimeout(function () {
+        var q = sayQueued; sayQueued = null;
+        if (q) say(q.text, q.ms, true);
+      }, wait);
+      return;
+    }
+    if (wait > 0 && urgent && bubble.textContent !== '저를 두 번 터치하고 말씀해 주세요') {
+      /* 직접 부른 답도 앞 말풍선이 뜬 지 0.4초는 지나서 바꿉니다 */
+      var startedWait = Math.min(wait, 400);
+      sayQueued = { text: text, ms: ms };
+      clearTimeout(sayQueueTimer);
+      sayQueueTimer = setTimeout(function () {
+        var q = sayQueued; sayQueued = null;
+        if (q) { sayUntil = 0; say(q.text, q.ms, true); }
+      }, startedWait);
+      return;
+    }
+    clearTimeout(sayQueueTimer); sayQueued = null;
     bubble.textContent = text;
     fitBubble();
     root.classList.add('lg-say');
     document.body.classList.add('luna-talking');
+    var dur = ms || 2600;
+    sayUntil = now + dur;
     clearTimeout(sayTimer);
     sayTimer = setTimeout(function () {
       bubble.textContent = '저를 두 번 터치하고 말씀해 주세요';
       fitBubble();
       document.body.classList.remove('luna-talking');
-    }, ms || 2600);
+      root.classList.remove('lg-say');
+    }, dur);
   }
 
   var walkTimer = null;
@@ -1168,7 +1198,7 @@
     setFace('listen');
     faceImg.src = FACES.listen;
     state('듣고 있어요… 편하게 물어보세요.');
-    if (listenStandalone) say('듣고 있어요… 편하게 물어보세요', 8000);
+    if (listenStandalone) say('듣고 있어요… 편하게 물어보세요', 8000, true);
     if (!SR) {
       if (listenStandalone) {
         listenStandalone = false;
@@ -1208,7 +1238,7 @@
         if (!t) return;   /* 자기 인사만 들렸으면 끊지 않고 계속 듣는다 */
         listenHeard = t;
         state('"' + t + '"');
-        if (listenStandalone) say(t, 5000);
+        if (listenStandalone) say(t, 5000, true);
         var last = ev.results[ev.results.length - 1];
         if (last && last.isFinal && !answered) {
           answered = true;
@@ -1240,7 +1270,7 @@
         micBtn.classList.remove('on');
         if (listenStandalone) {
           listenStandalone = false;
-          say('잘 못 들었어요. 다시 두 번 터치하고 말씀해 주세요', 4200);
+          say('잘 못 들었어요. 다시 두 번 터치하고 말씀해 주세요', 4200, true);
           openSheet();
         }
         micFail(failed === 'not-allowed' || failed === 'service-not-allowed'
@@ -1293,7 +1323,7 @@
     /* 권한 확인이 안 돼도 듣기를 시도한다. 확인만 믿으면 아이폰에서 듣기가 시작조차 안 된다.
        마이크는 사용자가 두 번 터치해 직접 켠 경우에만 듣고, 떠나면 꺼진다. */
     listenRetry = 0;
-    say('네! 말씀하세요', 3000);
+    say('네! 말씀하세요', 3000, true);
     turnToFrontThen(function () { setFace('listen'); });
     var listenStarted = false;
     function beginListen() {
@@ -1791,28 +1821,7 @@
   ];
   var audioCtx = null;
 
-  /* 터치 뒤에만, 아주 짧고 작게 곁들이는 차임 */
-  function chime(step) {
-    if (!soundOn || !userTouched) return;
-    try {
-      var AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      if (!audioCtx) audioCtx = new AC();
-      var c = audioCtx;
-      if (c.state === 'suspended' && c.resume) c.resume();
-      var o = c.createOscillator();
-      var g = c.createGain();
-      o.type = 'sine';
-      o.frequency.value = [659.25, 783.99, 880, 1046.5][step % 4];
-      g.gain.setValueAtTime(0.0001, c.currentTime);
-      g.gain.linearRampToValueAtTime(0.045, c.currentTime + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 0.3);
-      o.connect(g);
-      g.connect(c.destination);
-      o.start();
-      o.stop(c.currentTime + 0.32);
-    } catch (e) {}
-  }
+  /* 말풍선마다 알람음은 내지 않습니다. */
 
   function stopSing() {
     clearTimeout(singTimer);
@@ -1826,8 +1835,7 @@
     singLine++;
     setFace(singLine % 3 === 0 ? 'happy' : 'idle');
     say(line, 2100);
-    chime(singLine);
-    singTimer = setTimeout(humStep, 2200);
+    singTimer = setTimeout(humStep, 2700); /* 말풍선 끝나고 0.6초 뒤 다음 */
   }
 
   /* 블록 위에 걸터앉아 콧노래를 부르고, 마치면 다른 블록으로 뛰거나 바닥으로 내려옵니다. */
