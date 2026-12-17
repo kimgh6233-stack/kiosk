@@ -926,10 +926,22 @@
   }
 
   var lunaYesAudio = null;
+  var speakDuckTimer = null;
+  function duckStart() {
+    try { window.dispatchEvent(new CustomEvent('luna-speaking-start')); } catch (e) {}
+  }
+  function duckEnd() {
+    clearTimeout(speakDuckTimer);
+    try { window.dispatchEvent(new CustomEvent('luna-speaking-end')); } catch (e) {}
+  }
   function playLunaYes() {
     try {
       if (!lunaYesAudio) lunaYesAudio = new Audio('data:audio/mpeg;base64,SUQzBAAAAAAIKVRYWFgAAAAWAAADY29tbWVudABBSSBHZW5lcmF0ZWQAUFJJVgAAB1wAAFhNUAA8P3hwYWNrZXQgYmVnaW49JycgaWQ9J1c1TTBNcENlaGlIenJlU3pOVGN6a2M5ZCc/Pgo8eDp4bXBtZXRhIHhtbG5zOng9J2Fkb2JlOm5zOm1ldGEvJz4KPHJkZjpSREYgeG1sbnM6cmRmPSdodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjJz4KPHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9JycgeG1sbnM6SXB0YzR4bXBFeHQ9J2h0dHA6Ly9pcHRjLm9yZy9zdGQvSXB0YzR4bXBFeHQvMjAwOC0wMi0yOS8nIHhtbG5zOmRjPSdodHRwOi8vcHVybC5vcmcvZGMvZWxlbWVudHMvMS4xLycgeG1sbnM6eG1wPSdodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvJyB4bWxuczp4bXBNTT0naHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wL21tLyc+CjxJcHRjNHhtcEV4dDpEaWdpdGFsU291cmNlVHlwZT5odHRwOi8vY3YuaXB0Yy5vcmcvbmV3c2NvZGVzL2RpZ2l0YWxzb3VyY2V0eXBlL3RyYWluZWRBbGdvcml0aG1pY01lZGlhPC9JcHRjNHhtcEV4dDpEaWdpdGFsU291cmNlVHlwZT4KPGRjOnB1Ymxpc2hlcj48cmRmOkJhZz48cmRmOmxpPk1ldGE8L3JkZjpsaT48L3JkZjpCYWc+PC9kYzpwdWJsaXNoZXI+CjxJcHRjNHhtcEV4dDpBSVN5c3RlbVVzZWQ+TXVzZTwvSXB0YzR4bXBFeHQ6QUlTeXN0ZW1Vc2VkPgo8SXB0YzR4bXBFeHQ6QUlTeXN0ZW1WZXJzaW9uVXNlZD4xPC9JcHRjNHhtcEV4dDpBSVN5c3RlbVZlcnNpb25Vc2VkPgo8eG1wOkNyZWF0ZURhdGU+MjAyNi0xMi0xNlQxMjowMzozMFo8L3htcDpDcmVhdGVEYXRlPgo8ZGM6aWRlbnRpZmllcj51cm46dXVpZDo4MjcyMzVhZi03NjA4LTQwZTEtYjIwMy0zZGE0NDc4ZTM0NWQ8L2RjOmlkZW50aWZpZXI+Cjx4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jpQqmGUSQBAFIAEVeS+oxMGHDv/7UsQIAAsUiV/tGEzBc5VrPZGaMIVAeiSWd7ORveprDLoyTHAK5TKxZppWs7JfMKZTPNS21H9VR1YZhIJtOh5oaA4ZHgM5ko5WmRWTQ/f/nxo0KsYr+u21ll1J7IxJEZIIgVtISS9NOuGYR5YoLLL2vPo0hxqth07Eapuz8Z5SiKUMm8yAjL1Q+0stgRraD/+6oz9YwvDY/jCWSGHET56u/VpSfNkXf6LDg4kJQ0mo0mnbqBls0sFPUOp4QxpFyMApJfAi4RAMtKniPZEI091h//tSxAsACjUzWaeYTVFEnet08wmqVsDlgmgpZyKc7y4Rdpm2zWcnjc+KIU2rm+iUIOq1WkbmRgRhJaM///L97kuydl2//vS6VUrEHNnJNW5EYb8bbtgBjYrO2BAx/XcD+K56hZ+H69iJA420aSJWROtJ7lGWzGObTlrvNDKIQzhv6u9Hfde7ZxUz//91VrEdTkhmAgqEC9HuVm5cYbeHHTuqZDUjJcaAKbFjdYgZIeJpC4GUqlQYLmpcJFWrrmUHKQNYPV1cvlcp2afPV0s/XU3/+1LEF4AKGKlNp5hukU2VKLTzDdpBwtU5eXgi2soMFHo+6ty4NnIDrd4iUKyth0+FXBpbnjBYINyNlWIhJofokV0hOEouyFnawFuTzCbuVMhyIPSzCSaiNX+Ohvj0pgy0/K1TNDXhOJUTgRqV4q3h0BUSHGLB1LTaehQGKjAqWebDXbPHWD3f9ctVAR2KMAAACvipQKoJ5kUB8+IKxoahKdrrqPpgOn+Fhjr631JKQNNmq+Snle5FTVo6DnB4Rs2J84tCVzRBETGAUKpPKPCENf/7UsQjAApQpSVHsQWBFZQjWPMJIJZoVPB0Eveet0f1/qAFdAC+qvHwU7ELkynU/IJOxIBBSTfmhiSTP5H+W7yPgyGcqcAKWkyRKfRSyKAiSAdvZ7+1kzX2+NG7bWq9/1nkav6be9AhiCPAVDyFLQ4pzWyqVVWPUso1VVJm1Zm9V/Ol/9VAzfP2Zj9ih7Cj/1LqqraqqqoVtOSrcGsrJYhBUFVP+p/51gKhoGvt9T53UHSAAVWCBYiWCoLFQ1PEsiG5LBV3IiLBo8GvncqIgM/4//tSxDUACVjJBgCwYQD9ABtkMIlwlBU6d/WEwVDURf4lKu/Eo86HYcyNYKgqCsqd4lBUShsAVgCRp/+7M7XlSzu15s/5LPG5U0cWzlFlFlFHmJokgUUBiQI8y4uHdrzZOLKKdnZ2uM3Gf7ms8LGkgUUBgYgHILRJGsztNGnFlU1MQU1FMy4xMDBVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/+1LETgPJVSBiQIDFyAAANIAAAARVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVQ==');
       lunaYesAudio.currentTime = 0;
+      duckStart();
+      lunaYesAudio.onended = duckEnd;
+      clearTimeout(speakDuckTimer);
+      speakDuckTimer = setTimeout(duckEnd, 4000);
       var p = lunaYesAudio.play();
       if (p && p.catch) p.catch(function () {});
       return true;
@@ -940,6 +952,9 @@
     if (String(text).indexOf('네!') === 0 && playLunaYes()) return;
     if (!('speechSynthesis' in window)) return;
     try {
+      duckStart();
+      clearTimeout(speakDuckTimer);
+      speakDuckTimer = setTimeout(duckEnd, Math.max(2500, String(text).length * 180));
       window.speechSynthesis.cancel();
       var u = new SpeechSynthesisUtterance(String(text).replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, ''));
       u.lang = 'ko-KR';
@@ -947,12 +962,15 @@
       u.pitch = 1.25;
       u.volume = 1;
       if (koVoices.length) u.voice = koVoices[0];
+      u.onend = duckEnd;
+      u.onerror = duckEnd;
       window.speechSynthesis.speak(u);
     } catch (e) {}
   }
 
   function stopSpeak() {
     try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {}
+    duckEnd();
   }
 
   /* ───────────────────────── 이동 · 강조 ───────────────────────── */

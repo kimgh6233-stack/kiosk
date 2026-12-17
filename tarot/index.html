@@ -1273,11 +1273,23 @@ btn.addEventListener('click',function(){
    master.connect(delay);delay.connect(fb);fb.connect(delay);delay.connect(wet);wet.connect(comp);
   }
   ctx.resume();
-  var t=ctx.currentTime;master.gain.cancelScheduledValues(t);master.gain.setValueAtTime(master.gain.value,t);master.gain.linearRampToValueAtTime(.9,t+1.4);
+  var t=ctx.currentTime;master.gain.cancelScheduledValues(t);master.gain.setValueAtTime(master.gain.value,t);master.gain.linearRampToValueAtTime(ducked?.10:.9,t+1.4);
   gen++;chordIdx=0;nextChord=t+.08;scheduler(gen);
  }else stopAll();
 });
 document.addEventListener('visibilitychange',function(){document.body.classList.toggle('page-hidden',document.hidden);if(document.hidden&&on)btn.click()});
+/* 루나가 말할 때는 BGM을 확 줄이고, 음성이 끝나면 다시 잔잔하게 올립니다. */
+var ducked=false;
+function setDuck(d){
+ ducked=d;
+ if(!on||!ctx||!master)return;
+ var t=ctx.currentTime;
+ master.gain.cancelScheduledValues(t);
+ master.gain.setValueAtTime(master.gain.value,t);
+ master.gain.linearRampToValueAtTime(d?.10:.9,t+(d?.18:1.2));
+}
+window.addEventListener('luna-speaking-start',function(){setDuck(true)});
+window.addEventListener('luna-speaking-end',function(){setDuck(false)});
 })();
 </script>
 </body>
