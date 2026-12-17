@@ -4,7 +4,7 @@ import { FACE_3D } from './faces3d.js?v=104';
 
 // 공통 대파 AI 모델: 루나와 딸기는 같은 움직임·표정·자율 행동을 쓰고,
 // 이름(딸기)·등급(달결)·고유번호(000003)·목소리만 개성으로 다르다.
-const VER = '107';            // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
+const VER = '108';            // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
 let lastErrorToastAt = 0;
 function showToast(message, ms = 4200) {
   try {
@@ -1747,7 +1747,8 @@ function listen(auto = false) {
     recStarting = false;
     listening = true; st.busy = true; micBtn.classList.add('on'); setListenState('듣고 있어요', true);
     st.act = null; if (st.mode === 'rest') st.until = Math.min(st.until, performance.now() + 500);
-    setFace('listen'); say('듣고 있어요', { speak: false });
+    setFace('listen');
+    if (performance.now() - petGreetedAt > 1500) say('듣고 있어요', { speak: false });   // 방금 "네! 말씀하세요"를 말했으면 덮지 않는다
     // 한참 아무 말도 안 들리면 멈추고 다른 방법 안내 ("듣고 있어요"에서 멈춰 있지 않게)
     // 옛 타이머가 새로 시작한 인식기를 끄지 않게 내 인식기만 멈춘다.
     quiet = setTimeout(() => { if (myGen !== micGeneration) return; failed = failed || 'no-result'; try { mine.stop(); } catch { /* 무시 */ } }, 8000);
@@ -1950,7 +1951,7 @@ function startWake() {
 let wakeRuns = 0, wakeHeard = false, wakeDeaf = false, wakeSilentRuns = 0, lastWakeHeardAt = 0;
 let wakeQuickEnds = 0, wakeDeafAt = 0, diagRunning = false;
 let cmdMode = null, wakeLen = 0, wakeMuteUntil = 0, wakeErr = '', wakeLast = '';
-function enterCmdMode(base = wakeLen) {
+function enterCmdMode(base = wakeLen, keepBubble = false) {
   if (!wakeArmed) return;   // 이름 호출을 이번 실행에서 직접 켠 경우에만 명령 듣기로 들어간다
   if (!micForeground() || overlayOpen() || sensitiveFolderOpen()) return;   // 금융 폴더에서는 명령 듣기로 들어가지 않는다
   exitCmdMode();
@@ -1959,7 +1960,8 @@ function enterCmdMode(base = wakeLen) {
   cmdMode = { base, prev: wakeLast, quiet: setTimeout(() => { if (gen !== micGeneration || !micForeground()) return; exitCmdMode(); st.busy = false; micBtn.classList.remove('on'); voiceFallback(false, 'no-result'); }, 8000) };
   st.busy = true; micBtn.classList.add('on'); setListenState('듣고 있어요', true);
   st.act = null; if (st.mode === 'rest') st.until = Math.min(st.until, performance.now() + 500);
-  setFace('listen'); say('듣고 있어요', { speak: false });
+  setFace('listen');
+  if (!keepBubble) say('듣고 있어요', { speak: false });   // 이미 말한 안내가 있으면 그대로 둔다
 }
 function exitCmdMode() {
   if (!cmdMode) return;
@@ -5469,6 +5471,8 @@ function nextPetTap(state, now) {
 }
 let petTapState = { count: 0, lastAt: 0, guardUntil: 0 };
 let singleTapTimer = null;
+let petTapHandledAt = 0;   // pointerup 에서 이미 센 누름 — 뒤따르는 click 으로 또 세지 않게
+let petGreetedAt = 0;      // "네! 말씀하세요"를 소리 내어 말한 시각 — 곧바로 오는 무음 안내가 덮지 않게
 function reactPet() {
   dancePet();
   if (pending || picking || learning) return;
@@ -5476,14 +5480,66 @@ function reactPet() {
   setFace('surprised', 900);   // 터치하면 놀람
   if (Math.random() < 0.4) say(line, { ms: 1600, speak: false });
 }
+// 한 번 눌렸을 때: 두 번째 탭이 오는 사이 딸기가 걸어가 버리면 손가락이 빗나간다. 잠깐 그 자리에 세운다.
+function holdPetStill(ms = 700) {
+  placeStayUntil = Math.max(placeStayUntil, performance.now() + ms);
+  if (st.busy || st.jump || blockTrip) return;
+  if (st.mode === 'walk') {
+    st.mode = 'rest'; st.speed = 0; st.run = false;
+    st.tx = st.x; st.ty = st.y;
+    st.until = Math.max(st.until || 0, performance.now() + ms);
+    pet.classList.remove('walking');
+  }
+}
+// 누르기 한 번을 셉니다. 아이폰 사파리는 touchstart preventDefault 때문에 click 이 씹히므로
+// click 이 아니라 손가락을 떼는 pointerup 에서 부릅니다.
+function handlePetTap(x, y) {
+  if (pending || picking || learning) { clearTimeout(singleTapTimer); singleTapTimer = null; petTapState = { count: 0, lastAt: 0, guardUntil: 0 }; return; }
+  // 딸기가 폴더·독·위젯을 가리고 있어 그걸 열려고 누른 것은 듣기 신호가 아니다.
+  if (petTapCovering(x, y)) {
+    pendingDirectListen = null;
+    clearTimeout(singleTapTimer); singleTapTimer = null;
+    petTapState = { count: 0, lastAt: 0, guardUntil: 0 };
+    if (!st.busy && !pending && !picking && !learning) { placeStayUntil = 0; pickTarget(); st.mode = 'walk'; pet.classList.add('walking'); }
+    return;
+  }
+  const r = nextPetTap(petTapState, Date.now());
+  petTapState = r.state;
+  if (r.action === 'ignore') return;   // 세 번 눌러도 창이 열리지 않는다
+  if (r.action === 'listen') {
+    clearTimeout(singleTapTimer); singleTapTimer = null;
+    listenPet();   // 두 번 누르면 그 자리에서 듣는다
+    return;
+  }
+  // 한 번 누르기: 두 번째 누르기가 오는 동안 자리를 지키고, 아니면 반응만 한다(창·듣기 없음)
+  holdPetStill(DOUBLE_TAP_MS + 120);
+  clearTimeout(singleTapTimer);
+  singleTapTimer = setTimeout(() => {
+    singleTapTimer = null; petTapState = { count: 0, lastAt: 0, guardUntil: 0 };
+    if (Date.now() < petIconTapUntil) return;
+    reactPet();
+  }, DOUBLE_TAP_MS);
+}
 function listenPet() {
   dancePet();
   voiceFails = 0;   // 직접 두 번 눌렀으면 지난 실패 때문에 키보드로 넘기지 않고 바로 듣는다
   wakeBlocked = false;   // 두 번 누르기는 한 번 듣기만 한다. 계속 듣기는 설정에서 이름 호출을 켠 경우에만
   if (pending || picking || learning) return;
-  if (listening || cmdMode) { setFace('listen', 1200); say('듣고 있어요', { speak: false }); return; }   // 이미 듣는 중이면 두 번 눌러도 끊지 않는다
+  if (listening || cmdMode) {
+    // 이미 듣는 중이면 끊지 않는다. 다만 이름 부르기를 기다리는 중(wakeRec && wakeArmed)에
+    // 두 번 누르면 목소리로 대답하고 바로 명령 듣기로 들어간다(말풍선만 뜨고 안 듣던 문제).
+    if (wakeRec && wakeArmed && !cmdMode) {
+      micWindowFocused = true; micSuspended = false; wakeBlocked = false;
+      setFace('listen', 1600);
+      petGreetedAt = performance.now();
+      say('네! 말씀하세요', { ms: 1600 });
+      enterCmdMode(wakeLen, true);   // 방금 한 안내를 무음 '듣고 있어요'로 덮지 않는다
+      return;
+    }
+    setFace('listen', 1200); say('듣고 있어요', { speak: false }); return;   // 이미 듣는 중이면 두 번 눌러도 끊지 않는다
+  }
   if (wakeDeaf && !listening) { useKeyboardMic(); return; }
-  if (!listening) { micWindowFocused = true; micSuspended = false; setFace('listen', 1600); say(Math.random() < 0.5 ? '네! 말씀하세요' : '네! 듣고 있어요', { ms: 1600 }); listen(); return; }   // 17살 목소리로 말하고, 두 번 누른 그 순간 바로 듣는다. 음성이 끝나길 기다리면 아이폰이 사용자 동작으로 보지 않아 안 들을 수 있고, 자기 목소리는 talkMuteUntil이 막는다
+  if (!listening) { micWindowFocused = true; micSuspended = false; setFace('listen', 1600); petGreetedAt = performance.now(); say(Math.random() < 0.5 ? '네! 말씀하세요' : '네! 듣고 있어요', { ms: 1600 }); listen(); return; }   // 17살 목소리로 말하고, 두 번 누른 그 순간 바로 듣는다. 음성이 끝나길 기다리면 아이폰이 사용자 동작으로 보지 않아 안 들을 수 있고, 자기 목소리는 talkMuteUntil이 막는다
   listen();
 }
 pet.addEventListener('pointerdown', (e) => {
@@ -5517,6 +5573,12 @@ pet.addEventListener('pointerdown', (e) => {
     if (ev && ev.type !== 'pointermove') {
       // 600ms 이상 꾹 눌렀다 놓은 것은 한 번 누르기가 아니다(두 번 누르기 판정도 오염시키지 않는다).
       if (petPressStartedAt && performance.now() - petPressStartedAt > 600) pressHeldLong = true;
+      // 손가락을 떼는 순간에 누르기를 셉니다(click 은 아이폰에서 씹히거나 한 번만 옵니다).
+      if (ev.type === 'pointerup' && !pressMoved && !pressFired && !pressHeldLong
+          && Date.now() >= suppressPetClickUntil) {
+        petTapHandledAt = performance.now();
+        handlePetTap(ev.clientX, ev.clientY);
+      }
       activePetPointer = null; petPressed = false; petPressStartedAt = 0;
     }
     clearTimeout(pressTimer); clearTimeout(pressHintTimer);
@@ -5531,39 +5593,14 @@ pet.addEventListener('pointerdown', (e) => {
 });
 pet.addEventListener('click', (e) => {
   if (!e.isTrusted) return;   // 합성 클릭으로 두 번 누르기 듣기를 만들지 않는다
+  if (performance.now() - petTapHandledAt < 900) { e.preventDefault(); return; }   // pointerup 에서 이미 셌다(중복 방지)
   if (e.pointerId !== undefined && ignoredPetPointers.delete(e.pointerId)) { e.preventDefault(); return; }
   if (pressMoved) { pressMoved = false; e.preventDefault(); return; }   // 끌고 간 뒤 놓은 것은 누르기로 치지 않는다
   if (Date.now() < suppressPetClickUntil) { e.preventDefault(); return; }   // 아이콘 터치 뒤 따라오는 클릭은 무시
   if (pressFired) { pressFired = false; e.preventDefault(); return; }   // 꾹 누른 뒤 따라오는 클릭은 무시
   if (pressHeldLong) { pressHeldLong = false; clearTimeout(singleTapTimer); singleTapTimer = null; petTapState = { count: 0, lastAt: 0, guardUntil: 0 }; e.preventDefault(); return; }   // 길게 눌렀다 놓은 것은 누르기로 세지 않는다
   e.preventDefault();
-  if (pending || picking || learning) { clearTimeout(singleTapTimer); singleTapTimer = null; petTapState = { count: 0, lastAt: 0, guardUntil: 0 }; return; }
-  // 딸기가 폴더·독·위젯을 가리고 있어 그걸 열려고 두 번 누른 것은 듣기 신호가 아니다.
-  // 이 경우 마이크를 켜지 않고, 아이콘 터치 재발송이 폴더·앱을 열게 둔다.
-  if (petTapCovering(e.clientX, e.clientY)) {
-    // 가린 자리를 열려는 두 번 누르기로는 듣기가 켜지지 않는다.
-    // 대신 비켜나서 다음 누름이 아래 자리에 닿게 하고, 예약 듣기도 버린다.
-    pendingDirectListen = null;
-    clearTimeout(singleTapTimer); singleTapTimer = null;
-    petTapState = { count: 0, lastAt: 0, guardUntil: 0 };
-    if (!st.busy && !pending && !picking && !learning) { placeStayUntil = 0; pickTarget(); st.mode = 'walk'; pet.classList.add('walking'); }
-    return;
-  }
-  const r = nextPetTap(petTapState, Date.now());
-  petTapState = r.state;
-  if (r.action === 'ignore') return;   // 세 번 눌러도 창이 열리지 않는다
-  if (r.action === 'listen') {
-    clearTimeout(singleTapTimer); singleTapTimer = null;
-    listenPet();   // 두 번 누르면 그 자리에서 듣는다
-    return;
-  }
-  // 한 번 누르기: 두 번째 누르기가 오는지 잠깐 기다린 뒤 반응만 한다 (창·듣기 없음)
-  clearTimeout(singleTapTimer);
-  singleTapTimer = setTimeout(() => {
-    singleTapTimer = null; petTapState = { count: 0, lastAt: 0, guardUntil: 0 };
-    if (Date.now() < petIconTapUntil) return;
-    reactPet();
-  }, DOUBLE_TAP_MS);
+  // 누르기 판정은 pointerup(handlePetTap)에서 이미 했습니다. 여기서는 다시 세지 않습니다.
 });
 // 아이폰 길게 누르기 메뉴(이미지 저장·공유·링크 미리보기)를 막음
 for (const ev of ['contextmenu', 'dragstart']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });

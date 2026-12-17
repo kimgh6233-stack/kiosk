@@ -75,7 +75,8 @@
   /* ───────────────────────── 스타일 ───────────────────────── */
   var CSS = [
     /* 캐릭터 */
-    '#luna-guide{position:fixed;right:10px;bottom:12px;width:176px;height:176px;z-index:99990;pointer-events:none;transition:transform .55s ease-out;will-change:transform}',
+    '#luna-guide{position:fixed;right:10px;bottom:12px;width:176px;height:176px;z-index:99990;pointer-events:none;transition:transform .55s ease-out;will-change:transform;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}',
+    '#luna-guide *{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}',
     '#luna-guide .lg-pet{pointer-events:auto;position:absolute;right:12px;bottom:2px;width:116px;height:116px;padding:0;margin:0;border:0;background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent;border-radius:50%}',
     '#luna-guide .lg-pet img{pointer-events:none;position:absolute;left:50%;bottom:0;margin-left:-88px;width:176px;max-width:none;height:170px;object-fit:contain;object-position:50% 100%;display:block;filter:drop-shadow(0 6px 14px rgba(0,0,0,.55));animation:lg-breathe 2.8s ease-in-out infinite;transform-origin:50% 92%}',
     '#luna-guide.lg-blink .lg-pet img{animation:lg-blink .18s ease-in-out}',
@@ -134,7 +135,7 @@
     /* 블록 위에 높이 올라가 머리 위가 막히면 말풍선을 옆(왼쪽)으로 붙입니다 */
     '#luna-guide.lg-bub-low .lg-bubble{top:24px;bottom:auto;right:calc(100% - 26px);max-width:min(52vw,206px);border-radius:14px 4px 14px 14px;text-align:right}',
     /* 상시 버튼 */
-    '#luna-ask{position:fixed;right:10px;bottom:calc(194px + env(safe-area-inset-bottom));z-index:99992;display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border:1px solid rgba(223,189,105,.52);border-radius:999px;background:rgba(9,11,24,.9);color:#F2DEA9;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-size:12px;letter-spacing:.02em;cursor:pointer;-webkit-tap-highlight-color:transparent;box-shadow:0 10px 26px -16px #000;transition:opacity .3s,transform .3s,border-color .3s}',
+    '#luna-ask{touch-action:manipulation;-webkit-user-select:none;user-select:none;position:fixed;right:10px;bottom:calc(194px + env(safe-area-inset-bottom));z-index:99992;display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border:1px solid rgba(223,189,105,.52);border-radius:999px;background:rgba(9,11,24,.9);color:#F2DEA9;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-size:12px;letter-spacing:.02em;cursor:pointer;-webkit-tap-highlight-color:transparent;box-shadow:0 10px 26px -16px #000;transition:opacity .3s,transform .3s,border-color .3s}',
     '#luna-ask:active,#luna-ask:hover{border-color:rgba(223,189,105,.9);transform:translateY(-1px)}',
     '#luna-ask i{width:5px;height:5px;border-radius:50%;background:#DFBD69;box-shadow:0 0 8px #DFBD69;display:block}',
     'body.luna-talking #luna-ask{opacity:0;pointer-events:none;transform:translateY(6px)}',
@@ -547,6 +548,19 @@
   }
 
   /* ───────────────────────── 이벤트 ───────────────────────── */
+
+  /* iOS Safari 더블탭 확대·핀치 제스처가 루나 위에서 일어나지 않게 합니다.
+     루나 밖(본문) 확대는 그대로 둡니다. */
+  ['dblclick', 'gesturestart', 'gesturechange', 'gestureend'].forEach(function (ev) {
+    root.addEventListener(ev, function (e) { e.preventDefault(); }, { passive: false });
+    if (pill) pill.addEventListener(ev, function (e) { e.preventDefault(); }, { passive: false });
+  });
+  var lastLunaTouchAt = 0;
+  root.addEventListener('touchend', function (e) {
+    var now = Date.now();
+    if (now - lastLunaTouchAt < 320) { e.preventDefault(); }   /* 빠른 두 번 터치 = 확대가 아니라 반응 */
+    lastLunaTouchAt = now;
+  }, { passive: false });
   var petTapN = 0, petTapTimer = null;
   pill.addEventListener('click', function () { openSheet(); });
   petBtn.addEventListener('click', function () {
