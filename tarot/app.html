@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>동치미 앱 받기 · KINGCARROT TAROT</title>
+<style>
+@font-face{font-family:'Hahmlet';src:url('fonts/Hahmlet-500.woff') format('woff');font-weight:500;font-display:swap}
+@font-face{font-family:'Hahmlet';src:url('fonts/Hahmlet-700.woff') format('woff');font-weight:700;font-display:swap}
+:root{
+  --ink:#0E2A2C;--teal-deep:#1F4E56;--cream:#F7F0E2;--mute:#A9BCB6;--gold:#E2C285;--gold-deep:#B48D4A;--rose:#E39A8A;
+  --f-serif:'Hahmlet','Noto Serif CJK KR','Apple SD Gothic Neo',serif;
+  --f-sans:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans CJK KR',sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--ink);color:var(--cream)}
+body{font-family:var(--f-sans);font-size:16px;line-height:1.72;word-break:keep-all;overflow-wrap:break-word;-webkit-text-size-adjust:100%}
+.wrap{max-width:620px;margin:0 auto;padding:56px 24px 72px}
+.idx{margin:0 0 14px;font-size:12px;letter-spacing:.18em;color:var(--gold-deep)}
+h1{margin:0;font-family:var(--f-serif);font-weight:500;font-size:clamp(28px,7vw,40px);line-height:1.22;color:#FFF8E9}
+.lead{margin:18px 0 0;color:var(--mute);font-size:15.5px}
+.meta{margin:6px 0 0;color:var(--mute);font-size:13px;opacity:.8}
+
+.cta{margin-top:36px}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:58px;padding:14px 22px;border:0;border-radius:999px;
+  background:var(--gold);color:#17130c;font:800 17px/1.3 var(--f-sans);text-decoration:none;cursor:pointer;
+  transition:transform .18s ease-out,background-color .18s ease-out,box-shadow .18s ease-out;-webkit-tap-highlight-color:transparent}
+.btn:hover{background:#EACD94;box-shadow:0 6px 20px rgba(226,194,133,.18)}
+.btn:active{transform:scale(.98)}
+.btn.ghost{background:transparent;color:var(--cream);box-shadow:inset 0 0 0 1.5px rgba(247,240,226,.35);font-weight:700}
+.btn.ghost:hover{background:rgba(247,240,226,.06)}
+.btn + .btn{margin-top:12px}
+.note{margin:12px 0 0;font-size:13.5px;color:var(--mute);text-align:center}
+
+.notice{margin-top:32px;padding:20px 22px;border-radius:18px;background:rgba(227,154,138,.1)}
+.notice b{color:var(--rose);font-weight:700}
+.notice p{margin:6px 0 0;font-size:15px}
+
+h2{margin:64px 0 0;font-family:var(--f-serif);font-weight:500;font-size:clamp(21px,5vw,26px);line-height:1.3;color:#FFF8E9}
+.sub{margin:6px 0 0;color:var(--mute);font-size:14px}
+ol.steps{list-style:none;margin:28px 0 0;padding:0;counter-reset:s}
+ol.steps li{counter-increment:s;position:relative;padding:0 0 26px 48px}
+ol.steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:30px;height:30px;border-radius:50%;
+  background:var(--teal-deep);color:var(--gold);font:700 14px/30px var(--f-sans);text-align:center}
+ol.steps strong{display:block;font-weight:700;color:#FFF8E9;font-size:16.5px}
+ol.steps li>span{display:block;margin-top:4px;color:var(--mute);font-size:15px}
+.path{color:var(--cream);font-weight:600}
+
+dl.fix{margin:24px 0 0}
+dl.fix dt{margin-top:22px;font-weight:700;color:#FFF8E9}
+dl.fix dt:first-child{margin-top:0}
+dl.fix dd{margin:4px 0 0;color:var(--mute);font-size:15px}
+hr{border:0;height:1px;background:rgba(247,240,226,.12);margin:56px 0 0}
+.foot{margin-top:24px;font-size:13px;color:var(--mute)}
+.foot a{color:var(--cream)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <p class="idx">DONGCHIMI · GALAXY</p>
+  <h1>동치미 앱 받기</h1>
+  <p class="lead">갤럭시 휴대폰·탭용 무료 앱입니다. 크롬에서 받아 설치해 주세요.</p>
+  <p class="meta">버전 4.74 · 약 4.7MB · 안드로이드 8 이상</p>
+
+  <!-- 카톡·인스타 안에서 열었을 때 -->
+  <div id="inapp" class="notice" hidden>
+    <b>지금은 <span id="inappName">앱 안 브라우저</span>에서 열려 있어요.</b>
+    <p>여기서는 설치 파일이 받아지지 않을 수 있습니다. 아래 버튼으로 크롬에서 다시 열어 주세요.</p>
+    <div class="cta" style="margin-top:18px">
+      <button class="btn" id="openChrome" type="button">크롬으로 열기</button>
+      <button class="btn ghost" id="copyLink" type="button">주소 복사하기</button>
+      <p class="note" id="copyMsg" aria-live="polite">버튼이 안 되면 주소를 복사해 크롬 주소창에 붙여 넣어 주세요.</p>
+    </div>
+  </div>
+
+  <!-- 아이폰에서 열었을 때 -->
+  <div id="ios" class="notice" hidden>
+    <b>아이폰에는 설치되지 않는 파일이에요.</b>
+    <p>이 앱은 갤럭시(안드로이드) 전용입니다. 아이폰은 나중에 따로 안내할게요.</p>
+  </div>
+
+  <div class="cta" id="dlBox">
+    <a class="btn" id="dl" href="#" rel="noopener">동치미 4.74 내려받기</a>
+    <p class="note">'그래도 다운로드'가 나오면 눌러 주세요.</p>
+  </div>
+
+  <h2>설치 순서</h2>
+  <p class="sub">처음 한 번만 허용하면 됩니다.</p>
+  <ol class="steps">
+    <li><strong>크롬에서 내려받기</strong><span>크롬에서 <span class="path">동치미 4.74 내려받기</span>를 누르고, 경고 창이 뜨면 <span class="path">그래도 다운로드</span>.</span></li>
+    <li><strong>받은 파일 열기</strong><span>화면 아래 <span class="path">열기</span>, 또는 <span class="path">내 파일 → 다운로드 → dongchimi-galaxy-4.74.apk</span>.</span></li>
+    <li><strong>크롬에 설치 권한 주기</strong><span><span class="path">설정</span> 버튼 → <span class="path">이 출처 허용</span>을 켜고 뒤로 가기.</span></li>
+    <li><strong>설치</strong><span>Play 프로텍트 창이 뜨면 <span class="path">세부정보 → 그래도 설치</span>.</span></li>
+  </ol>
+
+  <h2>설치가 안 될 때</h2>
+  <dl class="fix">
+    <dt>'자동 차단으로 설치가 차단됨'이 뜨면</dt>
+    <dd><span class="path">설정 → 보안 및 개인정보 보호 → 자동 차단</span>을 잠시 끄고 설치한 뒤 다시 켜 주세요.</dd>
+    <dt>'앱이 설치되지 않았습니다' 또는 '패키지 충돌'이 뜨면</dt>
+    <dd>예전에 받은 동치미가 남아 있는 경우입니다. 기존 동치미를 지운 뒤 다시 설치해 주세요.</dd>
+    <dt>'구문 분석 오류'가 뜨면</dt>
+    <dd>파일이 끝까지 받아지지 않은 경우입니다. 와이파이에서 다시 내려받아 주세요.</dd>
+    <dt>설치 후 켜자마자 꺼지면</dt>
+    <dd>한 번 더 열면 '지난번에 동치미가 꺼진 이유' 창이 뜹니다. <span class="path">복사</span>를 눌러 인스타그램 메시지로 보내 주세요.</dd>
+  </dl>
+
+  <hr>
+  <p class="foot"><a href="./">KINGCARROT TAROT로 돌아가기</a> · <a href="../dongchimi/privacy.html">개인정보 처리방침</a></p>
+</main>
+
+<script>
+(function(){
+  // 설치 파일 주소: 고정 주소가 생기면 이 한 줄만 바꾸면 됩니다.
+  var APK_URL = 'https://muse.ai/files/1374964992362057/1965867728121778/zm3997to7xvchq6n3kkdmesj/dongchimi-galaxy-4.74.apk';
+
+  var ua = navigator.userAgent || '';
+  var isAndroid = /Android/i.test(ua);
+  var isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var apps = [
+    [/KAKAOTALK/i,'카카오톡'],[/Instagram/i,'인스타그램'],[/FBAN|FBAV|FB_IAB/i,'페이스북'],
+    [/NAVER\(inapp|NAVER/i,'네이버 앱'],[/Line\//i,'라인'],[/BAND\//i,'밴드'],[/DaumApps/i,'다음 앱'],[/; wv\)/i,'앱 안 브라우저']
+  ];
+  var inappName = null;
+  for (var i=0;i<apps.length;i++){ if (apps[i][0].test(ua)) { inappName = apps[i][1]; break; } }
+  var isKakao = /KAKAOTALK/i.test(ua);
+  var here = location.href.split('#')[0];
+
+  var dl = document.getElementById('dl');
+  dl.href = APK_URL;
+
+  function chromeIntent(url){
+    return 'intent://' + url.replace(/^https?:\/\//,'') +
+      '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(url) + ';end';
+  }
+  function openInChrome(){
+    if (isAndroid) location.href = chromeIntent(here);
+    else if (isKakao) location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(here);
+  }
+
+  if (isIOS) {
+    document.getElementById('ios').hidden = false;
+    document.getElementById('dlBox').hidden = true;
+  } else if (inappName) {
+    document.getElementById('inappName').textContent = inappName;
+    document.getElementById('inapp').hidden = false;
+    document.getElementById('dlBox').hidden = true;
+    if (isAndroid) setTimeout(openInChrome, 350); // 열리자마자 한 번 자동 시도
+  }
+
+  document.getElementById('openChrome').addEventListener('click', openInChrome);
+  document.getElementById('copyLink').addEventListener('click', function(){
+    var msg = document.getElementById('copyMsg');
+    function done(){ msg.textContent = '복사했어요. 크롬 주소창에 붙여 넣어 주세요.'; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(here).then(done, fallback);
+    } else fallback();
+    function fallback(){
+      var t = document.createElement('textarea'); t.value = here; t.style.position='fixed'; t.style.opacity='0';
+      document.body.appendChild(t); t.select();
+      try { document.execCommand('copy'); done(); } catch(e) { msg.textContent = here; }
+      document.body.removeChild(t);
+    }
+  });
+})();
+</script>
+</body>
+</html>
