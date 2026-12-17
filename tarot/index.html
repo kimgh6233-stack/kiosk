@@ -656,6 +656,7 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
   </nav>
   <a class="btn solid nav-cta" href="#sanctuary">무료로 뽑아 보기</a>
   <button type="button" class="bgm-btn on" id="bgmBtn" aria-pressed="true">♪ BGM 끄기</button>
+  <audio id="bgmAudio" loop preload="auto" playsinline webkit-playsinline muted style="display:none"></audio>
 </header>
 
 <main id="top">
@@ -6566,15 +6567,16 @@ var BGM_SRC='data:audio/mpeg;base64,'+
 'VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//tSZOOAAx4lUs5lIABPBIp9zCQABfg/ILzBgABrAGUrgjAEVVVVVVVVVVVVVVVVVVVV'+
 'VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV'+
 'VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU=';
-var audio=new Audio();audio.loop=true;audio.preload='auto';
-audio.setAttribute('playsinline','');audio.volume=.55;
-var on=true,ducked=false,fadeTimer=null,gen=0;
-function targetVol(){return ducked?.38:.55}
+var audio=document.getElementById('bgmAudio');
+audio.loop=true;audio.preload='auto';audio.muted=true;
+try{audio.volume=.8;}catch(e){}
+var on=true,ducked=false,fadeTimer=null,started=false;
+function targetVol(){return ducked?.5:.8}
 function fadeTo(v,ms){
  clearInterval(fadeTimer);var from=audio.volume,t0=Date.now();
  fadeTimer=setInterval(function(){
   var k=Math.min(1,(Date.now()-t0)/ms);
-  audio.volume=from+(v-from)*k;
+  try{audio.volume=from+(v-from)*k;}catch(e){}
   if(k>=1)clearInterval(fadeTimer);
  },40);
 }
@@ -6583,26 +6585,51 @@ function updateBtn(){
  btn.setAttribute('aria-pressed',on?'true':'false');
  btn.textContent=on?'♪ BGM 끄기':'♪ BGM 켜기';
 }
-function startBgm(){
- if(!on||!audio.paused)return;
- if(!audio.src)audio.src=BGM_SRC;
- audio.volume=targetVol();
- var g=gen,pr=audio.play();
- if(pr&&pr.catch)pr.catch(function(){/* 자동 재생이 막히면 첫 터치 때 다시 켭니다 */});
+/* 큰 data 주소를 그대로 재생하면 아이폰에서 막힐 수 있어, 파일 덩어리(Blob) 주소로 바꿔 재생합니다. */
+function prepareSrc(){
+ if(audio.src)return;
+ try{
+  var b64=BGM_SRC.split(',')[1],bin=atob(b64),len=bin.length,bytes=new Uint8Array(len);
+  for(var i=0;i<len;i++)bytes[i]=bin.charCodeAt(i);
+  audio.src=URL.createObjectURL(new Blob([bytes],{type:'audio/mpeg'}));
+ }catch(e){audio.src=BGM_SRC;}
+ audio.load();
 }
-function stopBgm(){gen++;audio.pause()}
-btn.addEventListener('click',function(){
+function tryPlay(){
+ prepareSrc();
+ var pr=audio.play();
+ if(pr&&pr.catch)pr.catch(function(){});
+ return pr;
+}
+/* 기본 켜짐: 무음으로 먼저 재생을 시작해 두고(아이폰이 허용), 처음 터치하는 순간 소리를 엽니다. */
+function startMuted(){if(on&&audio.paused)tryPlay();}
+function unlock(){
+ if(!on)return;
+ audio.muted=false;
+ try{audio.volume=targetVol();}catch(e){}
+ if(audio.paused){
+  var pr=tryPlay();
+  if(pr&&pr.catch)pr.catch(function(){audio.muted=true;tryPlay();});
+ }
+ started=true;
+}
+function stopBgm(){audio.pause();audio.muted=true;started=false;}
+btn.addEventListener('click',function(ev){
+ ev.stopPropagation();
+ if(on&&!started){unlock();return;}
  on=!on;updateBtn();
- if(on)startBgm();else stopBgm();
+ if(on)unlock();else stopBgm();
 });
-/* BGM은 기본 켜짐입니다. 브라우저가 자동 재생을 막으면 화면을 처음 터치하는 순간 바로 켜집니다. */
-updateBtn();startBgm();
-['pointerdown','touchstart','click','keydown'].forEach(function(ev){
- document.addEventListener(ev,function(){startBgm()},{passive:true});
+updateBtn();prepareSrc();startMuted();
+/* 터치 시작·끝, 클릭 어느 쪽으로든 첫 움직임에서 바로 소리를 엽니다. */
+['touchstart','touchend','pointerdown','pointerup','click','keydown'].forEach(function(ev){
+ document.addEventListener(ev,function(e){if(e.target&&e.target.closest&&e.target.closest('#bgmBtn'))return;if(on&&!started)unlock();},{passive:true,capture:true});
 });
 document.addEventListener('visibilitychange',function(){
  document.body.classList.toggle('page-hidden',document.hidden);
- if(document.hidden)audio.pause();else startBgm();
+ if(document.hidden){audio.pause();}
+ else if(on&&started){audio.muted=false;tryPlay();}
+ else startMuted();
 });
 /* 루나가 말할 때는 BGM을 부드럽게 조금만 줄이고, 끝나면 다시 올립니다. */
 window.addEventListener('luna-speaking-start',function(){ducked=true;if(on)fadeTo(targetVol(),700)});
