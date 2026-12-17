@@ -1408,6 +1408,7 @@
 
   /* 상시 버튼이 본문 글자를 가릴 자리에 있으면 잠시 비켜 줍니다 */
   function syncPillPos() {
+    var pet = petBtn;   /* 정의되지 않은 pet을 쓰던 오류 수정: 알약이 루나를 따라다니지 못했음 */
     if (!pill || !pet || root.style.display === 'none') return;
     var pr = pet.getBoundingClientRect();
     if (pr.width < 10 || pr.height < 10) return;
