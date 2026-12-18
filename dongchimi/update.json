@@ -1,7 +1,7 @@
 {
-  "versionCode": 120,
-  "versionName": "4.80",
-  "notes": "동치미 4.80: 아침 7시·밤 10시 업로드 광고 말풍선 (알람 소리 없음)",
+  "versionCode": 121,
+  "versionName": "4.81",
+  "notes": "동치미 4.81: 목요일 저녁 9시 고민 초대 말풍선 (앱 전용, 알람 소리 없음)",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "b4736ad5adc12123474e16fe6e46860681d2f1ca9bafe2da38a705fcb23488a9"
+  "sha256": "71a077d4c53fa5dc073d7636b4eb04d12fba923ed5eec9885e3a33d3ad1b3b9a"
 }

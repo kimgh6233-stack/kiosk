@@ -1184,9 +1184,12 @@ public class OverlayService extends Service {
     }
 
     /**
-     * 업로드 시간 광고 말풍선: 오늘의 타로 아침 7시 전, 인스타그램·유튜브
-     * 밤 10시 전 저녁에만 가끔 띄웁니다. 아침 7시·밤 10시가 지나면 그날
-     * 광고는 멈춥니다. 듣는 중·금융/결제/비밀번호 화면·직접 터치 직후에는
+     * 업로드 시간 광고·고민 초대 말풍선: 오늘의 타로 아침 7시 전,
+     * 인스타그램·유튜브 밤 10시 전 저녁에 가끔 띄웁니다. 고민 초대 문구는
+     * 모든 대파 AI 공통 옵션이지만, 실제로는 갤럭시·아이폰 동치미 앱에서만
+     * 목요일 저녁 9시에 띄웁니다. 웹사이트·키오스크 등 다른 곳에 배정받은
+     * 대파 AI에게는 억제합니다. 해결을 단정하지 않고 같이 보자는 초대
+     * 느낌으로만 씁니다. 듣는 중·금융/결제/비밀번호 화면·직접 터치 직후에는
      * 띄우지 않고, 알람음 없이 말풍선만 보여 줍니다.
      */
     private void checkUploadAd() {
@@ -1194,12 +1197,16 @@ public class OverlayService extends Service {
         handler.postDelayed(this::checkUploadAd, 60000L);
         Calendar cal = Calendar.getInstance();
         int mins = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE);
-        String text = null;
+        String uploadText = null;
         if (mins >= 5 * 60 && mins < 7 * 60) {
-            text = "오늘의 타로는 아침 7시에 올라와요. 조금만 기다려 주세요.";
+            uploadText = "오늘의 타로는 아침 7시에 올라와요. 조금만 기다려 주세요.";
         } else if (mins >= 17 * 60 && mins < 22 * 60) {
-            text = "오늘 밤 10시, 인스타그램과 유튜브에서 카드 리딩이 올라와요.";
+            uploadText = "오늘 밤 10시, 인스타그램과 유튜브에서 카드 리딩이 올라와요.";
         }
+        String worryText = (cal.get(Calendar.DAY_OF_WEEK) == Calendar.THURSDAY
+                && mins >= 21 * 60 && mins < 22 * 60)
+                ? "고민이 있나요? 같이 타로로 알아보아요." : null;
+        String text = worryText != null ? worryText : uploadText;
         if (text == null) return;
         if (sensitiveHidden || ChatTapService.isSensitiveScreen()) return;
         if (inlineListening || inlinePending || wakeListening || touching) return;
@@ -1208,7 +1215,8 @@ public class OverlayService extends Service {
         SharedPreferences prefs = getSharedPreferences("dongchimi_pet", MODE_PRIVATE);
         long last = prefs.getLong("upload_ad_last_at", 0L);
         if (System.currentTimeMillis() - last < 30L * 60L * 1000L) return;
-        prefs.edit().putLong("upload_ad_last_at", System.currentTimeMillis()).apply();
+        prefs.edit().putLong("upload_ad_last_at", System.currentTimeMillis())
+                .putInt("promo_count", prefs.getInt("promo_count", 0) + 1).apply();
         say(text, false, 8000L);
     }
 
