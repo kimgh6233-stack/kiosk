@@ -1,7 +1,7 @@
 {
-  "versionCode": 117,
-  "versionName": "4.77",
-  "notes": "동치미 4.77: 튕김 원인 제거와 오류 기록기 연결",
+  "versionCode": 118,
+  "versionName": "4.78",
+  "notes": "동치미 4.78: 튕김 방어 재적용",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "a32ff06a0dfbf42f4b7ff1a8093dd17279603cfede0edeae32a103546a8c8a8b"
+  "sha256": "e40d73005d9a08671d01366018a308c85564ba252fed5094c9ee08064809868e"
 }

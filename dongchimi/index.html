@@ -392,6 +392,66 @@ h1 b{
 .card b{display:block;font-size:15px;font-weight:800;letter-spacing:-.025em;margin-bottom:3px}
 .card p{margin:0;font-size:13px;line-height:1.55;color:var(--muted);word-break:keep-all}
 
+/* ---------- grades ---------- */
+.grades{
+  width:min(720px,100%);
+  margin:0 auto;
+  padding:2px 20px 42px;
+}
+.grades h2{
+  margin:0 0 10px;
+  text-align:center;
+  font-size:22px;
+  line-height:1.35;
+  letter-spacing:-.03em;
+}
+.grades .lead{
+  margin:0 auto 18px;
+  max-width:620px;
+  text-align:center;
+  font-size:13.5px;
+  line-height:1.65;
+  color:var(--muted);
+  word-break:keep-all;
+}
+.grades .lead b{color:var(--ink)}
+.grade-table-wrap{
+  overflow-x:auto;
+  border:1px solid var(--line);
+  border-radius:20px;
+  background:var(--card);
+}
+.grade-table{
+  width:100%;
+  border-collapse:collapse;
+  font-size:13.5px;
+}
+.grade-table th,.grade-table td{
+  padding:11px 16px;
+  border-bottom:1px solid var(--line);
+  text-align:left;
+}
+.grade-table tr:last-child td{border-bottom:0}
+.grade-table th{
+  color:var(--dim);
+  font-size:12px;
+  letter-spacing:.04em;
+}
+.grade-table td:last-child,.grade-table th:last-child{
+  text-align:right;
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+}
+.grade-table .megyeol td{background:rgba(246,201,138,.08)}
+.grade-table .megyeol b{color:var(--gold)}
+.grade-note{
+  margin:12px 2px 0;
+  font-size:12.5px;
+  line-height:1.65;
+  color:var(--dim);
+  word-break:keep-all;
+}
+
 /* ---------- help ---------- */
 .help{
   width:min(620px, 100%);
@@ -714,6 +774,28 @@ footer{
         <div><b>말풍선으로 대화해요</b><p>소리가 나는 앱에서는 조용히 말풍선으로만 알려 줘요.</p></div>
       </div>
     </div>
+  </section>
+
+  <section class="grades" aria-labelledby="grades-title">
+    <p class="kicker">Daepa AI Grades</p>
+    <h2 id="grades-title">대파 AI 등급과 배정 확률</h2>
+    <p class="lead"><b>메결</b>은 서버 관리자 동치미의 등급이에요. 배정 확률은 <b>0.00000000001%</b>로, 유결 디자인 배정 확률 0.0000000001%와 달라요.</p>
+    <div class="grade-table-wrap">
+      <table class="grade-table">
+        <thead><tr><th scope="col">등급</th><th scope="col">배정 확률</th></tr></thead>
+        <tbody>
+          <tr class="megyeol"><td><b>메결 · 서버 관리자 동치미</b></td><td>0.00000000001%</td></tr>
+          <tr><td>유결 디자인</td><td>0.0000000001%</td></tr>
+          <tr><td>은결</td><td>0.0001%</td></tr>
+          <tr><td>달결</td><td>0.001%</td></tr>
+          <tr><td>햇결</td><td>3.5%</td></tr>
+          <tr><td>별결</td><td>16%</td></tr>
+          <tr><td>흙결</td><td>80.4989%</td></tr>
+          <tr><td><strong>합계</strong></td><td><strong>100%</strong></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="grade-note">확률은 뽑기 전에 그대로 공개하고 조작하지 않아요. 실제 뽑기도 공개한 확률대로만 하고 기록을 남겨요. 흙결의 실제 적용값은 80.49889999989%이며, 표에서는 80.4989%로 반올림해 보여 줘요. 유리 본인(관리자 000000)은 다른 사용자에게 배정·판매하지 않아요.</p>
   </section>
 
   <details class="help">
