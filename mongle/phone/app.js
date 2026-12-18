@@ -92,6 +92,9 @@ const guidePill = $('#guide-pill');
 let guidePillW = 0;
 function placeGuidePill(sb) {
   if (!guidePill) return;
+  // v175: 폴더가 열리면 알약은 자리 계산도 하지 않고 숨긴다(CSS와 이중으로 막아 옛 화면에서도 겹치지 않게).
+  if (document.body.classList.contains('folder-open') || document.body.classList.contains('sensitive-folder')) { guidePill.style.visibility = 'hidden'; return; }
+  guidePill.style.visibility = '';
   if (!guidePillW) guidePillW = guidePill.offsetWidth || 150; // v142: 매 프레임 재면 레이아웃이 끊긴다. 너비는 캐시하고 화면이 바뀔 때만 다시 잰다
   const cx = st.x - sb.left + (st.pageOffsetX || 0) + W / 2;          // 몸 중심 바로 아래
   // v142: 발은 상자 아래(st.y+H)에 있다. 예전 식은 발보다 16px 위에 붙어 망토·발에 겹쳐 가려졌다.
@@ -405,7 +408,7 @@ const TURN_STEP_MS = 62;   // v118: 45도 한 칸 62ms(46~95ms 범위). 앞→�
 let fastUntil = 0, lastFastInputAt = 0, fastInputStreak = 0;
 const isFastUser = () => performance.now() < fastUntil;
 const turnStepMs = () => isFastUser() ? 46 : TURN_STEP_MS;
-const directedTurnStepMs = () => (typeof st !== 'undefined' && st.groundTrip) ? 38 : turnStepMs();   // v162: 터치·폴더로 갈 때 방향 전환도 빠르게
+const directedTurnStepMs = () => (typeof st !== 'undefined' && st.groundTrip) ? 55 : turnStepMs();   // v175: 38ms는 방향 그림이 파닥거려 렉처럼 보였다. 45도씩 또렷하게 돈다
 function noteFastInput(force = false) {
   const now = performance.now();
   fastInputStreak = now - lastFastInputAt < 900 ? fastInputStreak + 1 : 0;
@@ -519,7 +522,7 @@ function updateQuadFrame() {
   if (quadMoving() && moved > 0 && moved < 40) {
     // 발 교차 박자를 속도가 아니라 이동 거리에 맞춘다. 가까우면 천천히,
     // 빠르게 뛸 때는 갤럽 그림이 그만큼 빨리 넘어가 발이 미끄러지지 않는다.
-    const stepPx = st.jump || (st.pace || 0) >= 2 ? 21 : (st.pace || 0) === 1 ? 16 : 12;   // v172: 다리 교차가 이동 거리보다 늦어 미끄러져 보이지 않게 박자를 촘촘히
+    const stepPx = st.jump || (st.pace || 0) >= 2 ? 17 : (st.pace || 0) === 1 ? 13 : 10;   // v175: 다리 교차를 이동 거리보다 늦지 않게 더 촘촘히
     quadDist += moved;
     while (quadDist >= stepPx) { quadDist -= stepPx; quadFrame = (quadFrame + 1) % 4; }
   }
@@ -1646,7 +1649,7 @@ function tickFrame(now) {
     }
   } else backViewSince = 0;
   // 가만히 있을 때도 숨 쉬듯 부드럽게 움직이고, 가끔 눈을 깜빡인다
-  if (!st.jump && !(now < st.bonk)) {
+  if (!st.jump && !(now < st.bonk) && st.mode !== 'walk') {   // v175: 걷는 중 호흡·흔들림이 몸 비틀림으로 겹치지 않게 한다
     // 호흡은 여기서만 만든다(CSS 호흡과 겹치면 두 박자가 어긋나 흔들린다).
     // 표정마다 박자를 달리해 옆·뒷모습에서도 기분이 느껴지게 한다.
     const breathDiv = currentFace === 'happy' ? 560 : currentFace === 'sad' ? 1150
@@ -1810,7 +1813,7 @@ function tickFrame(now) {
   const rightRoom = Math.max(0, innerWidth - (visualLeft + visualW) - 2);
   let shiftX = (swayX + aliveShift) * petScale;
   shiftX = clamp(shiftX, -leftRoom, rightRoom);
-  let tiltDeg = (bodyTilt + aliveTilt) * (quadMoving() ? 0.12 : 1);   // v172: 이동 중 좌우 기울임 연속 비틀림 방지
+  let tiltDeg = (bodyTilt + aliveTilt) * (quadMoving() ? 0 : 1);   // v175: 이동 중 몸 기울임은 0. 방향은 8방향 그림 교체로만 보여 준다
   const tiltRoom = tiltDeg >= 0 ? Math.max(0, rightRoom - Math.max(0, shiftX)) : Math.max(0, leftRoom + Math.min(0, shiftX));
   const maxTilt = Math.asin(clamp(tiltRoom / Math.max(1, visualH), 0, 1)) * 180 / Math.PI;
   tiltDeg = clamp(tiltDeg, -maxTilt, maxTilt);
@@ -1822,7 +1825,7 @@ function tickFrame(now) {
   lagSway += (swayX - lagSway) * (1 - Math.exp(-6 * dt));
   // v164: 브라우저 화면에서는 몸 눌림·비틀림을 절반 이하로 줄여 몸·다리·꼬리가
   // 떨어져 보이지 않게 한다. 홈 화면 앱의 움직임은 그대로 둔다.
-  const bodyDamp = quadMoving() ? 0.08 : browserPreview() ? 0.35 : 1;   // v172: 이동 중 몸 비틀림·눌림을 거의 없애 렉처럼 좌우로 비틀리지 않게. 방향은 8방향 그림 교체로만
+  const bodyDamp = quadMoving() ? 0.03 : browserPreview() ? 0.35 : 1;   // v175: 이동 중 몸 비틀림·눌림·skew를 사실상 없앤다
   const drawSx = 1 + (sx - 1) * bodyDamp;
   const drawSy = 1 + (sy - 1) * bodyDamp;
   const drawSkew = lagSkew * bodyDamp;
@@ -2264,6 +2267,7 @@ function listen(auto = false) {
     if (!t) { clearTimeout(quiet); quiet = setTimeout(() => { if (myGen !== micGeneration) return; failed = failed || 'no-result'; try { mine.stop(); } catch { /* 무시 */ } }, 8000); return; }   // 자기 인사만 들렸으면 끊지 않고 계속 듣는다
     heard = t;
     clearTimeout(quiet);
+    setListenState(isSensitiveText(t) ? '듣고 있어요 · ****' : `듣고 있어요 · “${t.length > 24 ? t.slice(0, 24) + '…' : t}”`, true);   // v175: 들은 말을 위쪽 표시에도 짧게 보여 준다
     bubbleText.textContent = isSensitiveText(t) ? '****' : (t || '듣고 있어요');   // 민감한 말은 ****로만 보여 준다
     // "몽글아"만 들리고 잠깐 조용하면 말이 끝나기를 기다리지 않고 바로 대답
     clearTimeout(wakeTimer);
@@ -2283,7 +2287,7 @@ function listen(auto = false) {
     if (tapInterrupt) { tapInterrupt = false; st.busy = false; hideBubble(); scheduleWake(700); return; }
     // 실제로 들린 말만 (말풍선 글자를 들은 말로 착각하지 않게)
     const t = (finalText || heard).trim();
-    if (t) { voiceFails = 0; directListenRetry = 0; wakeBlocked = false; handle(t); scheduleWake(700); return; }
+    if (t) { setListenState('다 들었어요 · 마이크 꺼졌어요'); voiceFails = 0; directListenRetry = 0; wakeBlocked = false; handle(t); scheduleWake(700); return; }
     st.busy = false;
     if (!auto && directListenRetry < 2 && failed !== 'not-allowed' && failed !== 'service-not-allowed') {
       directListenRetry += 1;
@@ -3876,44 +3880,68 @@ function readTransit() {
 // v131: 장소 검색(맛집 등)은 이 순간에만 현재 위치를 확인해 네이버 지도에서 주변으로 찾는다.
 // 위치 좌표는 저장하지 않는다. 위치를 확인하지 못하면 특정 동네로 단정하지 않고
 // 네이버 검색으로 넘겨, 네이버가 자기 위치 기준으로 찾게 한다.
+
+// v175: 위치는 이 순간에만, 정확하게 받는다. 오래된 위치·넓은 오차 위치로 지도를 열면
+// 엉뚱한 동네가 나와 신뢰가 깨진다. 못 받으면 확인 안 됨이라고 말하고 지도를 열지 않는다.
+function requestCurrentPosition(onOk, onFail) {
+  if (!navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
+    onFail('이 화면에서는 현재 위치를 확인할 수 없어요. 확인 안 됨이에요.');
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      const lat = pos && pos.coords && pos.coords.latitude;
+      const lng = pos && pos.coords && pos.coords.longitude;
+      const acc = pos && pos.coords && pos.coords.accuracy;
+      if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+        onFail('현재 위치를 확인하지 못했어요. 확인 안 됨이에요.');
+        return;
+      }
+      if (Number.isFinite(acc) && acc > 500) {
+        onFail(`위치 오차가 약 ${Math.round(acc)}m로 커서 가까운 곳을 단정할 수 없어요. 확인 안 됨이에요.`);
+        return;
+      }
+      onOk(lat, lng, acc);
+    },
+    (err) => {
+      const code = err && err.code;
+      if (code === 1) onFail('위치 허용이 꺼져 있어 현재 위치를 확인할 수 없어요. 확인 안 됨이에요. 아이폰 설정에서 위치를 허용해 주세요.');
+      else if (code === 3) onFail('위치 확인이 늦어져 멈췄어요. 확인 안 됨이에요. 잠깐 뒤에 다시 눌러 주세요.');
+      else onFail('현재 위치를 확인하지 못했어요. 확인 안 됨이에요.');
+    },
+    { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 },
+  );
+}
 function startNearbyPlaceSearch(query) {
   st.busy = true;
   setFace('listen');
   const q = String(query || '').trim();
   if (!q) { st.busy = false; return; }
-  const naverSearch = () => { hideBubble(); st.busy = false; go(searchUrl('naver', `주변 ${q}`)); };
   const fallback = (reason) => {
     setFace('think');
-    say(`${reason}\n특정 동네로 단정하지 않을게요. 네이버에서 '주변 ${q}'로 찾아볼까요?`, {
+    say(`${reason}\n엉뚱한 지도는 열지 않을게요.`, {
       speak: false,
       actions: [
-        { label: '네이버에서 주변 찾기', primary: true, run: naverSearch },
+        { label: '위치 다시 확인', primary: true, run: () => { hideBubble(); startNearbyPlaceSearch(q); } },
         { label: '닫기', run: () => { hideBubble(); st.busy = false; } },
       ],
     });
   };
-  if (!navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
-    fallback('이 화면에서는 현재 위치를 확인할 수 없어요.');
-    return;
-  }
-  say(`현재 위치 주변 ${q}을(를) 네이버에서 찾을게요.\n위치 확인을 허용해 주세요. 위치는 저장하지 않아요.`, { speak: false, ms: 8000 });
-  navigator.geolocation.getCurrentPosition(
-    (pos) => {
+  say(`현재 위치 주변 ${q}을(를) 찾을게요. 위치는 저장하지 않아요.`, { speak: false, ms: 8000 });
+  requestCurrentPosition(
+    (lat, lng) => {
       if (document.hidden || sensitiveFolderOpen()) { st.busy = false; return; }
-      const lat = pos.coords.latitude, lng = pos.coords.longitude;
       const mapUrl = `https://map.naver.com/p/search/${encodeURIComponent(q)}?c=${lng.toFixed(6)},${lat.toFixed(6)},15,0,0,0,dh`;
       setFace('happy', 1600);
       say(`현재 위치 주변 ${q}이에요.\n네이버 지도에서 가까운 곳부터 골라 보세요.`, {
         speak: false,
         actions: [
           { label: '네이버 지도에서 주변 보기', primary: true, run: () => { hideBubble(); st.busy = false; go(mapUrl); } },
-          { label: '네이버 검색으로 보기', run: naverSearch },
           { label: '닫기', run: () => { hideBubble(); st.busy = false; } },
         ],
       });
     },
-    () => fallback('현재 위치를 확인하지 못했어요. 위치 허용을 확인해 주세요.'),
-    { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 },
+    fallback,
   );
 }
 function startNearbyTransit(cmd = {}) {
@@ -3937,28 +3965,24 @@ function startNearbyTransit(cmd = {}) {
       actions,
     });
   };
-  if (!navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
-    showNearbyTransitFallback(mode, '이 화면에서는 현재 위치를 확인할 수 없어요.');
-    return;
-  }
-  say('현재 위치 근처 교통을 찾을게요.\n위치 확인을 허용해 주세요. 위치는 저장하지 않아요.', { speak: false, ms: 8000 });
-  navigator.geolocation.getCurrentPosition(
-    (pos) => {
+  say('현재 위치 근처 교통을 찾을게요. 위치는 저장하지 않아요.', { speak: false, ms: 8000 });
+  requestCurrentPosition(
+    (lat, lng) => {
       if (document.hidden || sensitiveFolderOpen()) { st.busy = false; return; }
-      showNearby(pos.coords.latitude, pos.coords.longitude);
+      showNearby(lat, lng);
     },
-    () => showNearbyTransitFallback(mode, '현재 위치를 확인하지 못했어요. 위치 허용을 확인해 주세요.'),
-    { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 },
+    (reason) => showNearbyTransitFallback(mode, reason),
   );
 }
 function showNearbyTransitFallback(mode, reason) {
   st.busy = true;
   setFace('think');
-  const actions = [];
-  if (mode !== 'subway') actions.push({ label: '네이버에서 버스 찾기', primary: true, run: () => { hideBubble(); st.busy = false; go(busStopMapUrl('가까운 버스정류장')); } });
-  if (mode !== 'bus') actions.push({ label: '네이버에서 지하철역 찾기', primary: mode === 'subway', run: () => { hideBubble(); st.busy = false; go(subwayUrl('가까운 지하철역')); } });
-  actions.push({ label: '닫기', run: () => { hideBubble(); st.busy = false; } });
-  say(`${reason}\n특정 역으로 단정하지 않을게요. 지도에서 현재 위치 근처를 찾아 주세요.`, { speak: false, actions });
+  // v175: 위치를 못 받으면 '가까운 정류장' 검색 지도를 열지 않는다. 엉뚱한 동네가 나온다.
+  const actions = [
+    { label: '위치 다시 확인', primary: true, run: () => { hideBubble(); startNearbyTransit({ mode }); } },
+    { label: '닫기', run: () => { hideBubble(); st.busy = false; } },
+  ];
+  say(`${reason}\n엉뚱한 지도는 열지 않을게요.`, { speak: false, actions });
 }
 function startTransit(cmd) {
   st.busy = true;
@@ -5293,7 +5317,7 @@ async function renderFolderThumbs() {
     const cell = cellForKey(key);
     if (!cell) continue;
     const folder = folders[key] || { name: '', apps: [] };
-    const apps = (folder.apps || []).filter(Boolean);
+    const apps = [...new Map((folder.apps || []).filter(Boolean).map((n) => [normName(n), n])).values()];   // v175: 같은 앱 썸네일 중복 방지
     const single = singles.get(key);
     if (!apps.length && !single) continue;
     const panel = document.createElement('div');
@@ -5335,6 +5359,7 @@ async function renderFolderThumbs() {
       if (src) {
         const img = document.createElement('img');
         img.src = src; img.alt = '';
+        img.addEventListener('error', () => { img.remove(); const tile = oursMini(single.name); tile.style.fontSize = '24px'; box.appendChild(tile); }, { once: true });   // v175: 깨진 아이콘은 검은 칸 대신 이름 타일
         box.appendChild(img);
       } else {
         const tile = oursMini(single.name);
@@ -5669,6 +5694,7 @@ function folderItems(folder) {
     const label = renamed ? name : (seed || name);
     const present = seedApps ? index < seedApps.length : (!!folder.knownDock || !!mini || !!remembered || !folder.minis.length);
     if (!present) continue;
+    if (name && items.some((it) => normName(it.name) === normName(name))) continue;   // v175: 같은 앱이 폴더 안에 두 번 보이지 않게 한다
     items.push({
       index, row, col, name, label,
       source: {
@@ -5860,7 +5886,8 @@ async function openFolder(folder, tapPt = null) {
   setFace('happy');
   // v172: 루나가 도착해 톡 치는 느낌 뒤에 폴더가 열리게 한다.
   // 다만 답답하게 늦어지지 않게 최대 900ms까지만 기다리고, 가까우면 바로 연다.
-  await Promise.race([standBy(pt), new Promise((r) => setTimeout(r, 900))]);
+  const folderDist = Math.hypot(pt.x - (st.x + W / 2), pt.y - (st.y + H / 2));
+  await Promise.race([standBy(pt), new Promise((r) => setTimeout(r, Math.min(1900, Math.max(900, folderDist * 3.2))))]);   // v175: 먼 폴더도 루나 도착·톡 치기 전에 열리지 않게 거리만큼 기다린다
   if (seq !== iconTapSeq) return;
   ripple(pt.x, pt.y); tapPulse(pt, 34); st.bonk = performance.now() + 160;
   await new Promise((r) => setTimeout(r, 140));   // 톡 치는 순간을 보여 준 뒤 연다
@@ -6424,12 +6451,38 @@ function listenPet() {
   if (!listening) { micWindowFocused = true; micSuspended = false; setFace('listen', 1600); petGreetedAt = performance.now(); directListenRetry = 0; let began = false; const begin = () => { if (began) return; began = true; listen(); }; say('네! 말씀하세요', { ms: 2200, onDone: begin }); setTimeout(begin, 1500); return; }   // 제작 목소리로 대답한 바로 뒤에 듣는다. 인사 소리와 인식이 겹치면 아이폰에서 인식이 끊긴다
   listen();
 }
+
+// v175: 만지면 바로 반응한다. 찌르기 → 짧은 말풍선, 들어 올리기 → 놔 달라고 하고,
+// 놓으면 떨어져 어질어질해한다. 몸 비틀림 없이 표정·말풍선·낙하로만 보여 준다.
+let pokeCount = 0, liftState = null, dizzyUntil = 0;
+const POKE_LINES = ['앗, 간지러워요!', '왜 찔러요?', '건들지 마세요…', '히히, 그만요!'];
+function pokePet() {
+  if (sensitiveFolderOpen() || overlayOpen() || hearing()) return;
+  pokeCount += 1;
+  st.bonk = performance.now() + 180;
+  setFace(pokeCount % 3 === 0 ? 'surprised' : 'happy', 1100);
+  if (navigator.vibrate) navigator.vibrate(6);
+  say(POKE_LINES[(pokeCount - 1) % POKE_LINES.length], { ms: 1100, speak: false });
+}
+function dropPet() {
+  const a = autonomousArea();
+  const tx = clamp(st.x, a.minX, Math.max(a.minX, a.maxX));
+  const ty = clamp(Math.max(st.y, a.minY), a.minY, Math.max(a.minY, a.maxY));
+  document.body.classList.remove('carrying');
+  dizzyUntil = performance.now() + 1900;
+  setFace('surprised', 1900);
+  say('어질어질해요… ✦', { ms: 1900, speak: false });
+  if (Math.hypot(tx - st.x, ty - st.y) > 6) jumpTo(tx, ty, 8, 380);   // 낙하는 짧고 곧게, 비틀림 없이
+  else { st.mode = 'rest'; st.until = performance.now() + 1900; }
+  placeStayUntil = performance.now() + 2200;
+}
 pet.addEventListener('pointerdown', (e) => {
   if (!e.isTrusted) return;   // 합성 터치는 손가락이 아니다. 두 번 눌러 듣기·4초 설정을 만들지 않는다
   e.preventDefault();
   if (e.button && e.button !== 0) return;
   if (activePetPointer !== null && e.pointerId !== activePetPointer) { ignoredPetPointers.add(e.pointerId); return; }   // 두 번째 손가락이 꾹 누르기를 깨지 않게
   activePetPointer = e.pointerId; pressMoved = false; pressHeldLong = false; petPressed = true; petPressStartedAt = performance.now();
+  pokePet();   // v175: 누르는 순간 바로 반응한다(두 번 누르면 듣기가 이 말풍선을 덮는다)
   try { pet.setPointerCapture(e.pointerId); } catch { /* 캡처가 안 돼도 창 전체에서 놓음을 받는다 */ }
   try { const sel = document.getSelection && document.getSelection(); if (sel) sel.removeAllRanges(); } catch { /* 무시 */ }
   clearTimeout(pressTimer); clearTimeout(pressHintTimer);
@@ -6450,8 +6503,26 @@ pet.addEventListener('pointerdown', (e) => {
   const stop = (ev) => {
     if (ev && ev.type && !ev.isTrusted) return;   // 합성 이동·놓음으로 꾹 누르기·두 번 누르기를 완성하거나 끊지 않는다
     if (ev && ev.pointerId !== undefined && activePetPointer !== null && ev.pointerId !== activePetPointer) return;
-    if (ev && ev.type === 'pointermove' && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 14) return;
-    if (ev && ev.type === 'pointermove') pressMoved = true;
+    if (ev && ev.type === 'pointermove' && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 14 && !liftState) return;
+    if (ev && ev.type === 'pointermove') {
+      pressMoved = true;
+      // v175: 끌면 들어 올린 것으로 본다. 몸은 손가락을 따라오고, 놓으면 떨어진다.
+      if (!liftState && Math.hypot(ev.clientX - x0, ev.clientY - y0) >= 18 && !sensitiveFolderOpen() && !overlayOpen()) {
+        liftState = { dx: st.x + W / 2 - x0, dy: st.y + H / 2 - y0 };
+        document.body.classList.add('carrying');
+        st.mode = 'rest'; st.gait = null; st.jump = null; st.act = null;
+        pet.classList.remove('walking');
+        setFace('surprised', 1600);
+        say('놔주세요! 놔!', { ms: 1600, speak: false });
+        if (navigator.vibrate) navigator.vibrate(10);
+      }
+      if (liftState) {
+        const a = reachableRange();
+        st.x = clamp(ev.clientX + liftState.dx - W / 2, a.minX, Math.max(a.minX, a.maxX));
+        st.y = clamp(ev.clientY + liftState.dy - H / 2, a.minY, Math.max(a.minY, a.maxY));
+        st.tx = st.x; st.ty = st.y;
+      }
+    }
     if (ev && ev.type !== 'pointermove') {
       // 600ms 이상 꾹 눌렀다 놓은 것은 한 번 누르기가 아니다(두 번 누르기 판정도 오염시키지 않는다).
       if (petPressStartedAt && performance.now() - petPressStartedAt > 600) pressHeldLong = true;
@@ -6461,6 +6532,7 @@ pet.addEventListener('pointerdown', (e) => {
         petTapHandledAt = performance.now();
         handlePetTap(ev.clientX, ev.clientY);
       }
+      if (liftState) { liftState = null; dropPet(); }
       activePetPointer = null; petPressed = false; petPressStartedAt = 0;
     }
     clearTimeout(pressTimer); clearTimeout(pressHintTimer);
@@ -8535,7 +8607,7 @@ async function importHomeVideo(file) {
 let liveWidgetMinute = '';
 function updateLiveWidgets() {
   const now = new Date();
-  const minuteKey = now.toDateString() + now.getHours() + ':' + now.getMinutes();
+  const minuteKey = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()} ${now.getHours()}:${now.getMinutes()}`;
   if (minuteKey === liveWidgetMinute) return;
   liveWidgetMinute = minuteKey;
   const monthEl = $('#live-month'), daysEl = $('#live-days'), timeEl = $('#live-time');
@@ -8551,6 +8623,8 @@ function updateLiveWidgets() {
 }
 updateLiveWidgets();
 setInterval(updateLiveWidgets, 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { liveWidgetMinute = ''; updateLiveWidgets(); } });   // v175: 돌아오면 시계 위젯을 바로 현재 시간으로
+addEventListener('pageshow', () => { liveWidgetMinute = ''; updateLiveWidgets(); });
 function setOnboardingVisible(visible) {
   if (!onboardingEl) return;
   onboardingEl.hidden = !visible;
@@ -8770,7 +8844,16 @@ async function checkUpdate(fromReturn = false) {
     const html = await (await fetch('index.html?t=' + Date.now(), { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })).text();
     const m = html.match(/app\.js\?v=(\d+)/);
     if (!m || !MY_VER) return;
-    if (Number(m[1]) <= Number(MY_VER)) { sessionStorage.removeItem('mongle.upd'); return; }   // 최신이거나 서버가 옛 버전이면 내리지 않는다
+    if (Number(m[1]) <= Number(MY_VER)) {
+      sessionStorage.removeItem('mongle.upd');
+      try {
+        if (localStorage.getItem('dongchimi.seenVer') !== MY_VER) {
+          localStorage.setItem('dongchimi.seenVer', MY_VER);
+          setTimeout(() => { if (!document.hidden && !sensitiveFolderOpen() && !overlayOpen()) say(`v${MY_VER}로 업데이트됐어요.`, { ms: 2600, speak: false }); }, 1200);   // v175: 업데이트 반영을 한 번만 분명히 알린다
+        }
+      } catch { /* 저장 실패 무시 */ }
+      return;
+    }   // 최신이거나 서버가 옛 버전이면 내리지 않는다
     if (startCmd) {
       // 시리 명령 실행 중이어도 옛 코드가 이름 호출을 시작하지 않게 보류하고 끈다.
       window.__dongchimiUpdatePending = true; updateHold = true; suspendMic();

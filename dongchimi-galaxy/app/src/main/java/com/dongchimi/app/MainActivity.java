@@ -57,6 +57,7 @@ public class MainActivity extends Activity {
     // 복귀만으로 딸기를 띄우거나 이름 호출 무장을 되돌리지 않습니다.
     private boolean recreatedFirstResume = false;
     private boolean micAskedInGuide = false;
+    private boolean locAskedInGuide = false;
     private boolean accessibilitySkipped = false;
     private int accessibilityStage = 0; // 1=앱 정보(제한된 설정), 2=접근성 화면
     // 4.67부터 설치 차단을 피하려고 접근성(화면 눌러 주기)과
@@ -65,6 +66,7 @@ public class MainActivity extends Activity {
     private static final boolean ACCESSIBILITY_BUILT_IN = false;
     private static final boolean NOTIFICATION_LISTENER_BUILT_IN = false;
     private static final int REQ_MIC_GUIDE = 4;
+    private static final int REQ_LOC_GUIDE = 5;
 
     private int dp(float v) {
         return Math.round(v * getResources().getDisplayMetrics().density);
@@ -629,6 +631,8 @@ public class MainActivity extends Activity {
         // 업데이트 뒤에도 이미 한 설정 안내를 다시 하지 않습니다.
         micAskedInGuide = getSharedPreferences("dongchimi_pet", MODE_PRIVATE)
                 .getBoolean("mic_guide_done", false);
+        locAskedInGuide = getSharedPreferences("dongchimi_pet", MODE_PRIVATE)
+                .getBoolean("loc_guide_done", false);
         accessibilitySkipped = getSharedPreferences("dongchimi_pet", MODE_PRIVATE)
                 .getBoolean("accessibility_guide_done", false);
         selectedBirth = CharacterStore.birth(this);
@@ -1070,6 +1074,30 @@ public class MainActivity extends Activity {
             return;
         }
 
+        // 3단계: 위치 (교통·근처 안내용, 선택)
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
+                != PackageManager.PERMISSION_GRANTED && !locAskedInGuide) {
+            showGuideBubble("3단계 / 3단계",
+                    "위치를 켜면 가까운 정류장을 찾아요.",
+                    "교통 안내와 근처 찾기에만 써요. 위치는 저장하지 않아요.\n"
+                            + "안 켜도 " + petName() + "는 그대로 쓸 수 있어요.",
+                    "위치 허용하기",
+                    () -> {
+                        locAskedInGuide = true;
+                        requestPermissions(new String[]{
+                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                Manifest.permission.ACCESS_COARSE_LOCATION},
+                                REQ_LOC_GUIDE);
+                    },
+                    () -> {
+                        locAskedInGuide = true;
+                        getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit()
+                                .putBoolean("loc_guide_done", true).apply();
+                        startPet();
+                    });
+            return;
+        }
+
         // 이 버전은 설치 차단을 피하려고 접근성 서비스를 넣지 않았습니다.
         // 접근성 안내 단계에서 막히지 않고 바로 시작합니다.
         if (false && !ChatTapService.isEnabled(this) && !accessibilitySkipped) {
@@ -1346,7 +1374,17 @@ public class MainActivity extends Activity {
             pendingStart = false;
             return;
         }
-        if (requestCode == 3) {
+        if (requestCode == REQ_LOC_GUIDE) {
+            getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit()
+                    .putBoolean("loc_guide_done", true).apply();
+            if (status != null) {
+                safePost(status, () -> {
+                    boolean hiddenLater = getSharedPreferences("dongchimi_pet",
+                            MODE_PRIVATE).getBoolean("pet_hidden", false);
+                    if (!hiddenLater && mainForeground && pendingStart) startPet();
+                }, 700);
+            }
+        } else if (requestCode == 3) {
             launchPet();
         } else if (requestCode == REQ_MIC_GUIDE) {
             // 거부해도 안내를 반복하지 않습니다. 설정에서 직접 다시 켤 수 있습니다.

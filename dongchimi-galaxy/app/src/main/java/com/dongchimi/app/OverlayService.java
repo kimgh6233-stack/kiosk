@@ -1186,12 +1186,9 @@ public class OverlayService extends Service {
     }
 
     /**
-     * 업로드 시간 광고·고민 초대 말풍선: 오늘의 타로 아침 7시 전,
-     * 인스타그램·유튜브 밤 10시 전 저녁에 가끔 띄웁니다. 고민 초대 문구는
-     * 모든 대파 AI 공통 옵션이지만, 실제로는 갤럭시·아이폰 동치미 앱에서만
-     * 목요일 저녁 9시에 띄웁니다. 웹사이트·키오스크 등 다른 곳에 배정받은
-     * 대파 AI에게는 억제합니다. 해결을 단정하지 않고 같이 보자는 초대
-     * 느낌으로만 씁니다. 듣는 중·금융/결제/비밀번호 화면·직접 터치 직후에는
+     * 업로드 시간 광고 말풍선: 오늘의 타로 아침 7시 전, 인스타그램·유튜브
+     * 밤 10시 전 저녁에만 가끔 띄웁니다. 아침 7시·밤 10시가 지나면 그날
+     * 광고는 멈춥니다. 듣는 중·금융/결제/비밀번호 화면·직접 터치 직후에는
      * 띄우지 않고, 알람음 없이 말풍선만 보여 줍니다.
      */
     private void checkUploadAd() {
@@ -1199,16 +1196,12 @@ public class OverlayService extends Service {
         handler.postDelayed(this::checkUploadAd, 60000L);
         Calendar cal = Calendar.getInstance();
         int mins = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE);
-        String uploadText = null;
+        String text = null;
         if (mins >= 5 * 60 && mins < 7 * 60) {
-            uploadText = "오늘의 타로는 아침 7시에 올라와요. 조금만 기다려 주세요.";
+            text = "오늘의 타로는 아침 7시에 올라와요. 조금만 기다려 주세요.";
         } else if (mins >= 17 * 60 && mins < 22 * 60) {
-            uploadText = "오늘 밤 10시, 인스타그램과 유튜브에서 카드 리딩이 올라와요.";
+            text = "오늘 밤 10시, 인스타그램과 유튜브에서 카드 리딩이 올라와요.";
         }
-        String worryText = (cal.get(Calendar.DAY_OF_WEEK) == Calendar.THURSDAY
-                && mins >= 21 * 60 && mins < 22 * 60)
-                ? "고민이 있나요? 같이 타로로 알아보아요." : null;
-        String text = worryText != null ? worryText : uploadText;
         if (text == null) return;
         if (sensitiveHidden || ChatTapService.isSensitiveScreen()) return;
         if (inlineListening || inlinePending || wakeListening || touching) return;
@@ -1217,8 +1210,7 @@ public class OverlayService extends Service {
         SharedPreferences prefs = getSharedPreferences("dongchimi_pet", MODE_PRIVATE);
         long last = prefs.getLong("upload_ad_last_at", 0L);
         if (System.currentTimeMillis() - last < 30L * 60L * 1000L) return;
-        prefs.edit().putLong("upload_ad_last_at", System.currentTimeMillis())
-                .putInt("promo_count", prefs.getInt("promo_count", 0) + 1).apply();
+        prefs.edit().putLong("upload_ad_last_at", System.currentTimeMillis()).apply();
         say(text, false, 8000L);
     }
 
@@ -1854,7 +1846,14 @@ public class OverlayService extends Service {
                         downRawY = e.getRawY();
                         moved = false;
                         longPressed = false;
-                        setPetImage(R.drawable.listen);
+                        setPetImage(R.drawable.surprised);
+                        // 4.83: 찌르면 바로 반응합니다. 짧은 말풍선만, 몸 비틀림 없이.
+                        if (!secondTap && !downDuringListening && !overlayBlocked()) {
+                            String[] pokeLines = {"앗, 간지러워요!", "왜 찔러요?",
+                                    "건들지 마세요…", "히히, 그만요!"};
+                            say(pokeLines[(int) (System.currentTimeMillis() / 1000)
+                                    % pokeLines.length], false, 1100);
+                        }
                         // 한 번 누른 직후 다시 눌러 꾹 눌러도 4초면 설정이 열립니다.
                         // 짧게 떼면 두 번 터치 듣기로 동작합니다.
                         handler.postDelayed(longPressHint, 2500);
@@ -1868,6 +1867,9 @@ public class OverlayService extends Service {
                                 moved = true;
                                 secondTap = false;
                                 handler.removeCallbacks(longPress); handler.removeCallbacks(longPressHint);
+                                // 4.83: 들어 올리면 바로 놔 달라고 합니다.
+                                setPetImage(R.drawable.surprised);
+                                say("놔주세요! 놔!", false, 1600);
                             }
                         }
                         if (moved && !longPressed) {
@@ -1908,9 +1910,14 @@ public class OverlayService extends Service {
                             downDuringListening = false;
                             lastTapUpAt = 0;
                         } else if (moved) {
-                            // 옮긴 자리에서 한동안 쉬고, 자리도 기억합니다.
+                            // 4.83: 놓으면 짧게 떨어지고 어질어질해합니다. 비틀림 없이 낙하만.
                             restUntil = System.currentTimeMillis() + REST_AFTER_DRAG_MS;
                             savePosition();
+                            setPetImage(R.drawable.surprised);
+                            say("어질어질해요… ✦", false, 1900);
+                            pet.setTranslationY(-dp(14));
+                            pet.animate().translationY(0f).rotation(0f)
+                                    .setDuration(380).start();
                             // 키보드 위에 옮겨 놓았으면 손을 뗀 뒤 바로 비켜납니다.
                             int kb = ChatTapService.keyboardTop();
                             if (kb > 0) dodgeKeyboard(kb);
@@ -2486,13 +2493,13 @@ public class OverlayService extends Service {
         final int generation = ++breatheGeneration;
         float face = 1f; // 방향 그림이 방향을 나타내므로 뒤집지 않습니다.
         pet.animate().scaleX(face * 1.018f).scaleY(0.988f)
-                .translationY(-dp(1)).rotation(0.25f).setDuration(1700)
+                .translationY(-dp(1)).rotation(0f).setDuration(1700)
                 .withEndAction(() -> {
                     if (destroyed || generation != breatheGeneration || dancing || moving
                             || acting || touching || overlayBlocked()
                             || !screenOn()) return;
                     pet.animate().scaleX(face).scaleY(1f)
-                            .translationY(0f).rotation(-0.25f).setDuration(2100)
+                            .translationY(0f).rotation(0f).setDuration(2100)
                             .withEndAction(() -> {
                                 if (generation == breatheGeneration) breathe();
                             }).start();
@@ -2519,7 +2526,7 @@ public class OverlayService extends Service {
                 stopBreathing();
                 int[] faces = {R.drawable.happy, R.drawable.think, R.drawable.idle};
                 setPetImage(faces[random.nextInt(faces.length)]);
-                pet.animate().rotation(dir * 2.5f).translationX(dir * dp(3))
+                pet.animate().rotation(dir * 1.1f).translationX(dir * dp(2))
                         .scaleX(face * 0.99f).scaleY(0.965f).setDuration(260)
                         .withEndAction(() -> {
                             if (destroyed || generation != lookGeneration
@@ -5460,6 +5467,19 @@ public class OverlayService extends Service {
                 if (destroyed || micSuppressed || overlayBlocked()
                         || unverifiableHold || !screenOn()
                         || appChangedSince(heardPackage)) return;
+                // 4.83: 위치 허용이 없으면 geo:0,0 지도를 열지 않습니다.
+                // 엉뚱한 동네가 나와 신뢰가 깨집니다. 확인 안 됨이라고 말합니다.
+                android.net.Uri launchData = launch.launchIntent.getData();
+                if (launchData != null && "geo".equals(launchData.getScheme())
+                        && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
+                                != PackageManager.PERMISSION_GRANTED
+                        && checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)
+                                != PackageManager.PERMISSION_GRANTED) {
+                    say("현재 위치를 확인할 수 없어요. 확인 안 됨이에요. "
+                            + "꾹 눌러 설정에서 위치를 허용해 주세요. 엉뚱한 지도는 열지 않을게요.",
+                            true, 6000);
+                    return;
+                }
                 // 금융 앱은 뜨기 전에 오버레이·말풍선·듣기를 먼저 멈춥니다.
                 String launchPkg = launch.launchPackage;
                 if (launchPkg == null
