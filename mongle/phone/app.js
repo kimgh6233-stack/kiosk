@@ -99,7 +99,9 @@ function placeGuidePill(sb) {
   if (!guidePillW) guidePillW = guidePill.offsetWidth || 150; // v142: 매 프레임 재면 레이아웃이 끊긴다. 너비는 캐시하고 화면이 바뀔 때만 다시 잰다
   // v181: 입력창이 열려 있어도 알약을 다시 눌러 닫을 수 있게, 빠른 버튼 줄 바로 위에 둔다.
   // 몸 아래 자리는 빠른 버튼·입력창과 겹치므로 입력 중에는 가운데 위쪽이 알약 자리다.
-  if (document.body.classList.contains('show-ask') || document.body.classList.contains('typing')) {
+  // v182: 입력 중에는 알약을 또 띄우지 않는다. 종료는 '✕ 닫기' 하나만 분명히 보인다(알약 두 개로 보이던 문제).
+  if (document.body.classList.contains('show-ask') || document.body.classList.contains('typing')) { guidePill.style.visibility = 'hidden'; return; }
+  if (false) {
     let askTop = innerHeight - 58;
     try { if (askTopCache && askTopCache.top) askTop = askTopCache.top; } catch { /* 캐시 준비 전이면 아래 자리로 계산 */ }
     const quick = document.getElementById('quick-actions');
@@ -660,7 +662,7 @@ function showHintBubble() {
   }
   bubbleText.textContent = nowHint < settingsHintUntil ? SETTINGS_HINT_BUBBLE : HINT_BUBBLE;
   bubbleActions.innerHTML = ''; bubbleImg.hidden = true;
-  bubble.classList.remove('long', 'has-field', 'has-actions'); bubble.classList.add('hint', 'show');
+  bubble.classList.remove('long', 'has-field', 'has-actions'); bubble.classList.add('hint', 'show'); document.body.classList.remove('bubble-open'); bubbleSizeCache = null;
   bubbleSpotLock = ''; placeBubble();
 }
 function hideHintBubble() { clearTimeout(hintTimer); if (bubble.classList.contains('hint')) { bubble.classList.remove('show', 'hint'); bubbleSpotLock = ''; } }   // v181: 예약된 안내가 입력창·폴더 위에 뒤늦게 뜨지 않게
@@ -711,6 +713,8 @@ function say(text, { ms = 0, actions = [], speak = true, field = null, img = '',
   bubble.classList.toggle('long', text.length > 110 || text.split('\n').length > 5);
   bubbleSpotLock = '';   // 새 말풍선은 붙을 쪽을 새로 고르고, 떠 있는 동안은 그 쪽을 유지한다
   bubble.classList.add('show');
+  document.body.classList.add('bubble-open');   // v182: 메뉴·반응 말풍선이 떠 있으면 알약은 숨긴다(겹침·두 개로 보임 방지)
+  bubbleSizeCache = null;   // v182: 메뉴 높이를 옛 말풍선 크기로 재지 않는다
   if (bubbleWasShown) {
     bubble.classList.remove('repop');
     void bubble.offsetWidth;
@@ -726,6 +730,7 @@ function hideBubble() {
   const wasHint = bubble.classList.contains('hint');
   bubbleSpotLock = '';
   bubble.classList.remove('show', 'hint');
+  document.body.classList.remove('bubble-open');   // v182: 말풍선이 닫히면 알약이 돌아온다
   if (!wasHint) { clearTimeout(hintTimer); hintTimer = setTimeout(showHintBubble, 450); }   // 안내 말풍선은 머리 옆으로 돌아온다
   // 숨은 말풍선의 버튼·입력칸은 투명하게 눌리지 않게 꺼 둔다
   for (const el of bubbleActions.querySelectorAll('button, input')) el.disabled = true;
@@ -1901,7 +1906,7 @@ function stageRect() {
 }
 function bubbleSize() {
   // 키보드·폴더 상태가 바뀌면 말풍선 최대 높이가 달라지므로 크기 캐시도 함께 나눈다.
-  const key = `${bubbleText.textContent}|${bubbleActions.textContent}|${bubbleImg.hidden ? '' : bubbleImg.src}|${bubble.classList.contains('has-field')}${bubble.classList.contains('long')}${bubble.classList.contains('hint')}|${innerWidth}x${innerHeight}|kb${keyboardInset > 80 ? 1 : 0}|folder${document.body.classList.contains('folder-open') ? 1 : 0}`;
+  const key = `${bubbleText.textContent}|${bubbleActions.textContent}|${bubbleImg.hidden ? '' : bubbleImg.src}|${bubble.classList.contains('has-field')}${bubble.classList.contains('long')}${bubble.classList.contains('hint')}${bubble.classList.contains('has-actions')}|${innerWidth}x${innerHeight}|kb${keyboardInset > 80 ? 1 : 0}|folder${document.body.classList.contains('folder-open') ? 1 : 0}`;
   if (!bubbleSizeCache || bubbleSizeCache.key !== key) {
     bubbleSizeCache = { key, w: bubble.offsetWidth, h: bubble.offsetHeight };
   }
@@ -1933,6 +1938,15 @@ function bubbleProtectedRects(r) {
     add(innerWidth / 2 - 27, searchTop, 54, 30);   // 독 위 검색 표시
     add(innerWidth * 0.052, shotH() * 0.051, innerWidth * 0.426, shotH() * 0.222);   // 달력 위젯
     add(innerWidth * (1 - 0.052 - 0.426), shotH() * 0.051, innerWidth * 0.426, shotH() * 0.222);   // 시계 위젯
+    // v182: 메뉴·말풍선이 폴더 칸과 이름 글자를 덮지 않게 폴더 자리도 보호한다.
+    try {
+      const size = Math.min(68, Math.max(52, innerWidth * 0.158));
+      for (const cell of allHomeCells()) {
+        if (cell.kind === 'dock') continue;
+        if (!folderAppsAt(cell.key).length && !(typeof VIDEO_HOME_FOLDERS !== 'undefined' && VIDEO_HOME_FOLDERS[cell.key])) continue;
+        add(cell.x * innerWidth - size / 2, cell.y * shotH() - size / 2, size, Math.round(size * 1.45) + 22);
+      }
+    } catch { /* 폴더 자리를 모르면 위젯·독만 피한다 */ }
   } else if (homePage === 1) {
     add(innerWidth / 2 - 27, innerHeight - 152, 54, 30);   // 검색 표시
     add(12, innerHeight - 106, innerWidth - 24, 92);       // 옆 페이지 독
@@ -2292,7 +2306,7 @@ function listen(auto = false) {
     if (performance.now() - petGreetedAt > 1500) say('듣고 있어요', { speak: false });   // 방금 "네! 말씀하세요"를 말했으면 덮지 않는다
     // 한참 아무 말도 안 들리면 멈추고 다른 방법 안내 ("듣고 있어요"에서 멈춰 있지 않게)
     // 옛 타이머가 새로 시작한 인식기를 끄지 않게 내 인식기만 멈춘다.
-    quiet = setTimeout(() => { if (myGen !== micGeneration) return; failed = failed || 'no-result'; try { mine.stop(); } catch { /* 무시 */ } }, 10000);
+    quiet = setTimeout(() => { if (myGen !== micGeneration) return; failed = failed || 'no-result'; try { mine.stop(); } catch { /* 무시 */ } }, 7000);   // v182: 듣고 있어요에서 오래 멈추지 않는다
   };
   let wakeTimer = null;
   mine.onresult = (e) => {
@@ -2328,7 +2342,7 @@ function listen(auto = false) {
     st.busy = false;
     if (!auto && directListenRetry < 2 && failed !== 'not-allowed' && failed !== 'service-not-allowed') {
       directListenRetry += 1;
-      setListenState('듣고 있어요', true); say('듣고 있어요', { ms: 1600, speak: false });
+      setListenState('듣고 있어요', true);   // v182: 다시 들을 때 말풍선을 또 띄우지 않는다(위쪽 표시만)
       setTimeout(() => { if (micForeground() && !overlayOpen() && !sensitiveFolderOpen()) listen(); }, 250);
       return;
     }
@@ -2507,7 +2521,7 @@ function enterCmdMode(base = wakeLen, keepBubble = false) {
   exitCmdMode();
   if (pending) clearPending();
   const gen = micGeneration;
-  cmdMode = { base, prev: wakeLast, quiet: setTimeout(() => { if (gen !== micGeneration || !micForeground()) return; exitCmdMode(); st.busy = false; micBtn.classList.remove('on'); voiceFallback(false, 'no-result'); }, 8000) };
+  cmdMode = { base, prev: wakeLast, quiet: setTimeout(() => { if (gen !== micGeneration || !micForeground()) return; exitCmdMode(); st.busy = false; micBtn.classList.remove('on'); voiceFallback(false, 'no-result'); }, 6000) };   // v182: 명령 대기에서 오래 반복되지 않는다
   st.busy = true; micBtn.classList.add('on'); setListenState('듣고 있어요', true);
   st.act = null; if (st.mode === 'rest') st.until = Math.min(st.until, performance.now() + 500);
   setFace('listen');
@@ -4425,13 +4439,26 @@ function iconPoint(key) {
 }
 // 아이콘 위에 서고, 위쪽 자리가 모자라면(맨 윗줄 아이콘) 옆에 서서 가리지 않게
 function standBy(pt, opts = {}) {
-  let x = pt.x - W / 2, y = pt.y - H - 36;
-  if (y < safeTop() + 110) {   // 알림 배너가 뜨는 맨 위 자리 아래에서 옆으로 선다
-    y = pt.y + 34 - H;
-    x = pt.x + 38 + W <= innerWidth - 4 ? pt.x + 38 : pt.x - 38 - W;
+  // v182: 폴더·위젯 위에 서서 가리지 않는다. 위·아래·왼쪽·오른쪽 후보 중
+  // 가림이 가장 적고 가까운 자리를 고른다. 도착한 뒤에야 폴더가 열린다.
+  const cands = [
+    { x: pt.x - W / 2, y: pt.y - H - 40 },
+    { x: pt.x - W / 2, y: pt.y + 44 },
+    { x: pt.x - W - 44, y: pt.y - H / 2 },
+    { x: pt.x + 44, y: pt.y - H / 2 },
+    { x: pt.x - W - 44, y: pt.y + 20 },
+    { x: pt.x + 44, y: pt.y + 20 },
+  ];
+  let best = null, bestScore = Infinity;
+  for (const c of cands) {
+    const cx = clamp(c.x, 10, Math.max(10, innerWidth - W - 14));
+    const cy = clamp(c.y, safeTop() + 2, Math.max(safeTop() + 2, innerHeight - H - 60));
+    const cover = petCoverScore(cx, cy);
+    const dist = Math.hypot(cx - st.x, cy - st.y);
+    const score = cover * 4 + dist * 18;
+    if (score < bestScore) { bestScore = score; best = { x: cx, y: cy }; }
   }
-  x = clamp(x, 10, Math.max(10, innerWidth - W - 14));   // v172: 아이콘 곁에서도 오른쪽 끝 몸·알약이 잘리지 않게
-  y = clamp(y, safeTop() + 2, Math.max(safeTop() + 2, innerHeight - H - 18));   // 아이콘 곁에서도 발밑이 잘리지 않게
+  let x = best.x, y = best.y;
   stayAtPlace(2500);   // 아이콘 곁에 잠깐만 머문다. 오래 서서 아이콘·폴더를 가리지 않는다
   // 가까우면 걸어가고, 보통 거리는 뛰어가고, 너무 멀거나 급한 업무만 날아간다.
   return travelTo(x, y, opts);
@@ -6491,7 +6518,7 @@ function reactPet() {
   if (pending || picking || learning || document.body.classList.contains('folder-open') || document.body.classList.contains('folder-opening') || document.body.classList.contains('show-ask') || document.body.classList.contains('typing') || overlayOpen() || hearing()) return;   // v181: 입력창·폴더 이동 중에는 메뉴를 겹쳐 열지 않는다
   setFace('happy', 1400);
   say('쓰담쓰담해 주실래요?', {
-    ms: 4500, speak: false,
+    ms: 6000, speak: false,   // v182: 고를 시간은 주되, 고르면 메뉴는 바로 사라지고 결과 말풍선 하나만 남는다
     actions: [
       { label: '쓰담쓰담', run: () => carePet('stroke') },
       { label: '🍚 밥 주기', run: () => carePet('feed') },

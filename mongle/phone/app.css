@@ -1637,3 +1637,21 @@ body:not(.show-ask):not(.typing) #quick-actions.open { display: none !important;
 body.folder-opening #guide-pill,
 body.folder-opening #quick-actions,
 body.folder-opening #bubble:not(.has-field) { display: none !important; }
+
+/* v182: 사용자 기준 — 한 번에 하나만 보인다. 처음 쓰는 사람이 헷갈리지 않게. */
+/* 메뉴·반응 말풍선이 떠 있으면 알약 숨김, 입력 중에도 알약 숨김(종료는 ✕ 닫기 하나) */
+body.bubble-open #guide-pill,
+body.show-ask #guide-pill, body.typing #guide-pill, body.keyboard-open #guide-pill {
+  display: none !important;
+}
+/* 빠른 버튼 줄은 단단한 바탕 위에 올려 폴더 글자와 겹쳐 읽히지 않게 */
+#quick-actions.open {
+  background: rgba(18, 24, 38, 0.94);
+  border-radius: 18px;
+  padding: 6px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+}
+/* 메뉴 말풍선은 작고 또렷하게, 버튼은 누르기 쉽게 */
+#bubble.has-actions { max-width: min(200px, calc(100vw - 24px)); }
+#bubble-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+#bubble-actions button { min-height: 36px; font-size: 12.5px; white-space: nowrap; }
