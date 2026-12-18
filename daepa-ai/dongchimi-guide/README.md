@@ -9,7 +9,7 @@
 |---|---|---|
 | `daepa-dongchimi.js` | 엔진(움직임·반응·말풍선·알약·듣기·목소리) | ✕ 그대로 사용 |
 | `guide-config.js` | 훈련 파일(인사말·바로가기·질문과 답·안내할 버튼) | ○ 여기만 고침 |
-| `assets/*.webp` | 정면 표정 6종(idle·happy·think·listen·surprised·sad) | ✕ |
+| `assets/*.webp` | 정면 3D 표정 6종(idle·happy·think·listen·surprised·sad). 3D 정면 그림에 눈·입만 새로 그림 | ✕ |
 | `assets/dir/*.webp` | 3D 8방향 모습(걸을 때 앞·옆·뒤로 돌아감) | ✕ |
 | `voice/*.mp3` | 17살 제작 목소리 3종 | ✕ (늘릴 때만 추가) |
 | `index.html` | 시험용 견본 페이지 | 참고용 |
