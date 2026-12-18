@@ -1,8 +1,8 @@
 // 동치미 오프라인 껍데기: 새 파일이 있으면 먼저 받고, 인터넷이 없을 때만 저장된 화면을 쓴다.
-// v151: 앱 안 배경 영상(bg-video-data.js)을 껍데기에 넣었다. 홈 화면 아이콘은 실제 동치미 캐릭터 PNG 파일(icon-180.png·icon-512.png)을 쓴다.
+// v152: 앱 안 배경 영상(bg-video-data.js)을 껍데기에 넣었다. 홈 화면 아이콘은 실제 동치미 캐릭터 PNG 파일(icon-180.png·icon-512.png)을 쓴다.
 // 없는 파일 주소를 서비스 워커가 만들어 주면 아이폰이 홈 화면 추가 때 가져가지 못해 남색 '동' 글자로 떨어진다.
-const CACHE = 'dongchimi-v151';
-const SHELL = ['./', './index.html', './app.css?v=151', './app.js?v=151', './commands.js?v=151', './icons.js?v=97', './scan.js?v=97', './manifest.webmanifest?v=151', './icon-180.png', './icon-512.png', './faces3d.js?v=151', './bg-video-data.js?v=151'];
+const CACHE = 'dongchimi-v152';
+const SHELL = ['./', './index.html', './app.css?v=152', './app.js?v=152', './commands.js?v=152', './icons.js?v=97', './scan.js?v=97', './manifest.webmanifest?v=152', './icon-180.png', './icon-512.png', './faces3d.js?v=152', './bg-video-data.js?v=152'];
 
 self.addEventListener('install', (event) => {
   // 설치 때 HTTP 캐시에 남은 옛 index/app.js를 새 캐시에 넣지 않게 reload로 받는다.
@@ -21,11 +21,11 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   const isDoc = event.request.mode === 'navigate' || url.pathname.endsWith('/index.html') || url.pathname.endsWith('/');
-  // v151: 버전이 붙은 파일(app.js·commands.js·faces3d.js·app.css 등)은 내용이 고정이라
+  // v152: 버전이 붙은 파일(app.js·commands.js·faces3d.js·app.css 등)은 내용이 고정이라
   // 매번 네트워크로 다시 받지 않고 저장된 것을 바로 쓴다. 예전에는 열 때마다
   // 큰 파일을 전부 다시 받아 시작과 움직임이 끊겼다. 문서는 아래에서 항상 새로 확인한다.
   const ver = url.searchParams.get('v');
-  if (!isDoc && url.origin === self.location.origin && (ver === '151' || ver === '150' || ver === '97')
+  if (!isDoc && url.origin === self.location.origin && (ver === '152' || ver === '150' || ver === '97')
       && !url.searchParams.has('t') && !url.searchParams.has('check')) {
     event.respondWith(caches.match(event.request).then((hit) => hit || fetch(event.request).then((response) => {
       if (response && response.ok) {
@@ -44,7 +44,7 @@ self.addEventListener('fetch', (event) => {
         // 넣어 두면 오프라인에서 옛 코드가 되살아나거나 명령이 다시 실행될 수 있다.
         const fileVer = url.searchParams.get('v');
         if (response && response.ok && url.origin === self.location.origin
-            && (!fileVer || ['97','150','151'].includes(fileVer))
+            && (!fileVer || ['97','150','152'].includes(fileVer))
             && !url.searchParams.has('t') && !url.searchParams.has('check') && !url.searchParams.has('u')
             && !url.searchParams.has('cmd') && !url.searchParams.has('visit')) {
           const copy = response.clone();

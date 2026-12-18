@@ -1,10 +1,10 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, parseDailyChat, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, nearbyTransitUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=150';
-import { FACE_3D } from './faces3d.js?v=150';
+import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, parseDailyChat, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, nearbyTransitUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=152';
+import { FACE_3D } from './faces3d.js?v=152';
 
 // 공통 대파 AI 모델: 루나와 은리는 같은 움직임·표정·자율 행동을 쓰고,
 // 대표 캐릭터는 루나(은결 고양이)·고유번호 000001이다.
-const VER = '150';            // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
+const VER = '152';            // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
 let lastErrorToastAt = 0;
 function showToast(message, ms = 4200) {
   try {
@@ -1303,7 +1303,7 @@ function tickFrame(now) {
     // ③ 공중에서만 전진 ④ 착지 눌림(땅, 위치 고정) ⑤ 회복. 땅에 닿은 동안은
     // 위치가 1px도 움직이지 않으므로 그림이 미끄러져 보일 수 없다.
     if (!st.gait) {
-      const wa = st.groundTrip ? frameArea() : autonomousArea();
+      const wa = st.groundTrip && st.groundTrip.direct ? reachableRange() : st.groundTrip ? frameArea() : autonomousArea();   // v152: 누른 폴더·아이콘으로는 빈 띠로 우회하지 않고 바로 간다
       const tx = clamp(st.tx, wa.minX, wa.maxX), ty = clamp(st.ty, wa.minY, wa.maxY);
       const d0 = Math.hypot(tx - st.x, ty - st.y);
       st.gait = { tx, ty, view: desiredViewIndex(tx - st.x, ty - st.y, VIEWS.indexOf(currentView)),
@@ -4069,12 +4069,17 @@ async function jumpTo(x, y, h = 70, dur = 520) {
 
 // 바닥으로 걸어/뛰어 이동한다. 방향을 먼저 돌리고 도착할 때 속도를 줄이는 것은 tick 걷기가 맡는다.
 let groundTripSeq = 0;
-function walkToGround(x, y, run = false) {
-  const a = area();
+function walkToGround(x, y, run = false, direct = false) {
+  const a = direct ? reachableRange() : area();   // v152: 직접 누른 곳은 산책 빈 띠에 가두지 않고 그 자리로 바로 간다
   const tx = clamp(x, a.minX, Math.max(a.minX, a.maxX));
-  const ty = clamp(y, a.minY, Math.max(a.maxY, a.maxY));
-  if (Math.hypot(tx - st.x, ty - st.y) < 4 && st.mode !== 'walk') { const p = Promise.resolve(); p.seq = groundTripSeq; return p; }
-  const seq = ++groundTripSeq;   // 마지막 목적지만 유효하다. 옛 이동은 여기서 버린다
+  const ty = clamp(y, a.minY, Math.max(a.minY, a.maxY));
+  const seq = ++groundTripSeq;   // 마지막 목적지만 유효하다. 옛 이동은 여기서 버린다(가까워도 옛 목적지로 계속 가지 않는다)
+  if (Math.hypot(tx - st.x, ty - st.y) < 4) {
+    if (st.groundTrip) { const gt = st.groundTrip; st.groundTrip = null; gt.done(); }
+    if (st.jump) { const j = st.jump; st.jump = null; j.done(); }
+    st.mode = 'rest'; st.gait = null; pet.classList.remove('walking');
+    const p = Promise.resolve(); p.seq = seq; return p;
+  }
   if (st.groundTrip) { const gt = st.groundTrip; st.groundTrip = null; gt.done(); }
   if (st.jump) { const j = st.jump; st.jump = null; j.done(); }   // 점프 중 새 목적지가 오면 바로 방향을 바꾼다
   st.act = null; hideHintBubble();   // 이동 중에는 말풍선이 화면을 가리지 않는다
@@ -4096,7 +4101,7 @@ function walkToGround(x, y, run = false) {
   const promise = new Promise((done) => {
     let finished = false;
     const finish = () => { if (!finished) { finished = true; done(); } };
-    st.groundTrip = { seq, done: finish };
+    st.groundTrip = { seq, done: finish, direct: !!direct };
     const dist = Math.hypot(tx - st.x, ty - st.y);
     const paceSpeed = (isFastUser() ? [95, 190, 360] : [55, 105, 180])[paceForDistance(dist)];
     setTimeout(() => { if (st.groundTrip && st.groundTrip.seq === seq) st.groundTrip = null; finish(); },
@@ -4114,25 +4119,9 @@ async function travelTo(x, y, { urgent = false, noFly = false } = {}) {
     await jumpTo(x, y, 54, Math.round(clamp(plan.dist * 0.6, 300, 620)));   // 급한 업무만 날아간다. 클릭으로 너무 멀면 더 큰 깡충으로 뛰어가기
     return;
   }
-  const a = area();
-  const groundX = clamp(x, a.minX, Math.max(a.minX, a.maxX));
-  const groundY = clamp(y, a.minY, Math.max(a.minY, a.maxY));
-  if (plan.ground !== 'none' || noFly) {
-    // 위에 서 있으면 먼저 가까운 바닥으로 내려온 뒤 걸어/뛰어 간다.
-    if (!noFly && st.y < a.minY - 40 && Math.abs(x - st.x) > 70) {
-      await jumpTo(clamp(st.x, a.minX, Math.max(a.minX, a.maxX)), groundY, 44, 420);
-    }
-    const leg = walkToGround(groundX, groundY, plan.ground === 'run' || plan.fly);   // 실제 단계는 거리로 gait가 정한다
-    await leg;
-    if (leg.seq !== groundTripSeq) return;   // 그사이 마지막 터치로 목적지가 바뀌었으면 옛 자리로 가지 않는다
-  }
-  if (!noFly && Math.abs(y - st.y) > 40) {
-    // 높이 차이만 점프로 오른다(블록 점프점프와 같은 원칙).
-    const dy = Math.abs(y - st.y);
-    await jumpTo(x, y, clamp(dy * 0.45 + 34, 40, 76), Math.round(clamp(dy * 1.1, 320, 560)));
-  } else if (Math.hypot(x - st.x, y - st.y) > 10) {
-    await walkToGround(x, y, plan.ground === 'run');
-  }
+  // v152: 다른 데로 먼저 내려갔다가 거기로 가지 않는다. 누른 자리까지 한 번에 곧장 간다.
+  const leg = walkToGround(x, y, plan.ground === 'run' || plan.fly, true);
+  await leg;
 }
 
 // 기억한 아이콘: { [이름 키]: { name, x, y, tpl } }. 말한 이름(다른 이름 포함)으로 찾기, 가장 길게 맞는 이름 우선
@@ -5456,6 +5445,9 @@ function saveFolderItem(folder, item, name) {
   return icons[key];
 }
 let folderReturn = null;
+// v152: 폴더가 열리면 배경 영상은 패널 뒤에 가려 보이지 않으므로 멈춰 렉을 막고, 닫으면 다시 재생한다.
+function pauseBgVideo() { try { const v = document.getElementById('bg-video'); if (v && !v.paused) v.pause(); } catch { /* 영상 없으면 무시 */ } }
+function resumeBgVideo() { try { const v = document.getElementById('bg-video'); if (v && v.paused && !document.hidden) { const p = v.play(); if (p && p.catch) p.catch(() => {}); } } catch { /* 재생 실패 무시 */ } }
 function closeFolder() {
   disturbBlocks({ descend: false });
   // 감시(700ms)가 돌기 전에 금융 폴더를 열었다 닫아도 예약 듣기가 닫은 뒤 저절로 켜지지 않게 한다.
@@ -5466,6 +5458,7 @@ function closeFolder() {
   openFolderState = null;
   folderOverlay.hidden = true;
   document.body.classList.remove('folder-open');
+  resumeBgVideo();
   if (wasOpen) resumeVoiceAfterOverlay();
   if (wasOpen && daepaTimer && daepaTimer.pending && Date.now() >= daepaTimer.endAt) fireDaepaTimer();   // 폴더 때문에 밀린 타이머는 닫으면 바로 알린다
   if (wasOpen) tryPendingDirectListen();
@@ -5607,18 +5600,19 @@ async function openFolder(folder, tapPt = null) {
   pet.classList.remove('walking');
   const pt = tapPt || folder.center;
   // 금융 폴더는 열리는 동안 이동 중에도 듣기·말풍선을 먼저 멈춘다.
+  const items = folderItems(folder);   // v152: 폴더 항목은 한 번만 계산한다(예전에는 열 때 두 번 계산해 렉이 걸렸다)
   try {
     const earlyParts = [folderName(folder), ...folderAppsAt(folder.key || ''),
       ...((folder.seed && folder.seed.apps) || [])];
-    try { earlyParts.push(...folderItems(folder).map((it) => it.name || it.label || '')); } catch { /* 이름만으로 판단 */ }
+    try { earlyParts.push(...items.map((it) => it.name || it.label || '')); } catch { /* 이름만으로 판단 */ }
     const earlyName = earlyParts.join(' ');   // 폴더 속 앱 이름만 민감해도 이동 전에 듣기를 끈다
     if (isSensitiveName(earlyName)) { pendingDirectListen = null; hideBubble(); disarmWake(); stopAllMic(); }   // 이동이 중간에 끊겨도 예약 듣기가 금융 폴더를 지나 살아남지 않는다
   } catch { /* 이름 확인이 안 되면 열린 뒤 검사에서 멈춘다 */ }
   setFace('happy');
   await standBy(pt);
   if (seq !== iconTapSeq) return;
-  const sharpIcons = await loadVideoIcons();
-  if (seq !== iconTapSeq) return;
+  const sharpIcons = videoIconsCache || {};   // v152: 아이콘 그림 묶음을 기다리느라 폴더 열기가 늦어지지 않게, 있으면 쓰고 없으면 연 뒤 채운다
+  pauseBgVideo();
   ripple(folder.center.x, folder.center.y);
   blockHit(folder.center);
   tapPulse(folder.center, 40);
@@ -5629,7 +5623,7 @@ async function openFolder(folder, tapPt = null) {
   folderTitle.closest('.folder-head').hidden = !name;
   folderOverlay.querySelector('.folder-panel').classList.toggle('no-title', !name);
   folderGrid.innerHTML = '';
-  const items = folderItems(folder);
+  const folderScanQueue = [];   // v152: 아이콘 그림 찾기는 폴더를 연 뒤 한 개씩 천천히 한다(한꺼번에 하면 렉)
   for (const item of items) {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -5780,12 +5774,12 @@ async function openFolder(folder, tapPt = null) {
     const sharpSrc = (item.name && (storedIconSrc(item.name) || sharpIcons[item.name])) || '';
     if (sharpSrc) { img.src = sharpSrc; btn.classList.add('has-img'); }
     else if (item.name) {
-      import('./scan.js?v=97')
+      folderScanQueue.push(() => import('./scan.js?v=97')
         .then(({ identifyFolderIcon }) => identifyFolderIcon(store.shot, innerWidth, item.source))
         .then(({ src }) => { if (src) { img.src = src; btn.classList.add('has-img'); } })
-        .catch(() => {});
+        .catch(() => {}));
     } else {
-      import('./scan.js?v=97')
+      folderScanQueue.push(() => import('./scan.js?v=97')
         .then(({ identifyFolderIcon }) => identifyFolderIcon(store.shot, innerWidth, item.source))
         .then(({ src, name: foundName }) => {
           if (src) { img.src = src; btn.classList.add('has-img'); }
@@ -5810,7 +5804,7 @@ async function openFolder(folder, tapPt = null) {
             }).catch(() => {});
           }
         })
-        .catch(() => {});
+        .catch(() => {}));
     }
   }
   folderOverlay.hidden = false;
@@ -5834,6 +5828,24 @@ async function openFolder(folder, tapPt = null) {
   } else {
     requestAnimationFrame(() => placePetBelowFolder());
   }
+  // v152: 그림 묶음이 늦게 오면 그때 채우고, 사진에서 잘라 찾는 일은 한 개씩 쉬며 한다.
+  if (!videoIconsCache) loadVideoIcons().then((icons) => {
+    if (seq !== iconTapSeq || folderOverlay.hidden) return;
+    for (const btn of folderGrid.children) {
+      const label = btn.querySelector('.folder-item-label')?.textContent || '';
+      const src = storedIconSrc(label) || icons[label];
+      const img = btn.querySelector('img');
+      if (src && img && !img.src) { img.src = src; btn.classList.add('has-img'); }
+    }
+  }).catch(() => {});
+  (async () => {
+    for (const job of folderScanQueue) {
+      if (seq !== iconTapSeq || folderOverlay.hidden) return;
+      await new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 600 }) : setTimeout(r, 90)));
+      if (seq !== iconTapSeq || folderOverlay.hidden) return;
+      try { await job(); } catch { /* 그림 못 찾으면 이름만 보여 준다 */ }
+    }
+  })();
 }
 folderOverlay.addEventListener('pointerdown', (e) => { if (!e.target.closest('.folder-item')) e.stopPropagation(); }, true);
 folderOverlay.addEventListener('click', (e) => {
@@ -8537,7 +8549,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   addEventListener('load', async () => {
     try {
       // updateViaCache:'none'이라 서비스 워커 파일 자체는 HTTP 캐시를 거치지 않고 확인한다.
-      const reg = await navigator.serviceWorker.register('sw.js?v=148', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('sw.js?v=152', { updateViaCache: 'none' });
       reg.update().catch(() => {});
     } catch { /* 오프라인 껍데기가 없어도 앱은 그대로 쓴다 */ }
   });
