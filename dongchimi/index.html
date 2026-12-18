@@ -330,6 +330,22 @@ h1 b{
 }
 .status.ok{color:var(--ok)}
 .status.err{color:var(--err)}
+.check-notice{
+  width:min(620px,calc(100% - 40px));
+  margin:18px auto 6px;
+  padding:16px 18px;
+  border:1px solid var(--line);
+  border-radius:18px;
+  background:var(--card);
+  text-align:left;
+  font-size:13.5px;
+  line-height:1.62;
+  color:var(--muted);
+  word-break:keep-all;
+}
+.check-notice b{color:var(--ink)}
+.check-notice ol{margin:8px 0 0;padding-left:20px}
+.check-notice li{margin:2px 0}
 
 /* ---------- features ---------- */
 .features{
@@ -661,6 +677,18 @@ footer{
       </div>
     </div>
     <p class="status" id="status" role="status" aria-live="polite"></p>
+
+    <div class="check-notice" role="note">
+      <b>지금은 패드 확인용이에요.</b>
+      갤럭시 패드에서 위의 <b>갤럭시에 설치</b>를 눌러 내려받고, 앱이 안 튕기는지와 홈 화면에 무파가 보이는지 먼저 확인해 주세요.
+      확인이 끝나기 전에는 팔로워에게 배포하지 않아요.
+      <ol>
+        <li>설치한 뒤 앱을 열어 설정 화면이 나오는지 확인</li>
+        <li>마이크를 <b>앱 사용 중에만 허용</b>한 뒤에도 안 튕기는지 확인</li>
+        <li>홈 화면에 무파가 보이는지 확인</li>
+        <li>무파를 두 번 터치하면 음성으로 대답하는지 확인</li>
+      </ol>
+    </div>
   </section>
 
   <section class="features" aria-label="동치미 소개">
@@ -682,7 +710,7 @@ footer{
         <span class="ico" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a7 7 0 0 1-7 7H8l-4 3v-4.6A7 7 0 0 1 11 4.5h2a7 7 0 0 1 7 7Z"/><path d="M9 11.5h6"/></svg>
         </span>
-        <div><b>말풍선으로 알려줘요</b><p>카카오톡과 주요 알림, 버스 도착 같은 소식을 캐릭터 말풍선으로 알려 줘요.</p></div>
+        <div><b>말풍선으로 대화해요</b><p>소리가 나는 앱에서는 조용히 말풍선으로만 알려 줘요.</p></div>
       </div>
     </div>
   </section>
@@ -697,7 +725,7 @@ footer{
 </main>
 
 <footer>
-  <span class="soon"><i aria-hidden="true"></i>Mac · Windows 데스크탑 버전 준비 중</span>
+  <span class="soon"><i aria-hidden="true"></i>PC(Windows · Mac) 버전은 준비 중이에요. 준비되면 이 페이지에서 바로 내려받을 수 있게 할게요.</span>
   <nav class="foot-links" aria-label="더 보기">
     <a href="../mongle/phone/">아이폰 웹버전</a>
     <a href="privacy.html">개인정보처리방침</a>
