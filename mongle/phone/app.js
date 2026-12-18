@@ -1,6 +1,6 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, parseDailyChat, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, nearbyTransitUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=141';
-import { FACE_3D } from './faces3d.js?v=141';
+import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, parseDailyChat, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, nearbyTransitUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=142';
+import { FACE_3D } from './faces3d.js?v=142';
 
 // 공통 대파 AI 모델: 루나와 은리는 같은 움직임·표정·자율 행동을 쓰고,
 // 대표 캐릭터는 루나(은결 고양이)·고유번호 000001이다.
@@ -72,10 +72,10 @@ const guidePill = $('#guide-pill');
 let guidePillW = 0;
 function placeGuidePill(sb) {
   if (!guidePill) return;
-  guidePillW = guidePill.offsetWidth || guidePillW || 150; // 글자·화면이 바뀌어도 낡은 너비로 잘리지 않게 매번 잰다
+  if (!guidePillW) guidePillW = guidePill.offsetWidth || 150; // v142: 매 프레임 재면 레이아웃이 끊긴다. 너비는 캐시하고 화면이 바뀔 때만 다시 잰다
   const cx = st.x - sb.left + (st.pageOffsetX || 0) + W / 2;          // 몸 중심 바로 아래
-  // v134: 그림 상자 아래가 아니라 실제 발 아래에 바짝 붙인다(상자 속 투명 여백만큼 떨어져 보였다).
-  const top = st.y - sb.top + (st.pageOffsetY || 0) + H - Math.round(H * 0.16) + 3 - (st.liftVisual || 0);
+  // v142: 발은 상자 아래(st.y+H)에 있다. 예전 식은 발보다 16px 위에 붙어 망토·발에 겹쳐 가려졌다.
+  const top = st.y - sb.top + (st.pageOffsetY || 0) + H + 5 - (st.liftVisual || 0) * petScaleNow();
   const x = clamp(cx, guidePillW / 2 + 8, Math.max(guidePillW / 2 + 8, sb.w - guidePillW / 2 - 8));
   const y = clamp(top, 8, Math.max(8, sb.h - 34));
   setStyle(guidePill, 'transform', `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translateX(-50%)`);
@@ -395,6 +395,12 @@ function applyPetImage() {
   if (src && faceImg.getAttribute('src') !== src) faceImg.src = src;
   faceImg.style.display = '';
 }
+// v142: 방향 그림을 미리 디코딩해 둬서 돌 때 그림 교체로 끊기지 않게 한다.
+try {
+  const preloadViews = () => { for (const src of Object.values(FACE_3D || {})) { const im = new Image(); im.src = src; } };
+  if (window.requestIdleCallback) requestIdleCallback(preloadViews, { timeout: 3000 });
+  else setTimeout(preloadViews, 1200);
+} catch { /* 미리 받기가 실패해도 그대로 쓴다 */ }
 function setView(view) {
   if (!VIEWS.includes(view)) view = 'front';
   if (view === currentView) return;
@@ -698,7 +704,12 @@ function dockSearchTop() {
   return Math.min(shotH() * 0.885 - 42, innerHeight - 148);
 }
 // 자율 이동·쉬는 자리에서 가리면 안 되는 자리(독·검색·폴더 칸·폴더 패널).
+let petProtCache = null;
 function petProtectedRects() {
+  // v142: 폴더 칸 계산을 매번 다시 하지 않는다. 1초 캐시로 렉을 줄인다.
+  const cacheKey = [screenMode(), homePage, deviceMode, document.body.classList.contains('folder-open'), innerWidth, innerHeight].join('|');
+  const nowMs = performance.now();
+  if (petProtCache && petProtCache.key === cacheKey && nowMs - petProtCache.at < 1000) return petProtCache.rects;
   const rects = [];
   if (document.body.classList.contains('folder-open')) {
     const panel = folderPanelRectCache
@@ -746,6 +757,7 @@ function petProtectedRects() {
       }
     } catch { /* 카드를 못 재면 검색·독만 피한다 */ }
   }
+  petProtCache = { key: cacheKey, at: nowMs, rects };
   return rects;
 }
 function rectOverlapPx(a, b) {
@@ -754,12 +766,25 @@ function rectOverlapPx(a, b) {
   return w > 0 && h > 0 ? w * h : 0;
 }
 // 이 자리에 서면 독·검색·폴더를 얼마나 가리는지(독·검색은 무겁게, 폴더는 가볍게).
-function petCoverScore(x, y) {
+function petCoverScore(x, y, prot = null) {
   const scale = petScaleNow();
   const body = { left: x + (W - W * scale) / 2, top: y + (H - H * scale), w: W * scale, h: H * scale };
   let score = 0;
-  for (const r of petProtectedRects()) score += rectOverlapPx(body, r) * (r.kind === 'folder' ? 3 : 8);   // 폴더·카드도 오래 가리지 않게 무겁게 본다
+  for (const r of (prot || petProtectedRects())) score += rectOverlapPx(body, r) * (r.kind === 'folder' ? 3 : 8);   // 폴더·카드도 오래 가리지 않게 무겁게 본다
   return score;
+}
+// v142: 자율 산책은 폴더 칸 아래 빈자리에서만 한다. 폴더 얼굴 위를 가로질러 다니지 않는다.
+// (사용자가 눌러서 가는 directed 이동은 area() 그대로라 아이콘 곁까지 갈 수 있다.)
+function wanderBand(a, prot) {
+  if (!screenMode() || homePage !== 0 || document.body.classList.contains('folder-open')) return a;
+  let occupiedBottom = 0;
+  for (const r of prot) if (r.kind === 'folder') occupiedBottom = Math.max(occupiedBottom, r.top + r.h);
+  if (!occupiedBottom) return a;
+  const headH = Math.round(H * petScaleNow() * 0.62);   // 실제 몸 높이(상자보다 작다)
+  const minY = occupiedBottom - H + headH + 8;          // 머리가 폴더 아래에서 시작하게
+  const maxY = dockSearchTop() - 42 - H;                // 발+알약이 검색 표시를 가리지 않게
+  if (maxY < minY) return { ...a, minY: a.maxY, maxY: a.maxY };   // 좁은 화면에서는 가장 아래 길로만 다닌다
+  return { ...a, minY: Math.max(a.minY, Math.min(minY, a.maxY)), maxY: Math.min(a.maxY, Math.max(maxY, a.minY)) };
 }
 function area() {
   const r = { width: innerWidth, height: innerHeight };
@@ -799,7 +824,8 @@ function area() {
     maxY: Math.min(sb.bottom, keyboardInset > 80 ? innerHeight - keyboardInset - 66 : sb.bottom) - H - 42 });
 }
 function pickTarget() {
-  const a = area();
+  const prot = petProtectedRects();
+  const a = wanderBand(area(), prot);
   // 후보를 여럿 보고 독·검색·폴더를 가장 덜 가리는 자리를 고른다.
   // 너무 가까운 자리만 고르면 멈춘 것처럼 보이니 거리도 함께 본다.
   let best = null, bestScore = Infinity;
@@ -809,7 +835,7 @@ function pickTarget() {
     const y = a.minY + Math.random() * Math.max(0, a.maxY - a.minY);
     const dist = Math.hypot(x - st.x, y - st.y) || 1;
     const dot = ((x - st.x) / dist) * st.headingX + ((y - st.y) / dist) * st.headingY;
-    let score = petCoverScore(x, y) + reversePenalty(dot, sinceWalk) + Math.random() * 120;
+    let score = petCoverScore(x, y, prot) + reversePenalty(dot, sinceWalk) + Math.random() * 120;
     if (dot < -0.35 && sinceWalk < 20000) score += 30000;   // 방금 온 반대 방향으로는 되돌아가지 않는다
     if (dot < -0.7) score += 12000;
     if (dist < 115) score += (115 - dist) * 30;                 // 너무 가까우면 제자리에서 파닥인다
@@ -820,12 +846,12 @@ function pickTarget() {
   }
   // 무작위 후보가 모두 독·폴더·위젯을 가리면, 격자 후보까지 보고 가장 덜 가리는 자리를 고른다.
   // 안 그러면 비켜나도 또 가리는 자리로 가서 그 자리에 오래 선다.
-  if (petCoverScore(best.x, best.y) > 350) {
+  if (petCoverScore(best.x, best.y, prot) > 350) {
     for (let gy = 0; gy <= 4; gy++) for (let gx = 0; gx <= 4; gx++) {
       const x = a.minX + (a.maxX - a.minX) * gx / 4;
       const y = a.minY + (a.maxY - a.minY) * gy / 4;
-      const score = petCoverScore(x, y) + Math.hypot(x - st.x, y - st.y) * 2;
-      if (score < petCoverScore(best.x, best.y) + Math.hypot(best.x - st.x, best.y - st.y) * 2) best = { x, y };
+      const score = petCoverScore(x, y, prot) + Math.hypot(x - st.x, y - st.y) * 2;
+      if (score < petCoverScore(best.x, best.y, prot) + Math.hypot(best.x - st.x, best.y - st.y) * 2) best = { x, y };
     }
   }
   st.tx = best.x; st.ty = best.y;
@@ -1145,7 +1171,7 @@ function updateBlocks() {
     disturbBlocks();   // 블록이 움직이거나 사라지면 허공에 남지 않고 내려온다
   }
 }
-setInterval(updateBlocks, 400);
+setInterval(updateBlocks, 1000);   // v142: 블록 계산은 1초마다면 충분하다(렉 줄이기)
 // 터치·스크롤은 화면이 바뀔 수 있다는 신호다. 블록을 버리고, 버튼 누름을 방해하지 않게 비켜난다.
 // 은리 몸이나 말풍선 버튼을 누른 경우에는 그 자리에서 듣기·선택이 먼저라 내려오지 않는다.
 document.addEventListener('pointerdown', (e) => {
@@ -1319,17 +1345,19 @@ function tickFrame(now) {
         }
         const prevX = st.x, prevY = st.y;
         const sp = g.spec || GAIT_PACES[0];
+        // v142: 웅크림·착지 동안 위치가 멈추면 렉처럼 끊겨 보인다. 몸 눌림·뜀은 그대로 두고
+        // 전진만 한 박자 전체에 부드럽게 나눠 고양이 걸음처럼 이어지게 한다.
+        const eAll = p - Math.sin(2 * Math.PI * p) / (2 * Math.PI) * 0.22;
+        st.x = g.hx + (g.ex - g.hx) * eAll;
+        st.y = g.hy + (g.ey - g.hy) * eAll;
         const crouchEnd = sp.crouch, airEnd = sp.crouch + sp.air, landEnd = airEnd + (1 - airEnd) * 0.62;
         if (p < crouchEnd) {                          // 웅크리기: 땅에 붙어 위치 고정, 다리·몸 눌림은 단계별
           const q = p / crouchEnd, e = q * q * (3 - 2 * q);
-          st.x = g.hx; st.y = g.hy; lift = -(1.4 + sp.squash * 6) * e;
+          lift = -(1.4 + sp.squash * 6) * e;
           sy *= 1 - sp.squash * e; sx *= 1 + sp.squash * 0.72 * e;
           bodyTilt += g.dirX * sp.tilt * 0.45 * e;
         } else if (p < airEnd) {                      // 공중: 이때만 전진한다(뛰기는 공중 비율이 가장 길다)
           const q = (p - crouchEnd) / sp.air;
-          const e = q - Math.sin(2 * Math.PI * q) / (2 * Math.PI) * 0.30;   // 뜰 때·내릴 때 느리고 가운데 빠르다
-          st.x = g.hx + (g.ex - g.hx) * e;
-          st.y = g.hy + (g.ey - g.hy) * e;
           lift = Math.sin(Math.PI * q) * sp.lift;
           const stretch = Math.sin(Math.PI * q);
           sy *= 1 + sp.stretch * stretch; sx *= 1 - sp.stretch * 0.66 * stretch;
@@ -1337,12 +1365,12 @@ function tickFrame(now) {
           swayX += Math.sin(Math.PI * q) * g.dirX * sp.sway;
         } else if (p < landEnd) {                     // 착지 눌림: 발이 닿고 위치 고정, 빠를수록 깊게 눌린다
           const q = (p - airEnd) / (landEnd - airEnd), e = Math.sin(Math.PI * Math.min(1, q * 1.15));
-          st.x = g.ex; st.y = g.ey; lift = 0;
+          lift = 0;
           sy *= 1 - (sp.squash + 0.03) * e; sx *= 1 + (sp.squash + 0.03) * 0.75 * e;
           bodyTilt -= g.dirX * sp.tilt * 0.32 * e;
         } else {                                      // 회복: 다음 깡충 준비(뛰기는 짧게, 걷기는 여유 있게)
           const q = (p - landEnd) / (1 - landEnd);
-          st.x = g.ex; st.y = g.ey; lift = 0;
+          lift = 0;
           sy *= 0.97 + 0.03 * q; sx *= 1.02 - 0.02 * q;
         }
         st.vx = dt > 0 ? (st.x - prevX) / dt : 0;     // 귀·망토 늦은 흔들림은 실제 속도를 따른다
@@ -1614,6 +1642,7 @@ function tick(now) {
 let stageRectCache = null, bubbleSizeCache = null;
 function invalidateLayoutCache() {
   stageRectCache = null; bubbleSizeCache = null; folderPanelRectCache = null; shotHCache = null;
+  guidePillW = 0; petProtCache = null; bubbleProtCache = null;
 }
 addEventListener('resize', invalidateLayoutCache);
 addEventListener('orientationchange', invalidateLayoutCache);
@@ -1663,10 +1692,7 @@ function bubbleProtectedRects(r) {
     if (search) { const sr = search.getBoundingClientRect(); add(sr.left, sr.top, sr.width, sr.height); }
   }
   // '무엇을 도와드릴까요?' 알약도 말풍선에 가려지지 않게 보호 구역에 넣는다(v123).
-  if (guidePill && getComputedStyle(guidePill).display !== 'none') {
-    const gp = guidePill.getBoundingClientRect();
-    if (gp.height > 0) add(gp.left - 4, gp.top - 6, gp.width + 8, gp.height + 12);
-  }
+  // 알약 보호 구역은 placeBubble이 몸 좌표로 따로 계산한다(v142).
   bubbleProtCache = { key, at: now, rects };
   return rects;
 }
@@ -1674,19 +1700,12 @@ function placeBubble() {
   const r = stageRect();
   // v130: 안내 말풍선은 캐시된 옛 너비로 재지 않는다. 실제 너비로 재야 오른쪽 끝에서 잘리지 않는다.
   const isHintBubble = bubble.classList.contains('hint');
-  const measured = isHintBubble
-    ? { w: bubble.offsetWidth, h: bubble.offsetHeight }
-    : bubbleSize();
+  const measured = bubbleSize();   // v142: 안내 말풍선도 캐시된 크기로 잰다(매 프레임 측정 제거)
   const bw = measured.w, bh = measured.h;
   // 무대 좌표로 환산한 화면 한계 (사진 없는 모드에서는 무대가 머리글 아래에서 시작한다)
   // 빠른 기능 버튼(#quick-actions)이 위쪽에 있을 때만 그 아래를 말풍선의 위 한계로 삼아
   // 말풍선이 버튼 뒤로 가려지지 않게 한다(v123).
-  let quickBottom = 0;
-  const qa = document.getElementById('quick-actions');
-  if (qa && getComputedStyle(qa).display !== 'none') {
-    const qb = qa.getBoundingClientRect();
-    if (qb.height > 0 && qb.top < innerHeight / 2) quickBottom = qb.bottom + 8;   // v124: 버튼은 아래쪽이라 말풍선 위 한계로 쓰지 않는다
-  }
+  const quickBottom = 0;   // v142: 빠른 기능 버튼은 아래쪽 고정이라 매 프레임 재지 않는다
   const topLimit = Math.max(6, Math.max(safeTop() + 6, quickBottom) - r.top);
   // 말풍선은 화면 안에 붙이고, 사진 바탕에서는 독·검색 위까지만 내려간다.
   const dockLimit = (screenMode() && homePage === 0 && !document.body.classList.contains('folder-open'))
@@ -1694,7 +1713,7 @@ function placeBubble() {
   let bottomLimit = Math.min(innerHeight - r.top - 6 - (keyboardInset > 80 ? keyboardInset + 66 : 0), dockLimit);
   // v133: 입력 중 말풍선이 입력칸을 덮지 않게 입력칸 윗자리까지만 내려간다.
   if (document.body.classList.contains('typing') || document.body.classList.contains('show-ask')) {
-    try { const ar = form.getBoundingClientRect(); if (ar && ar.height > 0) bottomLimit = Math.min(bottomLimit, ar.top - r.top - 10); } catch { /* 그대로 */ }
+    bottomLimit = Math.min(bottomLimit, innerHeight - keyboardInset - 72 - r.top);   // v142: 입력칸 자리 계산으로 대신한다
   }
   // v130: 무대 좌표로 바꿔도 화면 왼쪽·오른쪽 12px 안쪽을 넘지 않는다.
   const leftLimit = 12 - r.left;
@@ -1727,7 +1746,7 @@ function placeBubble() {
   const bodyLeft = visualLeft + W * bScale * 0.20;
   const bodyRight = visualRight - W * bScale * 0.20;
   const bodyTop = visualTop + H * bScale * 0.08;
-  const bodyBottom = visualBottom - H * bScale * 0.16;
+  const bodyBottom = visualBottom - H * bScale * 0.03;   // v142: 발 바로 아래가 알약 자리다
   const cy = visualTop + (H * bScale) * 0.30;   // 말풍선은 머리 옆 높이에 붙는다
   const aboveTop = bodyTop - bh - 6;
   const belowTop = bodyBottom + 6;
@@ -1782,11 +1801,9 @@ function placeBubble() {
     { left: bodyLeft, top: bodyTop, w: bodyRight - bodyLeft, h: bodyBottom - bodyTop }];   // 루나 얼굴도 가리지 않는다
   // v129: 안내 알약은 루나를 따라 움직이므로 캐시된 자리 말고 지금 자리로 다시 잰다.
   // 말풍선이 알약을 덮으면 '텍스트로 말하기'가 가려지므로 겹침에 큰 벌점을 준다.
-  let pillRect = null;
-  if (guidePill && getComputedStyle(guidePill).display !== 'none') {
-    const gp = guidePill.getBoundingClientRect();
-    if (gp.height > 0) pillRect = { left: gp.left - r.left - 4, top: gp.top - r.top - 6, w: gp.width + 8, h: gp.height + 12 };
-  }
+  // v142: 알약 자리는 몸 좌표로 계산한다(매 프레임 실제 측정 제거).
+  const pillW = guidePillW || 150;
+  const pillRect = { left: cx - pillW / 2 - 4, top: bodyBottom + 2, w: pillW + 8, h: 36 };
   const maxTop = Math.max(topLimit, bottomLimit - bh);
   const spots = [
     { kind: 'above', left: clamp(cx - bw / 2, leftLimit, rightLimit), top: clamp(aboveTop, topLimit, maxTop), w: bw, h: bh, fits: fitsAbove },
@@ -1832,7 +1849,7 @@ function placeBubble() {
   if (bubble.style.getPropertyValue('--tail-y') !== tailY) bubble.style.setProperty('--tail-y', tailY);
 }
 function startPet() {
-  const a = area();
+  const a = wanderBand(area(), petProtectedRects());   // v142: 처음부터 폴더 아래 빈자리에서 시작한다
   st.x = clamp((a.minX + a.maxX) / 2, a.minX, Math.max(a.minX, a.maxX));
   st.y = clamp(a.minY + (a.maxY - a.minY) * 0.45, a.minY, Math.max(a.minY, a.maxY));   // 아래쪽 독 앞에서 시작하지 않는다
   st.until = performance.now() + 1500;
@@ -4310,9 +4327,8 @@ let dragGhost = null;
 let carryWasBusy = false;
 let carryLast = null;
 function petScaleNow() {
-  // 기본 크기는 W·H(98×120, 루나 비율)가 정하고, 폴더·앱 보관함에서도 같은 크기를 유지한다.
-  // 잘림 방지는 reachableRange·area의 자리 계산이 맡는다.
-  return 1;
+  // v142: 그림 속 몸이 상자보다 작아 폴더 위에서 작게 떠 보였다. 몸 전체가 보이게 조금 키운다.
+  return 1.16;
 }
 // 저장된 아이콘 그림이 깨져 있으면 실제 아이콘 그림을 덮지 않게 한다.
 function validIconSrc(src) {

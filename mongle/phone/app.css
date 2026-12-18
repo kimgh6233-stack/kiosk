@@ -1503,3 +1503,10 @@ body.typing #pet, body.keyboard-open #pet { z-index: 2; }
   border: 0 !important; outline: 0 !important;
 }
 .live-clock::after { display: none !important; content: none !important; }
+
+/* v142: 루나가 폴더 위에 겹쳐 가려지지 않게 몸을 키우고, 알약 글자가 몸에 겹쳐 가려지지 않게
+   알약을 몸보다 위에 둔다. 말풍선은 머리 옆에서 작게 붙어 폴더를 크게 가리지 않는다. */
+#pet { z-index: 5; }
+#guide-pill { z-index: 9 !important; }
+#bubble { z-index: 8; }
+#bubble.hint { max-width: min(168px, calc(100vw - 24px)); }
