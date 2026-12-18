@@ -118,8 +118,11 @@ main{flex:1;display:flex;flex-direction:column;align-items:center}
 }
 .stage{
   position:relative;
-  width:min(420px,100%);
-  height:clamp(196px, 29vh, 272px);
+  width:min(680px,100%);
+  height:clamp(260px, 36vh, 330px);
+  overflow:hidden;
+  border-radius:28px;
+  background:radial-gradient(circle at 50% 88%, rgba(99,176,141,.20), transparent 58%);
   display:flex;
   align-items:flex-end;
   justify-content:center;
@@ -149,6 +152,7 @@ main{flex:1;display:flex;flex-direction:column;align-items:center}
   filter:blur(2px);
   pointer-events:none;
 }
+.pet-wrap{position:absolute;left:0;top:0;z-index:3;width:132px;display:flex;flex-direction:column;align-items:center;will-change:transform}
 .pet{
   position:relative;
   z-index:2;
@@ -165,10 +169,10 @@ main{flex:1;display:flex;flex-direction:column;align-items:center}
 }
 .pet img{
   display:block;
-  height:clamp(186px, 27.5vh, 258px);
+  height:104px;
   width:auto;
   max-width:78vw;
-  border-radius:32px;
+  border-radius:30px;
   filter:drop-shadow(0 22px 26px rgba(0,0,0,.5)) drop-shadow(0 0 18px rgba(255,154,130,.16));
   pointer-events:none;
   user-select:none;
@@ -176,7 +180,7 @@ main{flex:1;display:flex;flex-direction:column;align-items:center}
 }
 .pet:focus-visible{outline:3px solid var(--gold);outline-offset:4px}
 .pet.boing{animation:boing .6s cubic-bezier(.3,1.5,.5,1)}
-.guide-pill{position:relative;z-index:3;margin-top:8px;padding:9px 18px;border:0;border-radius:999px;background:#182640;color:#fff;font-size:14px;font-weight:700;cursor:pointer;transition:transform .18s ease-out}
+.guide-pill{position:relative;z-index:3;margin-top:5px;white-space:nowrap;padding:9px 18px;border:0;border-radius:999px;background:#182640;color:#fff;font-size:14px;font-weight:700;cursor:pointer;transition:transform .18s ease-out}
 .guide-pill:hover{transform:translateY(-1px)}
 .spark{
   position:absolute;
@@ -196,9 +200,10 @@ main{flex:1;display:flex;flex-direction:column;align-items:center}
 .bubble{
   position:absolute;
   z-index:3;
-  top:-12px;
-  right:max(-4px, calc(50% - 196px));
-  max-width:min(184px, 52vw);
+  bottom:calc(100% + 8px);
+  left:50%;
+  width:max-content;
+  max-width:min(190px, 58vw);
   padding:8px 13px;
   border-radius:16px 16px 16px 5px;
   background:#fff7ea;
@@ -209,14 +214,14 @@ main{flex:1;display:flex;flex-direction:column;align-items:center}
   line-height:1.35;
   box-shadow:0 12px 24px -10px rgba(0,0,0,.55);
   opacity:0;
-  transform:translateY(6px) scale(.95);
+  transform:translate(-50%,6px) scale(.95);
   transform-origin:right bottom;
   transition:opacity .22s ease, transform .22s cubic-bezier(.3,1.4,.5,1);
   pointer-events:none;
   word-break:keep-all;
   text-align:left;
 }
-.bubble.show{opacity:1;transform:none}
+.bubble.show{opacity:1;transform:translate(-50%,0)}
 
 h1{
   margin:10px 0 0;
@@ -726,17 +731,19 @@ footer{
       <span class="spark s3" aria-hidden="true">✦</span>
       <span class="spark s4" aria-hidden="true">✦</span>
       <div class="floor" aria-hidden="true"></div>
-      <div class="bubble" id="bubble" role="status" aria-live="polite"></div>
-      <button class="pet" id="pet" type="button" aria-label="대표 대파 AI 동치미에게 인사해 보기">
-        <img src="icon.png?v=dongchimi-20261218" width="512" height="512" alt="대표 대파 AI 동치미" fetchpriority="high" decoding="async">
-      </button>
+      <div class="pet-wrap" id="pet-wrap">
+        <div class="bubble" id="bubble" role="status" aria-live="polite"></div>
+        <button class="pet" id="pet" type="button" aria-label="대표 대파 AI 동치미에게 인사해 보기">
+          <img src="icon.png?v=dongchimi-20261218" width="512" height="512" alt="대표 대파 AI 동치미" fetchpriority="high" decoding="async">
+        </button>
+        <button class="guide-pill" id="guide-pill" type="button">• 텍스트로 말하기</button>
+      </div>
     </div>
 
     <h1 id="hero-title">
       <span class="l1">내 화면에 살아 숨 쉬는</span>
       <b>AI 친구, 동치미</b>
     </h1>
-    <button class="guide-pill" id="guide-pill" type="button">• 텍스트로 말하기</button>
     <p class="sub">대표 대파 AI는 동치미예요. 저를 찌르면 반응하고, 두 번 터치하면 듣고, 아래 알약을 누르면 텍스트로 말할 수 있어요.</p>
 
 
@@ -1176,8 +1183,47 @@ footer{
     pet.classList.add('boing');
     say(lines[lineIdx++ % lines.length], 1800);
   });
+  var stage=$('stage'), wrap=$('pet-wrap');
+  var px=0, py=0, tx=0, ty=0, lastMove=0, moving=false;
+  function place(){
+    var sw=stage.clientWidth, sh=stage.clientHeight;
+    px=Math.max(4,Math.min(sw-136,px)); py=Math.max(58,Math.min(sh-158,py));
+    wrap.style.transform='translate3d('+px+'px,'+py+'px,0)';
+  }
+  function chooseTarget(){
+    var sw=stage.clientWidth, sh=stage.clientHeight;
+    tx=8+Math.random()*Math.max(10,sw-148);
+    ty=64+Math.random()*Math.max(10,sh-226);
+    moving=true;
+  }
+  function tick(now){
+    if(!document.hidden && !window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+      if(!moving && now-lastMove>2600){ chooseTarget(); }
+      if(moving){
+        var dx=tx-px, dy=ty-py, dist=Math.hypot(dx,dy);
+        if(dist<3){ moving=false; lastMove=now; }
+        else{
+          var step=Math.min(dist, dist>180?3.2:1.7);
+          px+=dx/dist*step; py+=dy/dist*step;
+          pet.style.transform='scaleX('+(dx<0?-1:1)+') translateY('+(-Math.abs(Math.sin(now/130))*4)+'px)';
+          place();
+        }
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+  function centerPet(){ px=(stage.clientWidth-132)/2; py=Math.max(64,stage.clientHeight-176); place(); }
+  centerPet(); window.addEventListener('resize',function(){ centerPet(); });
+  requestAnimationFrame(tick);
+  stage.addEventListener('pointerdown',function(e){
+    if(e.target.closest('button')) return;
+    var r=stage.getBoundingClientRect();
+    tx=Math.max(4,Math.min(stage.clientWidth-136,e.clientX-r.left-66));
+    ty=Math.max(58,Math.min(stage.clientHeight-158,e.clientY-r.top-52));
+    moving=true;
+  });
   pet.addEventListener('dblclick', function(){
-    say('앱에서는 두 번 터치하면 바로 듣고 대답해요.', 2600);
+    say('네! 듣고 있어요. 앱에서는 두 번 터치하면 바로 듣고 대답해요.', 3200);
   });
   $('guide-pill').addEventListener('click', function(){
     say('앱에서는 여기에 써서 말해 주세요. 교통·날씨·5분 타이머·검색·도움말도 바로 위에 있어요.', 4200);
