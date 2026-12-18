@@ -23,14 +23,14 @@
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="동치미">
   <meta name="twitter:image" content="https://kimgh6233-stack.github.io/kiosk/mongle/phone/icon-512.png">
-  <link rel="manifest" href="manifest.webmanifest?v=162">
-  <link rel="icon" type="image/png" sizes="180x180" href="icon-180.png?v=162">
-  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v=162">
+  <link rel="manifest" href="manifest.webmanifest?v=163">
+  <link rel="icon" type="image/png" sizes="180x180" href="icon-180.png?v=163">
+  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v=163">
   <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
   <link rel="apple-touch-icon-precomposed" sizes="180x180" href="icon-180.png">
   <title>동치미</title>
   <meta name="claude:search" content="휴대폰 화면을 돌아다니는 캐릭터가 있는 동치미 앱. 앱 이름을 말하거나 입력하면 루나가 그 아이콘 자리로 가서 앱을 열어 주고, 표정이 여섯 가지로 바뀐다. 은결 고양이 루나가 청록 망토를 입었다. 데스크 펫, 음성 비서와 비슷한 장난감.">
-  <link rel="stylesheet" href="app.css?v=162">
+  <link rel="stylesheet" href="app.css?v=163">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -38,7 +38,7 @@
     // 옛 캐시·서비스 워커가 옛 화면을 주면 새 코드가 안 뜬다.
     // app.js보다 먼저 최신 버전을 확인해 다르면 캐시를 비우고 강제로 새로 받는다(세 번까지).
     (function () {
-      var CURRENT = 162; // v162: 사진·시계 아이콘이 검게 깨지지 않게 선명한 그림을 먼저 쓰고, 끌던 그림이 겹쳐 남지 않게 하며, 터치한 곳까지 더 빠르게 간다
+      var CURRENT = 163; // v163: 루나는 네 발로 걷고 뛰며 발이 자연스럽게 교차하고, 도착하면 두 발로 서서 안내한다
       // app.js가 이 약속을 보고, 새 버전으로 갈아타는 중이면 옛 코드가 마이크를 켜지 않게 기다린다.
       window.__dongchimiUpdateChecking = true;   // 확인이 끝날 때까지 마이크를 켜지 않는다(주황 점 방지)
       window.__dongchimiUpdateCheck = new Promise(function (resolve) {
@@ -255,7 +255,7 @@
       </div>
 
 
-      <p class="hint">아이콘을 누르면 캐릭터가 빠르게 가서 열어 줘요. 폴더를 누르면 크게 열리고, 날짜 위젯은 캘린더로, 시간 위젯은 시계로 연결해요. 빈 곳을 누르면 루나가 그쪽으로 가서 톡 치고 머물고, 루나를 두 번 누르면 그 자리에서 한 번 듣고, 4초 이상 꾹 누르면 설정이 열려요. 루나는 만세·손 핥기·앉기·점프·두리번거리기·하품·기지개·손 흔들기를 스스로 해요. 마이크는 기본으로 꺼져 있어요.</p>
+      <p class="hint">아이콘을 누르면 캐릭터가 빠르게 가서 열어 줘요. 폴더를 누르면 크게 열리고, 날짜 위젯은 캘린더로, 시간 위젯은 시계로 연결해요. 빈 곳을 누르면 루나가 그쪽으로 가서 톡 치고 머물고, 루나를 두 번 누르면 그 자리에서 한 번 듣고, 4초 이상 꾹 누르면 설정이 열려요. 루나는 네 발로 걷고 뛰다가 도착하면 두 발로 서서 안내해요. 만세·손 핥기·앉기·점프·두리번거리기·하품·기지개·손 흔들기도 스스로 해요. 마이크는 기본으로 꺼져 있어요.</p>
       <div class="quick-actions" aria-label="빠른 설정">
         <button class="file-btn primary" type="button" data-file-target="shot-file">사진 넣기</button>
         <button class="file-btn" type="button" data-file-target="video-file">영상 넣기</button>
@@ -394,7 +394,7 @@
     </div>
   </section>
 
-  <script defer src="bg-video-data.js?v=162"></script>
-  <script type="module" src="app.js?v=162"></script>
+  <script defer src="bg-video-data.js?v=163"></script>
+  <script type="module" src="app.js?v=163"></script>
 </body>
 </html>

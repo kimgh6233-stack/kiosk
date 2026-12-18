@@ -1,6 +1,7 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
 import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, parseDailyChat, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, nearbyTransitUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=155';
 import { FACE_3D } from './faces3d.js?v=155';
+import { QUAD_FRAMES } from './quad.js?v=163';
 
 // 공통 대파 AI 모델: 루나와 은리는 같은 움직임·표정·자율 행동을 쓰고,
 // 대표 캐릭터는 루나(은결 고양이)·고유번호 000001이다.
@@ -161,6 +162,19 @@ const VIEWS_EARLY = ['front', 'front_left_45', 'sideLeft', 'back_left_45', 'back
   };
   setTimeout(() => { if (window.requestIdleCallback) requestIdleCallback(step, { timeout: 4000 }); else step(); }, 5000);   // v147: 첫 움직임이 자리 잡은 뒤에 시작한다
 })();
+// v163: 네 발 그림도 한꺼번에 풀지 않고, 멈춰 있을 때 한 장씩 미리 풀어 둔다.
+(function preloadQuadSlowly() {
+  const srcs = Object.values(QUAD_FRAMES).flat();
+  let i = 0;
+  const step = () => {
+    if (i >= srcs.length) return;
+    if (typeof st !== 'undefined' && (st.mode === 'walk' || st.jump)) { setTimeout(step, 700); return; }
+    const im = new Image(); im.src = srcs[i++];
+    const next = () => setTimeout(step, 350);
+    if (im.decode) im.decode().then(next, next); else next();
+  };
+  setTimeout(step, 2500);
+})();
 let faceImg = document.createElement('img');
 faceImg.className = 'mongle-img';
 faceImg.alt = ''; faceImg.draggable = false;
@@ -171,6 +185,7 @@ let faceImgFailed = false;
 const brokenFaceKeys = new Set();   // 깨진 표정·45도 그림만 따로 기억한다
 faceImg.onerror = () => {
   const brokenKey = faceImg && faceImg.dataset.key;
+  if (brokenKey && brokenKey.startsWith('quad-')) { quadBroken = true; applyPetImage(); return; }   // 네 발 그림이 깨지면 두 발 그림으로 돌아간다
   if (brokenKey) brokenFaceKeys.add(brokenKey);
   if (brokenKey && brokenKey !== 'idle' && !brokenFaceKeys.has('idle')) { applyPetImage(); return; }
   faceImgFailed = true; faceImgActive = false;   // 기본 그림까지 깨지면 빈 몸으로 두지 않고 안내만 남긴다
@@ -425,8 +440,39 @@ function reversePenalty(dot, sinceMs) {
   const fresh = sinceMs < 9000 ? 1 : sinceMs < 20000 ? 0.45 : 0.15;
   return Math.round((2600 + (-dot - 0.2) * 9000) * fresh);
 }
+// v163: 루나는 고양이라 이동할 때는 네 발로 걷고 뛰고, 도착해 안내·대화할 때는
+// 두 발로 서서 말한다. 네 발 박자는 이동한 거리로 넘겨 발이 땅에서 미끄러지지 않게 한다.
+let quadFrame = 0, quadDist = 0, quadLastX = null, quadLastY = null, petImageSig = '', quadBroken = false;
+function quadMoving() {
+  try {
+    return typeof st !== 'undefined' && !!st
+      && (st.mode === 'walk' || !!st.jump || (typeof blockTrip !== 'undefined' && !!blockTrip));
+  } catch { return false; }
+}
+function quadImage() {
+  if (quadBroken || !quadMoving()) return null;
+  const pace = st.jump ? 2 : (st.pace || 0);
+  let view = currentView, mirror = false;
+  if (view === 'sideLeft') { view = 'sideRight'; mirror = true; }
+  else if (view === 'front_left_45') { view = 'front_right_45'; mirror = true; }
+  else if (view === 'back_left_45') { view = 'back_right_45'; mirror = true; }
+  const setName = (view === 'sideRight' && pace >= 2) ? 'sideRightRun' : view;
+  const frames = QUAD_FRAMES[setName];
+  if (!frames || !frames.length) return null;
+  const frame = ((quadFrame % frames.length) + frames.length) % frames.length;
+  return { src: frames[frame], mirror, key: 'quad-' + setName + '-' + frame };
+}
 function applyPetImage() {
   if (!faceImg) return;
+  const quad = quadImage();
+  if (quad) {
+    faceImg.dataset.key = quad.key;
+    faceImg.style.transform = quad.mirror ? 'scaleX(-1)' : '';
+    if (faceImg.getAttribute('src') !== quad.src) faceImg.src = quad.src;
+    faceImg.style.display = '';
+    petImageSig = quad.key + (quad.mirror ? '-m' : '');
+    return;
+  }
   const key = currentView === 'front' ? currentFace : currentView;
   const available = Object.keys(FACE_3D).filter((k) => FACE_3D[k] && !brokenFaceKeys.has(k));
   const resolved = resolveViewImage(key, available);
@@ -436,6 +482,23 @@ function applyPetImage() {
   faceImg.style.transform = resolved.mirror ? 'scaleX(-1)' : '';
   if (src && faceImg.getAttribute('src') !== src) faceImg.src = src;
   faceImg.style.display = '';
+  petImageSig = 'stand-' + currentView + '-' + currentFace;
+}
+function updateQuadFrame() {
+  if (typeof st === 'undefined' || !st) return;
+  if (quadLastX === null) { quadLastX = st.x; quadLastY = st.y; }
+  const moved = Math.hypot(st.x - quadLastX, st.y - quadLastY);
+  quadLastX = st.x; quadLastY = st.y;
+  if (quadMoving() && moved > 0 && moved < 40) {
+    // 발 교차 박자를 속도가 아니라 이동 거리에 맞춘다. 가까우면 천천히,
+    // 빠르게 뛸 때는 갤럽 그림이 그만큼 빨리 넘어가 발이 미끄러지지 않는다.
+    const stepPx = st.jump || (st.pace || 0) >= 2 ? 30 : (st.pace || 0) === 1 ? 24 : 19;
+    quadDist += moved;
+    while (quadDist >= stepPx) { quadDist -= stepPx; quadFrame = (quadFrame + 1) % 4; }
+  }
+  const quad = quadImage();
+  const sig = quad ? quad.key + (quad.mirror ? '-m' : '') : 'stand-' + currentView + '-' + currentFace;
+  if (sig !== petImageSig) applyPetImage();
 }
 // v143: 큰 방향 그림을 한꺼번에 미리 열면 아이폰 메모리가 눌려 움직임이 끊긴다. 필요한 그림만 쓴다.
 function setView(view) {
@@ -1422,7 +1485,7 @@ function tickFrame(now) {
           bodyTilt += g.dirX * sp.tilt * 0.45 * e;
         } else if (p < airEnd) {                      // 공중: 이때만 전진한다(뛰기는 공중 비율이 가장 길다)
           const q = (p - crouchEnd) / sp.air;
-          lift = Math.sin(Math.PI * q) * sp.lift;
+          lift = Math.sin(Math.PI * q) * sp.lift * (paceIdx === 2 ? 0.45 : 0.32);   // v163: 네 발 걸음이라 몸은 살짝만 오르내리고 다리가 교차한다
           const stretch = Math.sin(Math.PI * q);
           sy *= 1 + sp.stretch * stretch; sx *= 1 - sp.stretch * 0.66 * stretch;
           bodyTilt += g.dirX * sp.tilt * stretch;
@@ -1624,6 +1687,7 @@ function tickFrame(now) {
     else if (currentFace === 'think') { bodyTilt += Math.sin(now / 640) * 2.8; swayX += Math.sin(now / 640) * 1.6; }
     else if (currentFace === 'listen') { bodyTilt += Math.sin(now / 420) * 1.8; lift += Math.abs(Math.sin(now / 420)) * 1.4; }
   }
+  updateQuadFrame();   // v163: 이동 중 네 발 박자·도착 뒤 두 발 자세 전환
   const targetScale = petScaleNow();
   displayScale = displayScale === null ? targetScale
     : displayScale + (targetScale - displayScale) * Math.min(1, dt * 10);
