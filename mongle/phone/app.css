@@ -1580,3 +1580,10 @@ body.folder-open #pet { z-index: 4; }
 #bubble { z-index: 9; }
 #guide-pill { z-index: 7; }
 body.folder-open #guide-pill { z-index: 3; }
+
+/* v177: 살아 있는 기본 1묶음 — 폴더 열림 중 겹침 차단, 쓰담 메뉴 축소 */
+body.folder-open #bubble:not(.has-field),
+body.folder-open #guide-pill,
+body.folder-open #quick-actions { display: none !important; }
+#bubble.has-actions { max-width: min(196px, calc(100vw - 24px)); }
+#bubble-actions button { min-height: 32px; font-size: 12.5px; }

@@ -625,7 +625,7 @@ let settingsHintUntil = 0;
 let nextSettingsHintAt = Date.now() + 45000;   // 설정 안내는 가끔만, 90초에 한 번 6초만 보여 준다
 function showHintBubble() {
   clearTimeout(hintTimer);
-  try { if (document.hidden || sensitiveFolderOpen() || overlayOpen() || hearing() || st.busy || st.mode === 'walk' || st.jump || pending || picking || learning || scrollDodge.active) return; } catch { return; }   // v167: 이동 중 안내 말풍선이 알약과 겹치지 않게
+  try { if (document.hidden || document.body.classList.contains('folder-open') || sensitiveFolderOpen() || overlayOpen() || hearing() || st.busy || st.mode === 'walk' || st.jump || pending || picking || learning || scrollDodge.active) return; } catch { return; }   // v177: 폴더가 열리면 안내 말풍선도 조용히 숨는다
   // v133: 자판으로 입력하는 동안에는 안내 말풍선이 입력칸 위로 떠오르지 않는다.
   if (document.body.classList.contains('typing') || document.body.classList.contains('show-ask')
       || document.body.classList.contains('keyboard-open')
@@ -647,7 +647,7 @@ function say(text, { ms = 0, actions = [], speak = true, field = null, img = '',
   clearTimeout(hintTimer); bubble.classList.remove('hint');
   // 금융·결제·비밀번호 폴더에서는 말풍선을 띄우지 않는다.
   // 사용자가 직접 연 이름 입력칸(field)만 예외로 둔다.
-  try { if (!field && sensitiveFolderOpen()) { hideBubble(); return; } } catch { /* 초기화 전이면 그대로 진행 */ }
+  try { if (!field && (sensitiveFolderOpen() || document.body.classList.contains('folder-open'))) { hideBubble(); return; } } catch { /* 초기화 전이면 그대로 진행 */ }   // v177: 폴더 열림 중에는 이름 입력칸 말고 말풍선을 띄우지 않는다
   const bubbleWasShown = bubble.classList.contains('show') && bubbleText.textContent !== text;
   bubbleText.textContent = text;
   bubbleActions.innerHTML = '';
@@ -6166,10 +6166,26 @@ folderOverlay.addEventListener('click', (e) => {
 // 폴더 칸을 눌렀을 때: 실제 아이폰처럼 크게 펼쳐서 안의 아이콘을 누를 수 있게 한다.
 async function folderNotice(pt, r = 52, folder = null) {
   const found = folder || folderAt(pt.x, pt.y);
-  if (found) { openFolder(found, pt); return; }
-  const cell = homeCellAt(pt.x, pt.y, innerWidth, shotH());
-  if (cell && folderAppsAt(cell.key).length) {
-    openFolder({ ...cell, center: { x: cell.x * innerWidth, y: cell.y * shotH() }, minis: [], knownDock: false, seed: seedFolderFor(cell.key) }, pt);
+  const cell = found ? null : homeCellAt(pt.x, pt.y, innerWidth, shotH());
+  const targetFolder = found || (cell && folderAppsAt(cell.key).length
+    ? { ...cell, center: { x: cell.x * innerWidth, y: cell.y * shotH() }, minis: [], knownDock: false, seed: seedFolderFor(cell.key) }
+    : null);
+  if (targetFolder) {
+    // v177: 폴더가 먼저 열리고 루나가 뒤늦게 따라오지 않게, 도착해 톡 치는 느낌 뒤에 연다.
+    // 답답하게 늦지 않게 최대 900ms만 기다리고, 새 폴더 터치가 오면 옛 도착을 버린다.
+    const seq = ++iconTapSeq;
+    closeKeyboard(); hideBubble();
+    const reach = reachableRange();
+    const tx = clamp(pt.x - W / 2, reach.minX, Math.max(reach.minX, reach.maxX));
+    const ty = clamp(pt.y + 28, reach.minY, Math.max(reach.minY, reach.maxY));
+    const dist = Math.hypot(tx - st.x, ty - st.y);
+    if (dist > 18) await Promise.race([travelTo(tx, ty, { noFly: true }), wait(900)]);
+    if (seq !== iconTapSeq) return;
+    ripple(pt.x, pt.y); tapPulse(pt, 34); st.bonk = performance.now() + 140;
+    setFace('happy', 900);
+    await wait(120);
+    if (seq !== iconTapSeq) return;
+    openFolder(targetFolder, pt);
     return;
   }
   if (cell) return;
@@ -6369,7 +6385,7 @@ function careHold(ms) {
   placeStayUntil = Math.max(placeStayUntil, performance.now() + ms);
 }
 function carePet(kind) {
-  if (pending || picking || learning) return;
+  if (pending || picking || learning || document.body.classList.contains('folder-open') || overlayOpen() || hearing()) return;
   danceUntil = 0;
   if (kind === 'stroke') {
     careHold(3200); setFace('happy', 2800);
@@ -6393,10 +6409,10 @@ function carePet(kind) {
 }
 function reactPet() {
   danceUntil = 0;   // 눌렀다고 춤추지 않는다. 서서 반응만 한다
-  if (pending || picking || learning) return;
+  if (pending || picking || learning || document.body.classList.contains('folder-open') || overlayOpen() || hearing()) return;
   setFace('happy', 1400);
   say('쓰담쓰담해 주실래요?', {
-    ms: 6000, speak: false,
+    ms: 4500, speak: false,
     actions: [
       { label: '쓰담쓰담', run: () => carePet('stroke') },
       { label: '🍚 밥 주기', run: () => carePet('feed') },
@@ -6475,7 +6491,7 @@ function listenPet() {
 let pokeCount = 0, liftState = null, dizzyUntil = 0;
 const POKE_LINES = ['앗, 간지러워요!', '왜 찔러요?', '건들지 마세요…', '히히, 그만요!'];
 function pokePet() {
-  if (sensitiveFolderOpen() || overlayOpen() || hearing()) return;
+  if (sensitiveFolderOpen() || document.body.classList.contains('folder-open') || overlayOpen() || hearing()) return;
   pokeCount += 1;
   st.bonk = performance.now() + 180;
   setFace(pokeCount % 3 === 0 ? 'surprised' : 'happy', 1100);
@@ -6485,13 +6501,14 @@ function pokePet() {
 function dropPet() {
   const a = autonomousArea();
   const tx = clamp(st.x, a.minX, Math.max(a.minX, a.maxX));
-  const ty = clamp(Math.max(st.y, a.minY), a.minY, Math.max(a.minY, a.maxY));
+  const ty = clamp(Math.max(st.y, a.minY), a.minY, Math.max(a.minY, a.maxY));   // v177: 옆으로 날지 않고 곧게 떨어진다
   document.body.classList.remove('carrying');
   dizzyUntil = performance.now() + 1900;
   setFace('surprised', 1900);
   say('어질어질해요… ✦', { ms: 1900, speak: false });
-  if (Math.hypot(tx - st.x, ty - st.y) > 6) jumpTo(tx, ty, 8, 380);   // 낙하는 짧고 곧게, 비틀림 없이
-  else { st.mode = 'rest'; st.until = performance.now() + 1900; }
+  const fall = Math.hypot(tx - st.x, ty - st.y);
+  if (fall > 6) jumpTo(tx, ty, 2, Math.round(clamp(220 + fall * 1.1, 240, 520))).then(() => { st.bonk = performance.now() + 220; });   // 낙하는 짧고 곧게, 착지 반동만
+  else { st.bonk = performance.now() + 220; st.mode = 'rest'; st.until = performance.now() + 1900; }
   placeStayUntil = performance.now() + 2200;
 }
 pet.addEventListener('pointerdown', (e) => {
