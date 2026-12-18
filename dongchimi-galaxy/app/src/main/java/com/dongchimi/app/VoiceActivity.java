@@ -209,14 +209,15 @@ public class VoiceActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        root.setPadding(dp(16), dp(16), dp(16), dp(28));
-        root.setBackground(null);
+        root.setPadding(dp(12), dp(12), dp(12), dp(16));
+        // 4.91: 뒤 시작 화면 글자가 비쳐 겹치지 않게 어둡게 가립니다.
+        root.setBackgroundColor(Color.argb(178, 18, 24, 34));
         root.setOnClickListener(v -> finish());
 
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setPadding(dp(12), dp(8), dp(14), dp(8));
+        card.setPadding(dp(10), dp(8), dp(12), dp(8));
         CharacterStore.Character character = CharacterStore.saved(this);
         // 뒤 글자와 겹쳐 보이지 않게 카드 배경을 또렷하게 깝니다.
         GradientDrawable cardBg = new GradientDrawable();
@@ -232,7 +233,7 @@ public class VoiceActivity extends Activity {
         CharacterStore.applyCharacter(pet, character, R.drawable.listen);
         pet.setContentDescription(character == null
                 ? NameStore.name(this) : NameStore.name(this) + " · " + character.name);
-        card.addView(pet, new LinearLayout.LayoutParams(dp(54), dp(94)));
+        card.addView(pet, new LinearLayout.LayoutParams(dp(40), dp(64)));
 
         LinearLayout texts = new LinearLayout(this);
         texts.setOrientation(LinearLayout.VERTICAL);
@@ -241,14 +242,14 @@ public class VoiceActivity extends Activity {
         status.setTextIsSelectable(false);
         status.setLongClickable(false);
         status.setText("듣고 있어요. 말해 주세요.");
-        status.setTextSize(18);
+        status.setTextSize(16);
         status.setTextColor(Color.rgb(60, 40, 35));
         status.setBackground(null);
         texts.addView(status);
         heardView = new TextView(this);
         heardView.setTextIsSelectable(false);
         heardView.setLongClickable(false);
-        heardView.setTextSize(18);
+        heardView.setTextSize(15);
         heardView.setTextColor(Color.rgb(200, 90, 80));
         heardView.setPadding(0, dp(6), 0, 0);
         heardView.setVisibility(View.GONE);
@@ -275,7 +276,14 @@ public class VoiceActivity extends Activity {
         micSettingsButton.setVisibility(View.GONE);
         textInput = new EditText(this);
         textInput.setHint("여기에 써서 말해 주세요");
-        textInput.setTextSize(18);
+        textInput.setTextSize(17);
+        textInput.setMinHeight(dp(52));
+        textInput.setPadding(dp(14), dp(8), dp(14), dp(8));
+        GradientDrawable inputBg = new GradientDrawable();
+        inputBg.setColor(Color.WHITE);
+        inputBg.setCornerRadius(dp(26));
+        inputBg.setStroke(dp(1), Color.rgb(190, 205, 190));
+        textInput.setBackground(inputBg);
         textInput.setSingleLine(true);
         textInput.setFocusable(true);
         textInput.setFocusableInTouchMode(true);
@@ -293,13 +301,13 @@ public class VoiceActivity extends Activity {
             q.setText(label);
             q.setAllCaps(false);
             q.setLongClickable(false);
-            q.setTextSize(13);
+            q.setTextSize(12);
             q.setTextColor(Color.WHITE);
             GradientDrawable qbg = new GradientDrawable();
             qbg.setColor(Color.rgb(24, 38, 64));
             qbg.setCornerRadius(dp(24));
             q.setBackground(qbg);
-            q.setMinHeight(dp(44));
+            q.setMinHeight(dp(40));
             q.setPadding(dp(8), 0, dp(8), 0);
             LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(
                     0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
@@ -337,16 +345,27 @@ public class VoiceActivity extends Activity {
             handleHeard(list);
         });
         textSubmitButton.setVisibility(View.GONE);
-        texts.addView(textSubmitButton);
-        texts.addView(retryButton);
+        // 4.91: 큰 버튼을 세로로 쌓지 않고 한 줄로 줄여 키보드에 덮이지 않게 합니다.
+        LinearLayout actionRow = new LinearLayout(this);
+        actionRow.setOrientation(LinearLayout.HORIZONTAL);
+        actionRow.setGravity(Gravity.CENTER);
+        for (Button action : new Button[]{textSubmitButton, retryButton, closeButton}) {
+            action.setTextSize(15);
+            action.setMinHeight(dp(48));
+            LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            alp.setMargins(dp(2), dp(8), dp(2), 0);
+            action.setLayoutParams(alp);
+            actionRow.addView(action);
+        }
+        texts.addView(actionRow);
         texts.addView(micSettingsButton);
-        texts.addView(closeButton);
         card.addView(texts, new LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
         int screenW = getResources().getDisplayMetrics().widthPixels;
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                Math.max(dp(120), Math.min(screenW - dp(32), dp(380))),
+                Math.max(dp(120), Math.min(screenW - dp(24), dp(560))),
                 LinearLayout.LayoutParams.WRAP_CONTENT);
         root.addView(card, lp);
         setContentView(root);
@@ -838,8 +857,8 @@ public class VoiceActivity extends Activity {
         status.setText("텍스트로 말하기");
         heardView.setTextSize(16);
         heardView.setText(directText
-                ? "여기에 써서 말해 주세요. 닫으려면 ✕ 닫기를 누르거나 바깥을 눌러 주세요."
-                : "말을 잘 못 들었어요. 아래에 써 주시면 바로 해 드릴게요.");
+                ? "여기에 써서 말해 주세요."
+                : "말을 잘 못 들었어요. 아래에 써 주세요.");
         heardView.setVisibility(View.VISIBLE);
         CharacterStore.applyCharacter(pet, CharacterStore.saved(this), R.drawable.think);
         if (quickRow != null) quickRow.setVisibility(View.VISIBLE);
