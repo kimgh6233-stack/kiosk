@@ -1481,3 +1481,9 @@ body.show-ask #ask-input, body.typing #ask-input { pointer-events: auto !importa
   overflow-wrap: break-word;
 }
 #guide-pill { z-index: 9 !important; opacity: 1; visibility: visible; }
+
+/* v133: 자판 입력 중에는 안내 말풍선이 입력칸을 가리지 않고, 입력줄이 가장 위에 있다.
+   한글 조합 보호(선택 해제 금지)는 app.js가 맡는다. */
+body.typing #bubble.hint, body.show-ask #bubble.hint, body.keyboard-open #bubble.hint { display: none !important; }
+#ask { z-index: 60; }
+body.typing #pet, body.keyboard-open #pet { z-index: 2; }

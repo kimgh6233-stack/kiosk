@@ -121,6 +121,7 @@ function openAsk() {
   // 아이콘 자리 안내·고르기 중에는 입력창이 아이콘을 가리면 안 된다
   if (document.body.classList.contains('wait-tap') || document.body.classList.contains('picking')) return false;
   document.body.classList.add('show-ask');
+  try { hideHintBubble(); } catch { /* 초기화 전이면 그대로 */ }
   try { invalidateLayoutCache(); } catch { /* 초기화 전이면 그대로 */ }
   // 두 번 누른 손가락 동작 안에서 바로 초점을 줘야 아이폰 키보드가 올라온다
   input.focus();
@@ -485,6 +486,10 @@ let hintTimer = null;
 function showHintBubble() {
   clearTimeout(hintTimer);
   try { if (document.hidden || sensitiveFolderOpen() || overlayOpen() || hearing() || st.busy || pending || picking || learning || scrollDodge.active) return; } catch { return; }
+  // v133: 자판으로 입력하는 동안에는 안내 말풍선이 입력칸 위로 떠오르지 않는다.
+  if (document.body.classList.contains('typing') || document.body.classList.contains('show-ask')
+      || document.body.classList.contains('keyboard-open')
+      || (document.activeElement && document.activeElement.closest && document.activeElement.closest('input, textarea, [contenteditable]'))) return;
   if (bubble.classList.contains('show') && !bubble.classList.contains('hint')) return;
   bubbleText.textContent = HINT_BUBBLE;
   bubbleActions.innerHTML = ''; bubbleImg.hidden = true;
@@ -1546,8 +1551,12 @@ function tickFrame(now) {
   lift = Math.max(lift, -Math.max(0, bottomRoom));
   st.pageOffsetY = (st.pageOffsetY || 0) * 0.88;
   if (Math.abs(st.pageOffsetY) < 0.1) st.pageOffsetY = 0;
-  if (keyboardInset > 80 && !document.body.classList.contains('folder-open') && !overlayOpen()) {
-    const targetY = Math.max(safeTop() + 54, innerHeight - keyboardInset - H - 76);
+  if ((keyboardInset > 80 || document.body.classList.contains('typing') || document.body.classList.contains('show-ask'))
+      && !document.body.classList.contains('folder-open') && !overlayOpen()) {
+    // v133: 입력칸 실제 윗자리보다 위로 비켜나 자판·입력칸 뒤에 숨지 않는다.
+    let askTop = innerHeight - keyboardInset - 58;
+    try { const ar = form.getBoundingClientRect(); if (ar && ar.height > 0) askTop = ar.top; } catch { /* 입력칸을 못 재면 키보드 높이로 본다 */ }
+    const targetY = Math.max(safeTop() + 54, Math.min(innerHeight - keyboardInset - H - 76, askTop - H - 14));
     if (st.y > targetY) st.y += (targetY - st.y) * Math.min(1, dt * 7);
     if (st.ty > targetY) st.ty = targetY;
   }
@@ -1681,7 +1690,11 @@ function placeBubble() {
   // 말풍선은 화면 안에 붙이고, 사진 바탕에서는 독·검색 위까지만 내려간다.
   const dockLimit = (screenMode() && homePage === 0 && !document.body.classList.contains('folder-open'))
     ? dockSearchTop() - r.top - 6 : Infinity;
-  const bottomLimit = Math.min(innerHeight - r.top - 6 - (keyboardInset > 80 ? keyboardInset + 66 : 0), dockLimit);
+  let bottomLimit = Math.min(innerHeight - r.top - 6 - (keyboardInset > 80 ? keyboardInset + 66 : 0), dockLimit);
+  // v133: 입력 중 말풍선이 입력칸을 덮지 않게 입력칸 윗자리까지만 내려간다.
+  if (document.body.classList.contains('typing') || document.body.classList.contains('show-ask')) {
+    try { const ar = form.getBoundingClientRect(); if (ar && ar.height > 0) bottomLimit = Math.min(bottomLimit, ar.top - r.top - 10); } catch { /* 그대로 */ }
+  }
   // v130: 무대 좌표로 바꿔도 화면 왼쪽·오른쪽 12px 안쪽을 넘지 않는다.
   const leftLimit = 12 - r.left;
   const rightLimit = Math.max(leftLimit, innerWidth - 12 - bw - r.left);
@@ -6003,6 +6016,12 @@ for (const ev of ['touchstart', 'touchmove']) {
   }, { passive: false });
 }
 document.addEventListener('selectionchange', () => {
+  // v133: 입력칸에 초점이 있거나 한글 조합 중이면 선택을 절대 건드리지 않는다.
+  // 아이폰에서는 입력칸 안 선택이 문서 선택으로 보일 수 있어, 지우면 조합이 끊겨
+  // 첫 자음(ㅁ) 뒤로 글자가 이어지지 않는다.
+  const ae = document.activeElement;
+  if (document.body.classList.contains('typing') || document.body.classList.contains('composing')
+      || (ae && ae.closest && ae.closest('input, textarea, [contenteditable]'))) return;
   try {
     const sel = document.getSelection && document.getSelection();
     const anchor = sel && sel.anchorNode;
@@ -6034,8 +6053,8 @@ document.addEventListener('click', (e) => {
 micBtn.addEventListener('click', (e) => { if (!e.isTrusted) return; wakeBlocked = false; closeKeyboard(); listen(); });   // 버튼도 한 번 듣기만, 계속 듣기 무장 없음
 let askComposing = false;
 let searchAskMode = false;   // v131: 검색 버튼으로 연 자판은 입력한 것을 검색으로 이어 준다
-input.addEventListener('compositionstart', () => { askComposing = true; });
-input.addEventListener('compositionend', () => { askComposing = false; });
+input.addEventListener('compositionstart', () => { askComposing = true; document.body.classList.add('composing'); });
+input.addEventListener('compositionend', () => { askComposing = false; document.body.classList.remove('composing'); });
 form.addEventListener('submit', (e) => {
   e.preventDefault();
   if (askComposing || e.isComposing) return; // 한글 조합 중에는 글자를 지우거나 보내지 않는다
@@ -6064,7 +6083,7 @@ document.querySelectorAll('#quick-actions [data-quick], #quick-actions [data-qui
       input.placeholder = '검색할 것을 입력해 주세요';
       input.setAttribute('enterkeyhint', 'search');
       setFace('listen', 2600);
-      say('무엇을 검색할까요? 자판으로 입력해 주세요.', { ms: 4200 });
+      hideHintBubble();   // v133: 안내 말풍선이 입력칸을 가리지 않게 먼저 치운다
       openAsk();   // 누른 동작 안에서 바로 초점을 줘야 아이폰 자판이 올라온다
       return;
     }
@@ -7272,11 +7291,13 @@ async function askSlotName(sl, tapPt = null) {
 // 화면이 확대되거나 밀리지 않게 (두 번 탭 확대·두 손가락 확대·끌기 막기). 설정 창 안 스크롤만 허용
 for (const ev of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
 document.addEventListener('touchmove', (e) => {
+  if (document.body.classList.contains('typing') || document.body.classList.contains('composing')) return;   // v133: 자판 입력 중에는 막지 않는다
   if ((e.touches.length > 1 || !e.target.closest('.sheet, #page-overlay, .folder-panel, .onboarding-card, #ask, input, textarea, select, [contenteditable]')) && !e.target.closest('#ask, input, textarea, select, [contenteditable]')) e.preventDefault();
 }, { passive: false });
 let lastTouchEnd = 0;
 document.addEventListener('touchend', (e) => {
   const now = Date.now();
+  if (document.body.classList.contains('typing') || document.body.classList.contains('composing')) { lastTouchEnd = now; return; }   // v133: 빠른 자판 입력도 막지 않는다
   if (now - lastTouchEnd < 350 && !e.target.closest('button, input, textarea, select, [contenteditable], #ask, .sheet')) e.preventDefault();
   lastTouchEnd = now;
 }, { passive: false });
@@ -7345,7 +7366,7 @@ function updateKeyboardInset() {
   if (crossed) disturbBlocks();   // 키보드가 오르내리면 블록을 버린다
   document.documentElement.style.setProperty('--keyboard-inset', keyboardInset + 'px');
   document.body.classList.toggle('keyboard-open', keyboardInset > 80);
-  if (bubble.classList.contains('show')) placeBubble();
+  if (bubble.classList.contains('show') && !document.body.classList.contains('composing')) placeBubble();   // v133: 조합 중에는 말풍선을 다시 배치하지 않는다
 }
 if (window.visualViewport) {
   visualViewport.addEventListener('resize', updateKeyboardInset);
@@ -7353,12 +7374,14 @@ if (window.visualViewport) {
 }
 input.addEventListener('focus', () => {
   document.body.classList.add('typing', 'show-ask');
+  hideHintBubble();   // v133: 입력칸을 가리는 안내 말풍선은 치운다
   [30, 180, 420].forEach((ms) => setTimeout(updateKeyboardInset, ms));
 });
 input.addEventListener('blur', () => setTimeout(() => {
   // 입력창 안의 마이크 버튼으로 옮겨 간 경우만 열어 둔다
   if (form.contains(document.activeElement)) return;
-  document.body.classList.remove('typing', 'show-ask');
+  document.body.classList.remove('typing', 'show-ask', 'composing');
+  clearTimeout(hintTimer); hintTimer = setTimeout(showHintBubble, 600);   // 입력이 끝나면 안내 말풍선이 머리 옆으로 돌아온다
   setTimeout(updateKeyboardInset, 180);
 }, 150));
 
