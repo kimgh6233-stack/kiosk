@@ -150,6 +150,7 @@
     this.bubbleKind = null; this.bubbleUntil = 0; this.lastAutoSay = 0; this.lastBubbleEnd = 0;
     this._autoT = null; this._soloT = null; this.solo = false; this._soloIdx = 0;
     this._thinkAt = 0; this._ctx = null; this._ctxAt = 0; this._secName = null; this._secSince = 0;
+    this._said = []; this._taps = 0; this._tapAt = 0; this._lastScrollPct = null; this._lastScrollAt = 0;
     this._dwellHinted = ""; this._bottomHinted = false; this._topBackHinted = false; this._greeted = false;
     this._wasScrolled = false;
 
@@ -267,11 +268,23 @@
     }, ms || 2600);
   };
 
+  // 목소리: 그 캐릭터 파일이 있으면 그것을, 없으면 공용 17살 파일을 쓴다. 둘 다 없으면 조용히 넘어간다(기계음 TTS 금지).
   Daepa.prototype.voice = function (clip) {
     try {
-      if (this.voiceEl) this.voiceEl.pause();
-      var a = new Audio(BASE + "voice/" + this.def.voice + "-" + clip + "-17살.mp3" + (this.ver || ""));
-      this.voiceEl = a; var p = a.play(); if (p && p.catch) p.catch(function () {});
+      if (this.voiceEl) { try { this.voiceEl.pause(); } catch (e1) {} this.voiceEl = null; }
+      var self = this, v = this.ver || "";
+      var own = BASE + "voice/" + this.def.voice + "-" + clip + "-17살.mp3" + v;
+      var common = BASE + "voice/공용-" + clip + "-17살.mp3" + v;
+      var first = true;
+      var play = function (url) {
+        var a = new Audio(url);
+        a.addEventListener("error", function () {
+          if (first && url !== common) { first = false; play(common); }
+        });
+        self.voiceEl = a;
+        var p = a.play(); if (p && p.catch) p.catch(function () {});
+      };
+      play(own);
     } catch (e) {}
   };
 
@@ -282,6 +295,9 @@
 
   // 사용자가 만지면: 혼잣말·노래 즉시 중단, 타이머 취소
   Daepa.prototype.touched = function () {
+    var _tt = now();
+    if (_tt - (this._tapAt || 0) > 5000) this._taps = 0;
+    this._taps = (this._taps || 0) + 1; this._tapAt = _tt;
     var s = this.s; s.last = now(); s.lastInteract = now(); s.idleDone = false;
     clearTimeout(this._autoT); this._autoT = null;
     this.stopSolo();
@@ -537,6 +553,9 @@
       var top = this.box ? this.box.scrollTop : (window.pageYOffset || document.documentElement.scrollTop || 0);
       c.scrollPct = Math.max(0, Math.min(1, top / Math.max(1, docH - vh)));
       c.atBottom = c.scrollPct > 0.96; c.atTop = c.scrollPct < 0.03;
+      var prevPct = this._lastScrollPct, prevAt = this._lastScrollAt || 0;
+      c.fastScroll = (prevPct != null && t - prevAt < 1200 && Math.abs(c.scrollPct - prevPct) > 0.22);
+      this._lastScrollPct = c.scrollPct; this._lastScrollAt = t;
       // 지금 눈에 가장 잘 들어오는 머리글 찾기
       var hs = document.querySelectorAll("h1,h2,h3");
       var best = null, bestDist = 1e9, idx = -1;
@@ -561,51 +580,300 @@
     if (h < 22) return "저녁"; return "밤";
   }
 
-  // 기본 맥락 추론기: 페이지·스크롤·시간·머문 시간·재방문을 읽어 할 말을 고른다.
-  // window.DaepaAI.brain 이 있으면 그 결과({text,action})를 먼저 쓴다 (daepa-server LLM 연결 자리).
+  // ───────── 말풍선 대사: 시간대 × 요일 × 행동 × 캐릭터 개성 조합 ─────────
+  // {n}=이름 {a}=동물 {g}=등급 {d}=요일 {s}=구역 {v}=방문 횟수
+  var BAND_OF = function (h) {
+    return h < 5 ? "dawn" : h < 11 ? "morning" : h < 13 ? "noon" : h < 17 ? "afternoon" : h < 21 ? "evening" : "night";
+  };
+
+  var LINES = {
+    dawn: [
+      { t: "아직 안 자고 있었어? 나도 같이 깨어 있을게.", c: "밤" },
+      { t: "새벽이네. 조용해서 좋다.", c: "밤" },
+      { t: "{d}요일 새벽이야. 무리하지 마.", c: "밤" },
+      { t: "이 시간까지 깨어 있으면 몸이 힘들어. 곧 자자.", c: "쉼" },
+      { t: "새벽엔 물 한 잔이 좋아.", c: "물" },
+      { t: "창밖이 조용해. 나만 깨어 있는 기분이야.", c: "다정" },
+      { t: "잠이 안 와? 내가 옆에 있어 줄게.", c: "다정" },
+      { t: "새벽엔 생각이 많아지더라. 다 내려놓자.", c: "쉼" },
+      { t: "{d}요일은 금방 가. 조금만 버텨.", c: "응원" },
+      { t: "해가 곧 뜰 거야. 조금만 기다리자.", c: "응원" },
+      { t: "나 {a}라서 밤눈이 밝아. 너는 어때?", c: "웃음" },
+      { t: "이렇게 늦게 만나면 반가운 거 알아?", c: "웃음" }
+    ],
+    morning: [
+      { t: "좋은 아침이야! {d}요일도 천천히 가자.", c: "아침" },
+      { t: "{d}요일 아침이야. 물부터 한 잔 어때?", c: "물" },
+      { t: "아침엔 기지개가 최고야.", c: "스트레칭" },
+      { t: "오늘 하루도 잘 부탁해.", c: "아침" },
+      { t: "일어났어? 나는 벌써 기다리고 있었어.", c: "아침" },
+      { t: "아침밥은 꼭 챙겨 먹어.", c: "점심" },
+      { t: "{d}요일 시작! 오늘도 잘할 거야.", c: "응원" },
+      { t: "아침 햇살 좋다. 잠깐 창밖 봐.", c: "아침" },
+      { t: "오늘은 어떤 하루가 될까?", c: "처음" },
+      { t: "아침에 세운 계획은 오래가더라.", c: "응원" },
+      { t: "스트레칭하고 시작하면 한결 가벼워.", c: "스트레칭" },
+      { t: "나 {a}야. 아침 인사는 꼭 하고 싶었어.", c: "웃음" }
+    ],
+    noon: [
+      { t: "점심시간이야. 맛있는 거 챙겨 먹어.", c: "점심" },
+      { t: "벌써 점심이네. 밥 먹었어?", c: "점심" },
+      { t: "{d}요일 점심. 잠깐 숨 고르자.", c: "쉼" },
+      { t: "밥 먹고 10분만 걸어 봐.", c: "스트레칭" },
+      { t: "점심 먹으면서 잠깐 쉬어.", c: "쉼" },
+      { t: "오전에 잘했어. 오후도 천천히.", c: "응원" },
+      { t: "물 마실 시간이야.", c: "물" },
+      { t: "점심엔 머리 좀 식히자.", c: "쉼" },
+      { t: "{d}요일 반 넘었어. 조금만 더 가자.", c: "응원" },
+      { t: "오늘 점심은 뭐 먹을 거야?", c: "점심" }
+    ],
+    afternoon: [
+      { t: "{d}요일 오후야. 잘 지내고 있어?", c: "오후" },
+      { t: "오후엔 나른하지. 잠깐 기지개!", c: "스트레칭" },
+      { t: "여기까지 온 것만으로 잘하고 있어.", c: "칭찬" },
+      { t: "물 한 모금 마셔.", c: "물" },
+      { t: "오후엔 눈도 좀 쉬게 해 줘.", c: "쉼" },
+      { t: "지금 잘하고 있어. 힘내.", c: "응원" },
+      { t: "일이 안 풀려도 괜찮아. 나는 여기 있어.", c: "다정" },
+      { t: "오후 두 시는 제일 졸린 시간이래.", c: "쉼" },
+      { t: "{d}요일 오후치고 기분 좋아 보여.", c: "웃음" },
+      { t: "잠깐 서서 두 어깨 돌려 봐.", c: "스트레칭" }
+    ],
+    evening: [
+      { t: "좋은 저녁이야! 오늘 하루 어땠어?", c: "저녁" },
+      { t: "{d}요일 저녁이네. 오늘도 수고했어.", c: "저녁" },
+      { t: "저녁엔 천천히 쉬어.", c: "쉼" },
+      { t: "오늘 잘 견뎠어. 정말 대단해.", c: "칭찬" },
+      { t: "저녁 식사는 챙겨 먹었어?", c: "점심" },
+      { t: "어두워졌다. 나는 밤이 편해.", c: "밤" },
+      { t: "하루 마무리 한번 해 볼까?", c: "쉼" },
+      { t: "오늘 하나라도 좋았던 일 있어?", c: "공감" },
+      { t: "저녁에 따뜻한 물 한 잔.", c: "물" },
+      { t: "{d}요일도 다 지나갔어. 고생했어.", c: "응원" }
+    ],
+    night: [
+      { t: "늦은 밤이네. 오늘도 수고했어.", c: "밤" },
+      { t: "오늘 하루 괜찮았어? 다 적어 두고 자자.", c: "쉼" },
+      { t: "{d}요일 밤이야. 잘 자.", c: "밤" },
+      { t: "이제 그만 쉬어. 자는 게 제일 좋은 약이야.", c: "쉼" },
+      { t: "내일 걱정은 내일 해.", c: "쉼" },
+      { t: "오늘 잘 버텼어. 정말 좋아.", c: "칭찬" },
+      { t: "자는 동안에도 난 여기 있을게.", c: "다정" },
+      { t: "밤엔 물 말고 자는 데 집중하자.", c: "웃음" },
+      { t: "{d}요일 밤. 하루 잘 마무리했어.", c: "응원" },
+      { t: "나 {a}는 밤이 되면 나른해져.", c: "웃음" }
+    ],
+    revisit: [
+      { t: "또 만났네! {v}번째야.", c: "재방문" },
+      { t: "또 봤네. 반가워.", c: "재방문" },
+      { t: "{v}번이나 와 줬어. 고마워.", c: "재방문" },
+      { t: "와, 또 왔구나. 기다렸어.", c: "재방문" },
+      { t: "자꾸 오니까 좋아졌어.", c: "웃음" },
+      { t: "우리 꽤 많이 만났더라? {v}번째야.", c: "재방문" },
+      { t: "또 보네. 들어와.", c: "다정" },
+      { t: "{d}요일에도 와 줬네.", c: "재방문" },
+      { t: "익숙해질 만하니까 또 왔네.", c: "웃음" },
+      { t: "이번에도 천천히 들러 봐.", c: "재방문" }
+    ],
+    first: [
+      { t: "처음 봤는데 반가워. 천천히 둘러봐.", c: "처음" },
+      { t: "어서 와. 나는 {n}야.", c: "인사" },
+      { t: "처음이지? 편하게 맴돌아도 돼.", c: "처음" },
+      { t: "우리 처음 만났네. 잘 부탁해.", c: "처음" },
+      { t: "여기 처음 오면 천천히 보는 게 좋아.", c: "구역" },
+      { t: "{d}요일에 만나서 좋네.", c: "처음" },
+      { t: "나 {a}야. 어때, 귀엽지?", c: "웃음" },
+      { t: "필요한 거 있으면 두 번 눌러 불러 줘.", c: "도움" }
+    ],
+    section: [
+      { t: "「{s}」 쪽에 왔네. 뭐가 궁금해?", c: "구역" },
+      { t: "여긴 「{s}」이야. 천천히 봐.", c: "구역" },
+      { t: "「{s}」을 보고 있구나.", c: "구역" },
+      { t: "「{s}」은 여기서 봐야 진짜야.", c: "구역" },
+      { t: "「{s}」 쪽으로 왔구나. 좋아.", c: "구역" },
+      { t: "이 부분이 궁금했어? 「{s}」야.", c: "구역" },
+      { t: "「{s}」 보는 눈이 좋네.", c: "칭찬" },
+      { t: "여기까지 왔으면 「{s}」은 꼭 봐.", c: "구역" }
+    ],
+    dwell: [
+      { t: "여기 한참 있네. 하나도 읽었어?", c: "쉼" },
+      { t: "천천히 보는 편이구나. 좋아.", c: "칭찬" },
+      { t: "오래 보고 있으면 궁금한 거 생길 거야.", c: "공감" },
+      { t: "초조해하지 마. 다 볼 시간 있어.", c: "쉼" },
+      { t: "여기 머무는 게 마음에 들었나 봐.", c: "웃음" },
+      { t: "같이 읽는 기분이야.", c: "다정" },
+      { t: "이 부분은 여러 번 봐도 좋아.", c: "쉼" },
+      { t: "물 한 모금 하고 다시 보자.", c: "물" }
+    ],
+    bottom: [
+      { t: "끝까지 다 봤어! 대단해.", c: "바닥" },
+      { t: "여기까지 오는 사람 드물어.", c: "칭찬" },
+      { t: "바닥까지 내려왔네. 잘 봤어.", c: "바닥" },
+      { t: "궁금한 거 있으면 두 번 눌러서 물어봐.", c: "도움" },
+      { t: "끝에 제일 중요한 게 있었지?", c: "공감" },
+      { t: "다 봤으면 천천히 올라가자.", c: "쉼" },
+      { t: "끝까지 본 너, 멋져.", c: "칭찬" },
+      { t: "이제 위로 올라가 볼까?", c: "맨위" }
+    ],
+    top: [
+      { t: "처음으로 돌아왔네.", c: "맨위" },
+      { t: "다시 맨 위야. 한 번 더 볼까?", c: "맨위" },
+      { t: "위로 올라오니까 좋지?", c: "웃음" },
+      { t: "처음부터 다시 보는 편이구나.", c: "칭찬" },
+      { t: "여기서부터 다시 훑어볼까?", c: "구역" },
+      { t: "맨 위는 늘 반가워.", c: "맨위" }
+    ],
+    fast: [
+      { t: "빨리 내려가는구나. 그렇게 급해?", c: "웃음" },
+      { t: "훑어보는 중이지? 필요한 것만 봐.", c: "구역" },
+      { t: "속도가 빠르네. 나도 따라가기 벅차.", c: "웃음" },
+      { t: "휙휙 지나가는데, 괜찮아?", c: "쉼" },
+      { t: "그렇게 빨리 넘기면 못 볼 수도 있어.", c: "구역" },
+      { t: "찾는 거 있어? 말해 주면 찾아 줄게.", c: "도움" },
+      { t: "스크롤이 빨라. 천천히 봐도 돼.", c: "쉼" },
+      { t: "빨리 가도 나는 따라갈게.", c: "응원" }
+    ],
+    tapfew: [
+      { t: "왜 자꾸 눌러? 간지러워.", c: "터치" },
+      { t: "또 눌렀지? 이번엔 봐 줬어.", c: "터치" },
+      { t: "만지는 거 좋아?", c: "웃음" },
+      { t: "세 번은 넘었어. 히히.", c: "웃음" },
+      { t: "놀아 주는 거지? 좋아.", c: "터치" },
+      { t: "그렇게 콕콕 찌르면 숨겨진 게 나올지도.", c: "웃음" }
+    ],
+    tapmany: [
+      { t: "야, 그만! 나 녹아 버려.", c: "터치" },
+      { t: "계속 누르면 나 화낼 거야. 히히.", c: "터치" },
+      { t: "이렇게 많이 누른 사람 처음이야.", c: "웃음" },
+      { t: "장난 좋아하네. 나도 좋아.", c: "웃음" },
+      { t: "손가락 아프지 않아?", c: "쉼" }
+    ],
+    self: [
+      { t: "나는 {n}. {g} {a}야.", c: "인사" },
+      { t: "{a}라서 {g} 망토가 잘 어울려.", c: "웃음" },
+      { t: "나 {a}라서 {d}요일에도 잘 다녀.", c: "웃음" },
+      { t: "오늘 나 어때? 내 망토 새로 봤어?", c: "웃음" },
+      { t: "{g} {a}인 나도 널 도울 수 있어.", c: "응원" },
+      { t: "나는 네 곁에 있으려고 여기 있어.", c: "다정" },
+      { t: "{n}이야, 잊지 마.", c: "인사" },
+      { t: "발바닥은 비밀인데, 보고 싶으면 말해.", c: "발바닥" }
+    ],
+    cheer: [
+      { t: "잘하고 있어. 조금만 더 힘내.", c: "응원" },
+      { t: "너는 충분히 잘하고 있어.", c: "격려" },
+      { t: "오늘 하나만 해도 성공이야.", c: "응원" },
+      { t: "힘들면 쉬어도 돼. 나는 기다릴게.", c: "쉼" },
+      { t: "너의 편은 내가 할게.", c: "다정" },
+      { t: "조금 느려도 괜찮아.", c: "응원" },
+      { t: "잘 버티고 있어. 대견해.", c: "칭찬" },
+      { t: "안 되는 날도 있는 거지. 괜찮아.", c: "쉼" },
+      { t: "너 잘하는 거 나는 다 알고 있어.", c: "칭찬" },
+      { t: "오늘도 최선을 다했네.", c: "칭찬" }
+    ],
+    care: [
+      { t: "물 한 모금 마실 시간이야.", c: "물" },
+      { t: "고개 돌려서 목도 좀 풀어.", c: "스트레칭" },
+      { t: "잠깐 눈 감고 10초 쉬자.", c: "쉼" },
+      { t: "일어나서 기지개 한번 켜.", c: "스트레칭" },
+      { t: "앉아만 있으면 허리 나빠져.", c: "스트레칭" },
+      { t: "배고프지 않아? 뭐라도 먹어.", c: "점심" },
+      { t: "숨 한번 크게 쉬어 봐.", c: "쉼" },
+      { t: "몸이 먼저야. 일은 그다음.", c: "쉼" },
+      { t: "따뜻한 물 한 잔 어때.", c: "물" }
+    ],
+    chat: [
+      { t: "오늘 기분은 어때?", c: "공감" },
+      { t: "지금 뭐 하고 있었어?", c: "들어" },
+      { t: "나랑 잠깐 얘기할래?", c: "들어" },
+      { t: "심심하면 나 불러.", c: "들어" },
+      { t: "{d}요일이라 그런지 나른해.", c: "오후" },
+      { t: "오늘 날씨는 어때?", c: "공감" },
+      { t: "요즘 어떤 거에 빠져 있어?", c: "공감" },
+      { t: "고민 있으면 말해. 들어 줄게.", c: "들어" },
+      { t: "이야기해 줘서 고마워.", c: "공감" },
+      { t: "우리 오래 보는 것 같아. 좋다.", c: "다정" },
+      { t: "다 잘될 거야. 내가 보장해.", c: "응원" },
+      { t: "그렇구나. 더 알려 줘.", c: "공감" }
+    ],
+    quiet: [
+      { t: "조용하네. 이런 날도 좋아.", c: "다정" },
+      { t: "아무것도 안 해도 괜찮아.", c: "쉼" },
+      { t: "같이 있으면 조용해도 좋아.", c: "다정" },
+      { t: "잠깐 멍때리는 것도 필요해.", c: "쉼" },
+      { t: "나 여기 있다는 것만 알아 줘.", c: "다정" },
+      { t: "숨소리 들리는 것 같아.", c: "웃음" }
+    ]
+  };
+
+  function fillLine(tpl, c, def) {
+    var gait = def.gait === "hop" ? "깡충깡충" : def.gait === "waddle" ? "뒤뚱뒤뚱" : def.gait === "scurry" ? "종종" :
+               def.gait === "slither" ? "꿈틀꿈틀" : def.gait === "flap" ? "파닥파닥" : def.gait === "swim" ? "둥실둥실" : "사뿐사뿐";
+    var out = String(tpl);
+    var map = {
+      "{n}": def.name || "", "{a}": def.animal || "", "{g}": def.grade || "",
+      "{d}": (c.weekday || ""), "{s}": (c.section || "").slice(0, 14), "{v}": String(c.visits || 1),
+      "{walk}": gait
+    };
+    for (var k in map) out = out.split(k).join(map[k]);
+    return out.replace(/\{d\}요일/g, c.weekday + "요일").replace(/\s+/g, " ").trim();
+  }
+
+  // 같은 말 반복을 막고, 상황에 맞는 문장을 고른다.
+  Daepa.prototype.pickLine = function (pool, c) {
+    if (!pool || !pool.length) return null;
+    var said = this._said || (this._said = []);
+    for (var i = 0; i < 10; i++) {
+      var item = pool[Math.floor(Math.random() * pool.length)];
+      var text = fillLine(item.t, c, this.def);
+      if (said.indexOf(text) < 0 && text.length <= 42) {
+        said.push(text); if (said.length > 14) said.shift();
+        return { text: text, clip: item.c || null };
+      }
+    }
+    var it = pool[Math.floor(Math.random() * pool.length)];
+    return { text: fillLine(it.t, c, this.def), clip: it.c || null };
+  };
+
+  // 상황을 하나 골라 말을 만든다. (행동 우선, 없으면 시간대·잡담)
   Daepa.prototype.composeThought = function (c, t) {
-    var s = this.s;
-    var sec = (c.section && c.section.replace(/\s+/g, "") !== this.def.name) ? c.section : "";   // 제 캐릭터 이름 머리글은 구역으로 치지 않는다
-    // 1) 방금 머문 구역이 바뀜 → 바로 반응 (최소 간격 없이도 교체)
+    var sec = (c.section && c.section.replace(/\s+/g, "") !== this.def.name) ? c.section : "";
+    var band = BAND_OF(c.hour);
+
+    // 1) 구역이 막 바뀜
     if (sec && sec !== this._secHinted && c.dwell >= 1 && c.dwell <= 4) {
       this._secHinted = sec;
-      var q = ["「" + sec.slice(0, 14) + "」 쪽에 왔네. 뭐가 궁금해?",
-               "여긴 「" + sec.slice(0, 14) + "」이야. 천천히 봐.",
-               "「" + sec.slice(0, 14) + "」을 보고 있구나."];
-      return q[Math.floor(Math.random() * q.length)];
+      return this.pickLine(LINES.section, c);
     }
     // 2) 같은 구역에 오래 머묾
     if (sec && c.dwell >= 14 && this._dwellHinted !== sec) {
       this._dwellHinted = sec;
-      return "「" + sec.slice(0, 14) + "」을 한참 들여다보네. 궁금한 게 있어?";
+      return this.pickLine(LINES.dwell, c);
     }
-    // 3) 끝까지 내려옴
-    if (c.atBottom && !this._bottomHinted) {
-      this._bottomHinted = true;
-      return "끝까지 다 봤어! 궁금하면 두 번 눌러서 물어봐.";
-    }
-    // 4) 처음으로 돌아옴
-    if (c.atTop && this._wasScrolled && !this._topBackHinted) {
-      this._topBackHinted = true;
-      return "처음으로 돌아왔네.";
-    }
+    // 3) 빠른 스크롤
+    if (c.fastScroll) { c.fastScroll = false; if (Math.random() < 0.8) return this.pickLine(LINES.fast, c); }
+    // 4) 끝까지 내려옴 / 맨 위 복귀
+    if (c.atBottom && !this._bottomHinted) { this._bottomHinted = true; return this.pickLine(LINES.bottom, c); }
+    if (c.atTop && this._wasScrolled && !this._topBackHinted) { this._topBackHinted = true; return this.pickLine(LINES.top, c); }
     this._wasScrolled = this._wasScrolled || c.scrollPct > 0.25;
-    // 5) 시간대 인사 (한 번)
+    // 5) 연속 터치
+    var taps = this._taps || 0;
+    if (taps >= 6) { this._taps = 0; return this.pickLine(LINES.tapmany, c); }
+    if (taps >= 3) { this._taps = 0; return this.pickLine(LINES.tapfew, c); }
+    // 6) 재방문 / 첫 방문
+    if (c.visits > 1 && !this._visitSaid) { this._visitSaid = true; if (Math.random() < 0.7) return this.pickLine(LINES.revisit, c); }
+    if (c.visits <= 1 && !this._firstSaid) { this._firstSaid = true; return this.pickLine(LINES.first, c); }
+    // 7) 시간대 인사 (한 번) — 인사말은 시간대에 맞게
     if (!this._timeSaid) {
       this._timeSaid = true;
-      var h = c.hour;
-      if (h < 5) return "아직 안 자고 있었어? " + c.weekday + "요일 새벽이네.";
-      if (h < 12) return "좋은 아침이야! 오늘은 " + c.weekday + "요일이야.";
-      if (h < 17) return c.weekday + "요일 " + timeWord(h) + "이야. 잘 지내고 있어?";
-      if (h < 22) return "좋은 저녁이야! 오늘 하루 어땠어?";
-      return "늦은 밤이네. 오늘도 수고했어.";
+      var greet = { dawn: "밤", morning: "아침", noon: "점심", afternoon: "오후", evening: "저녁", night: "밤" }[band];
+      var g = this.pickLine(LINES[band], c);
+      if (g) { if (!g.clip) g.clip = greet; return g; }
     }
-    // 6) 재방문
-    if (c.visits > 1 && !this._visitSaid) {
-      this._visitSaid = true;
-      return "또 만났네! " + c.visits + "번째 방문이야.";
-    }
-    return null;
+    // 8) 그 밖엔 시간대·개성·응원·돌봄·잡담을 섞어서
+    var r = Math.random();
+    var pool = r < 0.30 ? LINES[band] : r < 0.42 ? LINES.self : r < 0.58 ? LINES.cheer :
+               r < 0.72 ? LINES.care : r < 0.90 ? LINES.chat : LINES.quiet;
+    return this.pickLine(pool, c);
   };
 
   Daepa.prototype.think = function () {
@@ -638,8 +906,11 @@
     } catch (e) {}
     if (out && out.text) { if (out.action === "wander") this.autonomy(this.vw(), this.vh()); this.say(String(out.text).slice(0, 60), 3200, "auto"); return; }
 
-    var text = this.composeThought(c, t);
-    if (text) this.say(text, 3200, "auto");
+    var say = this.composeThought(c, t);
+    if (say && say.text) {
+      this.say(say.text, 3200, "auto");
+      if (say.clip) this.voice(say.clip);
+    }
   };
 
   var SOLO_LINES = ["♫ 흥얼흥얼~", "♪ 라라라 ♪", "♪ 오늘도 좋은 하루야 ♫", "♪ ♫ 음~ 흥~"];
