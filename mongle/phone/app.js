@@ -1842,8 +1842,8 @@ function tickFrame(now) {
   setDataset(pet, 'hearing', hearing() ? '1' : '0');
   const sbNow = stageBox();
   setStyle(pet, 'transform', `translate3d(${(st.x - sbNow.left + (st.pageOffsetX || 0)).toFixed(1)}px, ${(st.y - sbNow.top + (st.pageOffsetY || 0)).toFixed(1)}px, 0) rotate(${st.tilt || 0}deg)`);   // 화면 좌표를 무대 좌표로 바꿔 그린다
-  placeGuidePill(sbNow);
-  if (bubble.classList.contains('show')) placeBubble();
+  document.body.classList.toggle('layout-dragging', !!layoutDragging); // v178: 끌 때는 알약·말풍선 다시 그리기를 멈춘다
+  if (!layoutDragging) { placeGuidePill(sbNow); if (bubble.classList.contains('show')) placeBubble(); }
 }
 let tickStarted = false;
 let askTopCache = null;   // v147: 입력칸 윗자리 캐시
@@ -4652,6 +4652,7 @@ function carryPetTo(x, y) {
     Math.max(safeTop() + 2 - (H - visualH), innerHeight - H - 18));   // 끌고 다닐 때도 발밑이 잘리지 않게
 }
 function showDragGhost(label, imgSrc, x, y, folderApps = null) {
+  try { pauseBgVideo(); } catch { /* 영상 없으면 무시 */ } // v178: 끌 때 배경 영상이 프레임을 먹지 않게
   hideDragGhost(true);
   carryWasBusy = st.busy;
   st.busy = true;
@@ -4688,10 +4689,18 @@ function showDragGhost(label, imgSrc, x, y, folderApps = null) {
   document.body.appendChild(dragGhost);
   moveDragGhost(x, y);
 }
+let dragFramePending = false;
 function moveDragGhost(x, y) {
-  carryLast = { x, y };
-  if (dragGhost) dragGhost.style.transform = `translate(${clamp(x - 32, 4, Math.max(4, innerWidth - 68))}px, ${clamp(y - 40, 4, Math.max(4, innerHeight - 92))}px) scale(1.08)`;
-  carryPetTo(x, y);
+  carryLast = { x, y }; // v178: 손가락 이동 이벤트마다 다시 그리지 않고 프레임당 한 번만 그린다
+  if (dragFramePending) return;
+  dragFramePending = true;
+  requestAnimationFrame(() => {
+    dragFramePending = false;
+    if (!carryLast) return;
+    const { x: cx, y: cy } = carryLast;
+    if (dragGhost) dragGhost.style.transform = `translate3d(${clamp(cx - 32, 4, Math.max(4, innerWidth - 68))}px, ${clamp(cy - 40, 4, Math.max(4, innerHeight - 92))}px, 0) scale(1.08)`;
+    carryPetTo(cx, cy);
+  });
 }
 function markDragSource(key, name = '') {
   document.querySelectorAll('.layout-cell').forEach((el) => {
@@ -4702,6 +4711,7 @@ function markDragSource(key, name = '') {
   });
 }
 function hideDragGhost(silent = false) {
+  try { if (!document.body.classList.contains('folder-open')) resumeBgVideo(); } catch { /* 무시 */ }
   markDragSource('');
   const hadGhost = !!dragGhost;
   if (dragGhost) {
@@ -5995,6 +6005,7 @@ async function openFolder(folder, tapPt = null) {
           if (cell) showRing({ x: cell.x * innerWidth, y: cell.y * shotH() }, 40);
           return;
         }
+        if (targetBtn && Math.hypot(ev.clientX - (move._lx || 0), ev.clientY - (move._ly || 0)) < 8) return; move._lx = ev.clientX; move._ly = ev.clientY; // v178: 매 이동마다 아래 요소를 찾지 않는다
         const over = document.elementFromPoint(ev.clientX, ev.clientY);
         const next = over && over.closest ? over.closest('.folder-item') : null;
         if (targetBtn && targetBtn !== next) targetBtn.classList.remove('drop-target');
@@ -6641,9 +6652,25 @@ function setQuickActions(open) {
   quickActions.setAttribute('aria-hidden', open ? 'false' : 'true');
   if (guidePill) guidePill.setAttribute('aria-expanded', open ? 'true' : 'false');
 }
+function closeTextTalk() { // v178: 종료는 한곳에서 — 키보드·입력창·빠른 버튼이 함께 사라진다
+  setQuickActions(false);
+  searchAskMode = false;
+  closeKeyboard();
+  if (input) input.blur();
+}
+const askCloseBtn = document.getElementById('ask-close');
+if (askCloseBtn) askCloseBtn.addEventListener('click', (e) => { if (!e.isTrusted) return; e.preventDefault(); e.stopPropagation(); closeTextTalk(); });
+document.addEventListener('pointerdown', (e) => {
+  if (!e.isTrusted) return;
+  const open = document.body.classList.contains('show-ask') || document.body.classList.contains('typing') || (quickActions && quickActions.classList.contains('open'));
+  if (!open) return;
+  if (e.target.closest && e.target.closest('#ask, #quick-actions, #guide-pill, #pet')) return;
+  closeTextTalk(); // v178: 바깥을 누르면 종료
+}, true);
 if (guidePill) guidePill.addEventListener('click', (e) => {
   if (!e.isTrusted) return;
   e.preventDefault(); e.stopPropagation();
+  if (document.body.classList.contains('show-ask') || document.body.classList.contains('typing') || (quickActions && quickActions.classList.contains('open'))) { closeTextTalk(); return; } // v178: 알약 다시 누르면 종료
   danceUntil = 0; holdPetStill(2600); setFace('listen', 2600);
   setQuickActions(true);
   searchAskMode = false;   // 알약으로 연 자판은 검색이 아니라 루나에게 말하기다
@@ -6654,8 +6681,8 @@ if (guidePill) guidePill.addEventListener('click', (e) => {
 });
 document.addEventListener('click', (e) => {
   if (!quickActions || !quickActions.classList.contains('open')) return;
-  if (e.target.closest && e.target.closest('#quick-actions, #guide-pill')) return;
-  setQuickActions(false);
+  if (e.target.closest && e.target.closest('#quick-actions, #guide-pill, #ask')) return;
+  closeTextTalk();
 });
 micBtn.addEventListener('click', (e) => { if (!e.isTrusted) return; wakeBlocked = false; closeKeyboard(); listen(); });   // 버튼도 한 번 듣기만, 계속 듣기 무장 없음
 let askComposing = false;
@@ -7264,7 +7291,8 @@ function showRing(pt, r = 32) {
   ring.style.width = ring.style.height = s + 'px';
   ring.style.margin = `${-s / 2}px 0 0 ${-s / 2}px`;
   ring.style.borderRadius = Math.round(s * 0.28) + 'px';
-  ring.style.left = pt.x + 'px'; ring.style.top = pt.y + 'px';
+  ring.style.left = '0px'; ring.style.top = '0px';
+  ring.style.transform = `translate3d(${pt.x}px, ${pt.y}px, 0)`; // v178: left/top 전환이 끌기를 뒤늦게 따라가 렉처럼 보였다
   ring.classList.add('show');
 }
 

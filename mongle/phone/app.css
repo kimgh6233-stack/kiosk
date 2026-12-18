@@ -1587,3 +1587,11 @@ body.folder-open #guide-pill,
 body.folder-open #quick-actions { display: none !important; }
 #bubble.has-actions { max-width: min(196px, calc(100vw - 24px)); }
 #bubble-actions button { min-height: 32px; font-size: 12.5px; }
+
+/* v178: 텍스트로 말하기 종료가 눈에 보이게, 폴더 끌 때는 무거운 효과를 끈다 */
+#ask-close{flex:none;height:48px;padding:0 14px;border:0;border-radius:24px;background:#22304d;color:#fff;font:inherit;font-size:15px;font-weight:800;box-shadow:0 4px 14px rgba(0,0,0,.28)}
+#ask-close:active{transform:scale(.96)}
+body.layout-dragging #pet,body.layout-dragging #bubble,body.layout-dragging #guide-pill{transition:none !important}
+body.layout-dragging .drag-ghost{animation:none !important;will-change:transform}
+body.layout-dragging .focus-ring{transition:opacity 80ms ease !important;will-change:transform}
+body.layout-dragging .folder-item.drag-ready{animation:none !important}
