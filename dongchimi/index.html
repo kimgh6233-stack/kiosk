@@ -732,10 +732,10 @@ footer{
 
     <section class="gate" id="gate" aria-labelledby="gate-title">
       <h2 id="gate-title">결제하신 분만 받는 다운로드예요</h2>
-      <p>3장 리딩과 5장 리딩을 결제하신 분께만, 결제 확인 뒤 이메일로 사이트 비밀번호를 안내해 드려요. 안내받은 비밀번호를 입력하면 다운로드 링크와 받는 방법이 열려요.</p>
+      <p>3장 리딩과 5장 리딩을 결제하신 분께만, 결제 확인 뒤 크몽 메시지로 사이트 비밀번호를 안내해 드려요. 안내받은 비밀번호를 입력하면 다운로드 링크와 받는 방법이 열려요.</p>
       <p class="gate-note">결제는 크몽 안에서만 해 주세요. 직접 입금은 받지 않아요. 지금은 패드 확인 단계라, 확인이 끝나기 전에는 팔로워에게 배포하지 않아요.</p>
       <form class="gate-row" id="gate-form">
-        <input id="gate-input" type="password" inputmode="numeric" autocomplete="one-time-code" aria-label="이메일로 안내받은 사이트 비밀번호" placeholder="비밀번호">
+        <input id="gate-input" type="password" inputmode="numeric" autocomplete="one-time-code" aria-label="크몽 메시지로 안내받은 사이트 비밀번호" placeholder="비밀번호">
         <button id="gate-btn" type="submit">열기</button>
       </form>
       <p class="gate-err" id="gate-err" role="alert" aria-live="polite"></p>
@@ -936,7 +936,7 @@ footer{
             window.__dongchimiDownloadUrl = res.j.downloadUrl;
             gateUnlock();
           } else {
-            err.textContent = (res.j && res.j.error) || '코드가 맞지 않아요. 이메일로 안내받은 코드를 다시 확인해 주세요.';
+            err.textContent = (res.j && res.j.error) || '코드가 맞지 않아요. 크몽 메시지로 안내받은 코드를 다시 확인해 주세요.';
             $('gate-input').select();
           }
         })
@@ -949,7 +949,7 @@ footer{
       var hex = Array.from(new Uint8Array(buf)).map(function(b){ return b.toString(16).padStart(2,'0'); }).join('');
       if (hex === GATE_HASH) { gateUnlock(); }
       else {
-        err.textContent = '비밀번호가 맞지 않아요. 이메일로 안내받은 번호를 다시 확인해 주세요.';
+        err.textContent = '비밀번호가 맞지 않아요. 크몽 메시지로 안내받은 번호를 다시 확인해 주세요.';
         $('gate-input').select();
       }
     }).catch(function(){

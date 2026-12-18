@@ -196,6 +196,7 @@ hop.appendChild(faceImg);
 
 // ---------- 설정 (이 폰에만 저장) ----------
 // 저장 공간이 가득 차도 명령과 초기화가 멈추지 않게, 모든 저장은 실패를 삼킨다.
+function safeGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
 function safeSet(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } }
 function safeRemove(k) { try { localStorage.removeItem(k); } catch { /* 무시 */ } }
 function readJSON(k, fallback, ok) {
@@ -242,9 +243,9 @@ const store = {
   // API 키는 오래 남기지 않는다: 예전 저장본은 지우고, 이번 화면에서만 잠깐 보관한다.
   get key() { safeRemove('mongle.key'); try { return sessionStorage.getItem('mongle.key') || ''; } catch { return ''; } },
   set key(v) { safeRemove('mongle.key'); try { v ? sessionStorage.setItem('mongle.key', v) : sessionStorage.removeItem('mongle.key'); } catch { /* 보관 실패 시 키 없이 동작 */ } },
-  get voice() { return localStorage.getItem('mongle.voice') !== 'off'; },
+  get voice() { return safeGet('mongle.voice') !== 'off'; },
   set voice(v) { safeSet('mongle.voice', v ? 'on' : 'off'); },
-  get shortcut() { return localStorage.getItem('mongle.shortcut') === 'on'; },
+  get shortcut() { return safeGet('mongle.shortcut') === 'on'; },
   set shortcut(v) { safeSet('mongle.shortcut', v ? 'on' : 'off'); },
   // 앱 기억은 바탕 사진과 따로 보관한다. 사진을 바꿔도 지워지지 않게 백업본도 함께 둔다.
   get icons() {
@@ -309,7 +310,7 @@ const store = {
     let saved = null; try { saved = localStorage.getItem('dongchimi.petName'); } catch { saved = null; }
     // v124: 대표 캐릭터를 루나로 교체. 옛 기본 이름(은리·딸기 등)만 루나로 바꾸고,
     // 사용자가 직접 지은 다른 이름은 유지한다.
-    if (!localStorage.getItem('dongchimi.lunaV124')) {
+    if (!safeGet('dongchimi.lunaV124')) {
       safeSet('dongchimi.lunaV124', '1');
       if (!saved || ['몽글이','호랑이','딸기','은리'].includes(saved)) {
         safeSet('dongchimi.petName', '루나');
@@ -322,7 +323,7 @@ const store = {
   set petName(v) { v ? safeSet('dongchimi.petName', v) : safeRemove('dongchimi.petName'); },
   // 생년월일은 이 기기 안에만 저장한다. 밖으로 보내지 않는다.
   get birth() {
-    const v = localStorage.getItem('dongchimi.birth') || '';
+    const v = safeGet('dongchimi.birth') || '';
     return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '';
   },
   set birth(v) { v ? safeSet('dongchimi.birth', v) : safeRemove('dongchimi.birth'); },
@@ -343,7 +344,7 @@ const store = {
   },
   set habit(v) { safeSet('dongchimi.habit', JSON.stringify(v)); },
   get busdir() {
-    const v = localStorage.getItem('mongle.busdir') || '';
+    const v = safeGet('mongle.busdir') || '';
     return v === 'guro' || v === 'on' ? v : '';
   },
   set busdir(v) { v ? safeSet('mongle.busdir', v) : safeRemove('mongle.busdir'); },
@@ -8854,7 +8855,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   addEventListener('load', async () => {
     try {
       // updateViaCache:'none'이라 서비스 워커 파일 자체는 HTTP 캐시를 거치지 않고 확인한다.
-      const reg = await navigator.serviceWorker.register('sw.js?v=155', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('sw.js?v=165', { updateViaCache: 'none' });
       reg.update().catch(() => {});
     } catch { /* 오프라인 껍데기가 없어도 앱은 그대로 쓴다 */ }
   });
@@ -8891,7 +8892,7 @@ function showSole(ms = 3400) {
   if (document.hidden || sensitiveFolderOpen() || overlayOpen()) return false;
   if (!soleBadge) {
     soleBadge = document.createElement('span');
-    soleBadge.textContent = '000003';
+    soleBadge.textContent = '000001';   // v165: 말로 알려 주는 루나 고유번호와 발바닥 표시를 맞춘다
     soleBadge.setAttribute('aria-hidden', 'true');
     soleBadge.style.cssText = 'position:fixed;z-index:60;pointer-events:none;display:none;'
       + 'padding:1px 5px;border-radius:999px;background:rgba(255,248,238,.92);color:#7a5a3a;'
