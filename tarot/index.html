@@ -1500,5 +1500,43 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
   });
 })();
 </script>
+<script>
+/* 업로드 시간 광고 말풍선 (루나): 오늘의 타로 아침 7시 전, 인스타그램·유튜브 밤 10시 전 저녁에만 가끔.
+   아침 7시·밤 10시가 지나면 그날 광고는 멈춘다. 듣는 중·입력 중·직접 명령 직후에는 띄우지 않고, 알람음은 없다. */
+(function () {
+  var lastTouchAt = Date.now();
+  document.addEventListener('pointerdown', function () { lastTouchAt = Date.now(); }, true);
+  document.addEventListener('keydown', function () { lastTouchAt = Date.now(); }, true);
+  function maybeShowUploadAd() {
+    try {
+      var now = new Date(), mins = now.getHours() * 60 + now.getMinutes(), text = '';
+      if (mins >= 5 * 60 && mins < 7 * 60) text = '오늘의 타로는 아침 7시에 올라와요. 조금만 기다려 주세요.';
+      else if (mins >= 17 * 60 && mins < 22 * 60) text = '오늘 밤 10시, 인스타그램과 유튜브에서 카드 리딩이 올라와요.';
+      if (!text || document.hidden) return;
+      if (Date.now() - lastTouchAt < 60000) return;
+      var ae = document.activeElement;
+      if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.isContentEditable)) return;
+      var root = document.getElementById('luna-guide');
+      if (!root) return;
+      var bubble = root.querySelector('.lg-bubble');
+      if (!bubble) return;
+      if (bubble.textContent.trim() !== '저를 두 번 터치하고 말씀해 주세요') return; /* 듣는 중·다른 안내 중에는 띄우지 않는다 */
+      var last = Number(localStorage.getItem('dongchimi-upload-ad-last') || 0);
+      if (Date.now() - last < 30 * 60 * 1000) return;
+      localStorage.setItem('dongchimi-upload-ad-last', String(Date.now()));
+      bubble.textContent = text;
+      root.classList.add('lg-say');
+      setTimeout(function () {
+        if (bubble.textContent === text) {
+          bubble.textContent = '저를 두 번 터치하고 말씀해 주세요';
+          root.classList.remove('lg-say');
+        }
+      }, 8000);
+    } catch (e) { /* 광고는 실패해도 페이지를 막지 않는다 */ }
+  }
+  setTimeout(maybeShowUploadAd, 120000);
+  setInterval(maybeShowUploadAd, 60000);
+})();
+</script>
 </body>
 </html>

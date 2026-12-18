@@ -685,6 +685,37 @@ function hideBubble() {
   for (const el of bubbleActions.querySelectorAll('button, input')) el.disabled = true;
 }
 
+// 업로드 시간 광고 말풍선: 오늘의 타로 아침 7시 전, 인스타그램·유튜브 밤 10시 전 저녁에만 가끔 띄운다.
+// 아침 7시가 지나면 그날 아침 홍보는 멈추고, 밤 10시가 지나면 그날 밤 광고도 멈춘다.
+// 듣는 중·금융/결제/비밀번호 폴더·입력 중·직접 명령 직후에는 띄우지 않는다. 알람음 없이 말풍선만 보여 준다.
+let uploadAdLastInteractionAt = Date.now();
+for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { uploadAdLastInteractionAt = Date.now(); }, true);
+function uploadAdText(now = new Date()) {
+  const mins = now.getHours() * 60 + now.getMinutes();
+  if (mins >= 5 * 60 && mins < 7 * 60) return '오늘의 타로는 아침 7시에 올라와요. 조금만 기다려 주세요.';
+  if (mins >= 17 * 60 && mins < 22 * 60) return '오늘 밤 10시, 인스타그램과 유튜브에서 카드 리딩이 올라와요.';
+  return '';
+}
+function maybeShowUploadAd() {
+  try {
+    const text = uploadAdText();
+    if (!text || document.hidden) return;
+    if (Date.now() - uploadAdLastInteractionAt < 60000) return;   // 직접 명령·터치 직후에는 띄우지 않는다
+    if (sensitiveFolderOpen() || overlayOpen() || hearing() || st.busy || st.mode === 'walk' || st.jump || pending || picking || learning || scrollDodge.active) return;
+    if (document.body.classList.contains('typing') || document.body.classList.contains('show-ask')
+        || document.body.classList.contains('keyboard-open')
+        || (document.activeElement && document.activeElement.closest && document.activeElement.closest('input, textarea, [contenteditable]'))) return;
+    if (bubble.classList.contains('show') && !bubble.classList.contains('hint')) return;
+    const key = 'dongchimi-upload-ad-last';
+    const last = Number(localStorage.getItem(key) || 0);
+    if (Date.now() - last < 30 * 60 * 1000) return;   // 30분에 한 번까지만
+    localStorage.setItem(key, String(Date.now()));
+    say(text, { ms: 8000, speak: false });
+  } catch { /* 광고 말풍선은 실패해도 앱을 막지 않는다 */ }
+}
+setTimeout(maybeShowUploadAd, 120000);
+setInterval(maybeShowUploadAd, 60000);
+
 // ---------- 음성 출력 ----------
 // 루나 기준: 제작된 17살 한국말 동물 안내 목소리만 소리 낸다.
 // 제작 대사가 없는 답변은 기기 기계음으로 읽지 않고 말풍선으로만 보여 준다.
