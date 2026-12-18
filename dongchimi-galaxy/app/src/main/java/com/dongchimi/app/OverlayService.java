@@ -106,6 +106,8 @@ public class OverlayService extends Service {
     private LinearLayout root;
     private ImageView pet;
     private TextView bubble;
+    private TextView nameFootPill;
+    private boolean pillHiddenOutside = false;
     private LinearLayout choiceBox;
     private WindowManager.LayoutParams choiceParams;
     private TextView listenBadge;
@@ -1527,6 +1529,17 @@ public class OverlayService extends Service {
         }
     }
 
+    // 4.82: 폴더를 열면 알약은 보이지 않아도 됩니다. 사용자가 폴더를 열었다는 것은
+    // 하고자 하는 일이 있다는 뜻이기 때문입니다. 갤럭시는 접근성이 꺼져 있어 런처
+    // 폴더 열림을 직접 알 수 없으므로, 무파 창 밖을 누르면 알약을 접고
+    // 다음 바깥 누름이나 무파를 누르면 다시 보여 줍니다.
+    private void setPillHiddenOutside(boolean hidden) {
+        pillHiddenOutside = hidden;
+        if (nameFootPill != null) {
+            nameFootPill.setVisibility(hidden ? View.GONE : View.VISIBLE);
+        }
+    }
+
     private void buildOverlay() {
         computePetScale();
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
@@ -1591,6 +1604,7 @@ public class OverlayService extends Service {
         // 고유번호는 발바닥에 숨겨 두고 알약에 보여 주지 않습니다.
         try {
             TextView nameFoot = new TextView(this);
+            nameFootPill = nameFoot;
             nameFoot.setText("• 텍스트로 말하기");
             nameFoot.setContentDescription(NameStore.name(this)
                     + " 텍스트로 말하기");
@@ -1723,6 +1737,9 @@ public class OverlayService extends Service {
                 if (!overlayBlocked()) scheduleWakeRetry(1200);
                 return false;
             }
+            if (e.getActionMasked() == MotionEvent.ACTION_OUTSIDE) {
+                setPillHiddenOutside(!pillHiddenOutside);
+            }
             if (e.getActionMasked() == MotionEvent.ACTION_OUTSIDE
                     || e.getActionMasked() == MotionEvent.ACTION_DOWN) {
                 float rawX = e.getRawX();
@@ -1794,6 +1811,7 @@ public class OverlayService extends Service {
                 }
                 switch (e.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
+                        setPillHiddenOutside(false);
                         touching = true;
                         touchDownAt = System.currentTimeMillis();
                         lastUserTouchAt = touchDownAt; // 하품 모션 즉시 중단

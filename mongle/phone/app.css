@@ -1557,4 +1557,5 @@ body:not(.screen-mode){background:#0a3d5c}
 
 /* v172 루나 크기·폴더 가림 방지: 루나 색은 바꾸지 않는다. 폴더 위에 보이게만 한다. */
 body.folder-open #pet{z-index:9 !important}
-body.folder-open #guide-pill{display:inline-flex !important;z-index:10 !important}
+/* v174: 폴더가 열리면 알약은 숨긴다. 사용자가 폴더를 열었다는 것은 하고자 하는 일이 있다는 뜻이다. 폴더를 닫으면 다시 보인다. */
+body.folder-open #guide-pill{display:none !important}
