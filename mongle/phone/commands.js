@@ -323,6 +323,8 @@ export function parseLocal(raw, opts = {}) {
     if (bus) return bus;
     const sub = parseSubway(text);
     if (sub) return sub;
+    const place = parsePlace(text);
+    if (place) return place;
   }
 
   const later = inKakaoMsg ? null : text.match(/^(\d+)\s*(시간|분|초)\s*(?:뒤|후)에\s*(.+)$/);
@@ -360,6 +362,10 @@ export function parseLocal(raw, opts = {}) {
   m = text.match(/^(?:카카오톡|카톡)\s*(?:에서|으로|로)?\s*(.*?)\s*(?:좀\s*)?(?:검색해|검색 해|찾아)(?:줘|주세요|요)?$/);
   if (m) return { action: 'kakao_search', query: (m[1] || '').replace(/\s*(?:을|를)$/, '').trim() };
 
+  // 설정: "설정", "설정 켜줘", "동치미 설정 열어줘", "설정창 보여줘"는 동치미 설정을 켠다.
+  if (/^(?:동치미\s*)?설정(?:창)?\s*(?:검색해\s*줘|검색|열어\s*줘|켜\s*줘|보여\s*줘|열어|켜|보여|으로\s*가\s*줘|가\s*줘)?$/.test(text.trim())) {
+    return { action: 'dongchimi_settings' };
+  }
   // 2-1) 검색어 없이 "검색해줘"만 말하면 앱 열기로 새지 않게 빈 검색으로 돌려준다.
   if (/^(?:좀\s*)?(?:검색해|검색 해|찾아)(?:줘|주세요|요)?$/.test(text)) return { action: 'web_search', app: 'safari', query: '' };
 
@@ -503,14 +509,18 @@ export function parseTransit(text) {
   if (/^(?:버스|버스\s*안내)$/.test(t)) return { action: 'transit', step: 'nearby', mode: 'bus' };
   if (/^(?:지하철|전철|지하철\s*안내)$/.test(t)) return { action: 'transit', step: 'nearby', mode: 'subway' };
   const subDir = /(잠실|사당|강남)/.test(t) ? '잠실' : (/(신도림|홍대|성수)/.test(t) ? '신도림' : '');
-  // 역에 도착했다고 하면 방향부터 묻는다.
-  if (/(역에|역\s|구로디지털단지)/.test(t) && /(도착했|도착\s*했|왔어|내렸|도착이야|도착\s*$)/.test(t)) {
-    return { action: 'transit', step: 'direction', station: TRANSIT_STATION, subDir };
+  // 역에 도착했다고 하면 방향부터 묻는다. 단, "구디 방향 잠실역 도착"처럼
+  // 방향·몇 분을 묻는 도착 질문은 도착 보고가 아니므로 지하철 안내로 넘긴다.
+  if (/(역에|역\s|구로디지털단지)/.test(t) && /(도착했|도착\s*했|왔어|내렸|도착이야|도착\s*$)/.test(t)
+      && !/(방향|쪽|행|몇\s*분|언제|열차)/.test(t)) {
+    const arrived = stationTokens(t)[0];
+    return { action: 'transit', step: 'direction', station: arrived ? arrived.station : TRANSIT_STATION, subDir };
   }
   // 역 이름을 빼고 "지하철 언제 와"만 말하면 현재 위치에서 가까운 역부터 찾는다.
   // 잠실 방향처럼 방향만 말한 경우도 구로디지털단지역으로 단정하지 않는다.
   if (/(지하철|전철)/.test(t) && /(언제|몇\s*분|도착|남았|와|알려|시간표)/.test(t) && !/버스/.test(t)
-      && !/(구로디지털단지|구디역|구디)/.test(t) && !/[가-힣0-9]{2,10}역/.test(t)) {
+      && !/(구로디지털단지|구디역|구디)/.test(t) && !/[가-힣0-9]{2,10}역/.test(t)
+      && !/(잠실|사당|강남|신도림|성수|홍대|당산|까치산|시청|을지로|신설동|온수|대림|봉천|교대|서초|방배|이수|양재|수서|오금|석촌|송파|문정|모란)/.test(t)) {
     return { action: 'transit', step: 'nearby', mode: 'subway', subDir };
   }
   const noM = t.match(/(?:^|[^0-9A-Za-z])((?:[A-Za-z])?[0-9]{2,4}(?:-[0-9]{1,2})?)(?![0-9])\s*번?\s*(?:버스)?/);
@@ -540,14 +550,16 @@ export function parseTransit(text) {
   return { action: 'transit', step: 'bus', no: noM ? noM[1] : '5627', dir, station: TRANSIT_STATION, subDir };
 }
 
-// 버스 도착: "5627 언제 도착해?", "5627번 버스 몇 분 남았어", "143번 언제 와"
+// 버스 도착: "5627 언제 도착해?", "5627번 버스 몇 분 남았어", "143번 언제 와",
+// "금천평생학습관 정류장 5627 구디 방향 몇 분", "독산초등학교에서 5627번 버스 구로디지털단지 방향"
+// 버스 번호만 말해도, 정류장·방향이 함께 있어도 알아듣는다.
 export function parseBus(raw) {
-  const text = raw.trim();
-  // 버스 번호만 말해도(5627, 143) 노선 검색·도착 화면으로 이어진다.
-  const bareNo = text.match(/^([A-Za-z]?[0-9]{3,4}(?:-[0-9]{1,2})?)$/);
-  if (bareNo) return { action: 'bus', no: bareNo[1], dir: '' };
+  const text = String(raw || '').trim();
+  // 버스 번호만 말해도(5627, 143, 5627번, 금천08) 노선 검색·도착 화면으로 이어진다.
+  const bareNo = text.match(/^([A-Za-z]?[0-9]{3,4}(?:-[0-9]{1,2})?|[가-힣]{2,4}[0-9]{1,2})\s*번?\s*(?:버스)?$/);
+  if (bareNo) return { action: 'bus', no: bareNo[1], dir: '', stop: '' };
   if (!/(언제|몇\s*분|도착|남았|방향|정류장|타고|오(?:냐|니|나|는지|고\s*있)|와\??$|버스|번)/.test(text)) return null;
-  const m = text.match(/(?:^|[^0-9A-Za-z])((?:[A-Za-z])?[0-9]{2,4}(?:-[0-9]{1,2})?)(?![0-9]|\s*(?:년|월|일|시|원|개|살|층|호|분))\s*번?\s*(?:버스)?/);
+  const m = text.match(/(?:^|[^0-9A-Za-z가-힣])((?:[A-Za-z])?[0-9]{2,4}(?:-[0-9]{1,2})?|[가-힣]{2,4}[0-9]{1,2})(?![0-9]|\s*(?:년|월|일|시|원|개|살|층|호|분))\s*번?\s*(?:버스)?/);
   if (!m) return null;
   // "로또 번호 1부터 45까지"처럼 번이 다른 낱말(번호)에 붙은 경우는 버스가 아니다.
   const after = text.slice(m.index + m[0].length);
@@ -555,44 +567,110 @@ export function parseBus(raw) {
   const arrivalCtx = /(언제|몇\s*분|도착|방향|정류장|타고|남았)/.test(text);
   if (!adjacent && !arrivalCtx) return null;
   if (!/(버스|번)/.test(text) && !arrivalCtx) return null;
-  // 방향을 말했으면 함께 기억 (구로디지털단지역 = 출근 방향)
-  const dir = /(구로디지털|구로|회사|출근)/.test(text) ? 'guro'
-    : /(노온사|독산|집|퇴근|반대)/.test(text) ? 'on' : '';
-  return { action: 'bus', no: m[1], dir };
+  // 정류장 이름을 함께 기억한다. 정류장 이름 속 낱말(독산초등학교의 독산)이
+  // 방향으로 오인되지 않게, 방향은 정류장 이름을 뺀 나머지에서 찾는다.
+  let stop = '';
+  const stopM = text.match(/([가-힣0-9·]{2,24}?)\s*(?:정류장|에서)\s*(?:에서)?\s*(?:[A-Za-z]?[0-9]{2,4}|[가-힣]{2,4}[0-9]{1,2})/)
+    || text.match(/([가-힣0-9·]{2,24}?)\s*정류장/);
+  if (stopM) stop = stopM[1].replace(/^(?:버스|교통)\s*/, '').trim();
+  const rest = stop ? text.replace(stop, ' ') : text;
+  // 방향을 말했으면 함께 기억 (구디·구로디지털단지역·노온사동 = 출근 방향)
+  const dir = /(구디|구로디지털|구로|노온사|회사|출근)/.test(rest) ? 'guro'
+    : /(금천구청|독산동\s*방향|집\s*(?:에|으로|로|까지|가는)|퇴근|반대)/.test(rest) ? 'on' : '';
+  return { action: 'bus', no: m[1], dir, stop };
 }
 
-// 지하철: "구로디지털단지역 잠실 방향 지하철", "구디역 2호선 잠실 가는 거",
-// "잠실역에서 구로디지털단지역 방향 언제 도착해?"처럼 출발역과 방향역이 함께 있는 질문.
-// 출발역이 먼저이고 방향역은 그다음이다. 방향역만 네이버로 검색하면 안 된다.
+// 지하철: 출발역·방향역 순서가 바뀌거나 줄여 써도 알아듣는다.
+// "잠실역에서 구로디지털단역 방향 언제 도착해?", "구디 방향 잠실역 몇 분",
+// "잠실 구디 방향 열차", "구디 방향으로 가는 잠실역 열차", "잠실역 구디행",
+// "잠실역에서 구디 가는 지하철", "구디행 잠실역 몇 분 뒤"
+// 방향(방향·쪽·행·가는) 바로 앞 역이 방향역이고, 다른 역이 출발역이다.
+// 방향역만 네이버로 검색하면 안 되고, 출발역 도착 화면을 연다.
 // 역 이름을 빼고 방향만 말하면 특정 역으로 단정하지 않는다(현재 위치 안내는 parseTransit).
+const STATION_ALIASES = [
+  [/구로디지털단지역|구로디지털단역|구로디지털단지|구로디지털단|구디역|구디/g, '구로디지털단지역'],
+];
+const BARE_STATIONS = ['잠실', '사당', '강남', '신도림', '성수', '홍대입구', '홍대', '당산', '까치산', '시청', '을지로입구', '을지로', '신설동', '온수', '대림', '신대방', '봉천', '서울대입구', '낙성대', '교대', '서초', '방배', '이수', '동작', '양재', '매봉', '도곡', '대치', '수서', '가락시장', '오금', '방이', '몽촌토성', '석촌', '송파', '문정', '장지', '복정', '모란', '구로', '영등포구청', '합정', '망원', '마포구청', '월드컵경기장', '디지털미디어시티', '증산', '새절', '응암', '역촌', '불광', '독바위', '연신내', '구파발', '지축', '삼송', '원흥', '원당', '화정', '대곡', '백석', '마두', '정발산', '주엽', '대화'];
 const normStationName = (name) => {
-  const n = String(name || '').trim();
-  if (/^(?:구로디지털단지역|구로디지털단역|구로디지털단|구로디지털단지|구디역|구디)$/.test(n)) return '구로디지털단지역';
+  let n = String(name || '').trim();
+  for (const [re, full] of STATION_ALIASES) if (re.test(n)) return full;
+  n = n.replace(/(?:에서|으로|로|방향|쪽|행)$/, '');
   return n.endsWith('역') ? n : `${n}역`;
 };
+// 문장 속 역 이름들을 순서대로 찾는다(구디 같은 줄임말, 역 붙은 이름, 역 뺀 이름).
+function stationTokens(t) {
+  const found = [];
+  const push = (index, raw) => {
+    if (!raw || raw === '지하철역' || raw === '전철역') return;
+    if (found.some((f) => index < f.index + f.raw.length && f.index < index + raw.length)) return;
+    found.push({ index, raw, station: normStationName(raw) });
+  };
+  for (const m of t.matchAll(/구로디지털단지역|구로디지털단역|구로디지털단지|구로디지털단|구디역|구디/g)) push(m.index, m[0]);
+  for (const m of t.matchAll(/[가-힣0-9]{2,12}역/g)) push(m.index, m[0]);
+  for (const name of BARE_STATIONS) {
+    let at = t.indexOf(name);
+    while (at >= 0) { push(at, name); at = t.indexOf(name, at + name.length); }
+  }
+  return found.sort((a, b) => a.index - b.index);
+}
 export function parseSubway(text) {
   const t = String(text || '').trim();
-  if (!/(지하철|전철|호선|지하철역|방향|언제\s*(?:도착|와)|몇\s*분)/.test(t)) return null;
+  if (!/(지하철|전철|호선|열차|방향|쪽|행|가는|언제\s*(?:도착|와)|몇\s*분|도착)/.test(t)) return null;
+  if (/버스/.test(t) && !/(지하철|전철|열차)/.test(t)) return null;   // 버스 방향은 parseBus
   const line = /(2호선|이호선)/.test(t) ? '2호선' : (/1호선/.test(t) ? '1호선' : (/7호선/.test(t) ? '7호선' : ''));
-  // "잠실역에서 구로디지털단지역 방향", "잠실에서 구디 방향" — 출발역에서 방향역으로.
-  let m = t.match(/([가-힣0-9]{2,10}?)(?:역)?\s*에서\s+([가-힣0-9]{2,12}?)(?:역)?\s*(?:방향|쪽|행)/);
-  if (m) return { action: 'subway', station: normStationName(m[1]), line, dir: normStationName(m[2]) };
-  // "잠실역 구로디지털단지역 방향", "잠실역 사당 방향" — 출발역 다음이 방향이다.
-  m = t.match(/([가-힣0-9]{2,10}역)\s+(?:[0-9]호선\s+)?([가-힣0-9]{2,12}?)(?:역)?\s*(?:방향|쪽|행)/);
-  if (m && m[1] !== '지하철역') return { action: 'subway', station: normStationName(m[1]), line, dir: normStationName(m[2]) };
-  let station = '';
-  if (/(구로디지털단지|구로디지털단역|구디역|구디)/.test(t)) station = '구로디지털단지역';
-  else {
-    const sm = t.match(/([가-힣0-9]{2,10}역)/);
-    if (sm && sm[1] !== '지하철역') station = sm[1];
+  const tokens = stationTokens(t);
+  if (!tokens.length) return null;
+  // 방향 표시(방향·쪽·행·가는) 바로 앞 역이 방향역이다.
+  let dirToken = null;
+  for (const tok of tokens) {
+    const afterTok = t.slice(tok.index + tok.raw.length);
+    if (/^\s*(?:역)?\s*(?:방향|쪽|행|으로\s*가는|로\s*가는|가는)/.test(afterTok)) { dirToken = tok; break; }
   }
-  if (!station) return null;
-  // 방향은 출발역 이름을 빼고, '방향' 바로 앞 낱말부터 찾는다.
-  // (잠실역에서 출발하는데 방향이 잠실로 잡히거나, 구로디지털단지역의 '구로'가 방향이 되면 안 된다)
-  const rest = t.replace(station, ' ').replace(/구로디지털단지역?|구로디지털단역|구디역/g, ' ');
-  const dm = rest.match(/(잠실|성수|을지로|신도림|사당|강남|홍대|당산|까치산|외선|내선|시청|구로|신설동|온수)\s*(?:방향|쪽|행|가는)/)
-    || rest.match(/(잠실|성수|을지로|신도림|사당|강남|홍대|당산|까치산|외선|내선|시청|구로|신설동|온수)/);
-  return { action: 'subway', station, line, dir: dm ? dm[1] : '' };
+  // "잠실역에서 구디 가는 지하철"처럼 방향 표시가 없어도, 에서 뒤 역이 방향역이다.
+  if (!dirToken && tokens.length >= 2 && /에서/.test(t.slice(tokens[0].index, tokens[1].index))) {
+    dirToken = tokens[1];
+  }
+  const others = tokens.filter((tok) => tok !== dirToken && tok.station !== (dirToken && dirToken.station));
+  if (dirToken && others.length) {
+    return { action: 'subway', station: others[0].station, line, dir: dirToken.station };
+  }
+  // 역이 하나뿐이면 그 역이 출발역이고, 방향 낱말이 따로 있으면 함께 기억한다.
+  const station = tokens[0].station;
+  if (dirToken && !others.length) {
+    // 방향만 말한 경우: 출발역을 단정하지 않고 현재 위치 가까운 역부터 찾는다.
+    return { action: 'transit', step: 'nearby', mode: 'subway', subDir: dirToken.station.replace(/역$/, '') };
+  }
+  const rest = t.slice(tokens[0].index + tokens[0].raw.length);
+  const dm = rest.match(/(잠실|성수|을지로|신도림|사당|강남|홍대|당산|까치산|외선|내선|시청|신설동|온수)\s*(?:방향|쪽|행|가는)/);
+  return { action: 'subway', station, line, dir: dm ? normStationName(dm[1]) : '' };
+}
+
+
+// 장소 검색: "맛집", "주변 맛집", "근처 카페"는 현재 위치 주변으로 찾고,
+// "잠실 맛집", "잠실역 맛집 찾아줘"처럼 장소 이름을 말하면 그 장소로 찾는다.
+// 현재 위치를 말하지 않았는데 특정 동네로 단정하지 않는다.
+export const PLACE_CATEGORIES = ['맛집', '카페', '식당', '음식점', '병원', '동물병원', '치과', '피부과', '약국', '편의점', '주차장', '화장실', '은행', '영화관', '노래방', '술집', '미용실', '마트', '시장', '빵집', '베이커리', '꽃집', '서점', '헬스장', 'PC방', '찜질방', '호텔', '모텔', '주유소', '충전소', '세탁소'];
+export function parsePlace(text) {
+  const t = String(text || '').trim().replace(/[.!?]+$/, '');
+  if (!t || /(영상|유튜브|노래\s*추천|영화\s*추천)/.test(t)) return null;
+  // "은행 가야겠다", "카페에서 공부해야겠다" 같은 혼잣말은 장소 검색이 아니다.
+  if (/(겠다|싶어|싶다|해야겠다|가야겠다)/.test(t) && !/(검색|찾아|추천|주변|근처)/.test(t)) return null;
+  const cat = PLACE_CATEGORIES.find((c) => t.includes(c));
+  if (!cat) return null;
+  const hasTrigger = /(검색|찾아|주변|근처|어디|추천|있어|있나|알려)/.test(t);
+  // "맛집"만, "잠실 맛집"처럼 짧게 말해도 장소 검색으로 알아듣는다.
+  const shortAsk = t.replace(/\s+/g, '').length <= cat.length + 8;
+  if (!hasTrigger && !shortAsk) return null;
+  const nearbyWord = /(주변|근처|현재\s*위치|여기|내\s*주변|가까운)/.test(t);
+  let area = t
+    .replace(/검색해\s*줘|검색해|검색|찾아\s*줘|찾아줘|찾아|추천해\s*줘|추천|알려\s*줘|알려줘|알려|어디\s*있어|어디|있어|있나|주변|근처|현재\s*위치|가까운|에서|으로|로|좀/g, ' ')
+    .replace(cat, ' ')
+    .replace(/\s+/g, ' ').trim();
+  if (/^(?:네이버|지도)$/.test(area)) area = '';
+  if (area && area.length <= 12 && !nearbyWord && !/(겠다|싶어|싶다|해요|합니다|공부|가자|갈래)/.test(area)) {
+    return { action: 'place_search', query: `${area} ${cat}`, category: cat, area, nearby: false };
+  }
+  return { action: 'place_search', query: cat, category: cat, area: '', nearby: true };
 }
 
 // 기억: "기억해줘", "뭐 기억해?", "○○ 잊어줘", "아까 뭐라고 했어?", "그거 다시 해줘"
@@ -909,7 +987,7 @@ export function parseTimer(text) {
   }
   if (!parts.length || ms <= 0) return null;
   // 시간 표현 뒤에 다른 명령이 붙으면(예: "30분 동안 조용히") 타이머로 보지 않는다.
-  if (!/^(?:\s*(?:뒤|후|타이머|알람))?\s*(?:에)?\s*(?:알려|깨워|말해|타이머|알람|맞춰)/.test(t.slice(head.length))
+  if (!/^(?:\s*(?:뒤|후|타이머|알람|으로|로))?\s*(?:에)?\s*(?:알려|깨워|말해|타이머|알람|맞춰)/.test(t.slice(head.length))
     && !/(?:뒤|후)에\s*.+?(?:라고|다고)\s*(?:알려|말해|해)/.test(t)) return null;
   const label = parts.join(' ');
   if (ms < 3000 || ms > 12 * 3600000) return { action: 'timer_set', ms: 0, label };
@@ -1369,6 +1447,16 @@ export function parseWeather(text) {
   if (/(열어|켜|실행|검색해|찾아)/.test(t)) return null;   // 앱 열기·검색 명령은 그쪽으로
   let m = t.match(/^(오늘|내일|모레|지금|주말|이번\s*주|다음\s*주)?\s*날씨\s*(?:어때|알려줘|알려|말해줘|말해|궁금해|봐줘)?$/);
   if (m) return { action: 'weather_search', query: `${(m[1] || '오늘').replace(/\s+/g, ' ')} 날씨` };
+  // 장소 이름을 함께 말하면 그 장소 날씨로 찾는다. 현재 위치로 단정하지 않는다.
+  m = t.match(/^(오늘|내일|모레)?\s*([가-힣0-9]{2,12}(?:역|동|구|시)?)\s+(오늘|내일|모레)?\s*날씨\s*(?:어때|알려줘|알려|말해줘|말해|궁금해|봐줘)?$/)
+    || t.match(/^([가-힣0-9]{2,12}(?:역|동|구|시)?)\s+날씨\s*(?:어때|알려줘|알려|말해줘|말해|궁금해|봐줘)?$/);
+  if (m) {
+    const area = (m[2] || m[1] || '').trim();
+    const day = [m[1], m[3]].find((d) => /^(오늘|내일|모레)$/.test(d || '')) || '';
+    if (area && !/^(오늘|내일|모레|지금|주말)$/.test(area)) {
+      return { action: 'weather_search', query: `${area} ${day ? day + ' ' : ''}날씨`.replace(/\s+/g, ' ') };
+    }
+  }
   m = t.match(/^(오늘|내일|모레)\s*(?:비|눈)\s*(?:와|와요|올까|오나|내려|내릴까)/);
   if (m) return { action: 'weather_search', query: `${m[1]} 날씨` };
   if (/우산\s*(?:챙겨|필요|가져)/.test(t)) return { action: 'weather_search', query: '오늘 날씨' };
@@ -1405,7 +1493,8 @@ export function parseCompanion(text) {
   const t = String(text || '').trim();
   if (!t) return null;
   if (/(?:야겠다|겠다|싶어|싶다)$/.test(t) && !/^보고\s*싶(?:어|다|었어)$/.test(t)) return null;   // "생각해 봐야겠다" 같은 혼잣말은 명령이 아니다(보고 싶어는 마음 말로 받는다)
-  if (/^(?:도움말|사용법)(?:\s*(?:알려|보여)(?:줘|주세요|요)?)?$/.test(t)
+  if (/^(?:도움말|사용법)(?:\s*(?:알려|보여|켜|열어)(?:줘|주세요|요)?)?$/.test(t)
+    || /^(?:도움말|사용법)\s*(?:창)?\s*(?:켜줘|열어줘|보여줘)$/.test(t)
     || /(?:뭐|무엇을|뭘|어떤\s*것을)\s*할\s*수\s*있/.test(t)
     || /^기능\s*(?:뭐\s*있어|알려|보여)/.test(t)
     || /^어떻게\s*(?:써|사용해|쓰는\s*거야|사용하는\s*거야)$/.test(t)) return { action: 'help' };

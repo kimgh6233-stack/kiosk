@@ -1,6 +1,6 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, nearbyTransitUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=135';
-import { FACE_3D } from './faces3d.js?v=135';
+import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, nearbyTransitUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=136';
+import { FACE_3D } from './faces3d.js?v=136';
 
 // 공통 대파 AI 모델: 루나와 은리는 같은 움직임·표정·자율 행동을 쓰고,
 // 대표 캐릭터는 루나(은결 고양이)·고유번호 000001이다.
@@ -2511,20 +2511,14 @@ async function handle(text) {
     return;
   }
   // v132: 검색에 '설정'을 넣으면(말로 해도) 동치미 설정을 켠다.
-  if (!isNegatedCommand(text) && /^설정\s*(검색해\s*줘|검색|열어\s*줘|켜\s*줘|보여\s*줘|열어|켜|보여)?$/.test(text.trim())) {
+  if (!isNegatedCommand(text) && /^(?:동치미\s*)?설정(?:창)?\s*(검색해\s*줘|검색|열어\s*줘|켜\s*줘|보여\s*줘|열어|켜|보여|으로\s*가\s*줘|가\s*줘)?$/.test(text.trim())) {
     st.busy = false;
     setFace('happy', 1400);
     say('설정을 열게요.', { ms: 1800, speak: false });
     openSettings();
     return;
   }
-  // v131: '맛집'처럼 장소를 찾으면 네이버에서 현재 위치 주변으로 찾는다.
-  // 위치를 모르면 특정 동네로 단정하지 않는다.
-  if (!isNegatedCommand(text) && /(맛집|카페|식당|병원|약국|편의점|주차장|화장실|은행|영화관|노래방|술집|미용실|마트|시장)/.test(text)
-      && /(검색|찾아|주변|근처|어디|추천)/.test(text)) {
-    const place = text.replace(/검색해\s*줘|검색해|찾아\s*줘|찾아|주변|근처|에서|추천해\s*줘|추천/g, ' ').replace(/\s+/g, ' ').trim();
-    if (place) { startNearbyPlaceSearch(place); return; }
-  }
+  // v136: 장소 검색은 parseLocal의 place_search가 현재 위치와 장소 이름을 구분한다.
   // 교통 안내 중 방향만 말하면 그 방향 지하철로 이어 준다 ("잠실 방향", "반대 방향").
   const transitWait = readTransit();
   if (transitWait && !isNegatedCommand(text) && (transitWait.step === 'direction' || transitWait.step === 'station')) {
@@ -2921,8 +2915,30 @@ function run(cmd, reply) {
       if (wakeArmed) setTimeout(() => { if (!listening && !pending && micForeground()) listen(true); }, 1700);   // 이름 호출을 직접 켠 경우에만 이어 듣는다. 글자로 부른 경우에는 마이크를 켜지 않는다
       break;
     case 'bus':
-      askBusDirection(cmd.no, cmd.dir);
+      askBusDirection(cmd.no, cmd.dir, cmd.stop);
       break;
+    case 'dongchimi_settings':
+      setFace('happy', 1400);
+      say('설정을 열게요.', { ms: 1800, speak: false });
+      openSettings();
+      done();
+      break;
+    case 'place_search': {
+      // 주변·근처·맛집만 말하면 현재 위치 주변으로, 잠실 맛집처럼 장소 이름을
+      // 말하면 그 장소로 네이버 지도에서 찾는다. 위치를 단정하지 않는다.
+      if (cmd.nearby) { startNearbyPlaceSearch(cmd.category || cmd.query); break; }
+      st.busy = true;
+      setFace('happy', 1500);
+      say(`${cmd.query}을(를) 네이버 지도에서 찾을게요.`, {
+        speak: false,
+        actions: [
+          { label: '네이버 지도에서 보기', primary: true, run: () => { hideBubble(); st.busy = false; go(`https://map.naver.com/p/search/${encodeURIComponent(cmd.query)}`); } },
+          { label: '네이버 검색으로 보기', run: () => { hideBubble(); st.busy = false; go(searchUrl('naver', cmd.query)); } },
+          { label: '닫기', run: () => { hideBubble(); st.busy = false; } },
+        ],
+      });
+      break;
+    }
     case 'subway':
       openSubway(cmd.station, cmd.line, cmd.dir);
       break;
@@ -3453,16 +3469,19 @@ function run(cmd, reply) {
 }
 
 // ---------- 버스·지하철 (네이버 버스·지도, 열쇠 없이 열림) ----------
-function askBusDirection(no, dir) {
+function askBusDirection(no, dir, stopName = '') {
   st.busy = true;
   setFace('listen');
   const stop = busStopFor(no);
   if (!stop) {
     // 처음 보는 번호: 네이버 버스에서 번호로 찾기
-    say(`${no}번 정류장은 아직 몰라요.\n네이버 버스에서 ${no}번 노선을 찾아볼게요.`, {
+    say(stopName
+      ? `${stopName} 정류장 ${no}번 버스가 몇 분 뒤 오는지는 제가 확인하지 못했어요.\n네이버 버스에서 ${no}번 노선과 정류장을 찾아볼게요.`
+      : `${no}번 정류장은 아직 몰라요.\n네이버 버스에서 ${no}번 노선을 찾아볼게요.`, {
       speak: false,
       actions: [
         { label: '네이버 버스 열기', primary: true, run: () => { hideBubble(); st.busy = false; go(busRouteUrl(no)); } },
+        ...(stopName ? [{ label: '정류장 지도', run: () => { hideBubble(); st.busy = false; go(busStopMapUrl(stopName)); } }] : []),
         { label: '닫기', run: () => { hideBubble(); st.busy = false; } },
       ],
     });
@@ -3472,7 +3491,7 @@ function askBusDirection(no, dir) {
   const first = store.busdir === 'on' ? 'on' : 'guro';
   const label = (d) => (d === 'guro' ? '구로디지털단지역 방향' : '반대 방향');
   const second = first === 'guro' ? 'on' : 'guro';
-  say(`${no}번이에요. ${stop.name}(${stop.ars}) 정류장에서 어느 방향인가요?\n방향을 고르면 네이버 버스 화면에 몇 분 뒤 도착하는지 바로 나와요.`, {
+  say(`${no}번이에요. ${stopName || stop.name}(${stop.ars}) 정류장에서 어느 방향인가요?\n방향을 고르면 네이버 버스 화면에 몇 분 뒤 도착하는지 바로 나와요.`, {
     speak: false,
     actions: [
       { label: label(first), primary: true, run: () => openBusStop(no, first) },
@@ -3498,7 +3517,7 @@ function openSubway(station, line, dir) {
   // 네이버 지도 검색은 역 이름만 넘기면 역을 바로 찾아 줌 ("역 잠실 방향"처럼 붙이면 결과가 없음)
   const q = [station, line].filter(Boolean).join(' ');
   const where = dir ? `${dir} 방향` : '';
-  // v135: 출발역에서 방향역으로 가는 열차 안내다. 방향역만 검색하지 않고 출발역 화면을 연다.
+  // v136: 검색 질문 경우의 수 학습. 출발역에서 방향역으로 가는 열차 안내다. 방향역만 검색하지 않고 출발역 화면을 연다.
   // 실시간 도착 분은 읽을 수 있는 출처·키가 없어 확인 안 됐으므로 지어내지 않는다.
   say(where
     ? `${station}에서 ${where} 열차가 몇 분 뒤 ${station}에 도착하는지는 제가 확인하지 못했어요.\n${station} ${where} 도착 정보를 확인할 수 있는 화면을 열어 드릴게요.`
