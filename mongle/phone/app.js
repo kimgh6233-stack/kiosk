@@ -1,6 +1,6 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, nearbyTransitUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=127';
-import { FACE_3D } from './faces3d.js?v=127';
+import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, nearbyTransitUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=135';
+import { FACE_3D } from './faces3d.js?v=135';
 
 // 공통 대파 AI 모델: 루나와 은리는 같은 움직임·표정·자율 행동을 쓰고,
 // 대표 캐릭터는 루나(은결 고양이)·고유번호 000001이다.
@@ -3498,10 +3498,14 @@ function openSubway(station, line, dir) {
   // 네이버 지도 검색은 역 이름만 넘기면 역을 바로 찾아 줌 ("역 잠실 방향"처럼 붙이면 결과가 없음)
   const q = [station, line].filter(Boolean).join(' ');
   const where = dir ? `${dir} 방향` : '';
-  say(`${q} 지하철을 네이버 지도에서 열게요.${where ? ` ${where} 도착 시각은 지도 화면에서 볼 수 있어요.` : ''}`, {
+  // v135: 출발역에서 방향역으로 가는 열차 안내다. 방향역만 검색하지 않고 출발역 화면을 연다.
+  // 실시간 도착 분은 읽을 수 있는 출처·키가 없어 확인 안 됐으므로 지어내지 않는다.
+  say(where
+    ? `${station}에서 ${where} 열차가 몇 분 뒤 ${station}에 도착하는지는 제가 확인하지 못했어요.\n${station} ${where} 도착 정보를 확인할 수 있는 화면을 열어 드릴게요.`
+    : `${q} 지하철 도착 정보는 제가 확인하지 못했어요.\n확인할 수 있는 화면을 열어 드릴게요.`, {
     speak: false,
     actions: [
-      { label: '네이버 지도 열기', primary: true, run: () => { hideBubble(); st.busy = false; go(subwayUrl(q)); } },
+      { label: '도착 정보 화면 열기', primary: true, run: () => { hideBubble(); st.busy = false; go(subwayUrl(station)); } },
       { label: '닫기', run: () => { hideBubble(); st.busy = false; } },
     ],
   });
@@ -3661,7 +3665,7 @@ function openSubwayDirection(station, dir) {
   st.busy = true;
   setFace('happy', 1500);
   saveTransit(null);
-  say(`${station} ${dir} 방향 지하철이 몇 분 뒤 오는지는 네이버 지도 화면에서 바로 볼 수 있어요.\n제가 도착 시간을 지어내지는 않을게요.`, {
+  say(`${station}에서 ${dir} 방향 열차가 몇 분 뒤 ${station}에 도착하는지는 제가 확인하지 못했어요.\n도착 정보를 확인할 수 있는 화면을 열어 드릴게요. 도착 시간을 지어내지는 않을게요.`, {
     speak: false,
     actions: [
       { label: '네이버 지도 열기', primary: true, run: () => { hideBubble(); st.busy = false; go(subwayUrl(station)); } },

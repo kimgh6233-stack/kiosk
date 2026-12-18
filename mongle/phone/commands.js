@@ -561,21 +561,37 @@ export function parseBus(raw) {
   return { action: 'bus', no: m[1], dir };
 }
 
-// 지하철: "구로디지털단지역 잠실 방향 지하철", "구디역 2호선 잠실 가는 거"
+// 지하철: "구로디지털단지역 잠실 방향 지하철", "구디역 2호선 잠실 가는 거",
+// "잠실역에서 구로디지털단지역 방향 언제 도착해?"처럼 출발역과 방향역이 함께 있는 질문.
+// 출발역이 먼저이고 방향역은 그다음이다. 방향역만 네이버로 검색하면 안 된다.
 // 역 이름을 빼고 방향만 말하면 특정 역으로 단정하지 않는다(현재 위치 안내는 parseTransit).
+const normStationName = (name) => {
+  const n = String(name || '').trim();
+  if (/^(?:구로디지털단지역|구로디지털단역|구로디지털단|구로디지털단지|구디역|구디)$/.test(n)) return '구로디지털단지역';
+  return n.endsWith('역') ? n : `${n}역`;
+};
 export function parseSubway(text) {
-  if (!/(지하철|전철|호선|지하철역|방향)/.test(text)) return null;
+  const t = String(text || '').trim();
+  if (!/(지하철|전철|호선|지하철역|방향|언제\s*(?:도착|와)|몇\s*분)/.test(t)) return null;
+  const line = /(2호선|이호선)/.test(t) ? '2호선' : (/1호선/.test(t) ? '1호선' : (/7호선/.test(t) ? '7호선' : ''));
+  // "잠실역에서 구로디지털단지역 방향", "잠실에서 구디 방향" — 출발역에서 방향역으로.
+  let m = t.match(/([가-힣0-9]{2,10}?)(?:역)?\s*에서\s+([가-힣0-9]{2,12}?)(?:역)?\s*(?:방향|쪽|행)/);
+  if (m) return { action: 'subway', station: normStationName(m[1]), line, dir: normStationName(m[2]) };
+  // "잠실역 구로디지털단지역 방향", "잠실역 사당 방향" — 출발역 다음이 방향이다.
+  m = t.match(/([가-힣0-9]{2,10}역)\s+(?:[0-9]호선\s+)?([가-힣0-9]{2,12}?)(?:역)?\s*(?:방향|쪽|행)/);
+  if (m && m[1] !== '지하철역') return { action: 'subway', station: normStationName(m[1]), line, dir: normStationName(m[2]) };
   let station = '';
-  if (/(구로디지털단지|구디역|구디)/.test(text)) station = '구로디지털단지역';
+  if (/(구로디지털단지|구로디지털단역|구디역|구디)/.test(t)) station = '구로디지털단지역';
   else {
-    const sm = text.match(/([가-힣0-9]{2,10}역)/);
+    const sm = t.match(/([가-힣0-9]{2,10}역)/);
     if (sm && sm[1] !== '지하철역') station = sm[1];
   }
   if (!station) return null;
-  const line = /(2호선|이호선)/.test(text) ? '2호선' : (/1호선/.test(text) ? '1호선' : (/7호선/.test(text) ? '7호선' : ''));
-  // 방향은 역 이름을 빼고 찾음 (구로디지털단지역의 '구로'가 방향으로 잘못 잡히지 않게)
-  const rest = text.replace(/구로디지털단지역?/g, ' ');
-  const dm = rest.match(/(잠실|성수|을지로|신도림|사당|강남|홍대|당산|까치산|외선|내선|시청|구로|신설동|온수)/);
+  // 방향은 출발역 이름을 빼고, '방향' 바로 앞 낱말부터 찾는다.
+  // (잠실역에서 출발하는데 방향이 잠실로 잡히거나, 구로디지털단지역의 '구로'가 방향이 되면 안 된다)
+  const rest = t.replace(station, ' ').replace(/구로디지털단지역?|구로디지털단역|구디역/g, ' ');
+  const dm = rest.match(/(잠실|성수|을지로|신도림|사당|강남|홍대|당산|까치산|외선|내선|시청|구로|신설동|온수)\s*(?:방향|쪽|행|가는)/)
+    || rest.match(/(잠실|성수|을지로|신도림|사당|강남|홍대|당산|까치산|외선|내선|시청|구로|신설동|온수)/);
   return { action: 'subway', station, line, dir: dm ? dm[1] : '' };
 }
 
