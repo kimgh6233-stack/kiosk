@@ -74,7 +74,8 @@ function placeGuidePill(sb) {
   if (!guidePill) return;
   guidePillW = guidePill.offsetWidth || guidePillW || 150; // 글자·화면이 바뀌어도 낡은 너비로 잘리지 않게 매번 잰다
   const cx = st.x - sb.left + (st.pageOffsetX || 0) + W / 2;          // 몸 중심 바로 아래
-  const top = st.y - sb.top + (st.pageOffsetY || 0) + H - 2;          // v126: 그림 속 발 여백만큼 올려 발에 바짝 붙인다
+  // v134: 그림 상자 아래가 아니라 실제 발 아래에 바짝 붙인다(상자 속 투명 여백만큼 떨어져 보였다).
+  const top = st.y - sb.top + (st.pageOffsetY || 0) + H - Math.round(H * 0.16) + 3 - (st.liftVisual || 0);
   const x = clamp(cx, guidePillW / 2 + 8, Math.max(guidePillW / 2 + 8, sb.w - guidePillW / 2 - 8));
   const y = clamp(top, 8, Math.max(8, sb.h - 34));
   setStyle(guidePill, 'transform', `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translateX(-50%)`);
@@ -1721,28 +1722,34 @@ function placeBubble() {
   const visualBottom = st.y - sbB.top + (st.pageOffsetY || 0) + H - liftPx;
   const visualLeft = st.x - sbB.left + (st.pageOffsetX || 0) + (W - W * bScale) / 2;
   const visualRight = st.x - sbB.left + (st.pageOffsetX || 0) + W - (W - W * bScale) / 2;
+  // v134: 그림 상자 속 투명 여백을 빼고 실제 몸 가장자리에 말풍선을 붙인다.
+  // 상자 기준으로 재면 꼬리와 몸 사이에 큰 빈틈이 생겨 떨어져 보였다.
+  const bodyLeft = visualLeft + W * bScale * 0.20;
+  const bodyRight = visualRight - W * bScale * 0.20;
+  const bodyTop = visualTop + H * bScale * 0.08;
+  const bodyBottom = visualBottom - H * bScale * 0.16;
   const cy = visualTop + (H * bScale) * 0.30;   // 말풍선은 머리 옆 높이에 붙는다
-  const aboveTop = visualTop - bh - 10;
-  const belowTop = visualBottom + 10;
+  const aboveTop = bodyTop - bh - 6;
+  const belowTop = bodyBottom + 6;
   const fitsBelow = belowTop + bh <= bottomLimit;
   // 알림 배너가 뜨는 맨 위 자리에 말풍선이 가려지지 않게, 아래 자리가 있으면 아래에 붙는다.
   const fitsAbove = aboveTop >= topLimit && (aboveTop >= safeTop() + 96 || !fitsBelow);
-  const sideRightLeft = visualRight + 10;
-  const sideLeftLeft = visualLeft - bw - 10;
+  const sideRightLeft = bodyRight + 6;
+  const sideLeftLeft = bodyLeft - bw - 6;
   const fitsSideRight = sideRightLeft + bw <= r.width - 8;
   const fitsSideLeft = sideLeftLeft >= 8;
   // v130: 안내 말풍선은 점수·잠금으로 고르지 않는다. 루나가 오른쪽에 있으면 머리 왼쪽으로 접고,
   // 왼쪽에 있으면 머리 오른쪽에 붙인다. 어느 쪽이든 화면 12px 안쪽으로 가둬 오른쪽 끝까지 뻗지 않게 한다.
   // '무엇이든 물어보세요' 알약은 몸 아래에 있으므로, 말풍선 아래쪽이 알약 위쪽을 넘지 않게 올린다.
   if (isHintBubble) {
-    const roomLeft = visualLeft - leftLimit;
-    const roomRight = (rightLimit + bw) - visualRight;
-    const pillTop = visualBottom - 2;
+    const roomLeft = bodyLeft - leftLimit;
+    const roomRight = (rightLimit + bw) - bodyRight;
+    const pillTop = bodyBottom + 3;
     // 양옆 다 좁으면(가운데) 루나를 덮지 않게 머리 위에 붙인다. 알약은 몸 아래라 가려지지 않는다.
-    const aboveFits = visualTop - bh - 10 >= topLimit;
-    if (roomLeft < bw + 10 && roomRight < bw + 10 && aboveFits) {
+    const aboveFits = bodyTop - bh - 6 >= topLimit;
+    if (roomLeft < bw + 6 && roomRight < bw + 6 && aboveFits) {
       const left = clamp(cx - bw / 2, leftLimit, rightLimit);
-      const top = visualTop - bh - 10;
+      const top = bodyTop - bh - 6;
       bubbleSpotLock = 'above';
       bubble.classList.remove('below', 'side-left', 'side-right', 'edge-left', 'edge-right');
       setStyle(bubble, 'left', Math.round(left) + 'px');
@@ -1753,8 +1760,8 @@ function placeBubble() {
       if (bubble.style.getPropertyValue('--tail-y') !== tailY) bubble.style.setProperty('--tail-y', tailY);
       return;
     }
-    const onLeft = roomLeft >= bw + 10 ? roomLeft >= roomRight : roomRight < bw + 10 && roomLeft >= roomRight;
-    const rawLeft = onLeft ? visualLeft - bw - 10 : visualRight + 10;
+    const onLeft = roomLeft >= bw + 6 ? roomLeft >= roomRight : roomRight < bw + 6 && roomLeft >= roomRight;
+    const rawLeft = onLeft ? bodyLeft - bw - 6 : bodyRight + 6;
     const left = clamp(rawLeft, leftLimit, rightLimit);
     let top = clamp(cy - bh / 2, topLimit, Math.max(topLimit, bottomLimit - bh));
     if (top + bh > pillTop - 4) top = clamp(pillTop - 4 - bh, topLimit, Math.max(topLimit, bottomLimit - bh));
@@ -1772,7 +1779,7 @@ function placeBubble() {
   }
   // 폴더·독·검색·위젯을 오래 가리지 않게, 후보 자리 중 겹침이 가장 적은 쪽을 고른다.
   const prot = [...bubbleProtectedRects(r),
-    { left: visualLeft, top: visualTop, w: W * bScale, h: H * bScale }];   // 루나 얼굴도 가리지 않는다
+    { left: bodyLeft, top: bodyTop, w: bodyRight - bodyLeft, h: bodyBottom - bodyTop }];   // 루나 얼굴도 가리지 않는다
   // v129: 안내 알약은 루나를 따라 움직이므로 캐시된 자리 말고 지금 자리로 다시 잰다.
   // 말풍선이 알약을 덮으면 '무엇이든 물어보세요'가 가려지므로 겹침에 큰 벌점을 준다.
   let pillRect = null;

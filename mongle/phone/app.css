@@ -1487,3 +1487,19 @@ body.show-ask #ask-input, body.typing #ask-input { pointer-events: auto !importa
 body.typing #bubble.hint, body.show-ask #bubble.hint, body.keyboard-open #bubble.hint { display: none !important; }
 #ask { z-index: 60; }
 body.typing #pet, body.keyboard-open #pet { z-index: 2; }
+
+/* v134: 시계 위젯이 깨져 보이지 않게 달력과 같은 고정 자리·크기로 맞춘다.
+   시계만 absolute라 높이가 달라져 바탕 사진 속 옛 시계 아래쪽 점선이 삐져나왔다.
+   두 위젯 모두 바탕 사진 위젯보다 살짝 크게 덮어 옛 테두리·점선이 보이지 않는다. */
+.live-widget {
+  position: fixed !important;
+  top: 4.9%; width: 43.4%; height: 22.4%;
+  border-radius: 27px;
+}
+.live-calendar { left: 4.8%; }
+.live-clock {
+  right: 4.8%;
+  position: fixed !important;
+  border: 0 !important; outline: 0 !important;
+}
+.live-clock::after { display: none !important; content: none !important; }
