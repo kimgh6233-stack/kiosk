@@ -4423,12 +4423,8 @@ function showDragGhost(label, imgSrc, x, y, folderApps = null) {
   document.body.classList.add('carrying');
   dragGhost = document.createElement('div');
   dragGhost.className = 'drag-ghost';
-  if (imgSrc) {
-    const img = document.createElement('img');
-    img.alt = '';
-    img.src = imgSrc;
-    dragGhost.appendChild(img);
-  } else if (folderApps && folderApps.length) {
+  // v159: 끌 때도 실제 앱 그림과 이름은 보여 주지 않는다.
+  if (folderApps && folderApps.length) {
     const folderShape = document.createElement('span');
     folderShape.className = 'drag-folder drag-folder-grid';
     folderApps.slice(0, 9).forEach((app, index) => {
@@ -4446,7 +4442,7 @@ function showDragGhost(label, imgSrc, x, y, folderApps = null) {
     dragGhost.appendChild(tile);
   }
   const span = document.createElement('span');
-  span.textContent = label || '';
+  span.textContent = '';
   dragGhost.appendChild(span);
   document.body.appendChild(dragGhost);
   moveDragGhost(x, y);
@@ -4950,16 +4946,22 @@ function cleanShotCanvas(canvas, { labels = true, vacated = [] } = {}) {
     for (const row of HOME_ROWS) eraseBadge(col * innerWidth, row * shotH());
     eraseBadge(col * innerWidth, DOCK_Y * shotH());
   }
-  // v157: 홈 화면 사진 아래 독 폴더 안에 찍힌 다른 회사 앱 로고도 사진 자체에서 지운다.
-  // 독 폴더 자리는 독 바탕 색으로 채우고, 그 위에는 우리 그림 폴더만 다시 그린다.
+  // v159: 애플에서 받은 앱을 포함해 실제 앱과 관련 있는 로고·이름이 사진 바탕에 남지 않게
+  // 위쪽 폴더·단일 아이콘·독 폴더 자리를 모두 사진 자체에서 지운다. 그 위에는 우리 타일만 다시 그린다.
   for (const col of HOME_COLS) {
-    const cx = col * innerWidth, cy = DOCK_Y * shotH();
-    fillRect(cx - half - 2, cy - half - 2, cx + half + 2, cy + half + 2);
+    for (const row of [...HOME_ROWS, DOCK_Y]) {
+      const cx = col * innerWidth, cy = row * shotH();
+      fillRect(cx - half - 3, cy - half - 3, cx + half + 3, cy + half + 3);
+    }
+  }
+  // 위젯 자리와 그 아래 이름 글자도 지운다. 날짜·시간은 우리 화면이 다시 그린다.
+  for (const x0 of [innerWidth * 0.052, innerWidth * (1 - 0.052 - 0.426)]) {
+    fillRect(x0 - 3, shotH() * 0.051 - 3, x0 + innerWidth * 0.426 + 3, shotH() * (0.051 + 0.222) + 30);
   }
   if (labels) {
     // 옛 이름 자리는 사진에서 지우고, 이름은 투명한 바탕 위에 한 번만 쓴다.
     for (const col of HOME_COLS) {
-      for (const row of HOME_ROWS.slice(0, 4)) {
+      for (const row of HOME_ROWS) {
         const cx = col * innerWidth, cy = row * shotH();
         fillRect(cx - 40, cy + half + 1, cx + 40, cy + half + 27);
       }
@@ -4981,9 +4983,9 @@ function saveShotCanvas(markClean = false) {
     store.shot = data;
     if (store.shot === data) {
       shotCanvasFor = data;
-      if (markClean) safeSet('dongchimi.shotCleanV157', String(data.length));
+      if (markClean) safeSet('dongchimi.shotCleanV159', String(data.length));
       const el = document.querySelector('#shot');
-      if (el) el.style.backgroundImage = `url("${data}")`;
+      if (el) { el.style.backgroundImage = `url("${data}")`; if (markClean) el.style.visibility = ''; }
       return true;
     }
   }
@@ -4993,7 +4995,7 @@ async function cleanStoredShot() {
   if (shotCleaning || !store.shot) return;
   const vacated = [...vacatedCells()];
   let flag = '';
-  try { flag = localStorage.getItem('dongchimi.shotCleanV157') || ''; } catch { /* 무시 */ }
+  try { flag = localStorage.getItem('dongchimi.shotCleanV159') || ''; } catch { /* 무시 */ }
   if (!vacated.length && flag === String(store.shot.length)) return;
   shotCleaning = true;
   try {
@@ -5043,7 +5045,7 @@ function isEmptyKnownCell(key) {
 // 사진 속 빨간 알림 숫자는 멈춰 있어, 폴더·독 폴더·단일 아이콘 모두 지워서 보여 준다.
 let renderThumbsSeq = 0;
 let renderThumbsRetry = 0;
-// v157: 다른 회사 앱 로고 대신 쓰는 우리 그림. 앱 이름 첫 글자와 차분한 색만 쓴다.
+// v159: 실제 앱과 관련 없는 우리 그림. 이름 글자도 쓰지 않고 차분한 색과 별 표시만 쓴다.
 const OURS_TILE_COLORS = ['#3f6b5c', '#54677f', '#7a5c4f', '#5c5570', '#6b6f4a', '#74565e', '#476b6b', '#66584a'];
 function oursTileColor(name) {
   let h = 0;
@@ -5054,7 +5056,8 @@ function oursMini(name) {
   const tile = document.createElement('span');
   tile.className = 'ours-mini';
   tile.style.background = oursTileColor(name);
-  tile.textContent = String(name || '?').trim().charAt(0) || '?';
+  tile.textContent = '✦';
+  tile.setAttribute('aria-hidden', 'true');
   return tile;
 }
 function isDockKey(key) { return typeof key === 'string' && key.startsWith('dock-'); }
@@ -5063,14 +5066,7 @@ async function renderFolderThumbs() {
   const wrap = document.querySelector('#folder-thumbs');
   if (!wrap) return;
   if (!screenMode()) { wrap.innerHTML = ''; return; }
-  const sharp = await loadVideoIcons();
   if (seq !== renderThumbsSeq) return;
-  const all = { ...sharp, ...Object.fromEntries(Object.entries(store.videoIcons || {}).filter(([, src]) => validIconSrc(src))) };
-  // 아이콘 그림을 아직 못 불러왔으면 회색 점으로 굳히지 않고 곧 다시 그린다.
-  if (!Object.keys(sharp).length && renderThumbsRetry < 8) {
-    renderThumbsRetry += 1;
-    setTimeout(() => { if (screenMode()) renderFolderThumbs(); }, 1200);
-  } else if (Object.keys(sharp).length) renderThumbsRetry = 0;
   const folders = currentFolders();
   const singles = new Map(singleIconEntries().map((ic) => [ic.homeKey, ic]));
   const keys = new Set([...Object.keys(folders), ...singles.keys()]);
@@ -5081,10 +5077,9 @@ async function renderFolderThumbs() {
     const folder = folders[key] || { name: '', apps: [] };
     const apps = (folder.apps || []).filter(Boolean);
     const single = singles.get(key);
-    // 비운 자리는 바탕 사진 자체에서 지웠으므로, 검은 네모 덮개를 그리지 않는다.
     if (!apps.length && !single) continue;
     const panel = document.createElement('div');
-    const willLabel = cell.kind !== 'dock' && ((apps.length && folder.name) || (!apps.length && single));
+    const willLabel = cell.kind !== 'dock' && !!(apps.length && folder.name);
     panel.className = 'layout-cell' + (cell.kind === 'dock' ? ' dock-cell' : (willLabel ? ' has-label' : ''));
     panel.dataset.key = key;
     panel.style.left = (cell.x * 100) + '%';
@@ -5093,60 +5088,28 @@ async function renderFolderThumbs() {
       const thumb = document.createElement('div');
       thumb.className = 'folder-thumb';
       thumb.dataset.key = key;
+      thumb.style.background = '#4a4a4c';
       apps.slice(0, 9).forEach((name, index) => {
         const mini = document.createElement('span');
         mini.style.gridRow = String(Math.floor(index / 3) + 1);
         mini.style.gridColumn = String((index % 3) + 1);
-        const src = all[name];
-        if (cell.kind === 'dock') {
-          // v157: 독 폴더 작은 칸에는 다른 회사 로고 그림을 넣지 않는다.
-          mini.appendChild(oursMini(name));
-        } else if (src) {
-          const img = document.createElement('img');
-          img.src = src; img.alt = '';
-          img.addEventListener('error', () => {
-            // 저장된 그림이 깨졌으면 실제 아이콘 그림으로 바꿔 본다. 회색 점은 그리지 않는다.
-            if (sharp[name] && img.src !== sharp[name]) { img.src = sharp[name]; return; }
-            img.remove(); mini.classList.add('mini-empty');
-            if (renderThumbsRetry < 8) { renderThumbsRetry += 1; setTimeout(() => { if (screenMode()) renderFolderThumbs(); }, 1200); }
-          }, { once: false });
-          mini.appendChild(img);
-        } else { mini.classList.add('mini-empty'); }
+        mini.appendChild(oursMini(name));   // v159: 위쪽 폴더·독 폴더 모두 실제 로고 없이 우리 타일만
         thumb.appendChild(mini);
       });
       panel.appendChild(thumb);
-      if (cell.kind !== 'dock' && folder.name) {
+      if (willLabel) {
         const label = document.createElement('div');
         label.className = 'layout-label';
-        label.textContent = folder.name;
+        label.textContent = folder.name;   // 분류 이름만 보이고 앱 이름은 보이지 않는다
         panel.appendChild(label);
       }
     } else if (single) {
       const box = document.createElement('div');
       box.className = 'home-single';
-      box.dataset.name = single.name;
-      const src = all[single.name];
-      if (cell.kind === 'dock') {
-        const tile = oursMini(single.name);
-        tile.style.fontSize = '24px';
-        box.appendChild(tile);
-      } else if (src) {
-        const img = document.createElement('img');
-        img.src = src; img.alt = '';
-        box.appendChild(img);
-      } else {
-        const fallback = document.createElement('span');
-        fallback.className = 'home-single-fallback mini-empty';
-        fallback.textContent = '';
-        box.appendChild(fallback);
-      }
+      const tile = oursMini(single.name);
+      tile.style.fontSize = '24px';
+      box.appendChild(tile);
       panel.appendChild(box);
-      if (cell.kind !== 'dock') {
-        const label = document.createElement('div');
-        label.className = 'layout-label';
-        label.textContent = single.name;
-        panel.appendChild(label);
-      }
     }
     wrap.appendChild(panel);
   }
@@ -5526,13 +5489,12 @@ async function askFolderItemName(folder, item, btn) {
   const rect = btn.getBoundingClientRect();
   const pt = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
   ripple(pt.x, pt.y);
-  let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=97'); img = await iconPreview(store.shot, innerWidth, item.source, { tight: true }); } catch { img = ''; }
-  say(item.name ? `이 아이콘 이름이 '${item.name}'이 맞나요? 틀리면 고쳐 주세요.` : '이 아이콘 이름이 뭐예요? 한 번만 알려 주시면 기억할게요.', {
+  const img = '';   // v159: 실제 앱 그림 미리보기는 보여 주지 않는다
+  say('이 자리 이름을 확인해 주세요. 한 번만 알려 주시면 기억할게요.', {
     speak: false,
     img,
     field: {
-      value: item.name || '', placeholder: '예: 카카오톡',
+      value: item.name || '', placeholder: '이름을 적어 주세요',
       onSubmit: (raw) => {
         const name = snapName(raw);
         const ic = saveFolderItem(folder, item, name);
@@ -5658,7 +5620,6 @@ async function openFolder(folder, tapPt = null) {
   setFace('happy');
   await standBy(pt);
   if (seq !== iconTapSeq) return;
-  const sharpIcons = videoIconsCache || {};   // v152: 아이콘 그림 묶음을 기다리느라 폴더 열기가 늦어지지 않게, 있으면 쓰고 없으면 연 뒤 채운다
   pauseBgVideo();
   ripple(folder.center.x, folder.center.y);
   blockHit(folder.center);
@@ -5670,7 +5631,6 @@ async function openFolder(folder, tapPt = null) {
   folderTitle.closest('.folder-head').hidden = !name;
   folderOverlay.querySelector('.folder-panel').classList.toggle('no-title', !name);
   folderGrid.innerHTML = '';
-  const folderScanQueue = [];   // v152: 아이콘 그림 찾기는 폴더를 연 뒤 한 개씩 천천히 한다(한꺼번에 하면 렉)
   for (const item of items) {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -5678,7 +5638,7 @@ async function openFolder(folder, tapPt = null) {
     btn.style.gridColumn = String(item.col + 1);
     btn.style.gridRow = String(item.row + 1);
     btn.dataset.index = String(item.index);
-    btn.setAttribute('aria-label', item.label || item.name || '이름 모르는 아이콘');
+    btn.setAttribute('aria-label', '자리');   // v159: 앱 이름은 읽어 주는 이름에도 내지 않는다
     const img = document.createElement('img');
     img.alt = '';
     img.draggable = false;
@@ -5687,8 +5647,8 @@ async function openFolder(folder, tapPt = null) {
     fallback.textContent = '';
     const label = document.createElement('span');
     label.className = 'folder-item-label';
-    label.textContent = item.label || item.name || '?';
-    label.classList.toggle('unknown', !(item.label || item.name));
+    label.textContent = '';   // v159: 폴더를 열어도 앱 이름은 보여 주지 않는다
+    label.hidden = true;
     btn.append(img, fallback, label);
     let longTimer = null, longFired = false;
     btn.addEventListener('pointerdown', (e) => {
@@ -5818,51 +5778,11 @@ async function openFolder(folder, tapPt = null) {
     // 아이콘 그림은 작은 폴더 썸네일을 늘리지 않는다.
     // 영상에서 폴더가 열린 큰 화면으로 잘라 둔 선명한 그림을 이름으로 먼저 찾고,
     // 없을 때만 바탕 사진의 작은 아이콘을 안쪽으로 좁게 잘라 회색 띠 없이 보여 준다.
-    const dockFolder = isDockKey(folder.key);
-    if (dockFolder) {
-      // v157: 독 폴더를 열어도 다른 회사 로고 그림은 넣지 않고 우리 그림만 보여 준다.
-      fallback.classList.add('ours-tile');
-      fallback.style.background = oursTileColor(item.name || item.label);
-      fallback.textContent = String(item.name || item.label || '?').trim().charAt(0) || '?';
-    }
-    const sharpSrc = (!dockFolder && item.name && (storedIconSrc(item.name) || sharpIcons[item.name])) || '';
-    if (sharpSrc) { img.src = sharpSrc; btn.classList.add('has-img'); }
-    else if (item.name) {
-      if (!dockFolder) folderScanQueue.push(() => import('./scan.js?v=97')
-        .then(({ identifyFolderIcon }) => identifyFolderIcon(store.shot, innerWidth, item.source))
-        .then(({ src }) => { if (src) { img.src = src; btn.classList.add('has-img'); } })
-        .catch(() => {}));
-    } else {
-      folderScanQueue.push(() => import('./scan.js?v=97')
-        .then(({ identifyFolderIcon }) => identifyFolderIcon(store.shot, innerWidth, item.source))
-        .then(({ src, name: foundName }) => {
-          if (src && !dockFolder) { img.src = src; btn.classList.add('has-img'); }
-          if (!item.name && foundName) {
-            item.name = foundName;
-            item.label = foundName;
-            label.textContent = foundName;
-            label.classList.remove('unknown');
-            btn.setAttribute('aria-label', foundName);
-            saveFolderItem(folder, item, foundName);
-            // 이름을 늦게 알아낸 아이콘이 금융·결제·비밀번호 앱이면, 폴더가 이미 열려 있어도
-            // 그 자리에서 은리·말풍선을 숨기고 듣기·무장을 끈다(옛 검사 결과를 그대로 쓰지 않는다).
-            sensitiveFolderCache = { state: null, value: false, at: 0 };
-            if (openFolderState && openFolderState.folder === folder && sensitiveFolderOpen()) {
-              document.body.classList.add('sensitive-folder');
-              hideBubble(); disarmWake(); stopAllMic(); setWakeState();
-              st.act = null; st.mode = 'rest'; pet.classList.remove('walking');
-            }
-            if (dockFolder) {
-              fallback.style.background = oursTileColor(foundName);
-              fallback.textContent = String(foundName).trim().charAt(0) || '?';
-            } else loadVideoIcons().then((VIDEO_ICONS) => {
-              const sharp = storedIconSrc(foundName) || VIDEO_ICONS[foundName];
-              if (sharp) { img.src = sharp; btn.classList.add('has-img'); }
-            }).catch(() => {});
-          }
-        })
-        .catch(() => {}));
-    }
+    // v159: 어느 폴더를 열어도 실제 앱 그림·이름 없이 우리 타일만 보여 준다.
+    fallback.classList.add('ours-tile');
+    fallback.style.background = oursTileColor(item.name || item.label);
+    fallback.textContent = '✦';
+    img.remove();
   }
   folderOverlay.hidden = false;
   folderPanelRectCache = null;
@@ -5885,24 +5805,6 @@ async function openFolder(folder, tapPt = null) {
   } else {
     requestAnimationFrame(() => placePetBelowFolder());
   }
-  // v152: 그림 묶음이 늦게 오면 그때 채우고, 사진에서 잘라 찾는 일은 한 개씩 쉬며 한다.
-  if (!videoIconsCache && !isDockKey(folder.key)) loadVideoIcons().then((icons) => {
-    if (seq !== iconTapSeq || folderOverlay.hidden) return;
-    for (const btn of folderGrid.children) {
-      const label = btn.querySelector('.folder-item-label')?.textContent || '';
-      const src = storedIconSrc(label) || icons[label];
-      const img = btn.querySelector('img');
-      if (src && img && !img.src) { img.src = src; btn.classList.add('has-img'); }
-    }
-  }).catch(() => {});
-  (async () => {
-    for (const job of folderScanQueue) {
-      if (seq !== iconTapSeq || folderOverlay.hidden) return;
-      await new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 600 }) : setTimeout(r, 90)));
-      if (seq !== iconTapSeq || folderOverlay.hidden) return;
-      try { await job(); } catch { /* 그림 못 찾으면 이름만 보여 준다 */ }
-    }
-  })();
 }
 folderOverlay.addEventListener('pointerdown', (e) => { if (!e.target.closest('.folder-item')) e.stopPropagation(); }, true);
 folderOverlay.addEventListener('click', (e) => {
@@ -6619,6 +6521,8 @@ function applyScreenMode() {
   document.body.classList.toggle('screen-mode', !!shot && !deviceMode);
   fitShot();
   $('#shot').style.backgroundImage = shot && !deviceMode ? `url("${shot}")` : '';
+  // v159: 사진 속 실제 로고를 지우기 전에는 사진 바탕을 잠깐 숨겨 로고가 비치지 않게 한다.
+  try { $('#shot').style.visibility = shot && !deviceMode && localStorage.getItem('dongchimi.shotCleanV159') !== String(shot.length) ? 'hidden' : ''; } catch { $('#shot').style.visibility = shot && !deviceMode ? 'hidden' : ''; }
   // 사진 모드·기기 틀에서는 몽글이를 아이콘 크기에 맞게 작게.
   // 크기가 바뀌어도 발 가운데 자리가 그대로라 위치가 튀지 않는다.
   const feetX = st.x + W / 2, feetY = st.y + H;
@@ -6663,8 +6567,8 @@ const DEVICE_DOCK = ['전화', '메시지', '브라우저', '카메라', '음악
 function deviceAppTile([name, glyph, color]) {
   const b = document.createElement('button');
   b.type = 'button'; b.className = 'device-app'; b.dataset.appName = name;
-  b.setAttribute('aria-label', name);
-  b.innerHTML = `<span class="device-app-icon" style="background:${color}">${glyph}</span><span class="device-app-name">${name}</span>`;
+  b.setAttribute('aria-label', name === '동치미' ? '동치미' : '자리');
+  b.innerHTML = `<span class="device-app-icon" style="background:${color}">✦</span><span class="device-app-name">${name === '동치미' ? '동치미' : ''}</span>`;
   return b;
 }
 function renderDeviceFrame() {
@@ -6792,7 +6696,7 @@ async function importShot(file) {
   try { cleanShotCanvas(c, { labels: false, vacated: [] }); } catch { /* 지우기가 안 돼도 사진은 쓴다 */ }
   shotCanvas = c; shotCanvasFor = '';
   safeSet('dongchimi.vacatedCells', '[]');
-  safeRemove('dongchimi.shotCleanV157');
+  safeRemove('dongchimi.shotCleanV159');
   for (const q of [0.82, 0.65, 0.5]) {
     const data = c.toDataURL('image/jpeg', q);
     store.shot = data;
@@ -7041,13 +6945,12 @@ async function askNextIcon() {
 async function askName(it, n) {
   picking.mode = 'name';
   setFace('listen');
-  let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=97'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; }
+  const img = '';   // v159: 실제 앱 그림 미리보기는 보여 주지 않는다
   if (!picking) return;
   say(`이 아이콘 이름이 뭐예요? ${n}`, {
     speak: false,
     img,
-    field: { value: it.label || it.guess || '', placeholder: '예: 카카오톡', onSubmit: (v) => { saveIcon(picking.icons, snapName(v), itemPt(it), it.r || 34); picking.count += 1; nextIcon(); } },
+    field: { value: it.label || it.guess || '', placeholder: '이름을 적어 주세요', onSubmit: (v) => { saveIcon(picking.icons, snapName(v), itemPt(it), it.r || 34); picking.count += 1; nextIcon(); } },
     actions: [
       { label: '건너뛰기', run: () => { store.skips = [...store.skips, { x: it.x, y: it.y }]; nextIcon(); } },
       { label: '그만', run: () => finishPicking() },
@@ -7112,7 +7015,7 @@ document.addEventListener('pointerdown', (e) => {
       picking.mode = 'name';
       say('이 아이콘 이름이 뭐예요?', {
         speak: false,
-        field: { placeholder: '예: 카카오톡', onSubmit: (v) => { saveIcon(picking.icons, snapName(v), pt, pt.r); askManual(); } },
+        field: { placeholder: '이름을 적어 주세요', onSubmit: (v) => { saveIcon(picking.icons, snapName(v), pt, pt.r); askManual(); } },
         actions: [{ label: '취소', run: () => askManual() }],
       });
       return;
@@ -7432,8 +7335,7 @@ async function showIconInfo(ic) {
   st.busy = true;
   document.body.classList.add('naming');
   if (navigator.vibrate) navigator.vibrate(15);
-  let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=97'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; }
+  const img = '';   // v159: 실제 앱 그림 미리보기는 보여 주지 않는다
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('think');
   say(`이 아이콘은 '${ic.name}' 이름으로 기억하고 있어요. 틀렸으면 고쳐 주세요.`, {
@@ -7515,15 +7417,14 @@ async function askSlotName(sl, tapPt = null) {
   await standBy(pt);   // 누른 아이콘으로 빠르게 이동한 뒤 한 번만 이름을 확인한다
   if (seq !== iconTapSeq) return;
   document.body.classList.add('naming');
-  let img = '';
-  try { const { iconPreview } = await import('./scan.js?v=97'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; }
+  const img = '';   // v159: 실제 앱 그림 미리보기는 보여 주지 않는다
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('listen');
   say('이 아이콘 이름이 뭐예요? 한 번만 알려 주시면 기억할게요.', {
     speak: false,
     img,
     field: {
-      placeholder: '예: 카카오톡',
+      placeholder: '이름을 적어 주세요',
       onSubmit: (raw) => {
         const v = snapName(raw);   // 카톡 → 카카오톡, 갤러리 → 사진
         const icons = { ...store.icons };
@@ -7797,7 +7698,7 @@ function renderPage() {
       folderBtn.type = 'button';
       folderBtn.className = 'side-dock-folder';
       const single = singleAtKey(key);
-      folderBtn.setAttribute('aria-label', single ? single.name : (seed && seed.name ? seed.name : '폴더'));
+      folderBtn.setAttribute('aria-label', seed && seed.name ? seed.name : '폴더');
       // v157: 옆 페이지 아래 독 폴더도 다른 회사 로고 그림 없이 우리 그림만 쓴다.
       if (single) {
         folderBtn.classList.add('side-single');
