@@ -1698,9 +1698,9 @@ public class OverlayService extends Service {
         try {
             TextView nameFoot = new TextView(this);
             nameFootPill = nameFoot;
-            nameFoot.setText("• 텍스트로 말하기");
+            nameFoot.setText("• 바로가기, 텍스트로 말하기");
             nameFoot.setContentDescription(NameStore.name(this)
-                    + " 텍스트로 말하기");
+                    + " 바로가기, 텍스트로 말하기");
             nameFoot.setTextSize(14);
             nameFoot.setTextColor(Color.WHITE);
             nameFoot.setGravity(Gravity.CENTER);
