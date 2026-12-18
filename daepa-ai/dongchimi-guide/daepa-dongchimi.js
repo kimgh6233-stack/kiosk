@@ -212,6 +212,17 @@
     root.addEventListener("keydown", function (e) { if (e.key === "Escape") self.closeSheet(); });
     window.addEventListener("resize", function () { self.clamp(); self._ar = 0; });
     window.addEventListener("scroll", function () { self._ar = 0; }, { passive: true });
+    // 빈 곳을 터치하면 그쪽을 보고 걸어감 (버튼·링크·입력창 터치는 원래대로 두고 따라가지 않음)
+    var td = null;
+    document.addEventListener("pointerdown", function (e) { td = (e.isPrimary !== false && e.button <= 0) ? { x: e.clientX, y: e.clientY, t: now() } : null; }, { passive: true, capture: true });
+    document.addEventListener("pointerup", function (e) {
+      var d = td; td = null; if (!d) return;
+      if (Math.abs(e.clientX - d.x) > 10 || Math.abs(e.clientY - d.y) > 10 || now() - d.t > 600) return; // 스크롤·꾹 누르기는 제외
+      var path = e.composedPath ? e.composedPath() : [e.target];
+      if (path.indexOf(host) >= 0) return; // 은리 자신·알약·시트
+      for (var i = 0; i < path.length; i++) { var n = path[i]; if (n && n.matches && n.matches(self.o.avoid + ", label, summary, [contenteditable]")) return; }
+      self.goPoint(e.clientX, e.clientY);
+    }, { passive: true, capture: true });
     // 화면을 벗어나거나 닫으면 듣기·목소리 바로 멈춤
     var leave = function () { self.stopListen(); self.hush(); };
     document.addEventListener("visibilitychange", function () { if (document.hidden) leave(); });
@@ -485,10 +496,30 @@
     else { s.until = now() + 1500 + Math.random() * 1500; }
   };
 
+  // 터치한 곳으로: 발이 그 자리에 닿게. 그 자리가 버튼 위면 가장 가까운 빈자리로
+  Guide.prototype.goPoint = function (cx, cy) {
+    var s = this.s; if (this._sheet || s.state === "held" || s.state === "fall" || s.state === "land" || s.state === "dizzy" || s.state === "listen") return;
+    var b = this.boxOffset(), vw = this.vw(), vh = this.vh(), W = this.W, H = this.H;
+    var cl = function (x, y) { return [Math.max(-W * 0.2, Math.min(vw - W * 0.8, x)), Math.max(-H * 0.05, Math.min(vh - H - 44, y))]; };
+    var p = cl(cx - b.left - W / 2, cy - b.top - H * 0.92);
+    if (!this.free(p[0], p[1])) {
+      var best = null;
+      for (var r = 20; r <= 200 && !best; r += 20) for (var a = 0; a < 16; a++) {
+        var q = cl(p[0] + Math.cos(a * Math.PI / 8) * r, p[1] + Math.sin(a * Math.PI / 8) * r);
+        if (this.free(q[0], q[1])) { best = q; break; }
+      }
+      if (!best) return; p = best;
+    }
+    if (Math.abs(p[0] - s.x) < 6 && Math.abs(p[1] - s.y) < 6) return;
+    this.hush(); this.setFace("happy", 900);
+    this.walkTo(p[0], p[1]);
+  };
+
   // 목적지를 보고 먼저 방향을 맞춘 뒤 출발. 멀면 뛰고 가까우면 걷는다
   Guide.prototype.walkTo = function (x, y, done) {
     var s = this.s; s.tx = x; s.ty = y; s.onArrive = done || null; s.vx = s.vy = 0;
-    var dx = x - s.x, dy = y - s.y; s.run = Math.sqrt(dx * dx + dy * dy) > 200;
+    var dx = x - s.x, dy = y - s.y, dd = Math.sqrt(dx * dx + dy * dy); s.run = dd > 200;
+    s.spd = s.run ? Math.min(280, Math.max(150, dd / 2.5)) : 70; // 멀수록 빨리 (최대 약 3초 안에 도착)
     s.wantDir = (Math.round(Math.atan2(dx, dy) / (Math.PI / 4)) + 8) % 8;
     s.state = "turning";
   };
@@ -501,7 +532,7 @@
 
   Guide.prototype.step = function () {
     var s = this.s, t = now(), dt = Math.min(0.05, (t - s.prevT) / 1000); s.prevT = t;
-    var lift = 0, tilt = 0, sq = 1, speed = s.run ? 150 : 70;
+    var lift = 0, tilt = 0, sq = 1, speed = s.spd || 70;
 
     if (s.state === "turning") {
       this.turn(s.wantDir, t);
@@ -518,7 +549,7 @@
         var cb = s.onArrive; s.onArrive = null; if (cb) cb();
       }
       // 걸음: 위아래 통통 + 가는 쪽으로 살짝 기울기(좌우로 비틀지 않음). 뛸 때는 더 빠르고 높게
-      if (!reduced) { var k = Math.min(1, v / speed), p = (s.phase * (s.run ? 0.7 : 0.5)) % 1; lift = Math.sin(p * Math.PI) * (s.run ? 10 : 6) * k; tilt = (s.vx / 150) * (s.run ? 6 : 3); sq = 1 - (p < 0.1 || p > 0.9 ? 0.05 : 0) * k; }
+      if (!reduced) { var k = Math.min(1, v / speed), p = (s.phase * (s.run ? 0.7 : 0.5)) % 1; lift = Math.sin(p * Math.PI) * (s.run ? 10 : 6) * k; tilt = Math.max(-1, Math.min(1, s.vx / 150)) * (s.run ? 6 : 3); sq = 1 - (p < 0.1 || p > 0.9 ? 0.05 : 0) * k; }
     } else if (s.state === "held") {
       // 들려 있을 때: 흔들리는 추처럼 기울었다 돌아옴 + 발버둥
       s.tiltV += (-s.tilt * 60 - s.tiltV * 7) * dt; s.tilt += s.tiltV * dt; s.tilt = Math.max(-28, Math.min(28, s.tilt));
