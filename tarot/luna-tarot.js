@@ -276,7 +276,7 @@
     '@keyframes lg-zz{0%{opacity:0;transform:translate(0,7px) scale(.75)}24%{opacity:.95}68%{opacity:.7}100%{opacity:0;transform:translate(11px,-22px) scale(1.2)}}',
     '#luna-guide.lg-eat .lg-pet img{animation:lg-eat .42s ease-in-out 7}',
     '@keyframes lg-eat{0%,100%{transform:translateY(0) scale(1,1)}35%{transform:translateY(3px) scale(1.06,.9)}70%{transform:translateY(-2px) scale(.97,1.04)}}',
-    '#luna-guide .lg-bowl{position:absolute;z-index:4;left:50%;bottom:8px;font-size:22px;line-height:1;opacity:0;pointer-events:none;transform:translateX(-50%);filter:drop-shadow(0 3px 8px rgba(0,0,0,.5))}',
+    '#luna-guide .lg-bowl{position:absolute;z-index:4;left:50%;bottom:30px;font-size:22px;line-height:1;opacity:0;pointer-events:none;transform:translateX(-50%);filter:drop-shadow(0 3px 8px rgba(0,0,0,.5))}',
     '#luna-guide.lg-eat .lg-bowl{animation:lg-bowl 3.6s cubic-bezier(.3,.7,.4,1) forwards}',
     '@keyframes lg-bowl{0%{opacity:0;transform:translate(-50%,12px) scale(.55)}14%{opacity:1;transform:translate(-50%,0) scale(1.08)}28%{transform:translate(-50%,-1px) scale(1)}56%{opacity:1;transform:translate(-50%,0) scale(.74)}80%{opacity:.8;transform:translate(-50%,-1px) scale(.42)}100%{opacity:0;transform:translate(-50%,-8px) scale(.16)}}',
     '@media(prefers-reduced-motion:reduce){#luna-sheet{transition:none}.luna-spot{animation:none}}'
