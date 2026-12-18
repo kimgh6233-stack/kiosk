@@ -1,6 +1,6 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=122';
-import { FACE_3D } from './faces3d.js?v=124';
+import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, nearbyTransitUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=125';
+import { FACE_3D } from './faces3d.js?v=125';
 
 // 공통 대파 AI 모델: 루나와 은리는 같은 움직임·표정·자율 행동을 쓰고,
 // 대표 캐릭터는 루나(은결 고양이)·고유번호 000001이다.
@@ -2832,7 +2832,8 @@ function run(cmd, reply) {
       openSubway(cmd.station, cmd.line, cmd.dir);
       break;
     case 'transit':
-      if (cmd.step === 'direction') askSubwayDirection(cmd.station || TRANSIT_STATION, cmd.subDir || '');
+      if (cmd.step === 'nearby') startNearbyTransit(cmd);
+      else if (cmd.step === 'direction') askSubwayDirection(cmd.station || TRANSIT_STATION, cmd.subDir || '');
       else startTransit(cmd);
       break;
     case 'phone_call':
@@ -3148,7 +3149,7 @@ function run(cmd, reply) {
     case 'help': {
       if (!featureEnabled(DAEPA_SURFACE, 'companion')) { done(); break; }
       setFace('happy', 2000);
-      say('이렇게 말해 보세요.\n· "카톡 열어줘" 앱 열기\n· "5분 뒤에 알려줘" 타이머\n· "버스 언제 와" 교통 안내\n· "장보기 목록에 우유 넣어줘"\n· "이리 와", "비켜줘", "웃어줘"\n· "응원해줘", "춤춰줘", "여기 있어줘"\n· "명언 해줘", "농담 해줘", "퀴즈 내줘", "수수께끼 내줘"\n· "뽀모도로 시작해줘", "칭찬해줘", "물 마시기"\n· "뉴욕 지금 몇 시야", "올해 몇 일 남았어"\n말로 하려면 저를 두 번 눌러 주세요. 이름 호출은 설정에서 켤 수 있어요.', { ms: 9000, speak: false });
+      say('이렇게 말해 보세요.\n· "카톡 열어줘" 앱 열기\n· "5분 뒤에 알려줘" 타이머\n· "교통 안내" 현재 위치 근처 버스·지하철\n· "장보기 목록에 우유 넣어줘"\n· "이리 와", "비켜줘", "웃어줘"\n· "응원해줘", "춤춰줘", "여기 있어줘"\n· "명언 해줘", "농담 해줘", "퀴즈 내줘", "수수께끼 내줘"\n· "뽀모도로 시작해줘", "칭찬해줘", "물 마시기"\n· "뉴욕 지금 몇 시야", "올해 몇 일 남았어"\n말로 하려면 저를 두 번 눌러 주세요. 이름 호출은 설정에서 켤 수 있어요.', { ms: 9000, speak: false });
       done();
       break;
     }
@@ -3424,6 +3425,54 @@ function readTransit() {
     const v = JSON.parse(sessionStorage.getItem('dongchimi.transit') || 'null');
     return v && Date.now() - (v.at || 0) < 3 * 60 * 60 * 1000 ? v : null;
   } catch { return null; }
+}
+// 일반 교통 안내: 특정 정류장·역으로 단정하지 않고, 사용자가 누른 이 순간에만
+// 현재 위치를 확인해 가까운 버스 정류장과 지하철역을 함께 찾는다.
+// 위치 좌표는 저장하지 않는다. 지도 열기를 누를 때만 지도 주소의 중심 좌표로 넘어간다.
+// 실시간 도착 분은 읽을 수 있는 출처·키가 없어 지어내지 않고 지도 화면에서 보게 한다.
+function startNearbyTransit(cmd = {}) {
+  st.busy = true;
+  setFace('listen');
+  saveTransit(null);   // 옛 구로디지털단지역 안내가 뒤늦게 되살아나지 않게 한다
+  const mode = ['bus', 'subway'].includes(cmd.mode) ? cmd.mode : 'both';
+  const openNearby = (kind, latitude, longitude) => {
+    const url = nearbyTransitUrl(kind, latitude, longitude);
+    if (!url) { showNearbyTransitFallback(mode, '현재 위치를 확인하지 못했어요.'); return; }
+    hideBubble(); st.busy = false; go(url);
+  };
+  const showNearby = (latitude, longitude) => {
+    const actions = [];
+    if (mode !== 'subway') actions.push({ label: '가까운 버스 정류장', primary: true, run: () => openNearby('bus', latitude, longitude) });
+    if (mode !== 'bus') actions.push({ label: '가까운 지하철역', primary: mode === 'subway', run: () => openNearby('subway', latitude, longitude) });
+    actions.push({ label: '닫기', run: () => { hideBubble(); st.busy = false; } });
+    const dirText = cmd.subDir ? `\n${cmd.subDir} 방향 열차는 가까운 역을 연 뒤 지도 화면에서 확인해 주세요.` : '';
+    say(`현재 위치 근처에서 찾을게요.\n버스와 지하철 중 볼 것을 골라 주세요. 도착 분은 지도 화면에서 바로 확인해 주세요.${dirText}`, {
+      speak: false,
+      actions,
+    });
+  };
+  if (!navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
+    showNearbyTransitFallback(mode, '이 화면에서는 현재 위치를 확인할 수 없어요.');
+    return;
+  }
+  say('현재 위치 근처 교통을 찾을게요.\n위치 확인을 허용해 주세요. 위치는 저장하지 않아요.', { speak: false, ms: 8000 });
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      if (document.hidden || sensitiveFolderOpen()) { st.busy = false; return; }
+      showNearby(pos.coords.latitude, pos.coords.longitude);
+    },
+    () => showNearbyTransitFallback(mode, '현재 위치를 확인하지 못했어요. 위치 허용을 확인해 주세요.'),
+    { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 },
+  );
+}
+function showNearbyTransitFallback(mode, reason) {
+  st.busy = true;
+  setFace('think');
+  const actions = [];
+  if (mode !== 'subway') actions.push({ label: '네이버에서 버스 찾기', primary: true, run: () => { hideBubble(); st.busy = false; go(busStopMapUrl('가까운 버스정류장')); } });
+  if (mode !== 'bus') actions.push({ label: '네이버에서 지하철역 찾기', primary: mode === 'subway', run: () => { hideBubble(); st.busy = false; go(subwayUrl('가까운 지하철역')); } });
+  actions.push({ label: '닫기', run: () => { hideBubble(); st.busy = false; } });
+  say(`${reason}\n특정 역으로 단정하지 않을게요. 지도에서 현재 위치 근처를 찾아 주세요.`, { speak: false, actions });
 }
 function startTransit(cmd) {
   st.busy = true;
@@ -8111,7 +8160,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   addEventListener('load', async () => {
     try {
       // updateViaCache:'none'이라 서비스 워커 파일 자체는 HTTP 캐시를 거치지 않고 확인한다.
-      const reg = await navigator.serviceWorker.register('sw.js?v=124', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('sw.js?v=125', { updateViaCache: 'none' });
       reg.update().catch(() => {});
     } catch { /* 오프라인 껍데기가 없어도 앱은 그대로 쓴다 */ }
   });

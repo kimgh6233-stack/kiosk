@@ -490,24 +490,28 @@ export function nextCharacter(id) {
   return CHARACTERS[(i + 1 + CHARACTERS.length) % CHARACTERS.length];
 }
 
-// 교통 안내 흐름: 가까운 정류장 → 가까운 역 버스 도착 → 역 도착 뒤 방향 묻기 → 지하철 도착.
-// 실제 도착 분은 키·데이터가 없어 지어내지 않는다. 네이버 버스·지도 화면에서 바로 본다.
+// 교통 안내: 번호·역을 말하지 않은 일반 안내는 현재 위치 근처의 버스·지하철부터 찾는다.
+// 5627·구로디지털단지역 같은 출근 흐름은 그 번호나 역을 직접 말했을 때만 쓴다.
+// 실제 도착 분은 키·데이터가 없어 지어내지 않는다. 지도 화면에서 바로 본다.
 export const TRANSIT_STATION = '구로디지털단지역';
 export const SUBWAY_DIRECTIONS = ['잠실', '신도림'];
 export function parseTransit(text) {
   const t = String(text || '').trim();
   if (!t) return null;
-  // 버스·지하철 이름만 말해도 안내로 이어진다(실제 도착 분은 지어내지 않는다).
-  if (/^(?:버스|버스\s*안내|교통\s*안내)$/.test(t)) return { action: 'transit', step: 'bus', no: '5627', dir: 'guro', station: TRANSIT_STATION, subDir: '' };
-  if (/^(?:지하철|전철|지하철\s*안내)$/.test(t)) return { action: 'transit', step: 'direction', station: TRANSIT_STATION, subDir: '' };
+  // 이름만 말하면 특정 정류장·역으로 단정하지 않고 현재 위치 근처부터 찾는다.
+  if (/^(?:교통|교통\s*안내|교통\s*알려줘)$/.test(t)) return { action: 'transit', step: 'nearby', mode: 'both' };
+  if (/^(?:버스|버스\s*안내)$/.test(t)) return { action: 'transit', step: 'nearby', mode: 'bus' };
+  if (/^(?:지하철|전철|지하철\s*안내)$/.test(t)) return { action: 'transit', step: 'nearby', mode: 'subway' };
   const subDir = /(잠실|사당|강남)/.test(t) ? '잠실' : (/(신도림|홍대|성수)/.test(t) ? '신도림' : '');
   // 역에 도착했다고 하면 방향부터 묻는다.
   if (/(역에|역\s|구로디지털단지)/.test(t) && /(도착했|도착\s*했|왔어|내렸|도착이야|도착\s*$)/.test(t)) {
     return { action: 'transit', step: 'direction', station: TRANSIT_STATION, subDir };
   }
-  // 역 이름을 빼고 "지하철 언제 와"만 말해도 가까운 역 방향부터 묻는다(실제 분은 지어내지 않음).
-  if (/(지하철|전철)/.test(t) && /(언제|몇\s*분|도착|남았|와|알려|시간표)/.test(t) && !/버스/.test(t)) {
-    return { action: 'transit', step: 'direction', station: TRANSIT_STATION, subDir };
+  // 역 이름을 빼고 "지하철 언제 와"만 말하면 현재 위치에서 가까운 역부터 찾는다.
+  // 잠실 방향처럼 방향만 말한 경우도 구로디지털단지역으로 단정하지 않는다.
+  if (/(지하철|전철)/.test(t) && /(언제|몇\s*분|도착|남았|와|알려|시간표)/.test(t) && !/버스/.test(t)
+      && !/(구로디지털단지|구디역|구디)/.test(t) && !/[가-힣0-9]{2,10}역/.test(t)) {
+    return { action: 'transit', step: 'nearby', mode: 'subway', subDir };
   }
   const noM = t.match(/(?:^|[^0-9A-Za-z])((?:[A-Za-z])?[0-9]{2,4}(?:-[0-9]{1,2})?)(?![0-9])\s*번?\s*(?:버스)?/);
   const wantsFlow = (/교통/.test(t) && !/교통\s*(?:카드|사고|량|체증|비)/.test(t))
@@ -523,6 +527,14 @@ export function parseTransit(text) {
     || (/버스/.test(t) && /(알려|시간표)/.test(t) && !/(버스|교통)\s*카드/.test(t))
     || /버스\s*시간/.test(t);
   if (!wantsFlow) return null;
+  // 버스 번호를 말하지 않은 일반 교통·버스 안내는 현재 위치 근처부터 찾는다.
+  // 예: 잠실에 있는데 "교통 안내"를 누르면 구로디지털단지역·5627로 보내지 않는다.
+  if (!noM) {
+    const mode = /버스/.test(t) && /(지하철|전철)/.test(t) ? 'both'
+      : /(지하철|전철)/.test(t) && !/버스/.test(t) ? 'subway'
+      : /교통/.test(t) && !/버스/.test(t) ? 'both' : 'bus';
+    return { action: 'transit', step: 'nearby', mode, subDir };
+  }
   // 목적지가 집이면 반대 방향, 출발지가 집이면 역 방향이다("집에서 버스 타고 역"과 "버스 타고 집에"를 가른다).
   const dir = /(반대|퇴근|금천구청|독산동\s*방향|집\s*(?:에(?!서)|으로|로|까지|가|갈|가는|$))/.test(t) ? 'on' : 'guro';
   return { action: 'transit', step: 'bus', no: noM ? noM[1] : '5627', dir, station: TRANSIT_STATION, subDir };
@@ -550,7 +562,7 @@ export function parseBus(raw) {
 }
 
 // 지하철: "구로디지털단지역 잠실 방향 지하철", "구디역 2호선 잠실 가는 거"
-// 역 이름을 빼고 "잠실 방향 지하철 몇 분"만 말해도 가까운 역(구로디지털단지역)으로 본다.
+// 역 이름을 빼고 방향만 말하면 특정 역으로 단정하지 않는다(현재 위치 안내는 parseTransit).
 export function parseSubway(text) {
   if (!/(지하철|전철|호선|지하철역|방향)/.test(text)) return null;
   let station = '';
@@ -559,7 +571,6 @@ export function parseSubway(text) {
     const sm = text.match(/([가-힣0-9]{2,10}역)/);
     if (sm && sm[1] !== '지하철역') station = sm[1];
   }
-  if (!station && /(잠실|신도림|사당|강남|홍대|성수)\s*방향/.test(text)) station = TRANSIT_STATION;
   if (!station) return null;
   const line = /(2호선|이호선)/.test(text) ? '2호선' : (/1호선/.test(text) ? '1호선' : (/7호선/.test(text) ? '7호선' : ''));
   // 방향은 역 이름을 빼고 찾음 (구로디지털단지역의 '구로'가 방향으로 잘못 잡히지 않게)
@@ -622,6 +633,14 @@ export function busUrl(no) { return busRouteUrl(no); }
 // 지하철: 네이버 지도에서 역 열기 (실시간 도착 분은 지도 앱에서 봄)
 export function subwayUrl(station) {
   return `https://m.map.naver.com/search?query=${encodeURIComponent(station)}`;
+}
+// 현재 위치 좌표를 중심에 둔 가까운 버스 정류장·지하철역 검색.
+// 좌표가 없거나 범위를 벗어나면 빈 문자열을 돌려, 엉뚱한 역으로 안내하지 않는다.
+export function nearbyTransitUrl(kind, latitude, longitude) {
+  const lat = Number(latitude), lng = Number(longitude);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) return '';
+  const query = kind === 'subway' ? '지하철역' : '버스정류장';
+  return `https://maps.apple.com/?q=${encodeURIComponent(query)}&sll=${lat.toFixed(6)},${lng.toFixed(6)}&z=16`;
 }
 
 // 단축어 앱의 '몽글카톡' 단축어 실행 (입력: 첫 줄 받는 사람, 둘째 줄부터 메시지)
