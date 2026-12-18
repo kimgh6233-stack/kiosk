@@ -19,6 +19,8 @@
   var BASE = script ? script.src.replace(/[^\/]*$/, "") : "";
   var reduced = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   var FACES = ["idle", "happy", "think", "listen", "surprised", "sad"];
+  // 8방향 3D 모습(시계 방향). 0번(정면)일 때는 표정 그림을 보여 줌
+  var DIRS = ["front", "front_right", "right", "back_right", "back", "back_left", "left", "front_left"];
 
   var DEFAULTS = {
     name: "은리",
@@ -151,6 +153,8 @@
     // 표정 그림 미리 받기
     this.src = {};
     FACES.forEach(function (f) { var im = new Image(); im.src = o.assets + f + ".webp"; self.src[f] = im.src; });
+    DIRS.forEach(function (d) { var im = new Image(); im.src = o.assets + "dir/" + d + ".webp"; self.src["d:" + d] = im.src; });
+    this.dirI = 0; this.dirT = 0;
 
     var vw = this.vw(), vh = this.vh();
     this.s = {
@@ -212,10 +216,21 @@
     var self = this; if (!this.src[f]) f = "idle";
     clearTimeout(this._ft);
     if (ms) this._ft = setTimeout(function () { if (self.s.state !== "held" && self.s.state !== "listen") self.setFace("idle"); }, ms);
-    if (this.s.face === f && this.img.getAttribute("src")) return;
-    var old = this.img.getAttribute("src");
+    this.s.face = f;
+    if (f === "surprised" || f === "sad" || f === "listen") this.dirI = 0; // 놀람·어질·듣기는 바로 정면
+    if (!this.dirI) this.show_(this.src[f]);
+  };
+  // 그림 바꾸기(이전 그림은 짧게 흐려지며 사라져 딱딱하게 끊기지 않음)
+  Guide.prototype.show_ = function (src) {
+    var old = this.img.getAttribute("src"); if (old === src) return;
     if (old && !reduced) { var p = this.prev; p.src = old; p.className = "prev show"; void p.offsetWidth; p.className = "prev"; }
-    this.img.src = this.src[f]; this.s.face = f;
+    this.img.src = src;
+  };
+  // 몸 돌리기: 가려는 방향까지 45도씩 차례로 돌아감(한 번에 휙 바뀌지 않음)
+  Guide.prototype.turn = function (target, t) {
+    if (target === this.dirI || t - this.dirT < 85) return;
+    var diff = (target - this.dirI + 8) % 8; this.dirI = (this.dirI + (diff <= 4 ? 1 : 7)) % 8; this.dirT = t;
+    this.show_(this.dirI ? this.src["d:" + DIRS[this.dirI]] : this.src[this.s.face]);
   };
 
   // 말풍선 (머리 위에 붙어 따라다님, 화면 가장자리에서는 안쪽으로 밀림)
@@ -386,6 +401,7 @@
       s.vx += (ux * want - s.vx) * Math.min(1, dt * 4); s.vy += (uy * want - s.vy) * Math.min(1, dt * 4);
       s.x += s.vx * dt; s.y += s.vy * dt;
       var v = Math.sqrt(s.vx * s.vx + s.vy * s.vy); s.phase += v * dt / 26;
+      if (v > 12) { var ang = Math.atan2(s.vx, s.vy); this.turn((Math.round(ang / (Math.PI / 4)) + 8) % 8, t); }
       if (d < 2) { s.state = "rest"; s.tx = null; s.vx = s.vy = 0; s.until = t + 2400 + Math.random() * 3500; }
       if (!reduced) { var k = Math.min(1, v / speed), p = (s.phase * 0.5) % 1; lift = Math.sin(p * Math.PI) * 7 * k; tilt = Math.sin(s.phase * Math.PI) * 3 * k + s.vx / speed * 3; sq = 1 - (p < 0.1 || p > 0.9 ? 0.04 : 0) * k; }
     } else if (s.state === "held") {
@@ -411,6 +427,7 @@
       if (!reduced) sq = 1 + Math.sin(t / 900) * 0.012; // 숨쉬기
       s.tilt *= 0.9;
     }
+    if (s.state !== "walk" && this.dirI) this.turn(0, t); // 멈추면 다시 정면으로 천천히
     if (this._jump) { var j = (t - this._jump.t0) / this._jump.ms; if (j >= 1) this._jump = null; else lift += Math.sin(j * Math.PI) * this._jump.h; }
 
     this.clamp();
