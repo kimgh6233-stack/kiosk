@@ -1,0 +1,12 @@
+# Never publish secrets or signing material
+.env
+.env.*
+*.keystore
+*.jks
+*.pem
+*.key
+*secret*
+*password*
+credentials*
+.muse-github-snapshot-sync.json
+*.muse-github-snapshot-sync.json.tmp-*

@@ -1,0 +1,7 @@
+User-agent: *
+Disallow: /kiosk/dongchimi/
+Disallow: /kiosk/daepa-server/
+Disallow: /kiosk/dongchimi-galaxy/
+Disallow: /kiosk/dongchimi-download-server/
+Disallow: /kiosk/tarot/assign.html
+Disallow: /kiosk/tarot/app.html
