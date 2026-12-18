@@ -1573,7 +1573,7 @@ body.folder-open #bubble:not(.has-field) { display: none !important; }
 /* 입력창·빠른 버튼이 화면 절반을 차지하지 않게 */
 #quick-actions { gap: 6px; }
 #quick-actions button { min-height: 38px; font-size: 13px; padding: 0 8px; }
-/* v179: 키보드가 올라와도 빠른 버튼은 입력창 바로 위에 함께 보인다 */
+/* v180: 키보드가 올라와도 빠른 버튼은 입력창 바로 위에 함께 보인다 */
 /* 루나는 폴더·위젯 위로 올라가지 않는다 */
 body.folder-open #pet { z-index: 4; }
 #folder-overlay { z-index: 8; }
@@ -1596,7 +1596,7 @@ body.layout-dragging .drag-ghost{animation:none !important;will-change:transform
 body.layout-dragging .focus-ring{transition:opacity 80ms ease !important;will-change:transform}
 body.layout-dragging .folder-item.drag-ready{animation:none !important}
 
-/* v179: '텍스트로 말하기' 입력창 바로 위에 교통·날씨·5분 타이머·검색·도움말 한 줄.
+/* v180: '텍스트로 말하기' 입력창 바로 위에 교통·날씨·5분 타이머·검색·도움말 한 줄.
    입력창(높이 48px)·닫기·마이크·키보드와 겹치지 않게 입력창 위 8px에 둔다. */
 body.typing #quick-actions.open, body.show-ask #quick-actions.open {
   display: grid !important;
@@ -1615,3 +1615,12 @@ body:not(.keyboard-open).show-ask #quick-actions.open {
   white-space: nowrap; overflow: hidden; text-overflow: clip;
 }
 body.folder-open #quick-actions, body.settings-open #quick-actions { display: none !important; }
+
+/* v180: 빠른 버튼은 입력창 실측 위치 위에 붙인다. 키보드 높이 계산에 기대지 않는다. */
+#quick-actions.open {
+  display: grid !important;
+  left: 10px; right: 10px;
+  grid-template-columns: .82fr .82fr 1.5fr .82fr 1fr;
+  gap: 5px; z-index: 61;
+}
+body.folder-open #quick-actions.open, body.settings-open #quick-actions.open { display: none !important; }

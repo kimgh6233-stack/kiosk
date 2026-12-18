@@ -6646,11 +6646,48 @@ document.addEventListener('selectionchange', () => {
 // v139: 알약은 '텍스트로 말하기'. 누르면 빠른 기능과 함께 자판 입력이 열리고,
 // 자판으로 써서 보내면 대파 AI가 그 말에 반응한다(검색으로 보내지 않는다).
 const quickActions = document.getElementById('quick-actions');
+function placeQuickActions() {
+  if (!quickActions || !quickActions.classList.contains('open')) return;
+  const ask = document.getElementById('ask');
+  if (!ask) return;
+  const r = ask.getBoundingClientRect();
+  const h = quickActions.offsetHeight || 46;
+  // v180: 아이폰은 키보드가 올라오면 innerHeight가 줄어 --keyboard-inset이 0이 될 수 있다.
+  // 그래서 키보드 높이로 계산하지 않고, 실제로 보이는 입력창 윗자리 바로 위에 붙인다.
+  quickActions.style.top = Math.max(8, Math.round(r.top - h - 8)) + 'px';
+  quickActions.style.bottom = 'auto';
+}
+function movePetOffCoverForAsk() {
+  try {
+    if (!screenMode() || homePage !== 0 || st.busy || st.jump || hearing()) return;
+    if (petCoverScore(st.x, st.y) <= 200) return;
+    const ask = document.getElementById('ask');
+    const askTop = ask ? ask.getBoundingClientRect().top : innerHeight;
+    const quickH = quickActions ? (quickActions.offsetHeight || 46) : 46;
+    const maxY = Math.max(area().minY, askTop - quickH - H - 14);
+    const band = autonomousArea();
+    let best = null, bestScore = Infinity;
+    for (let i = 0; i < 24; i++) {
+      const x = band.minX + (band.maxX - band.minX) * i / 23;
+      const y = clamp(band.minY, area().minY, maxY);
+      const score = petCoverScore(x, y);
+      if (score < bestScore) { bestScore = score; best = { x, y }; }
+    }
+    if (best && Math.hypot(best.x - st.x, best.y - st.y) > 8) {
+      placeStayUntil = 0;
+      jumpTo(best.x, best.y, 38, 420);
+    }
+  } catch { /* 비켜나기 실패가 입력창을 막지 않는다 */ }
+}
 function setQuickActions(open) {
   if (!quickActions) return;
   quickActions.classList.toggle('open', !!open);
   quickActions.setAttribute('aria-hidden', open ? 'false' : 'true');
   if (guidePill) guidePill.setAttribute('aria-expanded', open ? 'true' : 'false');
+  if (open) {
+    requestAnimationFrame(placeQuickActions);
+    [30, 180, 420, 800].forEach((ms) => setTimeout(() => { placeQuickActions(); movePetOffCoverForAsk(); }, ms));
+  }
 }
 function closeTextTalk() { // v178: 종료는 한곳에서 — 키보드·입력창·빠른 버튼이 함께 사라진다
   setQuickActions(false);
@@ -6722,7 +6759,7 @@ document.querySelectorAll('#quick-actions [data-quick], #quick-actions [data-qui
       input.setAttribute('enterkeyhint', 'search');
       setFace('listen', 2600);
       hideHintBubble();   // v133: 안내 말풍선이 입력칸을 가리지 않게 먼저 치운다
-      setQuickActions(true);   // v179: 검색 입력창 위에도 빠른 버튼이 함께 보인다
+      setQuickActions(true);   // v180: 검색 입력창 위에도 빠른 버튼이 함께 보인다
       openAsk();   // 누른 동작 안에서 바로 초점을 줘야 아이폰 자판이 올라온다
       return;
     }
@@ -8010,6 +8047,7 @@ function updateKeyboardInset() {
   if (crossed) disturbBlocks();   // 키보드가 오르내리면 블록을 버린다
   document.documentElement.style.setProperty('--keyboard-inset', keyboardInset + 'px');
   document.body.classList.toggle('keyboard-open', keyboardInset > 80);
+  try { placeQuickActions(); } catch { /* 빠른 버튼 위치 실패가 입력을 막지 않는다 */ }
   if (bubble.classList.contains('show') && !document.body.classList.contains('composing')) placeBubble();   // v133: 조합 중에는 말풍선을 다시 배치하지 않는다
 }
 if (window.visualViewport) {
@@ -8019,7 +8057,7 @@ if (window.visualViewport) {
 input.addEventListener('focus', () => {
   document.body.classList.add('typing', 'show-ask');
   hideHintBubble();   // v133: 입력칸을 가리는 안내 말풍선은 치운다
-  [30, 180, 420].forEach((ms) => setTimeout(updateKeyboardInset, ms));
+  [30, 180, 420, 800].forEach((ms) => setTimeout(() => { updateKeyboardInset(); try { placeQuickActions(); movePetOffCoverForAsk(); } catch { /* 무시 */ } }, ms));
 });
 input.addEventListener('blur', () => setTimeout(() => {
   // 입력창 안의 마이크 버튼으로 옮겨 간 경우만 열어 둔다
