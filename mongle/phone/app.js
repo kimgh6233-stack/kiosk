@@ -1,6 +1,6 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, parseDailyChat, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, nearbyTransitUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=140';
-import { FACE_3D } from './faces3d.js?v=140';
+import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, parseDailyChat, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, nearbyTransitUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=141';
+import { FACE_3D } from './faces3d.js?v=141';
 
 // 공통 대파 AI 모델: 루나와 은리는 같은 움직임·표정·자율 행동을 쓰고,
 // 대표 캐릭터는 루나(은결 고양이)·고유번호 000001이다.
@@ -1711,7 +1711,7 @@ function placeBubble() {
   }
   bubble.classList.remove('fixed');
   // v129: '저를 두 번 터치하고 말씀해 주세요'도 '산책 중이에요'처럼 머리 옆 말풍선으로 붙는다.
-  // 아래 알약 자리에 떨어뜨리지 않으며, '자판으로 말하기' 알약을 덮지 않는다.
+  // 아래 알약 자리에 떨어뜨리지 않으며, '텍스트로 말하기' 알약을 덮지 않는다.
   // 말풍선은 은리 쪽에 붙는다: 위 → 아래 → 옆 순으로 자리가 있는 쪽을 고르고,
   // 가장자리에서는 화면 안으로 접히며 꼬리가 은리 중심을 따라간다.
   const sbB = stageBox();
@@ -1740,7 +1740,7 @@ function placeBubble() {
   const fitsSideLeft = sideLeftLeft >= 8;
   // v130: 안내 말풍선은 점수·잠금으로 고르지 않는다. 루나가 오른쪽에 있으면 머리 왼쪽으로 접고,
   // 왼쪽에 있으면 머리 오른쪽에 붙인다. 어느 쪽이든 화면 12px 안쪽으로 가둬 오른쪽 끝까지 뻗지 않게 한다.
-  // '자판으로 말하기' 알약은 몸 아래에 있으므로, 말풍선 아래쪽이 알약 위쪽을 넘지 않게 올린다.
+  // '텍스트로 말하기' 알약은 몸 아래에 있으므로, 말풍선 아래쪽이 알약 위쪽을 넘지 않게 올린다.
   if (isHintBubble) {
     const roomLeft = bodyLeft - leftLimit;
     const roomRight = (rightLimit + bw) - bodyRight;
@@ -1781,7 +1781,7 @@ function placeBubble() {
   const prot = [...bubbleProtectedRects(r),
     { left: bodyLeft, top: bodyTop, w: bodyRight - bodyLeft, h: bodyBottom - bodyTop }];   // 루나 얼굴도 가리지 않는다
   // v129: 안내 알약은 루나를 따라 움직이므로 캐시된 자리 말고 지금 자리로 다시 잰다.
-  // 말풍선이 알약을 덮으면 '자판으로 말하기'가 가려지므로 겹침에 큰 벌점을 준다.
+  // 말풍선이 알약을 덮으면 '텍스트로 말하기'가 가려지므로 겹침에 큰 벌점을 준다.
   let pillRect = null;
   if (guidePill && getComputedStyle(guidePill).display !== 'none') {
     const gp = guidePill.getBoundingClientRect();
@@ -6139,7 +6139,7 @@ document.addEventListener('selectionchange', () => {
 });
 // v127: 빠른 기능 버튼은 계속 켜 두지 않는다. 알약을 누를 때만 나오고,
 // 다른 곳을 누르거나 기능을 고르거나 말을 보내면 닫힌다.
-// v139: 알약은 '자판으로 말하기'. 누르면 빠른 기능과 함께 자판 입력이 열리고,
+// v139: 알약은 '텍스트로 말하기'. 누르면 빠른 기능과 함께 자판 입력이 열리고,
 // 자판으로 써서 보내면 대파 AI가 그 말에 반응한다(검색으로 보내지 않는다).
 const quickActions = document.getElementById('quick-actions');
 function setQuickActions(open) {
