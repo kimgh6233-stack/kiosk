@@ -33,13 +33,15 @@ window.DONGCHIMI_GUIDE = {
       chip: "아이폰 설치",
       keys: ["아이폰", "iphone", "ios", "사파리", "홈화면", "홈 화면"],
       answer: "아이폰은 Safari로 동치미 주소를 열고, 아래 공유 버튼 → '홈 화면에 추가'를 누르면 앱처럼 쓸 수 있어요.",
-      href: "https://kimgh6233-stack.github.io/kiosk/mongle/phone/", hrefLabel: "아이폰용 열기"   // [확인 필요]
+      href: "https://kimgh6233-stack.github.io/kiosk/mongle/phone/", hrefLabel: "아이폰용 열기",   // [확인 필요]
+      target: "#dl-iphone"   // 은리가 옆으로 걸어가 안내할 버튼 (사이트의 실제 버튼 id로 바꾸기)
     },
     {
       chip: "갤럭시 설치",
       keys: ["갤럭시", "안드로이드", "android", "삼성", "apk", "패드", "탭"],
       answer: "갤럭시는 설치 파일(APK)을 내려받아 열면 돼요. '출처를 알 수 없는 앱' 허용을 물으면 이 설치에 한해 허용해 주세요.",
-      href: "#", hrefLabel: "내려받기"                                                            // [확인 필요]
+      href: "#", hrefLabel: "내려받기",                                                           // [확인 필요]
+      target: "#dl-galaxy"
     },
     {
       chip: "설치가 안 돼요",
