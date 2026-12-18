@@ -1588,27 +1588,27 @@ function tickFrame(now) {
         const sp = g.spec || GAIT_PACES[0];
         // v142: 웅크림·착지 동안 위치가 멈추면 렉처럼 끊겨 보인다. 몸 눌림·뜀은 그대로 두고
         // 전진만 한 박자 전체에 부드럽게 나눠 고양이 걸음처럼 이어지게 한다.
-        const eAll = p - Math.sin(2 * Math.PI * p) / (2 * Math.PI) * 0.22;
+        const eAll = p - Math.sin(2 * Math.PI * p) / (2 * Math.PI) * 0.08;   // v183: 멈췄다 가는 렉 느낌을 줄이고 한 박자로 부드럽게
         st.x = g.hx + (g.ex - g.hx) * eAll;
         st.y = g.hy + (g.ey - g.hy) * eAll;
         const crouchEnd = sp.crouch, airEnd = sp.crouch + sp.air, landEnd = airEnd + (1 - airEnd) * 0.62;
         if (p < crouchEnd) {                          // 웅크리기: 땅에 붙어 위치 고정, 다리·몸 눌림은 단계별
           const q = p / crouchEnd, e = q * q * (3 - 2 * q);
-          lift = -(0.6 + sp.squash * 2.4) * e;   // v150: 웅크림 눌림이 크면 뒤로 밀린 것처럼 보인다
-          sy *= 1 - sp.squash * 0.42 * e; sx *= 1 + sp.squash * 0.3 * e;
-          bodyTilt += g.dirX * sp.tilt * 0.45 * e;
+          lift = -(0.3 + sp.squash * 1.1) * e;   // v183: 웅크림 눌림을 줄여 렉처럼 눌렸다 펴지지 않게
+          sy *= 1 - sp.squash * 0.18 * e; sx *= 1 + sp.squash * 0.12 * e;
+          bodyTilt += g.dirX * sp.tilt * 0.18 * e;
         } else if (p < airEnd) {                      // 공중: 이때만 전진한다(뛰기는 공중 비율이 가장 길다)
           const q = (p - crouchEnd) / sp.air;
           lift = Math.sin(Math.PI * q) * sp.lift * (paceIdx === 2 ? 0.28 : 0.18);   // v172: 네 발 걸음은 나는 느낌 없이 땅에 붙어 다리만 교차한다
           const stretch = Math.sin(Math.PI * q);
-          sy *= 1 + sp.stretch * stretch; sx *= 1 - sp.stretch * 0.66 * stretch;
-          bodyTilt += g.dirX * sp.tilt * stretch;
-          swayX += Math.sin(Math.PI * q) * g.dirX * sp.sway;
+          sy *= 1 + sp.stretch * 0.4 * stretch; sx *= 1 - sp.stretch * 0.28 * stretch;   // v183: 몸 늘림·비틀림 축소
+          bodyTilt += g.dirX * sp.tilt * 0.4 * stretch;
+          swayX += Math.sin(Math.PI * q) * g.dirX * sp.sway * 0.4;
         } else if (p < landEnd) {                     // 착지 눌림: 발이 닿고 위치 고정, 빠를수록 깊게 눌린다
           const q = (p - airEnd) / (landEnd - airEnd), e = Math.sin(Math.PI * Math.min(1, q * 1.15));
           lift = 0;
-          sy *= 1 - (sp.squash + 0.03) * e; sx *= 1 + (sp.squash + 0.03) * 0.75 * e;
-          bodyTilt -= g.dirX * sp.tilt * 0.32 * e;
+          sy *= 1 - (sp.squash + 0.03) * 0.45 * e; sx *= 1 + (sp.squash + 0.03) * 0.35 * e;
+          bodyTilt -= g.dirX * sp.tilt * 0.14 * e;
         } else {                                      // 회복: 다음 깡충 준비(뛰기는 짧게, 걷기는 여유 있게)
           const q = (p - landEnd) / (1 - landEnd);
           lift = 0;
@@ -1882,7 +1882,14 @@ function tickFrame(now) {
   const sbNow = stageBox();
   setStyle(pet, 'transform', `translate3d(${(st.x - sbNow.left + (st.pageOffsetX || 0)).toFixed(1)}px, ${(st.y - sbNow.top + (st.pageOffsetY || 0)).toFixed(1)}px, 0) rotate(${st.tilt || 0}deg)`);   // 화면 좌표를 무대 좌표로 바꿔 그린다
   document.body.classList.toggle('layout-dragging', !!layoutDragging); // v178: 끌 때는 알약·말풍선 다시 그리기를 멈춘다
-  if (!layoutDragging) { placeGuidePill(sbNow); if (bubble.classList.contains('show')) placeBubble(); }
+  // v183: 알약·말풍선 자리 계산은 몸이 움직였거나 90ms 지났을 때만 한다(매 프레임 레이아웃 렉 제거).
+  if (!layoutDragging) {
+    const movedPx = Math.hypot(st.x - (tickFrame._lx || 0), st.y - (tickFrame._ly || 0));
+    if (movedPx > 1.5 || now - (tickFrame._lt || 0) > 90) {
+      tickFrame._lx = st.x; tickFrame._ly = st.y; tickFrame._lt = now;
+      placeGuidePill(sbNow); if (bubble.classList.contains('show')) placeBubble();
+    }
+  }
 }
 let tickStarted = false;
 let askTopCache = null;   // v147: 입력칸 윗자리 캐시
@@ -2827,6 +2834,16 @@ async function handle(text) {
       : /오늘의한마디|한마디해줘|한마디/.test(careText) ? 'line' : '';
     if (careKind) { st.busy = false; carePet(careKind); return; }
   }
+  // v183: 검색은 검색 결과만 보여 준다. 검색어에 앱 이름이 있어도 아이콘·폴더로 가지 않는다.
+  // (예: '카카오톡 검색해줘'가 카카오톡 폴더를 띄우던 문제)
+  if (!isNegatedCommand(text) && /(검색|찾아\s*줘|찾아\s*봐|찾아\s*주세요)/.test(text)
+      && !/^(?:동치미\s*)?설정(?:창)?\s*(검색해\s*줘|검색)?$/.test(text.trim())
+      && !/(카카오톡|카톡)\s*(안|에서|내)/.test(text)) {
+    const localSearch = parseLocal(text, { petName: petName() });
+    if (localSearch && ['web_search', 'place_search'].includes(localSearch.action)) { run(localSearch, null); return; }
+    const q = text.replace(/\s*(검색해\s*줘|검색해\s*주세요|검색|찾아\s*줘|찾아\s*봐|찾아\s*주세요)\s*$/, '').trim();
+    if (q) { run({ action: 'web_search', app: 'safari', query: q }, null); return; }
+  }
   // v132: 검색에 '설정'을 넣으면(말로 해도) 동치미 설정을 켠다.
   if (!isNegatedCommand(text) && /^(?:동치미\s*)?설정(?:창)?\s*(검색해\s*줘|검색|열어\s*줘|켜\s*줘|보여\s*줘|열어|켜|보여|으로\s*가\s*줘|가\s*줘)?$/.test(text.trim())) {
     st.busy = false;
@@ -3192,7 +3209,16 @@ function run(cmd, reply) {
       if (!cmd.query) { setFace('listen'); say('무엇을 검색할까요?', { ms: 3500 }); done(); break; }
       const app = cmd.app || 'safari';
       const url = searchUrl(app, cmd.query);
-      askTap({ name: APP_NAMES[app], url, label: '검색 결과 열기', lead: `'${cmd.query}' 검색할게요.`, quiet: true });
+      // v183: 검색은 아이콘·폴더로 이동하지 않는다. 검색 결과 버튼만 보여 준다.
+      closeFolder();
+      setFace('happy', 1500);
+      say(`'${cmd.query}' 검색 결과예요.`, {
+        speak: false,
+        actions: [
+          { label: '검색 결과 열기', primary: true, run: () => { hideBubble(); st.busy = false; go(url); } },
+          { label: '닫기', run: () => { hideBubble(); st.busy = false; } },
+        ],
+      });
       break;
     }
     case 'kakao_search': {
