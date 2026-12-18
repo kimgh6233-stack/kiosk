@@ -1170,11 +1170,14 @@ footer{
   }
   setTimeout(maybeShowUploadAd, 120000);
   setInterval(maybeShowUploadAd, 60000);
-  pet.addEventListener('click', function(){
+  pet.addEventListener('pointerdown', function(){   // 누르는 순간 바로 반응한다
     pet.classList.remove('boing');
     void pet.offsetWidth;
     pet.classList.add('boing');
     say(lines[lineIdx++ % lines.length], 1800);
+  });
+  pet.addEventListener('dblclick', function(){
+    say('앱에서는 두 번 터치하면 바로 듣고 대답해요.', 2600);
   });
   $('guide-pill').addEventListener('click', function(){
     say('앱에서는 여기에 써서 말해 주세요. 교통·날씨·5분 타이머·검색·도움말도 바로 위에 있어요.', 4200);

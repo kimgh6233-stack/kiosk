@@ -1355,6 +1355,91 @@ public class OverlayService extends Service {
         return b;
     }
 
+    /** 아이폰 루나와 같은 쓰담 메뉴입니다. 한 번 누르면 고를 수 있습니다. */
+    private void showCareMenu() {
+        if (destroyed || choiceBox == null || overlayBlocked()
+                || inlineListening || inlinePending || !screenOn()) return;
+        bubble.setVisibility(View.GONE);
+        choiceBox.removeAllViews();
+        choiceBox.setPadding(dp(14), dp(12), dp(14), dp(14));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(Color.rgb(255, 250, 244));
+        bg.setCornerRadius(dp(24));
+        bg.setStroke(dp(2), Color.rgb(238, 180, 165));
+        choiceBox.setBackground(bg);
+        TextView q = new TextView(this);
+        q.setText("쓰담쓰담해 주실래요?");
+        q.setTextSize(17);
+        q.setTextColor(Color.rgb(60, 40, 35));
+        q.setGravity(Gravity.CENTER);
+        choiceBox.addView(q);
+        choiceBox.addView(careButton("쓰담쓰담", "stroke"));
+        choiceBox.addView(careButton("🍚 밥 주기", "feed"));
+        choiceBox.addView(careButton("피곤/휴식", "rest"));
+        choiceBox.addView(careButton("오늘의 한마디", "line"));
+        choiceBox.setVisibility(View.VISIBLE);
+        choiceShownAt = System.currentTimeMillis();
+        positionChoice();
+        final long shownAt = choiceShownAt;
+        handler.postDelayed(() -> {
+            if (choiceBox != null && shownAt == choiceShownAt
+                    && choiceBox.getVisibility() == View.VISIBLE) {
+                choiceBox.setVisibility(View.GONE);
+            }
+        }, 6000);
+    }
+
+    private Button careButton(String text, String kind) {
+        Button b = new Button(this);
+        b.setLongClickable(false);
+        b.setText(text);
+        b.setTextSize(16);
+        b.setTextColor(Color.WHITE);
+        b.setAllCaps(false);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(Color.rgb(240, 110, 95));
+        bg.setCornerRadius(dp(20));
+        b.setBackground(bg);
+        b.setMinHeight(dp(48));
+        b.setOnClickListener(v -> {
+            if (destroyed || overlayBlocked() || !screenOn()
+                    || syntheticTapGuard()) return;
+            if (choiceBox != null) choiceBox.setVisibility(View.GONE);
+            carePet(kind);
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(8);
+        b.setLayoutParams(lp);
+        return b;
+    }
+
+    private void carePet(String kind) {
+        restUntil = System.currentTimeMillis() + 4200;
+        if ("stroke".equals(kind)) {
+            setPetImage(R.drawable.happy);
+            say("쓰담쓰담 고마워요. 💛", false, 2600);
+        } else if ("feed".equals(kind)) {
+            setPetImage(R.drawable.happy);
+            say("냠냠, 밥 고마워요.", false, 3400);
+        } else if ("rest".equals(kind)) {
+            setPetImage(R.drawable.sad);
+            say("조금 피곤해요. zZ", false, 4200);
+        } else {
+            String[] lines = {
+                    "오늘도 한 걸음이면 충분해요. 옆에서 같이 걸을게요.",
+                    "작은 걸음이 모이면 내일도 반짝반짝해요.",
+                    "쉬어 가는 것도 앞으로 가는 거예요. 천천히 해요.",
+                    "오늘의 달빛은 조용히 응원하는 빛이에요.",
+                    "밥 잘 먹고, 물 한 모금 마시고, 어깨 한 번 펴 볼까요?"};
+            int day = (int) (System.currentTimeMillis() / 86400000L);
+            setPetImage(R.drawable.happy);
+            say("오늘의 한마디예요. " + lines[Math.abs(day) % lines.length],
+                    false, 5200);
+        }
+    }
+
     /** 듣는 중 표시를 딸기 창 오른쪽 위에 붙입니다. */
     private void refreshListenBadge() {
         if (listenBadge == null || badgeParams == null || wm == null) return;
@@ -1882,7 +1967,7 @@ public class OverlayService extends Service {
                             String[] pokeLines = {"앗, 간지러워요!", "왜 찔러요?",
                                     "건들지 마세요…", "히히, 그만요!"};
                             say(pokeLines[(int) (System.currentTimeMillis() / 1000)
-                                    % pokeLines.length], false, 1100);
+                                    % pokeLines.length], false, 1400);
                         }
                         // 한 번 누른 직후 다시 눌러 꾹 눌러도 4초면 설정이 열립니다.
                         // 짧게 떼면 두 번 터치 듣기로 동작합니다.
@@ -1982,7 +2067,7 @@ public class OverlayService extends Service {
                                     // 듣는 중이면 춤이 끼어들지 않습니다.
                                     if (!destroyed && !touching && !inlineListening
                                             && !inlinePending
-                                            && !overlayBlocked()) danceAndMutter();
+                                            && !overlayBlocked()) showCareMenu();   // 아이폰처럼 한 번 누르면 쓰담 메뉴
                                 };
                                 handler.postDelayed(pendingSingleTap, DOUBLE_TAP_MS);
                             }
