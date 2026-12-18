@@ -7690,8 +7690,8 @@ function renderPage() {
     btn.setAttribute('aria-label', '동치미');
     const icon = document.createElement('img');
     icon.alt = '';
-    icon.src = 'icon-luna-180.png?v=145'; // v145: 앱 안 동치미 로고도 루나로
-    icon.addEventListener('error', () => { icon.src = 'icon-luna.svg?v=145'; }, { once: true });
+    icon.src = 'icon-dongchimi-180.png?v=146'; // v146: 앱 안 대표 로고는 동치미 캐릭터
+    icon.addEventListener('error', () => { icon.src = 'icon-dongchimi-512.png?v=146'; }, { once: true });
     const label = document.createElement('span');
     label.textContent = '동치미';
     btn.append(icon, label);
