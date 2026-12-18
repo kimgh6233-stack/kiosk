@@ -87,7 +87,7 @@ public class OverlayService extends Service {
     private static final int VIS_INSET_X_DP = 52;
     private static final int VIS_INSET_BOTTOM_DP = 23;
     private static final int WIN_W_DP = PET_W_DP + PAD_X_DP * 2;
-    private static final int WIN_H_DP = PET_H_DP + PAD_TOP_DP + PAD_BOTTOM_DP + 26;
+    private static final int WIN_H_DP = PET_H_DP + PAD_TOP_DP + PAD_BOTTOM_DP + 42;
     // 꾹 누르기는 4초 이상 눌렀을 때만입니다. 두 번 누르면 앱 화면이 나오지 않고 바로 듣습니다.
     private static final long LONG_PRESS_MS = 4000;
     // 사용자가 옮긴 자리에서는 한동안 돌아다니지 않습니다.
@@ -275,6 +275,9 @@ public class OverlayService extends Service {
         }
         service.handler.removeCallbacks(
                 service.restoreTouchAfterSyntheticTap);
+        // 끝 신호가 오지 않아도 터치가 영원히 막히지 않게 되돌립니다.
+        service.handler.postDelayed(
+                service.restoreTouchAfterSyntheticTap, 1600L);
         if (service.wm != null && service.params != null
                 && service.root != null) {
             service.params.flags |=
@@ -1545,14 +1548,14 @@ public class OverlayService extends Service {
         CharacterStore.applyCharacter(pet, savedCharacter, R.drawable.idle);
         root.addView(pet, new LinearLayout.LayoutParams(sdp(PET_W_DP), sdp(PET_H_DP)));
 
-        // 이름과 발 밑 고유 번호를 캐릭터 아래에 작게 보여 줍니다.
-        // 배정 번호를 저장한 경우에만 번호가 나옵니다.
+        // 무파 몸 중심 아래에 붙어 따라다니는 텍스트 말하기 알약입니다.
+        // 고유번호는 발바닥에 숨겨 두고 알약에 보여 주지 않습니다.
         try {
-            String foot = DaepaRegistry.footLabel(this);
             TextView nameFoot = new TextView(this);
-            nameFoot.setText(NameStore.name(this)
-                    + (foot == null || foot.isEmpty() ? "" : " · " + foot));
-            nameFoot.setTextSize(11);
+            nameFoot.setText("• 텍스트로 말하기");
+            nameFoot.setContentDescription(NameStore.name(this)
+                    + " 텍스트로 말하기");
+            nameFoot.setTextSize(14);
             nameFoot.setTextColor(Color.rgb(90, 60, 55));
             nameFoot.setGravity(Gravity.CENTER);
             nameFoot.setTextIsSelectable(false);
@@ -1561,7 +1564,17 @@ public class OverlayService extends Service {
             footBg.setColor(Color.argb(215, 255, 250, 244));
             footBg.setCornerRadius(dp(10));
             nameFoot.setBackground(footBg);
-            nameFoot.setPadding(dp(8), dp(2), dp(8), dp(2));
+            nameFoot.setPadding(dp(14), dp(7), dp(14), dp(7));
+            nameFoot.setClickable(true);
+            nameFoot.setOnClickListener(v -> {
+                if (destroyed || overlayBlocked() || !screenOn()
+                        || syntheticTapGuard()) return;
+                Intent i = new Intent(OverlayService.this,
+                        VoiceActivity.class);
+                i.putExtra("text_fallback", true);
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                try { startActivity(i); } catch (Exception ignored) { }
+            });
             LinearLayout.LayoutParams footLp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -1914,11 +1927,9 @@ public class OverlayService extends Service {
                 || overlayBlocked()
                 || ChatTapService.keyboardTop() > 0) return;
         // 다른 앱(카카오톡 검색·키보드 등) 사용 중에는 달려가 가리지 않습니다.
-        String fg = ChatTapService.foregroundPackage();
-        boolean home = fg != null && !fg.isEmpty() && (fg.contains("launcher")
-                || fg.endsWith(".home") || fg.contains(".home.")
-                || fg.equals(getPackageName()));
-        if (!home) return;
+        // 접근성이 꺼져 앞 앱을 모르면 홈으로 보고 움직입니다.
+        // 앞 앱을 아는데 홈이 아닐 때만 달려가지 않습니다.
+        if (!isHomeOrUnknown()) return;
         DisplayMetrics dm = getResources().getDisplayMetrics();
         // 독과 검색 알약이 있는 위·아래 띠를 눌렀을 때는 달려가 가리지 않습니다.
         if (rawY < dp(104) || rawY > dm.heightPixels - dp(132)) return;
@@ -3069,15 +3080,30 @@ public class OverlayService extends Service {
         float face = 1f; // 방향 그림이 방향을 나타내므로 뒤집지 않습니다.
         boolean spin = random.nextBoolean();
         if (spin) {
-            pet.animate().rotationY(360f).translationY(-dp(14))
-                    .setDuration(650)
-                    .withEndAction(() -> {
-                        if (generation != actionGeneration) return;
-                        pet.setRotationY(0f);
-                        pet.animate().translationY(0f).setDuration(220)
-                                .withEndAction(() -> finishFreeAction(generation))
+            // 평면 그림을 축으로 돌리지 않고 8방향 그림을 차례로 바꿔
+            // 모습을 유지하면서 한 바퀴 돕니다.
+            final double[] angles = {45, 0, -45, -90, -135, 180, 135, 90};
+            final int[] step = {0};
+            Runnable turn = new Runnable() {
+                @Override public void run() {
+                    if (generation != actionGeneration || destroyed
+                            || pet == null || touching) return;
+                    if (step[0] >= angles.length) {
+                        facingAngleDeg = 90.0;
+                        setPetImage(R.drawable.happy);
+                        pet.animate().translationY(0f).setDuration(180)
+                                .withEndAction(
+                                        () -> finishFreeAction(generation))
                                 .start();
-                    }).start();
+                        return;
+                    }
+                    facingAngleDeg = angles[step[0]++];
+                    setPetImage(directionImageFromAngle(facingAngleDeg));
+                    pet.setTranslationY(-dp(8));
+                    handler.postDelayed(this, 95);
+                }
+            };
+            handler.post(turn);
         } else {
             pet.animate().rotation(face * -7f).translationX(face * dp(5))
                     .setDuration(220)

@@ -1,7 +1,7 @@
 {
-  "versionCode": 118,
-  "versionName": "4.78",
-  "notes": "동치미 4.78: 튕김 방어 재적용",
+  "versionCode": 119,
+  "versionName": "4.79",
+  "notes": "동치미 4.79: 무파 터치·텍스트로 말하기·8방향 회전 수정",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "e40d73005d9a08671d01366018a308c85564ba252fed5094c9ee08064809868e"
+  "sha256": "5e52b0dacfcae990cdf84af7fd93c850ac00bfeb26bab642512108f38b546c95"
 }
