@@ -2282,7 +2282,11 @@
     st.travel += Math.abs(dx); st.vy += Math.abs(dy);
     if (dx > 1.2) { if (st.dir < 0) st.turns++; st.dir = 1; }
     else if (dx < -1.2) { if (st.dir > 0) st.turns++; st.dir = -1; }
-    var need = (st.touch || st.down) ? 80 : 150, turns = (st.touch || st.down) ? 1 : 2;
+    var need = (st.touch || st.down) ? 110 : 150, turns = (st.touch || st.down) ? 1 : 2;
+    if (st.touch || st.down) {
+      if ((st.travel >= need && st.travel > st.vy * 1.25) || (st.turns >= 1 && st.travel >= 70)) { st.done = true; lunaPet(); }
+      return;
+    }
     if (st.travel >= need && st.turns >= turns && st.travel > st.vy * 1.25) { st.done = true; lunaPet(); }
   }
   function lunaHearts(n) {
@@ -2318,6 +2322,7 @@
   petBtn.addEventListener('pointerdown', function (e) {
     if (e.target === mealBtn) return;
     petDown = true;
+    try { if (petBtn.setPointerCapture) petBtn.setPointerCapture(e.pointerId); } catch (e1) {}
     lunaStr = { lx: e.clientX, ly: e.clientY, travel: 0, vy: 0, turns: 0, dir: 0, done: false, down: true, touch: e.pointerType === 'touch' };
     aliveLastTouchAt = Date.now();
   });

@@ -225,6 +225,7 @@
       if (e.target === meal) return;
       e.stopPropagation(); self.touched();
       var t = now();
+      try { if (ai.setPointerCapture) ai.setPointerCapture(e.pointerId); } catch (e1) {}
       self._str = { x: e.clientX, lx: e.clientX, ly: e.clientY, travel: 0, vy: 0, dir: 0, turns: 0, down: true, touch: e.pointerType === "touch", done: false, t0: t };
       if (self.s.state === "sit") { clearTimeout(self._tapTimer); self._tapTimer = 0; self._lastTap = 0; self.wake(true); return; }
       if (t - self._lastTap < T.doubleTap) { clearTimeout(self._tapTimer); self._tapTimer = 0; self._lastTap = 0; self.listen(); }
@@ -517,8 +518,8 @@
     if (a.length > 120) a.splice(0, a.length - 120);
   };
 
-  // 좌우로 문지르면 쓰담. 누른 채(또는 손가락) 80~90px에 좌우 한 번, 마우스만 지나가면 150px에 두 번.
-  // 세로 스크롤과 헷갈리지 않게 가로 움직임이 세로보다 확실히 많아야 한다.
+  // 좌우로 문지르면 쓰담. 한 방향으로 110px 밀어도, 짧게 두 번(70px+방향 전환) 문질러도 반응한다.
+  // 마우스가 그냥 지나가면 150px에 두 번 왕복했을 때만. 세로 스크롤과는 헷갈리지 않게 가로 우세를 본다.
   Daepa.prototype.strokeMove = function (x, y) {
     var st = this._str;
     if (!st || st.done) return;
@@ -528,8 +529,13 @@
     if (dx || dy) { st.travel += Math.abs(dx); st.vy = (st.vy || 0) + Math.abs(dy); }
     if (dx > 1.2) { if (st.dir < 0) st.turns++; if (st.dir !== 1) st.dir = 1; }
     else if (dx < -1.2) { if (st.dir > 0) st.turns++; if (st.dir !== -1) st.dir = -1; }
-    var need = (st.touch || st.down) ? 80 : 150;
-    var turns = (st.touch || st.down) ? 1 : 2;
+    var need = (st.touch || st.down) ? 110 : 150;
+    var turns = (st.touch || st.down) ? 0 : 2;
+    if (st.touch || st.down) {
+      // 한 번의 큰 쓰다듬(한 방향으로 110px)도 좋아하고, 짧게 두 번 문질러도(70px + 방향 전환) 좋아한다
+      if ((st.travel >= need && st.travel > (st.vy || 0) * 1.25) || (st.turns >= 1 && st.travel >= 70)) { st.done = true; this.stroke(); }
+      return;
+    }
     if (st.travel >= need && st.turns >= turns && st.travel > (st.vy || 0) * 1.25) { st.done = true; this.stroke(); }
   };
 
