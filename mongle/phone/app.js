@@ -2490,6 +2490,13 @@ async function handle(text) {
     }
     return;
   }
+  // v131: '맛집'처럼 장소를 찾으면 네이버에서 현재 위치 주변으로 찾는다.
+  // 위치를 모르면 특정 동네로 단정하지 않는다.
+  if (!isNegatedCommand(text) && /(맛집|카페|식당|병원|약국|편의점|주차장|화장실|은행|영화관|노래방|술집|미용실|마트|시장)/.test(text)
+      && /(검색|찾아|주변|근처|어디|추천)/.test(text)) {
+    const place = text.replace(/검색해\s*줘|검색해|찾아\s*줘|찾아|주변|근처|에서|추천해\s*줘|추천/g, ' ').replace(/\s+/g, ' ').trim();
+    if (place) { startNearbyPlaceSearch(place); return; }
+  }
   // 교통 안내 중 방향만 말하면 그 방향 지하철로 이어 준다 ("잠실 방향", "반대 방향").
   const transitWait = readTransit();
   if (transitWait && !isNegatedCommand(text) && (transitWait.step === 'direction' || transitWait.step === 'station')) {
@@ -3209,7 +3216,7 @@ function run(cmd, reply) {
     case 'help': {
       if (!featureEnabled(DAEPA_SURFACE, 'companion')) { done(); break; }
       setFace('happy', 2000);
-      say('이렇게 말해 보세요.\n· "카톡 열어줘" 앱 열기\n· "5분 뒤에 알려줘" 타이머\n· "교통 안내" 현재 위치 근처 버스·지하철\n· "장보기 목록에 우유 넣어줘"\n· "이리 와", "비켜줘", "웃어줘"\n· "응원해줘", "춤춰줘", "여기 있어줘"\n· "명언 해줘", "농담 해줘", "퀴즈 내줘", "수수께끼 내줘"\n· "뽀모도로 시작해줘", "칭찬해줘", "물 마시기"\n· "뉴욕 지금 몇 시야", "올해 몇 일 남았어"\n말로 하려면 저를 두 번 눌러 주세요. 이름 호출은 설정에서 켤 수 있어요.', { ms: 9000, speak: false });
+      say('이렇게 말해 보세요.\n· "카톡 열어줘" 앱 열기\n· "5분 뒤에 알려줘" 타이머\n· "교통 안내" 현재 위치 근처 버스·지하철\n· "검색" 버튼을 눌러 자판으로 맛집처럼 원하는 것 검색\n· "이리 와", "비켜줘", "웃어줘"\n· "응원해줘", "춤춰줘", "여기 있어줘"\n· "명언 해줘", "농담 해줘", "퀴즈 내줘", "수수께끼 내줘"\n· "뽀모도로 시작해줘", "칭찬해줘", "물 마시기"\n· "뉴욕 지금 몇 시야", "올해 몇 일 남았어"\n말로 하려면 저를 두 번 눌러 주세요. 이름 호출은 설정에서 켤 수 있어요.', { ms: 9000, speak: false });
       done();
       break;
     }
@@ -3490,6 +3497,49 @@ function readTransit() {
 // 현재 위치를 확인해 가까운 버스 정류장과 지하철역을 함께 찾는다.
 // 위치 좌표는 저장하지 않는다. 지도 열기를 누를 때만 지도 주소의 중심 좌표로 넘어간다.
 // 실시간 도착 분은 읽을 수 있는 출처·키가 없어 지어내지 않고 지도 화면에서 보게 한다.
+// v131: 장소 검색(맛집 등)은 이 순간에만 현재 위치를 확인해 네이버 지도에서 주변으로 찾는다.
+// 위치 좌표는 저장하지 않는다. 위치를 확인하지 못하면 특정 동네로 단정하지 않고
+// 네이버 검색으로 넘겨, 네이버가 자기 위치 기준으로 찾게 한다.
+function startNearbyPlaceSearch(query) {
+  st.busy = true;
+  setFace('listen');
+  const q = String(query || '').trim();
+  if (!q) { st.busy = false; return; }
+  const naverSearch = () => { hideBubble(); st.busy = false; go(searchUrl('naver', `주변 ${q}`)); };
+  const fallback = (reason) => {
+    setFace('think');
+    say(`${reason}\n특정 동네로 단정하지 않을게요. 네이버에서 '주변 ${q}'로 찾아볼까요?`, {
+      speak: false,
+      actions: [
+        { label: '네이버에서 주변 찾기', primary: true, run: naverSearch },
+        { label: '닫기', run: () => { hideBubble(); st.busy = false; } },
+      ],
+    });
+  };
+  if (!navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
+    fallback('이 화면에서는 현재 위치를 확인할 수 없어요.');
+    return;
+  }
+  say(`현재 위치 주변 ${q}을(를) 네이버에서 찾을게요.\n위치 확인을 허용해 주세요. 위치는 저장하지 않아요.`, { speak: false, ms: 8000 });
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      if (document.hidden || sensitiveFolderOpen()) { st.busy = false; return; }
+      const lat = pos.coords.latitude, lng = pos.coords.longitude;
+      const mapUrl = `https://map.naver.com/p/search/${encodeURIComponent(q)}?c=${lng.toFixed(6)},${lat.toFixed(6)},15,0,0,0,dh`;
+      setFace('happy', 1600);
+      say(`현재 위치 주변 ${q}이에요.\n네이버 지도에서 가까운 곳부터 골라 보세요.`, {
+        speak: false,
+        actions: [
+          { label: '네이버 지도에서 주변 보기', primary: true, run: () => { hideBubble(); st.busy = false; go(mapUrl); } },
+          { label: '네이버 검색으로 보기', run: naverSearch },
+          { label: '닫기', run: () => { hideBubble(); st.busy = false; } },
+        ],
+      });
+    },
+    () => fallback('현재 위치를 확인하지 못했어요. 위치 허용을 확인해 주세요.'),
+    { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 },
+  );
+}
 function startNearbyTransit(cmd = {}) {
   st.busy = true;
   setFace('listen');
@@ -5975,6 +6025,7 @@ document.addEventListener('click', (e) => {
 });
 micBtn.addEventListener('click', (e) => { if (!e.isTrusted) return; wakeBlocked = false; closeKeyboard(); listen(); });   // 버튼도 한 번 듣기만, 계속 듣기 무장 없음
 let askComposing = false;
+let searchAskMode = false;   // v131: 검색 버튼으로 연 자판은 입력한 것을 검색으로 이어 준다
 input.addEventListener('compositionstart', () => { askComposing = true; });
 input.addEventListener('compositionend', () => { askComposing = false; });
 form.addEventListener('submit', (e) => {
@@ -5984,16 +6035,31 @@ form.addEventListener('submit', (e) => {
   primeSpeech();
   const t = input.value.trim();
   input.value = '';
+  const wasSearch = searchAskMode;
+  searchAskMode = false;
+  input.placeholder = '루나에게 말하기';
+  input.setAttribute('enterkeyhint', 'send');
   closeKeyboard();
   if (!t) return;
-  handle(t);
+  // 검색으로 연 자판이면 원하는 것을 그대로 검색해 도와준다. 이미 '검색'이라고 썼으면 그대로.
+  handle(wasSearch && !/검색|찾아/.test(t) ? `${t} 검색해줘` : t);
 });
 // 자주 쓰는 기능은 말하거나 길게 찾지 않고 한 번 눌러 바로 쓴다.
-document.querySelectorAll('#quick-actions [data-quick]').forEach((btn) => {
+document.querySelectorAll('#quick-actions [data-quick], #quick-actions [data-quick-search]').forEach((btn) => {
   btn.addEventListener('click', (e) => {
     if (!e.isTrusted) return;
     primeSpeech();
     setQuickActions(false);
+    if (btn.hasAttribute('data-quick-search')) {
+      // v131: 검색은 자판으로 원하는 것을 입력하게 연다. 입력하면 그 말을 검색해 도와준다.
+      searchAskMode = true;
+      input.placeholder = '검색할 것을 입력해 주세요';
+      input.setAttribute('enterkeyhint', 'search');
+      setFace('listen', 2600);
+      say('무엇을 검색할까요? 자판으로 입력해 주세요.', { ms: 4200 });
+      openAsk();   // 누른 동작 안에서 바로 초점을 줘야 아이폰 자판이 올라온다
+      return;
+    }
     handle(btn.getAttribute('data-quick') || '');
   });
 });
