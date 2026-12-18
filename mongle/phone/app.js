@@ -4415,8 +4415,7 @@ function showDragGhost(label, imgSrc, x, y, folderApps = null) {
       const cell = document.createElement('span');
       cell.style.gridRow = String(Math.floor(index / 3) + 1);
       cell.style.gridColumn = String((index % 3) + 1);
-      const src = iconSrcFor(app);
-      if (src) { const mini = document.createElement('img'); mini.alt = ''; mini.src = src; cell.appendChild(mini); }
+      cell.appendChild(oursMini(app));   // v157: 폴더를 끌 때도 다른 회사 로고 그림은 쓰지 않는다
       folderShape.appendChild(cell);
     });
     dragGhost.appendChild(folderShape);
@@ -4931,6 +4930,12 @@ function cleanShotCanvas(canvas, { labels = true, vacated = [] } = {}) {
     for (const row of HOME_ROWS) eraseBadge(col * innerWidth, row * shotH());
     eraseBadge(col * innerWidth, DOCK_Y * shotH());
   }
+  // v157: 홈 화면 사진 아래 독 폴더 안에 찍힌 다른 회사 앱 로고도 사진 자체에서 지운다.
+  // 독 폴더 자리는 독 바탕 색으로 채우고, 그 위에는 우리 그림 폴더만 다시 그린다.
+  for (const col of HOME_COLS) {
+    const cx = col * innerWidth, cy = DOCK_Y * shotH();
+    fillRect(cx - half - 2, cy - half - 2, cx + half + 2, cy + half + 2);
+  }
   if (labels) {
     // 옛 이름 자리는 사진에서 지우고, 이름은 투명한 바탕 위에 한 번만 쓴다.
     for (const col of HOME_COLS) {
@@ -4956,7 +4961,7 @@ function saveShotCanvas(markClean = false) {
     store.shot = data;
     if (store.shot === data) {
       shotCanvasFor = data;
-      if (markClean) safeSet('dongchimi.shotCleanV50', String(data.length));
+      if (markClean) safeSet('dongchimi.shotCleanV157', String(data.length));
       const el = document.querySelector('#shot');
       if (el) el.style.backgroundImage = `url("${data}")`;
       return true;
@@ -4968,7 +4973,7 @@ async function cleanStoredShot() {
   if (shotCleaning || !store.shot) return;
   const vacated = [...vacatedCells()];
   let flag = '';
-  try { flag = localStorage.getItem('dongchimi.shotCleanV50') || ''; } catch { /* 무시 */ }
+  try { flag = localStorage.getItem('dongchimi.shotCleanV157') || ''; } catch { /* 무시 */ }
   if (!vacated.length && flag === String(store.shot.length)) return;
   shotCleaning = true;
   try {
@@ -5018,6 +5023,21 @@ function isEmptyKnownCell(key) {
 // 사진 속 빨간 알림 숫자는 멈춰 있어, 폴더·독 폴더·단일 아이콘 모두 지워서 보여 준다.
 let renderThumbsSeq = 0;
 let renderThumbsRetry = 0;
+// v157: 다른 회사 앱 로고 대신 쓰는 우리 그림. 앱 이름 첫 글자와 차분한 색만 쓴다.
+const OURS_TILE_COLORS = ['#3f6b5c', '#54677f', '#7a5c4f', '#5c5570', '#6b6f4a', '#74565e', '#476b6b', '#66584a'];
+function oursTileColor(name) {
+  let h = 0;
+  for (const ch of String(name || '')) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+  return OURS_TILE_COLORS[h % OURS_TILE_COLORS.length];
+}
+function oursMini(name) {
+  const tile = document.createElement('span');
+  tile.className = 'ours-mini';
+  tile.style.background = oursTileColor(name);
+  tile.textContent = String(name || '?').trim().charAt(0) || '?';
+  return tile;
+}
+function isDockKey(key) { return typeof key === 'string' && key.startsWith('dock-'); }
 async function renderFolderThumbs() {
   const seq = ++renderThumbsSeq;
   const wrap = document.querySelector('#folder-thumbs');
@@ -5058,7 +5078,10 @@ async function renderFolderThumbs() {
         mini.style.gridRow = String(Math.floor(index / 3) + 1);
         mini.style.gridColumn = String((index % 3) + 1);
         const src = all[name];
-        if (src) {
+        if (cell.kind === 'dock') {
+          // v157: 독 폴더 작은 칸에는 다른 회사 로고 그림을 넣지 않는다.
+          mini.appendChild(oursMini(name));
+        } else if (src) {
           const img = document.createElement('img');
           img.src = src; img.alt = '';
           img.addEventListener('error', () => {
@@ -5083,7 +5106,11 @@ async function renderFolderThumbs() {
       box.className = 'home-single';
       box.dataset.name = single.name;
       const src = all[single.name];
-      if (src) {
+      if (cell.kind === 'dock') {
+        const tile = oursMini(single.name);
+        tile.style.fontSize = '24px';
+        box.appendChild(tile);
+      } else if (src) {
         const img = document.createElement('img');
         img.src = src; img.alt = '';
         box.appendChild(img);
@@ -5673,7 +5700,7 @@ async function openFolder(folder, tapPt = null) {
           layoutDragging = true;
           btn.classList.add('dragging');
           const imgEl = btn.querySelector('img');
-          showDragGhost(item.label || item.name, (imgEl && imgEl.src) || iconSrcFor(item.name), ev.clientX, ev.clientY);
+          showDragGhost(item.label || item.name, isDockKey(folder.key) ? '' : ((imgEl && imgEl.src) || iconSrcFor(item.name)), ev.clientX, ev.clientY);
         }
         if (ev.preventDefault) ev.preventDefault();
         moveDragGhost(ev.clientX, ev.clientY);
@@ -5771,10 +5798,17 @@ async function openFolder(folder, tapPt = null) {
     // 아이콘 그림은 작은 폴더 썸네일을 늘리지 않는다.
     // 영상에서 폴더가 열린 큰 화면으로 잘라 둔 선명한 그림을 이름으로 먼저 찾고,
     // 없을 때만 바탕 사진의 작은 아이콘을 안쪽으로 좁게 잘라 회색 띠 없이 보여 준다.
-    const sharpSrc = (item.name && (storedIconSrc(item.name) || sharpIcons[item.name])) || '';
+    const dockFolder = isDockKey(folder.key);
+    if (dockFolder) {
+      // v157: 독 폴더를 열어도 다른 회사 로고 그림은 넣지 않고 우리 그림만 보여 준다.
+      fallback.classList.add('ours-tile');
+      fallback.style.background = oursTileColor(item.name || item.label);
+      fallback.textContent = String(item.name || item.label || '?').trim().charAt(0) || '?';
+    }
+    const sharpSrc = (!dockFolder && item.name && (storedIconSrc(item.name) || sharpIcons[item.name])) || '';
     if (sharpSrc) { img.src = sharpSrc; btn.classList.add('has-img'); }
     else if (item.name) {
-      folderScanQueue.push(() => import('./scan.js?v=97')
+      if (!dockFolder) folderScanQueue.push(() => import('./scan.js?v=97')
         .then(({ identifyFolderIcon }) => identifyFolderIcon(store.shot, innerWidth, item.source))
         .then(({ src }) => { if (src) { img.src = src; btn.classList.add('has-img'); } })
         .catch(() => {}));
@@ -5782,7 +5816,7 @@ async function openFolder(folder, tapPt = null) {
       folderScanQueue.push(() => import('./scan.js?v=97')
         .then(({ identifyFolderIcon }) => identifyFolderIcon(store.shot, innerWidth, item.source))
         .then(({ src, name: foundName }) => {
-          if (src) { img.src = src; btn.classList.add('has-img'); }
+          if (src && !dockFolder) { img.src = src; btn.classList.add('has-img'); }
           if (!item.name && foundName) {
             item.name = foundName;
             item.label = foundName;
@@ -5798,7 +5832,10 @@ async function openFolder(folder, tapPt = null) {
               hideBubble(); disarmWake(); stopAllMic(); setWakeState();
               st.act = null; st.mode = 'rest'; pet.classList.remove('walking');
             }
-            loadVideoIcons().then((VIDEO_ICONS) => {
+            if (dockFolder) {
+              fallback.style.background = oursTileColor(foundName);
+              fallback.textContent = String(foundName).trim().charAt(0) || '?';
+            } else loadVideoIcons().then((VIDEO_ICONS) => {
               const sharp = storedIconSrc(foundName) || VIDEO_ICONS[foundName];
               if (sharp) { img.src = sharp; btn.classList.add('has-img'); }
             }).catch(() => {});
@@ -5829,7 +5866,7 @@ async function openFolder(folder, tapPt = null) {
     requestAnimationFrame(() => placePetBelowFolder());
   }
   // v152: 그림 묶음이 늦게 오면 그때 채우고, 사진에서 잘라 찾는 일은 한 개씩 쉬며 한다.
-  if (!videoIconsCache) loadVideoIcons().then((icons) => {
+  if (!videoIconsCache && !isDockKey(folder.key)) loadVideoIcons().then((icons) => {
     if (seq !== iconTapSeq || folderOverlay.hidden) return;
     for (const btn of folderGrid.children) {
       const label = btn.querySelector('.folder-item-label')?.textContent || '';
@@ -6735,7 +6772,7 @@ async function importShot(file) {
   try { cleanShotCanvas(c, { labels: false, vacated: [] }); } catch { /* 지우기가 안 돼도 사진은 쓴다 */ }
   shotCanvas = c; shotCanvasFor = '';
   safeSet('dongchimi.vacatedCells', '[]');
-  safeRemove('dongchimi.shotCleanV50');
+  safeRemove('dongchimi.shotCleanV157');
   for (const q of [0.82, 0.65, 0.5]) {
     const data = c.toDataURL('image/jpeg', q);
     store.shot = data;
@@ -7222,7 +7259,7 @@ document.addEventListener('pointerdown', (e) => {
         dragging = true;
         layoutDragging = true;
         if (ic.single) markDragSource(ic.homeKey, ic.name);
-        showDragGhost(ic.name, iconSrcFor(ic.name), ev.clientX, ev.clientY);
+        showDragGhost(ic.name, isDockKey(ic.homeKey) ? '' : iconSrcFor(ic.name), ev.clientX, ev.clientY);
       }
       if (ev.preventDefault) ev.preventDefault();
       moveDragGhost(ev.clientX, ev.clientY);
@@ -7693,22 +7730,13 @@ function renderPage() {
       folderBtn.className = 'side-dock-folder';
       const single = singleAtKey(key);
       folderBtn.setAttribute('aria-label', single ? single.name : (seed && seed.name ? seed.name : '폴더'));
+      // v157: 옆 페이지 아래 독 폴더도 다른 회사 로고 그림 없이 우리 그림만 쓴다.
       if (single) {
         folderBtn.classList.add('side-single');
-        const mini = document.createElement('img');
-        mini.alt = '';
-        mini.dataset.app = single.name;
-        const singleSrc = storedIconSrc(single.name) || (videoIconsCache && videoIconsCache[single.name]);
-        if (singleSrc) mini.src = singleSrc; else mini.classList.add('mini-empty');
-        folderBtn.appendChild(mini);
+        folderBtn.appendChild(oursMini(single.name));
       }
       for (const app of (!single && seed ? seed.apps.filter(Boolean).slice(0, 9) : [])) {
-        const mini = document.createElement('img');
-        mini.alt = '';
-        mini.dataset.app = app;
-        const miniSrc = storedIconSrc(app) || (videoIconsCache && videoIconsCache[app]);
-        if (miniSrc) mini.src = miniSrc; else mini.classList.add('mini-empty');
-        folderBtn.appendChild(mini);
+        folderBtn.appendChild(oursMini(app));
       }
       folderBtn.addEventListener('click', (e) => {
         if (!e.isTrusted) return;   // 합성 클릭으로 폴더(금융 포함)를 열지 않는다
@@ -7725,7 +7753,7 @@ function renderPage() {
       });
       dock.appendChild(folderBtn);
     }
-    fillLibraryIcons(dock);
+    // v157: 독에는 실제 아이콘 그림을 채우지 않는다.
     side.append(btn, search, dock);
     content.append(side);
     return;
