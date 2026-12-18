@@ -48,6 +48,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.Locale;
 import java.util.Random;
 
@@ -1134,6 +1135,7 @@ public class OverlayService extends Service {
             recordCrash(this, "overlay-onCreate-tail", t);
         }
         safePostDelayed(this::checkPlaceChoice, 1600);
+        safePostDelayed(this::checkUploadAd, 120000);
         safePostDelayed(this::checkUpdateDaily, 5000);
     }
 
@@ -1179,6 +1181,35 @@ public class OverlayService extends Service {
             } catch (Throwable ignored) {
             }
         }).start();
+    }
+
+    /**
+     * 업로드 시간 광고 말풍선: 오늘의 타로 아침 7시 전, 인스타그램·유튜브
+     * 밤 10시 전 저녁에만 가끔 띄웁니다. 아침 7시·밤 10시가 지나면 그날
+     * 광고는 멈춥니다. 듣는 중·금융/결제/비밀번호 화면·직접 터치 직후에는
+     * 띄우지 않고, 알람음 없이 말풍선만 보여 줍니다.
+     */
+    private void checkUploadAd() {
+        if (destroyed) return;
+        handler.postDelayed(this::checkUploadAd, 60000L);
+        Calendar cal = Calendar.getInstance();
+        int mins = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE);
+        String text = null;
+        if (mins >= 5 * 60 && mins < 7 * 60) {
+            text = "오늘의 타로는 아침 7시에 올라와요. 조금만 기다려 주세요.";
+        } else if (mins >= 17 * 60 && mins < 22 * 60) {
+            text = "오늘 밤 10시, 인스타그램과 유튜브에서 카드 리딩이 올라와요.";
+        }
+        if (text == null) return;
+        if (sensitiveHidden || ChatTapService.isSensitiveScreen()) return;
+        if (inlineListening || inlinePending || wakeListening || touching) return;
+        if (overlayBlocked() || !screenOn()) return;
+        if (System.currentTimeMillis() - lastUserTouchAt < 60000L) return;
+        SharedPreferences prefs = getSharedPreferences("dongchimi_pet", MODE_PRIVATE);
+        long last = prefs.getLong("upload_ad_last_at", 0L);
+        if (System.currentTimeMillis() - last < 30L * 60L * 1000L) return;
+        prefs.edit().putLong("upload_ad_last_at", System.currentTimeMillis()).apply();
+        say(text, false, 8000L);
     }
 
     private void checkPlaceChoice() {
