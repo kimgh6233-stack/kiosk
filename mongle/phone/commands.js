@@ -1521,6 +1521,35 @@ export function parseRest(text) {
   if (/^(?:잠깐\s*)?(?:걷자|걸어\s*보자|산책하자|산책\s*가자)$/.test(t)) return { action: 'rest_guide', kind: 'walk' };   // 가벼운 휴식 안내만(의료 조언 아님)
   return null;
 }
+// v138: 감정·일상 말은 웹 검색이 아니라 대화로 받는다.
+// "집에 가고 싶어"를 검색창에 넣었다고 검색해 버리면 안 된다. 루나가 공감하고,
+// 집·퇴근이면 집 가는 교통 안내를 할지 물어본다. "검색해줘·찾아줘"를 직접 말한
+// 경우만 검색으로 보낸다(검색이 필요한 말과 대화인 말을 구분한다).
+export function parseDailyChat(text) {
+  let t = String(text || '').trim().replace(/[.!?,~ㅠㅋ]+$/, '').trim();
+  if (!t) return null;
+  if (/(검색해|검색 해|찾아줘|찾아 줘|찾아봐|찾아 봐)/.test(t)) return null;   // 직접 검색을 말한 경우만 검색
+  // 앞의 감탄·강조 말은 떼고 본다: "아 집에 가고 싶어", "너무 피곤해"
+  t = t.replace(/^(?:아|아휴|아이고|오늘|요즘|너무|진짜|정말|완전|엄청|되게)\s+/, '');
+  const end = '(?:요|네|다|어|아)?(?:\\s*(?:죽겠어|죽겠다|진짜))?$';
+  const rules = [
+    ['go_home', new RegExp(`^집(?:에|으로)?\\s*가고\\s*싶${end}`)],
+    ['go_home', /^집(?:에|으로)?\s*(?:가고\s*싶어|가고\s*싶다|가고\s*싶네|가고\s*싶어요)$/],
+    ['leave_work', new RegExp(`^퇴근(?:하고\\s*싶|하자)${end}`)],
+    ['tired', new RegExp(`^(?:피곤해|피곤하다|피곤하네|피곤해요|피곤함|지쳤어|지친다|지쳤네|힘들어|힘들다|힘드네|힘들어요)(?:\\s*(?:죽겠어|죽겠다|진짜))?$`)],
+    ['sleepy', /^(?:졸려|졸리다|졸리네|졸려요|졸음\s*와|잠\s*와|잠\s*온다|자고\s*싶어|자고\s*싶다|자고\s*싶네|자고\s*싶어요)(?:\s*(?:죽겠어|죽겠다|진짜))?$/],
+    ['hungry', /^(?:배고파|배고프다|배고프네|배고파요|배고픔|뭐\s*먹고\s*싶어|뭐\s*먹고\s*싶다|.+\s*먹고\s*싶어|.+\s*먹고\s*싶다)(?:\s*(?:죽겠어|죽겠다|진짜))?$/],
+    ['rest_want', /^(?:쉬고\s*싶어|쉬고\s*싶다|쉬고\s*싶네|눕고\s*싶어|눕고\s*싶다|놀고\s*싶어|놀고\s*싶다)(?:\s*(?:죽겠어|죽겠다|진짜))?$/],
+    ['bored', /^(?:심심해|심심하다|심심하네|심심해요)(?:\s*(?:죽겠어|죽겠다|진짜))?$/],
+    ['cold', /^(?:추워|춥다|춥네|추워요)(?:\s*(?:죽겠어|죽겠다|진짜))?$/],
+    ['hot', /^(?:더워|덥다|덥네|더워요)(?:\s*(?:죽겠어|죽겠다|진짜))?$/],
+    ['lonely', /^(?:외로워|외롭다|외롭네|외로워요|혼자\s*있기\s*싫어)(?:\s*(?:죽겠어|죽겠다|진짜))?$/],
+    ['angry', /^(?:화나|화난다|화나네|짜증나|짜증난다|짜증나네|열받아)(?:\s*(?:죽겠어|죽겠다|진짜))?$/],
+    ['thirsty', /^(?:목말라|목마르다|목마르네|목말라요|갈증\s*나)(?:\s*(?:죽겠어|죽겠다|진짜))?$/],
+  ];
+  for (const [kind, re] of rules) if (re.test(t)) return { action: 'daily_chat', kind };
+  return null;
+}
 // 함께 있기: 도움말, 이리 오기, 비켜나기, 표정 지어 주기 (무파·은리·루나 공통).
 // 화면을 가릴 때 "비켜줘"로 가장자리로 물러나고, "이리 와"로 가운데 아래로 온다.
 export function parseCompanion(text) {
@@ -1813,7 +1842,7 @@ export function parseTimeDiff(text) {
 }
 export function parseDaepaFeature(text) {
   if (isNegatedCommand(text)) return { action: 'negated' };   // 부정문은 어느 표면에서도 실행하지 않는다
-  return parseCompanion(text) || parseShopping(text) || parseTodo(text) || parseHabit(text) || parseToday(text) || parseDday(text) || parseUnit(text)
+  return parseDailyChat(text) || parseCompanion(text) || parseShopping(text) || parseTodo(text) || parseHabit(text) || parseToday(text) || parseDday(text) || parseUnit(text)
     || parseWorldClock(text) || parseCalendar(text) || parseTimeDiff(text)
     || parseTimer(text) || parseCalc(text) || parseDateTime(text) || parseWeather(text) || parseRest(text)
     || parsePick(text) || parsePlay(text) || parseQuiet(text);

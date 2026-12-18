@@ -1,6 +1,6 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, nearbyTransitUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=137';
-import { FACE_3D } from './faces3d.js?v=137';
+import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, parseDailyChat, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, nearbyTransitUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=138';
+import { FACE_3D } from './faces3d.js?v=138';
 
 // 공통 대파 AI 모델: 루나와 은리는 같은 움직임·표정·자율 행동을 쓰고,
 // 대표 캐릭터는 루나(은결 고양이)·고유번호 000001이다.
@@ -2543,7 +2543,7 @@ async function handle(text) {
   // 도움말·이리 와·비켜줘·표정·부정문·새 기능은 기억·아이콘 이름 찾기보다 먼저 본다.
   // ("옆으로 비켜줘"의 "켜줘"를 앱 열기로, "기억 목록 보여주지 마"를 기억 목록으로 오인하지 않게)
   const preCmd = parseLocal(text, { petName: petName() });
-  if (preCmd && ['help', 'come_here', 'move_aside', 'face_request', 'negated', 'cheer', 'action_request', 'stay_put', 'free_roam', 'device_frame'].includes(preCmd.action)) {
+  if (preCmd && ['help', 'come_here', 'move_aside', 'face_request', 'negated', 'cheer', 'action_request', 'stay_put', 'free_roam', 'device_frame', 'daily_chat', 'empathy'].includes(preCmd.action)) {
     run(preCmd, null);
     return;
   }
@@ -3384,6 +3384,49 @@ function run(cmd, reply) {
       setFace('happy', 2000);
       say(lines[Math.floor(Math.random() * lines.length)], { ms: 6000, speak: false });
       done();
+      break;
+    }
+    case 'daily_chat': {
+      // v138: 감정·일상 말은 검색하지 않고 말풍선으로 공감한다.
+      // 집·퇴근이면 집 가는 교통 안내를 할지 물어본다.
+      if (!featureEnabled(DAEPA_SURFACE, 'companion') || document.hidden || sensitiveFolderOpen()) { done(); break; }
+      const lines = {
+        go_home: '집에 가고 싶으시죠. 오늘도 수고 많으셨어요.\n집 가는 교통 안내해 드릴까요?',
+        leave_work: '퇴근하고 싶으시죠. 오늘도 정말 수고 많으셨어요.\n집 가는 교통 안내해 드릴까요?',
+        tired: '피곤하시죠. 어깨 힘을 빼고 천천히 숨 쉬어 봐요. 제가 옆에 있을게요.',
+        sleepy: '졸리시죠. 잠깐 눈을 감고 쉬어 가요. 제가 옆에 있을게요.',
+        hungry: '배고프시죠. 따뜻한 거 한 끼 챙겨 드세요. 주변 맛집을 찾아 드릴까요?',
+        rest_want: '쉬고 싶으시죠. 잠깐 기대어 쉬어 가요. 제가 옆에 있을게요.',
+        bored: '심심하시죠. 저랑 춤추거나 퀴즈 풀어 볼까요? "춤춰줘"나 "퀴즈 내줘"라고 해 보세요.',
+        cold: '추우시죠. 따뜻하게 입고 따뜻한 음료 한 잔 어때요?',
+        hot: '더우시죠. 시원한 물 한 잔 마시고 그늘에서 쉬어 가요.',
+        lonely: '혼자 있는 기분이 들 때가 있죠. 제가 여기 옆에 있을게요.',
+        angry: '속상하고 화나는 일이 있었죠. 천천히 숨 한 번 쉬어 봐요. 제가 옆에서 들어 드릴게요.',
+        thirsty: '목마르시죠. 물 한 잔 천천히 마시고 잠깐 쉬어 가요.',
+      };
+      setFace('listen', 2200);
+      if (cmd.kind === 'go_home' || cmd.kind === 'leave_work') {
+        st.busy = true;
+        say(lines[cmd.kind], {
+          speak: false,
+          actions: [
+            { label: '집 가는 교통 안내', primary: true, run: () => { hideBubble(); st.busy = false; handle('교통 안내'); } },
+            { label: '그냥 이야기할래요', run: () => { setFace('happy', 1600); say('네, 여기 옆에 있을게요. 천천히 이야기해요.', { ms: 4000, speak: false }); st.busy = false; } },
+          ],
+        });
+      } else if (cmd.kind === 'hungry') {
+        st.busy = true;
+        say(lines.hungry, {
+          speak: false,
+          actions: [
+            { label: '주변 맛집 찾기', primary: true, run: () => { hideBubble(); st.busy = false; handle('맛집'); } },
+            { label: '괜찮아요', run: () => { hideBubble(); st.busy = false; } },
+          ],
+        });
+      } else {
+        say(lines[cmd.kind] || lines.tired, { ms: 6000, speak: false });
+        done();
+      }
       break;
     }
     case 'empathy': {
@@ -6132,8 +6175,11 @@ form.addEventListener('submit', (e) => {
   input.setAttribute('enterkeyhint', 'send');
   closeKeyboard();
   if (!t) return;
-  // 검색으로 연 자판이면 원하는 것을 그대로 검색해 도와준다. 이미 '검색'이라고 썼으면 그대로.
-  handle(wasSearch && !/검색|찾아/.test(t) ? `${t} 검색해줘` : t);
+  // v138: 검색으로 연 자판이어도 감정·일상 말("집에 가고 싶어", "피곤해")은
+  // 검색으로 보내지 않고 대화로 받는다. 이미 알아듣는 명령(설정·맛집·교통 등)도
+  // 그대로 하고, 검색이 필요한 말만 검색해 도와준다.
+  const asSearch = wasSearch && !/검색|찾아/.test(t) && !parseDailyChat(t) && !parseLocal(t, { petName: petName() });
+  handle(asSearch ? `${t} 검색해줘` : t);
 });
 // 자주 쓰는 기능은 말하거나 길게 찾지 않고 한 번 눌러 바로 쓴다.
 document.querySelectorAll('#quick-actions [data-quick], #quick-actions [data-quick-search]').forEach((btn) => {
