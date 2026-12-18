@@ -901,21 +901,39 @@ footer{
 
   var $ = function(id){ return document.getElementById(id); };
 
-  /* ---------- password gate (hash check only) ---------- */
+  /* ---------- password gate ----------
+     지금은 정적 페이지라 화면에서 가리는 단계예요.
+     서버(결제 확인 뒤에만 파일 제공)가 배포되면 DOWNLOAD_API에 그 주소를 넣어요.
+     그때부터는 서버가 코드를 확인하고 짧게 열리는 다운로드 주소를 줘요. */
+  var DOWNLOAD_API = '';
   var GATE_SALT = 'c52d84578680683c';
   var GATE_HASH = '3884ae1406599c4501ec7b7fa48aceb7adb7578b1d57b2c512ecd2457024e3e6';
   function gateUnlock(){
     $('gate').hidden = true;
     $('gated').hidden = false;
     document.querySelectorAll('[data-gated]').forEach(function(el){ el.hidden = false; });
-    try { sessionStorage.setItem('dongchimi-gate','1'); } catch(e){}
   }
-  try { if (sessionStorage.getItem('dongchimi-gate') === '1') gateUnlock(); } catch(e){}
   $('gate-form').addEventListener('submit', function(ev){
     ev.preventDefault();
     var btn = $('gate-btn'), err = $('gate-err'), val = $('gate-input').value.trim();
     if (!val) { err.textContent = '비밀번호를 입력해 주세요.'; return; }
     btn.disabled = true; err.textContent = '';
+    if (DOWNLOAD_API) {
+      fetch(DOWNLOAD_API + '/verify', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ code: val }) })
+        .then(function(r){ return r.json().then(function(j){ return { ok:r.ok, j:j }; }); })
+        .then(function(res){
+          if (res.ok && res.j && res.j.downloadUrl) {
+            window.__dongchimiDownloadUrl = res.j.downloadUrl;
+            gateUnlock();
+          } else {
+            err.textContent = (res.j && res.j.error) || '코드가 맞지 않아요. 이메일로 안내받은 코드를 다시 확인해 주세요.';
+            $('gate-input').select();
+          }
+        })
+        .catch(function(){ err.textContent = '확인 중 문제가 생겼어요. 잠시 뒤 다시 입력해 주세요.'; })
+        .finally(function(){ btn.disabled = false; });
+      return;
+    }
     var data = new TextEncoder().encode(GATE_SALT + ':' + val);
     crypto.subtle.digest('SHA-256', data).then(function(buf){
       var hex = Array.from(new Uint8Array(buf)).map(function(b){ return b.toString(16).padStart(2,'0'); }).join('');
