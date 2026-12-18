@@ -1,10 +1,10 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, parseDailyChat, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, nearbyTransitUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=144';
-import { FACE_3D } from './faces3d.js?v=144';
+import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, parseDailyChat, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, nearbyTransitUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=147';
+import { FACE_3D } from './faces3d.js?v=147';
 
 // 공통 대파 AI 모델: 루나와 은리는 같은 움직임·표정·자율 행동을 쓰고,
 // 대표 캐릭터는 루나(은결 고양이)·고유번호 000001이다.
-const VER = '144';            // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
+const VER = '147';            // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
 let lastErrorToastAt = 0;
 function showToast(message, ms = 4200) {
   try {
@@ -78,7 +78,7 @@ function placeGuidePill(sb) {
   const top = st.y - sb.top + (st.pageOffsetY || 0) + H + 5 - (st.liftVisual || 0) * petScaleNow();
   const x = clamp(cx, guidePillW / 2 + 8, Math.max(guidePillW / 2 + 8, sb.w - guidePillW / 2 - 8));
   const y = clamp(top, 8, Math.max(8, sb.h - 34));
-  setStyle(guidePill, 'transform', `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translateX(-50%)`);
+  setStyle(guidePill, 'transform', `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translateX(-50%)`);
 }
 const form = $('#ask');
 const input = $('#ask-input');
@@ -135,16 +135,17 @@ const VIEWS_EARLY = ['front', 'front_left_45', 'sideLeft', 'back_left_45', 'back
 // v144: 방향·표정 그림을 시작하자마자 한꺼번에 풀면 아이폰이 눌려 움직임이 끊긴다.
 // 화면이 한가할 때 한 장씩만 미리 풀어 둔다.
 (function preloadFacesSlowly() {
-  const keys = FACES.concat(VIEWS_EARLY).filter((f) => FACE_3D[f]);
+  const keys = VIEWS_EARLY.concat(['listen', 'happy']).filter((f) => FACE_3D[f]);   // v147: 자주 쓰는 그림만, 나머지는 쓸 때 푼다
   let i = 0;
   const step = () => {
     if (i >= keys.length) return;
+    // v147: 걷는 중 그림을 풀면 그 프레임이 끊긴다. 멈춰 있을 때만 한 장씩 푼다.
+    if (typeof st !== 'undefined' && (st.mode === 'walk' || st.jump)) { setTimeout(step, 700); return; }
     const im = new Image(); im.src = FACE_3D[keys[i++]];
-    const next = () => setTimeout(step, 350);
+    const next = () => setTimeout(step, 900);
     if (im.decode) im.decode().then(next, next); else next();
   };
-  if (window.requestIdleCallback) requestIdleCallback(step, { timeout: 4000 });
-  else setTimeout(step, 2500);
+  setTimeout(() => { if (window.requestIdleCallback) requestIdleCallback(step, { timeout: 4000 }); else step(); }, 5000);   // v147: 첫 움직임이 자리 잡은 뒤에 시작한다
 })();
 let faceImg = document.createElement('img');
 faceImg.className = 'mongle-img';
@@ -1202,7 +1203,7 @@ function updateBlocks() {
     disturbBlocks();   // 블록이 움직이거나 사라지면 허공에 남지 않고 내려온다
   }
 }
-setInterval(updateBlocks, 1000);   // v142: 블록 계산은 1초마다면 충분하다(렉 줄이기)
+setInterval(updateBlocks, 3000);   // v142: 블록 계산은 1초마다면 충분하다(렉 줄이기)
 // 터치·스크롤은 화면이 바뀔 수 있다는 신호다. 블록을 버리고, 버튼 누름을 방해하지 않게 비켜난다.
 // 은리 몸이나 말풍선 버튼을 누른 경우에는 그 자리에서 듣기·선택이 먼저라 내려오지 않는다.
 document.addEventListener('pointerdown', (e) => {
@@ -1615,7 +1616,12 @@ function tickFrame(now) {
       && !document.body.classList.contains('folder-open') && !overlayOpen()) {
     // v133: 입력칸 실제 윗자리보다 위로 비켜나 자판·입력칸 뒤에 숨지 않는다.
     let askTop = innerHeight - keyboardInset - 58;
-    try { const ar = form.getBoundingClientRect(); if (ar && ar.height > 0) askTop = ar.top; } catch { /* 입력칸을 못 재면 키보드 높이로 본다 */ }
+    // v147: 입력칸 자리는 매 프레임 재지 않는다. 250ms 캐시로 레이아웃 강제 계산을 없앤다.
+    if (!askTopCache || now - askTopCache.at > 250) {
+      try { const ar = form.getBoundingClientRect(); askTopCache = { at: now, top: ar && ar.height > 0 ? ar.top : askTop }; }
+      catch { askTopCache = { at: now, top: askTop }; }
+    }
+    askTop = askTopCache.top;
     const targetY = Math.max(safeTop() + 54, Math.min(innerHeight - keyboardInset - H - 76, askTop - H - 14));
     if (st.y > targetY) st.y += (targetY - st.y) * Math.min(1, dt * 7);
     if (st.ty > targetY) st.ty = targetY;
@@ -1646,11 +1652,11 @@ function tickFrame(now) {
   const lagTarget = clamp(-(st.vx || 0) * lagSpec.lag - tiltDeg * 0.22, -lagSpec.lagMax, lagSpec.lagMax);
   lagSkew += (lagTarget - lagSkew) * (1 - Math.exp(-7 * dt));
   lagSway += (swayX - lagSway) * (1 - Math.exp(-6 * dt));
-  setStyle(hop, 'transform', `translate(${(shiftX + lagSway * 0.35).toFixed(2)}px, ${(-lift * petScale).toFixed(2)}px) rotate(${tiltDeg.toFixed(2)}deg) skewX(${lagSkew.toFixed(2)}deg) scale(${(sx * petScale).toFixed(4)}, ${(sy * petScale).toFixed(4)})`);
+  setStyle(hop, 'transform', `translate3d(${(shiftX + lagSway * 0.35).toFixed(1)}px, ${(-lift * petScale).toFixed(1)}px, 0) rotate(${tiltDeg.toFixed(2)}deg) skewX(${lagSkew.toFixed(2)}deg) scale(${(sx * petScale).toFixed(4)}, ${(sy * petScale).toFixed(4)})`);
   if (petShadow) {
     const air = Math.max(0, Math.min(1, lift / 24));
     setStyle(petShadow, 'transform', `translateX(-50%) scale(${(1 - air * 0.34).toFixed(3)}, ${(1 - air * 0.22).toFixed(3)})`);
-    setStyle(petShadow, 'opacity', (0.34 - air * 0.17).toFixed(3));
+    setStyle(petShadow, 'opacity', (0.34 - air * 0.17).toFixed(2));
   }
   setDataset(pet, 'alive', alive() ? '1' : '0');
   setDataset(pet, 'dancing', now < danceUntil ? '1' : '0');
@@ -1658,11 +1664,12 @@ function tickFrame(now) {
   setDataset(pet, 'pace', st.mode === 'walk' ? GAIT_PACES[st.pace || 0].name : 'rest');
   setDataset(pet, 'hearing', hearing() ? '1' : '0');
   const sbNow = stageBox();
-  setStyle(pet, 'transform', `translate(${(st.x - sbNow.left + (st.pageOffsetX || 0)).toFixed(2)}px, ${(st.y - sbNow.top + (st.pageOffsetY || 0)).toFixed(2)}px) rotate(${st.tilt || 0}deg)`);   // 화면 좌표를 무대 좌표로 바꿔 그린다
+  setStyle(pet, 'transform', `translate3d(${(st.x - sbNow.left + (st.pageOffsetX || 0)).toFixed(1)}px, ${(st.y - sbNow.top + (st.pageOffsetY || 0)).toFixed(1)}px, 0) rotate(${st.tilt || 0}deg)`);   // 화면 좌표를 무대 좌표로 바꿔 그린다
   placeGuidePill(sbNow);
   if (bubble.classList.contains('show')) placeBubble();
 }
 let tickStarted = false;
+let askTopCache = null;   // v147: 입력칸 윗자리 캐시
 let displayScale = null;
 function tick(now) {
   try { tickFrame(now); }
@@ -1727,6 +1734,27 @@ function bubbleProtectedRects(r) {
   bubbleProtCache = { key, at: now, rects };
   return rects;
 }
+// v147: 말풍선은 left/top(레이아웃)으로 옮기지 않고 transform으로 옮긴다.
+// 매 프레임 left/top을 바꾸면 아이폰이 화면 전체 배치를 다시 계산해 렉이 걸렸다.
+let bubblePosCache = '';
+function setBubblePos(left, top) {
+  const key = Math.round(left) + ',' + Math.round(top);
+  if (key === bubblePosCache) return;
+  bubblePosCache = key;
+  bubble.style.setProperty('--bx', Math.round(left) + 'px');
+  bubble.style.setProperty('--by', Math.round(top) + 'px');
+}
+let bubbleClassCache = '';
+function setBubbleSpotClass(kind) {
+  if (kind === bubbleClassCache) return;
+  bubbleClassCache = kind;
+  bubble.classList.toggle('fixed', kind === 'fixed');
+  bubble.classList.toggle('below', kind === 'below');
+  bubble.classList.toggle('side-left', kind === 'side-left');
+  bubble.classList.toggle('side-right', kind === 'side-right');
+  bubble.classList.toggle('edge-left', kind === 'edge-left');
+  bubble.classList.toggle('edge-right', kind === 'edge-right');
+}
 function placeBubble() {
   const r = stageRect();
   // v130: 안내 말풍선은 캐시된 옛 너비로 재지 않는다. 실제 너비로 재야 오른쪽 끝에서 잘리지 않는다.
@@ -1753,13 +1781,10 @@ function placeBubble() {
   if (picking) {
     const it = picking.items[picking.i];
     const high = picking.mode === 'name' || keyboardInset > 80 || (it && it.y > 0.55);
-    bubble.classList.add('fixed');
-    bubble.classList.remove('below', 'side-left', 'side-right', 'edge-left', 'edge-right');
-    setStyle(bubble, 'left', Math.round((r.width - bw) / 2) + 'px');
-    setStyle(bubble, 'top', Math.round(clamp(high ? topLimit + 50 : bottomLimit - bh - 126, topLimit, Math.max(topLimit, bottomLimit - bh))) + 'px');
+    setBubbleSpotClass('fixed');
+    setBubblePos((r.width - bw) / 2, clamp(high ? topLimit + 50 : bottomLimit - bh - 126, topLimit, Math.max(topLimit, bottomLimit - bh)));
     return;
   }
-  bubble.classList.remove('fixed');
   // v129: '저를 두 번 터치하고 말씀해 주세요'도 '산책 중이에요'처럼 머리 옆 말풍선으로 붙는다.
   // 아래 알약 자리에 떨어뜨리지 않으며, '텍스트로 말하기' 알약을 덮지 않는다.
   // 말풍선은 은리 쪽에 붙는다: 위 → 아래 → 옆 순으로 자리가 있는 쪽을 고르고,
@@ -1801,11 +1826,10 @@ function placeBubble() {
       const left = clamp(cx - bw / 2, leftLimit, rightLimit);
       const top = bodyTop - bh - 6;
       bubbleSpotLock = 'above';
-      bubble.classList.remove('below', 'side-left', 'side-right', 'edge-left', 'edge-right');
-      setStyle(bubble, 'left', Math.round(left) + 'px');
-      setStyle(bubble, 'top', Math.round(top) + 'px');
-      const tailX = clamp(cx - left, 16, Math.max(16, bw - 16)) + 'px';
-      const tailY = clamp(cy - top, 16, Math.max(16, bh - 16)) + 'px';
+      setBubbleSpotClass('above');
+      setBubblePos(left, top);
+      const tailX = Math.round(clamp(cx - left, 16, Math.max(16, bw - 16))) + 'px';
+      const tailY = Math.round(clamp(cy - top, 16, Math.max(16, bh - 16))) + 'px';
       if (bubble.style.getPropertyValue('--tail-x') !== tailX) bubble.style.setProperty('--tail-x', tailX);
       if (bubble.style.getPropertyValue('--tail-y') !== tailY) bubble.style.setProperty('--tail-y', tailY);
       return;
@@ -1816,13 +1840,10 @@ function placeBubble() {
     let top = clamp(cy - bh / 2, topLimit, Math.max(topLimit, bottomLimit - bh));
     if (top + bh > pillTop - 4) top = clamp(pillTop - 4 - bh, topLimit, Math.max(topLimit, bottomLimit - bh));
     bubbleSpotLock = onLeft ? 'side-left' : 'side-right';
-    bubble.classList.remove('below', 'edge-left', 'edge-right');
-    bubble.classList.toggle('side-left', onLeft);
-    bubble.classList.toggle('side-right', !onLeft);
-    setStyle(bubble, 'left', Math.round(left) + 'px');
-    setStyle(bubble, 'top', Math.round(top) + 'px');
-    const tailX = clamp(cx - left, 16, Math.max(16, bw - 16)) + 'px';
-    const tailY = clamp(cy - top, 16, Math.max(16, bh - 16)) + 'px';
+    setBubbleSpotClass(bubbleSpotLock);
+    setBubblePos(left, top);
+    const tailX = Math.round(clamp(cx - left, 16, Math.max(16, bw - 16))) + 'px';
+    const tailY = Math.round(clamp(cy - top, 16, Math.max(16, bh - 16))) + 'px';
     if (bubble.style.getPropertyValue('--tail-x') !== tailX) bubble.style.setProperty('--tail-x', tailX);
     if (bubble.style.getPropertyValue('--tail-y') !== tailY) bubble.style.setProperty('--tail-y', tailY);
     return;
@@ -1864,18 +1885,14 @@ function placeBubble() {
   }
   bubbleSpotLock = chosen.kind;
   const left = chosen.left, top = chosen.top;
-  const below = chosen.kind === 'below';
   const side = chosen.kind.startsWith('side') ? chosen.kind : '';
-  bubble.classList.toggle('below', below);
-  bubble.classList.toggle('side-left', side === 'side-left');
-  bubble.classList.toggle('side-right', side === 'side-right');
-  bubble.classList.toggle('edge-left', !side && left <= leftLimit + 1 && cx - bw / 2 < leftLimit);
-  bubble.classList.toggle('edge-right', !side && left >= rightLimit - 1 && cx - bw / 2 > rightLimit);
-  setStyle(bubble, 'left', Math.round(left) + 'px');
-  setStyle(bubble, 'top', Math.round(top) + 'px');
+  setBubbleSpotClass(side || (chosen.kind === 'below' ? 'below'
+    : left <= leftLimit + 1 && cx - bw / 2 < leftLimit ? 'edge-left'
+    : left >= rightLimit - 1 && cx - bw / 2 > rightLimit ? 'edge-right' : chosen.kind));
+  setBubblePos(left, top);
   // 꼬리 추적: 위·아래 부착은 가로, 옆 부착은 세로로 은리를 가리킨다
-  const tailX = clamp(cx - left, 16, Math.max(16, bw - 16)) + 'px';
-  const tailY = clamp(cy - top, 16, Math.max(16, bh - 16)) + 'px';
+  const tailX = Math.round(clamp(cx - left, 16, Math.max(16, bw - 16))) + 'px';
+  const tailY = Math.round(clamp(cy - top, 16, Math.max(16, bh - 16))) + 'px';
   if (bubble.style.getPropertyValue('--tail-x') !== tailX) bubble.style.setProperty('--tail-x', tailX);
   if (bubble.style.getPropertyValue('--tail-y') !== tailY) bubble.style.setProperty('--tail-y', tailY);
 }
@@ -7690,8 +7707,8 @@ function renderPage() {
     btn.setAttribute('aria-label', '동치미');
     const icon = document.createElement('img');
     icon.alt = '';
-    icon.src = 'icon-dongchimi-180.png?v=146'; // v146: 앱 안 대표 로고는 동치미 캐릭터
-    icon.addEventListener('error', () => { icon.src = 'icon-dongchimi-512.png?v=146'; }, { once: true });
+    icon.src = 'icon-dongchimi-180.png?v=147'; // v146: 앱 안 대표 로고는 동치미 캐릭터
+    icon.addEventListener('error', () => { icon.src = 'icon-dongchimi-512.png?v=147'; }, { once: true });
     const label = document.createElement('span');
     label.textContent = '동치미';
     btn.append(icon, label);
@@ -8517,7 +8534,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   addEventListener('load', async () => {
     try {
       // updateViaCache:'none'이라 서비스 워커 파일 자체는 HTTP 캐시를 거치지 않고 확인한다.
-      const reg = await navigator.serviceWorker.register('sw.js?v=144', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('sw.js?v=147', { updateViaCache: 'none' });
       reg.update().catch(() => {});
     } catch { /* 오프라인 껍데기가 없어도 앱은 그대로 쓴다 */ }
   });

@@ -1514,3 +1514,14 @@ body.typing #pet, body.keyboard-open #pet { z-index: 2; }
 /* v144: 렉 줄이기. 말풍선도 합성 레이어로 올려 매 프레임 다시 그리지 않게 한다. */
 #bubble { will-change: transform; }
 #guide-pill { box-shadow: none; }
+
+/* v147: 말풍선 이동은 transform으로만 한다. left/top 전환·이동은 매 프레임
+   레이아웃을 다시 계산시켜 렉의 원인이었다. 위치는 --bx/--by로 받는다. */
+#bubble {
+  left: 0; top: 0;
+  transform: translate3d(var(--bx, 0px), var(--by, 0px), 0);
+  transition: opacity 160ms var(--ease);
+}
+#bubble.show, #bubble.has-field { transform: translate3d(var(--bx, 0px), var(--by, 0px), 0); }
+#bubble.repop { animation: none; }
+#pet, #hop, #guide-pill { backface-visibility: hidden; }
