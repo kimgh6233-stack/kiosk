@@ -616,7 +616,10 @@ function memDrop(pred) {
 let bubbleTimer = null;
 let bubbleSpotLock = '';   // 말풍선이 떠 있는 동안 붙은 쪽을 바꾸지 않는다(이동 중 옆↔위 점프 방지)
 const HINT_BUBBLE = '저를 두 번 터치하고 말씀해 주세요';
+const SETTINGS_HINT_BUBBLE = '저를 4초 꾹 누르면 설정이 열려요';
 let hintTimer = null;
+let settingsHintUntil = 0;
+let nextSettingsHintAt = Date.now() + 45000;   // 설정 안내는 가끔만, 90초에 한 번 6초만 보여 준다
 function showHintBubble() {
   clearTimeout(hintTimer);
   try { if (document.hidden || sensitiveFolderOpen() || overlayOpen() || hearing() || st.busy || st.mode === 'walk' || st.jump || pending || picking || learning || scrollDodge.active) return; } catch { return; }   // v167: 이동 중 안내 말풍선이 알약과 겹치지 않게
@@ -625,7 +628,13 @@ function showHintBubble() {
       || document.body.classList.contains('keyboard-open')
       || (document.activeElement && document.activeElement.closest && document.activeElement.closest('input, textarea, [contenteditable]'))) return;
   if (bubble.classList.contains('show') && !bubble.classList.contains('hint')) return;
-  bubbleText.textContent = HINT_BUBBLE;
+  const nowHint = Date.now();
+  if (nowHint >= nextSettingsHintAt) {
+    settingsHintUntil = nowHint + 6000;
+    nextSettingsHintAt = nowHint + 90000;
+    clearTimeout(hintTimer); hintTimer = setTimeout(showHintBubble, 6100);
+  }
+  bubbleText.textContent = nowHint < settingsHintUntil ? SETTINGS_HINT_BUBBLE : HINT_BUBBLE;
   bubbleActions.innerHTML = ''; bubbleImg.hidden = true;
   bubble.classList.remove('long', 'has-field'); bubble.classList.add('hint', 'show');
   bubbleSpotLock = ''; placeBubble();

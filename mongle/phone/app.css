@@ -1535,3 +1535,22 @@ body.typing #pet, body.keyboard-open #pet { z-index: 2; }
 body.screen-mode #shot{opacity:.86}
 body:not(.screen-mode){background:#0a3d5c}
 @media (prefers-reduced-motion:reduce){#bg-video{display:none}}
+
+/* v171 설정 화면 다듬기 (v166 승인본 반영): 여백과 크기 대비로 구역 나누기 */
+.sheet{padding:22px 22px calc(env(safe-area-inset-bottom) + 30px);border-radius:26px 26px 0 0}
+.sheet-head{margin-bottom:20px;padding-bottom:14px;border-bottom:1px solid rgba(29,36,32,.1)}
+.sheet h2{font-size:24px;font-weight:800;letter-spacing:-.03em}
+.sheet .ver{font-size:12px;font-weight:600;color:var(--sub)}
+.field-label{font-size:16px;font-weight:800;color:#24352b;letter-spacing:-.02em;margin:0 0 6px}
+.section-gap{margin-top:34px;padding-top:20px;border-top:1px solid rgba(29,36,32,.09)}
+.hint{font-size:14px;line-height:1.65;margin-top:8px;word-break:keep-all}
+.row{gap:10px;margin-top:12px}
+.row button,.row .file-btn,.quick-actions button{min-height:48px;padding:0 16px;border-radius:14px;font-size:15px}
+.text-field,#key{min-height:48px;border-radius:14px}
+.video-review{width:100%;box-sizing:border-box;padding:12px 14px;line-height:1.55}
+.switch{margin-top:18px;padding:14px 16px;border-radius:14px;background:rgba(29,36,32,.05);font-size:15px;font-weight:600}
+.steps{padding-left:20px}
+@media (max-width:430px){
+  .sheet{padding-inline:18px}
+  .row button,.row .file-btn{white-space:normal}
+}
