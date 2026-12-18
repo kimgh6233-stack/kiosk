@@ -257,6 +257,24 @@
     '@media(max-width:759px){#luna-guide{right:4px;bottom:calc(54px + env(safe-area-inset-bottom));width:168px;height:168px}#luna-guide .lg-pet{left:50%;margin-left:-48px;right:auto;bottom:0;width:96px;height:100%}#luna-guide .lg-pet img{left:50%;right:auto;margin-left:-68px;width:136px;max-width:none;height:133px}#luna-guide .lg-bubble{top:40px;right:calc(100% - 76px);max-width:min(54vw,196px)}#luna-guide.lg-bub-right .lg-bubble{right:auto;left:calc(100% - 76px)}#luna-guide .lg-gait{width:118px;height:118px;margin-left:-59px;bottom:17px}#luna-guide.lg-quad-mode .lg-bubble{top:50px}}',
     /* 루나가 커진 만큼 모바일 하단 스크롤 문구가 캐릭터 뒤로 숨지 않게 오른쪽 여백 확보 */
     '@media(max-width:480px){.hero-foot{padding:0 168px 0 12px}}',
+    /* 생활 리듬 (2026-12-18): 쓰담 하트 · 밥 주기 · 앉아서 쉬기 · 오늘의 한마디 */
+    '#luna-guide .lg-fx{position:absolute;inset:0;overflow:visible;pointer-events:none}',
+    '#luna-guide .lg-fx b{position:absolute;bottom:44%;font-size:15px;line-height:1;opacity:0;animation:lg-fx .95s ease-out forwards}',
+    '@keyframes lg-fx{0%{opacity:0;transform:translate(-50%,2px) scale(.55)}25%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--dx,0px)),-46px) scale(1.05)}}',
+    '#luna-guide .lg-meal{position:absolute;z-index:5;left:2px;top:4px;display:none;padding:5px 10px;border:1px solid rgba(223,189,105,.62);border-radius:999px;background:rgba(9,11,24,.96);color:#F6E7C4;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-size:11.5px;line-height:1.2;letter-spacing:.01em;cursor:pointer;white-space:nowrap;pointer-events:auto;-webkit-tap-highlight-color:transparent;box-shadow:0 3px 12px rgba(0,0,0,.38)}',
+    '#luna-guide.lg-meal-on .lg-meal{display:block;animation:lg-mealpop .34s ease-out}',
+    '#luna-guide.lg-meal-on .lg-bubble{top:32px}',
+    '@keyframes lg-mealpop{0%{opacity:0;transform:translateY(5px) scale(.9)}100%{opacity:1;transform:none}}',
+    '#luna-guide .lg-zz{position:absolute;z-index:3;right:12px;top:2px;font:700 11px/1 Pretendard,-apple-system,sans-serif;color:#F2DEA9;letter-spacing:.05em;opacity:0;pointer-events:none}',
+    '#luna-guide.lg-rest .lg-pet img{animation:lg-restbreath 4.4s ease-in-out infinite}',
+    '@keyframes lg-restbreath{0%,100%{transform:translateY(4px) scale(1.01,.965)}50%{transform:translateY(2px) scale(1,.99)}}',
+    '#luna-guide.lg-rest .lg-zz{animation:lg-zz 2.9s ease-in-out infinite}',
+    '@keyframes lg-zz{0%{opacity:0;transform:translate(0,4px) scale(.9)}30%{opacity:.9}100%{opacity:0;transform:translate(9px,-15px) scale(1.1)}}',
+    '#luna-guide.lg-eat .lg-pet img{animation:lg-eat .46s ease-in-out 5}',
+    '@keyframes lg-eat{0%,100%{transform:translateY(0) scale(1,1)}35%{transform:translateY(2px) scale(1.04,.93)}70%{transform:translateY(-2px) scale(.98,1.02)}}',
+    '#luna-guide .lg-bowl{position:absolute;z-index:4;left:50%;bottom:12px;font-size:15px;line-height:1;opacity:0;pointer-events:none;transform:translateX(-50%)}',
+    '#luna-guide.lg-eat .lg-bowl{animation:lg-bowl 1.9s ease-in-out}',
+    '@keyframes lg-bowl{0%{opacity:0;transform:translate(-50%,6px) scale(.8)}18%{opacity:1;transform:translate(-50%,0) scale(1)}78%{opacity:1}100%{opacity:0;transform:translate(-50%,-6px)}}',
     '@media(prefers-reduced-motion:reduce){#luna-sheet{transition:none}.luna-spot{animation:none}}'
   ].join('\n');
 
@@ -272,6 +290,10 @@
     '<button type="button" class="lg-bubble" aria-label="루나 안내 열기">저를 두 번 터치하고 말씀해 주세요</button>' +
     '<button type="button" class="lg-pill" aria-label="루나 바로가기 안내 열기">• 바로가기 · 무엇을 도와드릴까요?</button>' +
     '<span class="lg-spark" aria-hidden="true"></span>' +
+    '<span class="lg-fx" aria-hidden="true"></span>' +
+    '<span class="lg-zz" aria-hidden="true">zZ</span>' +
+    '<span class="lg-bowl" aria-hidden="true">🍚</span>' +
+    '<button type="button" class="lg-meal" aria-label="루나에게 밥 주기">🍚 밥 주기</button>' +
     '<span class="lg-paw" aria-hidden="true"><i></i><b>000001</b></span>' +
     '<button type="button" class="lg-pet" aria-label="루나에게 물어보기"><span class="lg-shadow" aria-hidden="true"></span><span class="lg-gait" aria-hidden="true"></span><img alt="루나"><img alt="" aria-hidden="true" style="opacity:0"></button>';
   document.body.appendChild(root);
@@ -1141,6 +1163,12 @@
   function ask(text) {
     var q = norm(text);
     if (!q) return;
+    /* 밥 달라고 하면 언제든 준다 */
+    if (/(밥|배고|먹을래|먹을까|식사|간식|군것질)/.test(q)) {
+      offerMeal(true);
+      respond('좋아요! 제 옆에 있는 🍚 밥 주기 버튼을 눌러 주세요.', null, null, 'happy');
+      return 'meal';
+    }
     for (var i = 0; i < INTENTS.length; i++) {
       var it = INTENTS[i];
       if (it.re.test(q)) {
@@ -1315,6 +1343,8 @@
   pill.addEventListener('click', function () { if (sheetOpen) closeSheet(); else openSheet(); });
   bubble.addEventListener('click', function () { if (sheetOpen) closeSheet(); else openSheet(); });
   petBtn.addEventListener('click', function () {
+    if (strokeSuppress()) return;      /* 방금 쓰다듬었으면 안내 패널을 열지 않는다 */
+    if (resting) { wakeUp(true); return; }
     petTapN++;
     if (petTapN === 1) {
       clearTimeout(petTapTimer);
@@ -2036,6 +2066,7 @@
   }
 
   function act() {
+    if (resting) return;                 /* 앉아서 쉬는 중에는 자율 행동을 하지 않는다 */
     if (typeof lastScrollAt !== 'undefined' && Date.now() - lastScrollAt < 4500) return;  /* 스크롤 직후 점프·자율 행동 금지 */
     if (stayMode || payHidden) return;   /* 만진 뒤 1분 동안은 자리 이동 없음 */
     if (isMoving() || arcRaf) return;    /* 목적지 도착까지는 새 행동으로 끊지 않음 */
@@ -2075,7 +2106,7 @@
     clearTimeout(actTimer);
     actTimer = setTimeout(function () {
       if (!paused && !document.hidden && !busy && !sheetOpen && !reduceMotion
-          && !stayMode && !payHidden && !isMoving()
+          && !stayMode && !payHidden && !isMoving() && !resting
           && Date.now() > dwellUntil
           && Date.now() - lastArriveAt > 6500
           && Date.now() - lastAct > 8000) act();
@@ -2158,6 +2189,279 @@
   markActive();
   stayMode = false;   /* 첫 접속 직후에는 살아 있게 움직이고, 첫 터치부터 머무릅니다 */
 
+  /* ───────────────────── 살아 숨 쉬는 생활 리듬 (2026-12-18) ─────────────────────
+     쓰담쓰담 · 밥 주기 · 하품하고 앉아서 쉬기 · 오늘의 한마디
+     (대파 AI 엔진 daepa.js의 생활 리듬을 루나 몸에 맞게 옮긴 것) */
+  var STROKE_SAY = [
+    '기분 좋아요~', '헤헤 간지럽네요!', '또 쓰다듬어 주세요', '으음~ 좋아요', '손길이 따뜻해요',
+    '기분이 몽글몽글해요', '저 여기 있어요, 더 해 주세요', '하아~ 행복해요', '이런 건 처음이에요',
+    '쓰담쓰담 최고예요'
+  ];
+  var QUOTES = [
+    '오늘은 잘 안 되는 일이 있어도 너무 자책하지 마요.',
+    '천천히 가도 괜찮아요. 멈추지 않으면 돼요.',
+    '오늘의 너는 어제의 너보다 조금 더 나아요.',
+    '쉬는 것도 일의 일부예요.',
+    '누군가에게는 네 하루가 꽤 따뜻한 소식이에요.',
+    '마음이 무거우면 잠깐 하늘을 봐요.',
+    '작은 성취도 기록해 두면 오래 남아요.',
+    '지금 하는 그 일, 분명 어딘가에 쓰일 거예요.',
+    '힘들 땐 도움을 청하는 게 용기예요.',
+    '잘 되는 날도, 안 되는 날도 네 편이에요.',
+    '고생한 만큼은 아니어도, 조금씩 돌아올 거예요.',
+    '오늘 한 번 웃었으면 오늘은 성공이에요.',
+    '마음이 급할수록 한 호흡 먼저.',
+    '너를 아끼는 사람들은 네가 생각보다 많아요.',
+    '해가 지면 다시 떠요. 오늘은 오늘로 충분해요.',
+    '어제의 실수는 오늘의 공부였어요.',
+    '모르면 물어봐도 돼요. 혼자 다 하지 않아도 돼요.',
+    '하고 싶은 말이 있으면 오늘은 해 보세요.',
+    '나 자신에게도 친절해 주세요.',
+    '잘 먹고 잘 자는 게 제일 좋은 준비예요.',
+    '남과 비교하지 말고 어제의 나와 비교해요.',
+    '기다림이 길어도 결과는 다르게 올 수 있어요.',
+    '기분이 가라앉는 날은 일찍 자는 게 최고예요.',
+    '네 속도대로 가면 돼요. 늦지 않았어요.',
+    '오늘 옆에 누가 있다면 고맙다고 말해 봐요.',
+    '물 한 잔, 기지개 한 번. 그걸로 충분할 때도 있어요.',
+    '잘 모르겠으면 먼저 해 보고 정해도 돼요.',
+    '실패해도 괜찮아요. 계속 해 볼 마음이 더 중요해요.',
+    '미뤄 둔 일 하나만 오늘 끝내면 뿌듯해요.',
+    '네 하루가 헛되지 않았어요.',
+    '마음에 걸리는 건 적어 두면 조금 가벼워져요.',
+    '오늘의 나를 너무 채찍질하지 말아요.',
+    '누구에게나 처음은 어색해요.',
+    '좋은 일은 기록해 두면 더 기억에 남아요.',
+    '당장 답이 없어도, 길은 계속 이어져 있어요.',
+    '오늘은 조금 덜 완벽해도 괜찮아요.',
+    '작은 친절 하나가 오래 기억되기도 해요.',
+    '지금의 너를 응원하고 있어요.',
+    '하루도 하나의 작품처럼 만들어 가요.',
+    '미안하다는 말을 아끼지 말아요.',
+    '잘 됐을 때 제일 먼저 누구에게 알릴지 생각해 봐요.',
+    '어떤 날은 그냥 버티면 다 잘 된 거예요.',
+    '방향이 맞으면 느려도 괜찮아요.',
+    '마음을 정했다면 적어 두세요. 그게 첫걸음이에요.',
+    '네 몸을 먼저 챙기고 그다음 일을 해요.',
+    '오늘 하루도 네 편이었어요.',
+    '잘 버틴 너에게 작은 음료 하나 정도는 괜찮아요.',
+    '잘 모르는 사람에게도 다정하게. 그것도 용기예요.',
+    '오늘의 너를 믿어요.',
+    '너무 오래 고민하지 말고 한 번 해 봐요.',
+    '네가 편한 날도 네 인생의 일부예요.'
+  ];
+  function lpad2(n) { return (n < 10 ? '0' : '') + n; }
+  function ldayKey(d) { return d.getFullYear() + '-' + lpad2(d.getMonth() + 1) + '-' + lpad2(d.getDate()); }
+  function lmealSlot(d) {
+    var m = d.getHours() * 60 + d.getMinutes();
+    if (m >= 450 && m < 570) return '아침';
+    if (m >= 690 && m < 810) return '점심';
+    if (m >= 1080 && m < 1200) return '저녁';
+    return null;
+  }
+  var MEAL_CALL = { '아침': '배고파요, 아침 먹을 시간이에요!', '점심': '배고파요, 밥 먹을 시간이에요!', '저녁': '배고파요, 저녁 먹을 시간이에요!' };
+  function lquote() {
+    var d = new Date();
+    var n = d.getFullYear() * 372 + (d.getMonth() + 1) * 31 + d.getDate();
+    return QUOTES[Math.abs(n) % QUOTES.length];
+  }
+
+  /* ── 쓰담쓰담 ── */
+  var lunaStr = null, strokeAt = 0, strokeFaceTimer = null;
+  function strokeSuppress() { return !!strokeAt && Date.now() - strokeAt < 700; }
+  function strokeTrack(x, y, down, touch) {
+    if (!lunaStr) lunaStr = { lx: x, ly: y, travel: 0, vy: 0, turns: 0, dir: 0, done: false, down: !!down, touch: !!touch };
+    var st = lunaStr;
+    if (st.done) return;
+    var dx = x - st.lx, dy = (y == null || st.ly == null) ? 0 : y - st.ly;
+    st.lx = x; if (y != null) st.ly = y;
+    st.travel += Math.abs(dx); st.vy += Math.abs(dy);
+    if (dx > 1.2) { if (st.dir < 0) st.turns++; st.dir = 1; }
+    else if (dx < -1.2) { if (st.dir > 0) st.turns++; st.dir = -1; }
+    var need = (st.touch || st.down) ? 80 : 150, turns = (st.touch || st.down) ? 1 : 2;
+    if (st.travel >= need && st.turns >= turns && st.travel > st.vy * 1.25) { st.done = true; lunaPet(); }
+  }
+  function lunaHearts(n) {
+    var fx = root.querySelector('.lg-fx'); if (!fx) return;
+    var glyph = ['💛', '💚', '✨', '💛', '✨'];
+    n = n || 4;
+    for (var i = 0; i < n; i++) {
+      var b = document.createElement('b');
+      b.textContent = glyph[i % glyph.length];
+      b.style.left = (44 + Math.random() * 18).toFixed(0) + '%';
+      b.style.setProperty('--dx', Math.round((Math.random() * 2 - 1) * 30) + 'px');
+      b.style.animationDelay = (i * 90) + 'ms';
+      fx.appendChild(b);
+      (function (node) { setTimeout(function () { if (node.parentNode) node.parentNode.removeChild(node); }, 1100 + i * 90); })(b);
+    }
+  }
+  function lunaPet() {
+    var t = Date.now();
+    if (t - strokeAt < 900) return;
+    strokeAt = t;
+    if (resting) wakeUp(true, true);
+    stopSing();
+    if (!busy && !sheetOpen && !isMoving() && posture === 'biped') { setFace('happy'); jump(520); }
+    say(STROKE_SAY[Math.floor(Math.random() * STROKE_SAY.length)], 2200, true);
+    sparkle();
+    lunaHearts(4);
+    clearTimeout(strokeFaceTimer);
+    strokeFaceTimer = setTimeout(function () { if (!busy && !sheetOpen && face === 'happy') setFace('idle'); }, 1900);
+  }
+  var petDown = false;
+  petBtn.addEventListener('pointerdown', function (e) {
+    if (e.target === mealBtn) return;
+    petDown = true;
+    lunaStr = { lx: e.clientX, ly: e.clientY, travel: 0, vy: 0, turns: 0, dir: 0, done: false, down: true, touch: e.pointerType === 'touch' };
+    aliveLastTouchAt = Date.now();
+  });
+  petBtn.addEventListener('pointermove', function (e) {
+    if (!lunaStr) {
+      if (e.pointerType === 'touch' || (strokeAt && Date.now() - strokeAt < 1200)) return;
+      lunaStr = { lx: e.clientX, ly: e.clientY, travel: 0, vy: 0, turns: 0, dir: 0, done: false, down: false, touch: false };
+    }
+    strokeTrack(e.clientX, e.clientY);
+  });
+  petBtn.addEventListener('pointerup', function () { petDown = false; setTimeout(function () { lunaStr = null; }, 1400); });
+  petBtn.addEventListener('pointercancel', function () { petDown = false; lunaStr = null; });
+  petBtn.addEventListener('pointerleave', function () { if (!petDown) lunaStr = null; });
+  /* 손가락: 스크롤로 pointercancel 이 나도 문지름을 놓치지 않게 touchmove 로도 센다 */
+  petBtn.addEventListener('touchstart', function (e) {
+    if (!e.touches || !e.touches[0]) return;
+    if (!lunaStr) lunaStr = { lx: e.touches[0].clientX, ly: e.touches[0].clientY, travel: 0, vy: 0, turns: 0, dir: 0, done: false, down: true, touch: true };
+  }, { passive: true });
+  petBtn.addEventListener('touchmove', function (e) {
+    if (!e.touches || !e.touches[0]) return;
+    if (!lunaStr) lunaStr = { lx: e.touches[0].clientX, ly: e.touches[0].clientY, travel: 0, vy: 0, turns: 0, dir: 0, done: false, down: false, touch: true };
+    else lunaStr.touch = true;
+    strokeTrack(e.touches[0].clientX, e.touches[0].clientY);
+  }, { passive: true });
+  petBtn.addEventListener('touchend', function () { setTimeout(function () { lunaStr = null; }, 60); }, { passive: true });
+
+  /* ── 하품하고 앉아서 쉬기 ── */
+  var resting = false, restTimer = null, restWakeTimer = null, restQuietUntil = 0, actTimes = [];
+  function startRest() {
+    if (resting || busy || sheetOpen || reduceMotion || document.hidden) return;
+    resting = true;
+    restQuietUntil = Date.now() + 11 * 60 * 1000;
+    actTimes = [];
+    stopSing();
+    hideMeal(false);
+    root.classList.remove('lg-sleep', 'lg-sit', 'lg-eat');
+    root.classList.add('lg-rest');
+    setFace('idle');
+    say('하암… 조금만 쉬었다 할게요', 3200, true);
+    motion('yawn');
+    clearTimeout(restTimer);
+    restTimer = setTimeout(function () {
+      if (!resting) return;
+      root.classList.add('lg-sit');
+      clearTimeout(restWakeTimer);
+      restWakeTimer = setTimeout(function () { wakeUp(false); }, 18000 + Math.random() * 14000);
+    }, 2400);
+  }
+  function wakeUp(byUser, quiet) {
+    var was = resting;
+    resting = false;
+    clearTimeout(restTimer); clearTimeout(restWakeTimer);
+    root.classList.remove('lg-rest', 'lg-sit');
+    if (!was) return;
+    if (quiet) return;
+    if (!busy && !sheetOpen) setFace('happy');
+    say(byUser ? '어! 이제 할게요' : '잘 쉬었어요. 다시 할까요?', 2600, true);
+    setTimeout(function () { if (!busy && !sheetOpen && face === 'happy') setFace('idle'); }, 1900);
+  }
+
+  /* ── 밥 주기 ── */
+  var mealBtn = root.querySelector('.lg-meal');
+  var mealOn = false, mealQuietUntil = 0, mealTimer = null, offerSlot = '', lastMealChk = 0;
+  function lfedSlot(slot) {
+    try { return localStorage.getItem('luna.meal.' + ldayKey(new Date()) + '.' + slot) === '1'; } catch (e) { return false; }
+  }
+  function offerMeal(force) {
+    if (mealOn) return true;
+    var slot = lmealSlot(new Date());
+    if (!force && (!slot || lfedSlot(slot))) return false;
+    if (!force && Date.now() < mealQuietUntil) return false;
+    if (busy || sheetOpen) return false;
+    if (resting) wakeUp(false, true);
+    offerSlot = slot || '간식';
+    mealOn = true;
+    root.classList.add('lg-meal-on');
+    say(force ? '밥 주실 거예요? 🍚' : (MEAL_CALL[slot] || '배고파요, 밥 먹을 시간이에요!'), 4200, true);
+    if (!isMoving() && posture === 'biped') setFace('happy');
+    clearTimeout(mealTimer);
+    mealTimer = setTimeout(function () { hideMeal(true); }, 120000);
+    return true;
+  }
+  function hideMeal(quiet) {
+    clearTimeout(mealTimer); mealTimer = null;
+    mealOn = false;
+    root.classList.remove('lg-meal-on');
+    if (quiet) mealQuietUntil = Date.now() + 7 * 60 * 1000;
+  }
+  function feedMeal() {
+    var slot = offerSlot || lmealSlot(new Date()) || '간식';
+    hideMeal(true);
+    wakeUp(false, true);
+    stopSing();
+    root.classList.remove('lg-eat');
+    void root.offsetWidth;
+    root.classList.add('lg-eat');
+    if (!isMoving() && posture === 'biped') setFace('happy');
+    lunaHearts(6);
+    sparkle();
+    say('냠냠, 맛있어요! 힘 났어요!', 3200, true);
+    try { localStorage.setItem('luna.meal.' + ldayKey(new Date()) + '.' + slot, '1'); } catch (e) {}
+    setTimeout(function () { root.classList.remove('lg-eat'); }, 2500);
+    setTimeout(function () {
+      say('잘 먹었어요! 이제 힘이 나요 💪', 2800, true);
+      if (!busy && !sheetOpen && face === 'happy') setFace('idle');
+    }, 3400);
+  }
+  if (mealBtn) {
+    mealBtn.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+    mealBtn.addEventListener('click', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      feedMeal();
+    });
+  }
+
+  /* ── 오늘의 한마디 ── */
+  var lastQuoteAt = 0;
+  function sayQuote() {
+    if (busy || sheetOpen || resting) return false;
+    say('오늘의 한마디 · ' + lquote(), 4200, true);
+    lastQuoteAt = Date.now();
+    if (!isMoving() && posture === 'biped') {
+      setFace('happy');
+      setTimeout(function () { if (!busy && !sheetOpen && face === 'happy') setFace('idle'); }, 2600);
+    }
+    return true;
+  }
+
+  /* 조작 횟수 세기: 짧은 사이에 계속 부리면 쉬어야 한다 */
+  document.addEventListener('pointerdown', function () {
+    actTimes.push(Date.now());
+    if (actTimes.length > 200) actTimes.shift();
+  }, { passive: true });
+
+  /* 5초마다: 식사 시간 알림 · 휴식 판단 */
+  setInterval(function () {
+    if (document.hidden) return;
+    var now = Date.now();
+    if (!mealOn && now - lastMealChk > 18000) {
+      lastMealChk = now;
+      var slot = lmealSlot(new Date());
+      if (slot && !lfedSlot(slot) && now > mealQuietUntil && !resting && !busy && !sheetOpen && Math.random() < 0.6) offerMeal(false);
+    }
+    if (!resting && now > restQuietUntil) {
+      var cut = now - 180000;
+      actTimes = actTimes.filter(function (t) { return t > cut; });
+      if (actTimes.length >= 12 && !busy && !sheetOpen && !isMoving()) startRest();
+    }
+  }, 5000);
+
   var mutters = [
     '무엇을 찾아 드릴까요? 🌙',
     '카드 고르기 도와드릴까요?',
@@ -2167,8 +2471,11 @@
   setInterval(function () {
     if (document.hidden || busy || sheetOpen || payHidden || isMoving() || posture !== 'biped' || root.classList.contains('lg-say') || root.classList.contains('lg-sing') || root.classList.contains('lg-sit') || Date.now() < aliveQuietUntil) return;
     if (Date.now() - aliveLastTouchAt < 20000) return;   /* 방금 만졌거나 대화 중이면 혼잣말 금지 */
+    if (Date.now() - lastQuoteAt > 10 * 60 * 1000 && Math.random() < 0.4) { sayQuote(); return; }   /* 가끔 오늘의 한마디 */
     if (Math.random() < 0.6) say(mutters[Math.floor(Math.random() * mutters.length)], 2800);
   }, 15000);
+  /* 들어온 지 잡시 뒤 오늘의 한마디를 한 번 들려준다 */
+  setTimeout(function () { sayQuote(); }, 24000);
 
   window.addEventListener('resize', function () {
     blockAt = 0;

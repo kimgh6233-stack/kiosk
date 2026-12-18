@@ -24,6 +24,15 @@
  *  - 고유번호는 캐릭터 어디에도 표시하지 않고, 보여 달라고 해도 보여 주지 않는다.
  *    번호는 서버 통제실에서만 기억하고 관리한다.
  *  - 목소리는 17살 목소리 파일만 쓴다. 없으면 말풍선만 보여 주고 기기 기계음 TTS는 쓰지 않는다.
+ *
+ * 살아 숨 쉬는 생활 리듬 (2026-12-18)
+ *  - 쓰다듬기: 캐릭터를 좌우로 문지르면 하트가 피며 기분 좋아한다(짧은 점프 + 웃는 얼굴).
+ *    한 번 누르기(인사)·두 번 누르기(듣기)와 겹치지 않게 이동 거리·방향 전환으로 가른다.
+ *  - 식사: 아침(07:30~09:30)·점심(11:30~13:30)·저녁(18:00~20:00)에 배고프다고 말하고
+ *    옆에 [🍚 밥 주기] 버튼을 띄운다. 주면 냠냠 먹고 그 시간대 식사를 localStorage에 기억해
+ *    다시 조르지 않는다. 사용자가 "밥"이라고 하면 언제든 준다.
+ *  - 휴식: 짧은 시간에 계속 부리면 하품하고 바닥에 앉아 쉰다(zZ). 다시 만지면 금방 깬다.
+ *  - 오늘의 한마디: 날짜로 정해지는 따뜻한 한 문장을 하루에 몇 번 들려준다.
  */
 (function () {
   "use strict";
@@ -72,6 +81,7 @@
     "box-shadow:0 4px 14px rgba(20,30,25,.14);transition:opacity .2s ease-out,transform .2s ease-out;word-break:keep-all}" +
     ".bubble:after{content:'';position:absolute;left:50%;top:100%;margin-left:-6px;border:6px solid transparent;border-top-color:#FFFDF8}" +
     ".bubble.on{opacity:1;transform:translate(-50%,0)}" +
+    ".bubble.long{white-space:normal;max-width:min(74vw,260px);text-align:left;line-height:1.45}" +
     // 뱀 모양: 1분 무터치 때 꼬리(아랫몸)만 흔든다. 윗몸은 그대로.
     "img.tail{display:none;transform-origin:50% 64%;-webkit-mask-image:linear-gradient(to bottom,transparent 58%,#000 64%);mask-image:linear-gradient(to bottom,transparent 58%,#000 64%)}" +
     ".ai.wag img.tail{display:block;animation:wag 2.6s ease-in-out infinite}" +
@@ -81,7 +91,27 @@
     ".ring{position:absolute;left:50%;bottom:-2px;width:64%;height:14px;transform:translateX(-50%);border-radius:50%;" +
     "border:2px solid #D9775B;opacity:0;transition:opacity .2s ease-out}" +
     ".ai.listen .ring{opacity:.9;animation:ring 1.4s ease-out infinite}" +
-    "@keyframes ring{0%{transform:translateX(-50%) scale(.8);opacity:.9}100%{transform:translateX(-50%) scale(1.25);opacity:0}}";
+    "@keyframes ring{0%{transform:translateX(-50%) scale(.8);opacity:.9}100%{transform:translateX(-50%) scale(1.25);opacity:0}}" +
+    // 쓰담 이펙트: 하트·반짝이가 몸에서 떠오른다
+    ".fx{position:absolute;inset:0;pointer-events:none;overflow:visible}" +
+    ".fx b{position:absolute;bottom:46%;font-size:15px;line-height:1;opacity:0;will-change:transform,opacity;animation:fxUp 1.2s ease-out forwards}" +
+    "@keyframes fxUp{0%{opacity:0;transform:translate(-50%,2px) scale(.55)}22%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--dx,0px)),-48px) scale(1.05)}}" +
+    // 밥 주기 미니 버튼 (캐릭터 옆)
+    ".meal{position:absolute;left:calc(100% - 2px);bottom:30%;display:none;padding:5px 10px;border:0;border-radius:999px;background:#FFFDF8;color:#22302A;" +
+    "font:700 12px/1.2 -apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;box-shadow:0 3px 10px rgba(20,30,25,.2);" +
+    "cursor:pointer;white-space:nowrap;pointer-events:auto;z-index:2;-webkit-tap-highlight-color:transparent}" +
+    ".ai.meal-on .meal{display:block;animation:mealPop .34s ease-out}" +
+    ".ai.meal-left .meal{left:auto;right:calc(100% - 2px)}" +
+    ".meal:active{transform:scale(.94)}" +
+    "@keyframes mealPop{0%{opacity:0;transform:translateY(6px) scale(.88)}100%{opacity:1;transform:none}}" +
+    // 앉아서 쉬기: 졸음 zZ
+    ".zz{position:absolute;right:0;top:-2%;font:700 11px/1 -apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo',sans-serif;color:#3E5B4C;opacity:0;pointer-events:none}" +
+    ".ai.sitting .zz{animation:zzUp 2.8s ease-in-out infinite}" +
+    "@keyframes zzUp{0%{opacity:0;transform:translate(0,4px) scale(.9)}30%{opacity:.85}100%{opacity:0;transform:translate(12px,-16px) scale(1.1)}}" +
+    // 밥 먹는 동안 밥그릇
+    ".bowl{position:absolute;left:50%;bottom:16%;font-size:16px;line-height:1;opacity:0;pointer-events:none;transform:translateX(-50%)}" +
+    ".ai.eating .bowl{animation:bowl 1.8s ease-in-out}" +
+    "@keyframes bowl{0%{opacity:0;transform:translate(-50%,6px) scale(.8)}20%{opacity:1;transform:translate(-50%,0) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-6px)}}";
 
   function el(tag, cls) { var e = document.createElement(tag); if (cls) e.className = cls; return e; }
 
@@ -124,10 +154,21 @@
     var img = el("img", "body"); img.alt = ""; img.draggable = false; img.decoding = "async";
     var tail = el("img", "tail"); tail.alt = ""; tail.draggable = false; tail.decoding = "async";
     var bubble = el("div", "bubble");
+    var fx = el("div", "fx");
+    var meal = el("button", "meal"); meal.type = "button"; meal.textContent = "🍚 밥 주기";
+    meal.setAttribute("aria-label", "대파 AI에게 밥 주기");
+    var zz = el("span", "zz"); zz.textContent = "zZ"; zz.setAttribute("aria-hidden", "true");
+    var bowl = el("span", "bowl"); bowl.textContent = "🍚"; bowl.setAttribute("aria-hidden", "true");
     fig.appendChild(shadow); fig.appendChild(ring); fig.appendChild(tail); fig.appendChild(img);
-    ai.appendChild(fig); ai.appendChild(bubble); root.appendChild(ai);
+    ai.appendChild(fig); ai.appendChild(bubble); ai.appendChild(fx); ai.appendChild(meal); ai.appendChild(zz); ai.appendChild(bowl);
+    root.appendChild(ai);
     (this.box || document.body).appendChild(host);
     this.host = host; this.ai = ai; this.fig = fig; this.img = img; this.tail = tail; this.bubble = bubble; this.shadowEl = shadow;
+    this.fx = fx; this.mealBtn = meal; this.zzEl = zz; this.bowlEl = bowl;
+    this._born = now(); this._acts = []; this._resting = false; this._mealOn = false;
+    this._tapTimer = 0; this._lastTap = 0; this._str = null; this._strokeAt = 0;
+    meal.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
+    meal.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); self.feed(); });
     this._swap = null;   // 그림 교체 예약 { src, tf, at }
 
     // 그림 미리 받기 (등록부 updated 값을 붙여 그림을 새로 받게 한다)
@@ -155,13 +196,47 @@
     this._wasScrolled = false;
 
     // 터치: 이 대파 AI를 누르면 한 번/두 번 판단, 화면 아무 곳 터치는 1분 타이머 초기화 + 혼잣말 중단
-    var lastTap = 0, tapTimer = 0;
+    //       누른 채나 손가락으로 좌우로 문지르면 '쓰담'으로 보고 좋아한다.
     ai.addEventListener("pointerdown", function (e) {
+      if (e.target === meal) return;
       e.stopPropagation(); self.touched();
       var t = now();
-      if (t - lastTap < T.doubleTap) { clearTimeout(tapTimer); lastTap = 0; self.listen(); }
-      else { lastTap = t; tapTimer = setTimeout(function () { self.greet(); }, T.doubleTap); }
+      self._str = { x: e.clientX, lx: e.clientX, ly: e.clientY, travel: 0, vy: 0, dir: 0, turns: 0, down: true, touch: e.pointerType === "touch", done: false, t0: t };
+      if (self.s.state === "sit") { clearTimeout(self._tapTimer); self._tapTimer = 0; self._lastTap = 0; self.wake(true); return; }
+      if (t - self._lastTap < T.doubleTap) { clearTimeout(self._tapTimer); self._tapTimer = 0; self._lastTap = 0; self.listen(); }
+      else {
+        self._lastTap = t;
+        self._tapTimer = setTimeout(function () { self._tapTimer = 0; self.greet(); }, T.doubleTap);
+      }
     });
+    ai.addEventListener("pointermove", function (e) {
+      if (!self._str) {
+        // 누르지 않은 채 마우스로 문질러도 좋아한다(데스크탑). 문턱은 더 높게.
+        if (e.pointerType === "touch" || (self._strokeAt && now() - self._strokeAt < 1200)) return;
+        self._str = { x: e.clientX, lx: e.clientX, ly: e.clientY, travel: 0, vy: 0, dir: 0, turns: 0, down: false, touch: false, done: false, t0: now() };
+      }
+      self.strokeMove(e.clientX, e.clientY);
+    });
+    var endStroke = function () {
+      if (self._str && !self._str.done) self._str = null;
+      else if (self._str && self._str.done) setTimeout(function () { self._str = null; }, 1400);
+    };
+    ai.addEventListener("pointerup", endStroke);
+    ai.addEventListener("pointercancel", endStroke);
+    ai.addEventListener("pointerleave", function (e) { if (!self._str || !self._str.down) endStroke(); });
+    // 손가락: 브라우저가 스크롤로 가져가도(pointercancel) 문지름을 놓치지 않게 touchmove로도 센다
+    ai.addEventListener("touchstart", function (e) {
+      if (e.target === meal || !e.touches || !e.touches[0]) return;
+      var x = e.touches[0].clientX;
+      if (!self._str || !self._str.down) self._str = { x: x, lx: x, ly: e.touches[0].clientY, travel: 0, vy: 0, dir: 0, turns: 0, down: true, touch: true, done: false, t0: now() };
+    }, { passive: true });
+    ai.addEventListener("touchmove", function (e) {
+      if (!e.touches || !e.touches[0]) return;
+      if (!self._str) self._str = { x: e.touches[0].clientX, lx: e.touches[0].clientX, ly: e.touches[0].clientY, travel: 0, vy: 0, dir: 0, turns: 0, down: false, touch: true, done: false, t0: now() };
+      else self._str.touch = true;
+      self.strokeMove(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+    ai.addEventListener("touchend", function () { setTimeout(endStroke, 60); }, { passive: true });
     ai.addEventListener("dblclick", function (e) { e.preventDefault(); });
     this._any = function () { self.touched(); };
     ["pointerdown", "keydown", "wheel", "touchstart"].forEach(function (ev) { window.addEventListener(ev, self._any, { passive: true }); });
@@ -174,6 +249,8 @@
     var tick = function () { if (!self.dead) { self.step(); requestAnimationFrame(tick); } };
     requestAnimationFrame(tick);
     setTimeout(function () { self.say("안녕! 나는 " + def.name + (def.josa || "야"), 2600, "auto"); }, 700);
+    // 오늘의 한마디: 하루에 한 번 바뀌는 문장을 이른 시간에 한 번 들려준다
+    setTimeout(function () { if (!self.dead && !self.bubbleKind) self.sayQuote(); }, 34000);
   }
 
   function now() { return Date.now(); }
@@ -258,7 +335,9 @@
     kind = kind || "user";
     if (kind !== "user" && this.s.state === "listen") return;   // 질문 기다리는 중에는 혼잣말 금지
     clearTimeout(this._bt); this._bt = null;
-    var b = this.bubble; b.textContent = text; b.style.marginLeft = "0px"; b.classList.add("on");
+    var b = this.bubble; b.textContent = text; b.style.marginLeft = "0px";
+    b.classList.toggle("long", String(text).length > 22);
+    b.classList.add("on");
     this.fitBubble();
     this.bubbleKind = kind; this.bubbleUntil = now() + (ms || 2600);
     if (kind !== "user") this.lastAutoSay = now();
@@ -299,6 +378,8 @@
     if (_tt - (this._tapAt || 0) > 5000) this._taps = 0;
     this._taps = (this._taps || 0) + 1; this._tapAt = _tt;
     var s = this.s; s.last = now(); s.lastInteract = now(); s.idleDone = false;
+    this.countAct();
+    if (s.state === "sit") this.wake(true);
     clearTimeout(this._autoT); this._autoT = null;
     this.stopSolo();
     if (this.bubbleKind === "solo") {   // 노래 말풍선은 만지는 순간 바로 치운다
@@ -310,12 +391,293 @@
 
   Daepa.prototype.greet = function () {
     if (this.s.state === "listen") return;
+    if (this._justWoke && now() - this._justWoke < 1800) return;
+    if (this._strokeAt && now() - this._strokeAt < 1200) return;
     this.s.lastInteract = now();
     this.s.face = "happy"; this.s.tx = null; this.s.vx = this.s.vy = 0; this.s.state = "rest"; this.s.until = now() + 1600;
     this.say("안녕! 나는 " + this.def.name + (this.def.josa || "야"), 2400, "user"); this.voice("인사");
     var f = this.fig; if (!reduced) { f.animate && f.animate([{ transform: "translateY(0)" }, { transform: "translateY(-10px)" }, { transform: "translateY(0)" }], { duration: 240, easing: "ease-out" }); }
     var self = this; setTimeout(function () { if (self.s.face === "happy" && self.s.state === "rest") { self.s.face = null; self.render(); } }, 1600);
     this.render();
+  };
+
+  /* ───────────────────────── 살아 숨 쉬는 생활 리듬 ─────────────────────────
+     쓰담쓰담 · 밥 주기 · 하품/휴식 · 오늘의 한마디                                                    */
+
+  var STROKE_LINES = [
+    "기분 좋아요~", "헤헤 간지럽네요!", "또 쓰다듬어 주세요", "으음~ 좋아요", "손길이 따뜻해요",
+    "기분이 몽글몽글해요", "저 여기 있어요, 더 해 주세요", "하아~ 행복해요", "이런 건 처음이에요",
+    "쓰담쓰담 최고예요"
+  ];
+  var EAT_LINES = [
+    "냠냠, 맛있어요! 힘 났어요!", "냠냠, 맛있어요! 힘 났어요!", "잘 먹었어요! 이제 힘이 나요 💪"
+  ];
+  // 날짜로 정해지는 따뜻한 한 문장 (하루 동안 같음)
+  var QUOTES = [
+    "오늘은 잘 안 되는 일이 있어도 너무 자책하지 마요.",
+    "천천히 가도 괜찮아요. 멈추지 않으면 돼요.",
+    "오늘의 너는 어제의 너보다 조금 더 나아요.",
+    "쉬는 것도 일의 일부예요.",
+    "누군가에게는 네 하루가 꽤 따뜻한 소식이에요.",
+    "마음이 무거우면 잠깐 하늘을 봐요.",
+    "작은 성취도 기록해 두면 오래 남아요.",
+    "지금 하는 그 일, 분명 어딘가에 쓰일 거예요.",
+    "힘들 땐 도움을 청하는 게 용기예요.",
+    "잘 되는 날도, 안 되는 날도 네 편이에요.",
+    "고생한 만큼은 아니어도, 조금씩 돌아올 거예요.",
+    "오늘 한 번 웃었으면 오늘은 성공이에요.",
+    "마음이 급할수록 한 호흡 먼저.",
+    "너를 아끼는 사람들은 네가 생각보다 많아요.",
+    "해가 지면 다시 떠요. 오늘은 오늘로 충분해요.",
+    "어제의 실수는 오늘의 공부였어요.",
+    "모르면 물어봐도 돼요. 혼자 다 하지 않아도 돼요.",
+    "하고 싶은 말이 있으면 오늘은 해 보세요.",
+    "나 자신에게도 친절해 주세요.",
+    "잘 먹고 잘 자는 게 제일 좋은 준비예요.",
+    "남과 비교하지 말고 어제의 나와 비교해요.",
+    "기다림이 길어도 결과는 다르게 올 수 있어요.",
+    "기분이 가라앉는 날은 일찍 자는 게 최고예요.",
+    "네 속도대로 가면 돼요. 늦지 않았어요.",
+    "오늘 옆에 누가 있다면 고맙다고 말해 봐요.",
+    "물 한 잔, 기지개 한 번. 그걸로 충분할 때도 있어요.",
+    "잘 모르겠으면 먼저 해 보고 정해도 돼요.",
+    "실패해도 괜찮아요. 계속 해 볼 마음이 더 중요해요.",
+    "미뤄 둔 일 하나만 오늘 끝내면 뿌듯해요.",
+    "네 하루가 헛되지 않았어요.",
+    "마음에 걸리는 건 적어 두면 조금 가벼워져요.",
+    "오늘의 나를 너무 채찍질하지 말아요.",
+    "누구에게나 처음은 어색해요.",
+    "좋은 일은 기록해 두면 더 기억에 남아요.",
+    "당장 답이 없어도, 길은 계속 이어져 있어요.",
+    "오늘은 조금 덜 완벽해도 괜찮아요.",
+    "작은 친절 하나가 오래 기억되기도 해요.",
+    "지금의 너를 응원하고 있어요.",
+    "하루도 하나의 작품처럼 만들어 가요.",
+    "미안하다는 말을 아끼지 말아요.",
+    "잘 됐을 때 제일 먼저 누구에게 알릴지 생각해 봐요.",
+    "어떤 날은 그냥 버티면 다 잘 된 거예요.",
+    "방향이 맞으면 느려도 괜찮아요.",
+    "마음을 정했다면 적어 두세요. 그게 첫걸음이에요.",
+    "네 몸을 먼저 챙기고 그다음 일을 해요.",
+    "오늘 하루도 네 편이었어요.",
+    "잘 버틴 너에게 작은 음료 하나 정도는 괜찮아요.",
+    "잘 모르는 사람에게도 다정하게. 그것도 용기예요.",
+    "오늘의 너를 믿어요.",
+    "너무 오래 고민하지 말고 한 번 해 봐요.",
+    "네가 편한 날도 네 인생의 일부예요."
+  ];
+
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
+  function dayKey(d) { return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
+  // 식사 시간대: 아침 07:30~09:30 · 점심 11:30~13:30 · 저녁 18:00~20:00
+  function mealSlot(d) {
+    var m = d.getHours() * 60 + d.getMinutes();
+    if (m >= 450 && m < 570) return "아침";
+    if (m >= 690 && m < 810) return "점심";
+    if (m >= 1080 && m < 1200) return "저녁";
+    return null;
+  }
+  var MEAL_CALL = { "아침": "배고파요, 아침 먹을 시간이에요!", "점심": "배고파요, 밥 먹을 시간이에요!", "저녁": "배고파요, 저녁 먹을 시간이에요!" };
+  var MEAL_CLIP = { "아침": "아침", "점심": "점심", "저녁": "저녁" };
+  function quoteOf(d) {
+    var n = d.getFullYear() * 372 + (d.getMonth() + 1) * 31 + d.getDate();
+    return QUOTES[Math.abs(n) % QUOTES.length];
+  }
+
+  // 최근 3분 동안의 조작 수 (계속 부리면 늘어난다)
+  Daepa.prototype.countAct = function () {
+    var t = now(), a = this._acts || (this._acts = []);
+    a.push(t);
+    var cut = t - 180000;
+    while (a.length && a[0] < cut) a.shift();
+    if (a.length > 120) a.splice(0, a.length - 120);
+  };
+
+  // 좌우로 문지르면 쓰담. 누른 채(또는 손가락) 80~90px에 좌우 한 번, 마우스만 지나가면 150px에 두 번.
+  // 세로 스크롤과 헷갈리지 않게 가로 움직임이 세로보다 확실히 많아야 한다.
+  Daepa.prototype.strokeMove = function (x, y) {
+    var st = this._str;
+    if (!st || st.done) return;
+    var dx = x - st.lx;
+    var dy = (y == null || st.ly == null) ? 0 : y - st.ly;
+    st.lx = x; if (y != null) st.ly = y;
+    if (dx || dy) { st.travel += Math.abs(dx); st.vy = (st.vy || 0) + Math.abs(dy); }
+    if (dx > 1.2) { if (st.dir < 0) st.turns++; if (st.dir !== 1) st.dir = 1; }
+    else if (dx < -1.2) { if (st.dir > 0) st.turns++; if (st.dir !== -1) st.dir = -1; }
+    var need = (st.touch || st.down) ? 80 : 150;
+    var turns = (st.touch || st.down) ? 1 : 2;
+    if (st.travel >= need && st.turns >= turns && st.travel > (st.vy || 0) * 1.25) { st.done = true; this.stroke(); }
+  };
+
+  // 하트·반짝이가 떠오르는 이펙트
+  Daepa.prototype.hearts = function (n) {
+    var fx = this.fx; if (!fx) return;
+    var glyph = ["💛", "💚", "✨", "💛", "✨"];
+    n = n || 4;
+    for (var i = 0; i < n; i++) {
+      var b = el("b");
+      b.textContent = glyph[i % glyph.length];
+      b.style.left = (36 + Math.random() * 28).toFixed(0) + "%";
+      b.style.setProperty("--dx", Math.round((Math.random() * 2 - 1) * 34) + "px");
+      b.style.animationDelay = (i * 90) + "ms";
+      fx.appendChild(b);
+      (function (node) { setTimeout(function () { if (node.parentNode) node.parentNode.removeChild(node); }, 1300 + i * 90); })(b);
+    }
+  };
+
+  Daepa.prototype.stroke = function () {
+    var s = this.s, t = now();
+    if (t - (this._strokeAt || 0) < 900) return;   // 너무 잦은 반응은 막는다
+    this._strokeAt = t;
+    clearTimeout(this._tapTimer); this._tapTimer = 0; this._lastTap = 0;
+    if (s.state === "sit") this.wake(true);
+    this.stopSolo();
+    s.last = t; s.lastInteract = t; s.idleDone = false; s.face = "happy";
+    s.tx = s.ty = null; s.vx = s.vy = 0; s.state = "rest"; s.until = t + 1700;
+    this.countAct();
+    this.say(STROKE_LINES[Math.floor(Math.random() * STROKE_LINES.length)], 2200, "user");
+    this.voice("웃음");
+    this.hearts(4);
+    var f = this.fig;
+    if (!reduced && f.animate) {
+      f.animate([{ transform: "translateY(0) scale(1.02,0.98)" }, { transform: "translateY(-12px) scale(0.97,1.06)" },
+                 { transform: "translateY(0) scale(1.05,0.95)" }, { transform: "translateY(-4px) scale(0.99,1.01)" },
+                 { transform: "translateY(0) scale(1,1)" }], { duration: 460, easing: "ease-out" });
+    }
+    this.render();
+    var self = this;
+    setTimeout(function () { if (self.s.face === "happy" && self.s.state === "rest") { self.s.face = null; self.render(); } }, 1700);
+  };
+
+  // ── 밥 주기 ──
+  Daepa.prototype.fedSlot = function (slot) {
+    try { return localStorage.getItem("daepa.meal." + dayKey(new Date()) + "." + slot) === "1"; } catch (e) { return false; }
+  };
+
+  Daepa.prototype.offerMeal = function (force) {
+    var s = this.s, t = now(), d = new Date(), slot = mealSlot(d);
+    if (this._mealOn) return true;
+    if (!force && (!slot || this.fedSlot(slot))) return false;
+    if (s.state === "listen" || s.state === "sit") return false;
+    if (!force && t < (this._mealQuiet || 0)) return false;
+    this._offerSlot = slot || "간식";
+    this._mealOn = true;
+    this.ai.classList.add("meal-on");
+    this.ai.classList.toggle("meal-left", s.x + this.W / 2 > this.vw() / 2);
+    this.say(force ? "밥 주실 거예요? 🍚" : (MEAL_CALL[slot] || "배고파요, 밥 먹을 시간이에요!"), 4200, "auto");
+    this.voice(MEAL_CLIP[this._offerSlot] || "점심");
+    var self = this;
+    clearTimeout(this._mealT);
+    this._mealT = setTimeout(function () { if (self._mealOn) self.hideMeal(true); return; }, 120000);
+    return true;
+  };
+
+  Daepa.prototype.hideMeal = function (quiet) {
+    clearTimeout(this._mealT); this._mealT = null;
+    this._mealOn = false;
+    this.ai.classList.remove("meal-on");
+    if (quiet) this._mealQuiet = now() + 7 * 60 * 1000;   // 한 번 접으면 7분은 다시 조르지 않는다
+  };
+
+  Daepa.prototype.feed = function () {
+    var slot = this._offerSlot || mealSlot(new Date()) || "간식";
+    var s = this.s, t = now(), self = this;
+    this.hideMeal(true);
+    s.tx = s.ty = null; s.vx = s.vy = 0; s.state = "rest"; s.until = t + 3600; s.face = "happy";
+    this._eatUntil = t + 2400;
+    this.ai.classList.add("eating");
+    this.hearts(6);
+    this.say("냠냠, 맛있어요! 힘 났어요!", 3200, "user");
+    this.voice(MEAL_CLIP[slot] || "점심");
+    try { localStorage.setItem("daepa.meal." + dayKey(new Date()) + "." + slot, "1"); } catch (e) {}
+    this._fedCount = (this._fedCount || 0) + 1;
+    this.render();
+    clearTimeout(this._eatT);
+    this._eatT = setTimeout(function () {
+      self.ai.classList.remove("eating");
+      if (self.s.state === "rest" && self.s.face === "happy") { self.s.face = null; self.render(); }
+      self.say(EAT_LINES[2], 2600, "user");
+    }, 3400);
+  };
+
+  // ── 하품·앉아서 쉬기 ──
+  Daepa.prototype.tire = function () {
+    var s = this.s, self = this;
+    if (this._resting || this.dead || s.state === "listen") return;
+    this._acts = [];
+    this._resting = true;
+    this._restQuiet = now() + 11 * 60 * 1000;
+    s.tx = s.ty = null; s.vx = s.vy = 0; s.state = "rest"; s.until = now() + 6000; s.face = null;
+    this.stopSolo(); this.hideMeal(false);
+    this.say("하암… 조금만 쉬었다 할게요", 3200, "auto");
+    this.voice("쉼");
+    var f = this.fig;
+    if (!reduced && f.animate) {
+      f.animate([{ transform: "scale(1,1)" }, { transform: "translateY(3px) scale(1.05,0.92)" },
+                 { transform: "translateY(-1px) scale(0.98,1.02)" }, { transform: "scale(1,1)" }],
+                { duration: 900, easing: "ease-in-out" });
+    }
+    clearTimeout(this._sitT);
+    this._sitT = setTimeout(function () { self.sitRest(); }, 2500);
+  };
+
+  Daepa.prototype.sitRest = function () {
+    if (this.dead) return;
+    var s = this.s, self = this;
+    this._resting = true;
+    s.tx = s.ty = null; s.vx = s.vy = 0; s.state = "sit"; s.face = null;
+    this.ai.classList.add("sitting");
+    this._restUntil = now() + 18000 + Math.random() * 14000;
+    clearTimeout(this._sitT);
+    this._sitT = setTimeout(function () { self.wake(false); }, Math.max(4000, this._restUntil - now()));
+    this.render();
+  };
+
+  Daepa.prototype.wake = function (byTouch) {
+    var s = this.s, t = now();
+    clearTimeout(this._sitT); this._sitT = null;
+    this._resting = false;
+    this.ai.classList.remove("sitting");
+    if (s.state === "sit") { s.state = "rest"; s.until = t + 1600; }
+    s.last = t;
+    if (byTouch) {
+      this._justWoke = t;
+      s.face = "happy";
+      this.say("어! 이제 일할게요", 2200, "user");
+    } else {
+      this.say("잘 쉬었어요. 다시 할까요?", 2800, "auto");
+    }
+    this.render();
+    var self = this;
+    setTimeout(function () { if (self.s.face === "happy" && self.s.state === "rest") { self.s.face = null; self.render(); } }, 1800);
+  };
+
+  // ── 오늘의 한마디 ──
+  Daepa.prototype.sayQuote = function () {
+    var t = now();
+    if (this.s.state === "listen") return false;
+    this.say("오늘의 한마디 · " + quoteOf(new Date()), 4200, "auto");
+    this.voice("다정");
+    this._quoteAt = t;
+    return true;
+  };
+
+  // 5초에 한 번: 식사 시간 알림 · 휴식 판단
+  Daepa.prototype.lifeTick = function () {
+    var t = now(), s = this.s;
+    if (this.dead) return;
+    if (s.state === "sit") { if (t >= this._restUntil) this.wake(false); return; }
+    if (s.state === "listen" || this._resting) return;
+    // 식사 시간
+    if (!this._mealOn && t - (this._mealChk || 0) > 18000) {
+      this._mealChk = t;
+      var slot = mealSlot(new Date());
+      if (slot && !this.fedSlot(slot) && t > (this._mealQuiet || 0) && t - s.lastInteract > 1500 && Math.random() < 0.6) this.offerMeal(false);
+    }
+    // 계속 부리면 하품하고 앉아서 쉰다 (3분 동안 12번 이상, 시작 2분 뒤부터)
+    if (!this._resting && t > (this._restQuiet || 0) && t - this._born > 120000 && (this._acts || []).length >= 12) this.tire();
+    // 오늘의 한마디 (가끔, 조용할 때)
+    if (t - (this._quoteAt || 0) > 8 * 60 * 1000 && t - s.lastInteract > 12000 && Math.random() < 0.06) this.sayQuote();
   };
 
   // 두 번 누르기: 그 자리에 서서 듣는다
@@ -341,6 +703,9 @@
           // 고유번호는 보여 주지 않는다 (서버 통제실에서만 관리)
           if (/번호|고유|아이디|ID/i.test(t)) { self.say("고유번호는 서버 통제실에서만 관리해요", 3200, "user"); setTimeout(function () { self.stopListen(); }, 1800); return; }
           if (/발바닥/.test(t)) { self.showSole(); return; }
+          if (/밥|배고|식사|간식|먹을래|먹을까/.test(t)) { self.offerMeal(true); setTimeout(function () { self.stopListen(); }, 1600); return; }
+          if (/오늘의\s?한마디|명언|글귀|위로/.test(t)) { self.sayQuote(); setTimeout(function () { self.stopListen(); }, 1600); return; }
+          if (/졸려|졸리|하품|피곤|쉬었다|쉬어 가/.test(t)) { self.tire(); setTimeout(function () { self.stopListen(); }, 1600); return; }
           if (/도와|도움/.test(t)) { self.say("뭐든 말해 주세요", 3000, "user"); self.voice("도움"); }
           else self.answerFromPage(t);
           setTimeout(function () { self.stopListen(); }, 1800);
@@ -465,12 +830,19 @@
       } else this.autonomy(vw, vh);
     }
     if (s.state === "sole" || s.state === "listen") s.want = s.facing = "front";
+    if (s.state === "sit") { s.tx = null; s.want = s.facing = "front"; }
     this.turn(t);
     this.clamp();
 
     // 걸음새: 속도에 따라 크기가 자연스럽게 커지고 작아진다
     var lift = 0, tilt = 0, squash = 1, k = Math.min(1, Math.sqrt(s.vx * s.vx + s.vy * s.vy) / speed), ph = s.phase;
-    if (s.state === "move" && !reduced) {
+    if (s.state === "sit") {
+      // 앉아서 쉬기: 몸을 살짝 낮추고 아주 천천히 숨쉰다
+      lift = -5; squash = 0.94 + (reduced ? 0 : Math.sin(t / 1700) * 0.012);
+    } else if (this._eatUntil && t < this._eatUntil) {
+      // 냠냠 먹기: 작게 오르내리며 씹는다
+      lift = Math.abs(Math.sin(t / 150)) * 4; squash = 1 + Math.sin(t / 150) * 0.05; tilt = Math.sin(t / 300) * 2;
+    } else if (s.state === "move" && !reduced) {
       var g = this.def.gait;
       if (g === "hop") { var p = (ph * 2.4) % 1; lift = Math.sin(p * Math.PI) * 13 * k; squash = 1 - (p < 0.1 || p > 0.9 ? 0.05 : 0) * k; tilt = Math.sin(p * Math.PI * 2) * 2 * k; }
       else if (g === "waddle") { lift = Math.abs(Math.sin(ph * 6)) * 2 * k; tilt = Math.sin(ph * 6) * 4.5 * k; }
@@ -498,6 +870,9 @@
     this.ai.style.transform = "translate(" + s.x.toFixed(1) + "px," + s.y.toFixed(1) + "px)";
     this.fitBubble();
     this.render();
+
+    // 생활 리듬: 5초에 한 번만 본다 (식사 시간·휴식·오늘의 한마디)
+    if (t - (this._lifeAt || 0) > 5000) { this._lifeAt = t; this.lifeTick(); }
 
     // 맥락 추론: 1초에 한 번 페이지·시간·머문 시간을 읽어 말을 건다
     if (t - this._thinkAt > 900) { this._thinkAt = t; this.think(); }
@@ -869,7 +1244,8 @@
       var g = this.pickLine(LINES[band], c);
       if (g) { if (!g.clip) g.clip = greet; return g; }
     }
-    // 8) 그 밖엔 시간대·개성·응원·돌봄·잡담을 섞어서
+    // 8) 그 밖엔 시간대·개성·응원·돌봄·잡담을 섞어서 (가끔 오늘의 한마디)
+    if (t - (this._quoteAt || 0) > 8 * 60 * 1000 && Math.random() < 0.1) return { text: "오늘의 한마디 · " + quoteOf(c.time), clip: "다정" };
     var r = Math.random();
     var pool = r < 0.30 ? LINES[band] : r < 0.42 ? LINES.self : r < 0.58 ? LINES.cheer :
                r < 0.72 ? LINES.care : r < 0.90 ? LINES.chat : LINES.quiet;
