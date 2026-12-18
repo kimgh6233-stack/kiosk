@@ -2490,6 +2490,14 @@ async function handle(text) {
     }
     return;
   }
+  // v132: 검색에 '설정'을 넣으면(말로 해도) 동치미 설정을 켠다.
+  if (!isNegatedCommand(text) && /^설정\s*(검색해\s*줘|검색|열어\s*줘|켜\s*줘|보여\s*줘|열어|켜|보여)?$/.test(text.trim())) {
+    st.busy = false;
+    setFace('happy', 1400);
+    say('설정을 열게요.', { ms: 1800, speak: false });
+    openSettings();
+    return;
+  }
   // v131: '맛집'처럼 장소를 찾으면 네이버에서 현재 위치 주변으로 찾는다.
   // 위치를 모르면 특정 동네로 단정하지 않는다.
   if (!isNegatedCommand(text) && /(맛집|카페|식당|병원|약국|편의점|주차장|화장실|은행|영화관|노래방|술집|미용실|마트|시장)/.test(text)
