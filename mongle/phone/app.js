@@ -1,10 +1,10 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, parseDailyChat, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, nearbyTransitUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=143';
-import { FACE_3D } from './faces3d.js?v=143';
+import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, parseDailyChat, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, nearbyTransitUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=144';
+import { FACE_3D } from './faces3d.js?v=144';
 
 // 공통 대파 AI 모델: 루나와 은리는 같은 움직임·표정·자율 행동을 쓰고,
 // 대표 캐릭터는 루나(은결 고양이)·고유번호 000001이다.
-const VER = '143';            // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
+const VER = '144';            // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
 let lastErrorToastAt = 0;
 function showToast(message, ms = 4200) {
   try {
@@ -132,7 +132,20 @@ function openAsk() {
 // 루나 그림(8방향+표정)을 바로 붙인다. 옛 후드 코드 그림은 쓰지 않는다.
 const FACES = ['idle', 'listen', 'think', 'happy', 'sad', 'surprised'];
 const VIEWS_EARLY = ['front', 'front_left_45', 'sideLeft', 'back_left_45', 'back', 'back_right_45', 'sideRight', 'front_right_45'];
-FACES.concat(VIEWS_EARLY).forEach((f) => { if (FACE_3D[f]) { const im = new Image(); im.src = FACE_3D[f]; if (im.decode) im.decode().catch(() => {}); } });   // 방향·표정 그림을 미리 풀어 둬야 돌 때 끊기지 않는다
+// v144: 방향·표정 그림을 시작하자마자 한꺼번에 풀면 아이폰이 눌려 움직임이 끊긴다.
+// 화면이 한가할 때 한 장씩만 미리 풀어 둔다.
+(function preloadFacesSlowly() {
+  const keys = FACES.concat(VIEWS_EARLY).filter((f) => FACE_3D[f]);
+  let i = 0;
+  const step = () => {
+    if (i >= keys.length) return;
+    const im = new Image(); im.src = FACE_3D[keys[i++]];
+    const next = () => setTimeout(step, 350);
+    if (im.decode) im.decode().then(next, next); else next();
+  };
+  if (window.requestIdleCallback) requestIdleCallback(step, { timeout: 4000 });
+  else setTimeout(step, 2500);
+})();
 let faceImg = document.createElement('img');
 faceImg.className = 'mongle-img';
 faceImg.alt = ''; faceImg.draggable = false;
@@ -733,7 +746,7 @@ function petProtectedRects() {
       for (const cell of allHomeCells()) {
         if (cell.kind === 'dock') continue;
         if (!folderAppsAt(cell.key).length && !(typeof VIDEO_HOME_FOLDERS !== 'undefined' && VIDEO_HOME_FOLDERS[cell.key])) continue;
-        rects.push({ left: cell.x * innerWidth - size / 2, top: cell.y * shotH() - size / 2, w: size, h: size + 14, kind: 'folder' });
+        rects.push({ left: cell.x * innerWidth - size / 2, top: cell.y * shotH() - size / 2, w: size, h: Math.round(size * 1.45) + 22, kind: 'folder' });   // v144: 폴더 카드는 너비보다 높고 이름 글자까지 있다. 옛 계산은 아래쪽을 놓쳐 겹쳤다
       }
     } catch { /* 폴더 자리를 모르면 독·검색만 피한다 */ }
   } else if (homePage === 1) {
@@ -778,7 +791,8 @@ function wanderBand(a, prot) {
   for (const r of prot) if (r.kind === 'folder') occupiedBottom = Math.max(occupiedBottom, r.top + r.h);
   if (!occupiedBottom) return a;
   const visualH = H * petScaleNow();
-  const minY = occupiedBottom + 6 - (H - visualH);      // 머리 윗부분이 폴더 아래에서 시작하게
+  // v144: 폴더 이름 글자 아래까지 비운다. 이름에 머리가 닿으면 폴더에 겹쳐 보인다.
+  const minY = occupiedBottom + 8 - (H - visualH);      // 머리 윗부분이 폴더 이름 아래에서 시작하게
   const maxY = dockSearchTop() - 42 - H;                // 발+알약이 검색 표시를 가리지 않게
   if (maxY < minY) {
     // 빈 띠가 몸보다 좁으면 폴더를 가리는 쪽보다 검색 표시 쪽으로 붙인다(폴더 겹침이 더 나쁘다).
@@ -791,8 +805,10 @@ function autonomousArea() { return wanderBand(area(), petProtectedRects()); }
 // 자율 이동 시작: 폴더 위쪽에 있으면 폴더를 가로질러 걷지 않고 빈 띠로 한 번에 뛰어내린다.
 function startAutonomousWalk() {
   pickTarget();
+  // v144: 빈 띠 밖에 있으면 조금 위여도 걸어서 폴더를 가로지르지 않고 한 번에 뛰어내린다.
+  const band = autonomousArea();
   if (screenMode() && homePage === 0 && !document.body.classList.contains('folder-open')
-      && st.y < st.ty - 40) {
+      && (st.y < band.minY - 2 || st.y > band.maxY + 2)) {
     st.mode = 'rest'; pet.classList.remove('walking');
     jumpTo(st.tx, st.ty, 46, 460);
     st.until = performance.now() + 460 + restMs();
@@ -4342,8 +4358,9 @@ let dragGhost = null;
 let carryWasBusy = false;
 let carryLast = null;
 function petScaleNow() {
-  // v143: v142에서 1.16으로 키운 몸이 폴더·알약과 더 겹쳐 더 심해졌다. 원래 크기로 돌린다.
-  return 1;
+  // v144: 폴더 아래 빈 띠에 몸과 '텍스트로 말하기' 알약이 함께 들어가게 조금 줄인다.
+  // 원래 크기에서는 빈 띠보다 몸이 커서 폴더 이름이나 검색 표시와 겹칠 수밖에 없었다.
+  return 0.88;
 }
 // 저장된 아이콘 그림이 깨져 있으면 실제 아이콘 그림을 덮지 않게 한다.
 function validIconSrc(src) {
@@ -5439,12 +5456,12 @@ function closeFolder() {
   if (wasOpen && folderReturn) {
     const back = folderReturn;
     folderReturn = null;
-    const a = area();
+    const a = autonomousArea();   // v144: 폴더를 닫고 돌아올 때도 폴더 아래 빈 띠로만 돌아온다
     const bx = clamp(back.x, a.minX, Math.max(a.minX, a.maxX));
     const by = clamp(back.y, a.minY, Math.max(a.minY, a.maxY));
-    // 돌아갈 자리가 독·폴더·위젯을 가리는 자리면 그 자리에 서지 않고 덜 가리는 자리로 간다.
-    if (petCoverScore(bx, by) > 350) { pickTarget(); travelTo(st.tx, st.ty, { noFly: true }); }
-    else travelTo(bx, by, { noFly: true });   // 폴더를 닫을 때 위치가 튀지 않게 걸어/뛰어 돌아간다
+    if (petCoverScore(bx, by) > 350) { pickTarget(); jumpTo(st.tx, st.ty, 46, 460); }
+    else if (st.y < a.minY - 2 || st.y > a.maxY + 2) jumpTo(bx, by, 46, 460);   // 폴더 위를 걸어 가로지르지 않는다
+    else travelTo(bx, by, { noFly: true });
   }
 }
 async function askFolderItemName(folder, item, btn) {
@@ -7878,16 +7895,18 @@ function goHomePage(next, direction = 0) {
   if (homePage === 0 && homeReturnPos) {
     const back = homeReturnPos;
     homeReturnPos = null;
-    const a0 = area();
+    const a0 = autonomousArea();   // v144: 홈으로 돌아올 때도 폴더 아래 빈 띠로만
     const bx = clamp(back.x, a0.minX, Math.max(a0.minX, a0.maxX));
     const by = clamp(back.y, a0.minY, Math.max(a0.minY, a0.maxY));
-    if (petCoverScore(bx, by) > 350) { pickTarget(); travelTo(st.tx, st.ty, { noFly: true }); }
+    if (petCoverScore(bx, by) > 350) { pickTarget(); jumpTo(st.tx, st.ty, 46, 460); }
+    else if (st.y < a0.minY - 2 || st.y > a0.maxY + 2) jumpTo(bx, by, 46, 460);
     else travelTo(bx, by, { noFly: true });
   } else {
-    const a = area();
+    const a = autonomousArea();   // v144: 화면을 옮긴 뒤에도 폴더 아래 빈 띠 가운데로 간다
     const tx = clamp(innerWidth * 0.58, a.minX, a.maxX);
-    const ty = clamp((a.minY + a.maxY) / 2, a.minY, a.maxY);   // 아래쪽 구석이 아니라 가운데로 간다
-    travelTo(tx, ty, { noFly: true });
+    const ty = clamp((a.minY + a.maxY) / 2, a.minY, a.maxY);
+    if (st.y < a.minY - 2 || st.y > a.maxY + 2) jumpTo(tx, ty, 46, 460);
+    else travelTo(tx, ty, { noFly: true });
   }
 }
 let swipeStart = null;
@@ -8378,6 +8397,22 @@ async function checkUpdate(fromReturn = false) {
 }
 checkUpdate();
 document.addEventListener('visibilitychange', (e) => { if (e.isTrusted && !document.hidden) checkUpdate(true); });   // 합성 신호로 새 버전 확인을 돌려 듣기를 끊었다 되살리지 않는다. 돌아온 뒤 확인은 무장을 푼다
+// v144: 홈 화면 앱을 열어 둔 채 새 버전이 올라와도 옛 화면이 계속 보이지 않게,
+// 마이크를 건드리지 않는 가벼운 확인을 주기적으로 한다. 새 버전이 있을 때만 갈아탄다.
+let lastLightUpdateCheckAt = Date.now();
+async function lightUpdateCheck() {
+  if (document.hidden || window.__dongchimiUpdatePending || updateChecking > 0) return;
+  if (Date.now() - lastLightUpdateCheckAt < 20000) return;
+  lastLightUpdateCheckAt = Date.now();
+  try {
+    const html = await (await fetch('index.html?t=' + Date.now(), { cache: 'no-store' })).text();
+    const m = html.match(/app\.js\?v=(\d+)/);
+    if (m && MY_VER && Number(m[1]) > Number(MY_VER)) checkUpdate();
+  } catch { /* 인터넷 없으면 다음 확인 때 다시 본다 */ }
+}
+setInterval(lightUpdateCheck, 45000);
+addEventListener('pageshow', lightUpdateCheck);
+addEventListener('focus', lightUpdateCheck);
 
 // ---------- 음성 점검 (설정) ----------
 // 어디서 막히는지 폰에서 직접 확인: ① 마이크 소리 ② 말을 글자로 ③ 몽글이 목소리
@@ -8482,7 +8517,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   addEventListener('load', async () => {
     try {
       // updateViaCache:'none'이라 서비스 워커 파일 자체는 HTTP 캐시를 거치지 않고 확인한다.
-      const reg = await navigator.serviceWorker.register('sw.js?v=143', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('sw.js?v=144', { updateViaCache: 'none' });
       reg.update().catch(() => {});
     } catch { /* 오프라인 껍데기가 없어도 앱은 그대로 쓴다 */ }
   });
@@ -8553,7 +8588,7 @@ window.__daepaShowSole = () => showSole();
     if (hearing() || st.busy || pending || picking || learning || st.jump || blockTrip || bubble.classList.contains('show')) return;   // 듣기·업무 중에는 하품으로 끊지 않는다
     lastYawnAt = now;
     // 1분 넘게 터치가 없을 때만 아래쪽으로 내려가 하품하며 쉰다. 고유번호는 알리지 않는다.
-    const a = area();
+    const a = autonomousArea();   // v144: 하품하러 내려갈 때도 폴더 아래 빈 띠 안에서만
     const tx = clamp(st.x, a.minX, a.maxX), ty = a.maxY;
     const show = () => { if (Date.now() - lastTouchAt >= 60000) { setFace('sad', 1800); say('하암…', { ms: 2200, speak: false }); } };
     if (Math.hypot(tx - st.x, ty - st.y) < 24) show();

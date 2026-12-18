@@ -1510,3 +1510,7 @@ body.typing #pet, body.keyboard-open #pet { z-index: 2; }
 #guide-pill { z-index: 9 !important; }
 #bubble { z-index: 8; }
 #bubble.hint { max-width: min(168px, calc(100vw - 24px)); }
+
+/* v144: 렉 줄이기. 말풍선도 합성 레이어로 올려 매 프레임 다시 그리지 않게 한다. */
+#bubble { will-change: transform; }
+#guide-pill { box-shadow: none; }
