@@ -30,7 +30,7 @@
   <link rel="apple-touch-icon-precomposed" sizes="180x180" href="icon-180.png">
   <title>동치미</title>
   <meta name="claude:search" content="휴대폰 화면을 돌아다니는 캐릭터가 있는 동치미 앱. 앱 이름을 말하거나 입력하면 루나가 그 아이콘 자리로 가서 앱을 열어 주고, 표정이 여섯 가지로 바뀐다. 은결 고양이 루나가 청록 망토를 입었다. 데스크 펫, 음성 비서와 비슷한 장난감.">
-  <link rel="stylesheet" href="app.css?v=178">
+  <link rel="stylesheet" href="app.css?v=179">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -38,7 +38,7 @@
     // 옛 캐시·서비스 워커가 옛 화면을 주면 새 코드가 안 뜬다.
     // app.js보다 먼저 최신 버전을 확인해 다르면 캐시를 비우고 강제로 새로 받는다(세 번까지).
     (function () {
-      var CURRENT = 178; // v178: 텍스트로 말하기 종료 버튼·토글, 폴더 끌기 렉 줄이기
+      var CURRENT = 179; // v179: 텍스트로 말하기 입력창 바로 위에 빠른 버튼 함께 표시
       // app.js가 이 약속을 보고, 새 버전으로 갈아타는 중이면 옛 코드가 마이크를 켜지 않게 기다린다.
       window.__dongchimiUpdateChecking = true;   // 확인이 끝날 때까지 마이크를 켜지 않는다(주황 점 방지)
       window.__dongchimiUpdateCheck = new Promise(function (resolve) {
@@ -90,7 +90,8 @@
     body.settings-open #quick-actions,body.folder-open #quick-actions,body.sensitive-folder #quick-actions{display:none}
     /* v139: '텍스트로 말하기' 알약을 누르면 자판 입력과 빠른 기능이 함께 나온다.
        자판이 올라와도 빠른 기능이 자판·입력칸 뒤에 숨지 않게 입력칸 위로 올린다. */
-    body.typing #quick-actions.open,body.show-ask #quick-actions.open{display:grid;bottom:calc(var(--keyboard-inset,0px) + 70px)}
+    body.typing #quick-actions.open,body.show-ask #quick-actions.open{display:grid;bottom:calc(var(--keyboard-inset,0px) + 66px)}
+    body:not(.keyboard-open).typing #quick-actions.open,body:not(.keyboard-open).show-ask #quick-actions.open{bottom:calc(env(safe-area-inset-bottom) + 68px)}
     @media (prefers-reduced-motion:reduce){#quick-actions button:active{transform:none}}
 
     /* v155: 저장된 홈 화면 사진이 없어도 폴더·앱 아이콘이 배경 영상 위에 보인다.
@@ -407,6 +408,6 @@
   </section>
 
   <script defer src="bg-video-data.js?v=164"></script>
-  <script type="module" src="app.js?v=178"></script>
+  <script type="module" src="app.js?v=179"></script>
 </body>
 </html>

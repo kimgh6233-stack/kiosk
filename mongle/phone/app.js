@@ -6714,7 +6714,7 @@ document.querySelectorAll('#quick-actions [data-quick], #quick-actions [data-qui
   btn.addEventListener('click', (e) => {
     if (!e.isTrusted) return;
     primeSpeech();
-    setQuickActions(false);
+    if (!btn.hasAttribute('data-quick-search')) setQuickActions(false);
     if (btn.hasAttribute('data-quick-search')) {
       // v131: 검색은 자판으로 원하는 것을 입력하게 연다. 입력하면 그 말을 검색해 도와준다.
       searchAskMode = true;
@@ -6722,6 +6722,7 @@ document.querySelectorAll('#quick-actions [data-quick], #quick-actions [data-qui
       input.setAttribute('enterkeyhint', 'search');
       setFace('listen', 2600);
       hideHintBubble();   // v133: 안내 말풍선이 입력칸을 가리지 않게 먼저 치운다
+      setQuickActions(true);   // v179: 검색 입력창 위에도 빠른 버튼이 함께 보인다
       openAsk();   // 누른 동작 안에서 바로 초점을 줘야 아이폰 자판이 올라온다
       return;
     }
