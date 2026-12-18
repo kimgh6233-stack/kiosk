@@ -54,6 +54,11 @@ const pet = $('#pet');
 const hop = $('#hop');
 const flip = $('#flip');
 const petShadow = pet.querySelector('.shadow');
+// v167: 루나·알약·말풍선은 화면에 하나씩만 둔다. 옛 캐시·복원 과정에서 같은 요소가
+// 겹쳐 생기면 뒤에 생긴 것을 지워 두 마리로 보이지 않게 한다.
+for (const sel of ['#pet', '#guide-pill', '#bubble']) {
+  document.querySelectorAll(sel).forEach((el, i) => { if (i > 0) el.remove(); });
+}
 let facingLeft = false;
 let faceImgActive = false;   // 45도 방향 그림을 쓰는 중인지. 방향 그림은 다시 거울로 뒤집지 않는다
 function setFacing(left) {
@@ -193,6 +198,7 @@ faceImg.onerror = () => {
 faceImgActive = true;
 flip.classList.remove('left');   // 방향 그림과 거울 뒤집기를 겹치지 않는다
 hop.appendChild(faceImg);
+hop.querySelectorAll('img.mongle-img').forEach((el) => { if (el !== faceImg) el.remove(); });   // v167: 루나 그림은 한 장만
 
 // ---------- 설정 (이 폰에만 저장) ----------
 // 저장 공간이 가득 차도 명령과 초기화가 멈추지 않게, 모든 저장은 실패를 삼킨다.
@@ -459,9 +465,9 @@ function quadMoving() {
     if (typeof st === 'undefined' || !st) return false;
     if (st.jump || (typeof blockTrip !== 'undefined' && !!blockTrip)) return true;
     if (st.mode !== 'walk') return false;
-    // 실제로 움직이는 중일 때만 네 발 그림을 쓴다. 멈춰 안내하는데 네 발 앞모습이
-    // 남아 있으면 몸·다리가 떨어져 깨진 것처럼 보인다.
-    return performance.now() - quadLastMovedAt < 420;
+    // v167: 걷는 동안 웅크림·착지로 잠깐 멈춰도 네 발 자세를 유지한다.
+    // 짧은 시간 기준으로 두 발 그림과 오가면 사라졌다 나타나는 것처럼 보인다.
+    return true;
   } catch { return false; }
 }
 function quadImage() {
@@ -484,6 +490,7 @@ function applyPetImage() {
   if (!faceImg) return;
   const quad = quadImage();
   if (quad) {
+    faceImg.classList.add('quad');
     faceImg.dataset.key = quad.key;
     faceImg.style.transform = quad.mirror ? 'scaleX(-1)' : '';
     if (faceImg.getAttribute('src') !== quad.src) faceImg.src = quad.src;
@@ -491,6 +498,7 @@ function applyPetImage() {
     petImageSig = quad.key + (quad.mirror ? '-m' : '');
     return;
   }
+  faceImg.classList.remove('quad');
   const key = currentView === 'front' ? currentFace : currentView;
   const available = Object.keys(FACE_3D).filter((k) => FACE_3D[k] && !brokenFaceKeys.has(k));
   const resolved = resolveViewImage(key, available);
@@ -611,7 +619,7 @@ const HINT_BUBBLE = '저를 두 번 터치하고 말씀해 주세요';
 let hintTimer = null;
 function showHintBubble() {
   clearTimeout(hintTimer);
-  try { if (document.hidden || sensitiveFolderOpen() || overlayOpen() || hearing() || st.busy || pending || picking || learning || scrollDodge.active) return; } catch { return; }
+  try { if (document.hidden || sensitiveFolderOpen() || overlayOpen() || hearing() || st.busy || st.mode === 'walk' || st.jump || pending || picking || learning || scrollDodge.active) return; } catch { return; }   // v167: 이동 중 안내 말풍선이 알약과 겹치지 않게
   // v133: 자판으로 입력하는 동안에는 안내 말풍선이 입력칸 위로 떠오르지 않는다.
   if (document.body.classList.contains('typing') || document.body.classList.contains('show-ask')
       || document.body.classList.contains('keyboard-open')
@@ -1382,7 +1390,7 @@ function tickFrame(now) {
     if (p >= 1) { st.jump = null; landUntil = now + 320; const ls = landSquash(0); sx = ls.sx; sy = ls.sy; j.done(); }
   } else if (now < st.bonk) {
     // 아이콘을 툭 치는 순간
-    lift = -8; sx = 1.12; sy = 0.82;
+    lift = -3; sx = 1.04; sy = 0.94;   // v167: 톡 칠 때 몸이 옆으로 눌려 깨져 보이지 않게
   } else if (!st.jump && !blockTrip && !st.onBlock && alive() && st.mode !== 'walk'
       && now - lastAsideAt > 6000 && now - (st.asideCheckAt || 0) > 450
       && (st.asideCheckAt = now, petCoverScore(st.x, st.y) > (now >= Math.max(placeStayUntil, arriveStayUntil) ? 350 : 1400))) {
@@ -1769,7 +1777,7 @@ function tickFrame(now) {
   lagSway += (swayX - lagSway) * (1 - Math.exp(-6 * dt));
   // v164: 브라우저 화면에서는 몸 눌림·비틀림을 절반 이하로 줄여 몸·다리·꼬리가
   // 떨어져 보이지 않게 한다. 홈 화면 앱의 움직임은 그대로 둔다.
-  const bodyDamp = browserPreview() ? 0.35 : 1;
+  const bodyDamp = (browserPreview() || quadMoving()) ? 0.35 : 1;   // v167: 네 발 이동 중 눌림·비틀림을 줄여 몸이 눕거나 깨져 보이지 않게
   const drawSx = 1 + (sx - 1) * bodyDamp;
   const drawSy = 1 + (sy - 1) * bodyDamp;
   const drawSkew = lagSkew * bodyDamp;
@@ -4220,6 +4228,16 @@ function walkToGround(x, y, run = false, direct = false) {
     g.tx = tx; g.ty = ty; g.total = Math.hypot(tx - st.x, ty - st.y);
     g.pace = directedPace(g.total); st.pace = g.pace; st.run = st.pace === 2;
     g.view = desiredViewIndex(tx - st.x, ty - st.y, VIEWS.indexOf(currentView));
+    // v167: 가는 중 새 폴더·터치가 오면 옛 깡충 끝점까지 먼저 가지 않고,
+    // 지금 자리에서 새 목적지 쪽으로 바로 꺾는다.
+    if (g.hopT0) {
+      const remain = Math.max(0, 1 - (performance.now() - g.hopT0) / Math.max(1, g.hopDur || 1));
+      const dx = tx - st.x, dy = ty - st.y, d = Math.hypot(dx, dy) || 1;
+      const len = Math.min(d, Math.max(18, (g.spec ? g.spec.stride : 40) * remain));
+      g.hx = st.x; g.hy = st.y;
+      g.ex = st.x + dx / d * len; g.ey = st.y + dy / d * len;
+      g.dirX = dx / d; g.dirY = dy / d;
+    }
     g.hops = Math.max(g.hops, 2);   // 출발 가감속을 다시 시작하지 않는다(중간 목적지에서 늦어지지 않게)
     st.turnStepAt = Math.min(st.turnStepAt || 0, performance.now() + turnStepMs());
   } else { st.turnStepAt = performance.now() + turnStepMs(); st.gait = null; }
@@ -5796,7 +5814,9 @@ async function openFolder(folder, tapPt = null) {
     if (isSensitiveName(earlyName)) { pendingDirectListen = null; hideBubble(); disarmWake(); stopAllMic(); }   // 이동이 중간에 끊겨도 예약 듣기가 금융 폴더를 지나 살아남지 않는다
   } catch { /* 이름 확인이 안 되면 열린 뒤 검사에서 멈춘다 */ }
   setFace('happy');
-  await standBy(pt);
+  // v167: 폴더는 루나 도착을 끝까지 기다리지 않고 바로 연다. 루나는 폴더 옆으로
+  // 곧장 가고, 폴더 화면이 렉처럼 늦게 열리는 일을 없앤다.
+  await Promise.race([standBy(pt), new Promise((r) => setTimeout(r, 420))]);
   if (seq !== iconTapSeq) return;
   pauseBgVideo();
   ripple(folder.center.x, folder.center.y);
