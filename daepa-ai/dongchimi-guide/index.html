@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>대파 AI 동치미 안내 · 시험 화면</title>
+<style>
+  :root{--green:#1F4D3A;--ivory:#F7F3EA;--coral:#D9775B;--ink:#1F3A2E;--muted:#5C6B63}
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%;background:var(--ivory);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;-webkit-text-size-adjust:100%}
+  main{max-width:880px;margin:0 auto;padding:56px 22px 200px}
+  .k{font-size:13px;font-weight:700;letter-spacing:.04em;color:var(--coral);margin:0 0 10px}
+  h1{font-size:clamp(28px,6vw,44px);line-height:1.2;margin:0 0 14px;letter-spacing:-.01em}
+  .lead{font-size:16px;line-height:1.7;color:var(--muted);margin:0 0 36px;max-width:34em}
+  .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:28px 32px;margin-bottom:48px}
+  .row h2{font-size:18px;margin:0 0 6px}
+  .row p{margin:0 0 14px;font-size:14.5px;line-height:1.65;color:var(--muted)}
+  .btn{display:inline-block;padding:12px 18px;border-radius:999px;background:var(--green);color:#FFFDF8;text-decoration:none;font-weight:700;font-size:14px;transition:transform .15s ease-out,background-color .15s ease-out}
+  .btn:hover{background:#18402F}.btn:active{transform:scale(.97)}
+  .btn.line{background:transparent;color:var(--green);box-shadow:inset 0 0 0 1.5px rgba(31,77,58,.35)}
+  hr{border:0;height:1px;background:rgba(31,77,58,.12);margin:0 0 28px}
+  .note{font-size:13px;color:var(--muted);line-height:1.7}
+  .note b{color:var(--ink)}
+</style>
+</head>
+<body>
+<main>
+  <p class="k">동치미 내려받기 · 시험 화면</p>
+  <h1>대파 AI 은리가<br>설치를 안내해요</h1>
+  <p class="lead">이 화면은 대파 AI를 시험하는 견본 페이지입니다. 실제 다운로드 사이트에는 두 줄만 넣으면 같은 은리가 나타납니다.</p>
+
+  <div class="row">
+    <div><h2>아이폰</h2><p>Safari로 열고 공유 버튼에서 '홈 화면에 추가'.</p><a class="btn" href="#">아이폰용 열기</a></div>
+    <div><h2>갤럭시</h2><p>설치 파일을 내려받아 열기.</p><a class="btn line" href="#">내려받기</a></div>
+  </div>
+  <hr>
+  <p class="note" id="faq">
+    <b>은리와 놀아 보기</b><br>
+    한 번 터치: 반응 · 두 번 터치: 듣기 · 누른 채 끌기: 들어 올리기("놔 줘요!") · 놓기: 어질어질<br>
+    몸 아래 알약: 바로가기 · 텍스트로 말하기
+  </p>
+</main>
+
+<!-- 1) 훈련 설정 → 2) 엔진 순서로 넣기 -->
+<script src="guide-config.js"></script>
+<script src="daepa-dongchimi.js" defer></script>
+</body>
+</html>

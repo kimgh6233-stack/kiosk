@@ -1,0 +1,439 @@
+/*
+ * 대파 AI · 동치미 안내 (daepa-dongchimi.js)
+ * 동치미 디자인(은리 후드 토끼) 대파 AI가 화면 안에서 살아 움직이는 안내 도우미.
+ *
+ * 하는 일
+ *  - 화면 안을 스스로 걸어 다님 (화면 밖으로 나가지 않음)
+ *  - 한 번 찌르면(터치) 반응, 두 번 터치하면 서서 들음(음성 인식이 되는 브라우저만)
+ *  - 누른 채 끌면 들어 올려짐 → "놔 줘요!", 놓으면 털썩 → 어질어질
+ *  - 몸 아래 "바로가기 · 텍스트로 말하기" 알약과 머리 위 말풍선이 몸에 붙어 따라다님
+ *  - guide-config.js 의 질문·답(FAQ)으로 안내 (외부 서버·API 키 없이 이 파일만으로 동작)
+ *
+ * 비밀번호·API 키·개인정보를 이 파일이나 설정에 넣지 마세요.
+ */
+(function () {
+  "use strict";
+  if (window.DaepaDongchimi) return;
+
+  var script = document.currentScript;
+  var BASE = script ? script.src.replace(/[^\/]*$/, "") : "";
+  var reduced = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var FACES = ["idle", "happy", "think", "listen", "surprised", "sad"];
+
+  var DEFAULTS = {
+    name: "은리",
+    size: 118,                 // 캐릭터 키(px)
+    assets: BASE + "assets/",  // 표정 그림 폴더
+    greet: "안녕하세요! 동치미 설치를 도와드릴게요",
+    pokeLines: ["앗, 간지러워요!", "저 여기 있어요!", "무엇을 도와드릴까요?", "헤헤, 반가워요"],
+    liftLines: ["놔 줘요!", "으앗, 높아요!", "내려 주세요~"],
+    dizzyLines: ["어질어질…", "빙글빙글 돌아요…"],
+    listenLine: "듣고 있어요. 말씀해 주세요",
+    noMicLine: "이 브라우저는 음성 듣기가 안 돼요. 글로 적어 주세요",
+    fallback: "그 질문은 아직 배우는 중이에요. 바로가기에서 골라 보시겠어요?",
+    shortcuts: [],             // [{label, href, note}]
+    faq: [],                   // [{keys:[...], answer, href, hrefLabel}]
+    zIndex: 2147482000,
+    container: null            // 넣을 상자(없으면 화면 전체)
+  };
+
+  var CSS = [
+    ":host{all:initial}",
+    "*{box-sizing:border-box}",
+    ".ai{position:fixed;left:0;top:0;width:var(--w);height:var(--h);touch-action:none;user-select:none;-webkit-user-select:none;",
+    " -webkit-tap-highlight-color:transparent;will-change:transform;font-family:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif}",
+    ".ai.inbox{position:absolute}",
+    ".fig{position:absolute;inset:0;transform-origin:50% 93%;cursor:grab}",
+    ".ai.held .fig{cursor:grabbing}",
+    ".fig img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;-webkit-user-drag:none;transition:opacity .15s ease-out}",
+    ".fig img.prev{opacity:0}.fig img.prev.show{opacity:1;transition:none}",
+    ".shadow{position:absolute;left:30%;right:30%;bottom:5%;height:8%;border-radius:50%;background:rgba(31,77,58,.22);filter:blur(2px);transform-origin:50% 50%}",
+    ".ring{position:absolute;left:24%;right:24%;bottom:4%;height:9%;border-radius:50%;border:2px solid #D9775B;opacity:0}",
+    ".ai.listen .ring{animation:ring 1.4s ease-out infinite}",
+    "@keyframes ring{0%{transform:scale(.8);opacity:.9}100%{transform:scale(1.35);opacity:0}}",
+    ".stars{position:absolute;left:50%;top:6%;width:56%;height:16%;transform:translateX(-50%);pointer-events:none;opacity:0;transition:opacity .2s ease-out}",
+    ".ai.dizzy .stars{opacity:1}",
+    ".stars i{position:absolute;left:50%;top:50%;width:12px;height:12px;margin:-6px;color:#E8B04A;font:normal 12px/12px serif;text-align:center}",
+    ".stars i:before{content:'\\2605'}",
+    // 말풍선: 머리 위
+    ".bubble{position:absolute;left:50%;bottom:calc(100% - 4px);transform:translate(-50%,4px);opacity:0;pointer-events:none;",
+    " width:max-content;max-width:min(240px,calc(100vw - 16px));padding:8px 13px;border-radius:15px;background:#FFFDF8;color:#1F3A2E;",
+    " font-size:13.5px;line-height:1.5;font-weight:600;text-align:center;word-break:keep-all;box-shadow:0 5px 16px rgba(20,40,30,.16);",
+    " transition:opacity .2s ease-out,transform .2s ease-out}",
+    ".bubble:after{content:'';position:absolute;top:100%;left:calc(50% - var(--bx,0px));margin-left:-6px;border:6px solid transparent;border-top-color:#FFFDF8}",
+    ".bubble.on{opacity:1;transform:translate(-50%,0)}",
+    ".bubble.below{bottom:auto;top:calc(100% + 44px)}",
+    ".bubble.below:after{top:auto;bottom:100%;border-top-color:transparent;border-bottom-color:#FFFDF8}",
+    // 몸 아래 알약
+    ".pills{position:absolute;left:50%;top:calc(100% - 8px);display:flex;gap:6px;transform:translateX(-50%);white-space:nowrap;transition:opacity .2s ease-out}",
+    ".ai.held .pills{opacity:0;pointer-events:none}",
+    ".ai.dizzy .pills{opacity:.35;pointer-events:none}",
+    ".pill{appearance:none;border:1px solid rgba(31,77,58,.18);background:#FFFDF8;color:#1F4D3A;font:600 12.5px/1 inherit;",
+    " padding:8px 12px;border-radius:999px;box-shadow:0 3px 10px rgba(20,40,30,.12);cursor:pointer;transition:transform .15s ease-out,background-color .15s ease-out}",
+    ".pill:hover{background:#F3EEE2}.pill:active{transform:scale(.96)}",
+    ".pill:focus-visible{outline:2px solid #D9775B;outline-offset:2px}",
+    ".pill b{display:inline-block;width:6px;height:6px;margin:0 6px 1px 0;border-radius:50%;background:#D9775B;vertical-align:middle}",
+    ".pill.go{background:#1F4D3A;color:#FFFDF8;border-color:#1F4D3A}",
+    // 아래에서 올라오는 시트 (바로가기 / 텍스트로 말하기)
+    ".veil{position:fixed;inset:0;background:rgba(20,30,25,.28);opacity:0;pointer-events:none;transition:opacity .2s ease-out}",
+    ".veil.on{opacity:1;pointer-events:auto}",
+    ".sheet{position:fixed;left:50%;bottom:0;width:min(440px,100vw);max-height:70vh;overflow:auto;transform:translate(-50%,104%);",
+    " background:#FBF8F1;border-radius:20px 20px 0 0;padding:10px 18px calc(18px + env(safe-area-inset-bottom));color:#1F3A2E;",
+    " font-family:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;box-shadow:0 -8px 30px rgba(20,40,30,.18);",
+    " transition:transform .22s ease-out}",
+    ".sheet.on{transform:translate(-50%,0)}",
+    ".grab{width:38px;height:4px;border-radius:4px;background:rgba(31,77,58,.2);margin:0 auto 12px}",
+    ".sheet h2{margin:0 0 2px;font-size:17px;font-weight:700}",
+    ".sheet p.sub{margin:0 0 14px;font-size:13px;color:#5C6B63}",
+    ".list{display:flex;flex-direction:column;gap:2px}",
+    ".list a{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 4px;border-bottom:1px solid rgba(31,77,58,.09);",
+    " color:#1F3A2E;text-decoration:none;font-size:15px;font-weight:600;transition:color .15s ease-out}",
+    ".list a:hover{color:#D9775B}.list a small{display:block;margin-top:2px;font-size:12.5px;font-weight:500;color:#6B786F}",
+    ".list a:after{content:'\\203A';font-size:20px;color:#9AA79F}",
+    "form{display:flex;gap:8px}",
+    "input{flex:1;min-width:0;font:500 15px/1.4 inherit;padding:11px 13px;border-radius:12px;border:1px solid rgba(31,77,58,.2);background:#fff;color:#1F3A2E}",
+    "input:focus{outline:2px solid rgba(217,119,91,.55);outline-offset:1px}",
+    "button.send{appearance:none;border:0;border-radius:12px;padding:0 16px;background:#1F4D3A;color:#FFFDF8;font:700 14px/1 inherit;cursor:pointer;transition:transform .15s ease-out}",
+    "button.send:active{transform:scale(.96)}",
+    ".chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}",
+    ".chips button{appearance:none;border:1px solid rgba(31,77,58,.16);background:#fff;color:#1F4D3A;border-radius:999px;padding:7px 11px;font:600 12.5px/1 inherit;cursor:pointer}",
+    "@media (prefers-reduced-motion:reduce){.ai.listen .ring{animation:none;opacity:.8}.sheet,.veil,.bubble{transition:none}}"
+  ].join("");
+
+  function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+  function now() { return performance.now(); }
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function safeHref(h) { h = String(h || "").trim(); return /^(https?:|\/|\.\/|\.\.\/|#|mailto:|tel:)/i.test(h) && !/^javascript:/i.test(h) ? h : "#"; }
+  function norm(s) { return String(s || "").toLowerCase().replace(/\s+/g, ""); }
+
+  function Guide(cfg) {
+    var o = {}, k; for (k in DEFAULTS) o[k] = DEFAULTS[k]; for (k in cfg || {}) o[k] = cfg[k];
+    this.o = o; this.box = o.container ? (typeof o.container === "string" ? document.querySelector(o.container) : o.container) : null;
+    this.H = Math.round(o.size * 512 / 440); this.W = this.H;
+    this.build(); this.loop();
+  }
+
+  Guide.prototype.vw = function () { return this.box ? this.box.clientWidth : window.innerWidth; };
+  Guide.prototype.vh = function () { return this.box ? this.box.clientHeight : window.innerHeight; };
+
+  Guide.prototype.build = function () {
+    var self = this, o = this.o;
+    var host = el("div"); host.setAttribute("data-daepa-guide", "dongchimi");
+    var root = host.attachShadow ? host.attachShadow({ mode: "open" }) : host;
+    root.appendChild(el("style", null, CSS));
+
+    var ai = el("div", "ai" + (this.box ? " inbox" : ""));
+    ai.style.setProperty("--w", this.W + "px"); ai.style.setProperty("--h", this.H + "px"); ai.style.zIndex = o.zIndex;
+    var fig = el("div", "fig"); fig.setAttribute("role", "button"); fig.tabIndex = 0;
+    fig.setAttribute("aria-label", "대파 AI " + o.name + ". 한 번 누르면 반응, 두 번 누르면 들어요, 끌면 들어 올려요");
+    var shadow = el("div", "shadow"), ring = el("div", "ring"), stars = el("div", "stars", "<i></i><i></i><i></i>");
+    var prev = el("img", "prev"); prev.alt = "";
+    var img = el("img", "body"); img.alt = ""; img.draggable = false;
+    fig.appendChild(shadow); fig.appendChild(ring); fig.appendChild(prev); fig.appendChild(img); fig.appendChild(stars);
+    var bubble = el("div", "bubble"); bubble.setAttribute("role", "status"); bubble.setAttribute("aria-live", "polite");
+    var pills = el("div", "pills");
+    var pGo = el("button", "pill", "<b></b>바로가기"); pGo.type = "button";
+    var pTalk = el("button", "pill", "텍스트로 말하기"); pTalk.type = "button";
+    var pOpen = el("button", "pill go", "열기"); pOpen.type = "button"; pOpen.style.display = "none";
+    pills.appendChild(pGo); pills.appendChild(pTalk); pills.appendChild(pOpen);
+    ai.appendChild(fig); ai.appendChild(bubble); ai.appendChild(pills);
+
+    var veil = el("div", "veil"); veil.style.zIndex = o.zIndex + 1;
+    var sheet = el("div", "sheet"); sheet.style.zIndex = o.zIndex + 2; sheet.setAttribute("role", "dialog"); sheet.setAttribute("aria-modal", "true");
+    root.appendChild(ai); root.appendChild(veil); root.appendChild(sheet);
+    (this.box || document.body).appendChild(host);
+
+    this.host = host; this.root = root; this.ai = ai; this.fig = fig; this.img = img; this.prev = prev;
+    this.shadowEl = shadow; this.stars = stars.children; this.bubble = bubble; this.pills = pills; this.pOpen = pOpen;
+    this.veil = veil; this.sheet = sheet;
+
+    // 표정 그림 미리 받기
+    this.src = {};
+    FACES.forEach(function (f) { var im = new Image(); im.src = o.assets + f + ".webp"; self.src[f] = im.src; });
+
+    var vw = this.vw(), vh = this.vh();
+    this.s = {
+      x: o.x != null ? o.x : vw - this.W - 16, y: o.y != null ? o.y : vh - this.H - 64,
+      vx: 0, vy: 0, tx: null, ty: null, state: "rest", until: now() + 1600, face: "idle",
+      phase: 0, tilt: 0, tiltV: 0, lift: 0, squash: 1, prevT: now()
+    };
+    this.setFace("idle");
+
+    // 터치 처리: 탭(찌르기)·두 번 탭(듣기)·끌기(들어 올리기)
+    var down = null, lastTap = 0, tapTimer = 0;
+    fig.addEventListener("pointerdown", function (e) {
+      if (e.button > 0) return;
+      e.preventDefault(); fig.setPointerCapture && fig.setPointerCapture(e.pointerId);
+      var r = self.ai.getBoundingClientRect();
+      down = { id: e.pointerId, x: e.clientX, y: e.clientY, t: now(), ox: e.clientX - r.left, oy: e.clientY - r.top, moved: false, lastX: e.clientX, lastT: now() };
+      down.hold = setTimeout(function () { if (down && !down.moved) self.pickUp(); }, 480); // 꾹 누르면 들어 올림
+    });
+    fig.addEventListener("pointermove", function (e) {
+      if (!down || e.pointerId !== down.id) return;
+      var dx = e.clientX - down.x, dy = e.clientY - down.y;
+      if (!down.moved && dx * dx + dy * dy > 64) { down.moved = true; clearTimeout(down.hold); if (self.s.state !== "held") self.pickUp(); }
+      if (self.s.state === "held") {
+        var t = now(), dt = Math.max(1, t - down.lastT);
+        var vx = (e.clientX - down.lastX) / dt * 16; down.lastX = e.clientX; down.lastT = t;
+        self.s.tiltV += -vx * 0.9; // 끄는 방향 반대로 몸이 흔들림
+        var b = self.boxOffset();
+        self.s.x = e.clientX - b.left - down.ox; self.s.y = e.clientY - b.top - down.oy; self.clamp();
+      }
+    });
+    function up(e) {
+      if (!down || e.pointerId !== down.id) return;
+      clearTimeout(down.hold);
+      var wasHeld = self.s.state === "held", quick = !down.moved && now() - down.t < 450;
+      down = null;
+      if (wasHeld) { self.drop(); return; }
+      if (!quick) return;
+      var t = now();
+      if (t - lastTap < 320) { clearTimeout(tapTimer); lastTap = 0; self.listen(); }
+      else { lastTap = t; tapTimer = setTimeout(function () { self.poke(); }, 320); }
+    }
+    fig.addEventListener("pointerup", up); fig.addEventListener("pointercancel", up);
+    fig.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); self.poke(); } });
+    fig.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+    pGo.addEventListener("click", function () { self.openShortcuts(); });
+    pTalk.addEventListener("click", function () { self.openTalk(); });
+    pOpen.addEventListener("click", function () { var h = pOpen.getAttribute("data-href"); if (h && h !== "#") location.href = h; });
+    veil.addEventListener("click", function () { self.closeSheet(); });
+    root.addEventListener("keydown", function (e) { if (e.key === "Escape") self.closeSheet(); });
+    window.addEventListener("resize", function () { self.clamp(); });
+
+    if (o.greet) setTimeout(function () { self.say(o.greet, 3200); self.setFace("happy", 1600); }, 700);
+  };
+
+  Guide.prototype.boxOffset = function () { return this.box ? this.box.getBoundingClientRect() : { left: 0, top: 0 }; };
+
+  Guide.prototype.setFace = function (f, ms) {
+    var self = this; if (!this.src[f]) f = "idle";
+    clearTimeout(this._ft);
+    if (ms) this._ft = setTimeout(function () { if (self.s.state !== "held" && self.s.state !== "listen") self.setFace("idle"); }, ms);
+    if (this.s.face === f && this.img.getAttribute("src")) return;
+    var old = this.img.getAttribute("src");
+    if (old && !reduced) { var p = this.prev; p.src = old; p.className = "prev show"; void p.offsetWidth; p.className = "prev"; }
+    this.img.src = this.src[f]; this.s.face = f;
+  };
+
+  // 말풍선 (머리 위에 붙어 따라다님, 화면 가장자리에서는 안쪽으로 밀림)
+  Guide.prototype.say = function (text, ms) {
+    var b = this.bubble; b.textContent = text; b.classList.add("on"); this.fit();
+    clearTimeout(this._bt); this._bt = setTimeout(function () { b.classList.remove("on"); }, ms || 2800);
+  };
+
+  Guide.prototype.fit = function () {
+    var vw = this.vw(), s = this.s, cx = s.x + this.W / 2, pad = 8;
+    var b = this.bubble, bw = b.offsetWidth, bh = b.offsetHeight;
+    var left = Math.max(pad, Math.min(cx - bw / 2, vw - bw - pad)), sh = left - (cx - bw / 2);
+    b.style.marginLeft = sh.toFixed(1) + "px";
+    b.style.setProperty("--bx", Math.max(-bw / 2 + 14, Math.min(bw / 2 - 14, sh)).toFixed(1) + "px");
+    b.classList.toggle("below", s.y + this.H * 0.07 < bh + 10);
+    var p = this.pills, pw = p.offsetWidth;
+    var pl = Math.max(pad, Math.min(cx - pw / 2, vw - pw - pad));
+    p.style.marginLeft = (pl - (cx - pw / 2)).toFixed(1) + "px";
+  };
+
+  // 화면 밖으로 나가지 않게 (알약까지 포함)
+  Guide.prototype.clamp = function () {
+    var s = this.s, vw = this.vw(), vh = this.vh();
+    s.x = Math.max(-this.W * 0.2, Math.min(s.x, vw - this.W * 0.8));
+    s.y = Math.max(-this.H * 0.05, Math.min(s.y, vh - this.H - 44));
+  };
+
+  Guide.prototype.poke = function () {
+    if (this.s.state === "held" || this.s.state === "dizzy") return;
+    var s = this.s; s.tx = null; s.vx = s.vy = 0; s.state = "rest"; s.until = now() + 2200;
+    this.setFace("surprised"); var self = this;
+    setTimeout(function () { if (self.s.state === "rest") self.setFace("happy", 1400); }, 280);
+    this.jump(9, 260);
+    this.say(pick(this.o.pokeLines), 2400);
+  };
+
+  Guide.prototype.jump = function (h, ms) { this._jump = { t0: now(), h: h, ms: ms }; };
+
+  Guide.prototype.pickUp = function () {
+    this.stopListen(); this.closeSheet();
+    var s = this.s; s.state = "held"; s.tx = null; s.vx = s.vy = 0;
+    this.ai.classList.add("held"); this.ai.classList.remove("dizzy");
+    this.setFace("surprised"); this.say(pick(this.o.liftLines), 60000);
+    var self = this; clearInterval(this._lt);
+    this._lt = setInterval(function () { if (self.s.state === "held") self.say(pick(self.o.liftLines), 60000); }, 1800);
+  };
+
+  // 놓으면 털썩 내려앉고 어질어질
+  Guide.prototype.drop = function () {
+    clearInterval(this._lt);
+    var s = this.s; this.ai.classList.remove("held");
+    s.state = "fall"; s.fallV = 0; s.floor = Math.min(this.vh() - this.H - 44, s.y + Math.max(0, Math.min(90, this.vh() - this.H - 44 - s.y)));
+    this.bubble.classList.remove("on");
+  };
+
+  Guide.prototype.dizzy = function () {
+    var s = this.s, self = this; s.state = "dizzy"; s.until = now() + 2400;
+    this.ai.classList.add("dizzy"); this.setFace("sad"); this.say(pick(this.o.dizzyLines), 2200);
+    setTimeout(function () {
+      self.ai.classList.remove("dizzy");
+      if (self.s.state === "dizzy") { self.s.state = "rest"; self.s.until = now() + 1200; self.setFace("happy", 1200); self.say("휴, 이제 괜찮아요!", 1800); }
+    }, 2400);
+  };
+
+  // 두 번 터치: 그 자리에 서서 듣기
+  Guide.prototype.listen = function () {
+    var self = this, s = this.s, SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (s.state === "held") return;
+    if (!SR) { this.say(this.o.noMicLine, 2600); this.openTalk(); return; }
+    this.stopListen(); s.state = "listen"; s.tx = null; s.vx = s.vy = 0;
+    this.ai.classList.add("listen"); this.setFace("listen"); this.say(this.o.listenLine, 12000);
+    var rec; try { rec = new SR(); } catch (e) { this.stopListen(); this.openTalk(); return; }
+    this._rec = rec; rec.lang = "ko-KR"; rec.interimResults = false; rec.maxAlternatives = 1;
+    var heard = false;
+    rec.onresult = function (e) { heard = true; var t = e.results[0][0].transcript; self.stopListen(); self.ask(t); };
+    rec.onerror = function () { if (!heard) { self.stopListen(); self.say("잘 못 들었어요. 한 번 더 두 번 눌러 주세요", 2600); self.setFace("sad", 1600); } };
+    rec.onend = function () { if (!heard && self.s.state === "listen") { self.stopListen(); self.say("괜찮아요, 천천히 말씀하세요", 2400); } };
+    try { rec.start(); } catch (e) { this.stopListen(); this.openTalk(); }
+  };
+
+  Guide.prototype.stopListen = function () {
+    if (this._rec) { try { this._rec.abort(); } catch (e) {} this._rec = null; }
+    this.ai.classList.remove("listen");
+    if (this.s.state === "listen") { this.s.state = "rest"; this.s.until = now() + 1500; this.setFace("idle"); }
+  };
+
+  // 질문에 답하기: guide-config.js 의 faq 키워드로 고른다 (지어내지 않음, 없으면 fallback)
+  Guide.prototype.ask = function (text) {
+    var q = norm(text), best = null, score = 0, self = this;
+    (this.o.faq || []).forEach(function (f) {
+      var sc = 0; (f.keys || []).forEach(function (k) { if (q.indexOf(norm(k)) >= 0) sc += norm(k).length; });
+      if (sc > score) { score = sc; best = f; }
+    });
+    this.s.state = "rest"; this.s.tx = null; this.s.until = now() + 6000;
+    this.setFace("think"); this.say("음…", 900);
+    setTimeout(function () {
+      var p = self.pOpen;
+      if (best) {
+        self.setFace("happy", 2400); self.say(best.answer, Math.max(3200, best.answer.length * 110));
+        if (best.href) { p.setAttribute("data-href", safeHref(best.href)); p.textContent = best.hrefLabel || "열기"; p.style.display = ""; clearTimeout(self._pt); self._pt = setTimeout(function () { p.style.display = "none"; self.fit(); }, 12000); }
+        else p.style.display = "none";
+      } else { self.setFace("think", 2400); self.say(self.o.fallback, 3600); p.style.display = "none"; }
+      self.fit();
+    }, 650);
+  };
+
+  Guide.prototype.openSheet = function (html, label) {
+    var sh = this.sheet; sh.innerHTML = '<div class="grab"></div>' + html; sh.setAttribute("aria-label", label);
+    this.veil.classList.add("on"); sh.classList.add("on"); this._sheet = true; this.bubble.classList.remove("on");
+    this.s.state = "rest"; this.s.tx = null; this.s.vx = this.s.vy = 0; this.s.until = now() + 60000;
+  };
+  Guide.prototype.closeSheet = function () {
+    if (!this._sheet) return; this._sheet = false;
+    this.veil.classList.remove("on"); this.sheet.classList.remove("on");
+    this.s.until = now() + 1500;
+  };
+
+  Guide.prototype.openShortcuts = function () {
+    var items = (this.o.shortcuts || []).map(function (c) {
+      return '<a href="' + esc(safeHref(c.href)) + '"><span>' + esc(c.label) + (c.note ? "<small>" + esc(c.note) + "</small>" : "") + "</span></a>";
+    }).join("");
+    this.openSheet("<h2>바로가기</h2><p class=\"sub\">" + esc(this.o.name) + "가 안내해 드릴게요</p><div class=\"list\">" +
+      (items || '<p class="sub">아직 등록된 바로가기가 없어요</p>') + "</div>", "바로가기");
+    this.setFace("happy", 1500);
+  };
+
+  Guide.prototype.openTalk = function () {
+    var self = this;
+    var chips = (this.o.faq || []).slice(0, 4).map(function (f, i) { return '<button type="button" data-i="' + i + '">' + esc(f.chip || f.keys[0]) + "</button>"; }).join("");
+    this.openSheet("<h2>텍스트로 말하기</h2><p class=\"sub\">궁금한 것을 적어 주세요</p>" +
+      '<form><input type="text" enterkeyhint="send" placeholder="예: 아이폰에 설치하려면?" aria-label="질문 입력" maxlength="120"><button class="send" type="submit">보내기</button></form>' +
+      (chips ? '<div class="chips">' + chips + "</div>" : ""), "텍스트로 말하기");
+    var f = this.sheet.querySelector("form"), inp = this.sheet.querySelector("input");
+    f.addEventListener("submit", function (e) { e.preventDefault(); var t = inp.value.trim(); if (!t) return; self.closeSheet(); self.ask(t); });
+    Array.prototype.forEach.call(this.sheet.querySelectorAll(".chips button"), function (b) {
+      b.addEventListener("click", function () { var it = self.o.faq[+b.getAttribute("data-i")]; self.closeSheet(); self.ask((it.keys || []).join(" ")); });
+    });
+    setTimeout(function () { try { inp.focus({ preventScroll: true }); } catch (e) {} }, 240);
+  };
+
+  // 스스로 걷기: 가까운 곳으로 휘어 걷고, 쉬고, 두리번
+  Guide.prototype.wander = function () {
+    var s = this.s, vw = this.vw(), vh = this.vh();
+    if (reduced || this._sheet) { s.until = now() + 8000; return; }
+    var r = Math.random();
+    if (r < 0.6) {
+      var reach = Math.max(90, Math.min(vw, vh) * 0.35), a = Math.random() * Math.PI * 2, d = reach * (0.4 + Math.random() * 0.6);
+      s.tx = Math.max(8, Math.min(vw - this.W - 8, s.x + Math.cos(a) * d));
+      s.ty = Math.max(this.H * 0.2, Math.min(vh - this.H - 52, s.y + Math.sin(a) * d * 0.6));
+      s.state = "walk";
+    } else if (r < 0.8) { this.setFace("think", 2000); s.until = now() + 2600; }
+    else { s.until = now() + 2000 + Math.random() * 2500; }
+  };
+
+  Guide.prototype.loop = function () {
+    var self = this;
+    var tick = function () { if (self.dead) return; self.step(); requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  };
+
+  Guide.prototype.step = function () {
+    var s = this.s, t = now(), dt = Math.min(0.05, (t - s.prevT) / 1000); s.prevT = t;
+    var lift = 0, tilt = 0, sq = 1, speed = 70;
+
+    if (s.state === "walk" && s.tx != null) {
+      var dx = s.tx - s.x, dy = s.ty - s.y, d = Math.sqrt(dx * dx + dy * dy);
+      var want = speed * Math.min(1, d / 60), ux = d ? dx / d : 0, uy = d ? dy / d : 0;
+      s.vx += (ux * want - s.vx) * Math.min(1, dt * 4); s.vy += (uy * want - s.vy) * Math.min(1, dt * 4);
+      s.x += s.vx * dt; s.y += s.vy * dt;
+      var v = Math.sqrt(s.vx * s.vx + s.vy * s.vy); s.phase += v * dt / 26;
+      if (d < 2) { s.state = "rest"; s.tx = null; s.vx = s.vy = 0; s.until = t + 2400 + Math.random() * 3500; }
+      if (!reduced) { var k = Math.min(1, v / speed), p = (s.phase * 0.5) % 1; lift = Math.sin(p * Math.PI) * 7 * k; tilt = Math.sin(s.phase * Math.PI) * 3 * k + s.vx / speed * 3; sq = 1 - (p < 0.1 || p > 0.9 ? 0.04 : 0) * k; }
+    } else if (s.state === "held") {
+      // 들려 있을 때: 흔들리는 추처럼 기울었다 돌아옴 + 발버둥
+      s.tiltV += (-s.tilt * 60 - s.tiltV * 7) * dt; s.tilt += s.tiltV * dt; s.tilt = Math.max(-28, Math.min(28, s.tilt));
+      tilt = s.tilt + (reduced ? 0 : Math.sin(t / 90) * 2.5); lift = 0;
+    } else if (s.state === "fall") {
+      s.fallV += 2400 * dt; s.y += s.fallV * dt;
+      if (s.y >= s.floor) { s.y = s.floor; s.state = "land"; s.landT = t; }
+      tilt = s.tilt *= 0.9;
+    } else if (s.state === "land") {
+      var e = (t - s.landT) / 220; sq = 1 - 0.14 * Math.sin(Math.min(1, e) * Math.PI);
+      if (e >= 1) this.dizzy();
+    } else if (s.state === "dizzy") {
+      var w = (t / 1000) * 6; tilt = reduced ? 0 : Math.sin(w) * 7; lift = 0;
+      for (var i = 0; i < this.stars.length; i++) {
+        var a = w * 0.9 + i * 2.094, st = this.stars[i];
+        st.style.transform = "translate(" + (Math.cos(a) * 30).toFixed(1) + "px," + (Math.sin(a) * 8).toFixed(1) + "px)";
+        st.style.opacity = (0.55 + 0.45 * Math.sin(a)).toFixed(2);
+      }
+    } else {
+      if ((s.state === "rest") && t > s.until && !this._sheet) this.wander();
+      if (!reduced) sq = 1 + Math.sin(t / 900) * 0.012; // 숨쉬기
+      s.tilt *= 0.9;
+    }
+    if (this._jump) { var j = (t - this._jump.t0) / this._jump.ms; if (j >= 1) this._jump = null; else lift += Math.sin(j * Math.PI) * this._jump.h; }
+
+    this.clamp();
+    this.fig.style.transform = "translateY(" + (-lift).toFixed(1) + "px) rotate(" + tilt.toFixed(2) + "deg) scale(" + (2 - sq).toFixed(3) + "," + sq.toFixed(3) + ")";
+    this.shadowEl.style.transform = "translateY(" + lift.toFixed(1) + "px) scale(" + Math.max(0.5, 1 - lift / 40).toFixed(3) + ")";
+    this.shadowEl.style.opacity = s.state === "held" ? "0" : "1";
+    this.ai.style.transform = "translate(" + s.x.toFixed(1) + "px," + s.y.toFixed(1) + "px)";
+    this.fit();
+  };
+
+  Guide.prototype.hide = function () { this.host.style.display = "none"; };
+  Guide.prototype.show = function () { this.host.style.display = ""; };
+  Guide.prototype.remove = function () { this.dead = true; this.stopListen(); this.host.remove(); };
+
+  var current = null;
+  window.DaepaDongchimi = {
+    start: function (cfg) { if (current) current.remove(); current = new Guide(cfg || window.DONGCHIMI_GUIDE || {}); return current; },
+    get: function () { return current; }
+  };
+
+  // 설정(window.DONGCHIMI_GUIDE)이 있으면 자동 시작. 자동 시작을 끄려면 script 태그에 data-manual
+  if (!(script && script.hasAttribute("data-manual"))) {
+    var go = function () { window.DaepaDongchimi.start(window.DONGCHIMI_GUIDE || {}); };
+    if (document.body) go(); else document.addEventListener("DOMContentLoaded", go);
+  }
+})();
