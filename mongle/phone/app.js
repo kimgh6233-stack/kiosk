@@ -1,10 +1,10 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, parseDailyChat, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, nearbyTransitUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=148';
-import { FACE_3D } from './faces3d.js?v=148';
+import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, parseDailyChat, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, nearbyTransitUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=150';
+import { FACE_3D } from './faces3d.js?v=150';
 
 // 공통 대파 AI 모델: 루나와 은리는 같은 움직임·표정·자율 행동을 쓰고,
 // 대표 캐릭터는 루나(은결 고양이)·고유번호 000001이다.
-const VER = '147';            // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
+const VER = '150';            // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
 let lastErrorToastAt = 0;
 function showToast(message, ms = 4200) {
   try {
@@ -1328,9 +1328,10 @@ function tickFrame(now) {
       // 웅크림이 차오르고 몸이 도는 쪽으로 기운다(위치는 땅에 고정, 미끄러지지 않는다).
       st.vx = 0; st.vy = 0; st.speed = 0;
       const p = clamp(1 - (st.turnStepAt - now) / turnStepMs(), 0, 1);
-      lift = -1.6 * p; sx *= 1 + 0.06 * p; sy *= 1 - 0.09 * p;
-      bodyTilt += Math.sign(turn) * (2.6 + 1.6 * p);
-      swayX += Math.sign(turn) * 1.2;
+      // v150: 돌 때 몸을 눌리고 기울이면 터치에 뒤로 밀렸다 앞으로 나가는 것처럼 보인다. 눌림·기울임을 아주 작게만 둔다.
+      lift = -0.5 * p; sx *= 1 + 0.018 * p; sy *= 1 - 0.028 * p;
+      bodyTilt += Math.sign(turn) * (0.8 + 0.5 * p);
+      swayX += Math.sign(turn) * 0.35;
     } else {
       // 마지막 한 칸(또는 다 돈 뒤): 도는 동안 웅크리며 천천히 출발한다.
       // 공중 전진은 아래에서 방향이 다 맞은 뒤에만 시작하므로 뒤로 걷지 않는다.
@@ -1385,8 +1386,8 @@ function tickFrame(now) {
         const crouchEnd = sp.crouch, airEnd = sp.crouch + sp.air, landEnd = airEnd + (1 - airEnd) * 0.62;
         if (p < crouchEnd) {                          // 웅크리기: 땅에 붙어 위치 고정, 다리·몸 눌림은 단계별
           const q = p / crouchEnd, e = q * q * (3 - 2 * q);
-          lift = -(1.4 + sp.squash * 6) * e;
-          sy *= 1 - sp.squash * e; sx *= 1 + sp.squash * 0.72 * e;
+          lift = -(0.6 + sp.squash * 2.4) * e;   // v150: 웅크림 눌림이 크면 뒤로 밀린 것처럼 보인다
+          sy *= 1 - sp.squash * 0.42 * e; sx *= 1 + sp.squash * 0.3 * e;
           bodyTilt += g.dirX * sp.tilt * 0.45 * e;
         } else if (p < airEnd) {                      // 공중: 이때만 전진한다(뛰기는 공중 비율이 가장 길다)
           const q = (p - crouchEnd) / sp.air;
@@ -7944,8 +7945,9 @@ document.addEventListener('pointermove', (e) => {
   if (!swipeStart.active && Math.abs(dx) > 28 && Math.abs(dx) > Math.abs(dy) * 1.4) swipeStart.active = true;
   if (!swipeStart.active) return;
   e.preventDefault();
-  st.pageOffsetX = clamp(dx * 0.18, -28, 28);
-  st.tilt = clamp(dx / 28, -6, 6);
+  // v150: 화면을 밀 때 루나까지 같이 밀고 기울이면 뒤로 밀렸다 앞으로 나가는 것처럼 보인다. 루나는 제자리에 둔다.
+  st.pageOffsetX = 0;
+  st.tilt = 0;
 }, { capture: true, passive: false });
 function endSwipe(e) {
   if (e && e.type && !e.isTrusted) return;   // 합성 놓음으로 옆 화면을 넘기지 않는다
@@ -7982,8 +7984,9 @@ $('#page-overlay').addEventListener('scroll', (e) => {
   const delta = top - lastLibraryScrollTop;
   lastLibraryScrollTop = top;
   if (homePage === 0 || !delta) return;
-  st.pageOffsetY = clamp((st.pageOffsetY || 0) - delta * 0.35, -22, 22);
-  st.tilt = clamp(delta * 0.12, -7, 7);
+  // v150: 스크롤할 때도 루나를 밀거나 기울이지 않는다.
+  st.pageOffsetY = 0;
+  st.tilt = 0;
 }, { passive: true });
 
 // ---------- 바탕화면 영상 가져오기: 기기 안에서만 처리한다 ----------

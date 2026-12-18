@@ -938,7 +938,9 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px
   box-shadow: inset 0 -4px 0 rgba(0,0,0,.24), inset 0 1px 0 rgba(255,255,255,.18), 0 14px 26px rgba(0,0,0,.48);
   transform: rotate(-2deg) translateY(-2px);
 }
-#pet.block-tap #hop { animation: blockTap 220ms ease-out; }
+/* v150: blockTap 애니메이션은 매 프레임 주는 몸 크기(0.88)·위치를 덮어써서
+   도착해 톡 칠 때 몸이 갑자기 커졌다 작아지며 앞뒤로 밀린 것처럼 보였다. 애니메이션을 끈다. */
+#pet.block-tap #hop { animation: none; }
 @keyframes blockTap {
   0% { transform: translateY(0) scale(1); }
   45% { transform: translateY(-7px) scale(1.03); }
