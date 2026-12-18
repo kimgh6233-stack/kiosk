@@ -1613,7 +1613,7 @@ function stageRect() {
 }
 function bubbleSize() {
   // 키보드·폴더 상태가 바뀌면 말풍선 최대 높이가 달라지므로 크기 캐시도 함께 나눈다.
-  const key = `${bubbleText.textContent}|${bubbleActions.textContent}|${bubbleImg.hidden ? '' : bubbleImg.src}|${bubble.classList.contains('has-field')}${bubble.classList.contains('long')}|${innerWidth}x${innerHeight}|kb${keyboardInset > 80 ? 1 : 0}|folder${document.body.classList.contains('folder-open') ? 1 : 0}`;
+  const key = `${bubbleText.textContent}|${bubbleActions.textContent}|${bubbleImg.hidden ? '' : bubbleImg.src}|${bubble.classList.contains('has-field')}${bubble.classList.contains('long')}${bubble.classList.contains('hint')}|${innerWidth}x${innerHeight}|kb${keyboardInset > 80 ? 1 : 0}|folder${document.body.classList.contains('folder-open') ? 1 : 0}`;
   if (!bubbleSizeCache || bubbleSizeCache.key !== key) {
     bubbleSizeCache = { key, w: bubble.offsetWidth, h: bubble.offsetHeight };
   }
@@ -1662,7 +1662,12 @@ function bubbleProtectedRects(r) {
 }
 function placeBubble() {
   const r = stageRect();
-  const { w: bw, h: bh } = bubbleSize();
+  // v130: 안내 말풍선은 캐시된 옛 너비로 재지 않는다. 실제 너비로 재야 오른쪽 끝에서 잘리지 않는다.
+  const isHintBubble = bubble.classList.contains('hint');
+  const measured = isHintBubble
+    ? { w: bubble.offsetWidth, h: bubble.offsetHeight }
+    : bubbleSize();
+  const bw = measured.w, bh = measured.h;
   // 무대 좌표로 환산한 화면 한계 (사진 없는 모드에서는 무대가 머리글 아래에서 시작한다)
   // 빠른 기능 버튼(#quick-actions)이 위쪽에 있을 때만 그 아래를 말풍선의 위 한계로 삼아
   // 말풍선이 버튼 뒤로 가려지지 않게 한다(v123).
@@ -1677,7 +1682,9 @@ function placeBubble() {
   const dockLimit = (screenMode() && homePage === 0 && !document.body.classList.contains('folder-open'))
     ? dockSearchTop() - r.top - 6 : Infinity;
   const bottomLimit = Math.min(innerHeight - r.top - 6 - (keyboardInset > 80 ? keyboardInset + 66 : 0), dockLimit);
-  const leftLimit = 12, rightLimit = Math.max(leftLimit, r.width - bw - 12);   // v117 말풍선도 가장자리에서 12px 안쪽
+  // v130: 무대 좌표로 바꿔도 화면 왼쪽·오른쪽 12px 안쪽을 넘지 않는다.
+  const leftLimit = 12 - r.left;
+  const rightLimit = Math.max(leftLimit, innerWidth - 12 - bw - r.left);
   // 아이콘 묻는 중: 아래 독 바로 위 가운데에 두어 아이콘을 덜 가림 (말풍선 위를 눌러도 아래 아이콘이 눌림)
   if (picking) {
     const it = picking.items[picking.i];
@@ -1711,6 +1718,45 @@ function placeBubble() {
   const sideLeftLeft = visualLeft - bw - 10;
   const fitsSideRight = sideRightLeft + bw <= r.width - 8;
   const fitsSideLeft = sideLeftLeft >= 8;
+  // v130: 안내 말풍선은 점수·잠금으로 고르지 않는다. 루나가 오른쪽에 있으면 머리 왼쪽으로 접고,
+  // 왼쪽에 있으면 머리 오른쪽에 붙인다. 어느 쪽이든 화면 12px 안쪽으로 가둬 오른쪽 끝까지 뻗지 않게 한다.
+  // '무엇이든 물어보세요' 알약은 몸 아래에 있으므로, 말풍선 아래쪽이 알약 위쪽을 넘지 않게 올린다.
+  if (isHintBubble) {
+    const roomLeft = visualLeft - leftLimit;
+    const roomRight = (rightLimit + bw) - visualRight;
+    const pillTop = visualBottom - 2;
+    // 양옆 다 좁으면(가운데) 루나를 덮지 않게 머리 위에 붙인다. 알약은 몸 아래라 가려지지 않는다.
+    const aboveFits = visualTop - bh - 10 >= topLimit;
+    if (roomLeft < bw + 10 && roomRight < bw + 10 && aboveFits) {
+      const left = clamp(cx - bw / 2, leftLimit, rightLimit);
+      const top = visualTop - bh - 10;
+      bubbleSpotLock = 'above';
+      bubble.classList.remove('below', 'side-left', 'side-right', 'edge-left', 'edge-right');
+      setStyle(bubble, 'left', Math.round(left) + 'px');
+      setStyle(bubble, 'top', Math.round(top) + 'px');
+      const tailX = clamp(cx - left, 16, Math.max(16, bw - 16)) + 'px';
+      const tailY = clamp(cy - top, 16, Math.max(16, bh - 16)) + 'px';
+      if (bubble.style.getPropertyValue('--tail-x') !== tailX) bubble.style.setProperty('--tail-x', tailX);
+      if (bubble.style.getPropertyValue('--tail-y') !== tailY) bubble.style.setProperty('--tail-y', tailY);
+      return;
+    }
+    const onLeft = roomLeft >= bw + 10 ? roomLeft >= roomRight : roomRight < bw + 10 && roomLeft >= roomRight;
+    const rawLeft = onLeft ? visualLeft - bw - 10 : visualRight + 10;
+    const left = clamp(rawLeft, leftLimit, rightLimit);
+    let top = clamp(cy - bh / 2, topLimit, Math.max(topLimit, bottomLimit - bh));
+    if (top + bh > pillTop - 4) top = clamp(pillTop - 4 - bh, topLimit, Math.max(topLimit, bottomLimit - bh));
+    bubbleSpotLock = onLeft ? 'side-left' : 'side-right';
+    bubble.classList.remove('below', 'edge-left', 'edge-right');
+    bubble.classList.toggle('side-left', onLeft);
+    bubble.classList.toggle('side-right', !onLeft);
+    setStyle(bubble, 'left', Math.round(left) + 'px');
+    setStyle(bubble, 'top', Math.round(top) + 'px');
+    const tailX = clamp(cx - left, 16, Math.max(16, bw - 16)) + 'px';
+    const tailY = clamp(cy - top, 16, Math.max(16, bh - 16)) + 'px';
+    if (bubble.style.getPropertyValue('--tail-x') !== tailX) bubble.style.setProperty('--tail-x', tailX);
+    if (bubble.style.getPropertyValue('--tail-y') !== tailY) bubble.style.setProperty('--tail-y', tailY);
+    return;
+  }
   // 폴더·독·검색·위젯을 오래 가리지 않게, 후보 자리 중 겹침이 가장 적은 쪽을 고른다.
   const prot = [...bubbleProtectedRects(r),
     { left: visualLeft, top: visualTop, w: W * bScale, h: H * bScale }];   // 루나 얼굴도 가리지 않는다
@@ -1738,6 +1784,8 @@ function placeBubble() {
   const bias = { 'side-left': 0, 'side-right': 0, above: 5200, below: 11000 };
   const isHint = bubble.classList.contains('hint');
   const usableSpots = isHint ? spots.filter((sp) => sp.kind !== 'below') : spots;
+  // v130: 잠근 쪽이 지금 자리에서 안 맞으면 잠금을 풀고 다시 고른다(오른쪽 끝으로 이동한 경우).
+  if (bubbleSpotLock && !usableSpots.some((s) => s.kind === bubbleSpotLock && s.fits)) bubbleSpotLock = '';
   let chosen = usableSpots.find((sp) => sp.kind === bubbleSpotLock) || usableSpots[0], chosenScore = Infinity;
   for (const sp of (bubbleSpotLock && usableSpots.some((s) => s.kind === bubbleSpotLock) ? [] : usableSpots)) {
     let overlap = 0;
