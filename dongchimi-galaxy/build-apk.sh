@@ -54,7 +54,7 @@ mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex"
 "$BT/aapt2" link -o "$OUT/unsigned.apk" -I "$AJAR" \
   --manifest app/src/main/AndroidManifest.xml \
   --java "$OUT/gen" \
-  --min-sdk-version 26 --target-sdk-version 34 --version-code "${VERSION_CODE:-118}" --version-name "${VERSION_NAME:-4.78}" \
+  --min-sdk-version 26 --target-sdk-version 34 --version-code "${VERSION_CODE:-129}" --version-name "${VERSION_NAME:-4.89}" \
   "$OUT/res.zip"
 
 find app/src/main/java "$OUT/gen" -name "*.java" > "$OUT/sources.txt"
@@ -79,6 +79,10 @@ fi
 
 if [ ! -f signing.keystore ]; then
   echo "서명 키가 없어요. 새 키를 만들면 기존 설치본이 업데이트를 거부해요. 중단합니다." >&2
+  exit 1
+fi
+if [ -z "${KS_PASS:-}" ]; then
+  echo "서명 키 비밀번호(KS_PASS)가 없어 빌드할 수 없어요. 새 키는 만들지 않습니다. 중단합니다." >&2
   exit 1
 fi
 "$BT/apksigner" sign --ks signing.keystore \

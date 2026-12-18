@@ -235,7 +235,12 @@ public class MainActivity extends Activity {
                             String report = CrashKeeper.fullReport(this);
                             if (report != null && !report.isEmpty()) full = report;
                         } catch (Throwable ignored) { }
-                        if (cm != null) cm.setPrimaryClip(
+                        if (cm == null) {
+                            Toast.makeText(this, "복사하지 못했어요. 다시 눌러 주세요.",
+                                    Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        cm.setPrimaryClip(
                             android.content.ClipData.newPlainText("동치미 꺼진 이유", full));
                         Toast.makeText(this, "꺼진 이유를 복사했어요.", Toast.LENGTH_SHORT).show();
                     } catch (Throwable ignored) { }
@@ -1068,7 +1073,7 @@ public class MainActivity extends Activity {
                     () -> {
                         micAskedInGuide = true;
                         getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit()
-                                .putBoolean("mic_guide_done", true).apply();
+                                .putBoolean("mic_guide_done", true).commit();
                         startPet();
                     });
             return;
@@ -1092,7 +1097,7 @@ public class MainActivity extends Activity {
                     () -> {
                         locAskedInGuide = true;
                         getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit()
-                                .putBoolean("loc_guide_done", true).apply();
+                                .putBoolean("loc_guide_done", true).commit();
                         startPet();
                     });
             return;
@@ -1117,7 +1122,7 @@ public class MainActivity extends Activity {
                     () -> {
                         accessibilitySkipped = true;
                         getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit()
-                                .putBoolean("accessibility_guide_done", true).apply();
+                                .putBoolean("accessibility_guide_done", true).commit();
                         startPet();
                     });
             return;
@@ -1376,7 +1381,7 @@ public class MainActivity extends Activity {
         }
         if (requestCode == REQ_LOC_GUIDE) {
             getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit()
-                    .putBoolean("loc_guide_done", true).apply();
+                    .putBoolean("loc_guide_done", true).commit();
             if (status != null) {
                 safePost(status, () -> {
                     boolean hiddenLater = getSharedPreferences("dongchimi_pet",
@@ -1389,7 +1394,7 @@ public class MainActivity extends Activity {
         } else if (requestCode == REQ_MIC_GUIDE) {
             // 거부해도 안내를 반복하지 않습니다. 설정에서 직접 다시 켤 수 있습니다.
             getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit()
-                    .putBoolean("mic_guide_done", true).apply();
+                    .putBoolean("mic_guide_done", true).commit();
             boolean granted = grantResults.length > 0
                     && grantResults[0] == PackageManager.PERMISSION_GRANTED;
             if (status != null) {

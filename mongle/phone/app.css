@@ -1624,3 +1624,16 @@ body.folder-open #quick-actions, body.settings-open #quick-actions { display: no
   gap: 5px; z-index: 61;
 }
 body.folder-open #quick-actions.open, body.settings-open #quick-actions.open { display: none !important; }
+
+/* v181: 입력창·빠른 버튼·알약·폴더 겹침 오류 수정. 루나 색과 대표 로고는 건드리지 않는다. */
+/* 입력 중에도 알약이 보여 다시 눌러 닫을 수 있다. 자리는 app.js가 빠른 버튼 줄 위에 둔다. */
+body.show-ask:not(.folder-open):not(.folder-opening):not(.settings-open):not(.sensitive-folder) #guide-pill,
+body.typing:not(.folder-open):not(.folder-opening):not(.settings-open):not(.sensitive-folder) #guide-pill {
+  display: inline-flex !important; z-index: 62 !important;
+}
+/* 입력창이 닫혔는데 open 표시만 남은 빠른 버튼은 보이지 않는다. */
+body:not(.show-ask):not(.typing) #quick-actions.open { display: none !important; }
+/* 폴더로 가는 동안에는 알약·빠른 버튼·말풍선이 도착 화면과 겹치지 않는다. */
+body.folder-opening #guide-pill,
+body.folder-opening #quick-actions,
+body.folder-opening #bubble:not(.has-field) { display: none !important; }

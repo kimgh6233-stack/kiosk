@@ -30,7 +30,7 @@
   <link rel="apple-touch-icon-precomposed" sizes="180x180" href="icon-180.png">
   <title>동치미</title>
   <meta name="claude:search" content="휴대폰 화면을 돌아다니는 캐릭터가 있는 동치미 앱. 앱 이름을 말하거나 입력하면 루나가 그 아이콘 자리로 가서 앱을 열어 주고, 표정이 여섯 가지로 바뀐다. 은결 고양이 루나가 청록 망토를 입었다. 데스크 펫, 음성 비서와 비슷한 장난감.">
-  <link rel="stylesheet" href="app.css?v=180">
+  <link rel="stylesheet" href="app.css?v=181">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -38,7 +38,7 @@
     // 옛 캐시·서비스 워커가 옛 화면을 주면 새 코드가 안 뜬다.
     // app.js보다 먼저 최신 버전을 확인해 다르면 캐시를 비우고 강제로 새로 받는다(세 번까지).
     (function () {
-      var CURRENT = 180; // v180: 텍스트로 말하기 입력창 바로 위에 빠른 버튼 함께 표시
+      var CURRENT = 181; // v181: 찌르기·들어올리기·폴더·입력창 겹침과 옛 캐시 오류 수정
       // app.js가 이 약속을 보고, 새 버전으로 갈아타는 중이면 옛 코드가 마이크를 켜지 않게 기다린다.
       window.__dongchimiUpdateChecking = true;   // 확인이 끝날 때까지 마이크를 켜지 않는다(주황 점 방지)
       window.__dongchimiUpdateCheck = new Promise(function (resolve) {
@@ -62,9 +62,10 @@
           try { window.dispatchEvent(new Event('dongchimi-update-pending')); } catch (e) { /* app.js가 아직 없으면 보류 약속으로 막힌다 */ }
           var key = 'mongle.upd', prev = sessionStorage.getItem(key) || '';
           var parts = prev.split(':'), tries = parts[0] === m[1] ? Number(parts[1] || 0) : 0;
+          if (parts[2] && Date.now() - Number(parts[2]) > 600000) tries = 0;   // v181: 오래된 실패 기록으로 새 버전 받기를 영영 막지 않는다
           if (tries >= 3) { window.__dongchimiUpdateResolve(true); return; }   // 못 갈아타도 옛 마이크는 켜지 않는다
           window.__dongchimiUpdateResolve(true);   // 갈아타는 중: 이 화면에서는 마이크를 켜지 않는다
-          sessionStorage.setItem(key, m[1] + ':' + (tries + 1));
+          sessionStorage.setItem(key, m[1] + ':' + (tries + 1) + ':' + Date.now());
           var done = function () {
             var q = location.search ? location.search + '&' : '?';
             location.replace(location.pathname + q + 'u=' + m[1] + '&t=' + Date.now());
@@ -408,6 +409,6 @@
   </section>
 
   <script defer src="bg-video-data.js?v=164"></script>
-  <script type="module" src="app.js?v=180"></script>
+  <script type="module" src="app.js?v=181"></script>
 </body>
 </html>

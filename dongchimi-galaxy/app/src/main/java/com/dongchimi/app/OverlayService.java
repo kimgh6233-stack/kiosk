@@ -75,20 +75,21 @@ public class OverlayService extends Service {
     public static final String EXTRA_TEXT = "text";
     public static final String EXTRA_PACKAGE = "package";
 
-    // 그림 자체에 투명 여백을 넉넉히 넣고 칸도 그만큼 키웠습니다.
-    // 보이는 캐릭터 크기는 거의 그대로이고, 옆과 귀가 창 경계에서 멀리 떨어집니다.
     private static final int PET_W_DP = 192;
     private static final int PET_H_DP = 240;
-    // 그림 투명 여백까지 더하면 몸 옆에서 창 경계까지 약 85dp 남아,
-    // 어떤 움직임에서도 옆과 귀가 창 밖으로 나가지 않습니다.
-    private static final int PAD_X_DP = 36;
-    private static final int PAD_TOP_DP = 40;
-    private static final int PAD_BOTTOM_DP = 32;
+    // 4.89: 투명 여백이 큰 창은 그 범위 안의 폴더·아이콘 터치를
+    // 통째로 가로챕니다(창 안 터치는 아래 앱으로 넘어가지 않음).
+    // 그림 자체의 투명 여백(VIS_INSET)이 기울기·흔들림을 받아 주므로
+    // 창 여백은 최소만 남겨 터치 차단 범위를 줄입니다.
+    private static final int PAD_X_DP = 12;
+    private static final int PAD_TOP_DP = 12;
+    private static final int PAD_BOTTOM_DP = 8;
     // 그림 투명 여백이 칸 안에서 차지하는 크기입니다. 실제 몸 위치 계산에 씁니다.
     private static final int VIS_INSET_X_DP = 52;
     private static final int VIS_INSET_BOTTOM_DP = 23;
     private static final int WIN_W_DP = PET_W_DP + PAD_X_DP * 2;
-    private static final int WIN_H_DP = PET_H_DP + PAD_TOP_DP + PAD_BOTTOM_DP + 42;
+    // +52는 알약(최소 48dp)이 창 아래에서 잘리지 않을 자리입니다.
+    private static final int WIN_H_DP = PET_H_DP + PAD_TOP_DP + PAD_BOTTOM_DP + 52;
     // 꾹 누르기는 4초 이상 눌렀을 때만입니다. 두 번 누르면 앱 화면이 나오지 않고 바로 듣습니다.
     private static final long LONG_PRESS_MS = 4000;
     // 사용자가 옮긴 자리에서는 한동안 돌아다니지 않습니다.
@@ -1363,10 +1364,10 @@ public class OverlayService extends Service {
         int bw = listenBadge.getMeasuredWidth();
         // 배지는 귀 옆에 붙입니다. 창 투명 여백 위에 떨어져 보이지 않게요.
         badgeParams.x = Math.max(0, Math.min(
-                params.x + visualX(148),
+                params.x + visualX(WIN_W_DP / 2 + 16),
                 Math.max(0, dm.widthPixels - bw)));
         badgeParams.y = Math.max(0, Math.min(
-                params.y + visualY(76),
+                params.y + visualY(PAD_TOP_DP + 36),
                 Math.max(0, dm.heightPixels - dp(28))));
         try {
             wm.updateViewLayout(listenBadge, badgeParams);
@@ -1389,8 +1390,8 @@ public class OverlayService extends Service {
         int x = params.x + params.width / 2 - cw / 2;
         choiceParams.x = Math.max(dp(8), Math.min(x, Math.max(dp(8), dm.widthPixels - cw - dp(8))));
         // 선택지는 머리 바로 위에 붙입니다. 창 여백만큼 떨어지지 않게요.
-        int y = params.y + visualY(90) - ch;
-        if (y < dp(8)) y = params.y + visualY(302);
+        int y = params.y + visualY(PAD_TOP_DP + 50) - ch;
+        if (y < dp(8)) y = params.y + visualY(WIN_H_DP + 6);
         // 독·검색 띠를 가리지 않게, 아래에 붙을 때는 띠 위에서 끝냅니다.
         int dockLimit = dm.heightPixels - dp(132);
         int kbTop = ChatTapService.keyboardTop();
@@ -1525,11 +1526,18 @@ public class OverlayService extends Service {
     // 하고자 하는 일이 있다는 뜻이기 때문입니다. 갤럭시는 접근성이 꺼져 있어 런처
     // 폴더 열림을 직접 알 수 없으므로, 무파 창 밖을 누르면 알약을 접고
     // 다음 바깥 누름이나 무파를 누르면 다시 보여 줍니다.
+    private final Runnable pillReshow = () -> setPillHiddenOutside(false);
+
     private void setPillHiddenOutside(boolean hidden) {
         pillHiddenOutside = hidden;
         if (nameFootPill != null) {
             nameFootPill.setVisibility(hidden ? View.GONE : View.VISIBLE);
         }
+        // 4.89: 바깥을 누를 때마다 숨김/보임을 뒤집으면 텍스트로
+        // 말하기가 어디 갔는지 알 수 없습니다. 폴더를 열 때만 접고,
+        // 20초 뒤나 무파를 누르면 반드시 다시 보여 줍니다.
+        handler.removeCallbacks(pillReshow);
+        if (hidden && !destroyed) handler.postDelayed(pillReshow, 20000L);
     }
 
     private void buildOverlay() {
@@ -1609,7 +1617,8 @@ public class OverlayService extends Service {
             footBg.setColor(Color.argb(215, 255, 250, 244));
             footBg.setCornerRadius(dp(10));
             nameFoot.setBackground(footBg);
-            nameFoot.setPadding(dp(14), dp(7), dp(14), dp(7));
+            nameFoot.setPadding(dp(18), dp(10), dp(18), dp(10));
+            nameFoot.setMinHeight(dp(48));
             nameFoot.setClickable(true);
             nameFoot.setOnClickListener(v -> {
                 if (destroyed || overlayBlocked() || !screenOn()
@@ -1730,7 +1739,11 @@ public class OverlayService extends Service {
                 return false;
             }
             if (e.getActionMasked() == MotionEvent.ACTION_OUTSIDE) {
-                setPillHiddenOutside(!pillHiddenOutside);
+                // 폴더·다른 앱을 여는 누름입니다. 알약·말풍선·선택지를
+                // 접어 방해하지 않습니다(알약은 20초 뒤 다시 나옵니다).
+                setPillHiddenOutside(true);
+                if (bubble != null) bubble.setVisibility(View.GONE);
+                if (choiceBox != null) choiceBox.setVisibility(View.GONE);
             }
             if (e.getActionMasked() == MotionEvent.ACTION_OUTSIDE
                     || e.getActionMasked() == MotionEvent.ACTION_DOWN) {
@@ -1754,6 +1767,7 @@ public class OverlayService extends Service {
             private boolean secondTap;
             private boolean downDuringListening;
             private boolean multiTouch;
+            private long lastDragUpdateAt = 0L;
             private final Runnable longPressHint = () -> {
                 if (!destroyed && !moved && !longPressed) {
                     say("조금만 더 꾹 눌러 주세요.", false, 1600);
@@ -1833,7 +1847,10 @@ public class OverlayService extends Service {
                         lookGeneration++;
                         danceGeneration++;
                         stopBreathing();
+                        // 360도 축 회전 금지: 모습은 8방향 그림으로만 바꿉니다.
                         pet.setRotation(0f);
+                        pet.setRotationX(0f);
+                        pet.setRotationY(0f);
                         pet.setAlpha(1f);
                         pet.setTranslationX(0f);
                         pet.setTranslationY(0f);
@@ -1877,7 +1894,14 @@ public class OverlayService extends Service {
                             int adjY = dy - (dy > 0 ? dp(26) : dy < 0 ? -dp(26) : 0);
                             params.x = clampX(startX + adjX);
                             params.y = clampY(startY + adjY);
-                            safeUpdate();
+                            // 이동 이벤트마다 창을 다시 그리면 폴더를
+                            // 끌 때 렉이 생깁니다. 프레임당 한 번만 갱신하고
+                            // 손을 뗄 때 마지막 자리를 확실히 그립니다.
+                            long nowMs = System.currentTimeMillis();
+                            if (nowMs - lastDragUpdateAt >= 16L) {
+                                lastDragUpdateAt = nowMs;
+                                safeUpdate();
+                            }
                         }
                         return true;
                     case MotionEvent.ACTION_UP:
@@ -1910,6 +1934,7 @@ public class OverlayService extends Service {
                             downDuringListening = false;
                             lastTapUpAt = 0;
                         } else if (moved) {
+                            safeUpdate();
                             // 4.83: 놓으면 짧게 떨어지고 어질어질해합니다. 비틀림 없이 낙하만.
                             restUntil = System.currentTimeMillis() + REST_AFTER_DRAG_MS;
                             savePosition();
@@ -2318,7 +2343,7 @@ public class OverlayService extends Service {
     /** 발과 발 밑 번호가 아래 독·검색 띠를 가리지 않는 가장 아래 창 자리입니다. */
     private int dockSafeY() {
         int h = getResources().getDisplayMetrics().heightPixels;
-        return Math.max(dp(8), h - dp(132) - sdp(300));
+        return Math.max(dp(8), h - dp(132) - sdp(WIN_H_DP - 2));
     }
 
     private void safeUpdate() {
@@ -2353,7 +2378,7 @@ public class OverlayService extends Service {
         int bodyLeft = params.x + visualX(PAD_X_DP + VIS_INSET_X_DP);
         int bodyRight = params.x + visualX(
                 PAD_X_DP + PET_W_DP - VIS_INSET_X_DP);
-        int headCenterY = params.y + visualY(118);
+        int headCenterY = params.y + visualY(PAD_TOP_DP + 78);
         int roomRight = dm.widthPixels - dp(8) - (bodyRight + dp(6));
         int roomLeft = bodyLeft - dp(6) - dp(8);
         int side = 0;
@@ -2396,8 +2421,8 @@ public class OverlayService extends Service {
             // 머리 높이에 맞추되 위쪽 띠와 아래 독·검색 띠를 가리지 않습니다.
             y = headCenterY - bh / 2;
         } else {
-            int aboveY = params.y + visualY(62) - bh;
-            int belowY = params.y + visualY(302);
+            int aboveY = params.y + visualY(PAD_TOP_DP + 22) - bh;
+            int belowY = params.y + visualY(WIN_H_DP + 6); // 알약 아래, 겹치지 않게
             above = PetMotion.bubbleAbove(aboveY, belowY, bh,
                     dm.heightPixels, dp(64), bottomMargin);
             y = above ? aboveY : belowY;
@@ -4072,7 +4097,7 @@ public class OverlayService extends Service {
         boolean corner = random.nextInt(100) < 40;
         int targetX = toRight ? clampX(w) : clampX(0);
         // 모서리에 부딪혀도 아래 독·검색 띠 위에 서서 가리지는 않습니다.
-        int dockSafeY = Math.max(dp(8), h - dp(132) - sdp(300));
+        int dockSafeY = Math.max(dp(8), h - dp(132) - sdp(WIN_H_DP - 2));
         // 모서리 부딪히기도 아래쪽에서만 하지 않고 높이를 바꿉니다.
         int edgeRoll = random.nextInt(100);
         int targetY = edgeRoll < 50 ? dockSafeY
@@ -4345,6 +4370,8 @@ public class OverlayService extends Service {
             pet.setScaleX(1f);
             pet.setScaleY(1f);
             pet.setRotation(0f);
+            pet.setRotationX(0f);
+            pet.setRotationY(0f);
             pet.setTranslationX(0f);
             pet.setTranslationY(0f);
             setPetImage(directionImageFromAngle(facingAngleDeg));
@@ -5453,7 +5480,7 @@ public class OverlayService extends Service {
         }
         if ("__hide__".equals(r.appName)) {
             getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit()
-                    .putBoolean("pet_hidden", true).apply();
+                    .putBoolean("pet_hidden", true).commit();
             // 작별 말풍선이 보이는 동안에도 마이크는 바로 끕니다.
             stopAllListeningNow();
             handler.postDelayed(this::stopSelf, 900);
@@ -5467,17 +5494,14 @@ public class OverlayService extends Service {
                 if (destroyed || micSuppressed || overlayBlocked()
                         || unverifiableHold || !screenOn()
                         || appChangedSince(heardPackage)) return;
-                // 4.83: 위치 허용이 없으면 geo:0,0 지도를 열지 않습니다.
-                // 엉뚱한 동네가 나와 신뢰가 깨집니다. 확인 안 됨이라고 말합니다.
-                android.net.Uri launchData = launch.launchIntent.getData();
-                if (launchData != null && "geo".equals(launchData.getScheme())
-                        && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
-                                != PackageManager.PERMISSION_GRANTED
-                        && checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)
-                                != PackageManager.PERMISSION_GRANTED) {
-                    say("현재 위치를 확인할 수 없어요. 확인 안 됨이에요. "
-                            + "꾹 눌러 설정에서 위치를 허용해 주세요. 엉뚱한 지도는 열지 않을게요.",
-                            true, 6000);
+                // 4.89: 현재 위치 기준 지도(geo:0,0 등)는 위치 허용이
+                // 있고 최근 위치 오차가 작을 때만 엽니다. 허용이 없거나
+                // 오차가 크면 엉뚱한 동네 지도를 열지 않고 확인 안 됨
+                // 이라고 말합니다. 특정 장소 좌표가 있는 지도는 그대로 엽니다.
+                String geoBlock = geoLaunchBlockReason(
+                        launch.launchIntent.getData());
+                if (geoBlock != null) {
+                    say(geoBlock, true, 6000);
                     return;
                 }
                 // 금융 앱은 뜨기 전에 오버레이·말풍선·듣기를 먼저 멈춥니다.
@@ -5514,6 +5538,71 @@ public class OverlayService extends Service {
         }
     }
 
+
+    /**
+     * 현재 위치 기준 지도 열기를 막아야 하면 이유 문구를, 열어도 되면
+     * null을 돌려줍니다. 위치는 읽기만 하고 저장하지 않습니다.
+     */
+    private String geoLaunchBlockReason(android.net.Uri data) {
+        if (data == null || !"geo".equals(data.getScheme())) return null;
+        String ssp = data.getSchemeSpecificPart();
+        String coords = ssp == null ? "" : ssp.split("[?;]")[0];
+        String[] parts = coords.split(",");
+        boolean hasPlaceCoords = false;
+        if (parts.length >= 2) {
+            try {
+                double lat = Double.parseDouble(parts[0].trim());
+                double lng = Double.parseDouble(parts[1].trim());
+                hasPlaceCoords = Math.abs(lat) > 0.0001
+                        || Math.abs(lng) > 0.0001;
+            } catch (NumberFormatException ignored) { }
+        }
+        if (hasPlaceCoords) return null;
+        boolean permitted =
+                checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
+                        == PackageManager.PERMISSION_GRANTED
+                || checkSelfPermission(
+                        Manifest.permission.ACCESS_COARSE_LOCATION)
+                        == PackageManager.PERMISSION_GRANTED;
+        if (!permitted) {
+            return "현재 위치를 확인할 수 없어요. 확인 안 됨이에요. "
+                    + "꾹 눌러 설정에서 위치를 허용해 주세요. "
+                    + "엉뚱한 지도는 열지 않을게요.";
+        }
+        try {
+            android.location.LocationManager lm =
+                    (android.location.LocationManager)
+                            getSystemService(LOCATION_SERVICE);
+            android.location.Location best = null;
+            if (lm != null) {
+                String[] providers = {
+                        android.location.LocationManager.GPS_PROVIDER,
+                        android.location.LocationManager.NETWORK_PROVIDER};
+                for (String provider : providers) {
+                    try {
+                        android.location.Location loc =
+                                lm.getLastKnownLocation(provider);
+                        if (loc != null && (best == null
+                                || loc.getTime() > best.getTime())) {
+                            best = loc;
+                        }
+                    } catch (Exception ignored) { }
+                }
+            }
+            long ageMs = best == null ? Long.MAX_VALUE
+                    : System.currentTimeMillis() - best.getTime();
+            if (best == null || !best.hasAccuracy()
+                    || best.getAccuracy() > 100f || ageMs > 300000L) {
+                return "현재 위치 오차가 커서 확인 안 됨이에요. "
+                        + "엉뚱한 지도는 열지 않을게요. "
+                        + "잠시 뒤 다시 말해 주세요.";
+            }
+        } catch (Exception ignored) {
+            return "현재 위치를 확인할 수 없어요. 확인 안 됨이에요. "
+                    + "엉뚱한 지도는 열지 않을게요.";
+        }
+        return null;
+    }
 
     /** 교통 안내 흐름입니다. 1단계 버스, 역 도착 뒤 방향 고르기, 2단계 지하철입니다. */
     private void handleTransitResult(Commands.Result r) {
@@ -5697,7 +5786,7 @@ public class OverlayService extends Service {
             happyBounce();
         } else if ("hide".equals(act)) {
             getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit()
-                    .putBoolean("pet_hidden", true).apply();
+                    .putBoolean("pet_hidden", true).commit();
             stopAllListeningNow();
             handler.postDelayed(this::stopSelf, 1200);
         } else if ("answer".equals(act) || "greet".equals(act)
@@ -5815,7 +5904,7 @@ public class OverlayService extends Service {
             String action = intent.getAction();
             if (ACTION_STOP.equals(action)) {
                 getSharedPreferences("dongchimi_pet", MODE_PRIVATE).edit()
-                        .putBoolean("pet_hidden", true).apply();
+                        .putBoolean("pet_hidden", true).commit();
                 // 알림에서 숨기기를 누른 순간 마이크부터 끕니다.
                 // 음성 화면 듣는 중이어도 함께 닫습니다.
                 VoiceActivity.finishFromHide();
