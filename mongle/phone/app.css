@@ -1559,3 +1559,24 @@ body:not(.screen-mode){background:#0a3d5c}
 body.folder-open #pet{z-index:9 !important}
 /* v174: 폴더가 열리면 알약은 숨긴다. 사용자가 폴더를 열었다는 것은 하고자 하는 일이 있다는 뜻이다. 폴더를 닫으면 다시 보인다. */
 body.folder-open #guide-pill{display:none !important}
+
+/* v176: 영상 분석 보고 160개 수정 — 겹침 없음이 먼저다. 새 기능은 늘리지 않는다. */
+/* 폴더 열면 알약·빠른 버튼·안내가 폴더를 가리지 않는다 */
+body.folder-open #guide-pill,
+body.folder-open #quick-actions,
+body.folder-open #bubble:not(.has-field) { display: none !important; }
+/* 말풍선은 몸 옆에 붙는 작은 크기, 버튼은 작게 */
+#bubble { max-width: min(184px, calc(100vw - 24px)); padding: 7px 10px 8px; }
+#bubble.has-actions { max-width: min(210px, calc(100vw - 24px)); }
+#bubble-actions { gap: 6px; }
+#bubble-actions button { min-height: 34px; padding: 0 10px; font-size: 13px; border-radius: 999px; }
+/* 입력창·빠른 버튼이 화면 절반을 차지하지 않게 */
+#quick-actions { gap: 6px; }
+#quick-actions button { min-height: 38px; font-size: 13px; padding: 0 8px; }
+body.keyboard-open #quick-actions { display: none !important; }
+/* 루나는 폴더·위젯 위로 올라가지 않는다 */
+body.folder-open #pet { z-index: 4; }
+#folder-overlay { z-index: 8; }
+#bubble { z-index: 9; }
+#guide-pill { z-index: 7; }
+body.folder-open #guide-pill { z-index: 3; }

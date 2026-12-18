@@ -2291,7 +2291,7 @@ function listen(auto = false) {
     st.busy = false;
     if (!auto && directListenRetry < 2 && failed !== 'not-allowed' && failed !== 'service-not-allowed') {
       directListenRetry += 1;
-      setListenState('듣고 있어요', true); say('듣고 있어요', { ms: 3000, speak: false });
+      setListenState('듣고 있어요', true); say('듣고 있어요', { ms: 1600, speak: false });
       setTimeout(() => { if (micForeground() && !overlayOpen() && !sensitiveFolderOpen()) listen(); }, 250);
       return;
     }
@@ -2736,6 +2736,20 @@ async function handle(text) {
     setFace('think', 2000);
     say('****\n민감한 내용은 기억하거나 검색하지 않을게요. 비밀번호·인증번호·계좌번호 같은 것은 말하지 말아 주세요.', { ms: 5000, speak: false });
     st.busy = false;
+    return;
+  }
+  // v176: "음성인식 안되네", "카카오톡 열어줘 음성인식이 안됨"은 앱 열기 명령이 아니다.
+  // 실패를 알려 준 것이므로 앱 이름 안내로 빠지지 않고, 이유와 다른 방법을 짧게 안내한다.
+  if (/음성인식|음성\s*인식|마이크/.test(text) && /(안\s*되|안됨|안\s*돼|못\s*들|안\s*들|실패|이상)/.test(text)) {
+    st.busy = false;
+    setFace('think', 1800);
+    say('음성이 잘 안 들렸어요. 조용한 곳에서 루나를 두 번 눌러 다시 말해 주세요.\n안 되면 아래 알약을 눌러 글로 말해 주세요.', {
+      ms: 7000, speak: false,
+      actions: [
+        { label: '다시 듣기', primary: true, run: () => listen() },
+        { label: '글로 말하기', run: () => { hideBubble(); openAsk(); } },
+      ],
+    });
     return;
   }
   // "은리야 카톡 열어줘"처럼 한 번에 말한 경우 이름 뒤 명령만 처리한다.
@@ -6119,6 +6133,10 @@ async function openFolder(folder, tapPt = null) {
   folderOverlay.hidden = false;
   folderPanelRectCache = null;
   document.body.classList.add('folder-open');
+  // v176: 폴더를 열었다는 것은 사용자가 할 일이 있다는 뜻이다. 안내·메뉴·알약을 숨기고 조용히 기다린다.
+  hideBubble();
+  if (typeof guidePill !== 'undefined' && guidePill) guidePill.style.visibility = 'hidden';
+  quietUntil = Math.max(quietUntil, performance.now() + 6000);
   if (sensitiveFolderOpen()) {
     // 금융·결제·비밀번호 폴더에서는 블록·말풍선·듣기·음성 출력을 모두 멈춘다.
     document.body.classList.add('sensitive-folder');
@@ -6355,18 +6373,18 @@ function carePet(kind) {
   danceUntil = 0;
   if (kind === 'stroke') {
     careHold(3200); setFace('happy', 2800);
-    say('쓰담쓰담 고마워요. 하트가 몽글몽글 올라와요. 💛', { ms: 3200, speak: false });
+    say('쓰담쓰담 고마워요. 💛', { ms: 2600, speak: false });
     return;
   }
   if (kind === 'feed') {
     careHold(4200); setFace('happy', 3800);
-    say('🍚 밥 주셔서 고마워요. 냠냠, 밥그릇 비우는 중이에요.', { ms: 4200, speak: false });
+    say('냠냠, 밥 고마워요.', { ms: 3400, speak: false });
     return;
   }
   if (kind === 'rest') {
     careHold(5200); setFace('sad', 4600);
     st.act = { kind: 'yawn', dir: 1, t0: performance.now(), until: performance.now() + 2600 };
-    say('조금 피곤해요. zZ 잠깐 쉬었다가 다시 안내할게요.', { ms: 5200, speak: false });
+    say('조금 피곤해요. zZ', { ms: 4200, speak: false });
     return;
   }
   careHold(4200); setFace('happy', 3600);
@@ -6377,8 +6395,8 @@ function reactPet() {
   danceUntil = 0;   // 눌렀다고 춤추지 않는다. 서서 반응만 한다
   if (pending || picking || learning) return;
   setFace('happy', 1400);
-  say('루나예요. 쓰담쓰담해 주실래요?', {
-    ms: 9000, speak: false,
+  say('쓰담쓰담해 주실래요?', {
+    ms: 6000, speak: false,
     actions: [
       { label: '쓰담쓰담', run: () => carePet('stroke') },
       { label: '🍚 밥 주기', run: () => carePet('feed') },

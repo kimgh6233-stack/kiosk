@@ -2,9 +2,9 @@
 // 동치미 오프라인 껍데기: 새 파일이 있으면 먼저 받고, 인터넷이 없을 때만 저장된 화면을 쓴다.
 // v164: 루나는 네 발로 걷고 뛰며 발이 교차하고, 도착하면 두 발로 서서 안내한다. v162: 사진·시계 아이콘 깨짐·겹침을 고치고 터치 이동을 빠르게 했다. v161: 설정에서 바탕화면 영상 가져오기를 맨 위로 올렸다. v160: 공개 화면에서는 실제 앱 로고·이름을 가리고, 개인폰 홈 화면에서 직접 넣은 배경에서만 앱·이름이 보인다. v159: 실제 앱 로고·이름·글자 타일 없이 우리 타일만 보인다. v158: 앱 보관함을 다시 만들되 다른 회사 앱 로고와 이름은 보여 주지 않는다. v157: 아래 독 폴더 속 다른 회사 앱 로고를 우리 그림으로 바꾸고 사진 속 독 폴더 그림도 지웠다. v155: 폴더 열러 가는 속도를 거리별로 빠르게 했다. v154: 기본 폴더·아이콘과 다운로드 받는 창을 넣었다. 링크 미리보기 이미지는 512px 분홍 토끼 후드 동치미 캐릭터다. v152: 앱 안 배경 영상(bg-video-data.js)을 껍데기에 넣었다. 홈 화면 아이콘은 실제 동치미 캐릭터 PNG 파일(icon-180.png·icon-512.png)을 쓴다.
 // 없는 파일 주소를 서비스 워커가 만들어 주면 아이폰이 홈 화면 추가 때 가져가지 못해 남색 '동' 글자로 떨어진다.
-const CACHE = 'dongchimi-v175';
+const CACHE = 'dongchimi-v176';
 // v165: 실제로 불러오는 버전 주소만 미리 받는다. 안 쓰는 버전의 큰 그림 파일을 또 받으면 시작이 늦어진다.
-const SHELL = ['./', './index.html', './app.css?v=175', './app.js?v=175', './commands.js?v=155', './icons.js?v=97', './scan.js?v=162', './manifest.webmanifest?v=164', './icon-180.png', './icon-512.png', './faces3d.js?v=155', './bg-video-data.js?v=164', './quad.js?v=164'];
+const SHELL = ['./', './index.html', './app.css?v=176', './app.js?v=176', './commands.js?v=155', './icons.js?v=97', './scan.js?v=162', './manifest.webmanifest?v=164', './icon-180.png', './icon-512.png', './faces3d.js?v=155', './bg-video-data.js?v=164', './quad.js?v=164'];
 
 self.addEventListener('install', (event) => {
   // 설치 때 HTTP 캐시에 남은 옛 index/app.js를 새 캐시에 넣지 않게 reload로 받는다.
@@ -27,7 +27,7 @@ self.addEventListener('fetch', (event) => {
   // 매번 네트워크로 다시 받지 않고 저장된 것을 바로 쓴다. 예전에는 열 때마다
   // 큰 파일을 전부 다시 받아 시작과 움직임이 끊겼다. 문서는 아래에서 항상 새로 확인한다.
   const ver = url.searchParams.get('v');
-  if (!isDoc && url.origin === self.location.origin && (ver === '175' || ver === '167' || ver === '165' || ver === '164' || ver === '162' || ver === '161' || ver === '160' || ver === '159' || ver === '158' || ver === '157' || ver === '156' || ver === '155' || ver === '152' || ver === '150' || ver === '97')
+  if (!isDoc && url.origin === self.location.origin && (ver === '176' || ver === '175' || ver === '167' || ver === '165' || ver === '164' || ver === '162' || ver === '161' || ver === '160' || ver === '159' || ver === '158' || ver === '157' || ver === '156' || ver === '155' || ver === '152' || ver === '150' || ver === '97')
       && !url.searchParams.has('t') && !url.searchParams.has('check')) {
     event.respondWith(caches.match(event.request).then((hit) => hit || fetch(event.request).then((response) => {
       if (response && response.ok) {
