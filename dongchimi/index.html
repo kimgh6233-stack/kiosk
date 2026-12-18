@@ -1,0 +1,950 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>동치미 · 내 화면에 살아 숨 쉬는 AI 친구</title>
+<meta name="description" content="동치미는 홈 화면 위를 함께 돌아다니며 말을 걸고, 알림을 말풍선으로 알려 주는 살아 있는 AI 친구입니다. 갤럭시는 앱을 바로 설치하고, 아이폰은 Safari에서 홈 화면에 추가해요.">
+<link rel="canonical" href="https://kimgh6233-stack.github.io/kiosk/dongchimi/">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="theme-color" content="#111713">
+<meta property="og:title" content="동치미 · 내 화면에 살아 숨 쉬는 AI 친구">
+<meta property="og:description" content="갤럭시는 바로 설치, 아이폰은 홈 화면에 추가. 화면 위를 함께 다니는 살아 있는 AI 친구, 동치미.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://kimgh6233-stack.github.io/kiosk/dongchimi/">
+<meta property="og:image" content="https://kimgh6233-stack.github.io/kiosk/dongchimi/icon.png">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+:root{
+  --bg:#111713;
+  --bg-2:#17211b;
+  --ink:#fff8ee;
+  --muted:#b6c4ba;
+  --dim:#84968a;
+  --line:rgba(255,248,238,.13);
+  --card:rgba(255,248,238,.045);
+  --coral:#ff9a82;
+  --coral-deep:#f2705a;
+  --leaf:#63b08d;
+  --gold:#f6c98a;
+  --btn-ink:#2a140d;
+  --ok:#8fd6b0;
+  --err:#ff9c8e;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%; scroll-behavior:smooth}
+html,body{margin:0;padding:0}
+body{
+  min-height:100vh;
+  min-height:100dvh;
+  display:flex;
+  flex-direction:column;
+  color:var(--ink);
+  font-family:"Pretendard","Pretendard Variable",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Segoe UI","Liberation Sans","Noto Sans CJK KR","Malgun Gothic",sans-serif;
+  line-height:1.45;
+  letter-spacing:-.01em;
+  -webkit-font-smoothing:antialiased;
+  background:
+    radial-gradient(820px 480px at 50% 4%, rgba(246,201,138,.13), transparent 66%),
+    radial-gradient(680px 480px at 92% 96%, rgba(99,176,141,.11), transparent 70%),
+    radial-gradient(560px 420px at 4% 78%, rgba(255,154,130,.08), transparent 70%),
+    linear-gradient(180deg, #131a16 0%, #0e1411 100%);
+  background-color:#0e1411;
+  background-repeat:no-repeat;
+  background-size:100% 100%;
+  overflow-x:hidden;
+}
+a{color:inherit}
+button{font-family:inherit}
+[hidden]{display:none !important}
+
+/* ---------- top bar ---------- */
+.top{
+  width:min(1120px,100%);
+  margin:0 auto;
+  padding:18px 22px 0;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+}
+.brand{
+  display:inline-flex;
+  align-items:center;
+  gap:10px;
+  text-decoration:none;
+  font-size:20px;
+  font-weight:800;
+  letter-spacing:-.03em;
+  color:var(--ink);
+  border-radius:12px;
+}
+.brand img{width:36px;height:36px;border-radius:10px;display:block;box-shadow:0 4px 14px -4px rgba(0,0,0,.6)}
+.ver-chip{
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  padding:6px 12px 6px 10px;
+  border:1px solid var(--line);
+  border-radius:999px;
+  background:rgba(255,248,238,.04);
+  font-size:12px;
+  color:var(--muted);
+  white-space:nowrap;
+}
+.ver-chip i{
+  width:7px;height:7px;border-radius:50%;
+  background:var(--coral);
+  box-shadow:0 0 0 3px rgba(255,154,130,.18);
+  animation:ping 2.4s ease-in-out infinite;
+}
+.ver-chip b{color:var(--ink);font-weight:700}
+
+/* ---------- hero ---------- */
+main{flex:1;display:flex;flex-direction:column;align-items:center}
+.hero{
+  width:min(860px,100%);
+  margin:0 auto;
+  padding:6px 20px 26px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  text-align:center;
+}
+.stage{
+  position:relative;
+  width:min(420px,100%);
+  height:clamp(196px, 29vh, 272px);
+  display:flex;
+  align-items:flex-end;
+  justify-content:center;
+  margin-top:18px;
+}
+.glow{
+  position:absolute;
+  left:50%;
+  top:50%;
+  width:min(360px,86vw);
+  aspect-ratio:1;
+  transform:translate(-50%,-48%);
+  border-radius:50%;
+  background:radial-gradient(circle at 50% 46%, rgba(246,201,138,.34) 0%, rgba(255,154,130,.20) 38%, rgba(99,176,141,.10) 58%, transparent 72%);
+  filter:blur(6px);
+  pointer-events:none;
+}
+.floor{
+  position:absolute;
+  left:50%;
+  bottom:-4px;
+  width:168px;
+  height:20px;
+  transform:translateX(-50%);
+  border-radius:50%;
+  background:radial-gradient(ellipse at center, rgba(0,0,0,.55) 0%, rgba(0,0,0,0) 70%);
+  filter:blur(2px);
+  pointer-events:none;
+}
+.pet{
+  position:relative;
+  z-index:2;
+  background:none;
+  border:0;
+  padding:0;
+  margin:0;
+  cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+  border-radius:24px;
+  outline:none;
+  animation:float 5.2s ease-in-out infinite;
+  will-change:transform;
+}
+.pet img{
+  display:block;
+  height:clamp(186px, 27.5vh, 258px);
+  width:auto;
+  max-width:78vw;
+  filter:drop-shadow(0 22px 26px rgba(0,0,0,.5)) drop-shadow(0 0 18px rgba(255,154,130,.16));
+  pointer-events:none;
+  user-select:none;
+  -webkit-user-drag:none;
+}
+.pet:focus-visible{outline:3px solid var(--gold);outline-offset:4px}
+.pet.boing{animation:boing .6s cubic-bezier(.3,1.5,.5,1)}
+.spark{
+  position:absolute;
+  z-index:1;
+  color:var(--gold);
+  font-size:14px;
+  line-height:1;
+  opacity:.55;
+  animation:twinkle 3.4s ease-in-out infinite;
+  pointer-events:none;
+  user-select:none;
+}
+.spark.s1{left:calc(50% - 132px);top:22%;animation-delay:.2s}
+.spark.s2{left:calc(50% + 112px);top:16%;font-size:11px;animation-delay:1.3s}
+.spark.s3{left:calc(50% + 124px);top:58%;font-size:9px;color:var(--coral);animation-delay:2.1s}
+.spark.s4{left:calc(50% - 116px);top:56%;font-size:10px;color:var(--leaf);animation-delay:.8s}
+.bubble{
+  position:absolute;
+  z-index:3;
+  top:-12px;
+  right:max(-4px, calc(50% - 196px));
+  max-width:min(184px, 52vw);
+  padding:8px 13px;
+  border-radius:16px 16px 16px 5px;
+  background:#fff7ea;
+  color:#3a2418;
+  font-size:12.5px;
+  font-weight:700;
+  letter-spacing:-.02em;
+  line-height:1.35;
+  box-shadow:0 12px 24px -10px rgba(0,0,0,.55);
+  opacity:0;
+  transform:translateY(6px) scale(.95);
+  transform-origin:right bottom;
+  transition:opacity .22s ease, transform .22s cubic-bezier(.3,1.4,.5,1);
+  pointer-events:none;
+  word-break:keep-all;
+  text-align:left;
+}
+.bubble.show{opacity:1;transform:none}
+
+h1{
+  margin:10px 0 0;
+  font-size:clamp(29px, 5.3vw, 52px);
+  line-height:1.17;
+  font-weight:800;
+  letter-spacing:-.045em;
+  word-break:keep-all;
+  text-wrap:balance;
+}
+h1 .l1{
+  display:block;
+  font-weight:600;
+  font-size:.84em;
+  letter-spacing:-.035em;
+  color:#fff3e4;
+  opacity:.94;
+}
+h1 b{
+  display:inline-block;
+  margin-top:2px;
+  font-weight:800;
+  background:linear-gradient(92deg, #ffd3a4 0%, #ff9a82 55%, #ff7f68 100%);
+  -webkit-background-clip:text;
+  background-clip:text;
+  color:transparent;
+  padding-bottom:.06em;
+}
+.sub{
+  margin:13px auto 0;
+  max-width:470px;
+  font-size:clamp(14px, 1.6vw, 16px);
+  line-height:1.6;
+  color:var(--muted);
+  word-break:keep-all;
+  text-wrap:balance;
+}
+
+/* ---------- buttons ---------- */
+.cta{
+  margin-top:22px;
+  width:100%;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:14px;
+}
+.cta-item{
+  width:100%;
+  max-width:348px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+}
+.btn{
+  position:relative;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:12px;
+  width:100%;
+  min-height:62px;
+  padding:0 24px;
+  border-radius:999px;
+  border:0;
+  cursor:pointer;
+  text-decoration:none;
+  color:var(--btn-ink);
+  -webkit-tap-highlight-color:transparent;
+  transition:transform .15s ease, box-shadow .2s ease, background .2s ease, border-color .2s ease;
+}
+.btn svg{width:24px;height:24px;flex:none}
+.btn .lbl{display:flex;flex-direction:column;align-items:flex-start;line-height:1.12;text-align:left}
+.btn .lbl strong{font-size:17.5px;font-weight:800;letter-spacing:-.025em}
+.btn .lbl small{margin-top:3px;font-size:11px;font-weight:700;letter-spacing:.01em;opacity:.66}
+.btn.primary{
+  background:linear-gradient(180deg, #ffc79f 0%, #ffa085 58%, #ff9078 100%);
+  box-shadow:0 14px 30px -12px rgba(255,140,110,.6), inset 0 1px 0 rgba(255,255,255,.5), inset 0 -1px 0 rgba(160,60,35,.18);
+}
+.btn.primary:hover{transform:translateY(-2px);box-shadow:0 18px 36px -14px rgba(255,140,110,.7), inset 0 1px 0 rgba(255,255,255,.55)}
+.btn.ghost{
+  background:rgba(255,248,238,.055);
+  color:var(--ink);
+  border:1.5px solid rgba(255,248,238,.28);
+  backdrop-filter:blur(8px);
+  -webkit-backdrop-filter:blur(8px);
+  box-shadow:0 10px 24px -18px rgba(0,0,0,.8);
+}
+.btn.ghost:hover{background:rgba(255,248,238,.11);border-color:rgba(255,248,238,.46);transform:translateY(-2px)}
+.btn.ghost .lbl small{opacity:.58}
+.btn:active{transform:translateY(1px) scale(.992)}
+.btn:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.btn.busy{opacity:.82;cursor:progress;pointer-events:none}
+.btn.busy svg{animation:bob 1s ease-in-out infinite}
+.btn.small{width:auto;min-height:46px;padding:0 20px;font-size:14px;font-weight:800;gap:8px}
+.btn.small svg{width:18px;height:18px}
+.under{
+  margin-top:8px;
+  min-height:17px;
+  font-size:12px;
+  line-height:1.4;
+  color:var(--dim);
+  letter-spacing:-.01em;
+  text-align:center;
+  word-break:keep-all;
+}
+.under b{color:var(--muted);font-weight:700}
+.status{
+  margin:12px auto 0;
+  min-height:20px;
+  max-width:520px;
+  font-size:13px;
+  font-weight:600;
+  line-height:1.45;
+  color:var(--gold);
+  word-break:keep-all;
+  text-align:center;
+}
+.status.ok{color:var(--ok)}
+.status.err{color:var(--err)}
+
+/* ---------- features ---------- */
+.features{
+  width:min(1000px,100%);
+  margin:0 auto;
+  padding:10px 20px 46px;
+}
+.kicker{
+  margin:0 0 16px;
+  text-align:center;
+  font-size:12px;
+  font-weight:700;
+  letter-spacing:.14em;
+  color:var(--dim);
+  text-transform:uppercase;
+}
+.cards{
+  display:grid;
+  grid-template-columns:repeat(3, minmax(0,1fr));
+  gap:12px;
+}
+.card{
+  display:flex;
+  gap:13px;
+  align-items:flex-start;
+  padding:18px 18px 17px;
+  border:1px solid var(--line);
+  border-radius:20px;
+  background:var(--card);
+  text-align:left;
+}
+.card .ico{
+  flex:none;
+  width:36px;height:36px;
+  border-radius:12px;
+  display:grid;place-items:center;
+  background:rgba(255,154,130,.14);
+  color:var(--coral);
+}
+.card:nth-child(2) .ico{background:rgba(246,201,138,.14);color:var(--gold)}
+.card:nth-child(3) .ico{background:rgba(99,176,141,.16);color:var(--leaf)}
+.card .ico svg{width:19px;height:19px}
+.card b{display:block;font-size:15px;font-weight:800;letter-spacing:-.025em;margin-bottom:3px}
+.card p{margin:0;font-size:13px;line-height:1.55;color:var(--muted);word-break:keep-all}
+
+/* ---------- help ---------- */
+.help{
+  width:min(620px, 100%);
+  margin:0 auto 34px;
+  padding:0 20px;
+  font-size:13px;
+  color:var(--muted);
+}
+.help summary{
+  list-style:none;
+  cursor:pointer;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  width:max-content;
+  max-width:100%;
+  margin:0 auto;
+  padding:8px 16px;
+  border:1px solid var(--line);
+  border-radius:999px;
+  font-size:12.5px;
+  font-weight:600;
+  color:var(--muted);
+  -webkit-tap-highlight-color:transparent;
+  transition:background .2s, color .2s;
+}
+.help summary::-webkit-details-marker{display:none}
+.help summary::after{content:"＋";font-size:13px;line-height:1;color:var(--dim);transition:transform .2s}
+.help[open] summary::after{content:"－"}
+.help summary:hover{background:rgba(255,248,238,.06);color:var(--ink)}
+.help summary:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.help-body{
+  margin-top:12px;
+  padding:16px 18px;
+  border:1px solid var(--line);
+  border-radius:18px;
+  background:var(--card);
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+.help-body p{margin:0;line-height:1.62;word-break:keep-all}
+.help-body b{color:var(--ink);font-weight:700}
+
+/* ---------- footer ---------- */
+footer{
+  width:100%;
+  border-top:1px solid var(--line);
+  padding:18px 20px calc(24px + env(safe-area-inset-bottom, 0px));
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:11px;
+  font-size:12px;
+  color:var(--dim);
+  text-align:center;
+}
+.soon{
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  padding:6px 14px;
+  border:1px dashed rgba(255,248,238,.24);
+  border-radius:999px;
+  color:var(--muted);
+  font-weight:600;
+  letter-spacing:-.01em;
+}
+.soon i{width:6px;height:6px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 3px rgba(246,201,138,.14)}
+.foot-links{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 18px}
+.foot-links a{color:var(--muted);text-decoration:none;border-bottom:1px solid transparent;padding:2px 0}
+.foot-links a:hover{color:var(--ink);border-bottom-color:var(--line)}
+.copy{opacity:.75}
+
+/* ---------- iphone modal ---------- */
+.modal{
+  position:fixed;
+  inset:0;
+  z-index:60;
+  display:flex;
+  align-items:flex-end;
+  justify-content:center;
+  padding:0;
+}
+.modal-backdrop{
+  position:absolute;
+  inset:0;
+  background:rgba(5,9,7,.68);
+  backdrop-filter:blur(5px);
+  -webkit-backdrop-filter:blur(5px);
+  animation:fade .2s ease both;
+}
+.sheet{
+  position:relative;
+  width:100%;
+  max-width:540px;
+  max-height:92dvh;
+  overflow-y:auto;
+  -webkit-overflow-scrolling:touch;
+  background:linear-gradient(180deg,#1d2822 0%, #17201b 100%);
+  border:1px solid rgba(255,248,238,.14);
+  border-bottom:0;
+  border-radius:26px 26px 0 0;
+  padding:22px 20px calc(24px + env(safe-area-inset-bottom, 0px));
+  box-shadow:0 -20px 60px -20px rgba(0,0,0,.7);
+  animation:sheet-up .28s cubic-bezier(.25,.9,.3,1) both;
+}
+.sheet .x{
+  position:absolute;
+  top:14px;right:14px;
+  width:36px;height:36px;
+  border-radius:50%;
+  border:1px solid var(--line);
+  background:rgba(255,248,238,.05);
+  color:var(--muted);
+  font-size:20px;
+  line-height:1;
+  cursor:pointer;
+  display:grid;place-items:center;
+}
+.sheet .x:hover{color:var(--ink);background:rgba(255,248,238,.1)}
+.sheet .x:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.sheet-head{display:flex;align-items:center;gap:13px;padding-right:40px}
+.sheet-icon{width:46px;height:46px;border-radius:13px;flex:none;box-shadow:0 6px 16px -6px rgba(0,0,0,.6)}
+.sheet-head .kicker{margin:0 0 2px;text-align:left;letter-spacing:.12em;font-size:11px}
+.sheet h2{margin:0;font-size:21px;font-weight:800;letter-spacing:-.035em;line-height:1.25}
+.warn{
+  margin:14px 0 0;
+  padding:11px 13px;
+  border-radius:14px;
+  background:rgba(246,201,138,.12);
+  border:1px solid rgba(246,201,138,.3);
+  color:#ffe4bb;
+  font-size:12.5px;
+  line-height:1.5;
+  word-break:keep-all;
+}
+.steps{
+  list-style:none;
+  margin:16px 0 0;
+  padding:0;
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+}
+.steps li{
+  position:relative;
+  display:flex;
+  gap:12px;
+  padding:13px 14px;
+  border-radius:16px;
+  border:1px solid var(--line);
+  background:rgba(255,248,238,.035);
+}
+.steps .num{
+  flex:none;
+  width:26px;height:26px;
+  border-radius:50%;
+  background:linear-gradient(180deg,#ffc79f,#ff9a82);
+  color:var(--btn-ink);
+  font-size:13px;
+  font-weight:800;
+  display:grid;place-items:center;
+  margin-top:1px;
+}
+.steps b{display:block;font-size:14.5px;font-weight:800;letter-spacing:-.02em;line-height:1.4}
+.steps p{margin:3px 0 0;font-size:12.5px;line-height:1.5;color:var(--muted);word-break:keep-all}
+.steps p svg{width:14px;height:14px;vertical-align:-2px;margin:0 1px;color:var(--ink)}
+.steps .btn.small{margin-top:10px}
+.fine{
+  margin:14px 0 0;
+  font-size:11.5px;
+  line-height:1.6;
+  color:var(--dim);
+  word-break:keep-all;
+}
+
+/* ---------- motion ---------- */
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+@keyframes boing{
+  0%{transform:translateY(0) scale(1)}
+  28%{transform:translateY(-18px) scale(1.04, .96)}
+  55%{transform:translateY(0) scale(.97, 1.04)}
+  78%{transform:translateY(-6px) scale(1.01, .99)}
+  100%{transform:translateY(0) scale(1)}
+}
+@keyframes twinkle{0%,100%{opacity:.25;transform:scale(.85)}50%{opacity:.8;transform:scale(1.1)}}
+@keyframes ping{0%,100%{box-shadow:0 0 0 3px rgba(255,154,130,.16)}50%{box-shadow:0 0 0 6px rgba(255,154,130,.04)}}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(2px)}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes sheet-up{from{opacity:0;transform:translateY(36px)}to{opacity:1;transform:none}}
+
+/* ---------- desktop ---------- */
+@media (min-width: 720px){
+  .top{padding:22px 32px 0}
+  .brand{font-size:22px}
+  .brand img{width:40px;height:40px}
+  .hero{padding-top:14px}
+  .cta{flex-direction:row;justify-content:center;align-items:flex-start;gap:16px;margin-top:24px}
+  .cta-item{width:300px;max-width:none}
+  .modal{align-items:center;padding:24px}
+  .sheet{border-radius:26px;border-bottom:1px solid rgba(255,248,238,.14);padding:26px 26px 24px;animation:pop .24s cubic-bezier(.25,.9,.3,1) both}
+  @keyframes pop{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+}
+@media (max-width: 719px){
+  .cards{grid-template-columns:1fr}
+  .card{padding:15px 16px}
+}
+@media (max-width: 380px){
+  .hero{padding-left:16px;padding-right:16px}
+  .btn .lbl strong{font-size:16.5px}
+  .ver-chip{font-size:11px;padding:5px 10px 5px 9px}
+}
+@media (max-height: 700px) and (max-width: 719px){
+  .stage{height:170px;margin-top:2px}
+  .pet img{height:164px}
+  .sub{margin-top:9px}
+  .cta{margin-top:16px;gap:11px}
+  .btn{min-height:56px}
+}
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
+  html{scroll-behavior:auto}
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <a class="brand" href="./" aria-label="동치미 홈">
+    <img src="icon.png" alt="" width="36" height="36">
+    <span>동치미</span>
+  </a>
+  <span class="ver-chip" title="현재 배포 중인 최신 버전"><i aria-hidden="true"></i>최신 버전 <b id="ver-chip-name">4.77</b></span>
+</header>
+
+<main>
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="stage" id="stage">
+      <div class="glow" aria-hidden="true"></div>
+      <span class="spark s1" aria-hidden="true">✦</span>
+      <span class="spark s2" aria-hidden="true">✦</span>
+      <span class="spark s3" aria-hidden="true">✦</span>
+      <span class="spark s4" aria-hidden="true">✦</span>
+      <div class="floor" aria-hidden="true"></div>
+      <div class="bubble" id="bubble" role="status" aria-live="polite"></div>
+      <button class="pet" id="pet" type="button" aria-label="동치미에게 인사해 보기">
+        <img src="hero.webp" width="474" height="819" alt="동치미 캐릭터 무파" fetchpriority="high" decoding="async">
+      </button>
+    </div>
+
+    <h1 id="hero-title">
+      <span class="l1">내 화면에 살아 숨 쉬는</span>
+      <b>AI 친구, 동치미</b>
+    </h1>
+    <p class="sub">말을 걸면 대답하고, 화면 위를 함께 돌아다니는 살아 있는 AI 친구.</p>
+
+    <div class="cta">
+      <div class="cta-item">
+        <button class="btn primary" id="btn-galaxy" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 4v11"/><path d="M7 10.5l5 5 5-5"/><path d="M5 20h14"/>
+          </svg>
+          <span class="lbl">
+            <strong id="galaxy-label">갤럭시에 설치</strong>
+            <small>Download for Galaxy · Android</small>
+          </span>
+        </button>
+        <p class="under" id="ver-under" title="배포 정보(update.json) 기준">최신 버전 <b id="ver-name">4.77</b> · 갤럭시·안드로이드용 APK (약 3.0MB)</p>
+      </div>
+
+      <div class="cta-item">
+        <button class="btn ghost" id="btn-iphone" type="button" aria-haspopup="dialog" aria-controls="iphone-modal">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 15V4"/><path d="M8 7.5L12 3.5l4 4"/><path d="M5.5 12v6.5A1.5 1.5 0 0 0 7 20h10a1.5 1.5 0 0 0 1.5-1.5V12"/>
+          </svg>
+          <span class="lbl">
+            <strong>아이폰에서 열기</strong>
+            <small>Open on iPhone · Safari</small>
+          </span>
+        </button>
+        <p class="under">Safari 공유 → <b>홈 화면에 추가</b> · 10초면 끝</p>
+      </div>
+    </div>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+  </section>
+
+  <section class="features" aria-label="동치미 소개">
+    <p class="kicker">Dongchimi</p>
+    <div class="cards">
+      <div class="card">
+        <span class="ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/><path d="M12 18v3"/></svg>
+        </span>
+        <div><b>부르면 대답해요</b><p>“동치미야” 하고 부르면 귀를 기울이고 말을 걸어요. 음성으로 묻고 답할 수 있어요.</p></div>
+      </div>
+      <div class="card">
+        <span class="ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19c2.6 0 2.6-4 5.2-4s2.6 4 5.2 4 2.6-4 5.2-4"/><circle cx="6.5" cy="7" r="1.4"/><circle cx="17.5" cy="5.5" r="1.4"/></svg>
+        </span>
+        <div><b>화면 위를 산책해요</b><p>홈 화면과 앱 아이콘 위를 자유롭게 돌아다니고, 점프하고 앉아요. 터치하면 달려와요.</p></div>
+      </div>
+      <div class="card">
+        <span class="ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a7 7 0 0 1-7 7H8l-4 3v-4.6A7 7 0 0 1 11 4.5h2a7 7 0 0 1 7 7Z"/><path d="M9 11.5h6"/></svg>
+        </span>
+        <div><b>말풍선으로 알려줘요</b><p>카카오톡과 주요 알림, 버스 도착 같은 소식을 캐릭터 말풍선으로 알려 줘요.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <details class="help">
+    <summary>설치가 막히나요?</summary>
+    <div class="help-body">
+      <p><b>갤럭시</b> · 받은 APK를 열었을 때 “출처를 알 수 없는 앱” 안내가 뜨면, <b>이 출처 허용</b>을 한 번 켜고 다시 설치해 주세요. 설치 후 앱을 열면 마이크 권한은 <b>앱 사용 중에만 허용</b>을 고르면 돼요.</p>
+      <p><b>아이폰</b> · 카카오톡·인스타그램 안에서 열면 “홈 화면에 추가”가 안 보여요. 오른쪽 위 ⋯에서 <b>Safari로 열기</b>를 누른 뒤 공유 → 홈 화면에 추가를 해 주세요.</p>
+    </div>
+  </details>
+</main>
+
+<footer>
+  <span class="soon"><i aria-hidden="true"></i>Mac · Windows 데스크탑 버전 준비 중</span>
+  <nav class="foot-links" aria-label="더 보기">
+    <a href="../mongle/phone/">아이폰 웹버전</a>
+    <a href="privacy.html">개인정보처리방침</a>
+  </nav>
+  <span class="copy">© 2026 pasesip · 동치미</span>
+</footer>
+
+<!-- iPhone install guide -->
+<div class="modal" id="iphone-modal" hidden>
+  <div class="modal-backdrop" data-close></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="iphone-title" tabindex="-1">
+    <button class="x" type="button" data-close aria-label="닫기">×</button>
+    <div class="sheet-head">
+      <img class="sheet-icon" src="icon.png" alt="" width="46" height="46">
+      <div>
+        <p class="kicker">iPhone · iPad</p>
+        <h2 id="iphone-title">10초 만에 홈 화면에 추가</h2>
+      </div>
+    </div>
+    <p class="warn" id="inapp-warn" hidden>지금 카카오톡·인스타그램 같은 <b>앱 안 브라우저</b>로 보고 있어요. 오른쪽 위 <b>⋯</b>를 눌러 <b>Safari로 열기</b>를 먼저 해 주세요.</p>
+    <ol class="steps">
+      <li>
+        <span class="num">1</span>
+        <div>
+          <b>Safari로 동치미 열기</b>
+          <p>아래 버튼을 누르면 아이폰용 동치미가 열려요.</p>
+          <a class="btn primary small" id="iphone-open" href="../mongle/phone/">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>
+            동치미 열기
+          </a>
+        </div>
+      </li>
+      <li>
+        <span class="num">2</span>
+        <div>
+          <b>공유 버튼 누르기</b>
+          <p>Safari 아래쪽 가운데의 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4"/><path d="M8 7.5L12 3.5l4 4"/><path d="M5.5 12v6.5A1.5 1.5 0 0 0 7 20h10a1.5 1.5 0 0 0 1.5-1.5V12"/></svg> 공유 버튼을 눌러요.</p>
+        </div>
+      </li>
+      <li>
+        <span class="num">3</span>
+        <div>
+          <b>“홈 화면에 추가” 선택</b>
+          <p>메뉴를 조금 내리면 있어요.</p>
+        </div>
+      </li>
+      <li>
+        <span class="num">4</span>
+        <div>
+          <b>오른쪽 위 “추가” 누르기</b>
+          <p>끝! 홈 화면에 동치미 아이콘이 생기고, 누르면 전체 화면 앱처럼 열려요.</p>
+        </div>
+      </li>
+    </ol>
+    <p class="fine">애플 정책상 아이폰은 웹에서 앱 파일을 바로 설치할 수 없어요. 대신 Safari의 “홈 화면에 추가”로 앱처럼 설치해요. 다른 앱 위에 계속 떠 있거나 앱을 대신 눌러 주는 기능은 iOS가 막아서 아이폰 웹버전에서는 제공되지 않아요.</p>
+  </div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+
+  var $ = function(id){ return document.getElementById(id); };
+  var $update = { versionName:'4.77', versionCode:117, sha256:'a32ff06a0dfbf42f4b7ff1a8093dd17279603cfede0edeae32a103546a8c8a8b', notes:'', apkBase64Url:'dongchimi-galaxy.apk.b64.txt' };
+  var busy = false;
+
+  /* ---------- version from update.json ---------- */
+  function applyVersion(d){
+    if (!d || !d.versionName) return;
+    $update = Object.assign({}, $update, d);
+    $('ver-chip-name').textContent = $update.versionName;
+    $('ver-name').textContent = $update.versionName;
+    if ($update.notes) $('ver-under').title = $update.notes + ' (update.json 기준)';
+  }
+  function fetchUpdate(){
+    return fetch('update.json?t=' + Date.now(), { cache:'no-store' }).then(function(r){
+      if (!r.ok) throw new Error('update.json ' + r.status);
+      return r.json();
+    });
+  }
+  fetchUpdate().then(applyVersion).catch(function(){ /* static 4.77 stays */ });
+
+  function relApk(u){
+    var name = String(u || '').split('/').pop();
+    return name && /\.txt$/i.test(name) ? name : 'dongchimi-galaxy.apk.b64.txt';
+  }
+
+  /* ---------- base64 -> bytes ---------- */
+  function b64ToBytes(b64){
+    var bin = atob(b64);
+    var n = bin.length;
+    var out = new Uint8Array(n);
+    for (var i = 0; i < n; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function toHex(buf){
+    var a = new Uint8Array(buf), s = '';
+    for (var i = 0; i < a.length; i++) s += ('0' + a[i].toString(16)).slice(-2);
+    return s;
+  }
+
+  /* ---------- galaxy download ---------- */
+  var btn = $('btn-galaxy');
+  var label = $('galaxy-label');
+  var statusEl = $('status');
+
+  function setBtn(text, busyState){
+    label.textContent = text;
+    btn.classList.toggle('busy', !!busyState);
+    btn.setAttribute('aria-busy', busyState ? 'true' : 'false');
+  }
+  function setStatus(text, kind){
+    statusEl.textContent = text || '';
+    statusEl.className = 'status' + (kind ? ' ' + kind : '');
+  }
+
+  btn.addEventListener('click', function(){
+    if (busy) return;
+    busy = true;
+    setStatus('최신 버전을 확인하고 있어요…');
+    setBtn('버전 확인 중…', true);
+
+    fetchUpdate().then(function(data){
+      applyVersion(data);
+      var apkUrl = relApk(data.apkBase64Url);
+      var apkName = 'dongchimi-' + String(data.versionName || 'latest').replace(/[^0-9A-Za-z._-]/g, '') + '.apk';
+      setBtn('내려받는 중… 0%', true);
+      return fetch(apkUrl + '?t=' + Date.now(), { cache:'no-store' }).then(function(res){
+        if (!res.ok) throw new Error('앱 파일을 찾을 수 없어요 (' + res.status + ')');
+        var total = Number(res.headers.get('content-length')) || 0;
+        if (res.body && res.body.getReader) {
+          var reader = res.body.getReader();
+          var dec = new TextDecoder();
+          var parts = [], got = 0;
+          function pump(){
+            return reader.read().then(function(step){
+              if (step.done) { parts.push(dec.decode()); return parts.join(''); }
+              got += step.value.length;
+              parts.push(dec.decode(step.value, { stream:true }));
+              if (total) setBtn('내려받는 중… ' + Math.min(100, Math.round(got * 100 / total)) + '%', true);
+              return pump();
+            });
+          }
+          return pump();
+        }
+        return res.text();
+      }).then(function(b64){
+        setBtn('앱 파일 준비 중…', true);
+        var bytes = b64ToBytes(b64.replace(/\s+/g, ''));
+        if (bytes.length < 100000) throw new Error('받은 파일이 올바르지 않아요');
+        if (!data.sha256 || !(window.crypto && crypto.subtle && crypto.subtle.digest)) {
+          return { bytes: bytes, apkName: apkName, version: data.versionName, verified: false };
+        }
+        return crypto.subtle.digest('SHA-256', bytes).then(function(hash){
+          if (toHex(hash) !== String(data.sha256).toLowerCase()) throw new Error('파일 검증에 실패했어요');
+          return { bytes: bytes, apkName: apkName, version: data.versionName, verified: true };
+        });
+      });
+    }).then(function(r){
+      var blob = new Blob([r.bytes], { type:'application/vnd.android.package-archive' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = r.apkName;
+      a.rel = 'noopener';
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function(){ URL.revokeObjectURL(url); }, 120000);
+      var mb = (r.bytes.length / 1048576).toFixed(1);
+      setStatus('동치미 ' + r.version + ' (' + mb + 'MB) 다운로드를 시작했어요. 받은 파일을 열어 설치해 주세요.', 'ok');
+      setBtn('갤럭시에 다시 받기', false);
+    }).catch(function(err){
+      setStatus('다운로드하지 못했어요: ' + (err && err.message ? err.message : '알 수 없는 오류') + '. 잠시 후 다시 눌러 주세요.', 'err');
+      setBtn('갤럭시에 설치', false);
+    }).then(function(){
+      busy = false;
+    });
+  });
+
+  /* ---------- iPhone guide modal ---------- */
+  var modal = $('iphone-modal');
+  var sheet = modal.querySelector('.sheet');
+  var iphoneBtn = $('btn-iphone');
+  var lastFocus = null;
+
+  function isInApp(){
+    var ua = navigator.userAgent || '';
+    return /KAKAOTALK|Instagram|FBAN|FBAV|Line\/|NAVER|DaumApps|TikTok/i.test(ua);
+  }
+  function openModal(){
+    lastFocus = document.activeElement;
+    $('inapp-warn').hidden = !isInApp();
+    modal.hidden = false;
+    document.body.style.overflow = 'hidden';
+    setTimeout(function(){ $('iphone-open').focus({ preventScroll:true }); }, 60);
+  }
+  function closeModal(){
+    modal.hidden = true;
+    document.body.style.overflow = '';
+    if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll:true });
+  }
+  iphoneBtn.addEventListener('click', openModal);
+  modal.addEventListener('click', function(e){
+    if (e.target.closest('[data-close]')) closeModal();
+  });
+  document.addEventListener('keydown', function(e){
+    if (modal.hidden) return;
+    if (e.key === 'Escape') { closeModal(); return; }
+    if (e.key === 'Tab') {
+      var f = sheet.querySelectorAll('a[href], button:not([disabled])');
+      if (!f.length) return;
+      var first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+  });
+
+  /* ---------- pet interaction ---------- */
+  var pet = $('pet');
+  var bubble = $('bubble');
+  var lines = [
+    '안녕! 나는 동치미야',
+    '“동치미야” 하고 불러 봐',
+    '화면 위를 산책 중이야',
+    '오늘도 같이 있을게!',
+    '갤럭시에선 어디서든 만나'
+  ];
+  var lineIdx = 0, bubbleTimer = null;
+  function say(text){
+    bubble.textContent = text;
+    bubble.classList.add('show');
+    clearTimeout(bubbleTimer);
+    bubbleTimer = setTimeout(function(){ bubble.classList.remove('show'); }, 2600);
+  }
+  pet.addEventListener('click', function(){
+    pet.classList.remove('boing');
+    void pet.offsetWidth;
+    pet.classList.add('boing');
+    say(lines[lineIdx++ % lines.length]);
+  });
+  pet.addEventListener('animationend', function(e){
+    if (e.animationName === 'boing') pet.classList.remove('boing');
+  });
+  setTimeout(function(){ say(lines[0]); }, 700);
+})();
+</script>
+</body>
+</html>
