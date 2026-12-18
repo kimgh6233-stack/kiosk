@@ -9,12 +9,12 @@
   <meta name="apple-mobile-web-app-title" content="동치미">
   <meta name="theme-color" content="#000000">
   <meta name="description" content="동치미 앱 안 화면을 함께 다니는 캐릭터 루나가 앱을 열어 주고, 폴더와 아이콘을 옮겨 주는 살아 있는 AI 펫">
-  <link rel="manifest" href="manifest.webmanifest?v=126">
-  <link rel="icon" type="image/svg+xml" href="icon-luna.svg?v=126">
-  <link rel="apple-touch-icon" href="icon-luna.svg?v=126">
+  <link rel="manifest" href="manifest.webmanifest?v=127">
+  <link rel="icon" type="image/svg+xml" href="icon-luna.svg?v=127">
+  <link rel="apple-touch-icon" href="icon-luna.svg?v=127">
   <title>동치미</title>
   <meta name="claude:search" content="휴대폰 화면을 돌아다니는 캐릭터가 있는 동치미 앱. 앱 이름을 말하거나 입력하면 루나가 그 아이콘 자리로 가서 앱을 열어 주고, 표정이 여섯 가지로 바뀐다. 은결 고양이 루나가 청록 망토를 입었다. 데스크 펫, 음성 비서와 비슷한 장난감.">
-  <link rel="stylesheet" href="app.css?v=126">
+  <link rel="stylesheet" href="app.css?v=127">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -22,7 +22,7 @@
     // 옛 캐시·서비스 워커가 옛 화면을 주면 새 코드가 안 뜬다.
     // app.js보다 먼저 최신 버전을 확인해 다르면 캐시를 비우고 강제로 새로 받는다(세 번까지).
     (function () {
-      var CURRENT = 126;
+      var CURRENT = 127;
       // app.js가 이 약속을 보고, 새 버전으로 갈아타는 중이면 옛 코드가 마이크를 켜지 않게 기다린다.
       window.__dongchimiUpdateChecking = true;   // 확인이 끝날 때까지 마이크를 켜지 않는다(주황 점 방지)
       window.__dongchimiUpdateCheck = new Promise(function (resolve) {
@@ -64,7 +64,9 @@
   <style>
     /* v126: 빠른 기능 5개가 화면 안에 다 들어가게 한다. 옆으로 밀어 보기가 아니라
        도움말까지 한눈에 보이고, 오른쪽 끝에서 잘린 것처럼 보이지 않는다. */
-    #quick-actions{position:fixed;left:10px;right:10px;bottom:calc(132px + env(safe-area-inset-bottom));z-index:40;display:flex;flex-wrap:nowrap;justify-content:space-between;gap:5px;padding:4px 0;overflow:visible}
+    /* v127: 빠른 기능은 계속 켜 두지 않는다. 루나 아래 '무엇이든 물어보세요' 알약을 누를 때만 나온다. */
+    #quick-actions{position:fixed;left:10px;right:10px;bottom:calc(132px + env(safe-area-inset-bottom));z-index:40;display:none;flex-wrap:nowrap;justify-content:space-between;gap:5px;padding:4px 0;overflow:visible}
+    #quick-actions.open{display:flex}
     #quick-actions button{flex:1 1 0;min-width:0;border:1px solid rgba(255,255,255,.28);background:rgba(23,35,63,.82);color:#fff;border-radius:999px;padding:7px 2px;font-size:clamp(11px,3.2vw,13px);font-weight:700;letter-spacing:-.02em;backdrop-filter:blur(8px);white-space:nowrap;text-align:center}
     #quick-actions button:active{transform:scale(.97)}
     body.typing #quick-actions,body.settings-open #quick-actions,body.folder-open #quick-actions,body.sensitive-folder #quick-actions{display:none}
@@ -105,10 +107,10 @@
       <span class="shadow"></span>
       <span id="flip"><span id="hop"></span></span>
     </button>
-    <button id="guide-pill" type="button" aria-label="무엇을 도와드릴까요? 눌러서 말하기"><span class="pill-dot" aria-hidden="true"></span>무엇을 도와드릴까요?</button>
+    <button id="guide-pill" type="button" aria-label="무엇이든 물어보세요. 눌러서 빠른 기능 보기" aria-controls="quick-actions" aria-expanded="false"><span class="pill-dot" aria-hidden="true"></span>무엇이든 물어보세요</button>
   </main>
 
-  <nav id="quick-actions" aria-label="자주 쓰는 기능">
+  <nav id="quick-actions" aria-label="자주 쓰는 기능" aria-hidden="true">
     <button type="button" data-quick="교통 안내">🚇 교통</button>
     <button type="button" data-quick="오늘 날씨 알려줘">☀️ 날씨</button>
     <button type="button" data-quick="5분 뒤에 알려줘">⏱️ 5분 타이머</button>
@@ -303,6 +305,6 @@
     </div>
   </section>
 
-  <script type="module" src="app.js?v=126"></script>
+  <script type="module" src="app.js?v=127"></script>
 </body>
 </html>

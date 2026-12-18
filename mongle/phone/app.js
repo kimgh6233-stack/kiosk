@@ -1,6 +1,6 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, nearbyTransitUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=126';
-import { FACE_3D } from './faces3d.js?v=126';
+import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, nearbyTransitUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=127';
+import { FACE_3D } from './faces3d.js?v=127';
 
 // 공통 대파 AI 모델: 루나와 은리는 같은 움직임·표정·자율 행동을 쓰고,
 // 대표 캐릭터는 루나(은결 고양이)·고유번호 000001이다.
@@ -5922,11 +5922,25 @@ document.addEventListener('selectionchange', () => {
     if (sel && sel.rangeCount && !inField) sel.removeAllRanges();   // 입력칸 밖 선택은 돋보기로 이어지지 않게 지운다
   } catch { /* 무시 */ }
 });
+// v127: 빠른 기능 버튼은 계속 켜 두지 않는다. '무엇이든 물어보세요' 알약을 누를 때만 나오고,
+// 다시 누르거나 다른 곳을 누르거나 기능을 고르면 닫힌다.
+const quickActions = document.getElementById('quick-actions');
+function setQuickActions(open) {
+  if (!quickActions) return;
+  quickActions.classList.toggle('open', !!open);
+  quickActions.setAttribute('aria-hidden', open ? 'false' : 'true');
+  if (guidePill) guidePill.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
 if (guidePill) guidePill.addEventListener('click', (e) => {
   if (!e.isTrusted) return;
   e.preventDefault(); e.stopPropagation();
   danceUntil = 0; holdPetStill(2600); setFace('listen', 1600);
-  openAsk();   // 알약을 누르면 작은 입력창이 열린다. 전송·닫기 뒤에는 사라진다
+  setQuickActions(!(quickActions && quickActions.classList.contains('open')));
+});
+document.addEventListener('click', (e) => {
+  if (!quickActions || !quickActions.classList.contains('open')) return;
+  if (e.target.closest && e.target.closest('#quick-actions, #guide-pill')) return;
+  setQuickActions(false);
 });
 micBtn.addEventListener('click', (e) => { if (!e.isTrusted) return; wakeBlocked = false; closeKeyboard(); listen(); });   // 버튼도 한 번 듣기만, 계속 듣기 무장 없음
 let askComposing = false;
@@ -5948,6 +5962,7 @@ document.querySelectorAll('#quick-actions [data-quick]').forEach((btn) => {
   btn.addEventListener('click', (e) => {
     if (!e.isTrusted) return;
     primeSpeech();
+    setQuickActions(false);
     handle(btn.getAttribute('data-quick') || '');
   });
 });
@@ -8189,7 +8204,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   addEventListener('load', async () => {
     try {
       // updateViaCache:'none'이라 서비스 워커 파일 자체는 HTTP 캐시를 거치지 않고 확인한다.
-      const reg = await navigator.serviceWorker.register('sw.js?v=126', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('sw.js?v=127', { updateViaCache: 'none' });
       reg.update().catch(() => {});
     } catch { /* 오프라인 껍데기가 없어도 앱은 그대로 쓴다 */ }
   });
