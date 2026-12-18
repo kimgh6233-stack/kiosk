@@ -770,6 +770,18 @@ function petProtectedRects() {
   } else if (homePage === 1) {
     rects.push({ left: 0, top: innerHeight - 152, w: innerWidth, h: 152, kind: 'dock' });
     rects.push({ left: innerWidth / 2 - 27, top: innerHeight - 152, w: 54, h: 30, kind: 'search' });
+  } else if (homePage === 2) {
+    // 앱 보관함에서도 아래 독·검색을 가린 채 쉬지 않는다.
+    rects.push({ left: 0, top: innerHeight - 152, w: innerWidth, h: 152, kind: 'dock' });
+    // 앱 보관함 카드 위에 오래 서지 않게, 보이는 카드 자리를 보호 영역으로 본다.
+    try {
+      for (const card of document.querySelectorAll('.library-card, .library-search')) {
+        const cr = card.getBoundingClientRect();
+        if (cr.width > 0 && cr.height > 0 && cr.bottom > 0 && cr.top < innerHeight) {
+          rects.push({ left: cr.left, top: cr.top, w: cr.width, h: cr.height, kind: 'folder' });
+        }
+      }
+    } catch { /* 카드를 못 재면 검색·독만 피한다 */ }
   }
   petProtCache = { key: cacheKey, at: nowMs, rects };
   return rects;
@@ -840,6 +852,11 @@ function area() {
   if (document.body.dataset.homePage === '1') {
     return normArea({ minX: 22, maxX: Math.max(22, r.width - W - 22),
       minY: safeTop() + 164, maxY: Math.max(safeTop() + 164, sb.bottom - H - 190) });
+  }
+  // 앱 보관함: 아래쪽에만 머물지 않게 화면 곳곳을 다니되, 쉬는 자리는 카드·검색을 피해 고른다.
+  if (document.body.dataset.homePage === '2') {
+    return normArea({ minX: 22, maxX: Math.max(22, r.width - W - 22),
+      minY: safeTop() + 134, maxY: Math.max(safeTop() + 134, sb.bottom - H - 176) });
   }
   const kbReserve = keyboardInset > 80 ? keyboardInset + 72 : 0;
   if (screenMode()) {
@@ -1729,6 +1746,9 @@ function bubbleProtectedRects(r) {
   } else if (homePage === 1) {
     add(innerWidth / 2 - 27, innerHeight - 152, 54, 30);   // 검색 표시
     add(12, innerHeight - 106, innerWidth - 24, 92);       // 옆 페이지 독
+  } else if (homePage === 2) {
+    const search = document.querySelector('.library-search');
+    if (search) { const sr = search.getBoundingClientRect(); add(sr.left, sr.top, sr.width, sr.height); }
   }
   // '무엇을 도와드릴까요?' 알약도 말풍선에 가려지지 않게 보호 구역에 넣는다(v123).
   // 알약 보호 구역은 placeBubble이 몸 좌표로 따로 계산한다(v142).
@@ -7619,10 +7639,12 @@ input.addEventListener('blur', () => setTimeout(() => {
   setTimeout(updateKeyboardInset, 180);
 }, 150));
 
-// ---------- 옆 페이지: 은리가 화면 이동과 함께 따라간다 ----------
-// v156: 다른 회사 앱 아이콘·이름이 그대로 보이는 앱 보관함 페이지는 법적 위험이 있어 지웠다. 홈과 옆 페이지만 있다.
-let homePage = 0; // 0 홈, 1 옆 페이지
+// ---------- 옆 페이지·앱 보관함: 은리가 화면 이동과 함께 따라간다 ----------
+// v158: 앱 보관함을 다시 만들되 다른 회사 앱 로고와 이름은 보여 주지 않는다. 분류 카드와 우리 그림 타일만 보인다.
+let homePage = 0; // 0 홈, 1 옆 페이지, 2 앱 보관함
 let suppressPageClickUntil = 0;
+let libraryExpanded = '';
+let libraryQuery = '';
 let homeReturnPos = null;
 function deferTap(e, run) {
   const x0 = e.clientX, y0 = e.clientY;
@@ -7659,14 +7681,55 @@ function deferTap(e, run) {
   addEventListener('pointermove', move, true);
   addEventListener('pointercancel', cancel, true);
 }
-function fillLibraryIcons(root) {
-  loadVideoIcons().then((VIDEO_ICONS) => {
-    for (const img of root.querySelectorAll('img[data-app]')) {
-      const src = storedIconSrc(img.dataset.app) || VIDEO_ICONS[img.dataset.app];
-      if (src && img.src !== src) { img.src = src; img.classList.remove('mini-empty'); }
-    }
-    if (!Object.keys(VIDEO_ICONS).length) setTimeout(() => { if (root.isConnected) fillLibraryIcons(root); }, 1500);
-  }).catch(() => {});
+function libraryFolders() {
+  const byName = new Map();
+  for (const [key, folder] of Object.entries(currentFolders())) {
+    const seed = folder;
+    if (!byName.has(seed.name)) byName.set(seed.name, []);
+    for (const app of seed.apps || []) if (!byName.get(seed.name).includes(app)) byName.get(seed.name).push(app);
+  }
+  return [...byName.entries()];
+}
+
+// 실제 앱 보관함처럼 분류 카드로 보여 준다. 큰 타일 3개와 작은 타일 묶음 1칸이 한 카드다.
+// v158: 다른 회사 앱 로고와 이름은 보여 주지 않는다. 이름은 열어 줄 때만 안에서 쓰고 화면에는 내지 않는다.
+function libraryCategories() {
+  return [
+    ['제안', ['설정', 'KB Pay', '전화', '삼성증권 mPOP']],
+    ['최근 추가된 항목', ['YouTube', 'Grok', 'Meta AI', 'Muse', '네이버 블로그', 'YouTube 스튜디오', '유니브 AI']],
+    ['금융', ['토스', '삼성증권 mPOP', 'KB스타뱅킹', 'KB Pay', '삼성증권', '모두의카드', 'T 멤버십']],
+    ['소셜 미디어', ['Instagram', '카카오톡', '전화', 'Threads', 'X', '네이버 블로그', 'Meta AI']],
+    ['생산성', ['피클', 'Claude', '메모', '삼성증권', 'Muse', 'Gemini', '주차등록']],
+    ['유틸리티', ['Safari', 'HeyZyla', 'App Store', '설정', 'Google', '시계', '날씨']],
+    ['정보 및 도서', ['NAVER', '성경', 'NextBlind', 'HTML Viewer', 'Drive', 'Google Maps', '이번정거장']],
+    ['엔터테인먼트', ['Netflix', 'CGV', 'Suno', '음악', 'YouTube', 'KLINGAI', '롯데시네마']],
+    ['창의력', ['사진', '카메라', 'Meta AI', 'Grok', 'VLLO', 'YouTube 스튜디오', 'filmhwa']],
+    ['쇼핑 및 음식', ['AliExpress', 'KREAM', 'T 멤버십', "McDonald's", '버거킹', '컴포즈커피', '다방']],
+    ['음식 및 음료', ["McDonald's", '컴포즈커피', '버거킹', '다방']],
+    ['여행', ['이번정거장', 'Google Maps', '모바일티머니', '우체국', 'Safari', 'NAVER', '날씨']],
+    ['건강 및 피트니스', ['내 곁에 국민연금', '모바일신분증', 'Watch', '날씨']],
+    ['교육', ['유니브 AI', 'Samsung CIC', '수한글', '고용24직업훈련출석', '모바일드론자격증명', 'ChatGPT', 'Manus']],
+    ['기타', ['러너포커', '한게임 로얄홀덤', 'TFT', '토스', '정부24', '국민신문고', '안전신문고']],
+    ['가려짐', []],
+  ];
+}
+function allLibraryApps() {
+  const apps = [];
+  for (const [, list] of libraryCategories()) for (const app of list) if (!apps.includes(app)) apps.push(app);
+  for (const folder of Object.values(currentFolders())) {
+    for (const app of folder.apps || []) if (app && !apps.includes(app)) apps.push(app);
+  }
+  for (const ic of singleIconEntries()) if (!apps.includes(ic.name)) apps.push(ic.name);
+  return apps;
+}
+function libraryIcon(app, className) {
+  // v158: 다른 회사 로고 그림과 앱 이름(첫 글자 포함)을 쓰지 않는 우리 그림 타일.
+  const tile = document.createElement('span');
+  tile.className = className + ' ours-mini library-ours-tile';
+  tile.style.background = oursTileColor(app);
+  tile.setAttribute('aria-hidden', 'true');
+  tile.textContent = '✦';
+  return tile;
 }
 function openLibraryApp(app, el) {
   if (Date.now() < suppressPageClickUntil) return;
@@ -7715,11 +7778,16 @@ function renderPage() {
       setFace('happy', 1800);
       say('여기 있어요. 루나예요.', { ms: 2600 });
     });
-    // v156: 앱 보관함 페이지를 지웠으므로 점 표시는 누르는 버튼이 아니라 자리 표시만 한다.
-    const search = document.createElement('div');
+    const search = document.createElement('button');
+    search.type = 'button';
     search.className = 'side-search';
-    search.setAttribute('aria-hidden', 'true');
+    search.setAttribute('aria-label', '앱 보관함');
     search.innerHTML = '<span class="page-dot"></span><span class="page-dot on"></span>';
+    search.addEventListener('click', (e) => {
+      if (!e.isTrusted) return;
+      if (Date.now() < suppressPageClickUntil) return;
+      goHomePage(2, -1);
+    });
     const dock = document.createElement('div');
     dock.className = 'side-dock';
     for (let col = 0; col < 4; col++) {
@@ -7758,19 +7826,119 @@ function renderPage() {
     content.append(side);
     return;
   }
-  // v156: 앱 보관함 페이지는 없다. 알 수 없는 페이지 값이면 홈으로 되돌린다.
-  homePage = 0;
-  overlay.hidden = true;
   overlay.classList.remove('side-page');
-  document.body.classList.remove('page-open');
-  document.body.dataset.homePage = '0';
+  // 실제 앱 보관함처럼 검색 표시와 분류 카드만 보여 주고, 설명 글자는 두지 않는다.
+  const search = document.createElement('label');
+  search.className = 'library-search';
+  search.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="M15.5 15.5 21 21"></path></svg>';
+  const searchInput = document.createElement('input');
+  searchInput.type = 'search';
+  searchInput.placeholder = '앱 보관함';
+  searchInput.value = libraryQuery;
+  searchInput.setAttribute('aria-label', '앱 보관함 검색');
+  searchInput.addEventListener('input', () => {
+    libraryQuery = searchInput.value.trim();
+    libraryExpanded = '';
+    const body = $('#library-body');
+    if (!body) return;
+    body.innerHTML = '';
+    if (libraryQuery) {
+      const found = allLibraryApps().filter((app) => app.toLowerCase().includes(libraryQuery.toLowerCase()));
+      body.appendChild(found.length ? appGrid(found) : Object.assign(document.createElement('p'), { className: 'library-empty', textContent: '찾은 앱이 없어요.' }));
+    } else {
+      renderPage();
+    }
+  });
+  search.appendChild(searchInput);
+  content.appendChild(search);
+  const libraryBody = document.createElement('div');
+  libraryBody.id = 'library-body';
+  content.appendChild(libraryBody);
+
+  const appGrid = (apps) => {
+    const grid = document.createElement('div');
+    grid.className = 'library-expanded-grid';
+    for (const app of apps) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'library-expanded-app';
+      btn.setAttribute('aria-label', '앱 열기');   // v158: 앱 이름은 화면에도 읽어 주는 이름에도 내지 않는다
+      btn.append(libraryIcon(app, 'library-expanded-icon'));
+      btn.addEventListener('click', (e) => { if (!e.isTrusted) return; openLibraryApp(app, btn); });
+      grid.appendChild(btn);
+    }
+    return grid;
+  };
+
+  if (libraryQuery) {
+    const found = allLibraryApps().filter((app) => app.toLowerCase().includes(libraryQuery.toLowerCase()));
+    libraryBody.appendChild(found.length ? appGrid(found) : Object.assign(document.createElement('p'), { className: 'library-empty', textContent: '찾은 앱이 없어요.' }));
+    return;
+  }
+  if (libraryExpanded) {
+    const found = libraryCategories().find(([name]) => name === libraryExpanded);
+    const head = document.createElement('div');
+    head.className = 'library-expanded-head';
+    const back = document.createElement('button');
+    back.type = 'button';
+    back.className = 'library-back';
+    back.textContent = '‹ 뒤로';
+    back.addEventListener('click', (e) => { if (!e.isTrusted) return; libraryExpanded = ''; renderPage(); });
+    const name = document.createElement('h2');
+    name.textContent = libraryExpanded;
+    head.append(back, name);
+    libraryBody.append(head, appGrid(found ? found[1] : []));
+    return;
+  }
+
+  const grid = document.createElement('div');
+  grid.className = 'library-grid';
+  for (const [name, apps] of libraryCategories()) {
+    const wrap = document.createElement('section');
+    wrap.className = 'library-category';
+    const card = document.createElement('div');
+    card.className = 'library-card';
+    apps.slice(0, apps.length <= 4 ? 4 : 3).forEach((app) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'library-large-app';
+      btn.setAttribute('aria-label', '앱 열기');   // v158: 앱 이름은 보여 주지 않는다
+      btn.appendChild(libraryIcon(app, 'library-large-icon'));
+      btn.addEventListener('click', (e) => { if (!e.isTrusted) return; openLibraryApp(app, btn); });
+      card.appendChild(btn);
+    });
+    const rest = apps.length <= 4 ? [] : apps.slice(3, 7);
+    if (rest.length) {
+      const bundle = document.createElement('button');
+      bundle.type = 'button';
+      bundle.className = 'library-bundle';
+      bundle.setAttribute('aria-label', `${name} 펼치기`);
+      for (const app of rest) bundle.appendChild(libraryIcon(app, 'library-mini-icon'));
+      bundle.addEventListener('click', (e) => {
+        if (!e.isTrusted) return;
+        if (Date.now() < suppressPageClickUntil) return;
+        libraryExpanded = name;
+        renderPage();
+        overlay.scrollTop = 0;
+      });
+      card.appendChild(bundle);
+    }
+    if (!apps.length) { for (let i = 0; i < 3; i++) { const slot = document.createElement('span'); slot.className = 'library-hidden-slot'; card.appendChild(slot); } const bundle = document.createElement('span'); bundle.className = 'library-bundle library-hidden-bundle'; for (let i = 0; i < 4; i++) bundle.appendChild(document.createElement('span')); card.appendChild(bundle); }
+    const label = document.createElement('div');
+    label.className = 'library-category-label';
+    label.textContent = name;
+    wrap.append(card, label);
+    grid.appendChild(wrap);
+  }
+  libraryBody.appendChild(grid);
 }
 function goHomePage(next, direction = 0) {
-  next = clamp(next, 0, 1); // v156: 앱 보관함 페이지(옛 2번)는 지웠다
+  next = clamp(next, 0, 2); // v158: 앱 보관함(2번)은 로고·이름 없이 다시 있다
   if (next === homePage) return;
   if (homePage === 0 && next > 0 && !homeReturnPos) homeReturnPos = { x: st.x, y: st.y };
   homePage = next;
   disturbBlocks({ descend: false });
+  if (homePage !== 2) { libraryExpanded = ''; libraryQuery = ''; }
   const pageEl = $('#page-overlay'); if (pageEl) pageEl.scrollTop = 0;
   lastLibraryScrollTop = 0;
   const shotEl = $('#shot'); if (shotEl) shotEl.style.transform = '';

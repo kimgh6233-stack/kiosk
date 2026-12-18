@@ -1,8 +1,8 @@
 // 동치미 오프라인 껍데기: 새 파일이 있으면 먼저 받고, 인터넷이 없을 때만 저장된 화면을 쓴다.
-// v157: 아래 독 폴더 속 다른 회사 앱 로고를 우리 그림으로 바꾸고 사진 속 독 폴더 그림도 지운다. v156: 다른 회사 앱 아이콘·이름이 보이는 앱 보관함 페이지를 지웠다. v155: 폴더 열러 가는 속도를 거리별로 빠르게 했다. v154: 기본 폴더·아이콘과 다운로드 받는 창을 넣었다. 링크 미리보기 이미지는 512px 분홍 토끼 후드 동치미 캐릭터다. v152: 앱 안 배경 영상(bg-video-data.js)을 껍데기에 넣었다. 홈 화면 아이콘은 실제 동치미 캐릭터 PNG 파일(icon-180.png·icon-512.png)을 쓴다.
+// v158: 앱 보관함을 다시 만들되 다른 회사 앱 로고와 이름은 보여 주지 않는다. v157: 아래 독 폴더 속 다른 회사 앱 로고를 우리 그림으로 바꾸고 사진 속 독 폴더 그림도 지웠다. v155: 폴더 열러 가는 속도를 거리별로 빠르게 했다. v154: 기본 폴더·아이콘과 다운로드 받는 창을 넣었다. 링크 미리보기 이미지는 512px 분홍 토끼 후드 동치미 캐릭터다. v152: 앱 안 배경 영상(bg-video-data.js)을 껍데기에 넣었다. 홈 화면 아이콘은 실제 동치미 캐릭터 PNG 파일(icon-180.png·icon-512.png)을 쓴다.
 // 없는 파일 주소를 서비스 워커가 만들어 주면 아이폰이 홈 화면 추가 때 가져가지 못해 남색 '동' 글자로 떨어진다.
-const CACHE = 'dongchimi-v157';
-const SHELL = ['./', './index.html', './app.css?v=157', './app.js?v=157', './commands.js?v=157', './icons.js?v=97', './scan.js?v=97', './manifest.webmanifest?v=157', './icon-180.png', './icon-512.png', './faces3d.js?v=157', './bg-video-data.js?v=157'];
+const CACHE = 'dongchimi-v158';
+const SHELL = ['./', './index.html', './app.css?v=158', './app.js?v=158', './commands.js?v=158', './icons.js?v=97', './scan.js?v=97', './manifest.webmanifest?v=158', './icon-180.png', './icon-512.png', './faces3d.js?v=158', './bg-video-data.js?v=158'];
 
 self.addEventListener('install', (event) => {
   // 설치 때 HTTP 캐시에 남은 옛 index/app.js를 새 캐시에 넣지 않게 reload로 받는다.
@@ -25,7 +25,7 @@ self.addEventListener('fetch', (event) => {
   // 매번 네트워크로 다시 받지 않고 저장된 것을 바로 쓴다. 예전에는 열 때마다
   // 큰 파일을 전부 다시 받아 시작과 움직임이 끊겼다. 문서는 아래에서 항상 새로 확인한다.
   const ver = url.searchParams.get('v');
-  if (!isDoc && url.origin === self.location.origin && (ver === '157' || ver === '156' || ver === '155' || ver === '152' || ver === '150' || ver === '97')
+  if (!isDoc && url.origin === self.location.origin && (ver === '158' || ver === '157' || ver === '156' || ver === '155' || ver === '152' || ver === '150' || ver === '97')
       && !url.searchParams.has('t') && !url.searchParams.has('check')) {
     event.respondWith(caches.match(event.request).then((hit) => hit || fetch(event.request).then((response) => {
       if (response && response.ok) {
@@ -44,7 +44,7 @@ self.addEventListener('fetch', (event) => {
         // 넣어 두면 오프라인에서 옛 코드가 되살아나거나 명령이 다시 실행될 수 있다.
         const fileVer = url.searchParams.get('v');
         if (response && response.ok && url.origin === self.location.origin
-            && (!fileVer || ['97','150','152','155','156','157'].includes(fileVer))
+            && (!fileVer || ['97','150','152','155','156','157','158'].includes(fileVer))
             && !url.searchParams.has('t') && !url.searchParams.has('check') && !url.searchParams.has('u')
             && !url.searchParams.has('cmd') && !url.searchParams.has('visit')) {
           const copy = response.clone();
