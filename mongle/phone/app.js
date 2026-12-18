@@ -1,10 +1,10 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, parseDailyChat, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, nearbyTransitUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=142';
-import { FACE_3D } from './faces3d.js?v=142';
+import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, parseDailyChat, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, nearbyTransitUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=143';
+import { FACE_3D } from './faces3d.js?v=143';
 
 // 공통 대파 AI 모델: 루나와 은리는 같은 움직임·표정·자율 행동을 쓰고,
 // 대표 캐릭터는 루나(은결 고양이)·고유번호 000001이다.
-const VER = '124';            // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
+const VER = '143';            // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
 let lastErrorToastAt = 0;
 function showToast(message, ms = 4200) {
   try {
@@ -395,12 +395,7 @@ function applyPetImage() {
   if (src && faceImg.getAttribute('src') !== src) faceImg.src = src;
   faceImg.style.display = '';
 }
-// v142: 방향 그림을 미리 디코딩해 둬서 돌 때 그림 교체로 끊기지 않게 한다.
-try {
-  const preloadViews = () => { for (const src of Object.values(FACE_3D || {})) { const im = new Image(); im.src = src; } };
-  if (window.requestIdleCallback) requestIdleCallback(preloadViews, { timeout: 3000 });
-  else setTimeout(preloadViews, 1200);
-} catch { /* 미리 받기가 실패해도 그대로 쓴다 */ }
+// v143: 큰 방향 그림을 한꺼번에 미리 열면 아이폰 메모리가 눌려 움직임이 끊긴다. 필요한 그림만 쓴다.
 function setView(view) {
   if (!VIEWS.includes(view)) view = 'front';
   if (view === currentView) return;
@@ -773,18 +768,37 @@ function petCoverScore(x, y, prot = null) {
   for (const r of (prot || petProtectedRects())) score += rectOverlapPx(body, r) * (r.kind === 'folder' ? 3 : 8);   // 폴더·카드도 오래 가리지 않게 무겁게 본다
   return score;
 }
-// v142: 자율 산책은 폴더 칸 아래 빈자리에서만 한다. 폴더 얼굴 위를 가로질러 다니지 않는다.
+// v143: 자율 산책은 폴더 칸 아래 빈자리에서만 한다. 폴더 얼굴 위를 가로질러 다니지 않는다.
+// v142 식은 머리 높이를 잘못 빼서 몸 윗부분이 폴더 아래쪽에 45px 넘게 겹쳤다.
+// 몸 윗자리 = st.y + (H - H*scale) 이므로, 폴더 아래에서 시작하려면 그만큼 더 내려가야 한다.
 // (사용자가 눌러서 가는 directed 이동은 area() 그대로라 아이콘 곁까지 갈 수 있다.)
 function wanderBand(a, prot) {
   if (!screenMode() || homePage !== 0 || document.body.classList.contains('folder-open')) return a;
   let occupiedBottom = 0;
   for (const r of prot) if (r.kind === 'folder') occupiedBottom = Math.max(occupiedBottom, r.top + r.h);
   if (!occupiedBottom) return a;
-  const headH = Math.round(H * petScaleNow() * 0.62);   // 실제 몸 높이(상자보다 작다)
-  const minY = occupiedBottom - H + headH + 8;          // 머리가 폴더 아래에서 시작하게
+  const visualH = H * petScaleNow();
+  const minY = occupiedBottom + 6 - (H - visualH);      // 머리 윗부분이 폴더 아래에서 시작하게
   const maxY = dockSearchTop() - 42 - H;                // 발+알약이 검색 표시를 가리지 않게
-  if (maxY < minY) return { ...a, minY: a.maxY, maxY: a.maxY };   // 좁은 화면에서는 가장 아래 길로만 다닌다
+  if (maxY < minY) {
+    // 빈 띠가 몸보다 좁으면 폴더를 가리는 쪽보다 검색 표시 쪽으로 붙인다(폴더 겹침이 더 나쁘다).
+    const y = clamp(minY, a.minY, Math.max(a.minY, innerHeight - H - 150));
+    return { ...a, minY: y, maxY: y };
+  }
   return { ...a, minY: Math.max(a.minY, Math.min(minY, a.maxY)), maxY: Math.min(a.maxY, Math.max(maxY, a.minY)) };
+}
+function autonomousArea() { return wanderBand(area(), petProtectedRects()); }
+// 자율 이동 시작: 폴더 위쪽에 있으면 폴더를 가로질러 걷지 않고 빈 띠로 한 번에 뛰어내린다.
+function startAutonomousWalk() {
+  pickTarget();
+  if (screenMode() && homePage === 0 && !document.body.classList.contains('folder-open')
+      && st.y < st.ty - 40) {
+    st.mode = 'rest'; pet.classList.remove('walking');
+    jumpTo(st.tx, st.ty, 46, 460);
+    st.until = performance.now() + 460 + restMs();
+    return;
+  }
+  st.mode = 'walk'; pet.classList.add('walking');
 }
 function area() {
   const r = { width: innerWidth, height: innerHeight };
@@ -960,9 +974,9 @@ function chooseAliveAction(now) {
   lastAliveKind = kind;
   if (kind === 'walk') {
     st.mood = ['think', 'happy', 'idle', 'think'][Math.floor(Math.random() * 4)];
-    pickTarget();
+    startAutonomousWalk();
     // 자율 이동은 날지 않는다. 멀면 깡충 뛰어서 한 번에 목적지까지 간다(순간 이동처럼 보이지 않게).
-    st.mode = 'walk'; pet.classList.add('walking'); return;
+    return;
   }
   if (kind === 'jump') {
     jumpTo(st.x, st.y, 24, 440);
@@ -995,7 +1009,8 @@ let blockTripSeq = 0;
 let stableBlockSig = '';
 let nextBlockTripAt = 0;   // 등반 뒤에는 한동안 쉬어 아이콘을 오래 가리지 않는다
 function blocksEligible() {
-  return !deviceMode && screenMode() && homePage === 0 && !document.hidden && keyboardInset <= 80
+  // v143: 홈 화면에서는 위젯·아이콘 위로 오르는 블록 놀이를 하지 않는다. 폴더 위를 가로지르는 것처럼 보였다.
+  return false && !deviceMode && screenMode() && homePage === 0 && !document.hidden && keyboardInset <= 80
     && !document.body.classList.contains('folder-open')
     && !document.body.classList.contains('page-open')
     && !document.body.classList.contains('carrying')
@@ -1055,8 +1070,8 @@ function descendFromBlock() {
   st.until = performance.now() + restMs();
   if (pending || picking || learning || document.body.classList.contains('carrying')) return;
   if (st.busy && !hearing()) return;   // 아이콘으로 가는 중이면 그 이동이 먼저다
-  const a = area();
-  // 하단까지 떨어지지 않고 가까운 빈자리로 내려와 그 자리에서 머문다.
+  const a = autonomousArea();
+  // 하단까지 떨어지지 않고 폴더 아래 빈자리로 내려와 그 자리에서 머문다.
   stayAtPlace(6000);
   jumpTo(clamp(st.x, a.minX, Math.max(a.minX, a.maxX)), clamp(st.y + 36, a.minY, a.maxY), 44, 440);
 }
@@ -1199,7 +1214,7 @@ function dodgeForScroll(e) {
   if (document.hidden || hearing() || st.busy || pending || picking || learning || sensitiveFolderOpen() || overlayOpen()) return;
   hideHintBubble();
   if (!scrollDodge.active) { scrollDodge.active = true; scrollDodge.x = st.x; scrollDodge.y = st.y; }
-  const a = area();
+  const a = autonomousArea();
   const edgeX = (st.x - a.minX < a.maxX - st.x) ? a.minX : a.maxX;   // 가까운 가장자리
   const edgeY = clamp(st.y, a.minY, a.maxY);
   if (Math.hypot(edgeX - st.x, edgeY - st.y) < 24) return;   // 이미 가장자리면 그대로
@@ -1212,7 +1227,7 @@ function returnFromScrollDodge() {
   if (!scrollDodge.active) return;
   scrollDodge.active = false;
   if (document.hidden || hearing() || st.busy || pending || picking || learning || sensitiveFolderOpen() || overlayOpen()) { showHintBubble(); return; }
-  const a = area();
+  const a = autonomousArea();
   const tx = clamp(scrollDodge.x, a.minX, a.maxX), ty = clamp(scrollDodge.y, a.minY, a.maxY);
   if (Math.hypot(tx - st.x, ty - st.y) < 28) { showHintBubble(); return; }
   walkToGround(tx, ty).then(() => showHintBubble());
@@ -1251,13 +1266,13 @@ function tickFrame(now) {
     lastAsideAt = now;
     placeStayUntil = 0;
     st.act = null;
-    pickTarget(); st.mode = 'walk'; pet.classList.add('walking');
+    startAutonomousWalk();
   } else if (!hearing() && screenMode() && !blockTrip && !st.onBlock && st.mode !== 'walk' && now >= Math.max(placeStayUntil, arriveStayUntil) && !document.body.classList.contains('carrying') && !pending && !picking && !learning && !document.body.classList.contains('folder-open')
       && !document.body.classList.contains('page-open') && (st.y < frameArea().minY - 2 || st.y > frameArea().maxY + 2)) {
     // 오래 쉰 뒤에야 빈 공간으로 천천히 걸어 돌아간다(뛰지 않는다).
     // 클릭한 곳·아이콘 곁에서는 placeStayUntil까지 그 자리에서 둘러보고 앉는다.
     st.act = null;
-    pickTarget(); st.mode = 'walk'; pet.classList.add('walking');
+    startAutonomousWalk();
   } else if (hearing() && !st.groundTrip && (st.mode === 'walk' || st.act)) {
     // 듣는 동안 정지: 가던 길을 버리고 그 자리에서 앞을 보고 서서 듣는다.
     st.mode = 'rest'; st.act = null; st.gait = null; st.speed = 0; st.vx = 0; st.vy = 0; st.run = false;
@@ -1271,7 +1286,7 @@ function tickFrame(now) {
     // ③ 공중에서만 전진 ④ 착지 눌림(땅, 위치 고정) ⑤ 회복. 땅에 닿은 동안은
     // 위치가 1px도 움직이지 않으므로 그림이 미끄러져 보일 수 없다.
     if (!st.gait) {
-      const wa = frameArea();
+      const wa = st.groundTrip ? frameArea() : autonomousArea();
       const tx = clamp(st.tx, wa.minX, wa.maxX), ty = clamp(st.ty, wa.minY, wa.maxY);
       const d0 = Math.hypot(tx - st.x, ty - st.y);
       st.gait = { tx, ty, view: desiredViewIndex(tx - st.x, ty - st.y, VIEWS.indexOf(currentView)),
@@ -4327,8 +4342,8 @@ let dragGhost = null;
 let carryWasBusy = false;
 let carryLast = null;
 function petScaleNow() {
-  // v142: 그림 속 몸이 상자보다 작아 폴더 위에서 작게 떠 보였다. 몸 전체가 보이게 조금 키운다.
-  return 1.16;
+  // v143: v142에서 1.16으로 키운 몸이 폴더·알약과 더 겹쳐 더 심해졌다. 원래 크기로 돌린다.
+  return 1;
 }
 // 저장된 아이콘 그림이 깨져 있으면 실제 아이콘 그림을 덮지 않게 한다.
 function validIconSrc(src) {
@@ -6010,7 +6025,7 @@ function handlePetTap(x, y) {
     pendingDirectListen = null;
     clearTimeout(singleTapTimer); singleTapTimer = null;
     petTapState = { count: 0, lastAt: 0, guardUntil: 0 };
-    if (!st.busy && !pending && !picking && !learning) { placeStayUntil = 0; pickTarget(); st.mode = 'walk'; pet.classList.add('walking'); }
+    if (!st.busy && !pending && !picking && !learning) { placeStayUntil = 0; startAutonomousWalk(); }
     return;
   }
   const r = nextPetTap(petTapState, Date.now());
@@ -8467,7 +8482,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   addEventListener('load', async () => {
     try {
       // updateViaCache:'none'이라 서비스 워커 파일 자체는 HTTP 캐시를 거치지 않고 확인한다.
-      const reg = await navigator.serviceWorker.register('sw.js?v=127', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('sw.js?v=143', { updateViaCache: 'none' });
       reg.update().catch(() => {});
     } catch { /* 오프라인 껍데기가 없어도 앱은 그대로 쓴다 */ }
   });
