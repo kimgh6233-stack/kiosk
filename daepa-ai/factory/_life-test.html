@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>대파 AI 생활 리듬 검수 (임시)</title>
+<style>
+  :root{--bg:#F7F3EA;--ink:#22302A;--muted:#6B746E}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;min-height:100vh;padding:24px}
+  h1{font-size:20px;margin-bottom:6px}
+  p{font-size:13px;line-height:1.7;color:var(--muted)}
+  .tag{display:inline-block;margin-top:10px;padding:4px 10px;border-radius:999px;background:#1F4D3A;color:#F7F3EA;font-size:12px}
+  .help{margin-top:16px;font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+<h1>대파 AI 생활 리듬 검수 (임시 페이지)</h1>
+<p>시계를 <b id="clock">-</b>로 고정해 식사 시간·오늘의 한마디 동작을 확인합니다.<br>주소 뒤에 <code>?h=12</code>처럼 시각을 넘길 수 있습니다.</p>
+<p class="tag">임시 검수용 · 확인 후 삭제</p>
+<p class="help">왼쪽 위: 시각 / 아래: 캐릭터(유결). 좌우로 문지르면 쓰담, 두 번 누르면 듣기.</p>
+<script>
+/* 검수용 시계 고정: ?h=12 (시), ?m=10 (분) */
+(function () {
+  var q = new URLSearchParams(location.search);
+  var h = q.has('h') ? parseInt(q.get('h'), 10) : 12;
+  var mi = q.has('m') ? parseInt(q.get('m'), 10) : 10;
+  var R = Date;
+  var fixed = new R();
+  fixed.setHours(h, mi, 0, 0);
+  var OFF = fixed.getTime() - R.now();
+  function F() {
+    var a = Array.prototype.slice.call(arguments);
+    if (!(this instanceof F)) return new R(R.now() + OFF).toString();
+    if (!a.length) return new R(R.now() + OFF);
+    if (a.length === 1) return new R(a[0]);
+    return new (Function.prototype.bind.apply(R, [null].concat(a)))();
+  }
+  F.now = function () { return R.now() + OFF; };
+  F.parse = R.parse; F.UTC = R.UTC; F.prototype = R.prototype;
+  window.Date = F;
+  document.getElementById('clock').textContent = fixed.getFullYear() + '-' + (fixed.getMonth() + 1) + '-' + fixed.getDate() + ' ' + h + ':' + (mi < 10 ? '0' + mi : mi);
+})();
+</script>
+<script src="daepa.js?v=test-life"></script>
+<script>
+  DaepaAI.registry().then(function (reg) {
+    var size = Math.min(190, Math.max(140, Math.round(innerHeight * 0.22)));
+    DaepaAI.spawn({ id: 'yugyeol', size: size, x: 40, y: innerHeight - size - 80 });
+  });
+</script>
+</body>
+</html>
