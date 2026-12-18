@@ -259,22 +259,26 @@
     '@media(max-width:480px){.hero-foot{padding:0 168px 0 12px}}',
     /* 생활 리듬 (2026-12-18): 쓰담 하트 · 밥 주기 · 앉아서 쉬기 · 오늘의 한마디 */
     '#luna-guide .lg-fx{position:absolute;inset:0;overflow:visible;pointer-events:none}',
-    '#luna-guide .lg-fx b{position:absolute;bottom:44%;font-size:15px;line-height:1;opacity:0;animation:lg-fx .95s ease-out forwards}',
-    '@keyframes lg-fx{0%{opacity:0;transform:translate(-50%,2px) scale(.55)}25%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--dx,0px)),-46px) scale(1.05)}}',
+    '#luna-guide .lg-fx b{position:absolute;bottom:44%;font-size:16px;line-height:1;opacity:0;filter:drop-shadow(0 2px 5px rgba(255,120,160,.55));animation:lg-fx 1.35s cubic-bezier(.2,.7,.3,1) forwards}',
+    '#luna-guide .lg-fx b.s{font-size:13px;filter:drop-shadow(0 0 6px rgba(240,200,90,.9))}',
+    '@keyframes lg-fx{0%{opacity:0;transform:translate(-50%,4px) scale(.35) rotate(-12deg)}16%{opacity:1;transform:translate(-50%,-8px) scale(1.18) rotate(6deg)}52%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--dx,0px)),-64px) scale(.92) rotate(var(--rot,12deg))}}',
     '#luna-guide .lg-meal{position:absolute;z-index:5;left:2px;top:4px;display:none;padding:5px 10px;border:1px solid rgba(223,189,105,.62);border-radius:999px;background:rgba(9,11,24,.96);color:#F6E7C4;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-size:11.5px;line-height:1.2;letter-spacing:.01em;cursor:pointer;white-space:nowrap;pointer-events:auto;-webkit-tap-highlight-color:transparent;box-shadow:0 3px 12px rgba(0,0,0,.38)}',
     '#luna-guide.lg-meal-on .lg-meal{display:block;animation:lg-mealpop .34s ease-out}',
     '#luna-guide.lg-meal-on .lg-bubble{top:32px}',
     '@keyframes lg-mealpop{0%{opacity:0;transform:translateY(5px) scale(.9)}100%{opacity:1;transform:none}}',
-    '#luna-guide .lg-zz{position:absolute;z-index:3;right:12px;top:2px;font:700 11px/1 Pretendard,-apple-system,sans-serif;color:#F2DEA9;letter-spacing:.05em;opacity:0;pointer-events:none}',
+    '#luna-guide .lg-zz{position:absolute;z-index:3;left:50%;top:-2px;width:34px;margin-left:-17px;text-align:center;pointer-events:none}',
+    '#luna-guide .lg-zz i{display:block;font-style:normal;font:700 10px/1 Pretendard,-apple-system,sans-serif;color:#F2DEA9;letter-spacing:.04em;text-shadow:0 1px 6px rgba(9,11,24,.9);opacity:0}',
+    '#luna-guide .lg-zz i:nth-child(2){font-size:13px;margin:-3px 0 0 12px;color:#FFEFC4}',
     '#luna-guide.lg-rest .lg-pet img{animation:lg-restbreath 4.4s ease-in-out infinite}',
-    '@keyframes lg-restbreath{0%,100%{transform:translateY(4px) scale(1.01,.965)}50%{transform:translateY(2px) scale(1,.99)}}',
-    '#luna-guide.lg-rest .lg-zz{animation:lg-zz 2.9s ease-in-out infinite}',
-    '@keyframes lg-zz{0%{opacity:0;transform:translate(0,4px) scale(.9)}30%{opacity:.9}100%{opacity:0;transform:translate(9px,-15px) scale(1.1)}}',
-    '#luna-guide.lg-eat .lg-pet img{animation:lg-eat .46s ease-in-out 5}',
-    '@keyframes lg-eat{0%,100%{transform:translateY(0) scale(1,1)}35%{transform:translateY(2px) scale(1.04,.93)}70%{transform:translateY(-2px) scale(.98,1.02)}}',
-    '#luna-guide .lg-bowl{position:absolute;z-index:4;left:50%;bottom:12px;font-size:15px;line-height:1;opacity:0;pointer-events:none;transform:translateX(-50%)}',
-    '#luna-guide.lg-eat .lg-bowl{animation:lg-bowl 1.9s ease-in-out}',
-    '@keyframes lg-bowl{0%{opacity:0;transform:translate(-50%,6px) scale(.8)}18%{opacity:1;transform:translate(-50%,0) scale(1)}78%{opacity:1}100%{opacity:0;transform:translate(-50%,-6px)}}',
+    '@keyframes lg-restbreath{0%,100%{transform:translateY(7px) scale(1.06,.88)}50%{transform:translateY(5px) scale(1.03,.91)}}',
+    '#luna-guide.lg-rest .lg-zz i{animation:lg-zz 2.9s ease-in-out infinite}',
+    '#luna-guide.lg-rest .lg-zz i:nth-child(2){animation-delay:.95s}',
+    '@keyframes lg-zz{0%{opacity:0;transform:translate(0,7px) scale(.75)}24%{opacity:.95}68%{opacity:.7}100%{opacity:0;transform:translate(11px,-22px) scale(1.2)}}',
+    '#luna-guide.lg-eat .lg-pet img{animation:lg-eat .42s ease-in-out 7}',
+    '@keyframes lg-eat{0%,100%{transform:translateY(0) scale(1,1)}35%{transform:translateY(3px) scale(1.06,.9)}70%{transform:translateY(-2px) scale(.97,1.04)}}',
+    '#luna-guide .lg-bowl{position:absolute;z-index:4;left:50%;bottom:8px;font-size:22px;line-height:1;opacity:0;pointer-events:none;transform:translateX(-50%);filter:drop-shadow(0 3px 8px rgba(0,0,0,.5))}',
+    '#luna-guide.lg-eat .lg-bowl{animation:lg-bowl 2.7s cubic-bezier(.3,.7,.4,1) forwards}',
+    '@keyframes lg-bowl{0%{opacity:0;transform:translate(-50%,12px) scale(.55)}14%{opacity:1;transform:translate(-50%,0) scale(1.08)}28%{transform:translate(-50%,-1px) scale(1)}56%{opacity:1;transform:translate(-50%,0) scale(.74)}80%{opacity:.8;transform:translate(-50%,-1px) scale(.42)}100%{opacity:0;transform:translate(-50%,-8px) scale(.16)}}',
     '@media(prefers-reduced-motion:reduce){#luna-sheet{transition:none}.luna-spot{animation:none}}'
   ].join('\n');
 
@@ -291,7 +295,7 @@
     '<button type="button" class="lg-pill" aria-label="루나 바로가기 안내 열기">• 바로가기 · 무엇을 도와드릴까요?</button>' +
     '<span class="lg-spark" aria-hidden="true"></span>' +
     '<span class="lg-fx" aria-hidden="true"></span>' +
-    '<span class="lg-zz" aria-hidden="true">zZ</span>' +
+    '<span class="lg-zz" aria-hidden="true"><i>z</i><i>Z</i></span>' +
     '<span class="lg-bowl" aria-hidden="true">🍚</span>' +
     '<button type="button" class="lg-meal" aria-label="루나에게 밥 주기">🍚 밥 주기</button>' +
     '<span class="lg-paw" aria-hidden="true"><i></i><b>000001</b></span>' +
@@ -2283,16 +2287,18 @@
   }
   function lunaHearts(n) {
     var fx = root.querySelector('.lg-fx'); if (!fx) return;
-    var glyph = ['💛', '💚', '✨', '💛', '✨'];
-    n = n || 4;
+    var glyph = ['💗', '✨', '💖', '✨', '💕', '💗'];
+    n = n || 5;
     for (var i = 0; i < n; i++) {
       var b = document.createElement('b');
       b.textContent = glyph[i % glyph.length];
-      b.style.left = (44 + Math.random() * 18).toFixed(0) + '%';
-      b.style.setProperty('--dx', Math.round((Math.random() * 2 - 1) * 30) + 'px');
-      b.style.animationDelay = (i * 90) + 'ms';
+      if (glyph[i % glyph.length] === '✨') b.className = 's';
+      b.style.left = (42 + Math.random() * 18).toFixed(0) + '%';
+      b.style.setProperty('--dx', Math.round((Math.random() * 2 - 1) * 32) + 'px');
+      b.style.setProperty('--rot', Math.round((Math.random() * 2 - 1) * 26) + 'deg');
+      b.style.animationDelay = (i * 85) + 'ms';
       fx.appendChild(b);
-      (function (node) { setTimeout(function () { if (node.parentNode) node.parentNode.removeChild(node); }, 1100 + i * 90); })(b);
+      (function (node) { setTimeout(function () { if (node.parentNode) node.parentNode.removeChild(node); }, 1500 + i * 85); })(b);
     }
   }
   function lunaPet() {
@@ -2413,7 +2419,7 @@
     sparkle();
     say('냠냠, 맛있어요! 힘 났어요!', 3200, true);
     try { localStorage.setItem('luna.meal.' + ldayKey(new Date()) + '.' + slot, '1'); } catch (e) {}
-    setTimeout(function () { root.classList.remove('lg-eat'); }, 2500);
+    setTimeout(function () { root.classList.remove('lg-eat'); }, 2900);
     setTimeout(function () {
       say('잘 먹었어요! 이제 힘이 나요 💪', 2800, true);
       if (!busy && !sheetOpen && face === 'happy') setFace('idle');

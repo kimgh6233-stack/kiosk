@@ -92,26 +92,45 @@
     "border:2px solid #D9775B;opacity:0;transition:opacity .2s ease-out}" +
     ".ai.listen .ring{opacity:.9;animation:ring 1.4s ease-out infinite}" +
     "@keyframes ring{0%{transform:translateX(-50%) scale(.8);opacity:.9}100%{transform:translateX(-50%) scale(1.25);opacity:0}}" +
-    // 쓰담 이펙트: 하트·반짝이가 몸에서 떠오른다
+    // 쓰담 이펙트: 분홍 하트·황금 반짝이가 피어오르고, 몸 옆에 분홍 물결이 퍼진다
     ".fx{position:absolute;inset:0;pointer-events:none;overflow:visible}" +
-    ".fx b{position:absolute;bottom:46%;font-size:15px;line-height:1;opacity:0;will-change:transform,opacity;animation:fxUp 1.2s ease-out forwards}" +
-    "@keyframes fxUp{0%{opacity:0;transform:translate(-50%,2px) scale(.55)}22%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--dx,0px)),-48px) scale(1.05)}}" +
+    ".fx b{position:absolute;bottom:42%;font-size:18px;line-height:1;opacity:0;will-change:transform,opacity;" +
+    "filter:drop-shadow(0 2px 5px rgba(214,86,126,.4));animation:fxUp 1.4s cubic-bezier(.2,.7,.3,1) forwards}" +
+    ".fx b.s{font-size:15px;filter:drop-shadow(0 0 5px rgba(240,200,90,.85))}" +
+    "@keyframes fxUp{0%{opacity:0;transform:translate(-50%,4px) scale(.35) rotate(-12deg)}" +
+    "16%{opacity:1;transform:translate(-50%,-8px) scale(1.18) rotate(6deg)}" +
+    "52%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--dx,0px)),-64px) scale(.92) rotate(var(--rot,12deg))}}" +
+    ".burst{position:absolute;left:50%;bottom:38%;width:30px;height:30px;margin:0 0 -15px -15px;border-radius:50%;" +
+    "border:2px solid rgba(255,146,181,.9);opacity:0;pointer-events:none}" +
+    ".ai.strk .burst{animation:fxBurst .66s ease-out}" +
+    "@keyframes fxBurst{0%{opacity:.95;transform:scale(.3)}100%{opacity:0;transform:scale(2.5)}}" +
     // 밥 주기 미니 버튼 (캐릭터 옆)
-    ".meal{position:absolute;left:calc(100% - 2px);bottom:30%;display:none;padding:5px 10px;border:0;border-radius:999px;background:#FFFDF8;color:#22302A;" +
-    "font:700 12px/1.2 -apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;box-shadow:0 3px 10px rgba(20,30,25,.2);" +
-    "cursor:pointer;white-space:nowrap;pointer-events:auto;z-index:2;-webkit-tap-highlight-color:transparent}" +
-    ".ai.meal-on .meal{display:block;animation:mealPop .34s ease-out}" +
-    ".ai.meal-left .meal{left:auto;right:calc(100% - 2px)}" +
+    ".meal{position:absolute;left:calc(100% - 34%);bottom:34%;display:none;padding:6px 11px;border:0;border-radius:999px;background:#FFFDF8;color:#22302A;" +
+    "font:700 12px/1.2 -apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;box-shadow:0 3px 12px rgba(20,30,25,.22),0 0 0 1px rgba(217,119,91,.16);" +
+    "cursor:pointer;white-space:nowrap;pointer-events:auto;z-index:3;-webkit-tap-highlight-color:transparent}" +
+    ".ai.meal-on .meal{display:block;animation:mealPop .38s cubic-bezier(.2,.8,.3,1.1)}" +
+    ".ai.meal-left .meal{left:auto;right:calc(100% - 34%)}" +
     ".meal:active{transform:scale(.94)}" +
-    "@keyframes mealPop{0%{opacity:0;transform:translateY(6px) scale(.88)}100%{opacity:1;transform:none}}" +
-    // 앉아서 쉬기: 졸음 zZ
-    ".zz{position:absolute;right:0;top:-2%;font:700 11px/1 -apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo',sans-serif;color:#3E5B4C;opacity:0;pointer-events:none}" +
-    ".ai.sitting .zz{animation:zzUp 2.8s ease-in-out infinite}" +
-    "@keyframes zzUp{0%{opacity:0;transform:translate(0,4px) scale(.9)}30%{opacity:.85}100%{opacity:0;transform:translate(12px,-16px) scale(1.1)}}" +
-    // 밥 먹는 동안 밥그릇
-    ".bowl{position:absolute;left:50%;bottom:16%;font-size:16px;line-height:1;opacity:0;pointer-events:none;transform:translateX(-50%)}" +
-    ".ai.eating .bowl{animation:bowl 1.8s ease-in-out}" +
-    "@keyframes bowl{0%{opacity:0;transform:translate(-50%,6px) scale(.8)}20%{opacity:1;transform:translate(-50%,0) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-6px)}}";
+    "@keyframes mealPop{0%{opacity:0;transform:translateY(6px) scale(.8)}70%{transform:translateY(-2px) scale(1.04)}100%{opacity:1;transform:none}}" +
+    // 앉아서 쉬기: 머리 위로 부드러운 zZ
+    ".zz{position:absolute;left:50%;top:-7%;transform:translateX(-50%);display:block;width:30px;text-align:center;pointer-events:none}" +
+    ".zz i{display:block;font-style:normal;font:700 10px/1 -apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo',sans-serif;color:#62836F;" +
+    "text-shadow:0 1px 3px rgba(255,255,255,.95);opacity:0}" +
+    ".zz i:nth-child(2){font-size:14px;margin:-3px 0 0 12px;color:#4F7160}" +
+    ".ai.sitting .zz i{animation:zzUp 2.9s ease-in-out infinite}" +
+    ".ai.sitting .zz i:nth-child(2){animation-delay:.95s}" +
+    "@keyframes zzUp{0%{opacity:0;transform:translate(0,7px) scale(.75)}24%{opacity:.92}68%{opacity:.7}100%{opacity:0;transform:translate(11px,-22px) scale(1.2)}}" +
+    // 밥 먹기: 앞에 놓인 밥그릇이 점점 작아지며 사라진다
+    ".bowl{position:absolute;left:50%;bottom:4%;font-size:27px;line-height:1;opacity:0;pointer-events:none;transform:translateX(-50%);" +
+    "filter:drop-shadow(0 3px 6px rgba(30,45,38,.22))}" +
+    ".ai.eating .bowl{animation:bowlEat 2.7s cubic-bezier(.3,.7,.4,1) forwards}" +
+    "@keyframes bowlEat{0%{opacity:0;transform:translate(-50%,12px) scale(.55)}" +
+    "14%{opacity:1;transform:translate(-50%,0) scale(1.08)}28%{transform:translate(-50%,-1px) scale(1)}" +
+    "56%{opacity:1;transform:translate(-50%,0) scale(.74)}80%{opacity:.8;transform:translate(-50%,-1px) scale(.42)}" +
+    "100%{opacity:0;transform:translate(-50%,-8px) scale(.16)}}" +
+    ".ai.eating .crumb{animation:crumbUp 1.5s ease-out forwards}" +
+    ".crumb{position:absolute;left:50%;bottom:22%;font-size:11px;opacity:0;pointer-events:none}" +
+    "@keyframes crumbUp{0%{opacity:0;transform:translate(-50%,0) scale(.6)}30%{opacity:.95}100%{opacity:0;transform:translate(calc(-50% + 14px),-26px) scale(.9)}}";
 
   function el(tag, cls) { var e = document.createElement(tag); if (cls) e.className = cls; return e; }
 
@@ -155,12 +174,17 @@
     var tail = el("img", "tail"); tail.alt = ""; tail.draggable = false; tail.decoding = "async";
     var bubble = el("div", "bubble");
     var fx = el("div", "fx");
+    var burst = el("span", "burst"); burst.setAttribute("aria-hidden", "true");
     var meal = el("button", "meal"); meal.type = "button"; meal.textContent = "🍚 밥 주기";
     meal.setAttribute("aria-label", "대파 AI에게 밥 주기");
-    var zz = el("span", "zz"); zz.textContent = "zZ"; zz.setAttribute("aria-hidden", "true");
+    var zz = el("span", "zz"); zz.setAttribute("aria-hidden", "true");
+    zz.appendChild(el("i")); zz.firstChild.textContent = "z";
+    var zz2 = el("i"); zz2.textContent = "Z"; zz.appendChild(zz2);
     var bowl = el("span", "bowl"); bowl.textContent = "🍚"; bowl.setAttribute("aria-hidden", "true");
+    var crumb = el("span", "crumb"); crumb.textContent = "✨"; crumb.setAttribute("aria-hidden", "true");
     fig.appendChild(shadow); fig.appendChild(ring); fig.appendChild(tail); fig.appendChild(img);
-    ai.appendChild(fig); ai.appendChild(bubble); ai.appendChild(fx); ai.appendChild(meal); ai.appendChild(zz); ai.appendChild(bowl);
+    ai.appendChild(fig); ai.appendChild(bubble); ai.appendChild(fx); ai.appendChild(burst);
+    ai.appendChild(meal); ai.appendChild(zz); ai.appendChild(bowl); ai.appendChild(crumb);
     root.appendChild(ai);
     (this.box || document.body).appendChild(host);
     this.host = host; this.ai = ai; this.fig = fig; this.img = img; this.tail = tail; this.bubble = bubble; this.shadowEl = shadow;
@@ -509,24 +533,25 @@
     if (st.travel >= need && st.turns >= turns && st.travel > (st.vy || 0) * 1.25) { st.done = true; this.stroke(); }
   };
 
-  // 하트·반짝이가 떠오르는 이펙트
+  // 분홍 하트·황금 반짝이가 피어오르는 이펙트
   Daepa.prototype.hearts = function (n) {
     var fx = this.fx; if (!fx) return;
-    var glyph = ["💛", "💚", "✨", "💛", "✨"];
-    n = n || 4;
+    var glyph = ["💗", "✨", "💖", "✨", "💕", "💗"];
+    n = n || 5;
     for (var i = 0; i < n; i++) {
-      var b = el("b");
+      var b = el("b", glyph[i % glyph.length] === "✨" ? "s" : "");
       b.textContent = glyph[i % glyph.length];
-      b.style.left = (36 + Math.random() * 28).toFixed(0) + "%";
-      b.style.setProperty("--dx", Math.round((Math.random() * 2 - 1) * 34) + "px");
-      b.style.animationDelay = (i * 90) + "ms";
+      b.style.left = (34 + Math.random() * 32).toFixed(0) + "%";
+      b.style.setProperty("--dx", Math.round((Math.random() * 2 - 1) * 36) + "px");
+      b.style.setProperty("--rot", Math.round((Math.random() * 2 - 1) * 26) + "deg");
+      b.style.animationDelay = (i * 85) + "ms";
       fx.appendChild(b);
-      (function (node) { setTimeout(function () { if (node.parentNode) node.parentNode.removeChild(node); }, 1300 + i * 90); })(b);
+      (function (node) { setTimeout(function () { if (node.parentNode) node.parentNode.removeChild(node); }, 1500 + i * 85); })(b);
     }
   };
 
   Daepa.prototype.stroke = function () {
-    var s = this.s, t = now();
+    var s = this.s, t = now(), self0 = this;
     if (t - (this._strokeAt || 0) < 900) return;   // 너무 잦은 반응은 막는다
     this._strokeAt = t;
     clearTimeout(this._tapTimer); this._tapTimer = 0; this._lastTap = 0;
@@ -537,12 +562,19 @@
     this.countAct();
     this.say(STROKE_LINES[Math.floor(Math.random() * STROKE_LINES.length)], 2200, "user");
     this.voice("웃음");
-    this.hearts(4);
+    this.hearts(5);
+    this.ai.classList.remove("strk"); void this.ai.offsetWidth; this.ai.classList.add("strk");
+    setTimeout(function () { self0.ai.classList.remove("strk"); }, 700);
     var f = this.fig;
     if (!reduced && f.animate) {
-      f.animate([{ transform: "translateY(0) scale(1.02,0.98)" }, { transform: "translateY(-12px) scale(0.97,1.06)" },
-                 { transform: "translateY(0) scale(1.05,0.95)" }, { transform: "translateY(-4px) scale(0.99,1.01)" },
-                 { transform: "translateY(0) scale(1,1)" }], { duration: 460, easing: "ease-out" });
+      f.animate([
+        { transform: "translateY(0) rotate(0deg) scale(1,1)" },
+        { transform: "translateY(4px) rotate(-2deg) scale(1.05,.94)" },
+        { transform: "translateY(-14px) rotate(5deg) scale(.96,1.07)" },
+        { transform: "translateY(0) rotate(-3deg) scale(1.04,.96)" },
+        { transform: "translateY(-7px) rotate(2deg) scale(.99,1.02)" },
+        { transform: "translateY(0) rotate(0deg) scale(1,1)" }
+      ], { duration: 640, easing: "cubic-bezier(.25,.7,.35,1)" });
     }
     this.render();
     var self = this;
@@ -584,9 +616,9 @@
     var s = this.s, t = now(), self = this;
     this.hideMeal(true);
     s.tx = s.ty = null; s.vx = s.vy = 0; s.state = "rest"; s.until = t + 3600; s.face = "happy";
-    this._eatUntil = t + 2400;
+    this._eatUntil = t + 2700;
     this.ai.classList.add("eating");
-    this.hearts(6);
+    this.hearts(7);
     this.say("냠냠, 맛있어요! 힘 났어요!", 3200, "user");
     this.voice(MEAL_CLIP[slot] || "점심");
     try { localStorage.setItem("daepa.meal." + dayKey(new Date()) + "." + slot, "1"); } catch (e) {}
@@ -837,11 +869,12 @@
     // 걸음새: 속도에 따라 크기가 자연스럽게 커지고 작아진다
     var lift = 0, tilt = 0, squash = 1, k = Math.min(1, Math.sqrt(s.vx * s.vx + s.vy * s.vy) / speed), ph = s.phase;
     if (s.state === "sit") {
-      // 앉아서 쉬기: 몸을 살짝 낮추고 아주 천천히 숨쉰다
-      lift = -5; squash = 0.94 + (reduced ? 0 : Math.sin(t / 1700) * 0.012);
+      // 앉아서 쉬기: 몸을 낮게 웅크리고(scaleY) 아주 천천히 숨쉰다
+      lift = -2; squash = 0.87 + (reduced ? 0 : Math.sin(t / 1700) * 0.012);
     } else if (this._eatUntil && t < this._eatUntil) {
-      // 냠냠 먹기: 작게 오르내리며 씹는다
-      lift = Math.abs(Math.sin(t / 150)) * 4; squash = 1 + Math.sin(t / 150) * 0.05; tilt = Math.sin(t / 300) * 2;
+      // 냠냠 먹기: 앞뒤로 살짝 숙이며 씹는다
+      var ch = Math.sin(t / 130);
+      lift = Math.abs(ch) * 5; squash = 1 + ch * 0.07; tilt = Math.sin(t / 260) * 3;
     } else if (s.state === "move" && !reduced) {
       var g = this.def.gait;
       if (g === "hop") { var p = (ph * 2.4) % 1; lift = Math.sin(p * Math.PI) * 13 * k; squash = 1 - (p < 0.1 || p > 0.9 ? 0.05 : 0) * k; tilt = Math.sin(p * Math.PI * 2) * 2 * k; }
