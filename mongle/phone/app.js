@@ -1,10 +1,10 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, parseDailyChat, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, nearbyTransitUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=154';
-import { FACE_3D } from './faces3d.js?v=154';
+import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, parseDailyChat, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, nearbyTransitUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=155';
+import { FACE_3D } from './faces3d.js?v=155';
 
 // 공통 대파 AI 모델: 루나와 은리는 같은 움직임·표정·자율 행동을 쓰고,
 // 대표 캐릭터는 루나(은결 고양이)·고유번호 000001이다.
-const VER = '154';            // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
+const VER = '155';            // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
 let lastErrorToastAt = 0;
 function showToast(message, ms = 4200) {
   try {
@@ -17,7 +17,7 @@ function showToast(message, ms = 4200) {
   } catch { /* 안내가 또 오류를 만들지 않게 한다 */ }
 }
 function isMinorError(event) {
-  // v154: 그림·영상 같은 자원 로딩 오류, 중단된 요청, ResizeObserver 알림은
+  // v155: 그림·영상 같은 자원 로딩 오류, 중단된 요청, ResizeObserver 알림은
   // 앱이 고장 난 게 아니므로 '잠깐 문제가 생겼지만' 문구를 띄우지 않는다.
   try {
     const target = event && event.target;
@@ -391,6 +391,9 @@ const GAIT_PACES = [
   { name: 'run', stride: 78, hopDur: 464, crouch: 0.10, air: 0.62, lift: 32, squash: 0.19, stretch: 0.13, tilt: 9, sway: 2.4, lag: 0.024, lagMax: 7 },
 ];
 const paceForDistance = (d) => isFastUser() ? (d <= 140 ? 0 : d <= 320 ? 1 : 2) : (d <= 200 ? 0 : d <= 450 ? 1 : 2); // 가까우면 걷고, 조금 멀면 빠르게 걷고, 많이 멀면 뛴다 // 빠른 사용자는 더 일찍 빠른 걸음·뛰기
+// v155: 폴더·아이콘을 열러 직접 가는 이동은 산책보다 빠르게 한다.
+// 가까우면 걷고(120px 이하), 조금 멀면 빠른 걸음(260px 이하), 너무 멀면 뛴다.
+const directedPace = (d) => d <= 120 ? 0 : d <= 260 ? 1 : 2;
 function nextTurnIndex(from, to) {
   const d = viewTurnDiff(from, to);
   return d === 0 ? from : (from + Math.sign(d) + 8) % 8;
@@ -1322,7 +1325,7 @@ function tickFrame(now) {
       const d0 = Math.hypot(tx - st.x, ty - st.y);
       st.gait = { tx, ty, view: desiredViewIndex(tx - st.x, ty - st.y, VIEWS.indexOf(currentView)),
         hopT0: 0, hx: st.x, hy: st.y, ex: st.x, ey: st.y, readyAt: 0,
-        pace: paceForDistance(d0), total: d0, hops: 0, spec: GAIT_PACES[paceForDistance(d0)] };
+        pace: st.groundTrip ? directedPace(d0) : paceForDistance(d0), total: d0, hops: 0, spec: GAIT_PACES[st.groundTrip ? directedPace(d0) : paceForDistance(d0)] };
       st.pace = st.gait.pace; st.run = st.pace === 2;
       st.tx = tx; st.ty = ty;
       if (d0 < 3) st.gait.view = VIEWS.indexOf(currentView);
@@ -1352,8 +1355,11 @@ function tickFrame(now) {
       // 뒷모습이 오래 이어지면 한 단계 올려 빨리 끝낸다(아래 backView 처리에서 st.pace를 올린다).
       const spec = GAIT_PACES[Math.max(g.pace, Math.min(2, st.pace || 0))];
       const fast = isFastUser();
-      const stride = spec.stride * (fast ? [1.07, 1.10, 1.16][spec === GAIT_PACES[2] ? 2 : spec === GAIT_PACES[1] ? 1 : 0] : 1);   // 빠른 모드: 보폭↑
-      const hopDur = spec.hopDur * (fast ? [0.93, 0.90, 0.80][spec === GAIT_PACES[2] ? 2 : spec === GAIT_PACES[1] ? 1 : 0] : 1);   // 빠른 모드: 박자↑(뛰기 가장 빠르게)
+      const paceIdx = spec === GAIT_PACES[2] ? 2 : spec === GAIT_PACES[1] ? 1 : 0;
+      // v155: 직접 가는 이동은 보폭을 키우고 박자를 줄여 폴더까지 답답하지 않게 간다.
+      // 걷기 약 90px/s, 빠른 걸음 약 173px/s, 뛰기 약 315px/s. 산책 속도는 그대로다.
+      const stride = spec.stride * (st.groundTrip ? [1.15, 1.25, 1.35][paceIdx] : fast ? [1.07, 1.10, 1.16][paceIdx] : 1);
+      const hopDur = spec.hopDur * (st.groundTrip ? [0.82, 0.78, 0.72][paceIdx] : fast ? [0.93, 0.90, 0.80][paceIdx] : 1);
       if (!g.hopT0) {
         const dx = g.tx - st.x, dy = g.ty - st.y, d = Math.hypot(dx, dy);
         if (d < 2.5) {
@@ -4103,7 +4109,7 @@ function walkToGround(x, y, run = false, direct = false) {
   if (retarget) {
     const g = st.gait;
     g.tx = tx; g.ty = ty; g.total = Math.hypot(tx - st.x, ty - st.y);
-    g.pace = paceForDistance(g.total); st.pace = g.pace; st.run = st.pace === 2;
+    g.pace = directedPace(g.total); st.pace = g.pace; st.run = st.pace === 2;
     g.view = desiredViewIndex(tx - st.x, ty - st.y, VIEWS.indexOf(currentView));
     g.hops = Math.max(g.hops, 2);   // 출발 가감속을 다시 시작하지 않는다(중간 목적지에서 늦어지지 않게)
     st.turnStepAt = Math.min(st.turnStepAt || 0, performance.now() + turnStepMs());
@@ -4117,7 +4123,7 @@ function walkToGround(x, y, run = false, direct = false) {
     const finish = () => { if (!finished) { finished = true; done(); } };
     st.groundTrip = { seq, done: finish, direct: !!direct };
     const dist = Math.hypot(tx - st.x, ty - st.y);
-    const paceSpeed = (isFastUser() ? [95, 190, 360] : [55, 105, 180])[paceForDistance(dist)];
+    const paceSpeed = [90, 173, 315][directedPace(dist)];   // v155: 직접 이동 실제 속도와 맞춘다
     setTimeout(() => { if (st.groundTrip && st.groundTrip.seq === seq) st.groundTrip = null; finish(); },
       Math.round(dist / paceSpeed * 1000) + 6000);
   });
@@ -8291,7 +8297,7 @@ if (clearAllBtn) clearAllBtn.addEventListener('click', (e) => { if (!e.isTrusted
 let savedFrame = ''; try { savedFrame = localStorage.getItem('dongchimi.deviceFrame') || ''; } catch { savedFrame = ''; }
 setDeviceFrame(savedFrame, { announce: false });
 
-// v154: 설치 안 된 상태로 링크를 열면 다운로드 받는 창이 먼저 나온다.
+// v155: 설치 안 된 상태로 링크를 열면 다운로드 받는 창이 먼저 나온다.
 // 홈 화면 앱(standalone)으로 열면 나오지 않는다. 카카오톡 안 브라우저에서는
 // Safari로 여는 길을 안내한다. 닫으면 이번 방문에서는 다시 띄우지 않는다.
 let downloadSheetShown = false;
@@ -8326,7 +8332,7 @@ function setupDownloadSheet() {
   });
   return true;
 }
-// v154: 기본 폴더·앱 아이콘을 누르면 루나가 그 앱을 열어 준다(사진이 없을 때만 보인다).
+// v155: 기본 폴더·앱 아이콘을 누르면 루나가 그 앱을 열어 준다(사진이 없을 때만 보인다).
 document.querySelectorAll('#default-home [data-default-app]').forEach((btn) => {
   btn.addEventListener('click', (e) => {
     if (!e.isTrusted) return;
@@ -8612,7 +8618,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   addEventListener('load', async () => {
     try {
       // updateViaCache:'none'이라 서비스 워커 파일 자체는 HTTP 캐시를 거치지 않고 확인한다.
-      const reg = await navigator.serviceWorker.register('sw.js?v=154', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('sw.js?v=155', { updateViaCache: 'none' });
       reg.update().catch(() => {});
     } catch { /* 오프라인 껍데기가 없어도 앱은 그대로 쓴다 */ }
   });
