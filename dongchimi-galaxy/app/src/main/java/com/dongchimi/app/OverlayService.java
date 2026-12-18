@@ -1425,6 +1425,7 @@ public class OverlayService extends Service {
                     channelId, "동치미", NotificationManager.IMPORTANCE_LOW));
         }
         Intent open = new Intent(this, MainActivity.class);
+        open.putExtra("open_settings", true);
         PendingIntent pi = PendingIntent.getActivity(this, 0, open,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Intent stop = new Intent(this, OverlayService.class);
@@ -1609,13 +1610,13 @@ public class OverlayService extends Service {
             nameFoot.setContentDescription(NameStore.name(this)
                     + " 텍스트로 말하기");
             nameFoot.setTextSize(14);
-            nameFoot.setTextColor(Color.rgb(90, 60, 55));
+            nameFoot.setTextColor(Color.WHITE);
             nameFoot.setGravity(Gravity.CENTER);
             nameFoot.setTextIsSelectable(false);
             nameFoot.setLongClickable(false);
             GradientDrawable footBg = new GradientDrawable();
-            footBg.setColor(Color.argb(215, 255, 250, 244));
-            footBg.setCornerRadius(dp(10));
+            footBg.setColor(Color.argb(235, 24, 38, 64));
+            footBg.setCornerRadius(dp(24));
             nameFoot.setBackground(footBg);
             nameFoot.setPadding(dp(18), dp(10), dp(18), dp(10));
             nameFoot.setMinHeight(dp(48));
@@ -1783,6 +1784,7 @@ public class OverlayService extends Service {
                 pet.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
                 say("설정 화면을 열게요.", false);
                 Intent i = new Intent(OverlayService.this, MainActivity.class);
+                i.putExtra("open_settings", true);
                 i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 try {
                     startActivity(i);
@@ -1879,7 +1881,7 @@ public class OverlayService extends Service {
                     case MotionEvent.ACTION_MOVE:
                         int dx = Math.round(e.getRawX() - downRawX);
                         int dy = Math.round(e.getRawY() - downRawY);
-                        if (Math.abs(dx) > dp(26) || Math.abs(dy) > dp(26)) {
+                        if (Math.abs(dx) > dp(18) || Math.abs(dy) > dp(18)) {
                             if (!moved) {
                                 moved = true;
                                 secondTap = false;
@@ -1890,8 +1892,8 @@ public class OverlayService extends Service {
                             }
                         }
                         if (moved && !longPressed) {
-                            int adjX = dx - (dx > 0 ? dp(26) : dx < 0 ? -dp(26) : 0);
-                            int adjY = dy - (dy > 0 ? dp(26) : dy < 0 ? -dp(26) : 0);
+                            int adjX = dx - (dx > 0 ? dp(18) : dx < 0 ? -dp(18) : 0);
+                            int adjY = dy - (dy > 0 ? dp(18) : dy < 0 ? -dp(18) : 0);
                             params.x = clampX(startX + adjX);
                             params.y = clampY(startY + adjY);
                             // 이동 이벤트마다 창을 다시 그리면 폴더를

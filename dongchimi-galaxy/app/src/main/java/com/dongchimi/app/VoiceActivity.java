@@ -39,6 +39,7 @@ public class VoiceActivity extends Activity {
     private Button micSettingsButton;
     private EditText textInput;
     private Button textSubmitButton;
+    private LinearLayout quickRow;
     private TextView heardView;
     private TextToSpeech tts;
     private boolean ttsReady = false;
@@ -259,7 +260,7 @@ public class VoiceActivity extends Activity {
             busyRetryCount = 0;
             startListening();
         });
-        closeButton = bigButton("닫기", v -> finish());
+        closeButton = bigButton("✕ 닫기", v -> finish());
         retryButton.setVisibility(View.GONE);
         closeButton.setVisibility(View.GONE);
         micSettingsButton = bigButton("마이크 켜는 화면으로 가기", v -> {
@@ -273,7 +274,7 @@ public class VoiceActivity extends Activity {
         });
         micSettingsButton.setVisibility(View.GONE);
         textInput = new EditText(this);
-        textInput.setHint("여기에 써 주세요");
+        textInput.setHint("여기에 써서 말해 주세요");
         textInput.setTextSize(18);
         textInput.setSingleLine(true);
         textInput.setFocusable(true);
@@ -282,8 +283,45 @@ public class VoiceActivity extends Activity {
                 | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         textInput.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEND);
         textInput.setVisibility(View.GONE);
+        // 4.90: 아이폰과 같은 빠른 버튼을 입력창 바로 위에 둡니다.
+        quickRow = new LinearLayout(this);
+        quickRow.setOrientation(LinearLayout.HORIZONTAL);
+        quickRow.setGravity(Gravity.CENTER);
+        String[] quickLabels = {"교통", "날씨", "5분 타이머", "검색", "도움말"};
+        for (String label : quickLabels) {
+            Button q = new Button(this);
+            q.setText(label);
+            q.setAllCaps(false);
+            q.setLongClickable(false);
+            q.setTextSize(13);
+            q.setTextColor(Color.WHITE);
+            GradientDrawable qbg = new GradientDrawable();
+            qbg.setColor(Color.rgb(24, 38, 64));
+            qbg.setCornerRadius(dp(24));
+            q.setBackground(qbg);
+            q.setMinHeight(dp(44));
+            q.setPadding(dp(8), 0, dp(8), 0);
+            LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            qlp.setMargins(dp(2), dp(8), dp(2), dp(8));
+            q.setLayoutParams(qlp);
+            q.setOnClickListener(v -> {
+                if (OverlayService.syntheticTapActive()) return;
+                java.util.ArrayList<String> list = new java.util.ArrayList<>();
+                list.add(label);
+                handled = false;
+                retryShown = false;
+                quickRow.setVisibility(View.GONE);
+                textInput.setVisibility(View.GONE);
+                textSubmitButton.setVisibility(View.GONE);
+                handleHeard(list);
+            });
+            quickRow.addView(q);
+        }
+        quickRow.setVisibility(View.GONE);
+        texts.addView(quickRow);
         texts.addView(textInput);
-        textSubmitButton = bigButton("이대로 해 줘", v -> {
+        textSubmitButton = bigButton("보내기", v -> {
             // 합성 터치가 닿아도 명령을 실행하지 않습니다.
             if (OverlayService.syntheticTapActive()) return;
             String typed = textInput.getText().toString().trim();
@@ -293,6 +331,7 @@ public class VoiceActivity extends Activity {
             list.add(typed);
             handled = false;
             retryShown = false;
+            if (quickRow != null) quickRow.setVisibility(View.GONE);
             textInput.setVisibility(View.GONE);
             textSubmitButton.setVisibility(View.GONE);
             handleHeard(list);
@@ -794,17 +833,22 @@ public class VoiceActivity extends Activity {
         listening = false;
         stopAlive();
         stopRecognizerNow();
-        status.setText("텍스트로 써 주실래요?");
+        boolean directText = getIntent() != null
+                && getIntent().getBooleanExtra("text_fallback", false);
+        status.setText("텍스트로 말하기");
         heardView.setTextSize(16);
-        heardView.setText("말을 잘 못 들었어요. 아래에 써 주시면 바로 해 드릴게요.");
+        heardView.setText(directText
+                ? "여기에 써서 말해 주세요. 닫으려면 ✕ 닫기를 누르거나 바깥을 눌러 주세요."
+                : "말을 잘 못 들었어요. 아래에 써 주시면 바로 해 드릴게요.");
         heardView.setVisibility(View.VISIBLE);
         CharacterStore.applyCharacter(pet, CharacterStore.saved(this), R.drawable.think);
+        if (quickRow != null) quickRow.setVisibility(View.VISIBLE);
         textInput.setVisibility(View.VISIBLE);
         textSubmitButton.setVisibility(View.VISIBLE);
         retryButton.setVisibility(View.VISIBLE);
         retryButton.setText("다시 말하기");
         closeButton.setVisibility(View.VISIBLE);
-        speak("텍스트로 써 주실래요?");
+        if (!directText) speak("텍스트로 써 주실래요?");
         textInput.requestFocus();
         textInput.postDelayed(() -> {
             android.view.inputmethod.InputMethodManager imm =

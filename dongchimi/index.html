@@ -176,6 +176,8 @@ main{flex:1;display:flex;flex-direction:column;align-items:center}
 }
 .pet:focus-visible{outline:3px solid var(--gold);outline-offset:4px}
 .pet.boing{animation:boing .6s cubic-bezier(.3,1.5,.5,1)}
+.guide-pill{position:relative;z-index:3;margin-top:8px;padding:9px 18px;border:0;border-radius:999px;background:#182640;color:#fff;font-size:14px;font-weight:700;cursor:pointer;transition:transform .18s ease-out}
+.guide-pill:hover{transform:translateY(-1px)}
 .spark{
   position:absolute;
   z-index:1;
@@ -734,7 +736,8 @@ footer{
       <span class="l1">내 화면에 살아 숨 쉬는</span>
       <b>AI 친구, 동치미</b>
     </h1>
-    <p class="sub">대표 대파 AI는 동치미예요. 말을 걸면 대답하고, 화면 위를 함께 돌아다니는 살아 있는 AI 친구예요.</p>
+    <button class="guide-pill" id="guide-pill" type="button">• 텍스트로 말하기</button>
+    <p class="sub">대표 대파 AI는 동치미예요. 저를 찌르면 반응하고, 두 번 터치하면 듣고, 아래 알약을 누르면 텍스트로 말할 수 있어요.</p>
 
 
     <section class="gate" id="gate" aria-labelledby="gate-title">
@@ -1130,10 +1133,12 @@ footer{
   var bubble = $('bubble');
   var lines = [
     '안녕! 나는 대표 대파 AI 동치미야',
-    '“동치미야” 하고 불러 봐',
-    '화면 위를 산책 중이야',
-    '오늘도 같이 있을게!',
-    '갤럭시에선 어디서든 만나'
+    '앗, 간지러워요!',
+    '왜 찔러요?',
+    '건들지 마세요…',
+    '히히, 그만요!',
+    '두 번 터치하면 들을게요',
+    '아래 알약으로 텍스트로 말해 주세요'
   ];
   var lineIdx = 0, bubbleTimer = null;
   function say(text, ms){
@@ -1169,7 +1174,10 @@ footer{
     pet.classList.remove('boing');
     void pet.offsetWidth;
     pet.classList.add('boing');
-    say(lines[lineIdx++ % lines.length]);
+    say(lines[lineIdx++ % lines.length], 1800);
+  });
+  $('guide-pill').addEventListener('click', function(){
+    say('앱에서는 여기에 써서 말해 주세요. 교통·날씨·5분 타이머·검색·도움말도 바로 위에 있어요.', 4200);
   });
   pet.addEventListener('animationend', function(e){
     if (e.animationName === 'boing') pet.classList.remove('boing');

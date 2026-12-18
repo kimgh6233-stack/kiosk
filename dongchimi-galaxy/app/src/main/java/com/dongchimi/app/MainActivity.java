@@ -1163,9 +1163,9 @@ public class MainActivity extends Activity {
         }
         // 안내 완료 상태는 지우지 않습니다. 업데이트할 때마다 다시 켜라고 하지 않기 위해서입니다.
         status.setText(petName() + "를 띄우는 중이에요. 설정 화면은 그대로 두고, 실제로 보이는지 확인할게요.");
-        // 설정 화면을 저절로 내리지 않습니다. 허용 직후 화면이
-        // 사라지면 튕겨나간 것처럼 보이기 때문입니다. 무파를 보려면
-        // 홈 화면으로 나가면 됩니다.
+        // 4.90: 시작을 마치면 시작 화면에 머물지 않고 홈으로 돌아가
+        // 무파가 바로 보이게 합니다.
+        if (moveBack) safePost(status, () -> moveTaskToBack(true), 900);
         // 실제로 보일 때만 떴다고 말합니다. 안 보이면 한 번 복구하고,
         // 그래도 안 보이면 이유를 짧게 보여 줍니다.
         safePost(status, () -> {
@@ -1283,18 +1283,22 @@ public class MainActivity extends Activity {
         // 않게, 자동 띄우기와 무장 복귀를 이번 한 번만 건너뜁니다.
         boolean recreatedResume = recreatedFirstResume;
         recreatedFirstResume = false;
-        if (false && !recreatedResume && !hidden && setUpBefore
-                && Settings.canDrawOverlays(this)
-                && !OverlayService.isRunning() && !pendingStart) {
+        boolean openSettings = getIntent() != null
+                && getIntent().getBooleanExtra("open_settings", false);
+        if (!openSettings && !hidden && setUpBefore
+                && Settings.canDrawOverlays(this) && !pendingStart) {
             // 설정을 보러 연 경우까지 화면을 내려 버리지 않습니다.
             safePost(status, () -> {
                 // 약속이 실행될 때 다시 봅니다. 그 사이 다른 앱으로
                 // 나갔거나 숨겼으면 늦게 띄워 마이크를 되살리지 않습니다.
                 boolean hiddenNow = getSharedPreferences("dongchimi_pet",
                         MODE_PRIVATE).getBoolean("pet_hidden", false);
-                if (mainForeground && !hiddenNow
-                        && !OverlayService.isRunning()) {
-                    launchPet(false);
+                if (mainForeground && !hiddenNow) {
+                    // 4.90: 한 번 시작한 뒤에는 앱 시작 화면을 반복하지 않고
+                    // 바로 무파를 띄운 뒤 홈으로 돌아갑니다. 설정은 무파를
+                    // 4초 꾹 눌러 엽니다.
+                    if (!OverlayService.isRunning()) launchPet(false);
+                    moveTaskToBack(true);
                 }
             }, 400);
         }
