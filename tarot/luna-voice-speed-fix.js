@@ -73,4 +73,19 @@
     }
     if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',watch);else watch();
   }
+
+  /* 찌르기 반응: 루나를 누르는 순간 짧은 말풍선으로 바로 반응합니다.
+     듣기·카드 안내를 덮지 않게, 이미 말풍선이 떠 있으면 건드리지 않습니다. */
+  var pokeLines=['앗, 간지러워요!','왜 찔러요?','건들지 마세요…','히히, 그만요!'], pokeIdx=0, pokeTimer=null;
+  document.addEventListener('pointerdown',function(e){
+    var pet=e.target && e.target.closest && e.target.closest('#luna-guide .lg-pet');
+    if(!pet)return;
+    var root=document.getElementById('luna-guide');
+    var bubble=root && root.querySelector('.lg-bubble');
+    if(!bubble || bubble.classList.contains('show'))return;
+    bubble.textContent=pokeLines[pokeIdx++ % pokeLines.length];
+    bubble.classList.add('show');
+    clearTimeout(pokeTimer);
+    pokeTimer=setTimeout(function(){bubble.classList.remove('show');},1400);
+  },true);
 })();
