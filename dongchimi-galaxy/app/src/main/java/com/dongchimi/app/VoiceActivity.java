@@ -53,6 +53,9 @@ public class VoiceActivity extends Activity {
     private int busyRetryCount = 0;
     private int listenToken = 0;
     private boolean retryShown = false;
+    // 4.92: 텍스트로 연 카드는 다시 앞에 와도 설정·다시 말하기로
+    // 바뀌지 않고 입력 카드로 남습니다.
+    private boolean textMode = false;
     private boolean foreground = false;
     private boolean resumeListening = false;
     // 사용자가 직접 음성 화면을 연 경우에만 처음 한 번 듣기를 시작합니다.
@@ -604,6 +607,8 @@ public class VoiceActivity extends Activity {
             stopAlive();
             handled = false;
             retryShown = false;
+            textMode = true;
+            OverlayService.setTextCardOpen(true);
             if (foreground) showTextFallback();
             return;
         }
@@ -677,6 +682,10 @@ public class VoiceActivity extends Activity {
             return;
         }
         OverlayService.setForegroundHidden(true, "voice");
+        if (textMode && !handled && textInput != null
+                && textInput.getVisibility() != View.VISIBLE) {
+            showTextFallback();
+        }
         // 처음 열렸을 때도 여기서 듣기 시작합니다. onCreate에서는 아직
         // foreground가 아니라 startListening이 막히므로, onResume에서
         // 시작해야 마이크가 켜집니다. 다만 사용자가 직접 연 처음 한
@@ -717,7 +726,7 @@ public class VoiceActivity extends Activity {
             retryShown = false;
             showRetry("마이크가 켜졌어요. 다시 말하기를 눌러 주세요.");
         } else if (!wentToMicSettings && !handled && !listening
-                && !retryShown
+                && !retryShown && !textMode
                 && !explicitListenArmed) {
             // 다른 앱에서 돌아온 것만으로 마이크를 켜지 않는 대신,
             // 다시 말하기 버튼을 보여 줘서 직접 눌러 듣게 합니다.
@@ -848,6 +857,8 @@ public class VoiceActivity extends Activity {
     /** 두 번 이상 못 들으면 텍스트로 써 달라고 창을 띄웁니다. */
     private void showTextFallback() {
         if (handled || isFinishing() || ChatTapService.isSensitiveScreen()) return;
+        textMode = true;
+        OverlayService.setTextCardOpen(true);
         retryShown = true;
         listening = false;
         stopAlive();
@@ -1549,6 +1560,7 @@ public class VoiceActivity extends Activity {
             screenOffReceiver = null;
         }
         if (runningVoice == this) runningVoice = null;
+        OverlayService.setTextCardOpen(false);
         stopAlive();
         // 음성 창이 닫히면 딸기가 다시 바탕화면 위에 나타납니다.
         OverlayService.setForegroundHidden(false, "voice");

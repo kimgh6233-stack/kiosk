@@ -142,6 +142,13 @@ public class OverlayService extends Service {
     private boolean ttsReady = false;
     private boolean destroyed = false;
     private boolean touching = false;
+    // 4.92: 텍스트 카드가 열려 있는 동안에는 옛 4초 예약이
+    // 설정창을 뒤늦게 열지 못하게 막습니다.
+    private static volatile boolean textCardOpen = false;
+
+    public static void setTextCardOpen(boolean open) {
+        textCardOpen = open;
+    }
     private long restUntil = 0;
     // 마지막 사용자 터치 시각. 1분 이상 터치가 없으면 왼쪽 발바닥을 들고 하품합니다.
     private long lastUserTouchAt = System.currentTimeMillis();
@@ -1624,11 +1631,14 @@ public class OverlayService extends Service {
             nameFoot.setOnClickListener(v -> {
                 if (destroyed || overlayBlocked() || !screenOn()
                         || syntheticTapGuard()) return;
+                // 텍스트 알약은 설정이 아니라 입력 카드만 엽니다.
+                setTextCardOpen(true);
                 Intent i = new Intent(OverlayService.this,
                         VoiceActivity.class);
                 i.putExtra("text_fallback", true);
                 i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                try { startActivity(i); } catch (Exception ignored) { }
+                try { startActivity(i); }
+                catch (Exception ignored) { setTextCardOpen(false); }
             });
             LinearLayout.LayoutParams footLp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -1778,6 +1788,7 @@ public class OverlayService extends Service {
                 // 4초를 채워도 그 사이에 숨거나 화면이 꺼졌으면 열지 않습니다.
                 // 누르는 중에 합성 터치가 끼어든 경우도 열지 않습니다.
                 if (destroyed || moved || !touching || overlayBlocked()
+                        || textCardOpen
                         || !screenOn() || syntheticTapGuard()) return;
                 longPressed = true;
                 touching = false;
