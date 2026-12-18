@@ -318,6 +318,11 @@ h1 b{
   word-break:keep-all;
 }
 .under b{color:var(--muted);font-weight:700}
+.download-head{margin-top:24px;text-align:center}
+.download-head h2{margin:0;font-size:22px;letter-spacing:-.03em}
+.download-head p{margin:7px auto 0;max-width:460px;color:var(--muted);font-size:14px;line-height:1.55;word-break:keep-all}
+.guide-link{margin-top:2px;padding:6px 10px;border:0;background:none;color:var(--gold);font-size:13px;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.guide-link:focus-visible{outline:3px solid var(--gold);outline-offset:2px;border-radius:8px}
 .status{
   margin:12px auto 0;
   min-height:20px;
@@ -737,6 +742,10 @@ footer{
     </section>
 
     <div id="gated" hidden>
+    <div class="download-head">
+      <h2>동치미 다운로드</h2>
+      <p>갤럭시 설치와 아이폰 동치미 앱이 모두 이 창 안에 있어요. 쓰는 기기에 맞는 버튼을 눌러 주세요.</p>
+    </div>
     <div class="cta">
       <div class="cta-item">
         <button class="btn primary" id="btn-galaxy" type="button">
@@ -752,16 +761,17 @@ footer{
       </div>
 
       <div class="cta-item">
-        <button class="btn ghost" id="btn-iphone" type="button" aria-haspopup="dialog" aria-controls="iphone-modal">
+        <a class="btn ghost" id="btn-iphone-app" href="../mongle/phone/">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 15V4"/><path d="M8 7.5L12 3.5l4 4"/><path d="M5.5 12v6.5A1.5 1.5 0 0 0 7 20h10a1.5 1.5 0 0 0 1.5-1.5V12"/>
           </svg>
           <span class="lbl">
-            <strong>아이폰에서 열기</strong>
-            <small>Open on iPhone · Safari</small>
+            <strong>아이폰 동치미 앱 열기</strong>
+            <small>Open Dongchimi on iPhone · Safari</small>
           </span>
-        </button>
-        <p class="under">Safari 공유 → <b>홈 화면에 추가</b> · 10초면 끝</p>
+        </a>
+        <p class="under">아이폰 동치미 앱으로 바로 가요. Safari 공유 → <b>홈 화면에 추가</b> · 10초면 끝</p>
+        <button class="guide-link" id="btn-iphone" type="button" aria-haspopup="dialog" aria-controls="iphone-modal">홈 화면에 추가하는 방법 보기</button>
       </div>
     </div>
     <p class="status" id="status" role="status" aria-live="polite"></p>
@@ -838,7 +848,7 @@ footer{
 <footer>
   <span class="soon"><i aria-hidden="true"></i>PC(Windows · Mac) 버전은 준비 중이에요. 준비되면 이 페이지에서 바로 내려받을 수 있게 할게요.</span>
   <nav class="foot-links" aria-label="더 보기">
-    <a href="../mongle/phone/" data-gated hidden>아이폰 웹버전</a>
+    <a href="../mongle/phone/" data-gated hidden>아이폰 동치미 앱</a>
     <a href="privacy.html">개인정보처리방침</a>
   </nav>
   <span class="copy">© 2026 pasesip · 동치미</span>
@@ -865,7 +875,7 @@ footer{
           <p>아래 버튼을 누르면 아이폰용 동치미가 열려요.</p>
           <a class="btn primary small" id="iphone-open" href="../mongle/phone/">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>
-            동치미 열기
+            아이폰 동치미 앱 열기
           </a>
         </div>
       </li>
