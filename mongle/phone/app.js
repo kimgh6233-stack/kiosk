@@ -6634,7 +6634,7 @@ function pokePet() {
   st.bonk = performance.now() + 180;
   setFace(pokeCount % 3 === 0 ? 'surprised' : 'happy', 1100);
   if (navigator.vibrate) navigator.vibrate(6);
-  say(POKE_LINES[(pokeCount - 1) % POKE_LINES.length], { ms: 1100, speak: false });
+  say(POKE_LINES[(pokeCount - 1) % POKE_LINES.length], { ms: 1400, speak: false });   // v184: 찌르기 반응을 조금 더 오래 분명히 보여 준다
 }
 function dropPet(cancelled = false) {
   document.body.classList.remove('carrying');
@@ -6684,7 +6684,7 @@ pet.addEventListener('pointerdown', (e) => {
     if (ev && ev.type === 'pointermove') {
       pressMoved = true;
       // v175: 끌면 들어 올린 것으로 본다. 몸은 손가락을 따라오고, 놓으면 떨어진다.
-      if (!liftState && Math.hypot(ev.clientX - x0, ev.clientY - y0) >= 18 && !sensitiveFolderOpen() && !overlayOpen() && !hearing()
+      if (!liftState && Math.hypot(ev.clientX - x0, ev.clientY - y0) >= 12 && !sensitiveFolderOpen() && !overlayOpen() && !hearing()
           && !pending && !picking && !learning && !layoutDragging
           && !document.body.classList.contains('folder-open') && !document.body.classList.contains('folder-opening')
           && !document.body.classList.contains('show-ask') && !document.body.classList.contains('typing')) {   // v181: 다른 화면이 열려 있으면 들어 올리지 않는다
