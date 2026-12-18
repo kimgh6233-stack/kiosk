@@ -677,6 +677,20 @@ footer{
   *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
   html{scroll-behavior:auto}
 }
+
+/* ---------- password gate ---------- */
+.gate{width:min(520px,100%);margin:22px auto 4px;padding:22px 20px;border:1px solid var(--line);border-radius:20px;background:var(--card);text-align:left}
+.gate h2{margin:0 0 8px;font-size:20px;letter-spacing:-.02em}
+.gate p{margin:0 0 10px;color:var(--muted);font-size:14.5px}
+.gate .gate-note{font-size:13px;color:var(--dim)}
+.gate-row{display:flex;gap:10px;margin-top:14px}
+.gate input{flex:1;min-width:0;padding:13px 14px;border-radius:14px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:var(--ink);font-size:17px;letter-spacing:.35em;text-align:center}
+.gate input:focus{outline:2px solid var(--leaf);outline-offset:2px}
+.gate button{padding:13px 18px;border:0;border-radius:14px;background:var(--coral);color:var(--btn-ink);font-size:15px;font-weight:800;cursor:pointer;transition:transform .18s ease-out,opacity .18s ease-out}
+.gate button:hover{transform:translateY(-1px)}
+.gate button:disabled{opacity:.55;cursor:wait}
+.gate-err{min-height:20px;margin-top:10px;color:var(--err);font-size:13.5px}
+@media (max-width:480px){.gate-row{flex-direction:column}.gate button{width:100%}}
 </style>
 </head>
 <body>
@@ -710,6 +724,19 @@ footer{
     </h1>
     <p class="sub">동치미의 대표 대파 AI는 루나예요. 말을 걸면 대답하고, 화면 위를 함께 돌아다니는 살아 있는 AI 친구예요.</p>
 
+
+    <section class="gate" id="gate" aria-labelledby="gate-title">
+      <h2 id="gate-title">결제하신 분만 받는 다운로드예요</h2>
+      <p>3장 리딩과 5장 리딩을 결제하신 분께만, 결제 확인 뒤 이메일로 사이트 비밀번호를 안내해 드려요. 안내받은 비밀번호를 입력하면 다운로드 링크와 받는 방법이 열려요.</p>
+      <p class="gate-note">결제는 크몽 안에서만 해 주세요. 직접 입금은 받지 않아요. 지금은 패드 확인 단계라, 확인이 끝나기 전에는 팔로워에게 배포하지 않아요.</p>
+      <form class="gate-row" id="gate-form">
+        <input id="gate-input" type="password" inputmode="numeric" autocomplete="one-time-code" aria-label="이메일로 안내받은 사이트 비밀번호" placeholder="비밀번호">
+        <button id="gate-btn" type="submit">열기</button>
+      </form>
+      <p class="gate-err" id="gate-err" role="alert" aria-live="polite"></p>
+    </section>
+
+    <div id="gated" hidden>
     <div class="cta">
       <div class="cta-item">
         <button class="btn primary" id="btn-galaxy" type="button">
@@ -749,6 +776,7 @@ footer{
         <li>홈 화면에 대파 AI가 보이는지 확인</li>
         <li>대파 AI를 두 번 터치하면 음성으로 대답하는지 확인</li>
       </ol>
+    </div>
     </div>
   </section>
 
@@ -798,7 +826,7 @@ footer{
     <p class="grade-note">확률은 뽑기 전에 그대로 공개하고 조작하지 않아요. 실제 뽑기도 공개한 확률대로만 하고 기록을 남겨요. 흙결의 실제 적용값은 80.49889999989%이며, 표에서는 80.4989%로 반올림해 보여 줘요. 유리 본인(관리자 000000)은 다른 사용자에게 배정·판매하지 않아요.</p>
   </section>
 
-  <details class="help">
+  <details class="help" data-gated hidden>
     <summary>설치가 막히나요?</summary>
     <div class="help-body">
       <p><b>갤럭시</b> · 받은 APK를 열었을 때 “출처를 알 수 없는 앱” 안내가 뜨면, <b>이 출처 허용</b>을 한 번 켜고 다시 설치해 주세요. 설치 후 앱을 열면 마이크 권한은 <b>앱 사용 중에만 허용</b>을 고르면 돼요.</p>
@@ -810,7 +838,7 @@ footer{
 <footer>
   <span class="soon"><i aria-hidden="true"></i>PC(Windows · Mac) 버전은 준비 중이에요. 준비되면 이 페이지에서 바로 내려받을 수 있게 할게요.</span>
   <nav class="foot-links" aria-label="더 보기">
-    <a href="../mongle/phone/">아이폰 웹버전</a>
+    <a href="../mongle/phone/" data-gated hidden>아이폰 웹버전</a>
     <a href="privacy.html">개인정보처리방침</a>
   </nav>
   <span class="copy">© 2026 pasesip · 동치미</span>
@@ -872,6 +900,36 @@ footer{
   'use strict';
 
   var $ = function(id){ return document.getElementById(id); };
+
+  /* ---------- password gate (hash check only) ---------- */
+  var GATE_SALT = 'c52d84578680683c';
+  var GATE_HASH = '3884ae1406599c4501ec7b7fa48aceb7adb7578b1d57b2c512ecd2457024e3e6';
+  function gateUnlock(){
+    $('gate').hidden = true;
+    $('gated').hidden = false;
+    document.querySelectorAll('[data-gated]').forEach(function(el){ el.hidden = false; });
+    try { sessionStorage.setItem('dongchimi-gate','1'); } catch(e){}
+  }
+  try { if (sessionStorage.getItem('dongchimi-gate') === '1') gateUnlock(); } catch(e){}
+  $('gate-form').addEventListener('submit', function(ev){
+    ev.preventDefault();
+    var btn = $('gate-btn'), err = $('gate-err'), val = $('gate-input').value.trim();
+    if (!val) { err.textContent = '비밀번호를 입력해 주세요.'; return; }
+    btn.disabled = true; err.textContent = '';
+    var data = new TextEncoder().encode(GATE_SALT + ':' + val);
+    crypto.subtle.digest('SHA-256', data).then(function(buf){
+      var hex = Array.from(new Uint8Array(buf)).map(function(b){ return b.toString(16).padStart(2,'0'); }).join('');
+      if (hex === GATE_HASH) { gateUnlock(); }
+      else {
+        err.textContent = '비밀번호가 맞지 않아요. 이메일로 안내받은 번호를 다시 확인해 주세요.';
+        $('gate-input').select();
+      }
+    }).catch(function(){
+      err.textContent = '확인 중 문제가 생겼어요. 새로고침한 뒤 다시 입력해 주세요.';
+    }).finally(function(){ btn.disabled = false; });
+  });
+
+
   var $update = { versionName:'4.77', versionCode:117, sha256:'a32ff06a0dfbf42f4b7ff1a8093dd17279603cfede0edeae32a103546a8c8a8b', notes:'', apkBase64Url:'dongchimi-galaxy.apk.b64.txt' };
   var busy = false;
 
