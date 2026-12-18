@@ -274,8 +274,15 @@
     var tick = function () { if (!self.dead) { self.step(); requestAnimationFrame(tick); } };
     requestAnimationFrame(tick);
     setTimeout(function () { self.say("안녕! 나는 " + def.name + (def.josa || "야"), 2600, "auto"); }, 700);
-    // 오늘의 한마디: 하루에 한 번 바뀌는 문장을 이른 시간에 한 번 들려준다
-    setTimeout(function () { if (!self.dead && !self.bubbleKind) self.sayQuote(); }, 34000);
+    // 오늘의 한마디: 하루에 한 번 바뀌는 문장을 이른 시간에 한 번 들려준다 (말풍선이 비었을 때 다시 시도)
+    var qTry = 0;
+    (function quoteTick() {
+      setTimeout(function () {
+        if (self.dead || self._quoteAt) return;
+        if (!self.bubbleKind && self.s.state !== "listen") self.sayQuote();
+        if (!self._quoteAt && ++qTry < 8) quoteTick();
+      }, qTry ? 15000 : 28000);
+    })();
   }
 
   function now() { return Date.now(); }
@@ -707,10 +714,10 @@
     if (s.state === "sit") { if (t >= this._restUntil) this.wake(false); return; }
     if (s.state === "listen" || this._resting) return;
     // 식사 시간
-    if (!this._mealOn && t - (this._mealChk || 0) > 18000) {
+    if (!this._mealOn && t - (this._mealChk || 0) > 12000) {
       this._mealChk = t;
       var slot = mealSlot(new Date());
-      if (slot && !this.fedSlot(slot) && t > (this._mealQuiet || 0) && t - s.lastInteract > 1500 && Math.random() < 0.6) this.offerMeal(false);
+      if (slot && !this.fedSlot(slot) && t > (this._mealQuiet || 0) && t - s.lastInteract > 1500 && Math.random() < 0.75) this.offerMeal(false);
     }
     // 계속 부리면 하품하고 앉아서 쉰다 (3분 동안 12번 이상, 시작 2분 뒤부터)
     if (!this._resting && t > (this._restQuiet || 0) && t - this._born > 120000 && (this._acts || []).length >= 12) this.tire();

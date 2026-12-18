@@ -21,7 +21,7 @@
 <p>시계를 <b id="clock">-</b>로 고정해 식사 시간·오늘의 한마디 동작을 확인합니다.<br>주소 뒤에 <code>?h=12</code>처럼 시각을 넘길 수 있습니다.</p>
 <p class="tag">임시 검수용 · 확인 후 삭제</p>
 <p class="help">왼쪽 위: 시각 / 아래: 캐릭터(유결). 좌우로 문지르면 쓰담, 두 번 누르면 듣기.</p>
-<div class="lane">← 쓰담 검수용 레인 (여기로 끌어 보세요) →</div>
+<div class="lane" role="button" tabindex="0">← 쓰담 검수용 레인 (여기로 끌어 보세요) →</div>
 <pre id="dbg" style="position:fixed;left:8px;top:150px;font-size:11px;line-height:1.5;color:#4A5A52;white-space:pre-wrap">-</pre>
 <script>
 /* 검수용 시계 고정: ?h=12 (시), ?m=10 (분) */
@@ -46,7 +46,7 @@
   document.getElementById('clock').textContent = fixed.getFullYear() + '-' + (fixed.getMonth() + 1) + '-' + fixed.getDate() + ' ' + h + ':' + (mi < 10 ? '0' + mi : mi);
 })();
 </script>
-<script src="daepa.js?v=test-life3"></script>
+<script src="daepa.js?v=test-life4"></script>
 <script>
   DaepaAI.registry().then(function (reg) {
     var size = Math.min(190, Math.max(140, Math.round(innerHeight * 0.22)));
