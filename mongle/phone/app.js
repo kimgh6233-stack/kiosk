@@ -1,10 +1,10 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, parseDailyChat, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, nearbyTransitUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=153';
-import { FACE_3D } from './faces3d.js?v=153';
+import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, parseDailyChat, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, nearbyTransitUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=154';
+import { FACE_3D } from './faces3d.js?v=154';
 
 // 공통 대파 AI 모델: 루나와 은리는 같은 움직임·표정·자율 행동을 쓰고,
 // 대표 캐릭터는 루나(은결 고양이)·고유번호 000001이다.
-const VER = '153';            // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
+const VER = '154';            // 표정 그림·코드 캐시를 한꺼번에 새로 받게 하는 버전
 let lastErrorToastAt = 0;
 function showToast(message, ms = 4200) {
   try {
@@ -16,7 +16,21 @@ function showToast(message, ms = 4200) {
     showToast.timer = setTimeout(() => { toast.hidden = true; }, ms);
   } catch { /* 안내가 또 오류를 만들지 않게 한다 */ }
 }
-function recoverFromError() {
+function isMinorError(event) {
+  // v154: 그림·영상 같은 자원 로딩 오류, 중단된 요청, ResizeObserver 알림은
+  // 앱이 고장 난 게 아니므로 '잠깐 문제가 생겼지만' 문구를 띄우지 않는다.
+  try {
+    const target = event && event.target;
+    if (target && target !== window && target !== document && target.tagName) return true;
+    const reason = event && (event.reason || event.error);
+    const msg = String((reason && (reason.message || reason.name)) || (event && event.message) || '');
+    if (/ResizeObserver loop|AbortError|aborted|Load failed|Failed to fetch|NetworkError|service ?worker/i.test(msg)) return true;
+    if (event && event.type === 'unhandledrejection' && !msg) return true;
+  } catch { return true; }
+  return false;
+}
+function recoverFromError(event) {
+  if (isMinorError(event)) return;
   try {
     layoutDragging = false;
     document.body.classList.remove('carrying');
@@ -230,8 +244,8 @@ const store = {
     try { localStorage.setItem('mongle.icons', text); } catch { showToast('저장 공간이 부족해 앱 자리를 저장하지 못했어요. 기억 지우기를 해 보세요.'); }
     try { localStorage.setItem('mongle.appMemory', text); } catch { /* 위에서 이미 안내함 */ }
   },
-  get shot() { return localStorage.getItem('mongle.shot') || ''; },
-  get wake() { return localStorage.getItem('mongle.wake') === 'on'; },   // 기본 꺼짐: 설정에서 이름 호출을 직접 켠 경우에만 계속 듣는다
+  get shot() { try { return localStorage.getItem('mongle.shot') || ''; } catch { return ''; } },
+  get wake() { try { return localStorage.getItem('mongle.wake') === 'on'; } catch { return false; } },   // 기본 꺼짐: 설정에서 이름 호출을 직접 켠 경우에만 계속 듣는다
   // 단축어로 바로 여는 앱 이름들 (주차등록처럼 바로가기 주소가 없는 앱)
   get sc() { return cleanStrArr(readJSON('mongle.sc', [], isArr), 60, 60); },
   set sc(v) { safeSet('mongle.sc', JSON.stringify(v)); },
@@ -277,7 +291,7 @@ const store = {
   // 지난번에 고른 버스 방향 (구로디지털단지역 방향이면 'guro')
   // 캐릭터 이름 기본값은 은리다. 동치미는 앱 이름이다.
   get petName() {
-    const saved = localStorage.getItem('dongchimi.petName');
+    let saved = null; try { saved = localStorage.getItem('dongchimi.petName'); } catch { saved = null; }
     // v124: 대표 캐릭터를 루나로 교체. 옛 기본 이름(은리·딸기 등)만 루나로 바꾸고,
     // 사용자가 직접 지은 다른 이름은 유지한다.
     if (!localStorage.getItem('dongchimi.lunaV124')) {
@@ -8247,7 +8261,8 @@ function setupOnboarding() {
     const target = $('#clear-all-data');
     if (target) { target.scrollIntoView({ behavior: 'smooth', block: 'center' }); target.focus({ preventScroll: true }); }
   });
-  if (localStorage.getItem('dongchimi.onboarded') || store.shot) {
+  let onboarded = false; try { onboarded = !!localStorage.getItem('dongchimi.onboarded'); } catch { onboarded = false; }
+  if (onboarded || store.shot) {
     safeSet('dongchimi.onboarded', '1');
     box.hidden = true;
     return;
@@ -8273,10 +8288,58 @@ if (clearAllBtn) clearAllBtn.addEventListener('click', (e) => { if (!e.isTrusted
   location.reload();
 });
 // 기기 틀은 화면 모습만 기억한다. 마이크는 이 기억으로 켜지지 않는다.
-setDeviceFrame(localStorage.getItem('dongchimi.deviceFrame') || '', { announce: false });
+let savedFrame = ''; try { savedFrame = localStorage.getItem('dongchimi.deviceFrame') || ''; } catch { savedFrame = ''; }
+setDeviceFrame(savedFrame, { announce: false });
+
+// v154: 설치 안 된 상태로 링크를 열면 다운로드 받는 창이 먼저 나온다.
+// 홈 화면 앱(standalone)으로 열면 나오지 않는다. 카카오톡 안 브라우저에서는
+// Safari로 여는 길을 안내한다. 닫으면 이번 방문에서는 다시 띄우지 않는다.
+let downloadSheetShown = false;
+function setupDownloadSheet() {
+  const sheetEl = $('#download-sheet');
+  if (!sheetEl) return false;
+  const standalone = !!navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+  if (standalone) return false;
+  try { if (sessionStorage.getItem('dongchimi.dlClosed') === '1') return false; } catch { /* 무시 */ }
+  const ua = navigator.userAgent || '';
+  const inKakao = /KAKAOTALK/i.test(ua);
+  const inApp = inKakao || /Instagram|FBAN|FBAV|Line\//i.test(ua);
+  const desc = $('#download-desc'), steps = $('#download-steps'), main = $('#download-main');
+  if (inApp && desc) desc.textContent = '지금은 앱 안 브라우저라 바로 설치할 수 없어요. Safari에서 열면 홈 화면에 추가할 수 있어요.';
+  if (inKakao && main) {
+    main.textContent = 'Safari에서 다운로드 페이지 열기';
+    main.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent('https://kimgh6233-stack.github.io/kiosk/dongchimi/');
+  }
+  sheetEl.hidden = false;
+  downloadSheetShown = true;
+  const close = () => {
+    sheetEl.hidden = true;
+    try { sessionStorage.setItem('dongchimi.dlClosed', '1'); } catch { /* 무시 */ }
+  };
+  const closeBtn = $('#download-close');
+  if (closeBtn) closeBtn.addEventListener('click', (e) => { if (e.isTrusted) close(); });
+  const copyBtn = $('#download-copy');
+  if (copyBtn) copyBtn.addEventListener('click', async (e) => {
+    if (!e.isTrusted) return;
+    try { await navigator.clipboard.writeText('https://kimgh6233-stack.github.io/kiosk/dongchimi/'); copyBtn.textContent = '복사했어요. Safari 주소창에 붙여 넣어 주세요'; }
+    catch { copyBtn.textContent = '복사가 안 돼요. 다운로드 페이지 버튼을 눌러 주세요'; }
+  });
+  return true;
+}
+// v154: 기본 폴더·앱 아이콘을 누르면 루나가 그 앱을 열어 준다(사진이 없을 때만 보인다).
+document.querySelectorAll('#default-home [data-default-app]').forEach((btn) => {
+  btn.addEventListener('click', (e) => {
+    if (!e.isTrusted) return;
+    const name = btn.getAttribute('data-default-app');
+    if (name === '폴더') { say('폴더예요. 홈 화면 사진을 넣으면 진짜 폴더 속 앱까지 맞춰 드릴게요.', { ms: 3600, speak: false }); return; }
+    if (name === '동치미') { say('동치미예요. 저를 두 번 누르면 듣기 시작해요.', { ms: 3200, speak: false }); return; }
+    handle(name + ' 열어줘');
+  });
+});
+
 startPet();
 setTimeout(showHintBubble, 900);   // 머리 옆 안내 말풍선
-setupOnboarding();
+if (!setupDownloadSheet()) setupOnboarding();
 migrateLayoutV33();
 migrateLayoutV35();
 migrateLayoutV36();
@@ -8549,7 +8612,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   addEventListener('load', async () => {
     try {
       // updateViaCache:'none'이라 서비스 워커 파일 자체는 HTTP 캐시를 거치지 않고 확인한다.
-      const reg = await navigator.serviceWorker.register('sw.js?v=153', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('sw.js?v=154', { updateViaCache: 'none' });
       reg.update().catch(() => {});
     } catch { /* 오프라인 껍데기가 없어도 앱은 그대로 쓴다 */ }
   });
