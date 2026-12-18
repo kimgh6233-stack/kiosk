@@ -334,6 +334,16 @@ const store = {
   set busdir(v) { v ? safeSet('mongle.busdir', v) : safeRemove('mongle.busdir'); },
 };
 
+// v160: 실제 앱 로고·이름은 공개 화면(다운로드 전 창·미리보기·남에게 보여 주는 화면)에서는 가린다.
+// 개인폰 홈 화면 앱으로 열고, 사용자가 자기 배경 사진/영상에서 앱·폴더 클릭을 직접 넣은 뒤에만
+// 그 개인폰 안에서 앱과 이름이 보인다. 넣은 자료는 이 기기 안에만 저장된다.
+function isStandaloneHome() {
+  return !!navigator.standalone || !!(window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+}
+function personalAppsVisible() {
+  try { return isStandaloneHome() && !!store.shot; } catch { return false; }
+}
+
 // ---------- 캐릭터 이름 ----------
 const petName = () => store.petName;
 const petCall = () => callName(petName());
@@ -4423,8 +4433,13 @@ function showDragGhost(label, imgSrc, x, y, folderApps = null) {
   document.body.classList.add('carrying');
   dragGhost = document.createElement('div');
   dragGhost.className = 'drag-ghost';
-  // v159: 끌 때도 실제 앱 그림과 이름은 보여 주지 않는다.
-  if (folderApps && folderApps.length) {
+  // v160: 공개 화면에서는 끌 때도 실제 앱 그림과 이름을 가리고, 개인폰에 직접 넣은 배경에서만 보인다.
+  if (personalAppsVisible() && imgSrc) {
+    const img = document.createElement('img');
+    img.alt = '';
+    img.src = imgSrc;
+    dragGhost.appendChild(img);
+  } else if (folderApps && folderApps.length) {
     const folderShape = document.createElement('span');
     folderShape.className = 'drag-folder drag-folder-grid';
     folderApps.slice(0, 9).forEach((app, index) => {
@@ -4442,7 +4457,7 @@ function showDragGhost(label, imgSrc, x, y, folderApps = null) {
     dragGhost.appendChild(tile);
   }
   const span = document.createElement('span');
-  span.textContent = '';
+  span.textContent = personalAppsVisible() ? (label || '') : '';
   dragGhost.appendChild(span);
   document.body.appendChild(dragGhost);
   moveDragGhost(x, y);
@@ -4868,7 +4883,7 @@ function markVacated(key) {
 // 지운 자리는 오른쪽 빈틈의 같은 줄 색으로 채워, 검은 네모나 빨간 조각이 남지 않게 한다.
 let shotCanvas = null, shotCanvasFor = '', shotCleaning = false;
 function isBadgeRed(r, g, b) { return r > 140 && g < 130 && r - g > 70 && r - b > 50; }
-function cleanShotCanvas(canvas, { labels = true, vacated = [] } = {}) {
+function cleanShotCanvas(canvas, { labels = true, vacated = [], personal = personalAppsVisible() } = {}) {
   const g = canvas.getContext('2d', { willReadFrequently: true });
   const img = g.getImageData(0, 0, canvas.width, canvas.height);
   const d = img.data, W = canvas.width, H = canvas.height;
@@ -4946,16 +4961,16 @@ function cleanShotCanvas(canvas, { labels = true, vacated = [] } = {}) {
     for (const row of HOME_ROWS) eraseBadge(col * innerWidth, row * shotH());
     eraseBadge(col * innerWidth, DOCK_Y * shotH());
   }
-  // v159: 애플에서 받은 앱을 포함해 실제 앱과 관련 있는 로고·이름이 사진 바탕에 남지 않게
-  // 위쪽 폴더·단일 아이콘·독 폴더 자리를 모두 사진 자체에서 지운다. 그 위에는 우리 타일만 다시 그린다.
-  for (const col of HOME_COLS) {
+  // v160: 공개 화면용 사진은 실제 앱 로고·이름이 남지 않게 지운다.
+  // 개인폰 홈 화면에서 사용자가 직접 넣은 배경은 앱·이름을 지우지 않는다(빨간 숫자·옛 이름 자리만 정리).
+  if (!personal) for (const col of HOME_COLS) {
     for (const row of [...HOME_ROWS, DOCK_Y]) {
       const cx = col * innerWidth, cy = row * shotH();
       fillRect(cx - half - 3, cy - half - 3, cx + half + 3, cy + half + 3);
     }
   }
-  // 위젯 자리와 그 아래 이름 글자도 지운다. 날짜·시간은 우리 화면이 다시 그린다.
-  for (const x0 of [innerWidth * 0.052, innerWidth * (1 - 0.052 - 0.426)]) {
+  // 위젯 자리와 그 아래 이름 글자도 공개 화면에서만 지운다. 날짜·시간은 우리 화면이 다시 그린다.
+  if (!personal) for (const x0 of [innerWidth * 0.052, innerWidth * (1 - 0.052 - 0.426)]) {
     fillRect(x0 - 3, shotH() * 0.051 - 3, x0 + innerWidth * 0.426 + 3, shotH() * (0.051 + 0.222) + 30);
   }
   if (labels) {
@@ -5056,7 +5071,7 @@ function oursMini(name) {
   const tile = document.createElement('span');
   tile.className = 'ours-mini';
   tile.style.background = oursTileColor(name);
-  tile.textContent = '✦';
+  tile.textContent = personalAppsVisible() ? (String(name || '?').trim().charAt(0) || '?') : '✦';
   tile.setAttribute('aria-hidden', 'true');
   return tile;
 }
@@ -5066,6 +5081,18 @@ async function renderFolderThumbs() {
   const wrap = document.querySelector('#folder-thumbs');
   if (!wrap) return;
   if (!screenMode()) { wrap.innerHTML = ''; return; }
+  // v160: 개인폰에 직접 넣은 배경에서는 실제 앱 그림을 다시 그려 보여 주고, 공개 화면에서는 우리 타일만 쓴다.
+  const personal = personalAppsVisible();
+  let all = {};
+  if (personal) {
+    const sharp = await loadVideoIcons();
+    if (seq !== renderThumbsSeq) return;
+    all = { ...sharp, ...Object.fromEntries(Object.entries(store.videoIcons || {}).filter(([, src]) => validIconSrc(src))) };
+    if (!Object.keys(sharp).length && renderThumbsRetry < 8) {
+      renderThumbsRetry += 1;
+      setTimeout(() => { if (screenMode()) renderFolderThumbs(); }, 1200);
+    } else if (Object.keys(sharp).length) renderThumbsRetry = 0;
+  }
   if (seq !== renderThumbsSeq) return;
   const folders = currentFolders();
   const singles = new Map(singleIconEntries().map((ic) => [ic.homeKey, ic]));
@@ -5079,7 +5106,7 @@ async function renderFolderThumbs() {
     const single = singles.get(key);
     if (!apps.length && !single) continue;
     const panel = document.createElement('div');
-    const willLabel = cell.kind !== 'dock' && !!(apps.length && folder.name);
+    const willLabel = cell.kind !== 'dock' && ((apps.length && folder.name) || (personal && !apps.length && single));
     panel.className = 'layout-cell' + (cell.kind === 'dock' ? ' dock-cell' : (willLabel ? ' has-label' : ''));
     panel.dataset.key = key;
     panel.style.left = (cell.x * 100) + '%';
@@ -5093,7 +5120,13 @@ async function renderFolderThumbs() {
         const mini = document.createElement('span');
         mini.style.gridRow = String(Math.floor(index / 3) + 1);
         mini.style.gridColumn = String((index % 3) + 1);
-        mini.appendChild(oursMini(name));   // v159: 위쪽 폴더·독 폴더 모두 실제 로고 없이 우리 타일만
+        const src = personal ? all[name] : '';
+        if (src) {
+          const img = document.createElement('img');
+          img.src = src; img.alt = '';
+          img.addEventListener('error', () => { img.remove(); mini.appendChild(oursMini(name)); }, { once: true });
+          mini.appendChild(img);
+        } else mini.appendChild(oursMini(name));
         thumb.appendChild(mini);
       });
       panel.appendChild(thumb);
@@ -5106,10 +5139,24 @@ async function renderFolderThumbs() {
     } else if (single) {
       const box = document.createElement('div');
       box.className = 'home-single';
-      const tile = oursMini(single.name);
-      tile.style.fontSize = '24px';
-      box.appendChild(tile);
+      if (personal) box.dataset.name = single.name;
+      const src = personal ? all[single.name] : '';
+      if (src) {
+        const img = document.createElement('img');
+        img.src = src; img.alt = '';
+        box.appendChild(img);
+      } else {
+        const tile = oursMini(single.name);
+        tile.style.fontSize = '24px';
+        box.appendChild(tile);
+      }
       panel.appendChild(box);
+      if (personal && cell.kind !== 'dock') {
+        const label = document.createElement('div');
+        label.className = 'layout-label';
+        label.textContent = single.name;
+        panel.appendChild(label);
+      }
     }
     wrap.appendChild(panel);
   }
@@ -5489,12 +5536,13 @@ async function askFolderItemName(folder, item, btn) {
   const rect = btn.getBoundingClientRect();
   const pt = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
   ripple(pt.x, pt.y);
-  const img = '';   // v159: 실제 앱 그림 미리보기는 보여 주지 않는다
-  say('이 자리 이름을 확인해 주세요. 한 번만 알려 주시면 기억할게요.', {
+  let img = '';
+  if (personalAppsVisible()) { try { const { iconPreview } = await import('./scan.js?v=97'); img = await iconPreview(store.shot, innerWidth, item.source, { tight: true }); } catch { img = ''; } }
+  say(personalAppsVisible() && item.name ? `이 아이콘 이름이 '${item.name}'이 맞나요? 틀리면 고쳐 주세요.` : '이 자리 이름을 확인해 주세요. 한 번만 알려 주시면 기억할게요.', {
     speak: false,
     img,
     field: {
-      value: item.name || '', placeholder: '이름을 적어 주세요',
+      value: item.name || '', placeholder: personalAppsVisible() ? '예: 카카오톡' : '이름을 적어 주세요',
       onSubmit: (raw) => {
         const name = snapName(raw);
         const ic = saveFolderItem(folder, item, name);
@@ -5631,6 +5679,9 @@ async function openFolder(folder, tapPt = null) {
   folderTitle.closest('.folder-head').hidden = !name;
   folderOverlay.querySelector('.folder-panel').classList.toggle('no-title', !name);
   folderGrid.innerHTML = '';
+  const personal = personalAppsVisible();
+  const sharpIcons = personal ? (videoIconsCache || {}) : {};
+  const folderScanQueue = [];
   for (const item of items) {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -5638,7 +5689,7 @@ async function openFolder(folder, tapPt = null) {
     btn.style.gridColumn = String(item.col + 1);
     btn.style.gridRow = String(item.row + 1);
     btn.dataset.index = String(item.index);
-    btn.setAttribute('aria-label', '자리');   // v159: 앱 이름은 읽어 주는 이름에도 내지 않는다
+    btn.setAttribute('aria-label', personal ? (item.label || item.name || '이름 모르는 아이콘') : '자리');
     const img = document.createElement('img');
     img.alt = '';
     img.draggable = false;
@@ -5647,8 +5698,9 @@ async function openFolder(folder, tapPt = null) {
     fallback.textContent = '';
     const label = document.createElement('span');
     label.className = 'folder-item-label';
-    label.textContent = '';   // v159: 폴더를 열어도 앱 이름은 보여 주지 않는다
-    label.hidden = true;
+    label.textContent = personal ? (item.label || item.name || '?') : '';
+    label.hidden = !personal;
+    label.classList.toggle('unknown', personal && !(item.label || item.name));
     btn.append(img, fallback, label);
     let longTimer = null, longFired = false;
     btn.addEventListener('pointerdown', (e) => {
@@ -5680,7 +5732,7 @@ async function openFolder(folder, tapPt = null) {
           layoutDragging = true;
           btn.classList.add('dragging');
           const imgEl = btn.querySelector('img');
-          showDragGhost(item.label || item.name, isDockKey(folder.key) ? '' : ((imgEl && imgEl.src) || iconSrcFor(item.name)), ev.clientX, ev.clientY);
+          showDragGhost(item.label || item.name, (imgEl && imgEl.src) || iconSrcFor(item.name), ev.clientX, ev.clientY);
         }
         if (ev.preventDefault) ev.preventDefault();
         moveDragGhost(ev.clientX, ev.clientY);
@@ -5778,11 +5830,59 @@ async function openFolder(folder, tapPt = null) {
     // 아이콘 그림은 작은 폴더 썸네일을 늘리지 않는다.
     // 영상에서 폴더가 열린 큰 화면으로 잘라 둔 선명한 그림을 이름으로 먼저 찾고,
     // 없을 때만 바탕 사진의 작은 아이콘을 안쪽으로 좁게 잘라 회색 띠 없이 보여 준다.
-    // v159: 어느 폴더를 열어도 실제 앱 그림·이름 없이 우리 타일만 보여 준다.
-    fallback.classList.add('ours-tile');
-    fallback.style.background = oursTileColor(item.name || item.label);
-    fallback.textContent = '✦';
-    img.remove();
+    if (!personal) {
+      // 공개 화면: 실제 앱 그림·이름 없이 우리 타일만 보여 준다.
+      fallback.classList.add('ours-tile');
+      fallback.style.background = oursTileColor(item.name || item.label);
+      fallback.textContent = '✦';
+      img.remove();
+    } else {
+      // 개인폰에 직접 넣은 배경: 실제 앱 그림과 이름을 보여 준다.
+      const sharpSrc = (item.name && (storedIconSrc(item.name) || sharpIcons[item.name])) || '';
+      if (sharpSrc) { img.src = sharpSrc; btn.classList.add('has-img'); }
+      else folderScanQueue.push(() => import('./scan.js?v=97')
+        .then(({ identifyFolderIcon }) => identifyFolderIcon(store.shot, innerWidth, item.source))
+        .then(({ src, name: foundName }) => {
+          if (src) { img.src = src; btn.classList.add('has-img'); }
+          if (!item.name && foundName) {
+            item.name = foundName; item.label = foundName;
+            label.textContent = foundName; label.hidden = false;
+            label.classList.remove('unknown');
+            btn.setAttribute('aria-label', foundName);
+            saveFolderItem(folder, item, foundName);
+            sensitiveFolderCache = { state: null, value: false, at: 0 };
+            if (openFolderState && openFolderState.folder === folder && sensitiveFolderOpen()) {
+              document.body.classList.add('sensitive-folder');
+              hideBubble(); disarmWake(); stopAllMic(); setWakeState();
+              st.act = null; st.mode = 'rest'; pet.classList.remove('walking');
+            }
+            loadVideoIcons().then((VIDEO_ICONS) => {
+              const sharp = storedIconSrc(foundName) || VIDEO_ICONS[foundName];
+              if (sharp) { img.src = sharp; btn.classList.add('has-img'); }
+            }).catch(() => {});
+          }
+        })
+        .catch(() => {}));
+    }
+  }
+  if (personal) {
+    if (!videoIconsCache) loadVideoIcons().then((icons) => {
+      if (seq !== iconTapSeq || folderOverlay.hidden) return;
+      for (const btn of folderGrid.children) {
+        const label = btn.querySelector('.folder-item-label')?.textContent || '';
+        const src = storedIconSrc(label) || icons[label];
+        const img = btn.querySelector('img');
+        if (src && img && !img.src) { img.src = src; btn.classList.add('has-img'); }
+      }
+    }).catch(() => {});
+    (async () => {
+      for (const job of folderScanQueue) {
+        if (seq !== iconTapSeq || folderOverlay.hidden) return;
+        await new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 600 }) : setTimeout(r, 90)));
+        if (seq !== iconTapSeq || folderOverlay.hidden) return;
+        try { await job(); } catch { /* 그림 못 찾으면 이름만 보여 준다 */ }
+      }
+    })();
   }
   folderOverlay.hidden = false;
   folderPanelRectCache = null;
@@ -6521,8 +6621,9 @@ function applyScreenMode() {
   document.body.classList.toggle('screen-mode', !!shot && !deviceMode);
   fitShot();
   $('#shot').style.backgroundImage = shot && !deviceMode ? `url("${shot}")` : '';
-  // v159: 사진 속 실제 로고를 지우기 전에는 사진 바탕을 잠깐 숨겨 로고가 비치지 않게 한다.
-  try { $('#shot').style.visibility = shot && !deviceMode && localStorage.getItem('dongchimi.shotCleanV159') !== String(shot.length) ? 'hidden' : ''; } catch { $('#shot').style.visibility = shot && !deviceMode ? 'hidden' : ''; }
+  // v160: 공개 화면에서는 사진 속 실제 로고를 지우기 전에 바탕을 잠깐 숨긴다.
+  // 개인폰에 직접 넣은 배경은 앱·이름이 보여야 하므로 숨기지 않는다.
+  try { $('#shot').style.visibility = shot && !deviceMode && !personalAppsVisible() && localStorage.getItem('dongchimi.shotCleanV159') !== String(shot.length) ? 'hidden' : ''; } catch { $('#shot').style.visibility = shot && !deviceMode && !personalAppsVisible() ? 'hidden' : ''; }
   // 사진 모드·기기 틀에서는 몽글이를 아이콘 크기에 맞게 작게.
   // 크기가 바뀌어도 발 가운데 자리가 그대로라 위치가 튀지 않는다.
   const feetX = st.x + W / 2, feetY = st.y + H;
@@ -6693,7 +6794,7 @@ async function importShot(file) {
   if (cut > 0 && cut < img.height) { g.fillStyle = '#000'; g.fillRect(0, 0, img.width, cut); }
   if (img.close) img.close();
   // 빨간 알림 숫자는 사진 자체에서 지운다. 이름은 글자 읽기가 끝난 뒤에 지운다.
-  try { cleanShotCanvas(c, { labels: false, vacated: [] }); } catch { /* 지우기가 안 돼도 사진은 쓴다 */ }
+  try { cleanShotCanvas(c, { labels: false, vacated: [], personal: isStandaloneHome() }); } catch { /* 지우기가 안 돼도 사진은 쓴다 */ }
   shotCanvas = c; shotCanvasFor = '';
   safeSet('dongchimi.vacatedCells', '[]');
   safeRemove('dongchimi.shotCleanV159');
@@ -6945,12 +7046,13 @@ async function askNextIcon() {
 async function askName(it, n) {
   picking.mode = 'name';
   setFace('listen');
-  const img = '';   // v159: 실제 앱 그림 미리보기는 보여 주지 않는다
+  let img = '';
+  if (personalAppsVisible()) { try { const { iconPreview } = await import('./scan.js?v=97'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; } }
   if (!picking) return;
   say(`이 아이콘 이름이 뭐예요? ${n}`, {
     speak: false,
     img,
-    field: { value: it.label || it.guess || '', placeholder: '이름을 적어 주세요', onSubmit: (v) => { saveIcon(picking.icons, snapName(v), itemPt(it), it.r || 34); picking.count += 1; nextIcon(); } },
+    field: { value: it.label || it.guess || '', placeholder: personalAppsVisible() ? '예: 카카오톡' : '이름을 적어 주세요', onSubmit: (v) => { saveIcon(picking.icons, snapName(v), itemPt(it), it.r || 34); picking.count += 1; nextIcon(); } },
     actions: [
       { label: '건너뛰기', run: () => { store.skips = [...store.skips, { x: it.x, y: it.y }]; nextIcon(); } },
       { label: '그만', run: () => finishPicking() },
@@ -7015,7 +7117,7 @@ document.addEventListener('pointerdown', (e) => {
       picking.mode = 'name';
       say('이 아이콘 이름이 뭐예요?', {
         speak: false,
-        field: { placeholder: '이름을 적어 주세요', onSubmit: (v) => { saveIcon(picking.icons, snapName(v), pt, pt.r); askManual(); } },
+        field: { placeholder: personalAppsVisible() ? '예: 카카오톡' : '이름을 적어 주세요', onSubmit: (v) => { saveIcon(picking.icons, snapName(v), pt, pt.r); askManual(); } },
         actions: [{ label: '취소', run: () => askManual() }],
       });
       return;
@@ -7335,7 +7437,8 @@ async function showIconInfo(ic) {
   st.busy = true;
   document.body.classList.add('naming');
   if (navigator.vibrate) navigator.vibrate(15);
-  const img = '';   // v159: 실제 앱 그림 미리보기는 보여 주지 않는다
+  let img = '';
+  if (personalAppsVisible()) { try { const { iconPreview } = await import('./scan.js?v=97'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; } }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('think');
   say(`이 아이콘은 '${ic.name}' 이름으로 기억하고 있어요. 틀렸으면 고쳐 주세요.`, {
@@ -7417,7 +7520,8 @@ async function askSlotName(sl, tapPt = null) {
   await standBy(pt);   // 누른 아이콘으로 빠르게 이동한 뒤 한 번만 이름을 확인한다
   if (seq !== iconTapSeq) return;
   document.body.classList.add('naming');
-  const img = '';   // v159: 실제 앱 그림 미리보기는 보여 주지 않는다
+  let img = '';
+  if (personalAppsVisible()) { try { const { iconPreview } = await import('./scan.js?v=97'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; } }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('listen');
   say('이 아이콘 이름이 뭐예요? 한 번만 알려 주시면 기억할게요.', {
@@ -7624,13 +7728,30 @@ function allLibraryApps() {
   return apps;
 }
 function libraryIcon(app, className) {
-  // v158: 다른 회사 로고 그림과 앱 이름(첫 글자 포함)을 쓰지 않는 우리 그림 타일.
+  // v160: 공개 화면에서는 우리 타일만, 개인폰에 직접 넣은 배경에서는 실제 앱 그림을 보여 준다.
+  if (personalAppsVisible()) {
+    const src = iconSrcFor(app);
+    if (src) {
+      const img = document.createElement('img');
+      img.className = className;
+      img.src = src; img.alt = '';
+      img.style.objectFit = 'cover';
+      return img;
+    }
+  }
   const tile = document.createElement('span');
   tile.className = className + ' ours-mini library-ours-tile';
   tile.style.background = oursTileColor(app);
   tile.setAttribute('aria-hidden', 'true');
-  tile.textContent = '✦';
+  tile.textContent = personalAppsVisible() ? (String(app || '?').trim().charAt(0) || '?') : '✦';
   return tile;
+}
+function libraryNameLabel(app) {
+  const label = document.createElement('span');
+  label.textContent = personalAppsVisible() ? app : '';
+  label.hidden = !personalAppsVisible();
+  label.style.cssText = 'display:block;font-size:11px;line-height:1.2;color:#fff;text-align:center;margin-top:2px;word-break:keep-all;';
+  return label;
 }
 function openLibraryApp(app, el) {
   if (Date.now() < suppressPageClickUntil) return;
@@ -7698,14 +7819,22 @@ function renderPage() {
       folderBtn.type = 'button';
       folderBtn.className = 'side-dock-folder';
       const single = singleAtKey(key);
-      folderBtn.setAttribute('aria-label', seed && seed.name ? seed.name : '폴더');
-      // v157: 옆 페이지 아래 독 폴더도 다른 회사 로고 그림 없이 우리 그림만 쓴다.
+      folderBtn.setAttribute('aria-label', personalAppsVisible() && single ? single.name : (seed && seed.name ? seed.name : '폴더'));
+      // v160: 공개 화면에서는 우리 그림만, 개인폰에 직접 넣은 배경에서는 실제 앱 그림을 보여 준다.
+      const sideIcon = (name) => {
+        const src = personalAppsVisible() ? iconSrcFor(name) : '';
+        if (!src) return oursMini(name);
+        const img = document.createElement('img');
+        img.src = src; img.alt = '';
+        img.style.cssText = 'width:100%;height:100%;object-fit:cover;border-radius:22%;';
+        return img;
+      };
       if (single) {
         folderBtn.classList.add('side-single');
-        folderBtn.appendChild(oursMini(single.name));
+        folderBtn.appendChild(sideIcon(single.name));
       }
       for (const app of (!single && seed ? seed.apps.filter(Boolean).slice(0, 9) : [])) {
-        folderBtn.appendChild(oursMini(app));
+        folderBtn.appendChild(sideIcon(app));
       }
       folderBtn.addEventListener('click', (e) => {
         if (!e.isTrusted) return;   // 합성 클릭으로 폴더(금융 포함)를 열지 않는다
@@ -7763,8 +7892,8 @@ function renderPage() {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'library-expanded-app';
-      btn.setAttribute('aria-label', '앱 열기');   // v158: 앱 이름은 화면에도 읽어 주는 이름에도 내지 않는다
-      btn.append(libraryIcon(app, 'library-expanded-icon'));
+      btn.setAttribute('aria-label', personalAppsVisible() ? app : '앱 열기');
+      btn.append(libraryIcon(app, 'library-expanded-icon'), libraryNameLabel(app));
       btn.addEventListener('click', (e) => { if (!e.isTrusted) return; openLibraryApp(app, btn); });
       grid.appendChild(btn);
     }
@@ -7803,8 +7932,8 @@ function renderPage() {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'library-large-app';
-      btn.setAttribute('aria-label', '앱 열기');   // v158: 앱 이름은 보여 주지 않는다
-      btn.appendChild(libraryIcon(app, 'library-large-icon'));
+      btn.setAttribute('aria-label', personalAppsVisible() ? app : '앱 열기');
+      btn.append(libraryIcon(app, 'library-large-icon'), libraryNameLabel(app));
       btn.addEventListener('click', (e) => { if (!e.isTrusted) return; openLibraryApp(app, btn); });
       card.appendChild(btn);
     });
