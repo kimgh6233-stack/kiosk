@@ -577,6 +577,18 @@ export async function cropLargeFolderIcons(src, apps) {
     g.imageSmoothingQuality = 'high';
     g.drawImage(img, cx - size / 2, cy - size / 2, size, size, 0, 0, 180, 180);
     removeIconBadge(c);   // 알림 표시 빨간 조각은 기억하기 전에 지운다.
+    // v162: 거의 전부 검거나 폴더 회색뿐인 그림은 잘못 잘린 것이므로 기억하지 않는다.
+    try {
+      const d = g.getImageData(0, 0, 180, 180).data;
+      let dark = 0, gray = 0, total = 0;
+      for (let i = 0; i < d.length; i += 16) {
+        const r = d[i], gg = d[i + 1], b = d[i + 2];
+        total += 1;
+        if (Math.max(r, gg, b) < 24) dark += 1;
+        if (Math.max(r, gg, b) - Math.min(r, gg, b) < 16 && Math.max(r, gg, b) > 14 && Math.max(r, gg, b) < 70) gray += 1;
+      }
+      if (total && (dark / total > 0.88 || gray / total > 0.82)) return;
+    } catch { /* 검사 못 하면 그대로 기억한다 */ }
     out[name] = c.toDataURL('image/webp', 0.9);
   });
   return out;

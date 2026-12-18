@@ -383,6 +383,7 @@ const TURN_STEP_MS = 62;   // v118: 45도 한 칸 62ms(46~95ms 범위). 앞→�
 let fastUntil = 0, lastFastInputAt = 0, fastInputStreak = 0;
 const isFastUser = () => performance.now() < fastUntil;
 const turnStepMs = () => isFastUser() ? 46 : TURN_STEP_MS;
+const directedTurnStepMs = () => (typeof st !== 'undefined' && st.groundTrip) ? 38 : turnStepMs();   // v162: 터치·폴더로 갈 때 방향 전환도 빠르게
 function noteFastInput(force = false) {
   const now = performance.now();
   fastInputStreak = now - lastFastInputAt < 900 ? fastInputStreak + 1 : 0;
@@ -403,7 +404,7 @@ const GAIT_PACES = [
 const paceForDistance = (d) => isFastUser() ? (d <= 140 ? 0 : d <= 320 ? 1 : 2) : (d <= 200 ? 0 : d <= 450 ? 1 : 2); // 가까우면 걷고, 조금 멀면 빠르게 걷고, 많이 멀면 뛴다 // 빠른 사용자는 더 일찍 빠른 걸음·뛰기
 // v155: 폴더·아이콘을 열러 직접 가는 이동은 산책보다 빠르게 한다.
 // 가까우면 걷고(120px 이하), 조금 멀면 빠른 걸음(260px 이하), 너무 멀면 뛴다.
-const directedPace = (d) => d <= 120 ? 0 : d <= 260 ? 1 : 2;
+const directedPace = (d) => d <= 90 ? 0 : d <= 200 ? 1 : 2;   // v162: 터치·폴더로 직접 갈 때는 더 일찍 빠른 걸음·뛰기로 바꾼다
 function nextTurnIndex(from, to) {
   const d = viewTurnDiff(from, to);
   return d === 0 ? from : (from + Math.sign(d) + 8) % 8;
@@ -1341,20 +1342,20 @@ function tickFrame(now) {
       if (d0 < 3) st.gait.view = VIEWS.indexOf(currentView);
       // 걷기 회전은 이 블록이 맡는다. 쉬는 동안 걸어 둔 앞모습 회전 타이머와 겹치지 않게 끈다.
       clearTimeout(viewTurnTimer); viewTurnTimer = null; viewTurnTarget = currentView;
-      st.turnStepAt = now + turnStepMs();   // 첫 칸도 한 박자 보여 준 뒤 45도씩 돈다(빠른 모드 42ms)
+      st.turnStepAt = now + directedTurnStepMs();   // 첫 칸도 한 박자 보여 준 뒤 45도씩 돈다(직접 이동은 38ms)
     }
     const g = st.gait;
     // 45도 한 칸씩, 한 칸에 95ms. 앞→옆은 앞45를 거쳐 약 190ms에 옆모습이 된다.
     if (viewTurnDiff(VIEWS.indexOf(currentView), g.view) !== 0 && now >= st.turnStepAt) {
       setView(VIEWS[nextTurnIndex(VIEWS.indexOf(currentView), g.view)]);
-      st.turnStepAt = now + turnStepMs();
+      st.turnStepAt = now + directedTurnStepMs();
     }
     const turn = viewTurnDiff(VIEWS.indexOf(currentView), g.view);
     if (Math.abs(turn) > 1) {
       // 두 칸 이상 남았을 때만 제자리에서 돈다. 완전히 멈추지 않게 다음 칸까지
       // 웅크림이 차오르고 몸이 도는 쪽으로 기운다(위치는 땅에 고정, 미끄러지지 않는다).
       st.vx = 0; st.vy = 0; st.speed = 0;
-      const p = clamp(1 - (st.turnStepAt - now) / turnStepMs(), 0, 1);
+      const p = clamp(1 - (st.turnStepAt - now) / directedTurnStepMs(), 0, 1);
       // v150: 돌 때 몸을 눌리고 기울이면 터치에 뒤로 밀렸다 앞으로 나가는 것처럼 보인다. 눌림·기울임을 아주 작게만 둔다.
       lift = -0.5 * p; sx *= 1 + 0.018 * p; sy *= 1 - 0.028 * p;
       bodyTilt += Math.sign(turn) * (0.8 + 0.5 * p);
@@ -1366,10 +1367,10 @@ function tickFrame(now) {
       const spec = GAIT_PACES[Math.max(g.pace, Math.min(2, st.pace || 0))];
       const fast = isFastUser();
       const paceIdx = spec === GAIT_PACES[2] ? 2 : spec === GAIT_PACES[1] ? 1 : 0;
-      // v155: 직접 가는 이동은 보폭을 키우고 박자를 줄여 폴더까지 답답하지 않게 간다.
-      // 걷기 약 90px/s, 빠른 걸음 약 173px/s, 뛰기 약 315px/s. 산책 속도는 그대로다.
-      const stride = spec.stride * (st.groundTrip ? [1.15, 1.25, 1.35][paceIdx] : fast ? [1.07, 1.10, 1.16][paceIdx] : 1);
-      const hopDur = spec.hopDur * (st.groundTrip ? [0.82, 0.78, 0.72][paceIdx] : fast ? [0.93, 0.90, 0.80][paceIdx] : 1);
+      // v162: 터치한 곳·폴더로 직접 가는 이동은 보폭을 더 키우고 박자를 더 줄인다.
+      // 걷기 약 119px/s, 빠른 걸음 약 229px/s, 뛰기 약 420px/s. 산책 속도는 그대로다.
+      const stride = spec.stride * (st.groundTrip ? [1.30, 1.40, 1.50][paceIdx] : fast ? [1.07, 1.10, 1.16][paceIdx] : 1);
+      const hopDur = spec.hopDur * (st.groundTrip ? [0.70, 0.66, 0.60][paceIdx] : fast ? [0.93, 0.90, 0.80][paceIdx] : 1);
       if (!g.hopT0) {
         const dx = g.tx - st.x, dy = g.ty - st.y, d = Math.hypot(dx, dy);
         if (d < 2.5) {
@@ -4133,7 +4134,7 @@ function walkToGround(x, y, run = false, direct = false) {
     const finish = () => { if (!finished) { finished = true; done(); } };
     st.groundTrip = { seq, done: finish, direct: !!direct };
     const dist = Math.hypot(tx - st.x, ty - st.y);
-    const paceSpeed = [90, 173, 315][directedPace(dist)];   // v155: 직접 이동 실제 속도와 맞춘다
+    const paceSpeed = [119, 229, 420][directedPace(dist)];   // v162: 직접 이동 실제 속도와 맞춘다
     setTimeout(() => { if (st.groundTrip && st.groundTrip.seq === seq) st.groundTrip = null; finish(); },
       Math.round(dist / paceSpeed * 1000) + 6000);
   });
@@ -4408,7 +4409,34 @@ function storedIconSrc(name) {
   return validIconSrc(src) ? src : '';
 }
 function iconSrcFor(name) {
-  return (name && (storedIconSrc(name) || (videoIconsCache && videoIconsCache[name]))) || '';
+  // v162: 선명하게 잘라 둔 그림을 먼저 쓴다. 영상에서 새로 자른 그림이 검게 깨졌으면
+  // 그 깨진 그림이 사진·시계 같은 선명한 그림을 덮어 검게 보이던 문제를 막는다.
+  return (name && ((videoIconsCache && videoIconsCache[name]) || storedIconSrc(name))) || '';
+}
+// 검게 깨진 아이콘 그림인지 본다. 거의 전부 검으면 잘못 잘린 그림으로 보고 쓰지 않는다.
+function iconLooksBroken(src) {
+  return new Promise((resolve) => {
+    if (!validIconSrc(src)) { resolve(true); return; }
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const n = 24;
+        const c = document.createElement('canvas'); c.width = c.height = n;
+        const g = c.getContext('2d', { willReadFrequently: true });
+        g.drawImage(img, 0, 0, n, n);
+        const d = g.getImageData(0, 0, n, n).data;
+        let dark = 0, total = 0;
+        for (let i = 0; i < d.length; i += 4) {
+          if (d[i + 3] < 16) continue;
+          total += 1;
+          if (Math.max(d[i], d[i + 1], d[i + 2]) < 24) dark += 1;
+        }
+        resolve(!total || dark / total > 0.88);
+      } catch { resolve(false); }
+    };
+    img.onerror = () => resolve(true);
+    img.src = src;
+  });
 }
 // 은리가 아이콘 옆으로 와서 머리 위에 들고 같이 이동한다.
 function carryPetTo(x, y) {
@@ -4491,6 +4519,9 @@ function hideDragGhost(silent = false) {
   document.body.classList.remove('carrying');
   if (!silent && hadGhost) st.busy = document.body.classList.contains('folder-open') ? carryWasBusy : false;
 }
+// v162: 손을 뗀 신호를 놓쳐도 끌던 그림이 화면에 남아 겹쳐 보이지 않게 한다.
+addEventListener('blur', () => { if (dragGhost) { hideDragGhost(true); layoutDragging = false; } });
+document.addEventListener('visibilitychange', () => { if (document.hidden && dragGhost) { hideDragGhost(true); layoutDragging = false; } });
 // 폴더 속 앱 자리(화면 좌표): 독·홈 폴더의 작은 아이콘 자리
 function folderAppPoint(key, index) {
   const offsets = folderMiniOffsets();
@@ -4845,7 +4876,7 @@ function iconSignature(src) {
 async function knownIconSignatures() {
   if (iconSigCache) return iconSigCache;
   const sharp = await loadVideoIcons();
-  const all = { ...sharp, ...Object.fromEntries(Object.entries(store.videoIcons || {}).filter(([, src]) => validIconSrc(src))) };
+  const all = { ...Object.fromEntries(Object.entries(store.videoIcons || {}).filter(([, src]) => validIconSrc(src))), ...sharp };   // v162: 선명한 그림이 깨진 저장 그림을 덮는다
   const entries = await Promise.all(Object.entries(all).map(async ([name, src]) => [name, await iconSignature(src)]));
   iconSigCache = entries.filter(([, sig]) => sig);
   return iconSigCache;
@@ -5087,7 +5118,7 @@ async function renderFolderThumbs() {
   if (personal) {
     const sharp = await loadVideoIcons();
     if (seq !== renderThumbsSeq) return;
-    all = { ...sharp, ...Object.fromEntries(Object.entries(store.videoIcons || {}).filter(([, src]) => validIconSrc(src))) };
+    all = { ...Object.fromEntries(Object.entries(store.videoIcons || {}).filter(([, src]) => validIconSrc(src))), ...sharp };   // v162: 선명한 그림 우선
     if (!Object.keys(sharp).length && renderThumbsRetry < 8) {
       renderThumbsRetry += 1;
       setTimeout(() => { if (screenMode()) renderFolderThumbs(); }, 1200);
@@ -5259,7 +5290,7 @@ async function autoMatchLayout(items) {
   if (!miniGroups.length) return null;
   const known = await knownIconSignatures();
   if (!known.length) return null;
-  const { identifyFolderIcon } = await import('./scan.js?v=97');
+  const { identifyFolderIcon } = await import('./scan.js?v=162');
   const slots = [];
   for (const group of miniGroups) {
     for (const [index, it] of group.minis) {
@@ -5537,7 +5568,7 @@ async function askFolderItemName(folder, item, btn) {
   const pt = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
   ripple(pt.x, pt.y);
   let img = '';
-  if (personalAppsVisible()) { try { const { iconPreview } = await import('./scan.js?v=97'); img = await iconPreview(store.shot, innerWidth, item.source, { tight: true }); } catch { img = ''; } }
+  if (personalAppsVisible()) { try { const { iconPreview } = await import('./scan.js?v=162'); img = await iconPreview(store.shot, innerWidth, item.source, { tight: true }); } catch { img = ''; } }
   say(personalAppsVisible() && item.name ? `이 아이콘 이름이 '${item.name}'이 맞나요? 틀리면 고쳐 주세요.` : '이 자리 이름을 확인해 주세요. 한 번만 알려 주시면 기억할게요.', {
     speak: false,
     img,
@@ -5647,6 +5678,7 @@ function openRememberedFolderApp(name, ic) {
   return false;
 }
 async function openFolder(folder, tapPt = null) {
+  if (!layoutDragging) hideDragGhost(true);   // v162: 끌던 아이콘 그림이 남아 다른 아이콘 위에 겹쳐 보이지 않게 한다
   disturbBlocks({ descend: false });
   const seq = ++iconTapSeq;
   if (!folderReturn) folderReturn = { x: st.x, y: st.y };
@@ -5702,6 +5734,10 @@ async function openFolder(folder, tapPt = null) {
     label.hidden = !personal;
     label.classList.toggle('unknown', personal && !(item.label || item.name));
     btn.append(img, fallback, label);
+    img.addEventListener('error', () => {   // v162: 그림이 깨지면 검은 칸 대신 이름 첫 글자 타일
+      btn.classList.remove('has-img');
+      if (personalAppsVisible()) { fallback.classList.add('ours-tile'); fallback.style.background = oursTileColor(item.name || item.label); fallback.textContent = String(item.name || item.label || '?').trim().charAt(0) || '?'; }
+    });
     let longTimer = null, longFired = false;
     btn.addEventListener('pointerdown', (e) => {
       if (!e.isTrusted) return;   // 합성 터치로 폴더 아이콘을 눌러 닫기·열기를 만들지 않는다
@@ -5838,12 +5874,16 @@ async function openFolder(folder, tapPt = null) {
       img.remove();
     } else {
       // 개인폰에 직접 넣은 배경: 실제 앱 그림과 이름을 보여 준다.
-      const sharpSrc = (item.name && (storedIconSrc(item.name) || sharpIcons[item.name])) || '';
+      const sharpSrc = (item.name && (sharpIcons[item.name] || storedIconSrc(item.name))) || '';   // v162: 선명한 그림 우선
       if (sharpSrc) { img.src = sharpSrc; btn.classList.add('has-img'); }
-      else folderScanQueue.push(() => import('./scan.js?v=97')
+      else folderScanQueue.push(() => import('./scan.js?v=162')
         .then(({ identifyFolderIcon }) => identifyFolderIcon(store.shot, innerWidth, item.source))
-        .then(({ src, name: foundName }) => {
-          if (src) { img.src = src; btn.classList.add('has-img'); }
+        .then(async ({ src, name: foundName }) => {
+          // v162: 바탕 사진에서 잘라 온 그림이 검게 깨졌으면 쓰지 않는다. 이름 첫 글자 타일로 보여 준다.
+          const bundled = (item.name && videoIconsCache && videoIconsCache[item.name]) || (foundName && videoIconsCache && videoIconsCache[foundName]) || '';
+          if (bundled) { img.src = bundled; btn.classList.add('has-img'); }
+          else if (src && !(await iconLooksBroken(src))) { img.src = src; btn.classList.add('has-img'); }
+          else if (personal) { fallback.classList.add('ours-tile'); fallback.style.background = oursTileColor(item.name || foundName); fallback.textContent = String(item.name || foundName || '?').trim().charAt(0) || '?'; }
           if (!item.name && foundName) {
             item.name = foundName; item.label = foundName;
             label.textContent = foundName; label.hidden = false;
@@ -5857,7 +5897,7 @@ async function openFolder(folder, tapPt = null) {
               st.act = null; st.mode = 'rest'; pet.classList.remove('walking');
             }
             loadVideoIcons().then((VIDEO_ICONS) => {
-              const sharp = storedIconSrc(foundName) || VIDEO_ICONS[foundName];
+              const sharp = VIDEO_ICONS[foundName] || storedIconSrc(foundName);   // v162: 선명한 그림 우선
               if (sharp) { img.src = sharp; btn.classList.add('has-img'); }
             }).catch(() => {});
           }
@@ -5870,9 +5910,9 @@ async function openFolder(folder, tapPt = null) {
       if (seq !== iconTapSeq || folderOverlay.hidden) return;
       for (const btn of folderGrid.children) {
         const label = btn.querySelector('.folder-item-label')?.textContent || '';
-        const src = storedIconSrc(label) || icons[label];
+        const src = icons[label] || storedIconSrc(label);   // v162: 선명한 그림이 깨진 그림을 덮는다
         const img = btn.querySelector('img');
-        if (src && img && !img.src) { img.src = src; btn.classList.add('has-img'); }
+        if (src && img && img.src !== src) { img.src = src; btn.classList.add('has-img'); }
       }
     }).catch(() => {});
     (async () => {
@@ -6954,7 +6994,7 @@ async function startPicking({ all = false, auto = false } = {}) {
   say('아이콘 이름을 읽고 있어요', { speak: false });
   let items = [];
   try {
-    const { scanIcons } = await import('./scan.js?v=97');
+    const { scanIcons } = await import('./scan.js?v=162');
     items = await scanIcons(store.shot, innerWidth, shotH(), safeTop() + 6, (status, p) => {
       const first = /load|initializ/i.test(status);
       bubbleText.textContent = first ? `글자 읽는 도구 준비 중 ${Math.round(p * 100)}%\n(처음 한 번만 조금 걸려요)` : `아이콘 이름을 읽고 있어요 ${Math.round(p * 100)}%`;
@@ -7047,7 +7087,7 @@ async function askName(it, n) {
   picking.mode = 'name';
   setFace('listen');
   let img = '';
-  if (personalAppsVisible()) { try { const { iconPreview } = await import('./scan.js?v=97'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; } }
+  if (personalAppsVisible()) { try { const { iconPreview } = await import('./scan.js?v=162'); img = await iconPreview(store.shot, innerWidth, it); } catch { img = ''; } }
   if (!picking) return;
   say(`이 아이콘 이름이 뭐예요? ${n}`, {
     speak: false,
@@ -7426,7 +7466,7 @@ function tapToListen(x, y) {
   clearTimeout(scrollDodge.timer); scrollDodge.active = false;   // 터치가 스크롤 복귀보다 먼저다
   hideHintBubble();
   if (dist <= 28 && st.mode !== 'walk') arriveTap();
-  else walkToGround(tx, ty).then(() => { if (seq === tapMoveSeq) arriveTap(); });   // 빠른 연속 터치는 마지막 위치만, 중간 목적지는 거치지 않는다
+  else walkToGround(tx, ty, false, true).then(() => { if (seq === tapMoveSeq) arriveTap(); });   // v162: 터치한 곳으로 우회 없이 바로 간다   // 빠른 연속 터치는 마지막 위치만, 중간 목적지는 거치지 않는다
   if (!wakeArmed) setListenState('마이크 꺼져 있어요 · 루나를 두 번 누르면 들어요');
 }
 
@@ -7438,7 +7478,7 @@ async function showIconInfo(ic) {
   document.body.classList.add('naming');
   if (navigator.vibrate) navigator.vibrate(15);
   let img = '';
-  if (personalAppsVisible()) { try { const { iconPreview } = await import('./scan.js?v=97'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; } }
+  if (personalAppsVisible()) { try { const { iconPreview } = await import('./scan.js?v=162'); img = await iconPreview(store.shot, innerWidth, { x: ic.x, y: ic.y, size: Math.max(r * 1.8, 14) }); } catch { img = ''; } }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('think');
   say(`이 아이콘은 '${ic.name}' 이름으로 기억하고 있어요. 틀렸으면 고쳐 주세요.`, {
@@ -7521,7 +7561,7 @@ async function askSlotName(sl, tapPt = null) {
   if (seq !== iconTapSeq) return;
   document.body.classList.add('naming');
   let img = '';
-  if (personalAppsVisible()) { try { const { iconPreview } = await import('./scan.js?v=97'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; } }
+  if (personalAppsVisible()) { try { const { iconPreview } = await import('./scan.js?v=162'); img = await iconPreview(store.shot, innerWidth, sl); } catch { img = ''; } }
   const done = () => { st.busy = false; document.body.classList.remove('naming'); showRing(null); };
   setFace('listen');
   say('이 아이콘 이름이 뭐예요? 한 번만 알려 주시면 기억할게요.', {
@@ -8168,7 +8208,7 @@ async function importHomeVideo(file) {
     review.value = videoReviewText(store.videoFolders || VIDEO_HOME_FOLDERS);
     return false;
   }
-  const { readFrameLabels, layoutOfFrame, cropLargeFolderIcons } = await import('./scan.js?v=97');
+  const { readFrameLabels, layoutOfFrame, cropLargeFolderIcons } = await import('./scan.js?v=162');
   const beforeVideo = currentFolders();
   const found = currentFolders();
   let matchedFolders = 0;
@@ -8216,7 +8256,15 @@ async function importHomeVideo(file) {
       try {
         const cropped = await cropLargeFolderIcons(frame.src, apps);
         if (cropped && Object.keys(cropped).length) {
-          store.videoIcons = { ...store.videoIcons, ...cropped };
+          // v162: 선명한 그림이 이미 있는 앱과 검게 깨진 그림은 저장하지 않는다.
+          const bundled = await loadVideoIcons();
+          const keep = {};
+          for (const [nm, src] of Object.entries(cropped)) {
+            if (bundled[nm]) continue;
+            if (await iconLooksBroken(src)) continue;
+            keep[nm] = src;
+          }
+          if (Object.keys(keep).length) store.videoIcons = { ...store.videoIcons, ...keep };
         }
       } catch { /* 아이콘 자르기가 안 되면 이름만 기억한다 */ }
     }
@@ -8255,17 +8303,21 @@ async function importHomeVideo(file) {
 (async () => {
   try {
     const entries = Object.entries(store.videoIcons);
-    if (!entries.length) return;
-    const { removeBadgeFromIcon } = await import('./scan.js?v=97');
+    const bundled = await loadVideoIcons();
+    const { removeBadgeFromIcon } = await import('./scan.js?v=162');
     const out = {};
     let changed = false;
     for (const [name, src] of entries) {
+      // v162: 선명한 그림이 있는 앱의 저장 그림과 검게 깨진 그림은 지운다.
+      // 사진·시계가 검게 깨져 보이던 저장 그림이 여기서 사라진다.
+      if (bundled[name] || await iconLooksBroken(src)) { changed = true; continue; }
       const cleaned = await removeBadgeFromIcon(src);
       out[name] = cleaned;
       if (cleaned !== src) changed = true;
     }
     if (changed) {
       store.videoIcons = out;
+      renderFolderThumbs();
       if (homePage !== 0) renderPage();
     }
   } catch { /* 지우지 못해도 기본 아이콘은 그대로 쓴다 */ }
