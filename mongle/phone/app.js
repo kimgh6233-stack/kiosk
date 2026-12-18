@@ -1,6 +1,6 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, nearbyTransitUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=125';
-import { FACE_3D } from './faces3d.js?v=125';
+import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, nearbyTransitUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=126';
+import { FACE_3D } from './faces3d.js?v=126';
 
 // 공통 대파 AI 모델: 루나와 은리는 같은 움직임·표정·자율 행동을 쓰고,
 // 대표 캐릭터는 루나(은결 고양이)·고유번호 000001이다.
@@ -74,7 +74,7 @@ function placeGuidePill(sb) {
   if (!guidePill) return;
   guidePillW = guidePill.offsetWidth || guidePillW || 150; // 글자·화면이 바뀌어도 낡은 너비로 잘리지 않게 매번 잰다
   const cx = st.x - sb.left + (st.pageOffsetX || 0) + W / 2;          // 몸 중심 바로 아래
-  const top = st.y - sb.top + (st.pageOffsetY || 0) + H + 3;          // 발에 바짝 붙인다
+  const top = st.y - sb.top + (st.pageOffsetY || 0) + H - 2;          // v126: 그림 속 발 여백만큼 올려 발에 바짝 붙인다
   const x = clamp(cx, guidePillW / 2 + 8, Math.max(guidePillW / 2 + 8, sb.w - guidePillW / 2 - 8));
   const y = clamp(top, 8, Math.max(8, sb.h - 34));
   setStyle(guidePill, 'transform', `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translateX(-50%)`);
@@ -1689,6 +1689,35 @@ function placeBubble() {
     return;
   }
   bubble.classList.remove('fixed');
+  // v126: '저를 두 번 터치하고 말씀해 주세요' 안내 알약은 루나 몸 중심 바로 아래에
+  // 바짝 붙어 따라다닌다. 아래 자리가 없거나 빠른 기능 버튼 줄과 겹치면 머리 위에 바짝 붙인다.
+  // 떨어져 떠 있는 상자처럼 보이지 않게 꼬리가 몸을 가리킨다.
+  if (bubble.classList.contains('hint')) {
+    const sbH = stageBox();
+    const cxH = st.x - sbH.left + (st.pageOffsetX || 0) + W / 2;
+    const liftH = (st.liftVisual || 0) * petScaleNow();
+    const feetY = st.y - sbH.top + (st.pageOffsetY || 0) + H - liftH - 4;   // 그림 속 발 위치
+    const headY = st.y - sbH.top + (st.pageOffsetY || 0) - liftH + 2;
+    let quickTop = Infinity;
+    const qaH = document.getElementById('quick-actions');
+    if (qaH && getComputedStyle(qaH).display !== 'none') {
+      const qbH = qaH.getBoundingClientRect();
+      if (qbH.height > 0) quickTop = qbH.top - r.top - 6;
+    }
+    const belowTopH = feetY + 5;
+    const useBelow = belowTopH + bh <= Math.min(bottomLimit, quickTop);
+    const topH = useBelow ? belowTopH : clamp(headY - bh - 5, topLimit, Math.max(topLimit, bottomLimit - bh));
+    const leftH = clamp(cxH - bw / 2, leftLimit, rightLimit);
+    bubble.classList.toggle('below', useBelow);
+    bubble.classList.remove('side-left', 'side-right');
+    bubble.classList.toggle('edge-left', leftH <= leftLimit + 1 && cxH - bw / 2 < leftLimit);
+    bubble.classList.toggle('edge-right', leftH >= rightLimit - 1 && cxH - bw / 2 > rightLimit);
+    setStyle(bubble, 'left', Math.round(leftH) + 'px');
+    setStyle(bubble, 'top', Math.round(topH) + 'px');
+    const tailXH = clamp(cxH - leftH, 16, Math.max(16, bw - 16)) + 'px';
+    if (bubble.style.getPropertyValue('--tail-x') !== tailXH) bubble.style.setProperty('--tail-x', tailXH);
+    return;
+  }
   // 말풍선은 은리 쪽에 붙는다: 위 → 아래 → 옆 순으로 자리가 있는 쪽을 고르고,
   // 가장자리에서는 화면 안으로 접히며 꼬리가 은리 중심을 따라간다.
   const sbB = stageBox();
@@ -8160,7 +8189,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   addEventListener('load', async () => {
     try {
       // updateViaCache:'none'이라 서비스 워커 파일 자체는 HTTP 캐시를 거치지 않고 확인한다.
-      const reg = await navigator.serviceWorker.register('sw.js?v=125', { updateViaCache: 'none' });
+      const reg = await navigator.serviceWorker.register('sw.js?v=126', { updateViaCache: 'none' });
       reg.update().catch(() => {});
     } catch { /* 오프라인 껍데기가 없어도 앱은 그대로 쓴다 */ }
   });
