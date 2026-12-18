@@ -1439,9 +1439,15 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
    업데이트할 때는 luna-tarot.js와 luna-version.json의 version만 바꾸면 됩니다. */
 (function(){
   function loadLuna(v){
-    var s=document.createElement('script');
-    s.src='luna-tarot.js'+(v?('?v='+encodeURIComponent(v)):'');
-    document.body.appendChild(s);
+    var q=v?('?v='+encodeURIComponent(v)):'';
+    var fix=document.createElement('script');
+    fix.src='luna-voice-speed-fix.js'+q;
+    fix.onload=fix.onerror=function(){
+      var s=document.createElement('script');
+      s.src='luna-tarot.js'+q;
+      document.body.appendChild(s);
+    };
+    document.body.appendChild(fix);
   }
   try{
     fetch('luna-version.json?t='+Date.now(),{cache:'no-store'})
