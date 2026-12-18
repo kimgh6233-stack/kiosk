@@ -327,7 +327,41 @@ export function parseLocal(raw, opts = {}) {
     if (place) return place;
   }
 
-  const later = inKakaoMsg ? null : text.match(/^(\d+)\s*(시간|분|초)\s*(?:뒤|후)에\s*(.+)$/);
+  // v137: 전화 예약 경우의 수. 시간·상대 순서를 바꿔 말해도 알아듣는다.
+  // "5분 뒤에 엄마에게 전화해 줘", "5분 뒤 엄마 전화", "엄마에게 10분 후 전화해 줘",
+  // "엄마 3분 뒤 전화", "3분 뒤에 전화 화면 열어 줘"는 그때 전화 화면을 열 예약이다.
+  // "이따가 엄마한테 전화", "엄마 전화 예약"은 몇 분 뒤인지 먼저 묻는다.
+  // 연락처 번호는 만들거나 저장하지 않는다. 전화 화면을 여는 것까지만 하고 통화 시작은 사용자가 확인한다.
+  if (!inKakaoMsg && /(?:전화|통화).{0,8}예약\s*(?:취소|꺼|끄|지워)|예약.{0,8}(?:전화|통화)\s*(?:취소|꺼|끄|지워)/.test(text)) {
+    return { action: 'timer_cancel' };
+  }
+  if (!inKakaoMsg) {
+    const NUM = '(\\d+(?:\\.\\d+)?|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|스물|서른|마흔|쉰|예순|일흔|여든|아흔|백|하나|둘|셋|넷|삼|사|오|육|칠|팔|구|십)';
+    const koN = (v) => (/^\d/.test(v) ? Number(v) : ({ 한:1,두:2,세:3,네:4,다섯:5,여섯:6,일곱:7,여덟:8,아홉:9,열:10,스물:20,서른:30,마흔:40,쉰:50,예순:60,일흔:70,여든:80,아흔:90,백:100,하나:1,둘:2,셋:3,넷:4,삼:3,사:4,오:5,육:6,칠:7,팔:8,구:9,십:10 }[v] || 0));
+    const cleanRecipient = (v) => String(v || '').replace(/^(?:좀|그냥)\s*/, '').replace(/\s*(?:좀|그냥)$/, '').trim();
+    const phoneLater = (num, unit, recipient) => {
+      const ms = Math.round(koN(num) * (unit === '시간' ? 3600000 : unit === '분' ? 60000 : 1000));
+      const who = cleanRecipient(recipient);
+      if (who.length > 20 || /\d/.test(who)) return null;
+      return { action: 'phone_later', ms: (ms >= 3000 && ms <= 12 * 3600000) ? ms : 0, label: `${num}${unit}`, recipient: who };
+    };
+    let pl = text.match(new RegExp(`^${NUM}\\s*(시간|분|초)\\s*(?:뒤|후)(?:에)?\\s*(?:(.+?)\\s*(?:에게|한테|께)\\s*)?(?:전화|통화)(?:\\s*화면)?\\s*(?:를\\s*)?(?:걸어|해|연결해|열어|예약해|예약)?\\s*(?:줘|주세요|요)?$`));
+    if (pl) { const r = phoneLater(pl[1], pl[2], pl[3] || ''); if (r) return r; }
+    pl = text.match(new RegExp(`^${NUM}\\s*(시간|분|초)\\s*(?:뒤|후)(?:에)?\\s+(.+?)\\s+(?:전화|통화)(?:\\s*화면)?\\s*(?:를\\s*)?(?:걸어|해|연결해|열어|예약해|예약)?\\s*(?:줘|주세요|요)?$`));
+    if (pl && !/^(?:전화|통화)(?:\s*화면)?$/.test(pl[3].trim())) { const r = phoneLater(pl[1], pl[2], pl[3]); if (r) return r; }
+    pl = text.match(new RegExp(`^(.+?)\\s*(?:에게|한테|께)?\\s+${NUM}\\s*(시간|분|초)\\s*(?:뒤|후)(?:에)?\\s*(?:전화|통화)(?:\\s*화면)?\\s*(?:를\\s*)?(?:걸어|해|연결해|열어|예약해|예약)?\\s*(?:줘|주세요|요)?$`));
+    if (pl) { const r = phoneLater(pl[2], pl[3], pl[1]); if (r) return r; }
+    pl = text.match(/^(?:이따가|이따|나중에|조금\s*(?:뒤|후)(?:에)?)\s*(.+?)\s*(?:에게|한테|께)?\s*(?:전화|통화)(?:\s*화면)?\s*(?:를\s*)?(?:걸어|해|연결해|열어|예약해|예약)?\s*(?:줘|주세요|요)?$/)
+      || text.match(/^(.+?)\s*(?:에게|한테|께)\s*(?:이따가|이따|나중에|조금\s*(?:뒤|후)(?:에)?)\s*(?:전화|통화)(?:\s*화면)?\s*(?:를\s*)?(?:걸어|해|연결해|열어|예약해|예약)?\s*(?:줘|주세요|요)?$/)
+      || text.match(/^(.+?)\s*(?:에게|한테|께)?\s*(?:전화|통화)\s*예약(?:해|해줘|해주세요|해\s*줘|좀)?$/);
+    if (pl) {
+      const who = cleanRecipient(pl[1]);
+      if (who && who.length <= 20 && !/\d/.test(who)) return { action: 'phone_later_ask', recipient: who };
+    }
+    if (/^(?:전화|통화)\s*예약(?:해|해줘|해주세요|해\s*줘|좀)?$/.test(text)) return { action: 'phone_later_ask', recipient: '' };
+  }
+
+  const later = inKakaoMsg ? null : text.match(/^(\\d+)\\s*(시간|분|초)\\s*(?:뒤|후)에\\s*(.+)$/);
   if (later && !/(알려|깨워|말해)/.test(later[3])) {
     const ms = Number(later[1]) * (later[2] === '시간' ? 3600000 : later[2] === '분' ? 60000 : 1000);
     if (ms >= 3000 && ms <= 12 * 3600000) return { action: 'later_guide', ms, label: `${later[1]}${later[2]}`, task: later[3].trim().slice(0, 40) };

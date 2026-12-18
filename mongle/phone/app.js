@@ -1,6 +1,6 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, nearbyTransitUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=136';
-import { FACE_3D } from './faces3d.js?v=136';
+import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, nearbyTransitUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=137';
+import { FACE_3D } from './faces3d.js?v=137';
 
 // 공통 대파 AI 모델: 루나와 은리는 같은 움직임·표정·자율 행동을 쓰고,
 // 대표 캐릭터는 루나(은결 고양이)·고유번호 000001이다.
@@ -2518,7 +2518,7 @@ async function handle(text) {
     openSettings();
     return;
   }
-  // v136: 장소 검색은 parseLocal의 place_search가 현재 위치와 장소 이름을 구분한다.
+  // v137: 장소 검색은 parseLocal의 place_search가 현재 위치와 장소 이름을 구분한다.
   // 교통 안내 중 방향만 말하면 그 방향 지하철로 이어 준다 ("잠실 방향", "반대 방향").
   const transitWait = readTransit();
   if (transitWait && !isNegatedCommand(text) && (transitWait.step === 'direction' || transitWait.step === 'station')) {
@@ -2734,17 +2734,43 @@ function confirmShortcut(name, { widget = false } = {}) {
   });
 }
 
-// 전화: 확인 후 실행. 아이폰 웹앱에서는 연락처에서 번호를 직접 찾아 걸 수 없어 분명히 알린다.
-function confirmPhone(recipient) {
+// 전화: 확인 후 실행. 시리·빅스비에게 대신 말하게 하지 않고 동치미가 전화 화면을 열어 준다.
+// 연락처 번호를 임의로 만들거나 저장하지 않으며, 실제 통화 시작은 사용자가 전화 앱에서 확인한다.
+function confirmPhone(recipient, dueLabel = '') {
   st.busy = true;
   setFace('listen');
-  say(`${recipient}에게 전화 걸까요?\n아이폰에서는 제가 연락처에서 번호를 직접 찾아 걸 수 없어요.\n확인하면 전화 앱을 열어 드릴게요.`, {
+  const who = recipient ? `${recipient}에게` : '';
+  say(`${dueLabel ? `${dueLabel} 지났어요. ` : ''}${who ? `${who} 전화할까요?` : '전화 화면을 열까요?'}\n전화 앱 열기를 누르면 전화 화면이 열려요.\n연락처에서 ${recipient || '상대'}를 골라 통화 시작은 직접 확인해 주세요.`, {
     speak: false,
     actions: [
       { label: '전화 앱 열기', primary: true, run: () => { hideBubble(); st.busy = false; go('tel:'); } },
-      { label: '시리로 거는 법', run: () => { st.busy = false; say(`"시리야, ${recipient}에게 전화해줘"라고 말하면 시리가 바로 걸어 줘요.`, { ms: 5000, speak: false }); } },
       { label: '취소', run: () => { setFace('idle'); say('전화하지 않았어요', { ms: 2000 }); st.busy = false; } },
     ],
+  });
+}
+// v137: "5분 뒤에 엄마에게 전화해 줘" 예약. 시간이 되면 전화 화면을 열 수 있게 확인 말풍선을 띄운다.
+function schedulePhoneLater(ms, label, recipient) {
+  if (!ms) { setFace('think', 2000); say('전화 예약은 3초부터 12시간까지 맞출 수 있어요.', { ms: 4000 }); st.busy = false; return; }
+  if (daepaTimer) clearTimeout(daepaTimer.id);
+  daepaTimer = { endAt: Date.now() + ms, label, task: '', phoneRecipient: recipient || '', pending: false, id: null };
+  daepaTimer.id = setTimeout(fireDaepaTimer, ms);
+  setFace('happy', 1600);
+  st.busy = true;
+  say(`${label} 뒤에 ${recipient ? `${recipient}에게 전화할 수 있게 ` : ''}전화 화면을 열어 드릴게요.\n동치미 화면을 열어 두세요. 연락처 번호는 만들거나 저장하지 않아요.`, {
+    speak: false,
+    actions: [
+      { label: '예약 취소', run: () => { if (daepaTimer) { clearTimeout(daepaTimer.id); daepaTimer = null; } setFace('idle'); say('전화 예약을 취소했어요.', { ms: 2500 }); st.busy = false; } },
+      { label: '알겠어요', primary: true, run: () => { hideBubble(); st.busy = false; } },
+    ],
+  });
+}
+function askPhoneLater(recipient) {
+  st.busy = true;
+  setFace('listen');
+  say(`${recipient ? `${recipient}에게 ` : ''}몇 분 뒤에 전화 화면을 열어 드릴까요?`, {
+    speak: false,
+    actions: [5, 10, 30].map((min) => ({ label: `${min}분 뒤`, primary: min === 5, run: () => schedulePhoneLater(min * 60000, `${min}분`, recipient || '') }))
+      .concat([{ label: '취소', run: () => { setFace('idle'); say('전화 예약을 하지 않았어요.', { ms: 2500 }); st.busy = false; } }]),
   });
 }
 
@@ -2769,8 +2795,10 @@ function fireDaepaTimer() {
   if (document.hidden || sensitiveFolderOpen() || overlayOpen()) { daepaTimer.pending = true; return; }
   const label = daepaTimer.label;
   const task = daepaTimer.task || '';
+  const phoneRecipient = daepaTimer.phoneRecipient;
   daepaTimer = null;
   if (navigator.vibrate) navigator.vibrate([60, 40, 60]);
+  if (phoneRecipient !== undefined) { confirmPhone(phoneRecipient, label); return; }
   dancePet();
   setFace('surprised', 1600);
   say(task ? `${label} 지났어요. "${task}" 할 시간이에요!` : `${label} 타이머가 끝났어요!`, { ms: 6000 });
@@ -2950,6 +2978,12 @@ function run(cmd, reply) {
     case 'phone_call':
       if (cmd.recipient) confirmPhone(cmd.recipient);
       else { setFace('think', 2500); say('누구에게 전화할지 다시 말해 주세요.', { ms: 4000 }); done(); }
+      break;
+    case 'phone_later':
+      schedulePhoneLater(cmd.ms, cmd.label || '타이머', cmd.recipient || '');
+      break;
+    case 'phone_later_ask':
+      askPhoneLater(cmd.recipient || '');
       break;
     case 'register_shortcut': {
       const name = cmd.name || '';
@@ -3517,7 +3551,7 @@ function openSubway(station, line, dir) {
   // 네이버 지도 검색은 역 이름만 넘기면 역을 바로 찾아 줌 ("역 잠실 방향"처럼 붙이면 결과가 없음)
   const q = [station, line].filter(Boolean).join(' ');
   const where = dir ? `${dir} 방향` : '';
-  // v136: 검색 질문 경우의 수 학습. 출발역에서 방향역으로 가는 열차 안내다. 방향역만 검색하지 않고 출발역 화면을 연다.
+  // v137: 검색 질문 경우의 수 학습. 출발역에서 방향역으로 가는 열차 안내다. 방향역만 검색하지 않고 출발역 화면을 연다.
   // 실시간 도착 분은 읽을 수 있는 출처·키가 없어 확인 안 됐으므로 지어내지 않는다.
   say(where
     ? `${station}에서 ${where} 열차가 몇 분 뒤 ${station}에 도착하는지는 제가 확인하지 못했어요.\n${station} ${where} 도착 정보를 확인할 수 있는 화면을 열어 드릴게요.`
