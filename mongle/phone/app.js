@@ -519,7 +519,7 @@ function updateQuadFrame() {
   if (quadMoving() && moved > 0 && moved < 40) {
     // 발 교차 박자를 속도가 아니라 이동 거리에 맞춘다. 가까우면 천천히,
     // 빠르게 뛸 때는 갤럽 그림이 그만큼 빨리 넘어가 발이 미끄러지지 않는다.
-    const stepPx = st.jump || (st.pace || 0) >= 2 ? 30 : (st.pace || 0) === 1 ? 24 : 19;
+    const stepPx = st.jump || (st.pace || 0) >= 2 ? 21 : (st.pace || 0) === 1 ? 16 : 12;   // v172: 다리 교차가 이동 거리보다 늦어 미끄러져 보이지 않게 박자를 촘촘히
     quadDist += moved;
     while (quadDist >= stepPx) { quadDist -= stepPx; quadFrame = (quadFrame + 1) % 4; }
   }
@@ -819,7 +819,7 @@ function reachableRange() {
   const scale = petScaleNow();
   const visualW = W * scale, visualH = H * scale;
   const insetX = (W - visualW) / 2;
-  const padX = 20;   // v117 은리 귀·몸·발이 가장자리에서 잘리지 않게 흔들림·기울임 여유를 넉넉히 둔다
+  const padX = 30;   // v172: 오른쪽 끝 몸·알약 잘림 방지 여유를 더 둔다. v117 은리 귀·몸·발이 가장자리에서 잘리지 않게 흔들림·기울임 여유를 넉넉히 둔다
   const offX = clamp(st.pageOffsetX || 0, -28, 28);
   const sb = stageBox();
   const minX = sb.left + padX - insetX - offX;
@@ -857,7 +857,7 @@ function folderLane() {
   // 키보드가 올라오면 패널 아래 길이 키보드 뒤로 숨지 않게 키보드 위로 당긴다.
   if (keyboardInset > 80) belowY = Math.min(belowY, Math.max(safeTop() + 2 - (H - visualH), innerHeight - keyboardInset - H - 8));
   if (bottomLimitY + (H - visualH) - (rect.bottom + 10) >= visualH - 4) {
-    return { minX: 26, maxX: Math.max(26, innerWidth - W - 26), y: belowY };
+    return { minX: 30, maxX: Math.max(30, innerWidth - W - 34), y: belowY };
   }
   const leftSpace = rect.left || 0, rightSpace = innerWidth - (rect.right || innerWidth);
   if (Math.max(leftSpace, rightSpace) >= W + 36) {
@@ -866,7 +866,7 @@ function folderLane() {
       safeTop() + 2 - (H - visualH), bottomLimitY);
     return { minX: x, maxX: x, y };
   }
-  return { minX: 26, maxX: Math.max(26, innerWidth - W - 26),
+  return { minX: 30, maxX: Math.max(30, innerWidth - W - 34),
     y: clamp(belowY, safeTop() + 2 - (H - visualH), bottomLimitY) };
 }
 // 독 위 검색 표시의 윗자리. 캡처 높이(shotH)가 화면 높이와 달라도
@@ -1557,7 +1557,7 @@ function tickFrame(now) {
           bodyTilt += g.dirX * sp.tilt * 0.45 * e;
         } else if (p < airEnd) {                      // 공중: 이때만 전진한다(뛰기는 공중 비율이 가장 길다)
           const q = (p - crouchEnd) / sp.air;
-          lift = Math.sin(Math.PI * q) * sp.lift * (paceIdx === 2 ? 0.45 : 0.32);   // v163: 네 발 걸음이라 몸은 살짝만 오르내리고 다리가 교차한다
+          lift = Math.sin(Math.PI * q) * sp.lift * (paceIdx === 2 ? 0.28 : 0.18);   // v172: 네 발 걸음은 나는 느낌 없이 땅에 붙어 다리만 교차한다
           const stretch = Math.sin(Math.PI * q);
           sy *= 1 + sp.stretch * stretch; sx *= 1 - sp.stretch * 0.66 * stretch;
           bodyTilt += g.dirX * sp.tilt * stretch;
@@ -1810,7 +1810,7 @@ function tickFrame(now) {
   const rightRoom = Math.max(0, innerWidth - (visualLeft + visualW) - 2);
   let shiftX = (swayX + aliveShift) * petScale;
   shiftX = clamp(shiftX, -leftRoom, rightRoom);
-  let tiltDeg = bodyTilt + aliveTilt;
+  let tiltDeg = (bodyTilt + aliveTilt) * (quadMoving() ? 0.12 : 1);   // v172: 이동 중 좌우 기울임 연속 비틀림 방지
   const tiltRoom = tiltDeg >= 0 ? Math.max(0, rightRoom - Math.max(0, shiftX)) : Math.max(0, leftRoom + Math.min(0, shiftX));
   const maxTilt = Math.asin(clamp(tiltRoom / Math.max(1, visualH), 0, 1)) * 180 / Math.PI;
   tiltDeg = clamp(tiltDeg, -maxTilt, maxTilt);
@@ -1822,7 +1822,7 @@ function tickFrame(now) {
   lagSway += (swayX - lagSway) * (1 - Math.exp(-6 * dt));
   // v164: 브라우저 화면에서는 몸 눌림·비틀림을 절반 이하로 줄여 몸·다리·꼬리가
   // 떨어져 보이지 않게 한다. 홈 화면 앱의 움직임은 그대로 둔다.
-  const bodyDamp = (browserPreview() || quadMoving()) ? 0.35 : 1;   // v167: 네 발 이동 중 눌림·비틀림을 줄여 몸이 눕거나 깨져 보이지 않게
+  const bodyDamp = quadMoving() ? 0.08 : browserPreview() ? 0.35 : 1;   // v172: 이동 중 몸 비틀림·눌림을 거의 없애 렉처럼 좌우로 비틀리지 않게. 방향은 8방향 그림 교체로만
   const drawSx = 1 + (sx - 1) * bodyDamp;
   const drawSy = 1 + (sy - 1) * bodyDamp;
   const drawSkew = lagSkew * bodyDamp;
@@ -1973,8 +1973,8 @@ function placeBubble() {
   const visualRight = st.x - sbB.left + (st.pageOffsetX || 0) + W - (W - W * bScale) / 2;
   // v134: 그림 상자 속 투명 여백을 빼고 실제 몸 가장자리에 말풍선을 붙인다.
   // 상자 기준으로 재면 꼬리와 몸 사이에 큰 빈틈이 생겨 떨어져 보였다.
-  const bodyLeft = visualLeft + W * bScale * 0.20;
-  const bodyRight = visualRight - W * bScale * 0.20;
+  const bodyLeft = visualLeft + W * bScale * 0.14;
+  const bodyRight = visualRight - W * bScale * 0.14;
   const bodyTop = visualTop + H * bScale * 0.08;
   const bodyBottom = visualBottom - H * bScale * 0.03;   // v142: 발 바로 아래가 알약 자리다
   const cy = visualTop + (H * bScale) * 0.30;   // 말풍선은 머리 옆 높이에 붙는다
@@ -2009,7 +2009,7 @@ function placeBubble() {
       return;
     }
     const onLeft = roomLeft >= bw + 6 ? roomLeft >= roomRight : roomRight < bw + 6 && roomLeft >= roomRight;
-    const rawLeft = onLeft ? bodyLeft - bw - 6 : bodyRight + 6;
+    const rawLeft = onLeft ? bodyLeft - bw - 2 : bodyRight + 2;   // v172: 말풍선을 루나 몸에 바짝 붙인다
     const left = clamp(rawLeft, leftLimit, rightLimit);
     let top = clamp(cy - bh / 2, topLimit, Math.max(topLimit, bottomLimit - bh));
     if (top + bh > pillTop - 4) top = clamp(pillTop - 4 - bh, topLimit, Math.max(topLimit, bottomLimit - bh));
@@ -4339,7 +4339,7 @@ function standBy(pt, opts = {}) {
     y = pt.y + 34 - H;
     x = pt.x + 38 + W <= innerWidth - 4 ? pt.x + 38 : pt.x - 38 - W;
   }
-  x = clamp(x, 2, Math.max(2, innerWidth - W - 2));
+  x = clamp(x, 10, Math.max(10, innerWidth - W - 14));   // v172: 아이콘 곁에서도 오른쪽 끝 몸·알약이 잘리지 않게
   y = clamp(y, safeTop() + 2, Math.max(safeTop() + 2, innerHeight - H - 18));   // 아이콘 곁에서도 발밑이 잘리지 않게
   stayAtPlace(2500);   // 아이콘 곁에 잠깐만 머문다. 오래 서서 아이콘·폴더를 가리지 않는다
   // 가까우면 걸어가고, 보통 거리는 뛰어가고, 너무 멀거나 급한 업무만 날아간다.
@@ -4557,9 +4557,8 @@ let dragGhost = null;
 let carryWasBusy = false;
 let carryLast = null;
 function petScaleNow() {
-  // v144: 폴더 아래 빈 띠에 몸과 '텍스트로 말하기' 알약이 함께 들어가게 조금 줄인다.
-  // 원래 크기에서는 빈 띠보다 몸이 커서 폴더 이름이나 검색 표시와 겹칠 수밖에 없었다.
-  return 0.88;
+  // v172: 검은 배경에서 너무 작고 어둡게 보여 조금 키운다.
+  return 0.98;
 }
 // 저장된 아이콘 그림이 깨져 있으면 실제 아이콘 그림을 덮지 않게 한다.
 function validIconSrc(src) {
@@ -5859,9 +5858,12 @@ async function openFolder(folder, tapPt = null) {
     if (isSensitiveName(earlyName)) { pendingDirectListen = null; hideBubble(); disarmWake(); stopAllMic(); }   // 이동이 중간에 끊겨도 예약 듣기가 금융 폴더를 지나 살아남지 않는다
   } catch { /* 이름 확인이 안 되면 열린 뒤 검사에서 멈춘다 */ }
   setFace('happy');
-  // v167: 폴더는 루나 도착을 끝까지 기다리지 않고 바로 연다. 루나는 폴더 옆으로
-  // 곧장 가고, 폴더 화면이 렉처럼 늦게 열리는 일을 없앤다.
-  await Promise.race([standBy(pt), new Promise((r) => setTimeout(r, 420))]);
+  // v172: 루나가 도착해 톡 치는 느낌 뒤에 폴더가 열리게 한다.
+  // 다만 답답하게 늦어지지 않게 최대 900ms까지만 기다리고, 가까우면 바로 연다.
+  await Promise.race([standBy(pt), new Promise((r) => setTimeout(r, 900))]);
+  if (seq !== iconTapSeq) return;
+  ripple(pt.x, pt.y); tapPulse(pt, 34); st.bonk = performance.now() + 160;
+  await new Promise((r) => setTimeout(r, 140));   // 톡 치는 순간을 보여 준 뒤 연다
   if (seq !== iconTapSeq) return;
   pauseBgVideo();
   ripple(folder.center.x, folder.center.y);

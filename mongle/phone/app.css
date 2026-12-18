@@ -1554,3 +1554,8 @@ body:not(.screen-mode){background:#0a3d5c}
   .sheet{padding-inline:18px}
   .row button,.row .file-btn{white-space:normal}
 }
+
+/* v172 루나 밝기·크기·폴더 가림 방지: 검은 배경에서도 잘 보이게 조금 밝게, 폴더 위에 보이게 */
+#hop img.mongle-img{filter:brightness(1.22) saturate(1.1) drop-shadow(0 0 10px rgba(255,240,210,.45)) drop-shadow(0 6px 14px rgba(0,0,0,.45))}
+body.folder-open #pet{z-index:9 !important}
+body.folder-open #guide-pill{display:inline-flex !important;z-index:10 !important}
