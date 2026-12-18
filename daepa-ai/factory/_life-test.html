@@ -22,6 +22,7 @@
 <p class="tag">임시 검수용 · 확인 후 삭제</p>
 <p class="help">왼쪽 위: 시각 / 아래: 캐릭터(유결). 좌우로 문지르면 쓰담, 두 번 누르면 듣기.</p>
 <div class="lane">← 쓰담 검수용 레인 (여기로 끌어 보세요) →</div>
+<pre id="dbg" style="position:fixed;left:8px;top:150px;font-size:11px;line-height:1.5;color:#4A5A52;white-space:pre-wrap">-</pre>
 <script>
 /* 검수용 시계 고정: ?h=12 (시), ?m=10 (분) */
 (function () {
@@ -45,11 +46,24 @@
   document.getElementById('clock').textContent = fixed.getFullYear() + '-' + (fixed.getMonth() + 1) + '-' + fixed.getDate() + ' ' + h + ':' + (mi < 10 ? '0' + mi : mi);
 })();
 </script>
-<script src="daepa.js?v=test-life2"></script>
+<script src="daepa.js?v=test-life3"></script>
 <script>
   DaepaAI.registry().then(function (reg) {
     var size = Math.min(190, Math.max(140, Math.round(innerHeight * 0.22)));
-    DaepaAI.spawn({ id: 'yugyeol', size: size, x: 40, y: Math.round(innerHeight * 0.76) - 40 });
+    return DaepaAI.spawn({ id: 'yugyeol', size: size, x: 40, y: Math.round(innerHeight * 0.76) - 40 });
+  }).then(function (d) {
+    window.__d = d;
+    setInterval(function () {
+      try {
+        var ls = Object.keys(localStorage).filter(function (k) { return k.indexOf('daepa.meal') === 0; });
+        document.getElementById('dbg').textContent =
+          'mealOn=' + d._mealOn + ' offer=' + d._offerSlot + ' quietIn=' + Math.round(((d._mealQuiet || 0) - Date.now()) / 1000) + 's\n' +
+          'mealChkAgo=' + Math.round((Date.now() - (d._mealChk || 0)) / 1000) + 's  slot=' + (d.fedSlot('점심') ? '점심(먹음)' : '점심(안 먹음)') + '\n' +
+          'lastInteractAgo=' + Math.round((Date.now() - d.s.lastInteract) / 1000) + 's  state=' + d.s.state + '\n' +
+          'acts=' + (d._acts || []).length + '  resting=' + d._resting + '  quoteAgo=' + Math.round((Date.now() - (d._quoteAt || 0)) / 1000) + 's\n' +
+          'ls=' + JSON.stringify(ls);
+      } catch (e) { document.getElementById('dbg').textContent = 'err ' + e.message; }
+    }, 1000);
   });
 </script>
 </body>
