@@ -1374,7 +1374,7 @@ body.folder-open #guide-pill, body.page-open #guide-pill, body.settings-open #gu
 body.show-ask #guide-pill, body.typing #guide-pill, body.keyboard-open #guide-pill,
 body.sensitive-folder #guide-pill, body.wait-tap #guide-pill, body.picking #guide-pill,
 body.carrying #guide-pill { display: none !important; }
-/* v129: 말풍선이 떠 있어도 '무엇이든 물어보세요' 알약은 숨기지 않는다.
+/* v129: 말풍선이 떠 있어도 '눌러서 말해 주세요' 알약은 숨기지 않는다.
    말풍선은 머리 옆에 붙고 알약은 몸 아래에 붙어 서로 덮지 않으며, 알약이 위에 보인다. */
 #guide-pill { z-index: 4; }
 #bubble { max-width: min(168px, calc(100vw - 28px)); padding: 6px 9px 7px; border-radius: 12px; }
