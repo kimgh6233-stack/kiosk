@@ -692,9 +692,14 @@ let uploadAdLastInteractionAt = Date.now();
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { uploadAdLastInteractionAt = Date.now(); }, true);
 function uploadAdText(now = new Date()) {
   const mins = now.getHours() * 60 + now.getMinutes();
-  if (mins >= 5 * 60 && mins < 7 * 60) return '오늘의 타로는 아침 7시에 올라와요. 조금만 기다려 주세요.';
-  if (mins >= 17 * 60 && mins < 22 * 60) return '오늘 밤 10시, 인스타그램과 유튜브에서 카드 리딩이 올라와요.';
-  return '';
+  let uploadText = '';
+  if (mins >= 5 * 60 && mins < 7 * 60) uploadText = '오늘의 타로는 아침 7시에 올라와요. 조금만 기다려 주세요.';
+  else if (mins >= 17 * 60 && mins < 22 * 60) uploadText = '오늘 밤 10시, 인스타그램과 유튜브에서 카드 리딩이 올라와요.';
+  const worryText = (mins >= 9 * 60 && mins < 21 * 60 + 30) ? '고민이 있나요? 같이 타로로 알아보아요.' : '';
+  if (!uploadText) return worryText;
+  if (!worryText) return uploadText;
+  const count = Number(localStorage.getItem('dongchimi-promo-count') || 0);
+  return count % 2 === 1 ? worryText : uploadText;
 }
 function maybeShowUploadAd() {
   try {
@@ -710,6 +715,7 @@ function maybeShowUploadAd() {
     const last = Number(localStorage.getItem(key) || 0);
     if (Date.now() - last < 30 * 60 * 1000) return;   // 30분에 한 번까지만
     localStorage.setItem(key, String(Date.now()));
+    localStorage.setItem('dongchimi-promo-count', String(Number(localStorage.getItem('dongchimi-promo-count') || 0) + 1));
     say(text, { ms: 8000, speak: false });
   } catch { /* 광고 말풍선은 실패해도 앱을 막지 않는다 */ }
 }

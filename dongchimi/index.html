@@ -1142,16 +1142,20 @@ footer{
     clearTimeout(bubbleTimer);
     bubbleTimer = setTimeout(function(){ bubble.classList.remove('show'); }, ms || 2600);
   }
-  /* 업로드 시간 광고: 오늘의 타로 아침 7시 전, 인스타그램·유튜브 밤 10시 전 저녁에만 가끔.
-     아침 7시·밤 10시가 지나면 그날 광고는 멈춘다. 입력 중·직접 누른 직후에는 띄우지 않는다. */
+  /* 업로드 시간 광고·고민 초대: 오늘의 타로 아침 7시 전, 인스타그램·유튜브 밤 10시 전 저녁에 가끔.
+     고민 초대 문구는 해결을 단정하지 않고 같이 보자는 초대 느낌으로만 쓰고, 업로드 광고와 번갈아 띄운다.
+     입력 중·직접 누른 직후에는 띄우지 않는다. 알람음 없이 말풍선만 보여 준다. */
   var uploadAdLastTouchAt = Date.now();
   document.addEventListener('pointerdown', function(){ uploadAdLastTouchAt = Date.now(); }, true);
   document.addEventListener('keydown', function(){ uploadAdLastTouchAt = Date.now(); }, true);
   function maybeShowUploadAd(){
     try {
-      var now = new Date(), mins = now.getHours() * 60 + now.getMinutes(), text = '';
-      if (mins >= 5 * 60 && mins < 7 * 60) text = '오늘의 타로는 아침 7시에 올라와요. 조금만 기다려 주세요.';
-      else if (mins >= 17 * 60 && mins < 22 * 60) text = '오늘 밤 10시, 인스타그램과 유튜브에서 카드 리딩이 올라와요.';
+      var now = new Date(), mins = now.getHours() * 60 + now.getMinutes(), text = '', uploadText = '';
+      if (mins >= 5 * 60 && mins < 7 * 60) uploadText = '오늘의 타로는 아침 7시에 올라와요. 조금만 기다려 주세요.';
+      else if (mins >= 17 * 60 && mins < 22 * 60) uploadText = '오늘 밤 10시, 인스타그램과 유튜브에서 카드 리딩이 올라와요.';
+      var worryText = (mins >= 9 * 60 && mins < 21 * 60 + 30) ? '고민이 있나요? 같이 타로로 알아보아요.' : '';
+      if (uploadText && worryText) text = Number(localStorage.getItem('dongchimi-promo-count') || 0) % 2 === 1 ? worryText : uploadText;
+      else text = uploadText || worryText;
       if (!text || document.hidden) return;
       if (Date.now() - uploadAdLastTouchAt < 60000) return;
       var ae = document.activeElement;
@@ -1159,6 +1163,7 @@ footer{
       var last = Number(localStorage.getItem('dongchimi-upload-ad-last') || 0);
       if (Date.now() - last < 30 * 60 * 1000) return;
       localStorage.setItem('dongchimi-upload-ad-last', String(Date.now()));
+      localStorage.setItem('dongchimi-promo-count', String(Number(localStorage.getItem('dongchimi-promo-count') || 0) + 1));
       say(text, 8000);
     } catch (e) { /* 광고는 실패해도 페이지를 막지 않는다 */ }
   }
