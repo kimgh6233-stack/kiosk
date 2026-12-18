@@ -695,11 +695,10 @@ function uploadAdText(now = new Date()) {
   let uploadText = '';
   if (mins >= 5 * 60 && mins < 7 * 60) uploadText = '오늘의 타로는 아침 7시에 올라와요. 조금만 기다려 주세요.';
   else if (mins >= 17 * 60 && mins < 22 * 60) uploadText = '오늘 밤 10시, 인스타그램과 유튜브에서 카드 리딩이 올라와요.';
-  const worryText = (mins >= 9 * 60 && mins < 21 * 60 + 30) ? '고민이 있나요? 같이 타로로 알아보아요.' : '';
-  if (!uploadText) return worryText;
-  if (!worryText) return uploadText;
-  const count = Number(localStorage.getItem('dongchimi-promo-count') || 0);
-  return count % 2 === 1 ? worryText : uploadText;
+  const worryText = (now.getDay() === 4 && mins >= 21 * 60 && mins < 22 * 60)
+    ? '고민이 있나요? 같이 타로로 알아보아요.' : '';
+  if (worryText) return worryText;   // 목요일 저녁 9시에는 고민 초대를 먼저 보여 준다
+  return uploadText;
 }
 function maybeShowUploadAd() {
   try {
