@@ -277,7 +277,7 @@
     '#luna-guide.lg-eat .lg-pet img{animation:lg-eat .42s ease-in-out 7}',
     '@keyframes lg-eat{0%,100%{transform:translateY(0) scale(1,1)}35%{transform:translateY(3px) scale(1.06,.9)}70%{transform:translateY(-2px) scale(.97,1.04)}}',
     '#luna-guide .lg-bowl{position:absolute;z-index:4;left:50%;bottom:8px;font-size:22px;line-height:1;opacity:0;pointer-events:none;transform:translateX(-50%);filter:drop-shadow(0 3px 8px rgba(0,0,0,.5))}',
-    '#luna-guide.lg-eat .lg-bowl{animation:lg-bowl 2.7s cubic-bezier(.3,.7,.4,1) forwards}',
+    '#luna-guide.lg-eat .lg-bowl{animation:lg-bowl 3.6s cubic-bezier(.3,.7,.4,1) forwards}',
     '@keyframes lg-bowl{0%{opacity:0;transform:translate(-50%,12px) scale(.55)}14%{opacity:1;transform:translate(-50%,0) scale(1.08)}28%{transform:translate(-50%,-1px) scale(1)}56%{opacity:1;transform:translate(-50%,0) scale(.74)}80%{opacity:.8;transform:translate(-50%,-1px) scale(.42)}100%{opacity:0;transform:translate(-50%,-8px) scale(.16)}}',
     '@media(prefers-reduced-motion:reduce){#luna-sheet{transition:none}.luna-spot{animation:none}}'
   ].join('\n');
@@ -2424,11 +2424,11 @@
     sparkle();
     say('냠냠, 맛있어요! 힘 났어요!', 3200, true);
     try { localStorage.setItem('luna.meal.' + ldayKey(new Date()) + '.' + slot, '1'); } catch (e) {}
-    setTimeout(function () { root.classList.remove('lg-eat'); }, 2900);
+    setTimeout(function () { root.classList.remove('lg-eat'); }, 3800);
     setTimeout(function () {
       say('잘 먹었어요! 이제 힘이 나요 💪', 2800, true);
       if (!busy && !sheetOpen && face === 'happy') setFace('idle');
-    }, 3400);
+    }, 4300);
   }
   if (mealBtn) {
     mealBtn.addEventListener('pointerdown', function (e) { e.stopPropagation(); });

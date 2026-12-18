@@ -123,7 +123,7 @@
     // 밥 먹기: 앞에 놓인 밥그릇이 점점 작아지며 사라진다
     ".bowl{position:absolute;left:50%;bottom:4%;font-size:27px;line-height:1;opacity:0;pointer-events:none;transform:translateX(-50%);" +
     "filter:drop-shadow(0 3px 6px rgba(30,45,38,.22))}" +
-    ".ai.eating .bowl{animation:bowlEat 2.7s cubic-bezier(.3,.7,.4,1) forwards}" +
+    ".ai.eating .bowl{animation:bowlEat 3.6s cubic-bezier(.3,.7,.4,1) forwards}" +
     "@keyframes bowlEat{0%{opacity:0;transform:translate(-50%,12px) scale(.55)}" +
     "14%{opacity:1;transform:translate(-50%,0) scale(1.08)}28%{transform:translate(-50%,-1px) scale(1)}" +
     "56%{opacity:1;transform:translate(-50%,0) scale(.74)}80%{opacity:.8;transform:translate(-50%,-1px) scale(.42)}" +
@@ -629,7 +629,7 @@
     var s = this.s, t = now(), self = this;
     this.hideMeal(true);
     s.tx = s.ty = null; s.vx = s.vy = 0; s.state = "rest"; s.until = t + 3600; s.face = "happy";
-    this._eatUntil = t + 2700;
+    this._eatUntil = t + 3600;
     this.ai.classList.add("eating");
     this.hearts(7);
     this.say("냠냠, 맛있어요! 힘 났어요!", 3200, "user");
@@ -642,7 +642,7 @@
       self.ai.classList.remove("eating");
       if (self.s.state === "rest" && self.s.face === "happy") { self.s.face = null; self.render(); }
       self.say(EAT_LINES[2], 2600, "user");
-    }, 3400);
+    }, 4400);
   };
 
   // ── 하품·앉아서 쉬기 ──
