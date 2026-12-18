@@ -1,7 +1,7 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
 import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, parseDailyChat, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, nearbyTransitUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=155';
 import { FACE_3D } from './faces3d.js?v=155';
-import { QUAD_FRAMES } from './quad.js?v=163';
+import { QUAD_FRAMES } from './quad.js?v=164';
 
 // 공통 대파 AI 모델: 루나와 은리는 같은 움직임·표정·자율 행동을 쓰고,
 // 대표 캐릭터는 루나(은결 고양이)·고유번호 000001이다.
@@ -443,15 +443,32 @@ function reversePenalty(dot, sinceMs) {
 // v163: 루나는 고양이라 이동할 때는 네 발로 걷고 뛰고, 도착해 안내·대화할 때는
 // 두 발로 서서 말한다. 네 발 박자는 이동한 거리로 넘겨 발이 땅에서 미끄러지지 않게 한다.
 let quadFrame = 0, quadDist = 0, quadLastX = null, quadLastY = null, petImageSig = '', quadBroken = false;
+let quadLastMovedAt = 0;
+function isStandaloneApp() {
+  try { return !!navigator.standalone || !!(window.matchMedia && matchMedia('(display-mode: standalone)').matches); }
+  catch { return false; }
+}
+function browserPreview() {
+  // v164: 링크로 연 브라우저 화면에서만 몸이 깨져 보였다. 홈 화면 앱 모습은 건드리지 않는다.
+  try { return !isStandaloneApp() && !document.body.classList.contains('screen-mode'); }
+  catch { return false; }
+}
 function quadMoving() {
   try {
-    return typeof st !== 'undefined' && !!st
-      && (st.mode === 'walk' || !!st.jump || (typeof blockTrip !== 'undefined' && !!blockTrip));
+    if (typeof st === 'undefined' || !st) return false;
+    if (st.jump || (typeof blockTrip !== 'undefined' && !!blockTrip)) return true;
+    if (st.mode !== 'walk') return false;
+    // 실제로 움직이는 중일 때만 네 발 그림을 쓴다. 멈춰 안내하는데 네 발 앞모습이
+    // 남아 있으면 몸·다리가 떨어져 깨진 것처럼 보인다.
+    return performance.now() - quadLastMovedAt < 420;
   } catch { return false; }
 }
 function quadImage() {
   if (quadBroken || !quadMoving()) return null;
   const pace = st.jump ? 2 : (st.pace || 0);
+  // v164: 브라우저 미리보기에서는 앞·뒤 네 발 그림의 몸통·다리가 갈라져 보여,
+  // 그 방향만 몸이 하나로 붙은 두 발 그림으로 보여 준다. 옆·45도는 네 발 교차 그대로다.
+  if (browserPreview() && (currentView === 'front' || currentView === 'back')) return null;
   let view = currentView, mirror = false;
   if (view === 'sideLeft') { view = 'sideRight'; mirror = true; }
   else if (view === 'front_left_45') { view = 'front_right_45'; mirror = true; }
@@ -489,6 +506,7 @@ function updateQuadFrame() {
   if (quadLastX === null) { quadLastX = st.x; quadLastY = st.y; }
   const moved = Math.hypot(st.x - quadLastX, st.y - quadLastY);
   quadLastX = st.x; quadLastY = st.y;
+  if (moved > 0.15) quadLastMovedAt = performance.now();
   if (quadMoving() && moved > 0 && moved < 40) {
     // 발 교차 박자를 속도가 아니라 이동 거리에 맞춘다. 가까우면 천천히,
     // 빠르게 뛸 때는 갤럽 그림이 그만큼 빨리 넘어가 발이 미끄러지지 않는다.
@@ -1748,7 +1766,13 @@ function tickFrame(now) {
   const lagTarget = clamp(-(st.vx || 0) * lagSpec.lag - tiltDeg * 0.22, -lagSpec.lagMax, lagSpec.lagMax);
   lagSkew += (lagTarget - lagSkew) * (1 - Math.exp(-7 * dt));
   lagSway += (swayX - lagSway) * (1 - Math.exp(-6 * dt));
-  setStyle(hop, 'transform', `translate3d(${(shiftX + lagSway * 0.35).toFixed(1)}px, ${(-lift * petScale).toFixed(1)}px, 0) rotate(${tiltDeg.toFixed(2)}deg) skewX(${lagSkew.toFixed(2)}deg) scale(${(sx * petScale).toFixed(4)}, ${(sy * petScale).toFixed(4)})`);
+  // v164: 브라우저 화면에서는 몸 눌림·비틀림을 절반 이하로 줄여 몸·다리·꼬리가
+  // 떨어져 보이지 않게 한다. 홈 화면 앱의 움직임은 그대로 둔다.
+  const bodyDamp = browserPreview() ? 0.35 : 1;
+  const drawSx = 1 + (sx - 1) * bodyDamp;
+  const drawSy = 1 + (sy - 1) * bodyDamp;
+  const drawSkew = lagSkew * bodyDamp;
+  setStyle(hop, 'transform', `translate3d(${(shiftX + lagSway * 0.35).toFixed(1)}px, ${(-lift * petScale).toFixed(1)}px, 0) rotate(${tiltDeg.toFixed(2)}deg) skewX(${drawSkew.toFixed(2)}deg) scale(${(drawSx * petScale).toFixed(4)}, ${(drawSy * petScale).toFixed(4)})`);
   if (petShadow) {
     const air = Math.max(0, Math.min(1, lift / 24));
     setStyle(petShadow, 'transform', `translateX(-50%) scale(${(1 - air * 0.34).toFixed(3)}, ${(1 - air * 0.22).toFixed(3)})`);
@@ -2670,6 +2694,15 @@ async function handle(text) {
       say('네, 왼쪽 발바닥이에요. 은결 000001이에요.', { ms: 3400 });
     }
     return;
+  }
+  // v164: 말·글로도 쓰담쓰담·밥 주기·피곤/휴식·오늘의 한마디를 알아듣는다.
+  if (!isNegatedCommand(text)) {
+    const careText = text.replace(/\s+/g, '');
+    const careKind = /쓰담|쓰다듬/.test(careText) ? 'stroke'
+      : /밥줘|밥주기|밥먹어|밥줄게/.test(careText) ? 'feed'
+      : /피곤|졸려|쉬어|휴식/.test(careText) && /루나|쉬|휴식|피곤/.test(careText) ? 'rest'
+      : /오늘의한마디|한마디해줘|한마디/.test(careText) ? 'line' : '';
+    if (careKind) { st.busy = false; carePet(careKind); return; }
   }
   // v132: 검색에 '설정'을 넣으면(말로 해도) 동치미 설정을 켠다.
   if (!isNegatedCommand(text) && /^(?:동치미\s*)?설정(?:창)?\s*(검색해\s*줘|검색|열어\s*줘|켜\s*줘|보여\s*줘|열어|켜|보여|으로\s*가\s*줘|가\s*줘)?$/.test(text.trim())) {
@@ -6208,12 +6241,56 @@ let petTapState = { count: 0, lastAt: 0, guardUntil: 0 };
 let singleTapTimer = null;
 let petTapHandledAt = 0;   // pointerup 에서 이미 센 누름 — 뒤따르는 click 으로 또 세지 않게
 let petGreetedAt = 0;      // "네! 말씀하세요"를 소리 내어 말한 시각 — 곧바로 오는 무음 안내가 덮지 않게
+// v164: 피클이 타로 웹 루나·제작소에 넣은 쓰담쓰담·밥 주기·피곤/휴식·오늘의 한마디를
+// 아이폰 동치미 루나에도 같은 방식으로 넣는다. 루나를 한 번 누르면 고를 수 있다.
+const CARE_LINES = [
+  '오늘도 한 걸음이면 충분해요. 루나가 옆에서 같이 걸을게요.',
+  '작은 걸음이 모이면 내일도 반짝반짝해요.',
+  '쉬어 가는 것도 앞으로 가는 거예요. 천천히 해요.',
+  '오늘의 달빛은 조용히 응원하는 빛이에요.',
+  '밥 잘 먹고, 물 한 모금 마시고, 어깨 한 번 펴 볼까요?',
+];
+function careHold(ms) {
+  holdPetStill(ms);
+  requestView('front');
+  placeStayUntil = Math.max(placeStayUntil, performance.now() + ms);
+}
+function carePet(kind) {
+  if (pending || picking || learning) return;
+  danceUntil = 0;
+  if (kind === 'stroke') {
+    careHold(3200); setFace('happy', 2800);
+    say('쓰담쓰담 고마워요. 하트가 몽글몽글 올라와요. 💛', { ms: 3200, speak: false });
+    return;
+  }
+  if (kind === 'feed') {
+    careHold(4200); setFace('happy', 3800);
+    say('🍚 밥 주셔서 고마워요. 냠냠, 밥그릇 비우는 중이에요.', { ms: 4200, speak: false });
+    return;
+  }
+  if (kind === 'rest') {
+    careHold(5200); setFace('sad', 4600);
+    st.act = { kind: 'yawn', dir: 1, t0: performance.now(), until: performance.now() + 2600 };
+    say('조금 피곤해요. zZ 잠깐 쉬었다가 다시 안내할게요.', { ms: 5200, speak: false });
+    return;
+  }
+  careHold(4200); setFace('happy', 3600);
+  const day = Math.floor(Date.now() / 86400000);
+  say('오늘의 한마디예요. ' + CARE_LINES[day % CARE_LINES.length], { ms: 5200, speak: false });
+}
 function reactPet() {
   danceUntil = 0;   // 눌렀다고 춤추지 않는다. 서서 반응만 한다
   if (pending || picking || learning) return;
-  const [line] = pickOne(TOUCH);
-  setFace('surprised', 900);   // 터치하면 놀람
-  if (Math.random() < 0.4) say(line, { ms: 1600, speak: false });
+  setFace('happy', 1400);
+  say('루나예요. 쓰담쓰담해 주실래요?', {
+    ms: 9000, speak: false,
+    actions: [
+      { label: '쓰담쓰담', run: () => carePet('stroke') },
+      { label: '🍚 밥 주기', run: () => carePet('feed') },
+      { label: '피곤/휴식', run: () => carePet('rest') },
+      { label: '오늘의 한마디', run: () => carePet('line') },
+    ],
+  });
 }
 // 한 번 눌렸을 때: 두 번째 탭이 오는 사이 은리가 걸어가 버리면 손가락이 빗나간다. 잠깐 그 자리에 세운다.
 function holdPetStill(ms = 700) {
