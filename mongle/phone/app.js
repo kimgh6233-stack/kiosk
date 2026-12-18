@@ -1689,35 +1689,8 @@ function placeBubble() {
     return;
   }
   bubble.classList.remove('fixed');
-  // v126: '저를 두 번 터치하고 말씀해 주세요' 안내 알약은 루나 몸 중심 바로 아래에
-  // 바짝 붙어 따라다닌다. 아래 자리가 없거나 빠른 기능 버튼 줄과 겹치면 머리 위에 바짝 붙인다.
-  // 떨어져 떠 있는 상자처럼 보이지 않게 꼬리가 몸을 가리킨다.
-  if (bubble.classList.contains('hint')) {
-    const sbH = stageBox();
-    const cxH = st.x - sbH.left + (st.pageOffsetX || 0) + W / 2;
-    const liftH = (st.liftVisual || 0) * petScaleNow();
-    const feetY = st.y - sbH.top + (st.pageOffsetY || 0) + H - liftH - 4;   // 그림 속 발 위치
-    const headY = st.y - sbH.top + (st.pageOffsetY || 0) - liftH + 2;
-    let quickTop = Infinity;
-    const qaH = document.getElementById('quick-actions');
-    if (qaH && getComputedStyle(qaH).display !== 'none') {
-      const qbH = qaH.getBoundingClientRect();
-      if (qbH.height > 0) quickTop = qbH.top - r.top - 6;
-    }
-    const belowTopH = feetY + 5;
-    const useBelow = belowTopH + bh <= Math.min(bottomLimit, quickTop);
-    const topH = useBelow ? belowTopH : clamp(headY - bh - 5, topLimit, Math.max(topLimit, bottomLimit - bh));
-    const leftH = clamp(cxH - bw / 2, leftLimit, rightLimit);
-    bubble.classList.toggle('below', useBelow);
-    bubble.classList.remove('side-left', 'side-right');
-    bubble.classList.toggle('edge-left', leftH <= leftLimit + 1 && cxH - bw / 2 < leftLimit);
-    bubble.classList.toggle('edge-right', leftH >= rightLimit - 1 && cxH - bw / 2 > rightLimit);
-    setStyle(bubble, 'left', Math.round(leftH) + 'px');
-    setStyle(bubble, 'top', Math.round(topH) + 'px');
-    const tailXH = clamp(cxH - leftH, 16, Math.max(16, bw - 16)) + 'px';
-    if (bubble.style.getPropertyValue('--tail-x') !== tailXH) bubble.style.setProperty('--tail-x', tailXH);
-    return;
-  }
+  // v129: '저를 두 번 터치하고 말씀해 주세요'도 '산책 중이에요'처럼 머리 옆 말풍선으로 붙는다.
+  // 아래 알약 자리에 떨어뜨리지 않으며, '무엇이든 물어보세요' 알약을 덮지 않는다.
   // 말풍선은 은리 쪽에 붙는다: 위 → 아래 → 옆 순으로 자리가 있는 쪽을 고르고,
   // 가장자리에서는 화면 안으로 접히며 꼬리가 은리 중심을 따라간다.
   const sbB = stageBox();
@@ -1740,7 +1713,14 @@ function placeBubble() {
   const fitsSideLeft = sideLeftLeft >= 8;
   // 폴더·독·검색·위젯을 오래 가리지 않게, 후보 자리 중 겹침이 가장 적은 쪽을 고른다.
   const prot = [...bubbleProtectedRects(r),
-    { left: visualLeft, top: visualTop, w: W * bScale, h: H * bScale }];   // 은리 얼굴도 가리지 않는다
+    { left: visualLeft, top: visualTop, w: W * bScale, h: H * bScale }];   // 루나 얼굴도 가리지 않는다
+  // v129: 안내 알약은 루나를 따라 움직이므로 캐시된 자리 말고 지금 자리로 다시 잰다.
+  // 말풍선이 알약을 덮으면 '무엇이든 물어보세요'가 가려지므로 겹침에 큰 벌점을 준다.
+  let pillRect = null;
+  if (guidePill && getComputedStyle(guidePill).display !== 'none') {
+    const gp = guidePill.getBoundingClientRect();
+    if (gp.height > 0) pillRect = { left: gp.left - r.left - 4, top: gp.top - r.top - 6, w: gp.width + 8, h: gp.height + 12 };
+  }
   const maxTop = Math.max(topLimit, bottomLimit - bh);
   const spots = [
     { kind: 'above', left: clamp(cx - bw / 2, leftLimit, rightLimit), top: clamp(aboveTop, topLimit, maxTop), w: bw, h: bh, fits: fitsAbove },
@@ -1756,11 +1736,14 @@ function placeBubble() {
   ];
   // 머리 옆을 먼저 고르고, 위·아래는 자리가 없을 때만 쓴다.
   const bias = { 'side-left': 0, 'side-right': 0, above: 5200, below: 11000 };
-  let chosen = spots.find((sp) => sp.kind === bubbleSpotLock) || spots[0], chosenScore = Infinity;
-  for (const sp of (bubbleSpotLock ? [] : spots)) {
+  const isHint = bubble.classList.contains('hint');
+  const usableSpots = isHint ? spots.filter((sp) => sp.kind !== 'below') : spots;
+  let chosen = usableSpots.find((sp) => sp.kind === bubbleSpotLock) || usableSpots[0], chosenScore = Infinity;
+  for (const sp of (bubbleSpotLock && usableSpots.some((s) => s.kind === bubbleSpotLock) ? [] : usableSpots)) {
     let overlap = 0;
     for (const r of prot) overlap += rectOverlapPx(sp, r);
-    const score = overlap * 6 + (bias[sp.kind] || 0) + (sp.fits ? 0 : 26000);
+    const pillOverlap = pillRect ? rectOverlapPx(sp, pillRect) : 0;
+    const score = overlap * 6 + pillOverlap * 60 + (bias[sp.kind] || 0) + (sp.fits ? 0 : 26000);
     if (score < chosenScore) { chosenScore = score; chosen = sp; }
   }
   bubbleSpotLock = chosen.kind;
