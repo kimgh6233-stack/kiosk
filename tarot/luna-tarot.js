@@ -149,7 +149,8 @@
     '@keyframes lg-crouch{0%{transform:translateY(0) scale(1,1)}55%{transform:translateY(7px) scale(1.04,.9)}100%{transform:translateY(2px) scale(1.01,.97)}}',
     '#luna-guide.lg-rise .lg-pet{animation:lg-rise .4s ease-out}',
     '@keyframes lg-rise{0%{transform:translateY(6px) scale(1.03,.92)}60%{transform:translateY(-3px) scale(.98,1.03)}100%{transform:translateY(0) scale(1,1)}}',
-    '#luna-guide.lg-quad-mode .lg-bubble{top:52px}',
+    '#luna-guide.lg-quad-mode .lg-bubble{bottom:124px}',
+    '#luna-guide.lg-quad-mode .lg-tail{bottom:119px}',
     '#luna-guide .lg-pet{transform-origin:50% 94%}',
     '#luna-guide .lg-pet img{transition:opacity .16s ease-out}',
     '@keyframes lg-breathe{0%,100%{transform:translateY(0) scale(1,1)}50%{transform:translateY(-3px) scale(1.015,.985)}}',
@@ -193,18 +194,15 @@
     '#luna-guide .lg-paw i{width:13px;height:13px;border-radius:50%;display:block;background:#DFBD69;box-shadow:0 -4px 0 -2px #DFBD69,-5px -1px 0 -2px #DFBD69,5px -1px 0 -2px #DFBD69}',
     '#luna-guide.lg-paw-show .lg-paw{display:inline-flex;animation:lg-paw .55s ease-out}',
     '@keyframes lg-paw{0%{opacity:0;transform:translateY(8px) rotate(-8deg)}100%{opacity:1;transform:translateY(0) rotate(0)}}',
-    '#luna-guide .lg-spark{position:absolute;left:50%;top:14%;width:8px;height:8px;margin-left:-4px;pointer-events:none;opacity:0}',
+    '#luna-guide .lg-spark{position:absolute;left:50%;top:42%;width:8px;height:8px;margin-left:-4px;pointer-events:none;opacity:0}',
     '#luna-guide.lg-sparkle .lg-spark{animation:lg-spark .9s ease-out}',
     '#luna-guide.lg-sparkle .lg-spark::before,#luna-guide.lg-sparkle .lg-spark::after{content:"";position:absolute;left:2px;top:-6px;width:2px;height:18px;border-radius:2px;background:linear-gradient(180deg,rgba(255,244,214,0),#F7E7BE,rgba(255,244,214,0))}',
     '#luna-guide.lg-sparkle .lg-spark::after{transform:rotate(90deg)}',
     '@keyframes lg-spark{0%{opacity:0;transform:scale(.4)}30%{opacity:1}100%{opacity:0;transform:scale(1.9)}}',
     /* 말풍선 */
-    '#luna-guide .lg-bubble{position:absolute;top:42px;right:calc(100% - 80px);width:max-content;max-width:min(56vw,208px);padding:7px 10px;border:1px solid rgba(223,189,105,.55);border-radius:14px 14px 4px 14px;background:rgba(9,11,24,.94);color:#f3e7cf;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-size:12px;line-height:1.5;letter-spacing:0;opacity:1;transform:translateY(0);transition:opacity .25s ease-out,transform .25s ease-out;pointer-events:auto;cursor:pointer;text-align:left;white-space:normal;word-break:keep-all;box-shadow:0 14px 30px -18px #000}',
-    '#luna-guide.lg-say .lg-bubble{opacity:1;transform:translateY(0)}',
-    '#luna-guide .lg-bubble::after{content:"";position:absolute;right:-6px;bottom:10px;width:10px;height:10px;background:inherit;border-right:1px solid rgba(223,189,105,.55);border-bottom:1px solid rgba(223,189,105,.55);transform:rotate(-45deg)}',
-    '#luna-guide.lg-bub-right .lg-bubble::after{right:auto;left:-6px;transform:rotate(135deg)}',
-    /* 블록 위에 높이 올라가 머리 위가 막히면 말풍선을 옆(왼쪽)으로 붙입니다 */
-    '#luna-guide.lg-bub-right .lg-bubble{right:auto;left:calc(100% - 80px);border-radius:14px 14px 14px 4px}',
+    '#luna-guide .lg-bubble{position:absolute;left:50%;bottom:120px;width:max-content;max-width:min(56vw,208px);padding:7px 10px;border:1px solid rgba(223,189,105,.55);border-radius:14px;background:rgba(9,11,24,.94);color:#f3e7cf;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-size:12px;line-height:1.5;letter-spacing:0;opacity:1;transform:translateX(calc(-50% + var(--lg-bub-dx,0px)));transition:opacity .25s ease-out,transform .25s ease-out;pointer-events:auto;cursor:pointer;text-align:left;white-space:normal;word-break:keep-all;box-shadow:0 14px 30px -18px #000}',
+    '#luna-guide.lg-say .lg-bubble{opacity:1;transform:translateX(calc(-50% + var(--lg-bub-dx,0px)))}',
+    '#luna-guide .lg-tail{position:absolute;z-index:2;left:50%;bottom:115px;width:10px;height:10px;background:rgba(9,11,24,.94);border-right:1px solid rgba(223,189,105,.55);border-bottom:1px solid rgba(223,189,105,.55);transform:translate(calc(-50% + var(--lg-bub-dx,0px)),0) rotate(45deg);pointer-events:none}',
     /* 루나 몸 중심 아래에 바짝 붙는 바로가기 알약 */
     '#luna-guide .lg-pill{position:absolute;z-index:4;left:50%;bottom:1px;transform:translateX(calc(-50% + var(--lg-pill-shift,0px)));width:max-content;max-width:calc(100vw - 16px);padding:5px 11px;border:1px solid rgba(223,189,105,.55);border-radius:999px;background:rgba(9,11,24,.94);color:#f3e7cf;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-size:11.5px;line-height:1.35;letter-spacing:0;white-space:nowrap;pointer-events:auto;cursor:pointer;box-shadow:0 10px 24px -14px #000;-webkit-tap-highlight-color:transparent}',
     '#luna-guide .lg-pill:active{border-color:rgba(223,189,105,.85);color:#F2DEA9}',
@@ -256,7 +254,7 @@
     '@keyframes lunaSpot{0%{box-shadow:0 0 0 0 rgba(223,189,105,.42)}100%{box-shadow:0 0 0 18px rgba(223,189,105,0)}}',
     '.lg-ripple{position:fixed;z-index:99989;width:18px;height:18px;margin:-9px 0 0 -9px;border:2px solid rgba(216,178,106,.95);border-radius:50%;pointer-events:none;animation:lg-ripple .5s ease-out forwards}',
     '@keyframes lg-ripple{from{transform:scale(.4);opacity:1}to{transform:scale(2.6);opacity:0}}',
-    '@media(max-width:759px){#luna-guide{right:4px;bottom:calc(54px + env(safe-area-inset-bottom));width:168px;height:168px}#luna-guide .lg-pet{left:50%;margin-left:-48px;right:auto;bottom:0;width:96px;height:100%}#luna-guide .lg-pet img{left:50%;right:auto;margin-left:-68px;width:136px;max-width:none;height:133px}#luna-guide .lg-bubble{top:40px;right:calc(100% - 76px);max-width:min(54vw,196px)}#luna-guide.lg-bub-right .lg-bubble{right:auto;left:calc(100% - 76px)}#luna-guide .lg-gait{width:118px;height:118px;margin-left:-59px;bottom:17px}#luna-guide.lg-quad-mode .lg-bubble{top:50px}}',
+    '@media(max-width:759px){#luna-guide{right:4px;bottom:calc(54px + env(safe-area-inset-bottom));width:168px;height:168px}#luna-guide .lg-pet{left:50%;margin-left:-48px;right:auto;bottom:0;width:96px;height:100%}#luna-guide .lg-pet img{left:50%;right:auto;margin-left:-68px;width:136px;max-width:none;height:133px}#luna-guide .lg-bubble{bottom:113px;max-width:min(54vw,196px)}#luna-guide .lg-tail{bottom:108px}#luna-guide .lg-gait{width:118px;height:118px;margin-left:-59px;bottom:17px}#luna-guide.lg-quad-mode .lg-bubble{bottom:118px}#luna-guide.lg-quad-mode .lg-tail{bottom:113px}}',
     /* 루나가 커진 만큼 모바일 하단 스크롤 문구가 캐릭터 뒤로 숨지 않게 오른쪽 여백 확보 */
     '@media(max-width:480px){.hero-foot{padding:0 214px 0 12px}}',
     /* 생활 리듬 (2026-12-18): 쓰담 하트 · 밥 주기 · 앉아서 쉬기 · 오늘의 한마디 */
@@ -264,11 +262,10 @@
     '#luna-guide .lg-fx b{position:absolute;bottom:44%;font-size:16px;line-height:1;opacity:0;filter:drop-shadow(0 2px 5px rgba(255,120,160,.55));animation:lg-fx 1.35s cubic-bezier(.2,.7,.3,1) forwards}',
     '#luna-guide .lg-fx b.s{font-size:13px;filter:drop-shadow(0 0 6px rgba(240,200,90,.9))}',
     '@keyframes lg-fx{0%{opacity:0;transform:translate(-50%,4px) scale(.35) rotate(-12deg)}16%{opacity:1;transform:translate(-50%,-8px) scale(1.18) rotate(6deg)}52%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--dx,0px)),-64px) scale(.92) rotate(var(--rot,12deg))}}',
-    '#luna-guide .lg-meal{position:absolute;z-index:5;left:2px;top:4px;display:none;padding:5px 10px;border:1px solid rgba(223,189,105,.62);border-radius:999px;background:rgba(9,11,24,.96);color:#F6E7C4;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-size:11.5px;line-height:1.2;letter-spacing:.01em;cursor:pointer;white-space:nowrap;pointer-events:auto;-webkit-tap-highlight-color:transparent;box-shadow:0 3px 12px rgba(0,0,0,.38)}',
+    '#luna-guide .lg-meal{position:absolute;z-index:5;left:auto;right:calc(100% + 2px);top:62px;display:none;padding:5px 10px;border:1px solid rgba(223,189,105,.62);border-radius:999px;background:rgba(9,11,24,.96);color:#F6E7C4;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-size:11.5px;line-height:1.2;letter-spacing:.01em;cursor:pointer;white-space:nowrap;pointer-events:auto;-webkit-tap-highlight-color:transparent;box-shadow:0 3px 12px rgba(0,0,0,.38)}',
     '#luna-guide.lg-meal-on .lg-meal{display:block;animation:lg-mealpop .34s ease-out}',
-    '#luna-guide.lg-meal-on .lg-bubble{top:32px}',
     '@keyframes lg-mealpop{0%{opacity:0;transform:translateY(5px) scale(.9)}100%{opacity:1;transform:none}}',
-    '#luna-guide .lg-zz{position:absolute;z-index:3;left:50%;top:-2px;width:34px;margin-left:-17px;text-align:center;pointer-events:none}',
+    '#luna-guide .lg-zz{position:absolute;z-index:3;left:auto;right:8px;top:58px;width:34px;text-align:center;pointer-events:none}',
     '#luna-guide .lg-zz i{display:block;font-style:normal;font:700 10px/1 Pretendard,-apple-system,sans-serif;color:#F2DEA9;letter-spacing:.04em;text-shadow:0 1px 6px rgba(9,11,24,.9);opacity:0}',
     '#luna-guide .lg-zz i:nth-child(2){font-size:13px;margin:-3px 0 0 12px;color:#FFEFC4}',
     '#luna-guide.lg-rest .lg-pet img{animation:lg-restbreath 4.4s ease-in-out infinite}',
@@ -294,6 +291,7 @@
   root.id = 'luna-guide';
   root.innerHTML =
     '<button type="button" class="lg-bubble" aria-label="루나 안내 열기">저를 두 번 터치하고 말씀해 주세요</button>' +
+    '<span class="lg-tail" aria-hidden="true"></span>' +
     '<button type="button" class="lg-pill" aria-label="루나 바로가기 안내 열기">• 바로가기 · 무엇을 도와드릴까요?</button>' +
     '<span class="lg-spark" aria-hidden="true"></span>' +
     '<span class="lg-fx" aria-hidden="true"></span>' +
@@ -351,22 +349,38 @@
   setFace('idle');
   Object.keys(FACES).forEach(function (k) { var p = new Image(); p.src = FACES[k]; });
 
-  /* 말풍선은 머리 옆에 붙이되, 양쪽 남은 공간을 재서 화면 밖으로 나가지 않게 합니다. */
+  /* 말풍선은 루나 머리(귀 끝) 바로 위 가운데에 붙이고, 화면 밖으로 나가면 좌우로만 밀어 넣습니다. */
+  var bubFit = null;   /* { baseLeft, rootW, vw, bw, dx } — 걷는 동안에도 좌우 보정을 따라가게 캐시 */
+  function slideBubble() {
+    if (!bubFit) return;
+    var center = bubFit.baseLeft + pos.x + bubFit.rootW / 2;
+    var left = center - bubFit.bw / 2;
+    var dx = 0;
+    if (left < 6) dx = 6 - left;
+    else if (left + bubFit.bw > bubFit.vw - 6) dx = (bubFit.vw - 6) - (left + bubFit.bw);
+    if (Math.abs(dx - bubFit.dx) > 0.3) {
+      bubFit.dx = dx;
+      root.style.setProperty('--lg-bub-dx', dx.toFixed(1) + 'px');
+    }
+  }
   function fitBubble() {
     var rr = root.getBoundingClientRect();
-    var edge = window.innerWidth <= 759 ? 76 : 80;   /* 머리 옆 말풍선 안쪽 모서리 자리 */
-    var leftSpace = rr.left + edge - 6;
-    var rightSpace = window.innerWidth - (rr.left + rr.width - edge) - 6;
+    var vw = window.innerWidth;
     bubble.style.maxWidth = '';
     var bw = bubble.offsetWidth || 0;
-    var toRight = bw > leftSpace && rightSpace > leftSpace;
-    root.classList.toggle('lg-bub-right', toRight);
-    var space = toRight ? rightSpace : leftSpace;
-    if (bw > space) bubble.style.maxWidth = Math.max(96, Math.floor(space)) + 'px';
+    var room = Math.max(96, vw - 12);
+    if (bw > room) { bubble.style.maxWidth = room + 'px'; bw = bubble.offsetWidth || 0; }
+    var center = rr.left + rr.width / 2;
+    bubFit = { baseLeft: rr.left - pos.x, rootW: rr.width, vw: vw, bw: bw, dx: 0 };
+    root.style.setProperty('--lg-bub-dx', '0px');
+    slideBubble();
+    /* 루나가 화면 맨 위에 있을 때 긴 말풍선 윗부분이 잘리지 않게 높이를 줄여 안에서 스크롤합니다. */
+    var br = bubble.getBoundingClientRect();
+    if (br.top < 6) bubble.style.setProperty('max-height', Math.max(34, Math.floor(br.bottom - 6)) + 'px', 'important');
+    else bubble.style.removeProperty('max-height');
     var pw = pill.offsetWidth || 0;
     if (pw) {
-      var center = rr.left + rr.width / 2;
-      var shift = Math.max(6 + pw / 2 - center, Math.min(window.innerWidth - 6 - pw / 2 - center, 0));
+      var shift = Math.max(6 + pw / 2 - center, Math.min(vw - 6 - pw / 2 - center, 0));
       root.style.setProperty('--lg-pill-shift', shift.toFixed(1) + 'px');
     }
   }
@@ -713,6 +727,7 @@
 
   function applyFramePos() {
     root.style.transform = 'translate(' + pos.x.toFixed(2) + 'px,' + pos.y.toFixed(2) + 'px)';
+    slideBubble();
   }
 
   function noteArrival(auto) {
@@ -1687,6 +1702,7 @@
   function applyPos(x, y) {
     pos = { x: x, y: y };
     root.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+    slideBubble();
   }
   function landFx() {                       /* 착지 반동 */
     root.classList.remove('lg-land');
