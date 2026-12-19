@@ -327,7 +327,7 @@ render();
     }
   },true);
   var style=document.createElement('style');
-  style.textContent='#luna-guide,#luna-guide *{touch-action:none!important;-webkit-user-drag:none;user-select:none}#luna-guide{cursor:grab}#luna-guide:active{cursor:grabbing}';
+  style.textContent='#luna-guide,#luna-guide *{touch-action:none!important;-webkit-user-drag:none;user-select:none}#luna-guide{cursor:grab;scale:.68;transform-origin:bottom right;z-index:30!important}#luna-guide:active{cursor:grabbing}#luna-guide .lg-pill{display:none!important}#luna-guide .lg-bubble{max-width:150px!important;font-size:12px!important;bottom:calc(100% + 6px)!important}';
   document.head.appendChild(style);
 
   /* 카드·버튼·입력 칸을 가릴 때만, 스크롤이 멈춘 뒤 왼쪽 아래로 부드럽게 비켜납니다 */
@@ -343,8 +343,8 @@ render();
       if(z.bottom<0||z.top>innerHeight||z.right<0||z.left>innerWidth)continue;
       var overlap=(rect.left+12)<z.right&&(rect.right-12)>z.left&&(rect.top+12)<z.bottom&&(rect.bottom-12)>z.top;
       if(overlap){
-        offX+=8-rect.left;
-        offY+=(innerHeight-104)-rect.bottom;
+        offX+=(innerWidth-rect.width-8)-rect.left;
+        offY+=(innerHeight-150)-rect.bottom;
         applyOff(true);
         avoidCooldownUntil=now+1600;
         return;
@@ -355,8 +355,9 @@ render();
     var r=root();if(!r||!card||drag)return;
     var rect=r.getBoundingClientRect(),z=card.getBoundingClientRect();
     if(!rect.width||!z.width)return;
-    var targetLeft=Math.max(4,Math.min(innerWidth-rect.width-4,z.left+z.width/2-rect.width/2));
-    var targetTop=Math.max(4,Math.min(innerHeight-rect.height-96,z.bottom-18));
+    var side=(z.left+z.width/2<innerWidth/2)?(z.right+2):(z.left-rect.width-2);
+    var targetLeft=Math.max(4,Math.min(innerWidth-rect.width-4,side));
+    var targetTop=Math.max(4,Math.min(innerHeight-rect.height-150,z.bottom-rect.height));
     offX+=targetLeft-rect.left;offY+=targetTop-rect.top;
     manualUntil=Date.now()+2600;avoidCooldownUntil=Date.now()+2600;
     r.style.setProperty('transition','translate .42s cubic-bezier(.2,.7,.25,1)','important');
@@ -370,7 +371,7 @@ render();
   document.addEventListener('focusin',function(e){
     if(e.target.matches&&e.target.matches('textarea,input'))setTimeout(avoidInteractive,120);
   });
-  setInterval(avoidInteractive,900);
+  setInterval(function(){var all=document.querySelectorAll('#luna-guide');for(var i=1;i<all.length;i++)all[i].remove();avoidInteractive();},900);
 })();
 </script>
 </body></html>
