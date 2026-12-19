@@ -105,7 +105,7 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
 
 <section>
 <div class="sec-head"><p class="idx">03 — PICK YOUR CARDS</p><h2>카드 뒷면 고르기</h2><span class="ko">누르면 뒤집혀요</span></div>
-<p class="sub">숨을 한 번 고르고, 손이 가는 카드를 눌러 주세요. 누른 카드가 오른쪽에서 왼쪽으로 뒤집히면서 앞면이 보여요.</p>
+<p class="sub">왼손을 카드 위에 5초 정도 올리고 신중하게 카드 한 장씩 뽑아 주세요. 누른 카드가 오른쪽에서 왼쪽으로 뒤집히면서 앞면이 보여요.</p>
 <p class="status" id="status"></p>
 <div class="grid" id="grid"></div>
 </section>
@@ -161,7 +161,7 @@ for(var i=1;i<=10;i++)(function(i){
         var go=function(){if(window.__lunaGoToCard)window.__lunaGoToCard(b);};
         go();setTimeout(go,120);
         clearTimeout(firstOpenTimer);
-        firstOpenTimer=setTimeout(function(){delete pendingFlip[i];render();},720);
+        firstOpenTimer=setTimeout(function(){delete pendingFlip[i];render();},520);
       }
     }
     else{statusEl.textContent=need+'장까지 고를 수 있어요. 바꾸려면 고른 카드를 다시 눌러 주세요.';return;}
@@ -359,7 +359,7 @@ render();
     var targetTop=Math.max(4,Math.min(innerHeight-rect.height-96,z.bottom-18));
     offX+=targetLeft-rect.left;offY+=targetTop-rect.top;
     manualUntil=Date.now()+2600;avoidCooldownUntil=Date.now()+2600;
-    r.style.setProperty('transition','translate .58s cubic-bezier(.2,.7,.25,1)','important');
+    r.style.setProperty('transition','translate .42s cubic-bezier(.2,.7,.25,1)','important');
     r.style.setProperty('translate',offX+'px '+offY+'px','important');
   };
   addEventListener('scroll',function(){
