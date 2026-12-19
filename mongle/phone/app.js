@@ -330,6 +330,16 @@ const store = {
       }).slice(-40);
   },
   set mem(v) { safeSet('mongle.mem', JSON.stringify((v || []).slice(-40))); },
+  // v187: 말로 저장한 장소·메모. 이 기기 안에만 저장하고 밖으로 보내지 않는다.
+  get savedPlaces() {
+    return readJSON('dongchimi.savedPlaces', [], isArr).filter(isObj)
+      .filter((x) => typeof x.label === 'string' && x.label.trim() && !isSensitiveText(x.label))
+      .map((x, i) => ({ id: typeof x.id === 'string' && x.id ? x.id.slice(0, 40) : `saved-${i}`,
+        label: x.label.slice(0, 80), at: clampNum(x.at, 0, Date.now() + 86400000, 0),
+        lat: Number.isFinite(finNum(x.lat)) ? finNum(x.lat) : null,
+        lng: Number.isFinite(finNum(x.lng)) ? finNum(x.lng) : null })).slice(-30);
+  },
+  set savedPlaces(v) { safeSet('dongchimi.savedPlaces', JSON.stringify((v || []).slice(-30))); },
   get last() {
     const v = readJSON('mongle.last', null, isObj);
     return v && typeof v.text === 'string' && v.text.trim() && !isSensitiveText(v.text)
@@ -2764,7 +2774,104 @@ const history = [];
 let editing = null; // 카톡 문장 고치는 중이면 {recipient}
 
 let cmdSeq = 0;   // 새 명령이 오면 늦게 도착한 이전 명령의 안내는 버림
-async function handle(text) {
+
+// ---------- v187: 듣고 → 화면 보고 → 표시하고 → 저장하고 → 실행하기 ----------
+// 방식만 참고한다. 동치미 화면 안에서 보이는 것만 읽고, 금융·민감 화면에서는 멈춘다.
+// 다른 앱 안쪽 화면은 아이폰 웹앱이 볼 수 없으므로, 볼 수 있다고 말하지 않는다.
+function screenSnapshot() {
+  const personal = personalAppsVisible();
+  const items = [];
+  if (openFolderState) {
+    const title = openFolderState.name || '폴더';
+    const labels = [...document.querySelectorAll('#folder-grid .folder-item')]
+      .map((el) => (el.getAttribute('aria-label') || '').trim()).filter(Boolean);
+    items.push(`${title} 폴더가 열려 있어요${personal && labels.length ? `: ${[...new Set(labels)].slice(0, 9).join(', ')}` : ''}`);
+  } else if (screenMode()) {
+    const names = Object.values(store.icons).filter((ic) => ic && !ic.away).map((ic) => ic.name).filter(Boolean);
+    items.push(personal && names.length
+      ? `홈 화면 사진에서 기억한 앱 ${names.length}개가 보여요: ${[...new Set(names)].slice(0, 9).join(', ')}`
+      : '홈 화면 사진과 폴더 자리들이 보여요. 공개 화면이라 실제 앱 이름은 가려져 있어요');
+  } else {
+    const labels = [...document.querySelectorAll('#default-home button')]
+      .filter((el) => el.offsetParent !== null)
+      .map((el) => (el.getAttribute('data-default-app') || el.textContent || '').trim()).filter(Boolean);
+    items.push(labels.length ? `기본 폴더와 앱이 보여요: ${[...new Set(labels)].slice(0, 9).join(', ')}` : '동치미 홈 화면이 보여요');
+  }
+  if (store.savedPlaces.length) items.push(`저장한 곳 ${store.savedPlaces.length}개: ${store.savedPlaces.slice(-3).map((x) => x.label).join(', ')}`);
+  return items;
+}
+function findOnScreen(name) {
+  const target = snapName(name);
+  if (!target) return null;
+  const key = iconFor(target);
+  if (key && store.icons[key] && !store.icons[key].away) {
+    const ic = store.icons[key];
+    return { name: ic.name, pt: { x: ic.x * innerWidth, y: ic.y * shotH() }, r: ic.r || 36 };
+  }
+  const els = [...document.querySelectorAll('#folder-grid .folder-item, #default-home button')];
+  for (const el of els) {
+    const label = (el.getAttribute('aria-label') || el.getAttribute('data-default-app') || el.textContent || '').trim();
+    if (label && normName(label) === normName(target) && el.offsetParent !== null) {
+      const rect = el.getBoundingClientRect();
+      return { name: label, pt: { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }, r: Math.max(rect.width, rect.height) / 2 };
+    }
+  }
+  return null;
+}
+async function markOnScreen(name) {
+  const found = findOnScreen(name);
+  st.busy = false;
+  if (!found) {
+    setFace('think', 2000);
+    say(`지금 동치미 화면에서는 '${name}'을 찾지 못했어요.\n다른 앱 안쪽 화면은 제가 볼 수 없어요. 홈 화면 사진을 넣거나 아이콘을 한 번 알려 주시면 다음부터 표시할 수 있어요.`, { ms: 6500, speak: false });
+    return;
+  }
+  setFace('happy', 1800);
+  showRing(found.pt, found.r);
+  ripple(found.pt.x, found.pt.y);
+  tapPulse(found.pt, found.r);
+  walkToGround(found.pt.x, Math.min(innerHeight - 90, found.pt.y + found.r + 46), true, true);
+  say(`여기예요. ${found.name}에 동그라미로 표시했어요.`, { ms: 3600 });
+  setTimeout(() => { if (!pending && !picking) showRing(null); }, 3600);
+}
+function savePlaceByVoice(rawLabel) {
+  const label = (rawLabel || '지금 있는 곳').replace(/^(눈앞의|앞에 있는|여기 있는)\s*/, '').trim().slice(0, 80) || '지금 있는 곳';
+  const finish = (pos) => {
+    const item = { id: `saved-${Date.now()}`, label, at: Date.now(),
+      lat: pos ? Math.round(pos.coords.latitude * 100000) / 100000 : null,
+      lng: pos ? Math.round(pos.coords.longitude * 100000) / 100000 : null };
+    store.savedPlaces = [...store.savedPlaces.filter((x) => normName(x.label) !== normName(label)), item];
+    st.busy = false;
+    setFace('happy', 2000);
+    say(pos
+      ? `${label}을 저장했어요. 내 위치도 함께 표시해 뒀어요. 이 기기 안에만 저장돼요.`
+      : `${label}을 저장했어요. 위치는 확인 안 됨이라 이름만 저장했어요. 이 기기 안에만 저장돼요.`, { ms: 5500, speak: false });
+  };
+  if (!navigator.geolocation) { finish(null); return; }
+  setFace('think');
+  say(`${label}을 저장할게요. 위치를 확인 중이에요.`, { ms: 3500, speak: false });
+  navigator.geolocation.getCurrentPosition(finish, () => finish(null),
+    { enableHighAccuracy: false, timeout: 6000, maximumAge: 60000 });
+}
+function showSavedPlaces() {
+  st.busy = false;
+  const list = store.savedPlaces;
+  if (!list.length) { say('아직 저장한 곳이 없어요. "스타벅스 저장해줘"처럼 말해 주세요.', { ms: 5000, speak: false }); return; }
+  setFace('happy', 1600);
+  say(`저장한 곳이에요.\n${list.slice(-8).map((x, i) => `${i + 1}. ${x.label}${x.lat != null ? ' · 위치 표시됨' : ' · 위치 확인 안 됨'}`).join('\n')}`, {
+    ms: 9000, speak: false,
+    actions: list.slice(-3).map((x) => ({ label: `${x.label} 지도`, run: () => {
+      hideBubble();
+      go(x.lat != null ? `https://map.naver.com/p/search/${encodeURIComponent(x.label)}?c=${x.lng},${x.lat},15,0,0,0,dh` : `https://map.naver.com/p/search/${encodeURIComponent(x.label)}`);
+    } })).concat([{ label: '닫기', run: () => hideBubble() }]),
+  });
+}
+// 여러 일을 한 번에 말하면 나눠서 순서대로 한다. 앱을 여는 일은 화면이 바뀌므로 마지막에 한다.
+function splitCompound(text) {
+  const parts = text.split(/\s*(?:그리고|그다음에|그 다음에|하고 나서|한 뒤에|한 다음에)\s*/).map((x) => x.trim()).filter(Boolean);
+  return parts.length >= 2 && parts.every((x) => x.length >= 2) ? parts : null;
+}
+async function handle(text, opts = {}) {
   disturbBlocks({ descend: false });   // 새 명령이 오면 등반을 멈추고 명령 이동이 먼저다
   closeKeyboard();
   cmdSeq += 1;
@@ -2801,6 +2908,33 @@ async function handle(text) {
   // 단, "은리 열어줘"(자기 앱 열기)는 이름을 떼지 않는다.
   if (!/^(?:루나|은리|몽글이|동치미)\s*(?:앱)?\s*(?:좀\s*)?(?:열어|켜|실행|틀어|보여)/.test(text)) {
     text = stripWakePrefix(text, petName());
+  }
+  // v187: 여러 일을 한 번에 말하면 계획해서 순서대로 실행한다(앱 열기는 마지막).
+  if (!opts.compound) {
+    const parts = splitCompound(text);
+    if (parts && !isNegatedCommand(text)) {
+      const opens = parts.filter((x) => /(열어|켜|실행|들어가)/.test(x));
+      const ordered = [...parts.filter((x) => !opens.includes(x)), ...opens];
+      say(`${ordered.length}가지 일을 순서대로 할게요.`, { ms: 2200, speak: false });
+      for (const part of ordered) { await wait(650); await handle(part, { compound: true }); }
+      return;
+    }
+  }
+  // v187: 화면 보기·표시·저장. 민감 화면에서는 읽지도 표시하지도 않는다.
+  if (!isNegatedCommand(text) && !sensitiveFolderOpen()) {
+    const flat = text.replace(/\s+/g, '');
+    if (/(화면에뭐있|화면뭐보여|지금화면봐|화면봐줘|뭐가보여|화면읽어)/.test(flat)) {
+      st.busy = false; setFace('listen', 1600);
+      say(`지금 화면을 봤어요.\n${screenSnapshot().join('\n')}`, { ms: 8000, speak: false });
+      return;
+    }
+    if (/(저장한거보여|저장한곳보여|저장목록|저장한거뭐)/.test(flat)) { showSavedPlaces(); return; }
+    const saveMatch = text.match(/^(?:눈앞의\s*)?(.+?)\s*(?:을|를)?\s*(?:저장해\s*줘|저장해\s*주세요|저장해|기억해\s*줘)$/)
+      || (/^(여기|내 위치|지금 위치)\s*(?:를)?\s*저장/.test(text) ? [text, '지금 있는 곳'] : null);
+    if (saveMatch && !/(기억|메모)/.test(saveMatch[1])) { savePlaceByVoice(saveMatch[1]); return; }
+    if (/내\s*위치.*(표시|보여|어디|저장)/.test(text)) { savePlaceByVoice('내 위치'); return; }
+    const markMatch = text.match(/^(.+?)\s*(?:에)?\s*(?:동그라미\s*(?:쳐|표시해)\s*줘|표시해\s*줘|어디\s*(?:있어|야)\??)$/);
+    if (markMatch) { await markOnScreen(markMatch[1].replace(/(앱|어플)$/, '').trim()); return; }
   }
   // "발바닥 보여 줘": 왼쪽 발바닥 고유번호(은결 000001)를 보여 준다.
   // 금융·결제·비밀번호 폴더와 숨은 상태에서는 실행하지 않는다.
@@ -3635,7 +3769,7 @@ function run(cmd, reply) {
     case 'help': {
       if (!featureEnabled(DAEPA_SURFACE, 'companion')) { done(); break; }
       setFace('happy', 2000);
-      say('이렇게 말해 보세요.\n· "카톡 열어줘" 앱 열기\n· "5분 뒤에 알려줘" 타이머\n· "교통 안내" 현재 위치 근처 버스·지하철\n· "검색" 버튼을 눌러 자판으로 맛집처럼 원하는 것 검색\n· "이리 와", "비켜줘", "웃어줘"\n· "응원해줘", "춤춰줘", "여기 있어줘"\n· "명언 해줘", "농담 해줘", "퀴즈 내줘", "수수께끼 내줘"\n· "뽀모도로 시작해줘", "칭찬해줘", "물 마시기"\n· "뉴욕 지금 몇 시야", "올해 몇 일 남았어"\n말로 하려면 저를 두 번 눌러 주세요. 이름 호출은 설정에서 켤 수 있어요.', { ms: 9000, speak: false });
+      say('이렇게 말해 보세요.\n· "카톡 열어줘" 앱 열기\n· "화면에 뭐 있어?" 화면 보기 · "카카오톡 표시해줘" 동그라미 표시\n· "스타벅스 저장해줘" 저장 · "저장한 거 보여줘"\n· "타이머 맞추고 카톡 열어줘" 순서대로 실행\n· "5분 뒤에 알려줘" 타이머\n· "교통 안내" 현재 위치 근처 버스·지하철\n· "검색" 버튼을 눌러 자판으로 맛집처럼 원하는 것 검색\n· "이리 와", "비켜줘", "웃어줘"\n· "응원해줘", "춤춰줘", "여기 있어줘"\n· "명언 해줘", "농담 해줘", "퀴즈 내줘", "수수께끼 내줘"\n· "뽀모도로 시작해줘", "칭찬해줘", "물 마시기"\n· "뉴욕 지금 몇 시야", "올해 몇 일 남았어"\n말로 하려면 저를 두 번 눌러 주세요. 이름 호출은 설정에서 켤 수 있어요.', { ms: 9000, speak: false });
       done();
       break;
     }
