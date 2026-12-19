@@ -1,6 +1,6 @@
 {
   "company": "pasesip",
-  "updated": "2026-12-18b",
+  "updated": "2026-12-19a",
   "note": "대파 AI 공개 등록부 (제작: 클라우드). 고유번호는 이 파일과 캐릭터 어디에도 없다. 대파 AI와 고유번호의 짝은 서버 통제실에서 뮤즈가 기억하고 관리한다. id는 링크용 이름이다. 번호는 그림 속에 보이지 않게 새겨져 있고, 숨김 열쇠 없이는 읽을 수 없다.",
   "grades": {
     "유결": {
@@ -9,6 +9,12 @@
       "ink": "#F7F3EA",
       "probability": null,
       "assignable": false
+    },
+    "메결": {
+      "label": "서버 관리자",
+      "color": "#F6C98A",
+      "ink": "#3A2A12",
+      "probability": 0.00000000001
     },
     "은결": {
       "color": "#BFEFFF",
@@ -63,6 +69,28 @@
       "canvas": 512,
       "todo": "웃는 그림 원본이 발끝에서 잘려 빼 둠. 전신 원본 받으면 다시 넣기",
       "shadowW": 0.549
+    },
+    {
+      "id": "dongchimi",
+      "name": "동치미",
+      "josa": "야",
+      "grade": "메결",
+      "animal": "토끼",
+      "gait": "hop",
+      "role": "서버 관리자 · 동치미 앱 마스코트",
+      "assigned": "동치미 앱 · 공식 사이트",
+      "status": "배정됨",
+      "dir": "assets/dongchimi/",
+      "sprites": {
+        "front": "front.webp",
+        "back": "back.webp",
+        "left": "left.webp",
+        "right": "right.webp"
+      },
+      "scale": 1.0,
+      "voice": "동치미",
+      "canvas": 512,
+      "shadowW": 0.2617
     },
     {
       "id": "luna",
