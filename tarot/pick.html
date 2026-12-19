@@ -73,7 +73,8 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
 <p class="brand">Animal Tarot · Seoul</p>
 <h1>오늘 밤, 당신의 마음을 읽는<span class="gold">수호 동물을 골라 주세요</span></h1>
 <p>질문 하나를 적고 카드 뒷면을 고르면, 고른 카드가 무엇인지 바로 확인하고 크몽 메시지로 보낼 수 있어요. 루나가 옆에서 안내해요. 거슬리면 루나를 잡고 옮겨 주세요.</p>
-<p class="meta">크몽 안전결제 · 24시간 안에 크몽 메시지로 리딩 도착</p>
+<p class="meta">테스트용 화면이에요 · 실제 결제와 이메일 발송은 자동으로 되지 않아요</p>
+<p class="note" style="max-width:560px;margin:14px auto 0">크몽 정책상 거래 전에 이메일 같은 외부 연락처를 주고받는 것은 위험할 수 있어요. 이 화면은 흐름을 해보는 테스트용이고, 실제 답변은 크몽 메시지 안에서만 보내요.</p>
 </header>
 
 <section>
@@ -89,7 +90,7 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
 <section>
 <div class="sec-head"><p class="idx">02 — YOUR QUESTION</p><h2>질문 하나 적기</h2><span class="ko">하나만 적어 주세요</span></div>
 <textarea id="q" placeholder="예: 그 사람이 지금 저를 어떻게 생각하는지 궁금해요."></textarea>
-<p class="note">카드 번호·계좌 비밀번호·인증번호·주민등록번호·전화번호·이메일은 적지 말아 주세요. 적은 내용은 이 화면에만 있고 저장하거나 보내지 않아요.</p>
+<p class="note">카드 번호·계좌 비밀번호·인증번호·주민등록번호·전화번호는 적지 말아 주세요. 적은 내용은 이 화면에만 있고 저장하거나 보내지 않아요.</p>
 </section>
 
 <section>
@@ -99,27 +100,38 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
 <div class="grid" id="grid"></div>
 </section>
 
+<section>
+<div class="sec-head"><p class="idx">04 — TEST EMAIL</p><h2>이메일 주소 적기 (테스트용)</h2><span class="ko">저장하지 않아요</span></div>
+<input id="email" type="email" autocomplete="email" placeholder="예: test@example.com" style="position:relative;z-index:2;width:100%;border-radius:18px;border:1px solid var(--line);background:rgba(5,20,20,.55);color:var(--cream);padding:16px;font:inherit">
+<p class="note">테스트용이라 이메일이 실제로 발송되거나 저장되지 않아요. 크몽 정책상 거래 전 외부 연락처 공유는 위험할 수 있어, 실제 운영에서는 크몽 메시지 안에서만 답해요.</p>
+</section>
+
 <section id="revealSec" hidden>
-<div class="sec-head"><p class="idx">04 — YOUR CARDS</p><h2>고른 카드 확인하기</h2><span class="ko">맞게 골랐는지 봐 주세요</span></div>
+<div class="sec-head"><p class="idx">05 — YOUR CARDS</p><h2>고른 카드 확인하기</h2><span class="ko">맞게 골랐는지 봐 주세요</span></div>
 <p class="sub">고르신 카드예요. 리딩 답변에도 이 카드 이름과 번호가 그대로 적혀 오니, 맞게 골랐는지 확인해 주세요.</p>
 <div class="reveal" id="reveal"></div>
 </section>
 
 <section>
-<div class="sec-head"><p class="idx">05 — SEND TO KMONG</p><h2>크몽 메시지로 보내기</h2><span class="ko">복사 한 번이면 돼요</span></div>
+<div class="sec-head"><p class="idx">06 — KMONG THEN EMAIL TEST</p><h2>크몽 결제 뒤 이메일 테스트</h2><span class="ko">실제 발송 아님</span></div>
 <div class="out" id="out"></div>
-<p class="note">이메일로 바로 보내지 않는 이유: 크몽 정책상 거래 전에 이메일 같은 외부 연락처를 주고받는 것은 위험할 수 있어요. 그래서 답변은 크몽 메시지 안에서만 보내 드려요. 아래 버튼 한 번이면 주문 문장이 복사되고, 크몽 메시지에 붙여 넣기만 하면 돼요.</p>
+<p class="note">순서: 아래 버튼으로 크몽 결제 화면에 다녀온 뒤, 이 화면으로 돌아와 “결제했어요 (테스트)”를 눌러 보세요. 이메일 미리보기가 만들어져요. 실제 이메일은 자동으로 보내지 않아요.</p>
+<div style="display:flex;gap:10px;flex-wrap:wrap;position:relative;z-index:2">
+<button id="paidTest" disabled style="flex:1;min-width:180px;padding:15px;border-radius:999px;border:1px solid var(--line);background:rgba(247,240,226,.12);color:var(--cream);font-weight:800">결제했어요 (테스트)</button>
+<button id="mailDraft" disabled style="flex:1;min-width:180px;padding:15px;border-radius:999px;border:1px solid var(--line);background:rgba(247,240,226,.12);color:var(--cream);font-weight:800">이메일 미리보기 열기</button>
+</div>
+<div class="out" id="mailOut" style="margin-top:14px">크몽에 다녀온 뒤 “결제했어요 (테스트)”를 누르면, 고른 카드와 질문이 들어간 이메일 미리보기가 여기에 떠요.</div>
 <p class="note">※ 재미로 보는 타로예요. 의료·법률·투자 조언이 아니에요.</p>
 </section>
 </main>
 <div class="bar"><div class="inner">
-<button class="copy" id="copy" disabled>주문 문장 복사하기</button>
-<p class="hint">복사한 뒤 크몽 메시지에 붙여 넣어 보내 주세요.</p>
+<button class="copy" id="copy" disabled>크몽 결제하러 가기 (테스트)</button>
+<p class="hint">질문·카드·이메일을 넣으면 크몽으로 넘어가요.</p>
 </div></div>
 <script>
 var NAMES={1:'하얀 늑대',2:'붉은 판다',3:'하얀 백조',4:'황금 올빼미',5:'은여우',6:'황금 사슴',7:'검은 표범',8:'하얀 토끼',9:'플라밍고',10:'공작'};
 var need=3, picked=[];
-var grid=document.getElementById('grid'),statusEl=document.getElementById('status'),out=document.getElementById('out'),copy=document.getElementById('copy'),q=document.getElementById('q'),reveal=document.getElementById('reveal'),revealSec=document.getElementById('revealSec');
+var grid=document.getElementById('grid'),statusEl=document.getElementById('status'),out=document.getElementById('out'),copy=document.getElementById('copy'),q=document.getElementById('q'),email=document.getElementById('email'),paidTest=document.getElementById('paidTest'),mailDraft=document.getElementById('mailDraft'),mailOut=document.getElementById('mailOut'),reveal=document.getElementById('reveal'),revealSec=document.getElementById('revealSec');
 for(var i=1;i<=10;i++)(function(i){
   var b=document.createElement('button');b.className='card';b.type='button';b.dataset.n=i;
   b.setAttribute('aria-pressed','false');b.setAttribute('aria-label',i+'번 카드 뒷면');
@@ -139,7 +151,7 @@ document.querySelectorAll('.plan').forEach(function(b){b.onclick=function(){
   document.querySelectorAll('.plan').forEach(function(x){x.setAttribute('aria-pressed',x===b?'true':'false');});
   render();
 };});
-q.addEventListener('input',render);
+q.addEventListener('input',render);email.addEventListener('input',render);
 function render(){
   document.querySelectorAll('.card').forEach(function(c){var idx=picked.indexOf(+c.dataset.n);c.setAttribute('aria-pressed',idx>=0?'true':'false');c.classList.toggle('flipped',idx>=0);c.querySelector('.order').textContent=idx>=0?(idx+1)+'번째':'';c.setAttribute('aria-label',c.dataset.n+'번 카드 '+(idx>=0?NAMES[+c.dataset.n]+' 골랐어요':'뒷면'));});
   statusEl.textContent=picked.length+' / '+need+'장 골랐어요'+(picked.length?' · 고른 순서: '+picked.join(', '):'');
@@ -149,24 +161,29 @@ function render(){
       :'<div class="face"><span class="no">'+n+'번</span><span class="name">'+NAMES[n]+'</span></div>';
     return '<figure>'+front+'<figcaption>'+(idx+1)+'번째 · <b>'+n+'번 '+NAMES[n]+'</b></figcaption></figure>';
   }).join('');
-  var question=q.value.trim(),ready=question&&picked.length===need;
+  var question=q.value.trim(),mail=email.value.trim(),mailOk=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail),ready=question&&picked.length===need&&mailOk;
   out.textContent=ready?
     '안녕하세요. '+need+'장 리딩 신청합니다.\n질문: '+question+'\n고른 카드: '+picked.map(function(n){return n+'번 '+NAMES[n];}).join(', ')+'\n잘 부탁드립니다.':
-    '장수와 질문, 카드 '+need+'장을 모두 고르면 주문 문장이 만들어져요.';
+    '장수·질문·카드 '+need+'장·이메일 주소를 모두 넣으면 크몽으로 넘어갈 수 있어요. (테스트용)'
   copy.disabled=!ready;
-  if(!ready)copy.textContent='주문 문장 복사하기';
+  copy.textContent=ready?'크몽 결제하러 가기 (테스트)':'질문·카드·이메일을 넣어 주세요';paidTest.disabled=!ready;if(!ready){mailDraft.disabled=true;}
 }
 copy.onclick=function(){
-  function done(){copy.textContent='복사했어요. 크몽 메시지에 붙여 넣어 주세요.';}
-  if(navigator.clipboard&&navigator.clipboard.writeText){
-    navigator.clipboard.writeText(out.textContent).then(done,function(){fallback();});
-  }else fallback();
-  function fallback(){
-    var ta=document.createElement('textarea');ta.value=out.textContent;document.body.appendChild(ta);
-    ta.select();try{document.execCommand('copy');done();}catch(e){copy.textContent='복사가 안 됐어요. 위 문장을 길게 눌러 복사해 주세요.';}
-    ta.remove();
-  }
+  var text=out.textContent;
+  function go(){window.open('https://kmong.com/gig/906411','_blank','noopener');copy.textContent='크몽에 다녀왔으면 아래 결제했어요를 눌러 주세요';}
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(go,go);}else go();
 };
+paidTest.onclick=function(){
+  var question=q.value.trim(),mail=email.value.trim();
+  mailOut.textContent='[테스트 이메일 미리보기 · 실제 발송 아님]\n받는 사람: '+mail+'\n제목: kingcarrot타로 '+need+'장 리딩이 도착했어요\n\n안녕하세요. 남겨 주신 질문과 고르신 카드로 읽어 드릴게요.\n질문: '+question+'\n고른 카드: '+picked.map(function(n){return n+'번 '+NAMES[n];}).join(', ')+'\n\n(여기에 카드별 리딩 답변이 들어가요.)\n\n※ 재미로 보는 타로예요. 의료·법률·투자 조언이 아니에요.';
+  mailDraft.disabled=false;
+};
+mailDraft.onclick=function(){
+  var subject=encodeURIComponent('kingcarrot타로 '+need+'장 리딩이 도착했어요');
+  var body=encodeURIComponent(mailOut.textContent);
+  location.href='mailto:'+encodeURIComponent(email.value.trim())+'?subject='+subject+'&body='+body;
+};
+(function(){var plan=new URLSearchParams(location.search).get('plan');if(['1','3','5'].indexOf(plan)>=0){document.querySelector('.plan[data-n="'+plan+'"]').click();}})();
 render();
 </script>
 <script src="luna-tarot.js" defer></script>
