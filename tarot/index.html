@@ -1525,24 +1525,25 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
   var offX=0,offY=0,drag=null,suppressUntil=0;
   function root(){return document.getElementById('luna-guide');}
   function applyOff(){var r=root();if(r)r.style.setProperty('translate',offX+'px '+offY+'px','important');}
-  setInterval(applyOff,500);
   document.addEventListener('pointerdown',function(e){
     var r=root();if(!r||!r.contains(e.target))return;
     if(e.target.closest&&e.target.closest('button,a,.lg-bubble,#luna-ask'))return;
-    drag={id:e.pointerId,sx:e.clientX,sy:e.clientY,ox:offX,oy:offY,moved:false};
+    var rect=r.getBoundingClientRect();
+    drag={id:e.pointerId,sx:e.clientX,sy:e.clientY,ox:offX,oy:offY,moved:false,left:rect.left,top:rect.top,width:rect.width,height:rect.height};
     try{r.setPointerCapture(e.pointerId);}catch(_){}
   },true);
   document.addEventListener('pointermove',function(e){
     if(!drag||e.pointerId!==drag.id)return;
     var dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;
     if(!drag.moved&&Math.hypot(dx,dy)<6)return;
-    drag.moved=true;offX=drag.ox+dx;offY=drag.oy+dy;applyOff();
-    var r=root(),rect=r.getBoundingClientRect();
-    if(rect.left<4)offX+=4-rect.left;
-    if(rect.right>innerWidth-4)offX-=rect.right-(innerWidth-4);
-    if(rect.top<4)offY+=4-rect.top;
-    if(rect.bottom>innerHeight-4)offY-=rect.bottom-(innerHeight-4);
-    applyOff();e.preventDefault();e.stopPropagation();
+    drag.moved=true;offX=drag.ox+dx;offY=drag.oy+dy;
+    var left=drag.left+dx,top=drag.top+dy;
+    if(left<4)offX+=4-left;
+    if(left+drag.width>innerWidth-4)offX-=(left+drag.width)-(innerWidth-4);
+    if(top<4)offY+=4-top;
+    if(top+drag.height>innerHeight-4)offY-=(top+drag.height)-(innerHeight-4);
+    if(!drag.frame)drag.frame=requestAnimationFrame(function(){if(drag)drag.frame=0;applyOff();});
+    e.preventDefault();e.stopPropagation();
   },{capture:true,passive:false});
   function end(e){if(!drag||e.pointerId!==drag.id)return;if(drag.moved){suppressUntil=Date.now()+500;e.preventDefault();e.stopPropagation();}drag=null;}
   document.addEventListener('pointerup',end,true);
