@@ -265,11 +265,12 @@
     ai.addEventListener("dblclick", function (e) { e.preventDefault(); });
     this._any = function () { self.touched(); };
     ["pointerdown", "keydown", "wheel", "touchstart"].forEach(function (ev) { window.addEventListener(ev, self._any, { passive: true }); });
-    this._resize = function () { self.clamp(); };
+    this._resize = function () { self.measureTop(); self.clamp(); };
     window.addEventListener("resize", this._resize);
     this._vis = function () { if (document.hidden) self.stopSolo(); };
     document.addEventListener("visibilitychange", this._vis);
 
+    this.measureTop();
     this.render();
     var tick = function () { if (!self.dead) { self.step(); requestAnimationFrame(tick); } };
     requestAnimationFrame(tick);
@@ -809,10 +810,26 @@
   Daepa.prototype.clamp = function () {
     var s = this.s, vw = this.vw(), vh = this.vh();
     var padX = this.box ? 10 : 20;
-    var padTop = this.box ? 44 : 68;
+    var padTop = this.box ? 44 : (this._topPad || 68);
     var padBot = this.box ? 12 : 20;
+    var maxY = vh - this.H - padBot;
+    if (padTop > maxY) padTop = Math.max(68, maxY);
     s.x = Math.max(padX, Math.min(s.x, vw - this.W - padX));
-    s.y = Math.max(padTop, Math.min(s.y, vh - this.H - padBot));
+    s.y = Math.max(padTop, Math.min(s.y, maxY));
+  };
+
+  // 페이지 머리글(제목·안내문) 위로 올라가 말풍선이 글자를 덮지 않게, 머리글 아래부터만 돌아다닌다
+  Daepa.prototype.measureTop = function () {
+    if (this.box) { this._topPad = 44; return; }
+    var pad = 68;
+    try {
+      var hs = document.querySelectorAll("header");
+      for (var i = 0; i < hs.length; i++) {
+        var r = hs[i].getBoundingClientRect();
+        if (r.height > 0 && r.bottom > 0 && r.bottom < this.vh() * 0.6) pad = Math.max(pad, Math.round(r.bottom) + 44);   // 말풍선(위 8px+높이 33px)까지 머리글 아래로
+      }
+    } catch (e) {}
+    this._topPad = pad;
   };
 
   // 목적지로 갈 때 곧게 가지 않고 살짝 휘어 가도록 중간 지점을 하나 둔다
@@ -924,6 +941,8 @@
 
     // 생활 리듬: 5초에 한 번만 본다 (식사 시간·휴식·오늘의 한마디)
     if (t - (this._lifeAt || 0) > 5000) { this._lifeAt = t; this.lifeTick(); }
+    // 머리글 아래 경계는 가끔 다시 잰다 (글꼴 불러오기·화면 회전으로 높이가 바뀔 수 있음)
+    if (t - (this._topAt || 0) > 2000) { this._topAt = t; this.measureTop(); }
 
     // 맥락 추론: 1초에 한 번 페이지·시간·머문 시간을 읽어 말을 건다
     if (t - this._thinkAt > 900) { this._thinkAt = t; this.think(); }
@@ -936,7 +955,7 @@
     if (r < 0.5) {
       var reach = Math.max(120, Math.min(vw, vh) * 0.45), ang = Math.random() * Math.PI * 2, dist = reach * (0.4 + Math.random() * 0.6);
       var x = Math.max(8, Math.min(vw - this.W - 8, s.x + Math.cos(ang) * dist));
-      var y = Math.max(60, Math.min(vh - this.H - 20, s.y + Math.sin(ang) * dist));
+      var y = Math.max((this._topPad || 68) + 4, Math.min(vh - this.H - 20, s.y + Math.sin(ang) * dist));
       this.go(x, y);
     } else if (r < 0.78) {
       // 두리번: 한쪽을 보고 → 반대쪽 → 다시 앞
