@@ -121,21 +121,21 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
 <div class="reveal" id="reveal"></div>
 </section>
 
-<section>
+<section id="sendSec">
 <div class="sec-head"><p class="idx">06 — KMONG THEN EMAIL TEST</p><h2>크몽 결제 뒤 이메일 테스트</h2><span class="ko">실제 발송 아님</span></div>
 <div class="out" id="out"></div>
-<p class="note">순서: 아래 버튼으로 크몽 결제 화면에 다녀온 뒤, 이 화면으로 돌아와 “결제했어요 (테스트)”를 눌러 보세요. 이메일 미리보기가 만들어져요. 실제 이메일은 자동으로 보내지 않아요.</p>
+<p class="note">순서: 질문·카드·이메일을 넣고 아래 “보내기 테스트로 가기”를 누르면 여기로 와요. “결제했어요 (테스트)”를 누르면 이메일 미리보기가 만들어지고, “이메일로 보내기 (테스트)”로 메일 앱에서 보낼 수 있어요. 실제 결제는 일어나지 않아요.</p>
 <div style="display:flex;gap:10px;flex-wrap:wrap;position:relative;z-index:2">
-<button id="paidTest" disabled style="flex:1;min-width:180px;padding:15px;border-radius:999px;border:1px solid var(--line);background:rgba(247,240,226,.12);color:var(--cream);font-weight:800">결제했어요 (테스트)</button>
-<button id="mailDraft" disabled style="flex:1;min-width:180px;padding:15px;border-radius:999px;border:1px solid var(--line);background:rgba(247,240,226,.12);color:var(--cream);font-weight:800">이메일 미리보기 열기</button>
+<button id="paidTest" style="flex:1;min-width:180px;padding:15px;border-radius:999px;border:1px solid var(--line);background:rgba(247,240,226,.12);color:var(--cream);font-weight:800">결제했어요 (테스트)</button>
+<button id="mailDraft" style="flex:1;min-width:180px;padding:15px;border-radius:999px;border:1px solid var(--line);background:rgba(247,240,226,.12);color:var(--cream);font-weight:800">이메일 미리보기 열기</button>
 </div>
-<div class="out" id="mailOut" style="margin-top:14px">크몽에 다녀온 뒤 “결제했어요 (테스트)”를 누르면, 고른 카드와 질문이 들어간 이메일 미리보기가 여기에 떠요.</div>
+<div class="out" id="mailOut" style="margin-top:14px">“결제했어요 (테스트)”를 누르면, 고른 카드와 질문이 들어간 이메일 미리보기가 여기에 떠요.</div>
 <p class="note">※ 재미로 보는 타로예요. 의료·법률·투자 조언이 아니에요.</p>
 </section>
 </main>
 <div class="bar"><div class="inner">
-<button class="copy" id="copy" disabled>크몽 결제하러 가기 (테스트)</button>
-<p class="hint">질문·카드·이메일을 넣으면 크몽으로 넘어가요.</p>
+<button class="copy" id="copy">크몽 결제하러 가기 (테스트)</button>
+<p class="hint">누르면 다음 단계로 가요.</p>
 </div></div>
 <script>
 var NAMES={1:'하얀 늑대',2:'붉은 판다',3:'하얀 백조',4:'황금 올빼미',5:'은여우',6:'황금 사슴',7:'검은 표범',8:'하얀 토끼',9:'플라밍고',10:'공작'};
@@ -170,24 +170,37 @@ function render(){
       :'<div class="face"><span class="no">'+n+'번</span><span class="name">'+NAMES[n]+'</span></div>';
     return '<figure>'+front+'<figcaption>'+(idx+1)+'번째 · <b>'+n+'번 '+NAMES[n]+'</b></figcaption></figure>';
   }).join('');
-  var question=q.value.trim(),mail=email.value.trim(),mailOk=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail),ready=question&&picked.length===need&&mailOk&&/^\d{6}$/.test(code.value.trim());
+  var question=q.value.trim(),mail=email.value.trim(),mailOk=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail),ready=question&&picked.length===need&&mailOk;
   out.textContent=ready?
     '안녕하세요. '+need+'장 리딩 신청합니다.\n질문: '+question+'\n고른 카드: '+picked.map(function(n){return n+'번 '+NAMES[n];}).join(', ')+'\n잘 부탁드립니다.':
-    '장수·질문·카드 '+need+'장·이메일 주소·일회용 확인 번호 6자리를 모두 넣으면 넘어갈 수 있어요. (테스트용)'
-  copy.disabled=!ready;
-  copy.textContent=ready?'크몽 결제하러 가기 (테스트)':'질문·카드·이메일을 넣어 주세요';paidTest.disabled=!ready;if(!ready){mailDraft.disabled=true;}
+    '장수·질문·카드 '+need+'장·이메일 주소를 모두 넣으면 보내기 테스트를 할 수 있어요. 일회용 확인 번호는 실제 운영 때 크몽 메시지로 확인해요.'
+  copy.disabled=false;paidTest.disabled=false;
+  copy.textContent=ready?'보내기 테스트로 가기':'다음으로 가기 (테스트)';
+}
+function missingStep(){
+  if(!q.value.trim())return q;
+  if(picked.length!==need)return document.getElementById('grid');
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim()))return email;
+  return null;
 }
 copy.onclick=function(){
-  var text=out.textContent;
-  function go(){window.open('https://kmong.com/gig/906411','_blank','noopener');copy.textContent='크몽에 다녀왔으면 아래 결제했어요를 눌러 주세요';}
-  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(go,go);}else go();
+  var miss=missingStep();
+  if(miss){miss.scrollIntoView({behavior:'smooth',block:'center'});if(miss.focus)setTimeout(function(){miss.focus();},450);
+    statusEl.textContent='아직 넣을 것이 남았어요. 여기를 채워 주세요.';return;}
+  document.getElementById('sendSec').scrollIntoView({behavior:'smooth',block:'start'});
+  setTimeout(function(){paidTest.focus();},500);
 };
 paidTest.onclick=function(){
+  var miss=missingStep();
+  if(miss){miss.scrollIntoView({behavior:'smooth',block:'center'});if(miss.focus)setTimeout(function(){miss.focus();},450);return;}
   var question=q.value.trim(),mail=email.value.trim();
   mailOut.textContent='[테스트 이메일 미리보기 · 실제 발송 아님]\n받는 사람: '+mail+'\n제목: kingcarrot타로 '+need+'장 리딩이 도착했어요\n\n안녕하세요. 남겨 주신 질문과 고르신 카드로 읽어 드릴게요.\n질문: '+question+'\n고른 카드: '+picked.map(function(n){return n+'번 '+NAMES[n];}).join(', ')+'\n\n(여기에 카드별 리딩 답변이 들어가요.)\n\n※ 재미로 보는 타로예요. 의료·법률·투자 조언이 아니에요.';
-  mailDraft.disabled=false;
+  mailDraft.disabled=false;mailDraft.textContent='이메일로 보내기 (테스트)';
+  mailOut.scrollIntoView({behavior:'smooth',block:'center'});
 };
 mailDraft.onclick=function(){
+  if(missingStep()){paidTest.click();return;}
+  if(mailOut.textContent.indexOf('[테스트 이메일 미리보기')!==0){paidTest.click();return;}
   var subject=encodeURIComponent('kingcarrot타로 '+need+'장 리딩이 도착했어요');
   var body=encodeURIComponent(mailOut.textContent);
   location.href='mailto:'+encodeURIComponent(email.value.trim())+'?subject='+subject+'&body='+body;
@@ -220,21 +233,21 @@ render();
     setBoost(3200);
   },true);
 
-  var offX=0,offY=0,drag=null,suppressClickUntil=0;
+  var offX=0,offY=0,drag=null,suppressClickUntil=0,manualUntil=0;
   function root(){return document.getElementById('luna-guide');}
   function applyOff(){
     var r=root();if(!r)return;
-    r.style.translate=offX+'px '+offY+'px';
+    r.style.setProperty('translate',offX+'px '+offY+'px','important');
   }
   document.addEventListener('pointerdown',function(e){
-    var pet=e.target.closest&&e.target.closest('#luna-guide .lg-pet');
-    if(!pet)return;
-    drag={id:e.pointerId,sx:e.clientX,sy:e.clientY,ox:offX,oy:offY,moved:false};try{pet.setPointerCapture(e.pointerId);}catch(_){} e.preventDefault();
+    var r=root();if(!r||!r.contains(e.target))return;
+    if(e.target.closest&&e.target.closest('button,a,.lg-bubble,#luna-ask'))return;
+    drag={id:e.pointerId,sx:e.clientX,sy:e.clientY,ox:offX,oy:offY,moved:false};try{r.setPointerCapture(e.pointerId);}catch(_){}
   },true);
   document.addEventListener('pointermove',function(e){
     if(!drag||e.pointerId!==drag.id)return;
     var dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;
-    if(!drag.moved&&Math.hypot(dx,dy)<10)return;
+    if(!drag.moved&&Math.hypot(dx,dy)<6)return;
     drag.moved=true;
     var r=root();if(!r)return;
     var rect=r.getBoundingClientRect();
@@ -245,8 +258,8 @@ render();
     if(rect2.right>innerWidth-4)offX-=rect2.right-(innerWidth-4);
     if(rect2.top<4)offY+=4-rect2.top;
     if(rect2.bottom>innerHeight-4)offY-=rect2.bottom-(innerHeight-4);
-    applyOff();
-    e.preventDefault();
+    applyOff();manualUntil=Infinity;
+    e.preventDefault();e.stopPropagation();
   },{capture:true,passive:false});
   function endDrag(e){
     if(!drag||e.pointerId!==drag.id)return;
@@ -261,12 +274,12 @@ render();
     }
   },true);
   var style=document.createElement('style');
-  style.textContent='#luna-guide{touch-action:none!important}#luna-guide .lg-pet{touch-action:none!important;cursor:grab;-webkit-user-drag:none;user-select:none}';
+  style.textContent='#luna-guide{touch-action:none!important;cursor:grab}#luna-guide:active{cursor:grabbing}#luna-guide .lg-pet{touch-action:none!important;-webkit-user-drag:none;user-select:none}';
   document.head.appendChild(style);
 
   /* 루나가 질문 칸과 안내 글을 가리지 않게 비켜납니다 */
   function avoidText(){
-    if(drag||Date.now()<suppressClickUntil+1200)return;
+    if(drag||Date.now()<manualUntil)return;
     var r=root();if(!r)return;
     var rect=r.getBoundingClientRect();
     if(!rect.width)return;

@@ -1142,26 +1142,6 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
       </div>
 
 
-      <div class="order-prep" id="orderPrep">
-        <span class="op-badge">📝 크몽 메시지용</span>
-        <h3>크몽에 보낼 주문 문장을 미리 만들어 두세요</h3>
-        <p>장수와 질문 하나, 마음이 가는 번호를 적으면 크몽 메시지에 붙여 넣을 문장을 만들어 드려요. 적은 내용은 이 화면에만 있고 저장하거나 보내지 않아요. 결제는 크몽 안에서만 하며, 계좌 이체나 따로 입금받는 일은 없어요.</p>
-        <div class="op-row" role="group" aria-label="리딩 장수 고르기">
-          <button class="op-chip" type="button" data-op-cards="1" data-op-price="5,000" aria-pressed="false" data-luna="off">1장 · 5,000원</button>
-          <button class="op-chip" type="button" data-op-cards="3" data-op-price="8,000" aria-pressed="true" data-luna="off">3장 · 8,000원</button>
-          <button class="op-chip" type="button" data-op-cards="5" data-op-price="12,000" aria-pressed="false" data-luna="off">5장 · 12,000원</button>
-        </div>
-        <label for="opQuestion">질문 하나</label>
-        <textarea id="opQuestion" maxlength="600" placeholder="예: 그 사람이 요즘 저를 어떻게 보고 있는지 궁금해요."></textarea>
-        <label for="opNumbers">마음이 가는 번호 (1~10번 중, 쉼표로 나눠 적어 주세요)</label>
-        <input id="opNumbers" inputmode="numeric" maxlength="30" placeholder="예: 3, 7, 10">
-        <div class="op-actions">
-          <button class="op-copy" id="opCopy" type="button" data-luna="off">주문 문장 복사하기</button>
-          <button class="op-clear" id="opClear" type="button" data-luna="off">적은 내용 지우기</button>
-        </div>
-        <p class="op-state" id="opState" role="status" aria-live="polite"></p>
-        <p class="tiny">카드 번호·계좌 비밀번호·인증번호·주민등록번호·전화번호는 적지 말아 주세요. 그런 내용이 보이면 복사를 막아요.</p>
-      </div>
 
       <div class="notify-wrap" data-luna-block>
         <h3>더 깊은 이야기는 크몽 1:1 리딩으로 이어가세요</h3>
@@ -1485,41 +1465,8 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
 
 
 <script>
-/* 주문 문장 준비 + 오류 복구 안내. 적은 질문은 저장·전송하지 않는다. */
+/* 오류 복구 안내 */
 (function(){
-  var cards='3', price='8,000';
-  var chips=document.querySelectorAll('[data-op-cards]');
-  var q=document.getElementById('opQuestion'), nums=document.getElementById('opNumbers');
-  var state=document.getElementById('opState');
-  Array.prototype.forEach.call(chips,function(chip){
-    chip.addEventListener('click',function(){
-      if(chip.disabled) return;
-      cards=chip.getAttribute('data-op-cards'); price=chip.getAttribute('data-op-price');
-      Array.prototype.forEach.call(chips,function(c){c.setAttribute('aria-pressed',c===chip?'true':'false');});
-    });
-  });
-  function sensitive(t){
-    var digits=t.replace(/\D/g,'');
-    return /(카드\s*번호|계좌\s*(번호|비밀번호)|인증\s*번호|주민\s*(등록)?\s*번호|비밀번호|보안\s*코드|cvc|cvv)/i.test(t)
-      || /\b\d{6}[- ]?[1-4]\d{6}\b/.test(t)
-      || /\b01[016789][- ]?\d{3,4}[- ]?\d{4}\b/.test(t)
-      || digits.length>=13;
-  }
-  var copyBtn=document.getElementById('opCopy');
-  if(copyBtn) copyBtn.addEventListener('click',function(){
-    if(copyBtn.disabled) return;
-    var question=(q.value||'').trim(), picked=(nums.value||'').trim();
-    if(!question){state.textContent='질문 하나를 먼저 적어 주세요.';q.focus();return;}
-    if(sensitive(question+' '+picked)){state.textContent='**** 민감한 내용이 보여 복사를 막았어요. 지우고 다시 적어 주세요.';return;}
-    var list=picked.split(/[^0-9]+/).filter(Boolean).map(Number).filter(function(n){return n>=1&&n<=10;});
-    if(picked && !list.length){state.textContent='번호는 1번부터 10번 사이로 적어 주세요.';nums.focus();return;}
-    var text='안녕하세요. '+cards+'장 리딩('+price+'원) 신청합니다.\n질문: '+question+(list.length?'\n마음이 가는 번호: '+list.join(', ')+'번':'')+'\n결제는 크몽 안에서 하겠습니다.';
-    function done(){state.textContent='복사했어요. 크몽 메시지에 붙여 넣어 주세요.';}
-    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(done,function(){state.textContent=text;});}
-    else{state.textContent=text;}
-  });
-  var clearBtn=document.getElementById('opClear');
-  if(clearBtn) clearBtn.addEventListener('click',function(){q.value='';nums.value='';state.textContent='적은 내용을 지웠어요.';});
   var shown=false;
   window.addEventListener('error',function(){
     if(shown) return; shown=true;
@@ -1569,6 +1516,44 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
   }
   setTimeout(maybeShowUploadAd, 120000);
   setInterval(maybeShowUploadAd, 60000);
+})();
+</script>
+
+<script>
+/* 루나 잡고 옆으로 옮기기 (시작 페이지) */
+(function(){
+  var offX=0,offY=0,drag=null,suppressUntil=0;
+  function root(){return document.getElementById('luna-guide');}
+  function applyOff(){var r=root();if(r)r.style.setProperty('translate',offX+'px '+offY+'px','important');}
+  setInterval(applyOff,500);
+  document.addEventListener('pointerdown',function(e){
+    var r=root();if(!r||!r.contains(e.target))return;
+    if(e.target.closest&&e.target.closest('button,a,.lg-bubble,#luna-ask'))return;
+    drag={id:e.pointerId,sx:e.clientX,sy:e.clientY,ox:offX,oy:offY,moved:false};
+    try{r.setPointerCapture(e.pointerId);}catch(_){}
+  },true);
+  document.addEventListener('pointermove',function(e){
+    if(!drag||e.pointerId!==drag.id)return;
+    var dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;
+    if(!drag.moved&&Math.hypot(dx,dy)<6)return;
+    drag.moved=true;offX=drag.ox+dx;offY=drag.oy+dy;applyOff();
+    var r=root(),rect=r.getBoundingClientRect();
+    if(rect.left<4)offX+=4-rect.left;
+    if(rect.right>innerWidth-4)offX-=rect.right-(innerWidth-4);
+    if(rect.top<4)offY+=4-rect.top;
+    if(rect.bottom>innerHeight-4)offY-=rect.bottom-(innerHeight-4);
+    applyOff();e.preventDefault();e.stopPropagation();
+  },{capture:true,passive:false});
+  function end(e){if(!drag||e.pointerId!==drag.id)return;if(drag.moved){suppressUntil=Date.now()+500;e.preventDefault();e.stopPropagation();}drag=null;}
+  document.addEventListener('pointerup',end,true);
+  document.addEventListener('pointercancel',end,true);
+  document.addEventListener('click',function(e){
+    var r=root();
+    if(Date.now()<suppressUntil&&r&&r.contains(e.target)){e.stopPropagation();e.preventDefault();}
+  },true);
+  var st=document.createElement('style');
+  st.textContent='#luna-guide{touch-action:none!important;cursor:grab}#luna-guide:active{cursor:grabbing}';
+  document.head.appendChild(st);
 })();
 </script>
 </body>
