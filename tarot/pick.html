@@ -141,7 +141,7 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
 </div></div>
 <script>
 var NAMES={1:'하얀 늑대',2:'붉은 판다',3:'하얀 백조',4:'황금 올빼미',5:'은여우',6:'황금 사슴',7:'검은 표범',8:'하얀 토끼',9:'플라밍고',10:'공작'};
-var need=3, picked=[], locked=false;
+var need=3, picked=[], locked=false, pendingFlip={}, firstOpenTimer=null;
 var grid=document.getElementById('grid'),statusEl=document.getElementById('status'),out=document.getElementById('out'),copy=document.getElementById('copy'),q=document.getElementById('q'),email=document.getElementById('email'),code=document.getElementById('code'),paidTest=document.getElementById('paidTest'),mailDraft=document.getElementById('mailDraft'),mailOut=document.getElementById('mailOut'),reveal=document.getElementById('reveal'),revealSec=document.getElementById('revealSec');
 for(var i=1;i<=10;i++)(function(i){
   var b=document.createElement('button');b.className='card';b.type='button';b.dataset.n=i;
@@ -151,8 +151,19 @@ for(var i=1;i<=10;i++)(function(i){
   b.onclick=function(){
     if(locked)return;
     var at=picked.indexOf(i);
-    if(at>=0)picked.splice(at,1);
-    else if(picked.length<need)picked.push(i);
+    if(at>=0){picked.splice(at,1);delete pendingFlip[i];}
+    else if(picked.length<need){
+      var isFirst=picked.length===0;
+      picked.push(i);
+      if(isFirst){
+        /* 가장 먼저 누른 카드만 루나가 열러 갑니다. 나머지 카드는 바로 열립니다. */
+        pendingFlip[i]=true;
+        var go=function(){if(window.__lunaGoToCard)window.__lunaGoToCard(b);};
+        go();setTimeout(go,120);
+        clearTimeout(firstOpenTimer);
+        firstOpenTimer=setTimeout(function(){delete pendingFlip[i];render();},720);
+      }
+    }
     else{statusEl.textContent=need+'장까지 고를 수 있어요. 바꾸려면 고른 카드를 다시 눌러 주세요.';return;}
     render();
   };
@@ -166,7 +177,7 @@ document.querySelectorAll('.plan').forEach(function(b){b.onclick=function(){
 };});
 q.addEventListener('input',function(){if(!locked)render();});email.addEventListener('input',function(){if(!locked)render();});code.addEventListener('input',function(){if(!locked)render();});
 function render(){
-  document.querySelectorAll('.card').forEach(function(c){var idx=picked.indexOf(+c.dataset.n);c.setAttribute('aria-pressed',idx>=0?'true':'false');c.classList.toggle('flipped',idx>=0);c.querySelector('.order').textContent=idx>=0?(idx+1)+'번째':'';c.setAttribute('aria-label',c.dataset.n+'번 카드 '+(idx>=0?NAMES[+c.dataset.n]+' 골랐어요':'뒷면'));});
+  document.querySelectorAll('.card').forEach(function(c){var idx=picked.indexOf(+c.dataset.n);c.setAttribute('aria-pressed',idx>=0?'true':'false');c.classList.toggle('flipped',idx>=0&&!pendingFlip[+c.dataset.n]);c.querySelector('.order').textContent=idx>=0?(idx+1)+'번째':'';c.setAttribute('aria-label',c.dataset.n+'번 카드 '+(idx>=0?NAMES[+c.dataset.n]+' 골랐어요':'뒷면'));});
   statusEl.textContent=picked.length+' / '+need+'장 골랐어요'+(picked.length?' · 고른 순서: '+picked.join(', '):'');
   revealSec.hidden=!picked.length;
   reveal.innerHTML=picked.map(function(n,idx){
@@ -340,6 +351,17 @@ render();
       }
     }
   }
+  window.__lunaGoToCard=function(card){
+    var r=root();if(!r||!card||drag)return;
+    var rect=r.getBoundingClientRect(),z=card.getBoundingClientRect();
+    if(!rect.width||!z.width)return;
+    var targetLeft=Math.max(4,Math.min(innerWidth-rect.width-4,z.left+z.width/2-rect.width/2));
+    var targetTop=Math.max(4,Math.min(innerHeight-rect.height-96,z.bottom-18));
+    offX+=targetLeft-rect.left;offY+=targetTop-rect.top;
+    manualUntil=Date.now()+2600;avoidCooldownUntil=Date.now()+2600;
+    r.style.setProperty('transition','translate .58s cubic-bezier(.2,.7,.25,1)','important');
+    r.style.setProperty('translate',offX+'px '+offY+'px','important');
+  };
   addEventListener('scroll',function(){
     scrollingUntil=Date.now()+220;
     clearTimeout(scrollTimer);
