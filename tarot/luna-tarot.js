@@ -2271,11 +2271,12 @@
   }
 
   /* ── 쓰담쓰담 ── */
-  var lunaStr = null, strokeAt = 0, strokeFaceTimer = null;
-  function strokeSuppress() { return !!strokeAt && Date.now() - strokeAt < 700; }
+  var lunaStr = null, strokeAt = 0, strokeMoveAt = 0, strokeFaceTimer = null;
+  function strokeSuppress() { return (!!strokeAt && Date.now() - strokeAt < 700) || (!!strokeMoveAt && Date.now() - strokeMoveAt < 700); }
   function strokeTrack(x, y, down, touch) {
     if (!lunaStr) lunaStr = { lx: x, ly: y, travel: 0, vy: 0, turns: 0, dir: 0, done: false, down: !!down, touch: !!touch };
     var st = lunaStr;
+    if (st.down || st.touch) strokeMoveAt = Date.now();   /* 손을 떼며 생기는 클릭으로 안내 패널이 열리지 않게 */
     if (st.done) return;
     var dx = x - st.lx, dy = (y == null || st.ly == null) ? 0 : y - st.ly;
     st.lx = x; if (y != null) st.ly = y;
@@ -2444,7 +2445,7 @@
   /* ── 오늘의 한마디 ── */
   var lastQuoteAt = 0;
   function sayQuote() {
-    if (busy || sheetOpen || resting) return false;
+    if (busy || sheetOpen || resting || mealOn) return false;   /* 밥 주기 말풍선을 덮지 않는다 */
     say('오늘의 한마디 · ' + lquote(), 4200, true);
     lastQuoteAt = Date.now();
     if (!isMoving() && posture === 'biped') {
