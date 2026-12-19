@@ -113,7 +113,7 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
 <section>
 <div class="sec-head"><p class="idx">04 — TEST EMAIL</p><h2>이메일 주소 적기 (테스트용)</h2><span class="ko">저장하지 않아요</span></div>
 <label for="email" style="display:block;font-weight:800;color:var(--gold-2);margin:0 0 10px">이메일 주소 (테스트용)</label><input id="email" type="email" autocomplete="email" placeholder="예: test@example.com" style="position:relative;z-index:2;width:100%;border-radius:18px;border:1px solid var(--line);background:rgba(5,20,20,.55);color:var(--cream);padding:16px;font:inherit">
-<label for="code" style="display:none;font-weight:800;color:var(--gold-2);margin:18px 0 10px">크몽 메시지로 받은 일회용 확인 번호</label><input id="code" inputmode="numeric" autocomplete="one-time-code" placeholder="무료 테스트에서는 비워 두세요" style="display:none;position:relative;z-index:2;width:100%;border-radius:18px;border:1px solid var(--line);background:rgba(5,20,20,.55);color:var(--cream);padding:16px;font:inherit"><p class="note"><b>무료 테스트에서는 확인 번호가 필요 없어요.</b> 질문·카드·이메일만 넣으면 이메일 내용을 먼저 확인하고, 메일 앱에서 보내기를 눌러 자기 이메일로 받아 볼 수 있어요. 실제 운영 때는 결제한 사람과 이메일 받는 사람이 같은지 크몽 메시지로만 보낸 일회용 확인 번호로 확인해요.</p>
+<label for="code" style="display:block;font-weight:800;color:var(--gold-2);margin:18px 0 10px">코드번호 6자리 (테스트 코드번호: 123456)</label><input id="code" inputmode="numeric" autocomplete="one-time-code" placeholder="예: 123456" style="position:relative;z-index:2;width:100%;border-radius:18px;border:1px solid var(--line);background:rgba(5,20,20,.55);color:var(--cream);padding:16px;font:inherit"><p class="note"><b>테스트 코드번호는 123456이에요.</b> 결제해서 코드번호를 받은 것으로 치고, 질문·카드·이메일·코드번호 123456을 넣고 “이메일 받기”를 누르면 메일 앱이 열려요. 메일 앱에서 보내기를 누르면 자기 이메일로 리딩이 도착해요. 실제 운영 때는 결제한 사람과 이메일 받는 사람이 같은지 크몽 메시지로만 보낸 일회용 확인 번호로 확인해요.</p>
 </section>
 
 <section id="revealSec" hidden>
@@ -126,12 +126,12 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
 <div class="sec-head"><p class="idx">06 — KMONG THEN EMAIL TEST</p><h2>무료 테스트 완료 · 이메일로 받기</h2><span class="ko">테스트용</span></div>
 <p class="sub"><b>크몽에 보낼 주문 문장</b>은 이 다음 페이지에서 만들어요.</p>
 <div class="out" id="out"></div>
-<p class="note">순서: 질문·카드·이메일을 넣고 “무료 테스트 완료 · 이메일 내용 확인하기”를 누르면 받을 이메일 내용이 아래에 먼저 떠요. 내용을 확인한 뒤 “내용 확인했어요 · 이메일로 보내기”를 누르면 메일 앱이 열리고, 거기서 보내기를 누르면 자기 이메일로 받아 볼 수 있어요. 실제 결제는 하지 않아요.</p>
+<p class="note">순서: 질문·카드·이메일·코드번호 123456을 넣고 “이메일 받기”를 누르면 받을 이메일 내용이 아래에 뜨고 메일 앱이 열려요. 메일 앱에서 보내기를 누르면 자기 이메일로 리딩이 도착해요. 실제 결제는 하지 않아요.</p>
 <div style="display:flex;gap:10px;flex-wrap:wrap;position:relative;z-index:2">
-<button id="paidTest" style="flex:1;min-width:180px;padding:15px;border-radius:999px;border:1px solid var(--line);background:rgba(247,240,226,.12);color:var(--cream);font-weight:800">무료 테스트 완료 · 이메일 내용 확인하기</button>
+<button id="paidTest" style="flex:1;min-width:180px;padding:15px;border-radius:999px;border:1px solid var(--line);background:rgba(247,240,226,.12);color:var(--cream);font-weight:800">이메일 받기</button>
 <button id="mailDraft" style="flex:1;min-width:180px;padding:15px;border-radius:999px;border:1px solid var(--line);background:rgba(247,240,226,.12);color:var(--cream);font-weight:800">이메일 내용 미리보기</button>
 </div>
-<div class="out" id="mailOut" style="margin-top:14px">질문·카드·이메일을 넣고 “무료 테스트 완료 · 이메일 내용 확인하기”를 누르면, 받을 이메일 내용이 여기에 먼저 떠요.</div>
+<div class="out" id="mailOut" style="margin-top:14px">질문·카드·이메일을 넣고 “이메일 받기”를 누르면, 받을 이메일 내용이 여기에 먼저 떠요.</div>
 <p class="note">※ 재미로 보는 타로예요. 의료·법률·투자 조언이 아니에요.</p>
 </section>
 </main>
@@ -172,17 +172,18 @@ function render(){
       :'<div class="face"><span class="no">'+n+'번</span><span class="name">'+NAMES[n]+'</span></div>';
     return '<figure>'+front+'<figcaption>'+(idx+1)+'번째 · <b>'+n+'번 '+NAMES[n]+'</b></figcaption></figure>';
   }).join('');
-  var question=q.value.trim(),mail=email.value.trim(),mailOk=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail),ready=question&&picked.length===need&&mailOk;
+  var question=q.value.trim(),mail=email.value.trim(),mailOk=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail),ready=question&&picked.length===need&&mailOk&&code.value.trim()==='123456';
   out.textContent=ready?
     '안녕하세요. '+need+'장 리딩 신청합니다.\n질문: '+question+'\n고른 카드: '+picked.map(function(n){return n+'번 '+NAMES[n];}).join(', ')+'\n잘 부탁드립니다.':
-    '장수·질문·카드 '+need+'장·이메일 주소를 모두 넣으면 무료 테스트로 이메일 내용을 확인하고 자기 이메일로 받아 볼 수 있어요. 실제 결제는 하지 않아요.'
+    '장수·질문·카드 '+need+'장·이메일 주소·테스트 코드번호 123456을 모두 넣으면 이메일로 리딩을 받아 볼 수 있어요. 실제 결제는 하지 않아요.'
   copy.disabled=false;paidTest.disabled=false;
-  copy.textContent=ready?'무료 테스트 완료 · 이메일 내용 확인하기':'질문·카드·이메일을 넣어 주세요';
+  copy.textContent=ready?'이메일 받기':'질문·카드·이메일을 넣어 주세요';
 }
 function missingStep(){
   if(!q.value.trim())return q;
   if(picked.length!==need)return document.getElementById('grid');
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim()))return email;
+  if(code.value.trim()!=='123456')return code;
   return null;
 }
 copy.onclick=function(){
@@ -225,8 +226,9 @@ paidTest.onclick=function(){
   var question=q.value.trim(),mail=email.value.trim();
   mailBody=buildReading(question);
   mailOut.textContent='[무료 테스트 이메일 미리보기]\n받는 사람: '+mail+'\n제목: kingcarrot타로 '+need+'장 리딩이 도착했어요\n\n'+mailBody;
-  mailDraft.disabled=false;mailDraft.textContent='내용 확인했어요 · 이메일로 보내기';
+  mailDraft.disabled=false;mailDraft.textContent='이메일 다시 받기';
   mailOut.scrollIntoView({behavior:'smooth',block:'center'});
+  setTimeout(function(){mailDraft.click();},700);
 };
 mailDraft.onclick=function(){
   if(missingStep()){paidTest.click();return;}
