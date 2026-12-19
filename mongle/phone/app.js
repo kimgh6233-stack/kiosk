@@ -94,7 +94,7 @@ function placeGuidePill(sb) {
   if (!guidePill) return;
   // v175: 폴더가 열리면 알약은 자리 계산도 하지 않고 숨긴다(CSS와 이중으로 막아 옛 화면에서도 겹치지 않게).
   // v181: 폴더로 가는 중(folder-opening)에도 숨겨 도착 전 겹침을 막는다.
-  if (document.body.classList.contains('folder-open') || document.body.classList.contains('folder-opening') || document.body.classList.contains('sensitive-folder')) { guidePill.style.visibility = 'hidden'; return; }
+  if (document.body.classList.contains('folder-open') || document.body.classList.contains('folder-opening') || document.body.classList.contains('sensitive-folder') || document.body.classList.contains('bubble-open')) { guidePill.style.visibility = 'hidden'; return; } // v186: 말풍선이 떠 있으면 알약 숨김(겹침 방지)
   guidePill.style.visibility = '';
   if (!guidePillW) guidePillW = guidePill.offsetWidth || 150; // v142: 매 프레임 재면 레이아웃이 끊긴다. 너비는 캐시하고 화면이 바뀔 때만 다시 잰다
   // v181: 입력창이 열려 있어도 알약을 다시 눌러 닫을 수 있게, 빠른 버튼 줄 바로 위에 둔다.
@@ -1422,39 +1422,22 @@ document.addEventListener('scroll', (e) => {
   if (!keep) dodgeForScroll(e);   // 스크롤 중에는 즉시 가장자리로 비켜 화면을 가리지 않는다
 }, { capture: true, passive: true });
 function dodgeForScroll(e) {
+  // v186: 스크롤 때 루나를 가장자리로 밀어내지 않는다. 밀었다가 돌아오는 움직임이
+  // 타로 웹사이트 루나처럼 계속 밀리는 문제였다. 자리 그대로, 안내 말풍선만 숨긴다.
   const now = performance.now();
   const t = e && e.target;
   const top = t === document ? scrollY : (t && typeof t.scrollTop === 'number' ? t.scrollTop : null);
   if (top !== null && scrollDodge.lastTop !== null && now > scrollDodge.lastAt) {
-    if (Math.abs(top - scrollDodge.lastTop) / Math.max(1, now - scrollDodge.lastAt) > 1.2) noteFastInput(true);   // 빠른 스크롤
+    if (Math.abs(top - scrollDodge.lastTop) / Math.max(1, now - scrollDodge.lastAt) > 1.2) noteFastInput(true);
     else noteFastInput();
   } else noteFastInput();
   if (top !== null) { scrollDodge.lastTop = top; scrollDodge.lastAt = now; }
   clearTimeout(scrollDodge.timer);
-  // 멈춘 뒤 650ms 지나면 원래 자리로 자연스럽게 걸어 돌아온다.
-  scrollDodge.timer = setTimeout(returnFromScrollDodge, 650);
-  if (document.hidden || hearing() || st.busy || pending || picking || learning || sensitiveFolderOpen() || overlayOpen()) return;
-  hideHintBubble();
-  if (!scrollDodge.active) { scrollDodge.active = true; scrollDodge.x = st.x; scrollDodge.y = st.y; }
-  const a = autonomousArea();
-  const edgeX = (st.x - a.minX < a.maxX - st.x) ? a.minX : a.maxX;   // 가까운 가장자리
-  const edgeY = clamp(st.y, a.minY, a.maxY);
-  if (Math.hypot(edgeX - st.x, edgeY - st.y) < 24) return;   // 이미 가장자리면 그대로
-  if (st.jump && Math.hypot(st.jump.tx - edgeX, st.jump.ty - edgeY) < 30) return;   // 이미 그 가장자리로 비키는 중이면 다시 시작하지 않는다(연속 스크롤에도 즉시 움직임)
-  st.act = null; placeStayUntil = 0; st.mode = 'rest'; st.gait = null; st.tx = edgeX; st.ty = edgeY; pet.classList.remove('walking');
-  // 걷기로 늦게 따라가지 않고 짧게 톡 비켜난다(빠른 스크롤에도 화면을 가리지 않게).
-  jumpTo(edgeX, edgeY, 30, isFastUser() ? 170 : 230);
-}
-function returnFromScrollDodge() {
-  if (!scrollDodge.active) return;
   scrollDodge.active = false;
-  if (document.hidden || hearing() || st.busy || pending || picking || learning || sensitiveFolderOpen() || overlayOpen()) { showHintBubble(); return; }
-  const a = autonomousArea();
-  const tx = clamp(scrollDodge.x, a.minX, a.maxX), ty = clamp(scrollDodge.y, a.minY, a.maxY);
-  if (Math.hypot(tx - st.x, ty - st.y) < 28) { showHintBubble(); return; }
-  walkToGround(tx, ty).then(() => showHintBubble());
+  hideHintBubble();
+  scrollDodge.timer = setTimeout(() => { if (!document.hidden && !hearing() && !st.busy) showHintBubble(); }, 900);
 }
-
+function returnFromScrollDodge() { scrollDodge.active = false; }
 let nextBlinkAt = performance.now() + 1800, blinkUntil = 0;
 const LINES = ['산책 중이에요', '불러 주세요', '여기 있어요', '두 번 터치해 주세요'];
 let last = performance.now();
@@ -2796,6 +2779,10 @@ async function handle(text) {
     st.busy = false;
     return;
   }
+  // v186: 음성인식이 자주 틀리는 앱 이름을 바로잡는다(유투브→유튜브 등).
+  text = text.replace(/유투브|유튜브/g, '유튜브').replace(/인스타그람|인스다그램/g, '인스타그램')
+    .replace(/카카옥|카카오톡톡/g, '카카오톡').replace(/네이바|네이버어/g, '네이버')
+    .replace(/넷플릭쓰|넷플릭스스/g, '넷플릭스').replace(/크롬롬/g, '크롬');
   // v176: "음성인식 안되네", "카카오톡 열어줘 음성인식이 안됨"은 앱 열기 명령이 아니다.
   // 실패를 알려 준 것이므로 앱 이름 안내로 빠지지 않고, 이유와 다른 방법을 짧게 안내한다.
   if (/음성인식|음성\s*인식|마이크/.test(text) && /(안\s*되|안됨|안\s*돼|못\s*들|안\s*들|실패|이상)/.test(text)) {
@@ -3171,6 +3158,17 @@ function run(cmd, reply) {
         if (!url && !screenMode()) { noUrlHelp(name); return; }
         askTap({ name, url, fallback, label: `${name} 열기` });
       };
+      // v186: 음성·글로 앱 열기를 말하면, 아는 바로가기 주소가 있는 앱은
+      // 아이콘을 다시 눌러 달라고 하지 않고 그 자리에서 바로 연다(Skydive처럼 말하면 실행).
+      // 금융·결제 앱은 위에서 듣기·말풍선을 멈춘 상태로만 열고, 안쪽 버튼은 누르지 않는다.
+      const directScheme = url && !/^https?:/.test(url) ? url : (hasShortcut(name) ? shortcutRun(name) : '');
+      if (directScheme) {
+        closeKeyboard(); hideBubble();
+        setFace('happy', 1200);
+        const seq2 = cmdSeq;
+        tryOpen(directScheme).then((ok) => { if (seq2 !== cmdSeq) return; st.busy = false; if (!ok && fallback) go(fallback); else if (!ok) viaTap(); });
+        break;
+      }
       // 사진 바탕: 열 수 있는 앱(바로가기 주소·만들어 둔 단축어가 있는 앱)은 그 아이콘 자리로 가서
       // 톡 누른 뒤 0.8초 뒤 스스로 열고, 주소가 없는 앱(주차등록 등)은 그 자리에서 눌러 달라거나 단축어를 만들라고 안내
       if (screenMode()) {

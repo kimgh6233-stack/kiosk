@@ -1655,3 +1655,6 @@ body.show-ask #guide-pill, body.typing #guide-pill, body.keyboard-open #guide-pi
 #bubble.has-actions { max-width: min(200px, calc(100vw - 24px)); }
 #bubble-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
 #bubble-actions button { min-height: 36px; font-size: 12.5px; white-space: nowrap; }
+
+/* v186: 말풍선이 떠 있으면 안내 알약을 숨겨 겹치지 않게 한다 */
+body.bubble-open #guide-pill { visibility: hidden !important; }
