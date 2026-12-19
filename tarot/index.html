@@ -1632,5 +1632,61 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
   },true);
 })();
 </script>
+<script>
+/* 루나 음성·글 명령 자동 이동 패치 (타로 첫 페이지 index.html 맨 아래에 넣는 용도)
+   문제: 음성/글로 "결제 보여 줘", "카드 뽑으러 가자"라고 하면 루나가 답만 하고
+         '해당 자리 보러 가기' 버튼을 사람이 또 눌러야 이동했다.
+   수정: 답이 뜨면 1.2초 뒤 루나가 스스로 그 자리로 데려간다.
+         그 사이에 안내 창을 만지거나 닫으면 자동 이동을 취소한다.
+   결제·전송·삭제 버튼은 누르지 않는다. 이동과 강조만 한다. */
+(function () {
+  'use strict';
+  var timer = null;
+  var seen = null;
+
+  function cancel() {
+    if (timer) { clearTimeout(timer); timer = null; }
+  }
+
+  function watch() {
+    var answer = document.getElementById('lg-answer');
+    if (!answer) { setTimeout(watch, 500); return; }
+
+    var mo = new MutationObserver(function () {
+      var go = answer.querySelector('.lg-go');
+      if (!go || go === seen) return;
+      seen = go;
+      cancel();
+      timer = setTimeout(function () {
+        timer = null;
+        /* 안내 창이 이미 닫혔거나 버튼이 사라졌으면 움직이지 않는다 */
+        if (!document.body.classList.contains('luna-open')) return;
+        if (!go.isConnected) return;
+        go.click(); /* 루나 본체가 창을 닫고 해당 자리로 이동·강조한다 */
+      }, 1200);
+    });
+    mo.observe(answer, { childList: true, subtree: true });
+
+    /* 사용자가 창 안에서 다른 행동을 시작하면 자동 이동 취소 */
+    var sheet = document.getElementById('luna-sheet');
+    if (sheet) {
+      sheet.addEventListener('pointerdown', function (e) {
+        if (e.target && e.target.closest && e.target.closest('.lg-go')) return;
+        cancel();
+      }, true);
+      sheet.addEventListener('input', cancel, true);
+    }
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') cancel();
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', watch);
+  } else {
+    watch();
+  }
+})();
+</script>
 </body>
 </html>
