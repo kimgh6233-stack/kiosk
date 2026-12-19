@@ -2862,7 +2862,7 @@ async function markOnScreen(name) {
   showRing(found.pt, found.r);
   ripple(found.pt.x, found.pt.y);
   tapPulse(found.pt, found.r);
-  walkToGround(found.pt.x, Math.min(innerHeight - 150, found.pt.y + found.r + 46), true, true);   // v188: 독·알약을 가리지 않게
+  walkToGround(found.pt.x, clamp(found.pt.y + found.r + 46, 96, Math.max(96, innerHeight - 150)), true, true);   // v189: 위쪽 아이콘 표시 때도 화면 위로 밀려나지 않게, 독·알약도 가리지 않게
   say(`여기예요. ${found.name}에 동그라미로 표시했어요.`, { ms: 3600 });
   setTimeout(() => { if (!pending && !picking) showRing(null); }, 3600);
   await wait(700);   // 순서 실행에서 표시가 보인 뒤 다음 일로 넘어간다
@@ -2908,12 +2908,12 @@ function splitCompound(text) {
   let parts = text.split(/\s*(?:그리고|그다음에|그 다음에|하고 나서|한 뒤에|한 다음에|하고나서)\s*/)
     .map((x) => x.trim()).filter(Boolean);
   if (parts.length < 2) {
-    const m = text.match(/^(.+?(?:맞추고|켜고|끄고|보고|표시하고|저장하고|열고|찾고|알려주고|해줘\s*고))\s+(.+)$/);
+    const m = text.match(/^(.+?(?:맞추고|켜고|끄고|보고|봐주고|보여주고|읽어주고|표시하고|저장하고|열고|찾고|알려주고|해줘\s*고))\s+(.+)$/);   // v189: 봐주고·보여주고·읽어주고도 나눈다
     if (m) {
       // 잘린 조각을 명령 문장으로 되돌린다: 맞추→맞춰줘, 표시하→표시해줘, 보→봐줘
       const head = m[1].replace(/고$/, '').trim()
         .replace(/맞추$/, '맞춰줘').replace(/표시하$/, '표시해줘')
-        .replace(/저장하$/, '저장해줘').replace(/\s보$/, ' 봐줘').replace(/알려주$/, '알려줘').replace(/\s열$/, ' 열어줘').replace(/\s켜$/, ' 켜줘');
+        .replace(/저장하$/, '저장해줘').replace(/봐주$/, '봐줘').replace(/보여주$/, '보여줘').replace(/읽어주$/, '읽어줘').replace(/\s보$/, ' 봐줘').replace(/알려주$/, '알려줘').replace(/\s열$/, ' 열어줘').replace(/\s켜$/, ' 켜줘');
       parts = [head, m[2].trim()].filter(Boolean);
     }
   }
@@ -2925,7 +2925,7 @@ function splitCompound(text) {
 async function handle(text, opts = {}) {
   disturbBlocks({ descend: false });   // 새 명령이 오면 등반을 멈추고 명령 이동이 먼저다
   closeKeyboard();
-  cmdSeq += 1;
+  if (!opts.compound) cmdSeq += 1;   // v189: 순서 실행 안쪽 명령이 순번을 바꾸면 다음 일이 새 명령으로 오해돼 멈춘다. 바깥 새 명령만 순번을 바꾼다
   flowSeq += 1;   // 새 명령이 오면 진행 중이던 아이콘 안내·자동 열기는 버린다
   iconTapSeq += 1;
   st.busy = true;
