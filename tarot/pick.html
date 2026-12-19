@@ -9,7 +9,16 @@
 *{box-sizing:border-box}
 :root{--teal-ink:#0E2A2C;--cream:#F7F0E2;--gold:#E2C285;--gold-2:#F5E2B4;--gold-deep:#B48D4A;--line:rgba(245,226,180,.30);--line-soft:rgba(245,226,180,.16);--f-serif:'Hahmlet','Noto Serif KR',serif;--f-sans:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR',sans-serif}
 html{color-scheme:dark;background:#05080F}
-body{margin:0;color:var(--cream);font-family:var(--f-sans);line-height:1.72;background-color:#0B0F14;background-image:radial-gradient(120% 92% at 10% -4%,rgba(56,148,156,.78) 0%,rgba(56,148,156,.32) 34%,rgba(56,148,156,0) 68%),radial-gradient(105% 85% at 102% -2%,rgba(248,204,140,.46) 0%,rgba(248,204,140,.13) 32%,rgba(248,204,140,0) 66%),radial-gradient(115% 90% at -6% 46%,rgba(178,116,146,.38) 0%,rgba(178,116,146,.11) 36%,rgba(178,116,146,0) 68%),radial-gradient(110% 88% at 106% 56%,rgba(150,182,100,.40) 0%,rgba(150,182,100,.11) 36%,rgba(150,182,100,0) 68%);background-attachment:fixed}
+body{margin:0;color:var(--cream);font-family:var(--f-sans);line-height:1.72;background-color:#0B0F14;background-image:radial-gradient(120% 92% at 10% -4%,rgba(56,148,156,.78) 0%,rgba(56,148,156,.32) 34%,rgba(56,148,156,0) 68%),radial-gradient(105% 85% at 102% -2%,rgba(248,204,140,.46) 0%,rgba(248,204,140,.13) 32%,rgba(248,204,140,0) 66%),radial-gradient(115% 90% at -6% 46%,rgba(178,116,146,.38) 0%,rgba(178,116,146,.11) 36%,rgba(178,116,146,0) 68%),radial-gradient(110% 88% at 106% 56%,rgba(150,182,100,.40) 0%,rgba(150,182,100,.11) 36%,rgba(150,182,100,0) 68%);background-image:radial-gradient(120% 92% at 10% -4%,rgba(56,148,156,.78) 0%,rgba(56,148,156,.32) 34%,rgba(56,148,156,0) 68%),radial-gradient(105% 85% at 102% -2%,rgba(248,204,140,.46) 0%,rgba(248,204,140,.13) 32%,rgba(248,204,140,0) 66%),radial-gradient(115% 90% at -6% 46%,rgba(178,116,146,.38) 0%,rgba(178,116,146,.11) 36%,rgba(178,116,146,0) 68%),radial-gradient(110% 88% at 106% 56%,rgba(150,182,100,.40) 0%,rgba(150,182,100,.11) 36%,rgba(150,182,100,0) 68%),radial-gradient(125% 95% at 50% 108%,rgba(104,142,86,.55) 0%,rgba(104,142,86,.18) 36%,rgba(104,142,86,0) 70%),linear-gradient(176deg,#123F48 0%,#184945 26%,#1D4A40 52%,#14332F 78%,#05080F 100%);background-repeat:no-repeat;background-attachment:fixed;min-height:100dvh;overflow-x:hidden}
+.bg{position:fixed;inset:-25vh 0;z-index:0;overflow:hidden;pointer-events:none;background:radial-gradient(90% 70% at 12% -4%,rgba(86,168,176,.30) 0%,rgba(86,168,176,.10) 40%,rgba(86,168,176,0) 72%),radial-gradient(85% 65% at 100% -4%,rgba(248,204,140,.22) 0%,rgba(248,204,140,.07) 40%,rgba(248,204,140,0) 72%),radial-gradient(85% 70% at -4% 52%,rgba(190,128,158,.18) 0%,rgba(190,128,158,.06) 40%,rgba(190,128,158,0) 74%),radial-gradient(85% 70% at 104% 58%,rgba(150,182,100,.20) 0%,rgba(150,182,100,.06) 40%,rgba(150,182,100,0) 74%),radial-gradient(95% 75% at 50% 108%,rgba(104,142,86,.28) 0%,rgba(104,142,86,.09) 40%,rgba(104,142,86,0) 74%)}
+.blob{position:absolute;border-radius:50%;will-change:transform;opacity:.4;-webkit-mask-image:radial-gradient(closest-side,#000 22%,rgba(0,0,0,.55) 58%,rgba(0,0,0,0) 100%);mask-image:radial-gradient(closest-side,#000 22%,rgba(0,0,0,.55) 58%,rgba(0,0,0,0) 100%)}
+.b-teal{width:52vmax;height:52vmax;left:-18vmax;top:-16vmax;opacity:.42;background:radial-gradient(closest-side,rgba(74,162,172,.55),rgba(74,162,172,0) 100%);animation:drift-a 42s ease-in-out infinite alternate}
+.b-rose{width:42vmax;height:42vmax;left:-14vmax;top:24vmax;opacity:.34;background:radial-gradient(closest-side,rgba(214,136,156,.46),rgba(214,136,156,0) 100%);animation:drift-d 58s ease-in-out infinite alternate}
+.b-amber{width:44vmax;height:44vmax;right:-16vmax;bottom:-10vmax;opacity:.38;background:radial-gradient(closest-side,rgba(250,206,142,.46),rgba(250,206,142,0) 100%);animation:drift-e 40s ease-in-out infinite alternate}
+@keyframes drift-a{0%{transform:translate3d(0,0,0)}50%{transform:translate3d(6vmax,4vmax,0) scale(1.08)}100%{transform:translate3d(-3vmax,7vmax,0)}}
+@keyframes drift-d{0%{transform:translate3d(0,0,0)}50%{transform:translate3d(-5vmax,-6vmax,0)}100%{transform:translate3d(4vmax,-3vmax,0)}}
+@keyframes drift-e{0%{transform:translate3d(0,0,0)}50%{transform:translate3d(-7vmax,-4vmax,0)}100%{transform:translate3d(3vmax,-7vmax,0)}}
+main{position:relative;z-index:1}
 main{max-width:860px;margin:0 auto;padding:0 clamp(18px,5vw,48px) 150px}
 .hero{text-align:center;padding:64px 0 8px}
 .hero .brand{letter-spacing:.38em;font-size:11px;color:rgba(245,226,180,.82);margin:0 0 18px;text-transform:uppercase}
@@ -36,11 +45,11 @@ textarea{position:relative;z-index:2;width:100%;min-height:104px;border-radius:1
 textarea::placeholder{color:rgba(247,240,226,.45)}
 textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
 .note{position:relative;z-index:2;color:rgba(247,240,226,.66);font-size:13px;line-height:1.65}
-.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;perspective:1200px}
+.grid{position:relative;z-index:2;display:grid;grid-template-columns:repeat(5,1fr);gap:12px;perspective:1200px}
 .card{position:relative;border:0;border-radius:14px;padding:0;background:none;aspect-ratio:2/3;perspective:900px}
-.card .flip{position:absolute;inset:0;transform-style:preserve-3d;transform-origin:center;transition:transform .65s cubic-bezier(.2,.7,.25,1)}
+.card .flip{display:block;position:absolute;inset:0;transform-style:preserve-3d;-webkit-transform-style:preserve-3d;transform-origin:center;transition:transform .65s cubic-bezier(.2,.7,.25,1);will-change:transform}
 .card.flipped .flip{transform:rotateY(-180deg)}
-.card .face{position:absolute;inset:0;border-radius:14px;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;border:1px solid var(--line-soft);box-shadow:0 18px 34px -18px rgba(0,0,0,.8)}
+.card .face{display:block;position:absolute;inset:0;border-radius:14px;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;border:1px solid var(--line-soft);box-shadow:0 18px 34px -18px rgba(0,0,0,.8)}
 .card .face img{width:100%;height:100%;object-fit:cover;display:block}
 .card .front{transform:rotateY(-180deg);background:var(--teal-ink)}
 .card .front .tile{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px;text-align:center}
@@ -68,7 +77,7 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
 .bar .hint{font-size:12px;color:rgba(247,240,226,.66);max-width:180px;line-height:1.5}
 @media(max-width:560px){.grid{grid-template-columns:repeat(3,1fr)}.plans{grid-template-columns:1fr}.bar .hint{display:none}}
 @media(prefers-reduced-motion:reduce){.card .flip{transition:none}}
-</style></head><body><main>
+</style></head><body><div class="bg" aria-hidden="true"><i class="blob b-teal"></i><i class="blob b-rose"></i><i class="blob b-amber"></i></div><main>
 <header class="hero">
 <p class="brand">Animal Tarot · Seoul</p>
 <h1>오늘 밤, 당신의 마음을 읽는<span class="gold">수호 동물을 골라 주세요</span></h1>
@@ -102,7 +111,7 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
 
 <section>
 <div class="sec-head"><p class="idx">04 — TEST EMAIL</p><h2>이메일 주소 적기 (테스트용)</h2><span class="ko">저장하지 않아요</span></div>
-<input id="email" type="email" autocomplete="email" placeholder="예: test@example.com" style="position:relative;z-index:2;width:100%;border-radius:18px;border:1px solid var(--line);background:rgba(5,20,20,.55);color:var(--cream);padding:16px;font:inherit">
+<label for="email" style="display:block;font-weight:800;color:var(--gold-2);margin:0 0 10px">이메일 주소 (테스트용)</label><input id="email" type="email" autocomplete="email" placeholder="예: test@example.com" style="position:relative;z-index:2;width:100%;border-radius:18px;border:1px solid var(--line);background:rgba(5,20,20,.55);color:var(--cream);padding:16px;font:inherit">
 <p class="note">테스트용이라 이메일이 실제로 발송되거나 저장되지 않아요. 크몽 정책상 거래 전 외부 연락처 공유는 위험할 수 있어, 실제 운영에서는 크몽 메시지 안에서만 답해요.</p>
 </section>
 
