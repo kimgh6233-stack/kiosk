@@ -2,93 +2,234 @@
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>kingcarrot타로 · 카드 고르기</title>
-<meta name="description" content="결제하신 뒤 질문 하나와 카드 뒷면 번호를 골라 크몽 메시지로 보내 주세요.">
+<meta name="description" content="질문 하나와 카드 뒷면을 골라, 고른 카드를 확인하고 크몽 메시지로 보내 주세요.">
 <style>
-*{box-sizing:border-box}body{margin:0;background:#101418;color:#f4efe6;font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif}
-main{max-width:760px;margin:0 auto;padding:28px 18px 120px}
-h1{font-size:30px;line-height:1.25;margin:8px 0}.sub{color:#cfc7b8;line-height:1.6}
-.guide{border:1px solid #3a4149;border-radius:16px;padding:14px 16px;margin:18px 0;background:#171d23;line-height:1.6}
-.guide b{color:#ffd98a}
-.row{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+*{box-sizing:border-box}
+:root{--ink:#191410;--cream:#f6efe3;--gold:#c99a3f}
+body{margin:0;background:var(--cream);color:var(--ink);font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif}
+main{max-width:820px;margin:0 auto;padding:0 18px 150px}
+.hero{background:var(--ink);color:var(--cream);margin:0 -18px;padding:44px 22px 36px;text-align:center}
+.hero .brand{letter-spacing:.35em;font-size:12px;color:var(--gold);margin:0 0 14px}
+.hero h1{font-family:Georgia,"Noto Serif KR",serif;font-size:34px;line-height:1.3;margin:0 0 12px;font-weight:600}
+.hero p{margin:0 auto;max-width:520px;line-height:1.7;color:#e8ddc9}
+.hero .meta{margin-top:18px;font-size:13px;color:var(--gold)}
+section{margin-top:40px}
+.step{font-size:12px;letter-spacing:.25em;color:var(--gold);font-weight:700;margin:0 0 6px}
+h2{font-family:Georgia,"Noto Serif KR",serif;font-size:24px;margin:0 0 8px;font-weight:600}
+.sub{color:#5c5344;line-height:1.65;margin:0 0 16px}
 button{font:inherit;cursor:pointer}
-.plan{flex:1;min-width:100px;padding:14px;border-radius:14px;border:1px solid #454e59;background:#1b222a;color:#f4efe6}
-.plan[aria-pressed="true"]{background:#f0c46b;color:#201708;border-color:#f0c46b;font-weight:700}
-label{display:block;margin:20px 0 8px;font-weight:700}
-textarea{width:100%;min-height:96px;border-radius:14px;border:1px solid #454e59;background:#171d23;color:#f4efe6;padding:14px;font:inherit;line-height:1.5}
-.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:14px 0}
-@media(max-width:520px){.grid{grid-template-columns:repeat(2,1fr)}h1{font-size:26px}}
+.plans{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.plan{position:relative;text-align:left;padding:20px 16px;border-radius:16px;border:1.5px solid #ddd0b8;background:#fffdf8;color:var(--ink);transition:transform .18s ease-out,border-color .18s ease-out}
+.plan:hover{transform:translateY(-2px)}
+.plan .n{font-family:Georgia,"Noto Serif KR",serif;font-size:22px;display:block}
+.plan .price{font-size:20px;font-weight:800;display:block;margin:6px 0}
+.plan .desc{font-size:13px;color:#5c5344;line-height:1.55;display:block}
+.plan[aria-pressed="true"]{border-color:var(--gold);background:var(--ink);color:var(--cream)}
+.plan[aria-pressed="true"] .desc{color:#e8ddc9}
+.plan .badge{position:absolute;top:-10px;right:12px;background:var(--gold);color:#fff;font-size:11px;font-weight:800;padding:3px 10px;border-radius:999px}
+textarea{width:100%;min-height:104px;border-radius:16px;border:1.5px solid #ddd0b8;background:#fffdf8;color:var(--ink);padding:16px;font:inherit;line-height:1.6;resize:vertical}
+textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
+.note{color:#7a6f5c;font-size:13px;line-height:1.65}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
 .card{position:relative;border:2px solid transparent;border-radius:14px;padding:0;background:none;overflow:hidden;aspect-ratio:2/3;transition:transform .18s ease-out,border-color .18s ease-out}
 .card img{width:100%;height:100%;object-fit:cover;display:block}
-.card span{position:absolute;left:8px;top:8px;background:rgba(0,0,0,.72);color:#fff;border-radius:999px;padding:3px 9px;font-weight:700}
-.card[aria-pressed="true"]{border-color:#f0c46b;transform:translateY(-6px)}
-.card[aria-pressed="true"]::after{content:"골랐어요";position:absolute;right:8px;bottom:8px;background:#f0c46b;color:#201708;border-radius:999px;padding:3px 9px;font-weight:700;font-size:13px}
-.status{color:#ffd98a;min-height:24px}
-.out{white-space:pre-wrap;background:#171d23;border:1px solid #3a4149;border-radius:14px;padding:16px;line-height:1.65;min-height:110px}
-.copy{width:100%;padding:16px;border:0;border-radius:14px;background:#f0c46b;color:#201708;font-weight:800;margin-top:12px}
-.copy:disabled{opacity:.45;cursor:not-allowed}
-.note{color:#b9b0a0;font-size:14px;line-height:1.6}
+.card span{position:absolute;left:8px;top:8px;background:rgba(25,20,16,.78);color:var(--cream);border-radius:999px;padding:3px 10px;font-weight:700;font-size:13px}
+.card:hover{transform:translateY(-3px)}
+.card[aria-pressed="true"]{border-color:var(--gold);transform:translateY(-6px)}
+.card[aria-pressed="true"]::after{content:"골랐어요";position:absolute;right:8px;bottom:8px;background:var(--gold);color:#fff;border-radius:999px;padding:3px 10px;font-weight:700;font-size:12px}
+.status{color:#8a6a24;font-weight:700;min-height:24px}
+.reveal{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+.reveal figure{margin:0;background:var(--ink);color:var(--cream);border-radius:16px;overflow:hidden;text-align:center}
+.reveal img{width:100%;aspect-ratio:2/3;object-fit:cover;display:block}
+.reveal .face{aspect-ratio:2/3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:12px}
+.reveal .face .no{color:var(--gold);font-size:13px;letter-spacing:.2em}
+.reveal .face .name{font-family:Georgia,"Noto Serif KR",serif;font-size:20px;line-height:1.4}
+.reveal figcaption{padding:12px 8px;font-size:14px;line-height:1.5}
+.reveal figcaption b{color:var(--gold)}
+.out{white-space:pre-wrap;background:#fffdf8;border:1.5px solid #ddd0b8;border-radius:16px;padding:18px;line-height:1.7;min-height:110px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:rgba(246,239,227,.96);border-top:1px solid #ddd0b8;padding:12px 18px calc(12px + env(safe-area-inset-bottom))}
+.bar .inner{max-width:820px;margin:0 auto;display:flex;gap:10px;align-items:center}
+.copy{flex:1;padding:16px;border:0;border-radius:14px;background:var(--gold);color:#fff;font-weight:800;font-size:16px;transition:opacity .18s ease-out}
+.copy:disabled{opacity:.4;cursor:not-allowed}
+.bar .hint{font-size:12px;color:#7a6f5c;max-width:180px;line-height:1.5}
+@media(max-width:560px){.grid{grid-template-columns:repeat(3,1fr)}.plans{grid-template-columns:1fr}.hero h1{font-size:28px}.bar .hint{display:none}}
 </style></head><body><main>
-<p>kingcarrot타로</p>
-<h1>카드 뒷면을 보고 골라 주세요</h1>
-<p class="sub">크몽에서 결제하신 뒤, 질문 하나와 마음이 가는 카드 번호를 골라 크몽 메시지로 보내 주세요. 카드 앞면은 리딩에서 보여 드려요.</p>
-<div class="guide"><b>루나 안내</b><br>장수를 고르고, 질문을 적고, 아래 카드 뒷면을 눌러 골라 주세요. 저는 카드와 버튼을 가리지 않게 옆에서 안내할게요.</div>
+<header class="hero">
+<p class="brand">KINGCARROT TAROT</p>
+<h1>마음이 가는 카드를<br>직접 골라 주세요</h1>
+<p>질문 하나를 적고 카드 뒷면을 고르면, 고른 카드가 무엇인지 바로 확인하고 크몽 메시지로 보낼 수 있어요. 루나가 옆에서 안내해요. 거슬리면 루나를 잡고 옮겨 주세요.</p>
+<p class="meta">크몽 안전결제 · 24시간 안에 크몽 메시지로 리딩 도착</p>
+</header>
 
-<label>1. 장수 고르기</label>
-<div class="row" id="plans">
-<button class="plan" data-n="1" aria-pressed="false">1장 · 5,000원</button>
-<button class="plan" data-n="3" aria-pressed="true">3장 · 8,000원</button>
-<button class="plan" data-n="5" aria-pressed="false">5장 · 12,000원</button>
+<section>
+<p class="step">STEP 1</p><h2>장수 고르기</h2>
+<p class="sub">결제는 크몽 안에서만 해요. 계좌 이체나 따로 입금받는 일은 없어요.</p>
+<div class="plans" id="plans">
+<button class="plan" data-n="1" aria-pressed="false"><span class="n">1장</span><span class="price">5,000원</span><span class="desc">질문 하나, 카드 한 장. 지금 상태만 가볍게 확인할 때</span></button>
+<button class="plan" data-n="3" aria-pressed="true"><span class="badge">가장 많이 골라요</span><span class="n">3장</span><span class="price">8,000원</span><span class="desc">오늘의 흐름 · 상대 속마음 · 행동 타이밍까지</span></button>
+<button class="plan" data-n="5" aria-pressed="false"><span class="n">5장</span><span class="price">12,000원</span><span class="desc">연애 · 재회 · 시기까지, 두 사람 사이 흐름 전체</span></button>
 </div>
+</section>
 
-<label for="q">2. 질문 하나 적기</label>
+<section>
+<p class="step">STEP 2</p><h2>질문 하나 적기</h2>
 <textarea id="q" placeholder="예: 그 사람이 지금 저를 어떻게 생각하는지 궁금해요."></textarea>
-<p class="note">카드 번호·계좌 비밀번호·인증번호·주민등록번호·전화번호는 적지 말아 주세요. 적은 내용은 이 화면에만 있고 저장하거나 보내지 않아요.</p>
+<p class="note">카드 번호·계좌 비밀번호·인증번호·주민등록번호·전화번호·이메일은 적지 말아 주세요. 적은 내용은 이 화면에만 있고 저장하거나 보내지 않아요.</p>
+</section>
 
-<label>3. 카드 뒷면 고르기</label>
+<section>
+<p class="step">STEP 3</p><h2>카드 뒷면 고르기</h2>
+<p class="sub">숨을 한 번 고르고, 손이 가는 카드를 눌러 주세요.</p>
 <p class="status" id="status"></p>
 <div class="grid" id="grid"></div>
+</section>
 
-<label>4. 크몽 메시지에 붙여 넣을 주문 문장</label>
+<section id="revealSec" hidden>
+<p class="step">STEP 4</p><h2>고른 카드 확인하기</h2>
+<p class="sub">고르신 카드예요. 리딩 답변에도 이 카드 이름과 번호가 그대로 적혀 오니, 맞게 골랐는지 확인해 주세요.</p>
+<div class="reveal" id="reveal"></div>
+</section>
+
+<section>
+<p class="step">STEP 5</p><h2>크몽 메시지로 보내기</h2>
 <div class="out" id="out"></div>
-<button class="copy" id="copy" disabled>주문 문장 복사하기</button>
-<p class="note">복사한 뒤 크몽 메시지에 붙여 넣어 보내 주세요. 결제는 크몽 안에서만 하며, 계좌 이체나 따로 입금받는 일은 없어요.<br>※ 재미로 보는 타로예요. 의료·법률·투자 조언이 아니에요.</p>
+<p class="note">이메일로 바로 보내지 않는 이유: 크몽 정책상 거래 전에 이메일 같은 외부 연락처를 주고받는 것은 위험할 수 있어요. 그래서 답변은 크몽 메시지 안에서만 보내 드려요. 아래 버튼 한 번이면 주문 문장이 복사되고, 크몽 메시지에 붙여 넣기만 하면 돼요.</p>
+<p class="note">※ 재미로 보는 타로예요. 의료·법률·투자 조언이 아니에요.</p>
+</section>
 </main>
+<div class="bar"><div class="inner">
+<button class="copy" id="copy" disabled>주문 문장 복사하기</button>
+<p class="hint">복사한 뒤 크몽 메시지에 붙여 넣어 보내 주세요.</p>
+</div></div>
 <script>
-let need=3; const picked=[];
-const grid=document.getElementById('grid'),statusEl=document.getElementById('status'),out=document.getElementById('out'),copy=document.getElementById('copy'),q=document.getElementById('q');
-for(let i=1;i<=10;i++){
-  const b=document.createElement('button');b.className='card';b.type='button';b.dataset.n=i;b.setAttribute('aria-pressed','false');b.setAttribute('aria-label',i+'번 카드 뒷면');
+var NAMES={1:'하얀 늑대',2:'붉은 판다',3:'하얀 백조',4:'황금 올빼미',5:'은여우',6:'황금 사슴',7:'검은 표범',8:'하얀 토끼',9:'플라밍고',10:'공작'};
+var need=3, picked=[];
+var grid=document.getElementById('grid'),statusEl=document.getElementById('status'),out=document.getElementById('out'),copy=document.getElementById('copy'),q=document.getElementById('q'),reveal=document.getElementById('reveal'),revealSec=document.getElementById('revealSec');
+for(var i=1;i<=10;i++)(function(i){
+  var b=document.createElement('button');b.className='card';b.type='button';b.dataset.n=i;
+  b.setAttribute('aria-pressed','false');b.setAttribute('aria-label',i+'번 카드 뒷면');
   b.innerHTML='<img src="cards/back.jpg" alt=""><span>'+i+'</span>';
-  b.onclick=()=>{
-    const at=picked.indexOf(i);
+  b.onclick=function(){
+    var at=picked.indexOf(i);
     if(at>=0)picked.splice(at,1);
     else if(picked.length<need)picked.push(i);
-    else {statusEl.textContent=need+'장까지 고를 수 있어요. 바꾸려면 고른 카드를 다시 눌러 주세요.';return;}
+    else{statusEl.textContent=need+'장까지 고를 수 있어요. 바꾸려면 고른 카드를 다시 눌러 주세요.';return;}
     render();
   };
   grid.appendChild(b);
-}
-document.querySelectorAll('.plan').forEach(b=>b.onclick=()=>{
+})(i);
+document.querySelectorAll('.plan').forEach(function(b){b.onclick=function(){
   need=+b.dataset.n;picked.length=0;
-  document.querySelectorAll('.plan').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));
+  document.querySelectorAll('.plan').forEach(function(x){x.setAttribute('aria-pressed',x===b?'true':'false');});
   render();
-});
+};});
 q.addEventListener('input',render);
 function render(){
-  document.querySelectorAll('.card').forEach(c=>c.setAttribute('aria-pressed',picked.includes(+c.dataset.n)?'true':'false'));
+  document.querySelectorAll('.card').forEach(function(c){c.setAttribute('aria-pressed',picked.indexOf(+c.dataset.n)>=0?'true':'false');});
   statusEl.textContent=picked.length+' / '+need+'장 골랐어요'+(picked.length?' · 고른 순서: '+picked.join(', '):'');
-  const question=q.value.trim();
-  const ready=question&&picked.length===need;
+  revealSec.hidden=!picked.length;
+  reveal.innerHTML=picked.map(function(n,idx){
+    var front=n<=3?'<img src="cards/'+n+'.jpg" alt="'+NAMES[n]+'">'
+      :'<div class="face"><span class="no">'+n+'번</span><span class="name">'+NAMES[n]+'</span></div>';
+    return '<figure>'+front+'<figcaption>'+(idx+1)+'번째 · <b>'+n+'번 '+NAMES[n]+'</b></figcaption></figure>';
+  }).join('');
+  var question=q.value.trim(),ready=question&&picked.length===need;
   out.textContent=ready?
-    '안녕하세요. '+need+'장 리딩 신청합니다.\n질문: '+question+'\n고른 카드 번호: '+picked.join(', ')+'\n잘 부탁드립니다.':
+    '안녕하세요. '+need+'장 리딩 신청합니다.\n질문: '+question+'\n고른 카드: '+picked.map(function(n){return n+'번 '+NAMES[n];}).join(', ')+'\n잘 부탁드립니다.':
     '장수와 질문, 카드 '+need+'장을 모두 고르면 주문 문장이 만들어져요.';
   copy.disabled=!ready;
+  if(!ready)copy.textContent='주문 문장 복사하기';
 }
-copy.onclick=async()=>{
-  try{await navigator.clipboard.writeText(out.textContent);copy.textContent='복사했어요. 크몽 메시지에 붙여 넣어 주세요.';}
-  catch(e){copy.textContent='복사가 안 됐어요. 위 문장을 길게 눌러 복사해 주세요.';}
+copy.onclick=function(){
+  function done(){copy.textContent='복사했어요. 크몽 메시지에 붙여 넣어 주세요.';}
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(out.textContent).then(done,function(){fallback();});
+  }else fallback();
+  function fallback(){
+    var ta=document.createElement('textarea');ta.value=out.textContent;document.body.appendChild(ta);
+    ta.select();try{document.execCommand('copy');done();}catch(e){copy.textContent='복사가 안 됐어요. 위 문장을 길게 눌러 복사해 주세요.';}
+    ta.remove();
+  }
 };
 render();
 </script>
 <script src="luna-tarot.js" defer></script>
+<script>
+/* 이 화면에서만: 루나 클릭 이동 빠르게 + 잡고 옮기기 + 질문 칸 가리지 않기 */
+(function(){
+  var nativeRaf=window.requestAnimationFrame.bind(window);
+  var boostUntil=0,virtualBase=null,realBase=null,factor=1;
+  function setBoost(ms){
+    var now=performance.now();
+    if(virtualBase!==null){virtualBase=virtualBase+(now-realBase)*factor;realBase=now;}
+    factor=2.6;boostUntil=Date.now()+ms;
+  }
+  window.requestAnimationFrame=function(cb){
+    return nativeRaf(function(ts){
+      if(virtualBase===null){virtualBase=ts;realBase=ts;}
+      if(factor!==1&&Date.now()>boostUntil){virtualBase=virtualBase+(ts-realBase)*factor;realBase=ts;factor=1;}
+      cb(virtualBase+(ts-realBase)*factor);
+    });
+  };
+  document.addEventListener('pointerdown',function(e){
+    var t=e.target;
+    if(t.closest&&t.closest('#luna-guide .lg-pet'))return;
+    if(t.closest&&t.closest('textarea,input'))return;
+    setBoost(3200);
+  },true);
+
+  var offX=0,offY=0,drag=null,suppressClickUntil=0;
+  function root(){return document.getElementById('luna-guide');}
+  function applyOff(){
+    var r=root();if(!r)return;
+    r.style.translate=offX+'px '+offY+'px';
+  }
+  document.addEventListener('pointerdown',function(e){
+    var pet=e.target.closest&&e.target.closest('#luna-guide .lg-pet');
+    if(!pet)return;
+    drag={id:e.pointerId,sx:e.clientX,sy:e.clientY,ox:offX,oy:offY,moved:false};
+  },true);
+  document.addEventListener('pointermove',function(e){
+    if(!drag||e.pointerId!==drag.id)return;
+    var dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;
+    if(!drag.moved&&Math.hypot(dx,dy)<10)return;
+    drag.moved=true;
+    var r=root();if(!r)return;
+    var rect=r.getBoundingClientRect();
+    offX=drag.ox+dx;offY=drag.oy+dy;
+    applyOff();
+    var rect2=r.getBoundingClientRect();
+    if(rect2.left<4)offX+=4-rect2.left;
+    if(rect2.right>innerWidth-4)offX-=rect2.right-(innerWidth-4);
+    if(rect2.top<4)offY+=4-rect2.top;
+    if(rect2.bottom>innerHeight-4)offY-=rect2.bottom-(innerHeight-4);
+    applyOff();
+    e.preventDefault();
+  },{capture:true,passive:false});
+  function endDrag(e){
+    if(!drag||e.pointerId!==drag.id)return;
+    if(drag.moved)suppressClickUntil=Date.now()+450;
+    drag=null;
+  }
+  document.addEventListener('pointerup',endDrag,true);
+  document.addEventListener('pointercancel',endDrag,true);
+  document.addEventListener('click',function(e){
+    if(Date.now()<suppressClickUntil&&e.target.closest&&e.target.closest('#luna-guide')){
+      e.stopPropagation();e.preventDefault();
+    }
+  },true);
+  var style=document.createElement('style');
+  style.textContent='#luna-guide .lg-pet{touch-action:none!important;cursor:grab}';
+  document.head.appendChild(style);
+
+  /* 질문을 쓸 때는 루나를 왼쪽 아래로 비켜나게 해 칸을 가리지 않습니다 */
+  document.addEventListener('focusin',function(e){
+    if(!e.target.matches||!e.target.matches('textarea,input'))return;
+    var r=root();if(!r)return;
+    var rect=r.getBoundingClientRect();
+    offX+=8-rect.left;offY+=innerHeight-8-rect.bottom;
+    applyOff();
+  });
+})();
+</script>
 </body></html>
