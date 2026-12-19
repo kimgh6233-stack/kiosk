@@ -23,7 +23,8 @@
  *    상황에 맞는 말을 건다. 외부 LLM은 DaepaAI.brain 으로 끼울 수 있다.
  *  - 고유번호는 캐릭터 어디에도 표시하지 않고, 보여 달라고 해도 보여 주지 않는다.
  *    번호는 서버 통제실에서만 기억하고 관리한다.
- *  - 목소리는 17살 목소리 파일만 쓴다. 없으면 말풍선만 보여 주고 기기 기계음 TTS는 쓰지 않는다.
+ *  - 목소리는 17살 목소리 파일만 쓴다. 말풍선 글자와 100% 같은 녹음 대사일 때만 재생하고,
+ *    같은 대사가 없는 문장은 말풍선만 보여 준다(기기 기계음 TTS는 쓰지 않는다).
  *
  * 살아 숨 쉬는 생활 리듬 (2026-12-18)
  *  - 쓰다듬기: 캐릭터를 좌우로 문지르면 하트가 피며 기분 좋아한다(짧은 점프 + 웃는 얼굴).
@@ -55,6 +56,50 @@
     sole: ["sole", "happy", "idle", "front"]
   };
   var WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
+
+  // ── 17살 목소리 대사표 (2026-12-19 원음 통일) ───────────────────────────────
+  // 말풍선에 뜨는 글자와 녹음된 대사가 100% 같을 때만 그 음성을 재생한다.
+  // 여기 없는 문장(요일·구역·방문 횟수를 채우는 변형 대사 등)은 말풍선만 조용히 보여 준다.
+  // 파일: voice/공용-<clip>-17살.mp3 (모든 캐릭터 공용 한 벌)
+  var VOICE_TEXT = {
+    "네": "네! 듣고 있어요",
+    "도움": "무엇을 도와드릴까요?",
+    "못들음": "잘 못 들었어요. 다시 말해 주세요.",
+    "발바닥": "방긋! 발바닥 보여 줄게",
+    "아침": "좋은 아침이야. 오늘도 천천히 시작해 보자.",
+    "점심": "점심시간이야. 맛있는 거 챙겨 먹어.",
+    "오후": "오후에도 힘내. 조금만 더 가면 돼.",
+    "저녁": "좋은 저녁이야. 오늘 하루 어땠어?",
+    "밤": "늦은 밤이네. 오늘도 수고했어.",
+    "재방문": "또 만났네. 기다리고 있었어.",
+    "처음": "처음 봤는데 반가워. 천천히 둘러봐.",
+    "응원": "잘하고 있어. 조금만 더 힘내.",
+    "칭찬": "와, 정말 멋졌어.",
+    "물": "물 한 모금 마실 시간이야.",
+    "스트레칭": "잠깐 일어나서 기지개 한번 켜 볼까?",
+    "쉼": "조금 쉬어 가자. 숨 한번 크게 쉬고.",
+    "구역": "여기 재미있는 게 많아. 천천히 봐.",
+    "바닥": "끝까지 다 봤네. 대단해.",
+    "맨위": "처음으로 돌아왔네.",
+    "터치": "간지러워. 또 눌렀지?",
+    "들어": "응, 듣고 있어. 편하게 말해.",
+    "공감": "그렇구나. 더 알려 줘.",
+    "다정": "오늘도 네 옆에 있을게.",
+    "웃음": "히히, 같이 있으니 좋다.",
+    "격려": "너는 충분히 잘하고 있어.",
+  };
+  // 캐릭터(목소리)별 인사 대사 — 파일: voice/<목소리>-인사-17살.mp3
+  var GREET_TEXT = {
+    "유결": "안녕! 나는 유결이야",
+    "동치미": "안녕! 나는 동치미야",
+    "루나": "안녕! 나는 루나야",
+    "무파": "안녕! 나는 무파야",
+    "딸기": "안녕! 나는 딸기야",
+    "햇결": "안녕! 나는 햇결이야",
+    "별결": "안녕! 나는 별결이야",
+    "흙결": "안녕! 나는 흙결이야",
+    "토끼": "안녕! 나는 토끼야",
+  };
 
   var script = document.currentScript;
   var BASE = script ? script.src.replace(/[^\/]*$/, "") : "";
@@ -274,7 +319,7 @@
     this.render();
     var tick = function () { if (!self.dead) { self.step(); requestAnimationFrame(tick); } };
     requestAnimationFrame(tick);
-    setTimeout(function () { self.say("안녕! 나는 " + def.name + (def.josa || "야"), 2600, "auto"); }, 700);
+    setTimeout(function () { self.say(self.greetText(), 2600, "auto"); }, 700);
     // 오늘의 한마디: 하루에 한 번 바뀌는 문장을 이른 시간에 한 번 들려준다 (말풍선이 비었을 때 다시 시도)
     var qTry = 0;
     (function quoteTick() {
@@ -363,6 +408,7 @@
 
   // 한 번에 말풍선 하나만. 새 말이 나오면 이전 말풍선·타이머는 즉시 취소하고 바꾼다.
   // kind: "user"(직접 반응) | "auto"(맥락·관찰) | "solo"(혼자 노래)
+  // 말풍선 글자와 100% 같은 녹음 대사가 있을 때만 그 음성을 함께 재생한다(playVoiceFor).
   Daepa.prototype.say = function (text, ms, kind) {
     if (!text) return;
     kind = kind || "user";
@@ -374,32 +420,52 @@
     this.fitBubble();
     this.bubbleKind = kind; this.bubbleUntil = now() + (ms || 2600);
     if (kind !== "user") this.lastAutoSay = now();
+    this.playVoiceFor(String(text));
     var self = this;
     this._bt = setTimeout(function () {
       b.classList.remove("on"); self.bubbleKind = null; self.lastBubbleEnd = now(); self._bt = null;
     }, ms || 2600);
   };
 
-  // 목소리: 그 캐릭터 파일이 있으면 그것을, 없으면 공용 17살 파일을 쓴다. 둘 다 없으면 조용히 넘어간다(기계음 TTS 금지).
-  Daepa.prototype.voice = function (clip) {
+  // 캐릭터 인사 대사: 목소리 이름에 맞는 인사(100% 일치하는 녹음 파일이 있는 문장)
+  Daepa.prototype.greetText = function () {
+    var vn = this.def.voice;
+    if (vn && GREET_TEXT[vn]) return GREET_TEXT[vn];
+    return "안녕! 나는 " + this.def.name + (this.def.josa || "야");
+  };
+
+  // 목소리: 말풍선 글자와 녹음 대사가 100% 같을 때만 재생한다. 다르면 아무 소리도 내지 않는다.
+  //  - 인사: 캐릭터(목소리)별 'voice/<목소리>-인사-17살.mp3' (공용 파일 없음)
+  //  - 그 밖: 공용 'voice/공용-<clip>-17살.mp3' 한 벌만 쓴다 (캐릭터별 중복 파일 없음 → 404 없음)
+  //  - 기기 기계음 TTS는 쓰지 않는다.
+  Daepa.prototype.playVoiceFor = function (text) {
+    // 새 말풍선이 뜨면 이전 말풍선의 목소리는 바로 멈춘다 (글자와 소리가 어긋난 채 남지 않게)
+    if (this.voiceEl) { try { this.voiceEl.pause(); } catch (e1) {} this.voiceEl = null; }
+    var clip = null, vn = this.def.voice || "";
+    if (vn && GREET_TEXT[vn] === text) clip = "인사";
+    else { for (var k in VOICE_TEXT) { if (VOICE_TEXT[k] === text) { clip = k; break; } } }
+    if (clip) this.voice(clip, text);
+  };
+
+  Daepa.prototype.voice = function (clip, text) {
     try {
-      if (this.voiceEl) { try { this.voiceEl.pause(); } catch (e1) {} this.voiceEl = null; }
-      var self = this, v = this.ver || "";
-      this._voiceMiss = this._voiceMiss || {};
-      var own = BASE + "voice/" + this.def.voice + "-" + clip + "-17살.mp3" + v;
-      var common = BASE + "voice/공용-" + clip + "-17살.mp3" + v;
-      var first = true;
-      if (this._voiceMiss[clip]) { own = common; first = false; }   // 한 번 없는 말은 다시 찾지 않는다 (404 콘솔 오류 방지)
-      var play = function (url) {
-        var a = new Audio(url);
-        a.addEventListener("error", function () {
-          if (first && url !== common) { self._voiceMiss[clip] = 1; first = false; play(common); }
-        });
-        self.voiceEl = a;
-        var p = a.play(); if (p && p.catch) p.catch(function () {});
-      };
-      play(own);
+      if (clip === "인사") {
+        var vn = this.def.voice;
+        if (!vn || !GREET_TEXT[vn] || text !== GREET_TEXT[vn]) return;
+        this._playVoice(BASE + "voice/" + vn + "-인사-17살.mp3" + (this.ver || ""));
+        return;
+      }
+      if (!VOICE_TEXT[clip] || text !== VOICE_TEXT[clip]) return;
+      this._playVoice(BASE + "voice/공용-" + clip + "-17살.mp3" + (this.ver || ""));
     } catch (e) {}
+  };
+
+  Daepa.prototype._playVoice = function (url) {
+    if (this.voiceEl) { try { this.voiceEl.pause(); } catch (e1) {} this.voiceEl = null; }
+    var a = new Audio(url);
+    a.addEventListener("error", function () {});    // 파일이 없으면 조용히 말풍선만 보여 준다
+    this.voiceEl = a;
+    var p = a.play(); if (p && p.catch) p.catch(function () {});
   };
 
   Daepa.prototype.stopSolo = function () {
@@ -430,7 +496,7 @@
     if (this._strokeAt && now() - this._strokeAt < 1200) return;
     this.s.lastInteract = now();
     this.s.face = "happy"; this.s.tx = null; this.s.vx = this.s.vy = 0; this.s.state = "rest"; this.s.until = now() + 1600;
-    this.say("안녕! 나는 " + this.def.name + (this.def.josa || "야"), 2400, "user"); this.voice("인사");
+    this.say(this.greetText(), 2400, "user");
     var f = this.fig; if (!reduced) { f.animate && f.animate([{ transform: "translateY(0)" }, { transform: "translateY(-10px)" }, { transform: "translateY(0)" }], { duration: 240, easing: "ease-out" }); }
     var self = this; setTimeout(function () { if (self.s.face === "happy" && self.s.state === "rest") { self.s.face = null; self.render(); } }, 1600);
     this.render();
@@ -442,7 +508,7 @@
   var STROKE_LINES = [
     "기분 좋아요~", "헤헤 간지럽네요!", "또 쓰다듬어 주세요", "으음~ 좋아요", "손길이 따뜻해요",
     "기분이 몽글몽글해요", "저 여기 있어요, 더 해 주세요", "하아~ 행복해요", "이런 건 처음이에요",
-    "쓰담쓰담 최고예요"
+    "쓰담쓰담 최고예요", "히히, 같이 있으니 좋다."
   ];
   var EAT_LINES = [
     "냠냠, 맛있어요! 힘 났어요!", "냠냠, 맛있어요! 힘 났어요!", "잘 먹었어요! 이제 힘이 나요 💪"
@@ -512,8 +578,8 @@
     if (m >= 1080 && m < 1200) return "저녁";
     return null;
   }
-  var MEAL_CALL = { "아침": "배고파요, 아침 먹을 시간이에요!", "점심": "배고파요, 밥 먹을 시간이에요!", "저녁": "배고파요, 저녁 먹을 시간이에요!" };
-  var MEAL_CLIP = { "아침": "아침", "점심": "점심", "저녁": "저녁" };
+  // 식사 때 부르는 대사도 녹음 대사와 같은 문장만 쓴다(그래야 소리가 글자와 100% 맞는다)
+  var MEAL_CALL = { "아침": VOICE_TEXT["아침"], "점심": VOICE_TEXT["점심"], "저녁": VOICE_TEXT["저녁"] };
   function quoteOf(d) {
     var n = d.getFullYear() * 372 + (d.getMonth() + 1) * 31 + d.getDate();
     return QUOTES[Math.abs(n) % QUOTES.length];
@@ -580,7 +646,6 @@
     s.tx = s.ty = null; s.vx = s.vy = 0; s.state = "rest"; s.until = t + 1700;
     this.countAct();
     this.say(STROKE_LINES[Math.floor(Math.random() * STROKE_LINES.length)], 2200, "user");
-    this.voice("웃음");
     this.hearts(5);
     this.ai.classList.remove("strk"); void this.ai.offsetWidth; this.ai.classList.add("strk");
     setTimeout(function () { self0.ai.classList.remove("strk"); }, 700);
@@ -615,8 +680,7 @@
     this._mealOn = true;
     this.ai.classList.add("meal-on");
     this.ai.classList.toggle("meal-left", s.x + this.W / 2 > this.vw() / 2);
-    this.say(force ? "밥 주실 거예요? 🍚" : (MEAL_CALL[slot] || "배고파요, 밥 먹을 시간이에요!"), 4200, "auto");
-    this.voice(MEAL_CLIP[this._offerSlot] || "점심");
+    this.say(force ? "밥 주실 거예요? 🍚" : (MEAL_CALL[slot] || VOICE_TEXT["점심"]), 4200, "auto");
     var self = this;
     clearTimeout(this._mealT);
     this._mealT = setTimeout(function () { if (self._mealOn) self.hideMeal(true); return; }, 120000);
@@ -639,7 +703,6 @@
     this.ai.classList.add("eating");
     this.hearts(7);
     this.say("냠냠, 맛있어요! 힘 났어요!", 3200, "user");
-    this.voice(MEAL_CLIP[slot] || "점심");
     try { localStorage.setItem("daepa.meal." + dayKey(new Date()) + "." + slot, "1"); } catch (e) {}
     this._fedCount = (this._fedCount || 0) + 1;
     this.render();
@@ -660,8 +723,7 @@
     this._restQuiet = now() + 11 * 60 * 1000;
     s.tx = s.ty = null; s.vx = s.vy = 0; s.state = "rest"; s.until = now() + 6000; s.face = null;
     this.stopSolo(); this.hideMeal(false);
-    this.say("하암… 조금만 쉬었다 할게요", 4200, "auto");
-    this.voice("쉼");
+    this.say(VOICE_TEXT["쉼"], 4200, "auto");
     var f = this.fig;
     if (!reduced && f.animate) {
       f.animate([{ transform: "scale(1,1)" }, { transform: "translateY(3px) scale(1.05,0.92)" },
@@ -708,7 +770,6 @@
     var t = now();
     if (this.s.state === "listen" || this.s.state === "sit") return false;
     this.say("오늘의 한마디 · " + quoteOf(new Date()), 4200, "auto");
-    this.voice("다정");
     this._quoteAt = t;
     return true;
   };
@@ -737,11 +798,11 @@
     s.lastInteract = now();
     s.state = "listen"; s.tx = s.ty = null; s.vx = s.vy = 0; s.facing = s.want = "front"; s.face = "listen";
     this.ai.classList.remove("sole", "wag"); this.render();
-    this.say("네! 듣고 있어요", 3000, "user"); this.voice("네");
+    this.say(VOICE_TEXT["네"], 3000, "user");
     clearTimeout(this._silence); clearTimeout(this._lmax);
     var heard = false;
     this._silence = setTimeout(function () {
-      if (s.state === "listen" && !heard) { self.say("괜찮아요, 천천히 말씀하세요", 3000, "user"); self.voice("못들음"); }
+      if (s.state === "listen" && !heard) { self.say(VOICE_TEXT["못들음"], 3000, "user"); }
     }, T.silence);
     this._lmax = setTimeout(function () { self.stopListen(); }, T.listenMax);
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -757,7 +818,7 @@
           if (/밥|배고|식사|간식|먹을래|먹을까/.test(t)) { self.offerMeal(true); setTimeout(function () { self.stopListen(); }, 1600); return; }
           if (/오늘의\s?한마디|명언|글귀|위로/.test(t)) { self.sayQuote(); setTimeout(function () { self.stopListen(); }, 1600); return; }
           if (/졸려|졸리|하품|피곤|쉬었다|쉬어 가/.test(t)) { self.tire(); setTimeout(function () { self.stopListen(); }, 1600); return; }
-          if (/도와|도움/.test(t)) { self.say("뭐든 말해 주세요", 3000, "user"); self.voice("도움"); }
+          if (/도와|도움/.test(t)) { self.say(VOICE_TEXT["도움"], 3000, "user"); }
           else self.answerFromPage(t);
           setTimeout(function () { self.stopListen(); }, 1800);
         };
@@ -804,7 +865,7 @@
     var wag = this.def.idle === "tail" || (this.def.gait === "slither" && !this.def.sprites.sole);
     this.ai.classList.add("sole"); this.ai.classList.toggle("wag", wag); this.render();
     if (wag) this.say("방긋! 꼬리 살랑살랑", 2800, "auto");
-    else { this.say("방긋! 발바닥 보여 줄게", 3000, "auto"); this.voice("발바닥"); }
+    else { this.say(VOICE_TEXT["발바닥"], 3000, "auto"); }
   };
 
   Daepa.prototype.clamp = function () {
@@ -1047,6 +1108,7 @@
       { t: "이렇게 늦게 만나면 반가운 거 알아?", c: "웃음" }
     ],
     morning: [
+      { t: "좋은 아침이야. 오늘도 천천히 시작해 보자.", c: "아침" },
       { t: "좋은 아침이야! {d}요일도 천천히 가자.", c: "아침" },
       { t: "{d}요일 아침이야. 물부터 한 잔 어때?", c: "물" },
       { t: "아침엔 기지개가 최고야.", c: "스트레칭" },
@@ -1073,6 +1135,7 @@
       { t: "오늘 점심은 뭐 먹을 거야?", c: "점심" }
     ],
     afternoon: [
+      { t: "오후에도 힘내. 조금만 더 가면 돼.", c: "오후" },
       { t: "{d}요일 오후야. 잘 지내고 있어?", c: "오후" },
       { t: "오후엔 나른하지. 잠깐 기지개!", c: "스트레칭" },
       { t: "여기까지 온 것만으로 잘하고 있어.", c: "칭찬" },
@@ -1085,7 +1148,7 @@
       { t: "잠깐 서서 두 어깨 돌려 봐.", c: "스트레칭" }
     ],
     evening: [
-      { t: "좋은 저녁이야! 오늘 하루 어땠어?", c: "저녁" },
+      { t: "좋은 저녁이야. 오늘 하루 어땠어?", c: "저녁" },
       { t: "{d}요일 저녁이네. 오늘도 수고했어.", c: "저녁" },
       { t: "저녁엔 천천히 쉬어.", c: "쉼" },
       { t: "오늘 잘 견뎠어. 정말 대단해.", c: "칭찬" },
@@ -1109,6 +1172,7 @@
       { t: "나 {a}는 밤이 되면 나른해져.", c: "웃음" }
     ],
     revisit: [
+      { t: "또 만났네. 기다리고 있었어.", c: "재방문" },
       { t: "또 만났네! {v}번째야.", c: "재방문" },
       { t: "또 봤네. 반가워.", c: "재방문" },
       { t: "{v}번이나 와 줬어. 고마워.", c: "재방문" },
@@ -1131,6 +1195,7 @@
       { t: "필요한 거 있으면 두 번 눌러 불러 줘.", c: "도움" }
     ],
     section: [
+      { t: "여기 재미있는 게 많아. 천천히 봐.", c: "구역" },
       { t: "「{s}」 쪽에 왔네. 뭐가 궁금해?", c: "구역" },
       { t: "여긴 「{s}」이야. 천천히 봐.", c: "구역" },
       { t: "「{s}」을 보고 있구나.", c: "구역" },
@@ -1151,7 +1216,7 @@
       { t: "물 한 모금 하고 다시 보자.", c: "물" }
     ],
     bottom: [
-      { t: "끝까지 다 봤어! 대단해.", c: "바닥" },
+      { t: "끝까지 다 봤네. 대단해.", c: "바닥" },
       { t: "여기까지 오는 사람 드물어.", c: "칭찬" },
       { t: "바닥까지 내려왔네. 잘 봤어.", c: "바닥" },
       { t: "궁금한 거 있으면 두 번 눌러서 물어봐.", c: "도움" },
@@ -1179,6 +1244,7 @@
       { t: "빨리 가도 나는 따라갈게.", c: "응원" }
     ],
     tapfew: [
+      { t: "간지러워. 또 눌렀지?", c: "터치" },
       { t: "왜 자꾸 눌러? 간지러워.", c: "터치" },
       { t: "또 눌렀지? 이번엔 봐 줬어.", c: "터치" },
       { t: "만지는 거 좋아?", c: "웃음" },
@@ -1205,6 +1271,7 @@
     ],
     cheer: [
       { t: "잘하고 있어. 조금만 더 힘내.", c: "응원" },
+      { t: "와, 정말 멋졌어.", c: "칭찬" },
       { t: "너는 충분히 잘하고 있어.", c: "격려" },
       { t: "오늘 하나만 해도 성공이야.", c: "응원" },
       { t: "힘들면 쉬어도 돼. 나는 기다릴게.", c: "쉼" },
@@ -1220,6 +1287,8 @@
       { t: "고개 돌려서 목도 좀 풀어.", c: "스트레칭" },
       { t: "잠깐 눈 감고 10초 쉬자.", c: "쉼" },
       { t: "일어나서 기지개 한번 켜.", c: "스트레칭" },
+      { t: "잠깐 일어나서 기지개 한번 켜 볼까?", c: "스트레칭" },
+      { t: "조금 쉬어 가자. 숨 한번 크게 쉬고.", c: "쉼" },
       { t: "앉아만 있으면 허리 나빠져.", c: "스트레칭" },
       { t: "배고프지 않아? 뭐라도 먹어.", c: "점심" },
       { t: "숨 한번 크게 쉬어 봐.", c: "쉼" },
@@ -1227,6 +1296,7 @@
       { t: "따뜻한 물 한 잔 어때.", c: "물" }
     ],
     chat: [
+      { t: "응, 듣고 있어. 편하게 말해.", c: "들어" },
       { t: "오늘 기분은 어때?", c: "공감" },
       { t: "지금 뭐 하고 있었어?", c: "들어" },
       { t: "나랑 잠깐 얘기할래?", c: "들어" },
@@ -1241,6 +1311,8 @@
       { t: "그렇구나. 더 알려 줘.", c: "공감" }
     ],
     quiet: [
+      { t: "오늘도 네 옆에 있을게.", c: "다정" },
+      { t: "히히, 같이 있으니 좋다.", c: "웃음" },
       { t: "조용하네. 이런 날도 좋아.", c: "다정" },
       { t: "아무것도 안 해도 괜찮아.", c: "쉼" },
       { t: "같이 있으면 조용해도 좋아.", c: "다정" },
@@ -1355,10 +1427,7 @@
     if (out && out.text) { if (out.action === "wander") this.autonomy(this.vw(), this.vh()); this.say(String(out.text).slice(0, 60), 3200, "auto"); return; }
 
     var say = this.composeThought(c, t);
-    if (say && say.text) {
-      this.say(say.text, 3200, "auto");
-      if (say.clip) this.voice(say.clip);
-    }
+    if (say && say.text) this.say(say.text, 3200, "auto");
   };
 
   var SOLO_LINES = ["♫ 흥얼흥얼~", "♪ 라라라 ♪", "♪ 오늘도 좋은 하루야 ♫", "♪ ♫ 음~ 흥~"];
@@ -1386,7 +1455,7 @@
     this.host.remove();
   };
 
-  window.DaepaAI = { spawn: spawn, registry: registry, base: BASE, timers: T };
+  window.DaepaAI = { spawn: spawn, registry: registry, base: BASE, timers: T, texts: VOICE_TEXT, greetTexts: GREET_TEXT };
 
   // 한 줄 붙이기: data-id가 있으면 바로 등장
   if (script && script.getAttribute("data-id")) {
