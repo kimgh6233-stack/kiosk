@@ -141,7 +141,7 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
 </div></div>
 <script>
 var NAMES={1:'하얀 늑대',2:'붉은 판다',3:'하얀 백조',4:'황금 올빼미',5:'은여우',6:'황금 사슴',7:'검은 표범',8:'하얀 토끼',9:'플라밍고',10:'공작'};
-var need=3, picked=[];
+var need=3, picked=[], locked=false;
 var grid=document.getElementById('grid'),statusEl=document.getElementById('status'),out=document.getElementById('out'),copy=document.getElementById('copy'),q=document.getElementById('q'),email=document.getElementById('email'),code=document.getElementById('code'),paidTest=document.getElementById('paidTest'),mailDraft=document.getElementById('mailDraft'),mailOut=document.getElementById('mailOut'),reveal=document.getElementById('reveal'),revealSec=document.getElementById('revealSec');
 for(var i=1;i<=10;i++)(function(i){
   var b=document.createElement('button');b.className='card';b.type='button';b.dataset.n=i;
@@ -149,6 +149,7 @@ for(var i=1;i<=10;i++)(function(i){
   var front=i<=3?'<img src="cards/'+i+'.jpg" alt="'+NAMES[i]+'">':'<div class="tile"><span class="no">'+i+'번</span><span class="name">'+NAMES[i]+'</span></div>';
   b.innerHTML='<span class="flip"><span class="face back"><img src="cards/back.jpg" alt=""></span><span class="face front">'+front+'</span></span><span class="num">'+i+'</span><span class="order"></span>';
   b.onclick=function(){
+    if(locked)return;
     var at=picked.indexOf(i);
     if(at>=0)picked.splice(at,1);
     else if(picked.length<need)picked.push(i);
@@ -158,11 +159,12 @@ for(var i=1;i<=10;i++)(function(i){
   grid.appendChild(b);
 })(i);
 document.querySelectorAll('.plan').forEach(function(b){b.onclick=function(){
+  if(locked)return;
   need=+b.dataset.n;picked.length=0;
   document.querySelectorAll('.plan').forEach(function(x){x.setAttribute('aria-pressed',x===b?'true':'false');});
   render();
 };});
-q.addEventListener('input',render);email.addEventListener('input',render);code.addEventListener('input',render);
+q.addEventListener('input',function(){if(!locked)render();});email.addEventListener('input',function(){if(!locked)render();});code.addEventListener('input',function(){if(!locked)render();});
 function render(){
   document.querySelectorAll('.card').forEach(function(c){var idx=picked.indexOf(+c.dataset.n);c.setAttribute('aria-pressed',idx>=0?'true':'false');c.classList.toggle('flipped',idx>=0);c.querySelector('.order').textContent=idx>=0?(idx+1)+'번째':'';c.setAttribute('aria-label',c.dataset.n+'번 카드 '+(idx>=0?NAMES[+c.dataset.n]+' 골랐어요':'뒷면'));});
   statusEl.textContent=picked.length+' / '+need+'장 골랐어요'+(picked.length?' · 고른 순서: '+picked.join(', '):'');
@@ -176,8 +178,9 @@ function render(){
   out.textContent=ready?
     '안녕하세요. '+need+'장 리딩 신청합니다.\n질문: '+question+'\n고른 카드: '+picked.map(function(n){return n+'번 '+NAMES[n];}).join(', ')+'\n잘 부탁드립니다.':
     '장수·질문·카드 '+need+'장·이메일 주소·테스트 코드번호 123456을 모두 넣으면 이메일로 리딩을 받아 볼 수 있어요. 실제 결제는 하지 않아요.'
-  copy.disabled=false;paidTest.disabled=false;
-  copy.textContent=ready?'이메일 받기':'질문·카드·이메일을 넣어 주세요';
+  copy.disabled=locked;paidTest.disabled=locked;
+  copy.textContent=locked?'이메일 전송 완료 · 변경할 수 없어요':(ready?'이메일 받기':'질문·카드·이메일을 넣어 주세요');
+  paidTest.textContent=locked?'이메일 전송 완료':'이메일 받기';
 }
 function missingStep(){
   if(!q.value.trim())return q;
@@ -220,11 +223,23 @@ function buildReading(question){
   lines.push('※ 재미로 보는 타로예요. 의료·법률·투자 조언이 아니에요. 중요한 결정은 스스로, 전문가와 함께하세요.');
   return lines.join('\n');
 }
+function lockAfterSend(){
+  locked=true;
+  try{sessionStorage.setItem('tarot-reading-locked','1');}catch(e){}
+  [q,email,code].forEach(function(el){el.readOnly=true;el.disabled=true;el.setAttribute('aria-readonly','true');});
+  document.querySelectorAll('.card,.plan').forEach(function(el){el.disabled=true;el.setAttribute('aria-disabled','true');el.style.opacity=el.classList.contains('card')&&picked.indexOf(+el.dataset.n)<0?'.45':'1';});
+  copy.disabled=true;paidTest.disabled=true;
+  copy.textContent='이메일 전송 완료 · 변경할 수 없어요';
+  paidTest.textContent='이메일 전송 완료';
+  statusEl.textContent='이메일이 전송됐어요. 질문·카드·이메일은 바꿀 수 없어요. 새 리딩은 새 코드번호가 필요해요.';
+}
 paidTest.onclick=function(){
+  if(locked)return;
   var miss=missingStep();
   if(miss){miss.scrollIntoView({behavior:'smooth',block:'center'});if(miss.focus)setTimeout(function(){miss.focus();},450);return;}
   var question=q.value.trim(),mail=email.value.trim();
   mailBody=buildReading(question);
+  lockAfterSend();
   var esc=function(t){return String(t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});};
   var photos=picked.map(function(n,idx){return '<figure style="margin:0;text-align:center;flex:1;min-width:86px">'+(n<=3?'<img src="cards/'+n+'.jpg" alt="'+esc(NAMES[n])+'" style="width:100%;max-width:150px;aspect-ratio:2/3;object-fit:cover;border-radius:12px;display:block;margin:0 auto">':'<div style="width:100%;max-width:150px;aspect-ratio:2/3;border-radius:12px;background:rgba(247,240,226,.1);display:flex;flex-direction:column;align-items:center;justify-content:center;margin:0 auto"><b>'+n+'번</b><span>'+esc(NAMES[n])+'</span></div>')+'<figcaption style="margin-top:8px;font-size:13px">'+(idx+1)+'번째 · '+n+'번 '+esc(NAMES[n])+'</figcaption></figure>';}).join('');
   mailOut.innerHTML='<b>[테스트 이메일 미리보기]</b><br>받는 사람: '+esc(mail)+'<br>제목: kingcarrot타로 '+need+'장 리딩이 도착했어요<div style="display:flex;gap:12px;flex-wrap:wrap;margin:16px 0">'+photos+'</div><pre style="white-space:pre-wrap;font:inherit;margin:0">'+esc(mailBody)+'</pre>';
@@ -233,6 +248,7 @@ paidTest.onclick=function(){
   setTimeout(function(){mailDraft.click();},700);
 };
 mailDraft.onclick=function(){
+  if(locked&&mailBody){var subject=encodeURIComponent('kingcarrot타로 '+need+'장 리딩이 도착했어요');location.href='mailto:'+encodeURIComponent(email.value.trim())+'?subject='+subject+'&body='+encodeURIComponent(mailBody);return;}
   if(missingStep()){paidTest.click();return;}
   if(!mailBody){paidTest.click();return;}
   var subject=encodeURIComponent('kingcarrot타로 '+need+'장 리딩이 도착했어요');
