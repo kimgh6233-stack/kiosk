@@ -112,8 +112,8 @@
     ".ai.meal-left .meal{left:auto;right:calc(100% - 34%)}" +
     ".meal:active{transform:scale(.94)}" +
     "@keyframes mealPop{0%{opacity:0;transform:translateY(6px) scale(.8)}70%{transform:translateY(-2px) scale(1.04)}100%{opacity:1;transform:none}}" +
-    // 앉아서 쉬기: 머리 위로 부드러운 zZ
-    ".zz{position:absolute;left:50%;top:-7%;transform:translateX(-50%);display:block;width:30px;text-align:center;pointer-events:none}" +
+    // 앉아서 쉬기: 머리 오른쪽 위로 부드러운 zZ (말풍선은 몸 위 가운데에 뜨므로 겹치지 않게 오른쪽으로 비켜 둔다)
+    ".zz{position:absolute;left:auto;right:4%;top:5%;display:block;width:30px;text-align:center;pointer-events:none}" +
     ".zz i{display:block;font-style:normal;font:700 10px/1 -apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo',sans-serif;color:#62836F;" +
     "text-shadow:0 1px 3px rgba(255,255,255,.95);opacity:0}" +
     ".zz i:nth-child(2){font-size:14px;margin:-3px 0 0 12px;color:#4F7160}" +
@@ -365,7 +365,7 @@
   Daepa.prototype.say = function (text, ms, kind) {
     if (!text) return;
     kind = kind || "user";
-    if (kind !== "user" && this.s.state === "listen") return;   // 질문 기다리는 중에는 혼잣말 금지
+    if (kind !== "user" && (this.s.state === "listen" || this.s.state === "sit")) return;   // 질문 기다리는 중·앉아서 쉬는 중에는 혼잣말 금지
     clearTimeout(this._bt); this._bt = null;
     var b = this.bubble; b.textContent = text; b.style.marginLeft = "0px";
     b.classList.toggle("long", String(text).length > 22);
@@ -384,13 +384,15 @@
     try {
       if (this.voiceEl) { try { this.voiceEl.pause(); } catch (e1) {} this.voiceEl = null; }
       var self = this, v = this.ver || "";
+      this._voiceMiss = this._voiceMiss || {};
       var own = BASE + "voice/" + this.def.voice + "-" + clip + "-17살.mp3" + v;
       var common = BASE + "voice/공용-" + clip + "-17살.mp3" + v;
       var first = true;
+      if (this._voiceMiss[clip]) { own = common; first = false; }   // 한 번 없는 말은 다시 찾지 않는다 (404 콘솔 오류 방지)
       var play = function (url) {
         var a = new Audio(url);
         a.addEventListener("error", function () {
-          if (first && url !== common) { first = false; play(common); }
+          if (first && url !== common) { self._voiceMiss[clip] = 1; first = false; play(common); }
         });
         self.voiceEl = a;
         var p = a.play(); if (p && p.catch) p.catch(function () {});
@@ -554,7 +556,10 @@
     for (var i = 0; i < n; i++) {
       var b = el("b", glyph[i % glyph.length] === "✨" ? "s" : "");
       b.textContent = glyph[i % glyph.length];
-      b.style.left = (34 + Math.random() * 32).toFixed(0) + "%";
+      // 얼굴 한가운데를 가리지 않게 머리 좌우 옆에서 피어오른다
+      var side = (i % 2) ? 1 : -1;
+      b.style.left = (50 + side * (16 + Math.random() * 16)).toFixed(0) + "%";
+      b.style.bottom = (42 + Math.random() * 14).toFixed(0) + "%";
       b.style.setProperty("--dx", Math.round((Math.random() * 2 - 1) * 36) + "px");
       b.style.setProperty("--rot", Math.round((Math.random() * 2 - 1) * 26) + "deg");
       b.style.animationDelay = (i * 85) + "ms";
@@ -654,7 +659,7 @@
     this._restQuiet = now() + 11 * 60 * 1000;
     s.tx = s.ty = null; s.vx = s.vy = 0; s.state = "rest"; s.until = now() + 6000; s.face = null;
     this.stopSolo(); this.hideMeal(false);
-    this.say("하암… 조금만 쉬었다 할게요", 3200, "auto");
+    this.say("하암… 조금만 쉬었다 할게요", 4200, "auto");
     this.voice("쉼");
     var f = this.fig;
     if (!reduced && f.animate) {
@@ -700,7 +705,7 @@
   // ── 오늘의 한마디 ──
   Daepa.prototype.sayQuote = function () {
     var t = now();
-    if (this.s.state === "listen") return false;
+    if (this.s.state === "listen" || this.s.state === "sit") return false;
     this.say("오늘의 한마디 · " + quoteOf(new Date()), 4200, "auto");
     this.voice("다정");
     this._quoteAt = t;
@@ -1304,6 +1309,8 @@
     var c = this.readContext();
     // 질문 기다리는 중·방금 만진 직후·말하는 중에는 혼자 말하지 않는다
     if (s.state === "listen") { this.stopSolo(); return; }
+    // 앉아서 쉬는 중(sit)과 밥 먹는 중에는 말을 걸지 않는다 (졸음 말풍선·zZ가 다른 말에 덮이지 않게)
+    if (s.state === "sit" || t < (this._eatUntil || 0)) { this.stopSolo(); return; }
     var bubbleOn = this.bubbleKind !== null && t < this.bubbleUntil;
     var sinceInteract = t - s.lastInteract;
     if (bubbleOn && this.bubbleKind === "user") { this.stopSolo(); return; }
@@ -1343,7 +1350,7 @@
     this.solo = true; this._soloIdx = Math.floor(Math.random() * SOLO_LINES.length);
     var sing = function () {
       if (!self.solo) return;
-      if (self.s.state === "listen" || self.bubbleKind === "user") { self.stopSolo(); return; }
+      if (self.s.state === "listen" || self.s.state === "sit" || self.bubbleKind === "user") { self.stopSolo(); return; }
       if (now() - self.s.lastInteract < T.idleSolo) { self.stopSolo(); return; }
       var line = SOLO_LINES[self._soloIdx % SOLO_LINES.length]; self._soloIdx++;
       self.say(line, 2200, "solo");

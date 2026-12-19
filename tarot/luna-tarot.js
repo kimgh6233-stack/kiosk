@@ -256,7 +256,7 @@
     '@keyframes lg-ripple{from{transform:scale(.4);opacity:1}to{transform:scale(2.6);opacity:0}}',
     '@media(max-width:759px){#luna-guide{right:4px;bottom:calc(54px + env(safe-area-inset-bottom));width:168px;height:168px}#luna-guide .lg-pet{left:50%;margin-left:-48px;right:auto;bottom:0;width:96px;height:100%}#luna-guide .lg-pet img{left:50%;right:auto;margin-left:-68px;width:136px;max-width:none;height:133px}#luna-guide .lg-bubble{top:40px;right:calc(100% - 76px);max-width:min(54vw,196px)}#luna-guide.lg-bub-right .lg-bubble{right:auto;left:calc(100% - 76px)}#luna-guide .lg-gait{width:118px;height:118px;margin-left:-59px;bottom:17px}#luna-guide.lg-quad-mode .lg-bubble{top:50px}}',
     /* 루나가 커진 만큼 모바일 하단 스크롤 문구가 캐릭터 뒤로 숨지 않게 오른쪽 여백 확보 */
-    '@media(max-width:480px){.hero-foot{padding:0 168px 0 12px}}',
+    '@media(max-width:480px){.hero-foot{padding:0 214px 0 12px}}',
     /* 생활 리듬 (2026-12-18): 쓰담 하트 · 밥 주기 · 앉아서 쉬기 · 오늘의 한마디 */
     '#luna-guide .lg-fx{position:absolute;inset:0;overflow:visible;pointer-events:none}',
     '#luna-guide .lg-fx b{position:absolute;bottom:44%;font-size:16px;line-height:1;opacity:0;filter:drop-shadow(0 2px 5px rgba(255,120,160,.55));animation:lg-fx 1.35s cubic-bezier(.2,.7,.3,1) forwards}',
@@ -2297,7 +2297,10 @@
       var b = document.createElement('b');
       b.textContent = glyph[i % glyph.length];
       if (glyph[i % glyph.length] === '✨') b.className = 's';
-      b.style.left = (42 + Math.random() * 18).toFixed(0) + '%';
+      /* 얼굴 한가운데를 가리지 않게 머리 좌우 옆에서 피어오른다 */
+      var side = (i % 2) ? 1 : -1;
+      b.style.left = (50 + side * (14 + Math.random() * 14)).toFixed(0) + '%';
+      b.style.bottom = (44 + Math.random() * 12).toFixed(0) + '%';
       b.style.setProperty('--dx', Math.round((Math.random() * 2 - 1) * 32) + 'px');
       b.style.setProperty('--rot', Math.round((Math.random() * 2 - 1) * 26) + 'deg');
       b.style.animationDelay = (i * 85) + 'ms';
