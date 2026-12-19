@@ -10,7 +10,7 @@
   · 원터치 안내: 결제 금액·카드 설명 / 결제 수단·주문 방법 / 무료 3장 뽑기 → 설명 + 그 자리로 이동 + 강조
   · 🎙️ 음성으로 물어보기 (음성 인식이 막히는 인앱 브라우저는 글 입력으로)
   · 타로 웹사이트 이야기에만 답하고, 다른 질문은 안내 문구로 되돌립니다.
-  · 크몽 #906411 승인 전이므로 계좌 이체·계좌번호는 절대 안내하지 않습니다.
+  · 크몽 #906411 판매 중이므로 결제는 크몽 안에서만 안내하고, 계좌 이체·계좌번호는 절대 안내하지 않습니다.
 
   2026-12-16 v4 (공개 웹 자연 색감 리뉴얼본)
   · 활동 범위 확대: 화면 아래 구석이 아니라 좌우·위아래로 자유롭게 산책
@@ -96,8 +96,8 @@
 
   /* ───────────────────────── 안내 문구 ───────────────────────── */
   var SAY = {
-    price: '1장 5,000원은 질문 하나를 카드 한 장으로 짧게 봐 드려요. 3장 8,000원은 지금 흐름과 조언까지, 5장 12,000원은 속마음과 앞으로의 흐름까지 깊게 봐 드려요. 고민이 하나면 1장, 갈래가 여럿이면 3장이나 5장이 좋아요. 3장 8,000원과 5장 12,000원 리딩을 결제하시면 대파 AI를 배정해 드려요.',
-    pay: '결제는 크몽 안전결제로만 받아요. 아직 승인 전이라 결제는 열려 있지 않고, 지금은 무료 3장 뽑기로 먼저 만나 보실 수 있어요. 열리면 크몽에서 결제하고 1~10번 중 끌리는 번호를 골라 주시면, 24시간 안에 크몽 메시지로 리딩을 보내 드려요. 계좌 이체로 따로 받지는 않아요. 3장 8,000원과 5장 12,000원 리딩 결제 시 대파 AI를 배정해 드려요.',
+    price: '1장 5,000원은 질문 하나를 카드 한 장으로 짧게 봐 드려요. 3장 8,000원은 지금 흐름과 조언까지, 5장 12,000원은 속마음과 앞으로의 흐름까지 깊게 봐 드려요. 고민이 하나면 1장, 갈래가 여럿이면 3장이나 5장이 좋아요. 3장·5장 리딩을 결제하시면 동치미 테스트 앱을 무료로 받을 수 있고(앱 업데이트 후), 5장 리딩에는 대파 AI 새 배정 1회권도 함께 드려요.',
+    pay: '결제는 크몽 안전결제로만 받아요. 아래 1:1 리딩의 크몽에서 신청하기 버튼을 누르면 크몽 페이지로 이동해요. 크몽에서 장수를 고르고 결제한 뒤 1~10번 중 끌리는 번호를 골라 주시면, 24시간 안에 크몽 메시지로 리딩을 보내 드려요. 계좌 이체로 따로 받지는 않아요. 3장·5장 리딩을 결제하시면 동치미 테스트 앱을 무료로 받을 수 있고(앱 업데이트 후), 5장 리딩에는 대파 AI 새 배정 1회권도 함께 드려요.',
     howmany: '1~10번 중에 마음이 가는 번호를 골라 주세요. 결제한 장수만큼 그 카드를 봐 드려요. 1장이면 한 번, 3장이면 세 번 고르시면 돼요.',
     free: '지금은 무료예요. 눈을 감고 마음에 떠오르는 걸 하나 정한 다음, 세 장 중 끌리는 카드를 눌러 보세요. 가입도 결제도 필요 없어요.',
     when: '번호를 보내 주시면 24시간 안에 크몽 메시지로 도착해요. 보통은 그보다 훨씬 빨라요.',
@@ -105,8 +105,8 @@
     series: '아침 7시 오늘의 행운타로, 밤 10시 연애·인연 타로가 인스타 @tonight.animaltarot에 올라가고, 유튜브 kingcarrot타로에서 다시 볼 수 있어요.',
     cards: '동물 카드 10종이에요. 하얀 늑대부터 공작까지, 고른 번호의 동물 카드로 그날의 마음을 읽어 드려요.',
     me: '안녕하세요. 저는 대파 AI 루나예요 🌙 이 타로 웹사이트에서 안내를 맡고 있어요. 금액, 결제 수단, 카드 고르는 법을 물어봐 주세요!',
-    daepa: '저 같은 AI를 대파 AI라고 해요. 저는 대파 AI 루나예요. 화면 안에서 스스로 움직이고 표정을 지으며, 맡은 자리에서 안내하고 도와드리는 살아 있는 AI예요. 루나와 같은 대파 AI를 배정받으실 수 있도록 동치미 앱을 준비 중이에요. 3장·5장 리딩을 결제하시면 무료로 테스트용 대파 AI를 만나 보실 수 있어요.',
-    notify: '아직 크몽 승인 전이라 결제는 열려 있지 않아요. 🔔 오픈 소식 받기 버튼을 누르시면 인스타 @tonight.animaltarot로 이동해요. 팔로우해 두시면 리딩이 열리는 즉시 피드·스토리로 알려드리고, 댓글로 참여해 주신 분 중 선착순 25명에게는 오픈 DM도 보내 드려요.',
+    daepa: '저 같은 AI를 대파 AI라고 해요. 저는 대파 AI 루나예요. 루나와 같은 대파 AI를 배정받으실 수 있도록 동치미 앱을 준비 중이에요. 3장·5장 리딩을 결제하시면 무료로 테스트용 대파 AI를 만나 보실 수 있어요.',
+    notify: '크몽 1:1 리딩은 지금 신청할 수 있어요. 동치미 앱은 정식 업데이트 준비 중이에요. 인스타 @tonight.animaltarot을 팔로우해 두시면 앱 업데이트가 열리는 즉시 피드·스토리로 알려드려요.',
     away: '저는 대파 AI 루나예요 🌙 금액, 결제 수단, 카드 고르는 법, 대파 AI가 무엇인지 물어봐 주세요!',
     sole: '네, 왼쪽 발바닥이에요.'
   };
@@ -119,7 +119,7 @@
     { id: 'pay',     re: /(결제|수단|계좌|입금|이체|주문|구매|크몽|안전결제|어떻게사|살수있|결재)/,              text: SAY.pay,     face: 'think', scroll: '#pay',   spot: '#pay' },
     { id: 'howmany', re: /(몇장|장수|몇번|번호|고르는|어떻게고르|몇개|장으로)/,                                  text: SAY.howmany, face: 'think', scroll: '#pay',   spot: '#pay' },
     { id: 'free',    re: /(무료|공짜|뽑기|체험|오늘의카드|지금바로|해볼|뽑아)/,                                  text: SAY.free,    face: 'happy', scroll: '#sanctuary', spot: '#drawStage' },
-    { id: 'notify',  re: /(오픈|알림|소식|팔로우|디엠|기다리|출시|열리면|열려|언제열|대기)/,                     text: SAY.notify,  face: 'happy', scroll: '#notifyBtn', spot: '#notifyBtn' },
+    { id: 'notify',  re: /(오픈|알림|소식|팔로우|디엠|기다리|출시|열리면|열려|언제열|대기)/,                     text: SAY.notify,  face: 'happy', scroll: '#daepa-assign', spot: '#daepa-assign' },
     { id: 'when',    re: /(언제|얼마나걸|24시간|며칠|도착|받아|받는|시간걸)/,                                    text: SAY.when,    face: 'think', scroll: '#pay',   spot: '#pay' },
     { id: 'refund',  re: /(환불|취소|주의|법적|조언|책임|믿어|정확|재미|위험|투자|의료)/,                        text: SAY.refund,  face: 'sad',   scroll: '.disclaimer', spot: '.disclaimer' },
     { id: 'series',  re: /(인스타|유튜브|시리즈|몇시|업로드|구독|채널|릴스|쇼츠|방송)/,                          text: SAY.series,  face: 'happy', scroll: '#series', spot: '.rows' },
@@ -209,11 +209,12 @@
     '#luna-guide .lg-pill{position:absolute;z-index:4;left:50%;bottom:1px;transform:translateX(calc(-50% + var(--lg-pill-shift,0px)));width:max-content;max-width:calc(100vw - 16px);padding:5px 11px;border:1px solid rgba(223,189,105,.55);border-radius:999px;background:rgba(9,11,24,.94);color:#f3e7cf;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-size:11.5px;line-height:1.35;letter-spacing:0;white-space:nowrap;pointer-events:auto;cursor:pointer;box-shadow:0 10px 24px -14px #000;-webkit-tap-highlight-color:transparent}',
     '#luna-guide .lg-pill:active{border-color:rgba(223,189,105,.85);color:#F2DEA9}',
     /* 패널 */
-    '#luna-dim{position:fixed;inset:0;z-index:99993;background:rgba(3,5,9,.16);opacity:0;pointer-events:none;transition:opacity .3s}',
+    '#luna-dim{position:fixed;inset:0;z-index:99993;background:rgba(3,5,9,.16);opacity:0;pointer-events:none;transition:opacity .3s;touch-action:none;overscroll-behavior:contain}',
     'body.luna-open #luna-dim{opacity:1;pointer-events:auto}',
-    '#luna-sheet{position:fixed;left:auto;right:14px;bottom:calc(14px + var(--lg-kb,0px));z-index:99994;width:min(368px,calc(100vw - 28px));max-height:min(76vh,520px);max-height:min(76dvh,520px);max-height:var(--lg-max,min(76dvh,520px));overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border:1px solid rgba(223,189,105,.45);border-radius:18px;background:linear-gradient(180deg,#0C1526 0%,#070B14 64%,#05080F 100%);color:#E7E3D9;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-size:14px;line-height:1.6;padding:14px 14px calc(14px + env(safe-area-inset-bottom));opacity:0;visibility:hidden;pointer-events:none;transform:translateY(10px) scale(.985);transform-origin:bottom right;transition:opacity .22s ease-out,transform .22s ease-out,visibility 0s linear .22s;box-shadow:0 24px 60px -24px #000}',
+    '#luna-sheet{position:fixed;left:auto;right:14px;bottom:calc(14px + var(--lg-kb,0px));z-index:99994;width:min(368px,calc(100vw - 28px));height:min(76vh,520px);height:min(76dvh,520px);height:var(--lg-max,min(76dvh,520px));max-height:min(76vh,520px);max-height:min(76dvh,520px);max-height:var(--lg-max,min(76dvh,520px));overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border:1px solid rgba(223,189,105,.45);border-radius:18px;background:linear-gradient(180deg,#0C1526 0%,#070B14 64%,#05080F 100%);color:#E7E3D9;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-size:14px;line-height:1.6;padding:14px 14px calc(14px + env(safe-area-inset-bottom));opacity:0;visibility:hidden;pointer-events:none;transform:translateY(10px) scale(.985);transform-origin:bottom right;transition:opacity .22s ease-out,transform .22s ease-out,visibility 0s linear .22s;box-shadow:0 24px 60px -24px #000}',
     'body.luna-open #luna-sheet{opacity:1;visibility:visible;pointer-events:auto;transform:translateY(0) scale(1);transition:opacity .22s ease-out,transform .22s ease-out,visibility 0s}',
-    '@media(min-width:760px){#luna-sheet{right:24px;bottom:calc(24px + var(--lg-kb,0px));width:400px;max-height:var(--lg-max,min(76dvh,520px));border:1px solid rgba(223,189,105,.45);border-radius:16px;padding:18px 18px calc(18px + env(safe-area-inset-bottom))}}',
+    'body.luna-kb #luna-sheet{height:auto}',
+    '@media(min-width:760px){#luna-sheet{right:24px;bottom:calc(24px + var(--lg-kb,0px));width:400px;height:var(--lg-max,min(76dvh,520px));max-height:var(--lg-max,min(76dvh,520px));border:1px solid rgba(223,189,105,.45);border-radius:16px;padding:18px 18px calc(18px + env(safe-area-inset-bottom))}}',
     'body.luna-kb #luna-sheet .lg-list,body.luna-kb #luna-sheet .lg-chips,body.luna-kb #luna-sheet .lg-foot{display:none}',
     '#luna-sheet .lg-grab{display:none}',
     '#luna-sheet .lg-head{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding:2px 36px 12px;border-bottom:1px solid rgba(223,189,105,.14)}',
@@ -224,6 +225,7 @@
     /* 답변 카드 */
     '#luna-sheet .lg-answer{margin:12px 0 0;padding:11px 12px;border:1px solid rgba(223,189,105,.28);border-left:2px solid #DFBD69;border-radius:3px;background:rgba(223,189,105,.06);font-family:Hahmlet,serif;font-size:13px;line-height:1.8;color:#E4DFD2;word-break:keep-all}',
     '#luna-sheet .lg-answer[hidden]{display:none}',
+    '#luna-sheet .lg-go{display:inline-flex;align-items:center;gap:5px;margin:10px 0 0;padding:8px 12px;border:1px solid rgba(223,189,105,.45);border-radius:999px;background:rgba(223,189,105,.1);color:#F2DEA9;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-size:12px;line-height:1;font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent}',
     /* 원터치 안내 */
     '#luna-sheet .lg-list{display:flex;flex-direction:column;gap:6px;margin:10px 0 0}',
     '#luna-sheet .lg-item{display:flex;align-items:center;gap:11px;width:100%;padding:10px 12px;border:1px solid rgba(223,189,105,.2);border-radius:4px;background:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,0));color:#EDE7D8;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:border-color .3s,background .3s}',
@@ -1142,26 +1144,27 @@
   }
 
   /* ───────────────────────── 답하기 ───────────────────────── */
-  function showAnswer(text) {
+  function showAnswer(text, scrollSel, spotSel) {
     answerEl.textContent = text;
+    if (scrollSel) {
+      var go = document.createElement('button');
+      go.type = 'button';
+      go.className = 'lg-go';
+      go.setAttribute('data-go', scrollSel + '|' + (spotSel || ''));
+      go.textContent = '해당 자리 보러 가기 ↓';
+      answerEl.appendChild(go);
+    }
     answerEl.hidden = false;
   }
 
   function respond(text, scrollSel, spotSel, faceName) {
-    showAnswer(text);
+    showAnswer(text, scrollSel, spotSel);
     setFace(faceName || 'think');
     faceImg.src = FACES[faceName || 'think'] || FACES.think;
     say(text, text.length > 70 ? 12000 : 7000, true);
     speak(text);
     setTimeout(function () { setFace('happy'); }, 800);
     setTimeout(function () { if (face === 'happy') setFace('idle'); }, 3400);
-    if (scrollSel) {
-      setTimeout(function () {
-        closeSheet();
-        goTo(scrollSel, spotSel);
-        stayMode = true;   /* 안내한 자리에서 머뭅니다 */
-      }, reduceMotion ? 200 : 900);
-    }
   }
 
   function ask(text) {
@@ -1377,12 +1380,40 @@
     setTimeout(beginListen, 1500); /* 소리가 막혀도 듣기는 바로 연다 */
   });
   dim.addEventListener('click', closeSheet);
+  /* 모달이 열려 있을 때 바깥(배경) 페이지가 스크롤로 끌려 움직이지 않게 막습니다. */
+  dim.addEventListener('wheel', function (e) { e.preventDefault(); }, { passive: false });
+  dim.addEventListener('touchmove', function (e) { e.preventDefault(); }, { passive: false });
+  var sheetLastY = null;
+  sheet.addEventListener('touchstart', function (e) { sheetLastY = (e.touches && e.touches[0]) ? e.touches[0].clientY : null; }, { passive: true });
+  sheet.addEventListener('touchmove', function (e) {
+    if (!e.touches || e.touches.length !== 1) { sheetLastY = null; return; }
+    var y = e.touches[0].clientY;
+    var dy = (sheetLastY == null) ? 0 : (y - sheetLastY);
+    sheetLastY = y;
+    var atTop = sheet.scrollTop <= 0;
+    var atBottom = sheet.scrollTop + sheet.clientHeight >= sheet.scrollHeight - 1;
+    if ((atTop && dy > 0) || (atBottom && dy < 0)) e.preventDefault();
+  }, { passive: false });
+  sheet.addEventListener('touchend', function () { sheetLastY = null; }, { passive: true });
+  sheet.addEventListener('wheel', function (e) {
+    var atTop = sheet.scrollTop <= 0;
+    var atBottom = sheet.scrollTop + sheet.clientHeight >= sheet.scrollHeight - 1;
+    if ((atTop && e.deltaY < 0) || (atBottom && e.deltaY > 0)) e.preventDefault();
+  }, { passive: false });
 
   sheet.addEventListener('click', function (e) {
-    var t = e.target.closest ? e.target.closest('[data-act],[data-q]') : null;
+    var t = e.target.closest ? e.target.closest('[data-act],[data-q],[data-go]') : null;
     if (!t) return;
     var act = t.getAttribute('data-act');
     var q = t.getAttribute('data-q');
+    var go = t.getAttribute('data-go');
+    if (go) {
+      var parts = go.split('|');
+      closeSheet();
+      goTo(parts[0], parts[1] || parts[0]);
+      stayMode = true;   /* 안내한 자리에서 머뭅니다 */
+      return;
+    }
     if (q) { state(q); ask(q); return; }
     if (act === 'close') closeSheet();
     else if (act === 'price') respond(SAY.price, '#price', '#price', 'think');

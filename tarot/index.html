@@ -5,7 +5,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#05080F">
-<meta name="description" content="동물 타로 · 정식 오픈 전 먼저 구경 오세요. 매일 아침 7시 행운, 밤 10시 그 사람의 속마음. 가입 없이 무료 3장 뽑기 체험. 동치미 앱·크몽 1:1 리딩은 정식 오픈 준비 중.">
+<meta name="description" content="동물 타로 · 가입 없이 무료 3장 뽑기 체험. 매일 아침 7시 행운, 밤 10시 그 사람의 속마음. 1:1 리딩은 크몽에서 신청할 수 있어요. 동치미 앱은 정식 업데이트 준비 중.">
 <title>kingcarrot타로 · 오늘 밤, 당신의 마음을 읽는 수호 동물</title>
 <style>
     /* iOS Safari 더블탭 확대 막기 — 카드·버튼 두 번 눌렀을 때 화면이 커지지 않게 */
@@ -522,7 +522,12 @@ img{display:block;max-width:100%}
 .preopen-note p{margin:4px 0 0;font-size:12.6px;line-height:1.85;color:rgba(247,240,226,.82)}
 .preopen-note p b{color:#FFF8E9;font-weight:600}
 .preopen-note a{color:var(--gold-2);font-weight:600;border-bottom:1px solid rgba(245,226,180,.5)}
-.prod .p-wait{margin:10px 0 0;font-size:10.5px;letter-spacing:.04em;color:var(--gold-2);font-weight:600}
+.prod .p-buy{display:flex;align-items:center;justify-content:center;margin:12px 0 0;padding:12px 14px;border-radius:999px;background:linear-gradient(170deg,#FBEECB,#E7C789 52%,#C9A05E);color:#1E302C;font-weight:800;font-size:12.8px;line-height:1.3;letter-spacing:.01em;text-align:center;text-decoration:none;box-shadow:0 14px 28px -20px rgba(6,30,30,.9);transition:transform .3s,box-shadow .3s;-webkit-tap-highlight-color:transparent}
+.prod .p-buy:hover{transform:translateY(-2px);box-shadow:0 18px 32px -18px rgba(6,30,30,.95)}
+.prod .p-buy:active{transform:scale(.98)}
+.kmong-cta{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:15px 26px;border-radius:999px;background:linear-gradient(170deg,#FBEECB,#E7C789 52%,#C9A05E);color:#1E302C;font-weight:800;font-size:14.5px;line-height:1.3;letter-spacing:.01em;text-decoration:none;box-shadow:0 16px 34px -22px rgba(6,30,30,.9);transition:transform .35s,box-shadow .35s;-webkit-tap-highlight-color:transparent}
+.kmong-cta:hover{transform:translateY(-2px);box-shadow:0 20px 38px -20px rgba(6,30,30,.95)}
+.kmong-cta:active{transform:scale(.98)}
 .wait-btn{display:inline-flex;align-items:center;justify-content:center;padding:15px 26px;border-radius:999px;border:1px solid rgba(245,226,180,.45);background:rgba(245,226,180,.12);color:var(--gold-2);font-weight:800;font-size:14px;letter-spacing:.01em}
 .wait-btn[disabled]{opacity:.78;cursor:not-allowed}
 .ghost-link{display:inline-flex;align-items:center;padding:15px 26px;border-radius:999px;border:1.5px solid rgba(247,240,226,.45);color:#f7f0e2;font-weight:800;font-size:14px;text-decoration:none}
@@ -901,17 +906,17 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
     <div class="bokeh" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <div class="hero-copy">
       <p class="kicker">Animal Tarot · Seoul</p>
-      <p class="preopen-pill"><i></i>정식 오픈 전 · 먼저 구경 오세요</p>
+      <p class="preopen-pill"><i></i>무료 3장 뽑기 · 크몽 1:1 리딩 신청 가능</p>
       <h1>
         <span class="ln-1">오늘 밤,</span>
         <span class="ln-2">당신의 마음을 읽는</span>
         <span class="ln-3">수호 동물</span>
       </h1>
       <p class="hero-sub">매일 <b>아침 7시 행운</b> · <b>밤 10시 그 사람의 속마음</b></p>
-      <p class="hero-pre">정식 오픈 전, 먼저 와서 <b>무료 3장 동물 타로</b> 뽑기 체험하고 가세요 🔮</p>
+      <p class="hero-pre">가입 없이 <b>무료 3장 동물 타로</b> 뽑아 보고, 더 깊은 이야기는 <b>크몽 1:1 리딩</b>으로 만나 보세요 🔮</p>
       <div class="hero-actions">
         <a class="btn solid" href="#sanctuary">✨ 무료 3장 카드 뽑기</a>
-        <a class="btn" href="#reading">🔮 1:1 리딩 미리 보기</a>
+        <a class="btn" href="#reading">🔮 1:1 리딩 신청하기</a>
       </div>
     </div>
 
@@ -985,9 +990,9 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
             <p class="r-do"><span>TODAY</span><b id="rDo"></b></p>
 
             <div class="conv">
-              <p class="conv-k">한 걸음 더 · 정식 오픈 후</p>
+              <p class="conv-k">한 걸음 더 · 1:1 리딩</p>
               <p class="conv-t">이 카드의 숨은 속마음·타이밍까지 1:1로 더 깊게 풀어드려요</p>
-              <p class="conv-d">방금 나온 카드는 오늘의 흐름이에요. 진짜 궁금한 건 그다음이니까요. 아래에서 고민을 골라 두시면 어울리는 리딩을 미리 안내해 드릴게요. 지금은 무료 3장 뽑기만 체험할 수 있어요.</p>
+              <p class="conv-d">방금 나온 카드는 오늘의 흐름이에요. 진짜 궁금한 건 그다음이니까요. 아래에서 고민을 골라 보시면 어울리는 1:1 리딩을 안내해 드릴게요. 크몽에서 바로 신청할 수 있어요.</p>
               <div class="chips" id="concernChips">
                 <button class="chip-btn" type="button" data-concern="love">💕 그 사람 속마음</button>
                 <button class="chip-btn" type="button" data-concern="reunion">🔄 재회 타이밍</button>
@@ -1010,11 +1015,11 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
     <div class="wrap">
       <div class="sec-head" data-reveal>
         <p class="idx">02 — WHAT YOU GET</p>
-        <h2>정식 오픈 후, 1:1 리딩은 이렇게 보내드려요</h2>
+        <h2>1:1 리딩은 이렇게 보내드려요</h2>
         <span class="ko">실제 3장 리딩 예시</span>
       </div>
 
-      <p class="lead" data-reveal>말로 설명하는 것보다 한 번 보시는 게 빨라요. 정식 오픈 후 <b>3장 리딩 답변</b>이 크몽 메시지로 이렇게 도착해요. (예시라 사연은 지웠어요)</p>
+      <p class="lead" data-reveal>말로 설명하는 것보다 한 번 보시는 게 빨라요. <b>3장 리딩 답변</b>이 크몽 메시지로 이렇게 도착해요. (예시라 사연은 지웠어요)</p>
 
       <div class="sample">
         <article class="msg" data-luna-block data-reveal>
@@ -1063,7 +1068,7 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
           <div class="why-card" data-reveal>
             <p class="why-n">03</p>
             <b>24시간 안에 메시지로</b>
-            <p>정식 오픈 후 영상에서는 못 다 한 이야기까지 크몽 메시지로 보내 드려요. 급하게 결정하지 않아도 되게, 근거까지 같이 적어 드립니다.</p>
+            <p>영상에서는 못 다 한 이야기까지 크몽 메시지로 보내 드려요. 급하게 결정하지 않아도 되게, 근거까지 같이 적어 드립니다.</p>
           </div>
         </div>
       </div>
@@ -1076,24 +1081,26 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
       <div class="sec-head" data-reveal>
         <p class="idx">03 — PRIVATE READING</p>
         <h2>1:1 심층 리딩</h2>
-        <span class="ko">정식 오픈 준비 중 · 크몽 안전결제</span>
+        <span class="ko">크몽 안전결제 · 24시간 안에 메시지로</span>
       </div>
 
       <div style="display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-top:14px" data-reveal>
-        <span class="status"><i></i>크몽 1:1 리딩 · 오픈 준비 중 (심사 중)</span>
-        <span style="font-size:12px;color:rgba(247,240,226,.62)">지금은 결제할 수 없어요 · 무료 3장 뽑기로 먼저 만나 보세요</span>
+        <span class="status"><i></i>크몽 1:1 리딩 · 지금 신청 가능</span>
+        <span style="font-size:12px;color:rgba(247,240,226,.62)">크몽 안전결제 · 24시간 안에 크몽 메시지로 보내 드려요</span>
       </div>
 
       <div class="preopen-note" data-reveal>
-        <b>아직 결제는 열려 있지 않아요</b>
-        <p>크몽 1:1 리딩은 지금 <b>심사·오픈 준비 중</b>이에요. 아래 가격과 리딩 예시는 정식 오픈 후 만나실 모습이에요. 지금은 <a href="#sanctuary">무료 3장 뽑기</a>로 먼저 체험해 보세요 🔮</p>
+        <b>크몽에서 1:1 리딩을 신청할 수 있어요</b>
+        <p>아래 <b>크몽에서 신청하기</b> 버튼을 누르면 크몽 <b>타로 1:1 리딩</b> 페이지로 이동해요. 원하는 장수(1·3·5장)를 고르고 결제한 뒤, 크몽 메시지로 질문 1개와 마음이 가는 번호(1~10번)를 보내 주세요. <a href="#sanctuary">무료 3장 뽑기</a>는 가입 없이 지금 바로 해 볼 수 있어요 🔮</p>
       </div>
+
+      <p style="margin-top:14px" data-reveal><a class="kmong-cta" href="https://kmong.com/gig/906411" target="_blank" rel="noopener" data-luna="off">💳 크몽에서 1:1 리딩 신청하기</a></p>
 
       <div class="concern" id="concern" hidden>
         <p class="c-k">고르신 고민</p>
         <p class="c-t" id="cTitle">💕 그 사람 속마음</p>
         <p class="c-d" id="cDesc"></p>
-        <p class="c-rec" id="cRec">오픈 후 추천 · 3장 리딩 8,000원</p>
+        <p class="c-rec" id="cRec">추천 · 3장 리딩 8,000원</p>
       </div>
 
       <div class="prods" id="price">
@@ -1107,7 +1114,7 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
             <li>24시간 안에 메시지</li>
           </ul>
           <p class="p-fit">이런 분께 · 결정은 이미 했고 마지막 확인만 필요할 때</p>
-          <p class="p-wait">정식 오픈 후 결제</p>
+          <a class="p-buy" href="https://kmong.com/gig/906411" target="_blank" rel="noopener" data-luna="off">크몽에서 신청하기</a>
         </div>
 
         <div class="prod rec" data-prod="3">
@@ -1118,10 +1125,10 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
             <li>오늘의 흐름 · 상대 속마음</li>
             <li>행동 타이밍과 한 줄 조언</li>
             <li>카드 3장, 24시간 안에</li>
-            <li><b>동치미 테스트 + 루나 배정 (정식 오픈 후)</b></li>
+            <li><b>동치미 앱 혜택 (업데이트 후)</b></li>
           </ul>
           <p class="p-fit">이런 분께 · 지금 이 사람 마음과 내가 뭘 해야 할지 같이 알고 싶을 때</p>
-          <p class="p-wait">정식 오픈 후 결제</p>
+          <a class="p-buy" href="https://kmong.com/gig/906411" target="_blank" rel="noopener" data-luna="off">크몽에서 신청하기</a>
         </div>
 
         <div class="prod" data-prod="5">
@@ -1132,19 +1139,19 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
             <li>연애 · 재회 · 시기까지</li>
             <li>두 사람 사이 흐름 전체</li>
             <li>가장 길고 자세한 리딩</li>
-            <li><b>동치미 테스트 + 루나 배정 (정식 오픈 후)</b></li>
+            <li><b>동치미 앱 혜택 + 5장 전용 추가 혜택 (업데이트 후)</b></li>
           </ul>
           <p class="p-fit">이런 분께 · 헤어진 사람, 또는 오래 고민한 관계를 한 번에 정리하고 싶을 때</p>
-          <p class="p-wait">정식 오픈 후 결제</p>
+          <a class="p-buy" href="https://kmong.com/gig/906411" target="_blank" rel="noopener" data-luna="off">크몽에서 신청하기</a>
         </div>
       </div>
 
-      <p class="daepa-note" data-reveal><b>동치미 앱은 정식 업데이트 준비 중이에요 · 3장·5장 리딩 혜택은 정식 오픈 후 적용 예정</b><br>정식 오픈 후 크몽에서 <b>3장 리딩(8,000원)</b> 또는 <b>5장 리딩(12,000원)</b>을 결제하시면, 크몽 메시지에서 결제를 확인한 뒤 동치미 앱을 테스트로 내려받고 <b>루나를 테스트 배정</b>으로 만나실 수 있도록 안내해 드릴게요. 나중에 새 대파 AI를 다시 배정받는 정식 배정은 사업자등록과 통신판매업 신고를 마친 뒤 결제 안내를 드릴 예정이에요. (1장 리딩은 리딩만 제공되며 앱 다운로드 대상이 아니에요.) 지금은 오픈 준비 중이라 결제와 다운로드는 열려 있지 않아요. 결제는 오픈 후 크몽 안에서만 하며, 계좌 이체나 따로 입금받는 일은 없어요.</p>
+      <p class="daepa-note" data-reveal><b>동치미 앱은 정식 업데이트 준비 중이에요 · 3장·5장 리딩 혜택은 앱 업데이트 후 적용 예정</b><br>크몽에서 <b>3장 리딩(8,000원)</b> 또는 <b>5장 리딩(12,000원)</b>을 결제하시면, 준비가 끝난 뒤 동치미 앱과 함께 소소한 혜택을 열어 드릴 예정이에요. (1장 리딩은 리딩만 제공돼요.) 앱 다운로드는 아직 열려 있지 않고, 리딩 결제는 크몽 안에서만 합니다. 계좌 이체나 따로 입금받는 일은 없어요.</p>
 
       <div class="pay" id="pay">
         <div>
-          <p class="pay-k">오픈 후 주문 방법</p>
-          <p style="margin-top:8px">정식 오픈 후 크몽 <b>안전결제</b>로만 받아요. 계좌 이체나 따로 입금받는 일은 없어요. 지금은 오픈 준비 중이라 결제할 수 없어요.</p>
+          <p class="pay-k">주문 방법</p>
+          <p style="margin-top:8px">크몽 <b>안전결제</b>로만 받아요. 계좌 이체나 따로 입금받는 일은 없어요. 원하는 장수를 고르고 결제한 뒤, 크몽 메시지로 질문과 번호를 보내 주세요.</p>
           <ul class="steps">
             <li><span>1</span>크몽에서 장수(1·3·5장)를 고르고 결제</li>
             <li><span>2</span>사연과 질문 하나를 적어 주세요</li>
@@ -1160,35 +1167,34 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
       </div>
 
 
-      <div class="order-prep is-wait" id="orderPrep" aria-disabled="true">
-        <span class="op-badge">🔒 오픈 준비 중</span>
-        <h3>오픈 후, 크몽 주문 문장을 미리 적어 두세요</h3>
-        <p>정식 오픈이 열리면 장수와 질문 하나, 마음이 가는 번호를 적어 크몽 메시지에 붙여 넣을 문장을 만들 수 있어요. 지금은 <b>오픈 준비 중</b>이라 입력과 복사는 열리지 않아요. 적은 내용은 이 화면에만 있고 저장하거나 보내지 않아요. 결제는 오픈 후 크몽 안에서만 하며, 계좌 이체나 따로 입금받는 일은 없어요.</p>
+      <div class="order-prep" id="orderPrep">
+        <span class="op-badge">📝 크몽 메시지용</span>
+        <h3>크몽에 보낼 주문 문장을 미리 만들어 두세요</h3>
+        <p>장수와 질문 하나, 마음이 가는 번호를 적으면 크몽 메시지에 붙여 넣을 문장을 만들어 드려요. 적은 내용은 이 화면에만 있고 저장하거나 보내지 않아요. 결제는 크몽 안에서만 하며, 계좌 이체나 따로 입금받는 일은 없어요.</p>
         <div class="op-row" role="group" aria-label="리딩 장수 고르기">
-          <button class="op-chip" type="button" data-op-cards="1" data-op-price="5,000" aria-pressed="false" disabled>1장 · 5,000원</button>
-          <button class="op-chip" type="button" data-op-cards="3" data-op-price="8,000" aria-pressed="true" disabled>3장 · 8,000원</button>
-          <button class="op-chip" type="button" data-op-cards="5" data-op-price="12,000" aria-pressed="false" disabled>5장 · 12,000원</button>
+          <button class="op-chip" type="button" data-op-cards="1" data-op-price="5,000" aria-pressed="false" data-luna="off">1장 · 5,000원</button>
+          <button class="op-chip" type="button" data-op-cards="3" data-op-price="8,000" aria-pressed="true" data-luna="off">3장 · 8,000원</button>
+          <button class="op-chip" type="button" data-op-cards="5" data-op-price="12,000" aria-pressed="false" data-luna="off">5장 · 12,000원</button>
         </div>
         <label for="opQuestion">질문 하나</label>
-        <textarea id="opQuestion" maxlength="600" placeholder="예: 그 사람이 요즘 저를 어떻게 보고 있는지 궁금해요." disabled></textarea>
+        <textarea id="opQuestion" maxlength="600" placeholder="예: 그 사람이 요즘 저를 어떻게 보고 있는지 궁금해요."></textarea>
         <label for="opNumbers">마음이 가는 번호 (1~10번 중, 쉼표로 나눠 적어 주세요)</label>
-        <input id="opNumbers" inputmode="numeric" maxlength="30" placeholder="예: 3, 7, 10" disabled>
+        <input id="opNumbers" inputmode="numeric" maxlength="30" placeholder="예: 3, 7, 10">
         <div class="op-actions">
-          <button class="op-copy" id="opCopy" type="button" disabled aria-disabled="true">오픈 준비 중 · 복사는 오픈 후에</button>
-          <button class="op-clear" id="opClear" type="button" disabled>적은 내용 지우기</button>
+          <button class="op-copy" id="opCopy" type="button" data-luna="off">주문 문장 복사하기</button>
+          <button class="op-clear" id="opClear" type="button" data-luna="off">적은 내용 지우기</button>
         </div>
         <p class="op-state" id="opState" role="status" aria-live="polite"></p>
         <p class="tiny">카드 번호·계좌 비밀번호·인증번호·주민등록번호·전화번호는 적지 말아 주세요. 그런 내용이 보이면 복사를 막아요.</p>
       </div>
 
       <div class="notify-wrap" data-luna-block>
-        <h3>정식 오픈 준비 중이에요. 열리면 가장 먼저 알려드릴게요.</h3>
-        <p>인스타 <b>@tonight.animaltarot</b>을 팔로우해 두시면 크몽 1:1 리딩이 열리는 즉시 피드·스토리로 알려드려요. 이 게시물에 <b>댓글로 참여</b>해 주신 선착순 25분께는 오픈 DM도 따로 드려요.</p>
-        <a class="notify-btn" id="notifyBtn" href="https://www.instagram.com/tonight.animaltarot/" target="_blank" rel="noopener" data-luna="off">
-          🔔 오픈 소식 받기 (@tonight.animaltarot 팔로우)
+        <h3>더 깊은 이야기는 크몽 1:1 리딩으로 이어가세요</h3>
+        <p>크몽에서 장수를 고르고 결제한 뒤, 질문 1개와 마음이 가는 번호(1~10번)를 크몽 메시지로 보내 주시면 <b>24시간 안에</b> 크몽 메시지로 답장을 드려요. 크몽 <b>안전결제</b>로만 받아요.</p>
+        <a class="notify-btn" id="notifyBtn" href="https://kmong.com/gig/906411" target="_blank" rel="noopener" data-luna="off">
+          💳 크몽에서 1:1 리딩 신청하기
         </a>
-        <p class="notify-note" id="notifyNote" hidden>새 탭에서 인스타가 열렸어요. 팔로우하고, 고정 게시물 댓글에 &lsquo;오픈 알림&rsquo;이라고 한 마디 남겨 주세요. 열리면 순서대로 DM 드릴게요.</p>
-        <p class="tiny">※ 댓글은 오픈 알림용으로만 쓰고, 다른 곳에는 남기지 않아요.</p>
+        <p class="tiny">매일 아침 7시 행운타로, 밤 10시 연애·인연 타로는 인스타 <b>@tonight.animaltarot</b>에서 만나 보세요. 동치미 앱 업데이트 소식도 이곳에서 알려드릴게요.</p>
       </div>
     </div>
   </section>
@@ -1241,13 +1247,13 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
       <div class="sec-head" data-reveal>
         <p class="idx">05 — DONGCHIMI APP</p>
         <h2>동치미 앱, 정식 업데이트 준비&nbsp;중이에요</h2>
-        <span class="ko">곧 만나요 · 혜택은 정식 오픈 후 적용 예정</span>
+        <span class="ko">곧 만나요 · 혜택은 앱 업데이트 후 적용 예정</span>
       </div>
-      <p data-reveal style="line-height:1.8;max-width:640px">루나가 화면에서 함께 지내는 <b>동치미 앱</b>은 지금 <b>정식 업데이트 준비 중</b>이에요. 정식 오픈이 열리면 인스타그램 팔로워 중 크몽에서 3장·5장 리딩을 결제하신 분께 동치미 앱을 테스트로 내려받고, <b>루나를 그대로 테스트 배정</b>받아 써 보실 수 있게 안내해 드릴게요. 조금만 기다려 주세요, 곧 만나요! 🔮</p>
+      <p data-reveal style="line-height:1.8;max-width:640px"><b>동치미 앱</b>은 지금 <b>정식 오픈 준비 중</b>이에요. 준비가 끝나면 3장·5장 리딩을 이용해 주신 분들께 소소한 혜택도 함께 열어 둘 예정이니 조금만 기다려 주세요 🔮</p>
       <ol data-reveal style="line-height:1.9;max-width:640px;padding-left:22px;margin:20px 0 0">
-        <li>정식 오픈 후 크몽에서 <b>3장 리딩(8,000원)</b> 또는 <b>5장 리딩(12,000원)</b>을 결제해 주세요.</li>
+        <li>크몽에서 <b>3장 리딩(8,000원)</b> 또는 <b>5장 리딩(12,000원)</b>을 결제해 주세요.</li>
         <li><b>크몽 메시지</b>에서 결제 내역을 확인해 드릴게요. 따로 입금하거나 결제 화면을 캡처해 보내실 필요는 없어요.</li>
-        <li>실제 기기 확인이 끝나면, 결제하신 분께 크몽 메시지로 동치미를 테스트로 내려받는 순서와 루나 테스트 배정 안내를 보내 드릴게요. 지금은 테스트 배정이라 따로 결제하지 않아요.</li>
+        <li>준비가 끝나면, 결제하신 분께 크몽 메시지로 앱 받는 순서와 혜택 안내를 보내 드릴게요. 따로 결제하지 않아요.</li>
       </ol>
       <p data-reveal style="margin-top:24px;display:flex;flex-wrap:wrap;gap:10px;align-items:center"><button type="button" class="wait-btn" disabled aria-disabled="true">동치미 앱 · 업데이트 준비 중</button><a href="app.html" class="ghost-link">준비 안내 보기</a></p>
       <p class="tiny" data-reveal style="margin-top:14px">지금은 설치 파일을 배포하지 않고 있어요. 정식 업데이트가 열리면 이 자리에서 안내해 드릴게요. 동치미 앱에서 곧 만나요!</p>
@@ -1398,19 +1404,19 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
     love: {
       title: "💕 그 사람 속마음",
       desc: "지금 그 사람이 나를 어떻게 보고 있는지, 마음이 어디쯤 움직이는지. 3장으로 오늘의 흐름·상대 속마음·알맞은 연락 타이밍을 한 번에 봐 드려요.",
-      rec: "오픈 후 추천 · 3장 리딩 8,000원",
+      rec: "추천 · 3장 리딩 8,000원",
       prod: "3"
     },
     reunion: {
       title: "🔄 재회 타이밍",
       desc: "헤어진 그 사람과 다시 이어질 흐름인지, 이어진다면 언제가 그때인지. 5장으로 두 사람 사이 전체와 시기를 깊게 봐 드려요.",
-      rec: "오픈 후 추천 · 5장 리딩 12,000원",
+      rec: "추천 · 5장 리딩 12,000원",
       prod: "5"
     },
     money: {
       title: "💼 일 · 금전운",
       desc: "지금 붙잡아야 할 흐름과 잠시 피해야 할 시기. 3장으로 일의 흐름과 결정을 미룰지 당길지 같이 봐 드려요.",
-      rec: "오픈 후 추천 · 3장 리딩 8,000원",
+      rec: "추천 · 3장 리딩 8,000원",
       prod: "3"
     }
   };
@@ -1533,7 +1539,7 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
     var list=picked.split(/[^0-9]+/).filter(Boolean).map(Number).filter(function(n){return n>=1&&n<=10;});
     if(picked && !list.length){state.textContent='번호는 1번부터 10번 사이로 적어 주세요.';nums.focus();return;}
     var text='안녕하세요. '+cards+'장 리딩('+price+'원) 신청합니다.\n질문: '+question+(list.length?'\n마음이 가는 번호: '+list.join(', ')+'번':'')+'\n결제는 크몽 안에서 하겠습니다.';
-    function done(){state.textContent='복사했어요. 오픈하면 크몽 메시지에 붙여 넣어 주세요.';}
+    function done(){state.textContent='복사했어요. 크몽 메시지에 붙여 넣어 주세요.';}
     if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(done,function(){state.textContent=text;});}
     else{state.textContent=text;}
   });
