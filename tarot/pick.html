@@ -82,8 +82,8 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
 <p class="brand">Animal Tarot · Seoul</p>
 <h1>오늘 밤, 당신의 마음을 읽는<span class="gold">수호 동물을 골라 주세요</span></h1>
 <p>질문 하나를 적고 카드 뒷면을 고르면, 고른 카드가 무엇인지 바로 확인하고 크몽 메시지로 보낼 수 있어요. 루나가 옆에서 안내해요. 거슬리면 루나를 잡고 옮겨 주세요.</p>
-<p class="meta">테스트용 화면이에요 · 실제 결제와 이메일 발송은 자동으로 되지 않아요</p>
-<p class="note" style="max-width:560px;margin:14px auto 0">크몽 정책상 거래 전에 이메일 같은 외부 연락처를 주고받는 것은 위험할 수 있어요. 이 화면은 흐름을 해보는 테스트용이고, 실제 답변은 크몽 메시지 안에서만 보내요.</p>
+<p class="meta">테스트용 화면이에요 · 실제 손님용이 아니에요</p>
+<p class="note" style="max-width:560px;margin:14px auto 0">크몽 정책상 거래 전에 이메일 같은 외부 연락처를 주고받는 것은 위험할 수 있어요. 이 화면은 결제 뒤 흐름을 해보는 테스트용이에요. 실제 손님 답변은 크몽 메시지 안에서만 보내요.</p>
 </header>
 
 <section>
@@ -122,14 +122,14 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
 </section>
 
 <section id="sendSec">
-<div class="sec-head"><p class="idx">06 — KMONG THEN EMAIL TEST</p><h2>크몽 결제 뒤 이메일 테스트</h2><span class="ko">실제 발송 아님</span></div>
+<div class="sec-head"><p class="idx">06 — KMONG THEN EMAIL TEST</p><h2>결제완료 · 테스트 이메일 보내기</h2><span class="ko">테스트용</span></div>
 <div class="out" id="out"></div>
-<p class="note">순서: 질문·카드·이메일을 넣고 아래 “보내기 테스트로 가기”를 누르면 여기로 와요. “결제했어요 (테스트)”를 누르면 이메일 미리보기가 만들어지고, “이메일로 보내기 (테스트)”로 메일 앱에서 보낼 수 있어요. 실제 결제는 일어나지 않아요.</p>
+<p class="note">순서: 질문·카드·이메일을 넣고 “결제완료 · 테스트 이메일 보내기”를 누르면 메일 앱이 열려요. 메일 앱에서 보내기를 누르면 테스트 이메일이 보내져요.</p>
 <div style="display:flex;gap:10px;flex-wrap:wrap;position:relative;z-index:2">
-<button id="paidTest" style="flex:1;min-width:180px;padding:15px;border-radius:999px;border:1px solid var(--line);background:rgba(247,240,226,.12);color:var(--cream);font-weight:800">결제했어요 (테스트)</button>
-<button id="mailDraft" style="flex:1;min-width:180px;padding:15px;border-radius:999px;border:1px solid var(--line);background:rgba(247,240,226,.12);color:var(--cream);font-weight:800">이메일 미리보기 열기</button>
+<button id="paidTest" style="flex:1;min-width:180px;padding:15px;border-radius:999px;border:1px solid var(--line);background:rgba(247,240,226,.12);color:var(--cream);font-weight:800">결제완료 · 테스트 이메일 보내기</button>
+<button id="mailDraft" style="flex:1;min-width:180px;padding:15px;border-radius:999px;border:1px solid var(--line);background:rgba(247,240,226,.12);color:var(--cream);font-weight:800">이메일 미리보기</button>
 </div>
-<div class="out" id="mailOut" style="margin-top:14px">“결제했어요 (테스트)”를 누르면, 고른 카드와 질문이 들어간 이메일 미리보기가 여기에 떠요.</div>
+<div class="out" id="mailOut" style="margin-top:14px">질문·카드·이메일을 넣고 결제완료를 누르면 테스트 이메일이 보내져요.</div>
 <p class="note">※ 재미로 보는 타로예요. 의료·법률·투자 조언이 아니에요.</p>
 </section>
 </main>
@@ -175,7 +175,7 @@ function render(){
     '안녕하세요. '+need+'장 리딩 신청합니다.\n질문: '+question+'\n고른 카드: '+picked.map(function(n){return n+'번 '+NAMES[n];}).join(', ')+'\n잘 부탁드립니다.':
     '장수·질문·카드 '+need+'장·이메일 주소를 모두 넣으면 보내기 테스트를 할 수 있어요. 일회용 확인 번호는 실제 운영 때 크몽 메시지로 확인해요.'
   copy.disabled=false;paidTest.disabled=false;
-  copy.textContent=ready?'보내기 테스트로 가기':'다음으로 가기 (테스트)';
+  copy.textContent=ready?'결제완료 · 테스트 이메일 보내기':'질문·카드·이메일을 넣어 주세요';
 }
 function missingStep(){
   if(!q.value.trim())return q;
@@ -187,20 +187,20 @@ copy.onclick=function(){
   var miss=missingStep();
   if(miss){miss.scrollIntoView({behavior:'smooth',block:'center'});if(miss.focus)setTimeout(function(){miss.focus();},450);
     statusEl.textContent='아직 넣을 것이 남았어요. 여기를 채워 주세요.';return;}
-  document.getElementById('sendSec').scrollIntoView({behavior:'smooth',block:'start'});
-  setTimeout(function(){paidTest.focus();},500);
+  paidTest.click();
 };
 paidTest.onclick=function(){
   var miss=missingStep();
   if(miss){miss.scrollIntoView({behavior:'smooth',block:'center'});if(miss.focus)setTimeout(function(){miss.focus();},450);return;}
   var question=q.value.trim(),mail=email.value.trim();
-  mailOut.textContent='[테스트 이메일 미리보기 · 실제 발송 아님]\n받는 사람: '+mail+'\n제목: kingcarrot타로 '+need+'장 리딩이 도착했어요\n\n안녕하세요. 남겨 주신 질문과 고르신 카드로 읽어 드릴게요.\n질문: '+question+'\n고른 카드: '+picked.map(function(n){return n+'번 '+NAMES[n];}).join(', ')+'\n\n(여기에 카드별 리딩 답변이 들어가요.)\n\n※ 재미로 보는 타로예요. 의료·법률·투자 조언이 아니에요.';
-  mailDraft.disabled=false;mailDraft.textContent='이메일로 보내기 (테스트)';
+  mailOut.textContent='[테스트 이메일]\n받는 사람: '+mail+'\n제목: kingcarrot타로 '+need+'장 리딩이 도착했어요\n\n안녕하세요. 남겨 주신 질문과 고르신 카드로 읽어 드릴게요.\n질문: '+question+'\n고른 카드: '+picked.map(function(n){return n+'번 '+NAMES[n];}).join(', ')+'\n\n(여기에 카드별 리딩 답변이 들어가요.)\n\n※ 재미로 보는 타로예요. 의료·법률·투자 조언이 아니에요.';
+  mailDraft.disabled=false;mailDraft.textContent='테스트 이메일 다시 보내기';
   mailOut.scrollIntoView({behavior:'smooth',block:'center'});
+  setTimeout(function(){mailDraft.click();},350);
 };
 mailDraft.onclick=function(){
   if(missingStep()){paidTest.click();return;}
-  if(mailOut.textContent.indexOf('[테스트 이메일 미리보기')!==0){paidTest.click();return;}
+  if(mailOut.textContent.indexOf('[테스트 이메일]')!==0){paidTest.click();return;}
   var subject=encodeURIComponent('kingcarrot타로 '+need+'장 리딩이 도착했어요');
   var body=encodeURIComponent(mailOut.textContent);
   location.href='mailto:'+encodeURIComponent(email.value.trim())+'?subject='+subject+'&body='+body;
@@ -283,7 +283,7 @@ render();
     var r=root();if(!r)return;
     var rect=r.getBoundingClientRect();
     if(!rect.width)return;
-    var zones=document.querySelectorAll('textarea,.note,.out');
+    var zones=document.querySelectorAll('textarea,input,.note,.out,.card,.plan,button');
     for(var k=0;k<zones.length;k++){
       var z=zones[k].getBoundingClientRect();
       if(z.bottom<0||z.top>innerHeight)continue;
