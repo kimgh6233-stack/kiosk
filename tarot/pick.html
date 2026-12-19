@@ -209,7 +209,7 @@ function buildReading(question){
   var roles=ROLE[need]||ROLE[3];
   var lines=['안녕하세요. 남겨 주신 질문과 고르신 카드 '+need+'장을 하나의 흐름으로 이어서 읽어 드릴게요.','',
   '질문: '+question,
-  '고른 카드: '+picked.map(function(n){return n+'번 '+NAMES[n];}).join(', '),''];
+  '고른 카드: '+picked.map(function(n){return n+'번 '+NAMES[n];}).join(', '), '선택한 카드 사진: '+picked.map(function(n){return n<=3?(n+'번 '+NAMES[n]+' '+location.origin+location.pathname.replace(/pick\.html$/,'')+'cards/'+n+'.jpg'):(n+'번 '+NAMES[n]+' (앞면 사진 준비 중, 번호·이름으로 확인해 주세요)');}).join('\n'),''];
   picked.forEach(function(n,idx){
     lines.push((idx+1)+'번째 카드 '+n+'번 '+NAMES[n]+' — '+roles[idx]);
     lines.push(MEANING[n]);
@@ -225,7 +225,9 @@ paidTest.onclick=function(){
   if(miss){miss.scrollIntoView({behavior:'smooth',block:'center'});if(miss.focus)setTimeout(function(){miss.focus();},450);return;}
   var question=q.value.trim(),mail=email.value.trim();
   mailBody=buildReading(question);
-  mailOut.textContent='[무료 테스트 이메일 미리보기]\n받는 사람: '+mail+'\n제목: kingcarrot타로 '+need+'장 리딩이 도착했어요\n\n'+mailBody;
+  var esc=function(t){return String(t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});};
+  var photos=picked.map(function(n,idx){return '<figure style="margin:0;text-align:center;flex:1;min-width:86px">'+(n<=3?'<img src="cards/'+n+'.jpg" alt="'+esc(NAMES[n])+'" style="width:100%;max-width:150px;aspect-ratio:2/3;object-fit:cover;border-radius:12px;display:block;margin:0 auto">':'<div style="width:100%;max-width:150px;aspect-ratio:2/3;border-radius:12px;background:rgba(247,240,226,.1);display:flex;flex-direction:column;align-items:center;justify-content:center;margin:0 auto"><b>'+n+'번</b><span>'+esc(NAMES[n])+'</span></div>')+'<figcaption style="margin-top:8px;font-size:13px">'+(idx+1)+'번째 · '+n+'번 '+esc(NAMES[n])+'</figcaption></figure>';}).join('');
+  mailOut.innerHTML='<b>[테스트 이메일 미리보기]</b><br>받는 사람: '+esc(mail)+'<br>제목: kingcarrot타로 '+need+'장 리딩이 도착했어요<div style="display:flex;gap:12px;flex-wrap:wrap;margin:16px 0">'+photos+'</div><pre style="white-space:pre-wrap;font:inherit;margin:0">'+esc(mailBody)+'</pre>';
   mailDraft.disabled=false;mailDraft.textContent='이메일 다시 받기';
   mailOut.scrollIntoView({behavior:'smooth',block:'center'});
   setTimeout(function(){mailDraft.click();},700);

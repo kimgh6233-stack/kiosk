@@ -1069,7 +1069,7 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
         <p>아래 <b>결제하기</b> 버튼을 누르면 먼저 크몽 결제 화면으로 이동해요. 결제하고 이 페이지로 돌아오면 카드 고르는 창으로 넘어가요. <b>테스트용 흐름이에요.</b> <a href="#sanctuary">무료 3장 뽑기</a>는 가입 없이 지금 바로 해 볼 수 있어요 🔮</p>
       </div>
 
-      <p style="margin-top:14px" data-reveal><a class="kmong-cta" href="https://kmong.com/gig/906411" data-pay-plan="3" data-luna="off">💳 결제하기 (테스트)</a> <a class="kmong-cta" href="pick.html?test=1&free=1&plan=3" data-luna="off">무료 테스트로 이메일 받기</a></p>
+      <p style="margin-top:14px" data-reveal><a class="kmong-cta" href="pick.html?test=1&free=1&plan=3" data-pay-plan="3" data-luna="off">💳 결제하기 (테스트·결제 없이 진행)</a> <a class="kmong-cta" href="pick.html?test=1&free=1&plan=3" data-luna="off">무료 테스트로 이메일 받기</a></p>
 
       <div class="concern" id="concern" hidden>
         <p class="c-k">고르신 고민</p>
@@ -1089,7 +1089,7 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
             <li>24시간 안에 메시지</li>
           </ul>
           <p class="p-fit">이런 분께 · 결정은 이미 했고 마지막 확인만 필요할 때</p>
-          <a class="p-buy" href="https://kmong.com/gig/906411" data-pay-plan="1" data-luna="off">결제하기 (테스트)</a>
+          <a class="p-buy" href="pick.html?test=1&free=1&plan=1" data-pay-plan="1" data-luna="off">결제하기 (테스트·결제 없이 진행)</a>
         </div>
 
         <div class="prod rec" data-prod="3">
@@ -1103,7 +1103,7 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
             <li><b>동치미 앱 혜택 (업데이트 후)</b></li>
           </ul>
           <p class="p-fit">이런 분께 · 지금 이 사람 마음과 내가 뭘 해야 할지 같이 알고 싶을 때</p>
-          <a class="p-buy" href="https://kmong.com/gig/906411" data-pay-plan="3" data-luna="off">결제하기 (테스트)</a>
+          <a class="p-buy" href="pick.html?test=1&free=1&plan=3" data-pay-plan="3" data-luna="off">결제하기 (테스트·결제 없이 진행)</a>
         </div>
 
         <div class="prod" data-prod="5">
@@ -1117,7 +1117,7 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
             <li><b>동치미 앱 혜택 + 5장 전용 추가 혜택 (업데이트 후)</b></li>
           </ul>
           <p class="p-fit">이런 분께 · 헤어진 사람, 또는 오래 고민한 관계를 한 번에 정리하고 싶을 때</p>
-          <a class="p-buy" href="https://kmong.com/gig/906411" data-pay-plan="5" data-luna="off">결제하기 (테스트)</a>
+          <a class="p-buy" href="pick.html?test=1&free=1&plan=5" data-pay-plan="5" data-luna="off">결제하기 (테스트·결제 없이 진행)</a>
         </div>
       </div>
 
@@ -1146,8 +1146,8 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
       <div class="notify-wrap" data-luna-block>
         <h3>더 깊은 이야기는 크몽 1:1 리딩으로 이어가세요</h3>
         <p>장수를 고르고 크몽에서 결제하신 뒤 이 페이지로 돌아오시면 카드 고르는 창으로 넘어가요. 질문과 카드를 고르면 <b>24시간 안에</b> 답장을 드려요. 크몽 <b>안전결제</b>로만 받아요.</p>
-        <a class="notify-btn" id="notifyBtn" href="https://kmong.com/gig/906411" data-pay-plan="3" data-luna="off">
-          💳 결제하기 (테스트)
+        <a class="notify-btn" id="notifyBtn" href="pick.html?test=1&free=1&plan=3" data-pay-plan="3" data-luna="off">
+          💳 결제하기 (테스트·결제 없이 진행)
         </a>
         <p class="tiny">매일 아침 7시 행운타로, 밤 10시 연애·인연 타로는 인스타 <b>@tonight.animaltarot</b>에서 만나 보세요. 동치미 앱 업데이트 소식도 이곳에서 알려드릴게요.</p>
       </div>
@@ -1563,7 +1563,7 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
   var KEY='kingcarrot-test-pay-plan';
   document.querySelectorAll('[data-pay-plan]').forEach(function(a){
     a.addEventListener('click',function(){
-      try{localStorage.setItem(KEY,JSON.stringify({plan:a.dataset.payPlan,at:Date.now()}));}catch(e){}
+      try{if(a.href.indexOf('free=1')>=0){localStorage.removeItem(KEY);}else{localStorage.setItem(KEY,JSON.stringify({plan:a.dataset.payPlan,at:Date.now()}));}}catch(e){}
     });
   });
   function returned(){
