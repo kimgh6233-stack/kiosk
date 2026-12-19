@@ -91,9 +91,9 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
 <div class="sec-head"><p class="idx">01 — PRIVATE READING</p><h2>장수 고르기</h2><span class="ko">크몽 안전결제</span></div>
 <p class="sub">결제는 크몽 안에서만 해요. 계좌 이체나 따로 입금받는 일은 없어요.</p>
 <div class="plans" id="plans">
-<button class="plan" data-n="1" aria-pressed="false"><span class="n">1장</span><span class="price">5,000원</span><span class="desc">질문 하나, 카드 한 장. 지금 상태만 가볍게 확인할 때</span></button>
-<button class="plan" data-n="3" aria-pressed="true"><span class="badge">가장 많이 골라요</span><span class="n">3장</span><span class="price">8,000원</span><span class="desc">오늘의 흐름 · 상대 속마음 · 행동 타이밍까지</span></button>
-<button class="plan" data-n="5" aria-pressed="false"><span class="n">5장</span><span class="price">12,000원</span><span class="desc">연애 · 재회 · 시기까지, 두 사람 사이 흐름 전체</span></button>
+<button class="plan" data-n="1" aria-pressed="false"><span class="n">1장</span><span class="price">5,000원</span><span class="desc">질문 하나, 카드 한 장, 리딩 10줄 정도. 지금 상태를 확인할 때</span></button>
+<button class="plan" data-n="3" aria-pressed="true"><span class="badge">가장 많이 골라요</span><span class="n">3장</span><span class="price">8,000원</span><span class="desc">리딩 15줄, 더 자세하게. 오늘의 흐름 · 상대 속마음 · 행동 타이밍까지</span></button>
+<button class="plan" data-n="5" aria-pressed="false"><span class="n">5장</span><span class="price">12,000원</span><span class="desc">리딩 25줄, 매우 자세하게. 연애 · 재회 · 시기까지 두 사람 사이 흐름 전체</span></button>
 </div>
 </section>
 
@@ -113,7 +113,7 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
 <section>
 <div class="sec-head"><p class="idx">04 — TEST EMAIL</p><h2>이메일 주소 적기 (테스트용)</h2><span class="ko">저장하지 않아요</span></div>
 <label for="email" style="display:block;font-weight:800;color:var(--gold-2);margin:0 0 10px">이메일 주소 (테스트용)</label><input id="email" type="email" autocomplete="email" placeholder="예: test@example.com" style="position:relative;z-index:2;width:100%;border-radius:18px;border:1px solid var(--line);background:rgba(5,20,20,.55);color:var(--cream);padding:16px;font:inherit">
-<label for="code" style="display:block;font-weight:800;color:var(--gold-2);margin:18px 0 10px">코드번호 6자리 (테스트 코드번호: 123456)</label><input id="code" inputmode="numeric" autocomplete="one-time-code" placeholder="예: 123456" style="position:relative;z-index:2;width:100%;border-radius:18px;border:1px solid var(--line);background:rgba(5,20,20,.55);color:var(--cream);padding:16px;font:inherit"><p class="note"><b>테스트 코드번호는 123456이에요.</b> 결제해서 코드번호를 받은 것으로 치고, 질문·카드·이메일·코드번호 123456을 넣고 “이메일 받기”를 누르면 메일 앱이 열려요. 메일 앱에서 보내기를 누르면 자기 이메일로 리딩이 도착해요. 실제 운영 때는 결제한 사람과 이메일 받는 사람이 같은지 크몽 메시지로만 보낸 일회용 확인 번호로 확인해요.</p>
+<label for="code" style="display:block;font-weight:800;color:var(--gold-2);margin:18px 0 10px">코드번호 6자리 (테스트 코드번호: 123456)</label><input id="code" inputmode="numeric" autocomplete="one-time-code" placeholder="예: 123456" style="position:relative;z-index:2;width:100%;border-radius:18px;border:1px solid var(--line);background:rgba(5,20,20,.55);color:var(--cream);padding:16px;font:inherit"><p class="note"><b>테스트 코드번호는 123456이에요.</b> 결제해서 코드번호를 받은 것으로 치고, 질문·카드·이메일·코드번호 123456을 넣고 “이메일 받기”를 누르면 메일 앱이 열려요. 미리보기는 이 사이트에서 바로 보여요. 이메일은 정적 페이지라 사이트가 자동으로 보내지 못해서, 메일 앱이 열리면 그 안에서 <b>보내기</b>를 눌러야 입력한 이메일로 리딩이 도착해요. 실제 운영 때는 서버에서 일회용 코드번호 확인과 이메일 자동 발송을 연결해야 해요.</p>
 </section>
 
 <section id="revealSec" hidden>
@@ -141,7 +141,7 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
 </div></div>
 <script>
 var NAMES={1:'하얀 늑대',2:'붉은 판다',3:'하얀 백조',4:'황금 올빼미',5:'은여우',6:'황금 사슴',7:'검은 표범',8:'하얀 토끼',9:'플라밍고',10:'공작'};
-var need=3, picked=[], locked=false, pendingFlip={}, firstOpenTimer=null;
+var need=3, picked=[], locked=false, pendingFlip={}, lunaBusyUntil=0;
 var grid=document.getElementById('grid'),statusEl=document.getElementById('status'),out=document.getElementById('out'),copy=document.getElementById('copy'),q=document.getElementById('q'),email=document.getElementById('email'),code=document.getElementById('code'),paidTest=document.getElementById('paidTest'),mailDraft=document.getElementById('mailDraft'),mailOut=document.getElementById('mailOut'),reveal=document.getElementById('reveal'),revealSec=document.getElementById('revealSec');
 for(var i=1;i<=10;i++)(function(i){
   var b=document.createElement('button');b.className='card';b.type='button';b.dataset.n=i;
@@ -151,17 +151,19 @@ for(var i=1;i<=10;i++)(function(i){
   b.onclick=function(){
     if(locked)return;
     var at=picked.indexOf(i);
-    if(at>=0){picked.splice(at,1);delete pendingFlip[i];}
+    if(at>=0){picked.splice(at,1);if(pendingFlip[i])lunaBusyUntil=0;delete pendingFlip[i];}
     else if(picked.length<need){
-      var isFirst=picked.length===0;
       picked.push(i);
-      if(isFirst){
-        /* 가장 먼저 누른 카드만 루나가 열러 갑니다. 나머지 카드는 바로 열립니다. */
+      /* 루나는 한 번에 한 장만 열러 갑니다.
+         먼저 누른 카드로 가는 동안 다른 카드를 눌러도 그곳으로 가지 않고,
+         그 카드들은 바로 열립니다. 첫 카드를 연 뒤 새로 누르는 카드가 있으면
+         그때 그 카드에 맞춰 루나가 갑니다. */
+      if(Date.now()>=lunaBusyUntil){
+        lunaBusyUntil=Date.now()+520;
         pendingFlip[i]=true;
         var go=function(){if(window.__lunaGoToCard)window.__lunaGoToCard(b);};
         go();setTimeout(go,120);
-        clearTimeout(firstOpenTimer);
-        firstOpenTimer=setTimeout(function(){delete pendingFlip[i];render();},520);
+        setTimeout(function(){delete pendingFlip[i];render();},520);
       }
     }
     else{statusEl.textContent=need+'장까지 고를 수 있어요. 바꾸려면 고른 카드를 다시 눌러 주세요.';return;}
@@ -171,7 +173,7 @@ for(var i=1;i<=10;i++)(function(i){
 })(i);
 document.querySelectorAll('.plan').forEach(function(b){b.onclick=function(){
   if(locked)return;
-  need=+b.dataset.n;picked.length=0;
+  need=+b.dataset.n;picked.length=0;pendingFlip={};lunaBusyUntil=0;
   document.querySelectorAll('.plan').forEach(function(x){x.setAttribute('aria-pressed',x===b?'true':'false');});
   render();
 };});
@@ -219,18 +221,63 @@ var MEANING={
 10:'공작은 자신감과 존재감을 보여 주는 카드입니다. 지금은 작게 숨기보다 내가 가진 장점을 드러낼 때 기회가 열려요. 다만 보여 주려는 마음이 너무 앞서면 상대가 부담을 느낄 수 있으니, 여유와 배려를 함께 두는 편이 좋습니다.'};
 var ROLE={1:['지금 상태와 조언'],3:['오늘의 흐름','상대 속마음·지금 상황','행동 타이밍과 조언'],5:['지금 상태','상대 속마음·지금 상황','두 사람 사이의 흐름','조심할 점','행동 타이밍과 조언']};
 var mailBody='';
+var DETAIL={
+1:'깊이 보면, 지금은 누군가의 답을 기다리기보다 내 기준을 먼저 세우는 쪽이 마음이 덜 흔들려요. 상대나 상황이 애매하게 느껴질수록 말 한마디보다 반복되는 태도를 보세요. 조용히 거리를 두고 관찰하면, 누가 내 편인지와 어떤 선택이 나를 지키는지가 더 분명해집니다.',
+2:'깊이 보면, 처음부터 완벽하게 하려는 마음이 속도를 늦출 수 있어요. 작은 성공을 하나씩 확인하면서 가면 불안이 줄고, 상대에게도 편안한 인상을 줍니다. 오늘은 무리한 약속보다 지킬 수 있는 약속 하나를 정하는 편이 흐름을 좋게 만듭니다.',
+3:'깊이 보면, 겉으로 차분해 보여도 속으로는 상대의 반응을 많이 살피고 있을 수 있어요. 참는 시간이 길어지면 서운함이 쌓이니, 감정이 커지기 전에 짧게 전하는 편이 좋아요. 부드럽지만 분명한 말이 관계를 더 가볍고 솔직하게 만듭니다.',
+4:'깊이 보면, 지금 필요한 것은 빠른 답이 아니라 정확한 확인이에요. 날짜·조건·상대의 실제 행동처럼 눈에 보이는 것을 적어 두면 판단이 쉬워집니다. 애매한 신호에 의미를 너무 붙이지 말고, 확인된 사실부터 차근차근 쌓아 보세요.',
+5:'깊이 보면, 감각이 빠른 만큼 상대의 작은 변화도 크게 느껴질 수 있어요. 눈치로만 움직이면 피곤해지니, 궁금한 것은 가볍게 물어 확인하는 편이 좋아요. 솔직함과 재치를 함께 쓰면 기회는 살리고 오해는 줄일 수 있습니다.',
+6:'깊이 보면, 서두르지 않는 태도가 오히려 상대에게 신뢰를 주는 흐름이에요. 좋은 인연은 억지로 당길 때보다 자연스럽게 마주칠 때 더 단단해집니다. 오늘은 내 생활을 정돈하고, 만나는 사람에게 따뜻하게 반응하는 것만으로도 흐름이 좋아져요.',
+7:'깊이 보면, 혼자 해결하려는 마음이 강해 주변 도움을 놓칠 수 있어요. 지금은 힘을 모으는 시기라, 꼭 필요한 일과 미뤄도 되는 일을 나누는 편이 좋아요. 몸이 지치면 판단도 날카로워지니, 쉬는 시간을 먼저 확보해 두세요.',
+8:'깊이 보면, 가까운 곳의 기회는 빠르게 지나갈 수 있어요. 연락·제안·약속이 생기면 미루지 말고 확인하되, 조건은 꼼꼼히 보세요. 가볍게 시작하고 중간에 점검하면, 속도와 안전을 함께 잡을 수 있습니다.',
+9:'깊이 보면, 솔직한 표현이 매력이 되지만 감정이 앞서는 날에는 말이 앞서 나갈 수 있어요. 하고 싶은 말은 한 번 적어 보고, 부드러운 표현으로 바꿔 전하세요. 내 마음을 숨기지 않으면서도 상대를 배려하면 관계가 훨씬 편해집니다.',
+10:'깊이 보면, 자신감을 드러내는 것이 지금 흐름을 여는 열쇠예요. 다만 인정받고 싶은 마음이 커지면 상대 반응에 예민해질 수 있어요. 내가 잘하는 것을 차분히 보여 주고, 결과는 여유 있게 기다리는 태도가 가장 멋지게 보입니다.'};
+var ADVICE={
+1:'조언: 오늘은 답을 재촉하기보다 내 기준 한 가지를 정하고, 그 기준에 맞는 행동만 골라 보세요.',
+2:'조언: 오늘은 작은 일 하나를 끝까지 마무리해 보세요. 그 성취감이 다음 선택의 속도를 올려 줍니다.',
+3:'조언: 오늘은 참아 둔 말 중 하나만 짧고 부드럽게 전해 보세요. 길게 설명하지 않아도 마음은 닿습니다.',
+4:'조언: 오늘은 궁금한 조건을 세 가지만 적어 확인해 보세요. 확인된 사실이 불안을 가장 빨리 줄입니다.',
+5:'조언: 오늘은 눈치로 짐작한 것 하나를 가볍게 물어 확인해 보세요. 오해가 줄고 마음이 가벼워집니다.',
+6:'조언: 오늘은 조급함을 내려놓고, 만나는 사람에게 먼저 따뜻하게 인사해 보세요. 좋은 흐름은 거기서 시작돼요.',
+7:'조언: 오늘은 꼭 필요한 일 하나에만 힘을 쓰고, 나머지는 과감히 미루세요. 쉬는 것도 준비입니다.',
+8:'조언: 오늘은 가까운 연락이나 제안을 미루지 말고 확인해 보세요. 조건만 챙기면 빠른 움직임이 기회가 됩니다.',
+9:'조언: 오늘은 하고 싶은 말을 한 번 적어 보고, 부드럽게 바꿔 전해 보세요. 솔직함이 매력이 됩니다.',
+10:'조언: 오늘은 내가 잘하는 것을 하나만 차분히 보여 주세요. 과하지 않은 자신감이 가장 크게 보입니다.'};
+var PRICE={1:'5,000원',3:'8,000원',5:'12,000원'};
+var TARGET_LINES={1:10,3:15,5:25};
 function buildReading(question){
   var roles=ROLE[need]||ROLE[3];
-  var lines=['안녕하세요. 남겨 주신 질문과 고르신 카드 '+need+'장을 하나의 흐름으로 이어서 읽어 드릴게요.','',
-  '질문: '+question,
-  '고른 카드: '+picked.map(function(n){return n+'번 '+NAMES[n];}).join(', '), '선택한 카드 사진: '+picked.map(function(n){return n<=3?(n+'번 '+NAMES[n]+' '+location.origin+location.pathname.replace(/pick\.html$/,'')+'cards/'+n+'.jpg'):(n+'번 '+NAMES[n]+' (앞면 사진 준비 중, 번호·이름으로 확인해 주세요)');}).join('\n'),''];
+  var reading=[];
   picked.forEach(function(n,idx){
-    lines.push((idx+1)+'번째 카드 '+n+'번 '+NAMES[n]+' — '+roles[idx]);
-    lines.push(MEANING[n]);
-    lines.push('');
+    reading.push((idx+1)+'번째 카드 '+n+'번 '+NAMES[n]+' — '+roles[idx]);
+    reading.push(MEANING[n]);
+    reading.push(DETAIL[n]);
+    reading.push(ADVICE[n]);
   });
-  lines.push('정리하면, 지금은 서둘러 답을 확정하기보다 고른 카드가 보여 주는 흐름을 차분히 받아들이는 편이 좋아요. 마음이 급해지는 날일수록 한 번 쉬고, 내가 원하는 것과 상대·상황이 보여 주는 신호를 나눠서 보세요. 작은 행동 하나를 정해 오늘 안에 해 보시면 흐름이 더 분명해집니다.');
-  lines.push('');
+  var first=NAMES[picked[0]],last=NAMES[picked[picked.length-1]];
+  if(need===1){
+    reading.push('질문으로 돌아가 보면, '+first+' 카드는 지금 답을 서둘러 확정하기보다 내 마음의 기준을 먼저 확인하라고 말해요.');
+    reading.push('조심할 점은, 애매한 신호 하나에 의미를 너무 크게 붙이는 거예요. 반복되는 태도와 확인된 사실을 보세요.');
+    reading.push('타이밍은, 마음이 급해지는 날보다 차분히 정리된 날이 좋아요. 하루만 두고 다시 보면 판단이 달라질 수 있어요.');
+    reading.push('오늘 할 수 있는 작은 행동은, 내가 원하는 것과 걱정되는 것을 각각 한 줄씩 적어 보는 거예요.');
+    reading.push('그렇게 적어 보면 질문의 핵심이 보이고, 다음에 누구에게 무엇을 확인할지도 분명해집니다.');
+    reading.push('정리하면, 지금은 흔들리는 마음을 다그치지 말고 기준을 세우는 쪽이 좋은 흐름을 만듭니다.');
+  }else if(need===3){
+    reading.push('세 장을 이어 보면, '+first+'에서 시작된 흐름이 '+last+'의 조언으로 이어지는 모습이에요.');
+    reading.push('지금은 상대나 상황의 신호를 읽는 것도 중요하지만, 내 마음을 먼저 정리해야 판단이 정확해져요.');
+    reading.push('정리하면, 서두르지 말고 확인된 사실과 내 기준을 함께 보면서 작은 행동 하나부터 시작해 보세요.');
+  }else{
+    reading.push('다섯 장을 이어 보면, '+first+'에서 시작된 마음이 여러 단계를 지나 '+last+'의 조언으로 모이는 흐름이에요.');
+    reading.push('중간 카드들은 지금 상황과 조심할 점을 보여 주니, 좋은 신호만 보거나 나쁜 신호만 보지 않는 균형이 필요해요.');
+    reading.push('특히 상대의 말보다 반복되는 태도, 약속을 지키는 모습, 내가 편해지는지를 함께 확인해 보세요.');
+    reading.push('타이밍은 조급하게 밀어붙이는 날보다, 내 생활이 정돈되고 마음이 차분한 날이 더 잘 맞아요.');
+    reading.push('정리하면, 인연과 기회의 흐름은 있으나 확정으로 받아들이기보다 신뢰를 쌓는 행동을 하나씩 이어 가는 편이 좋습니다.');
+  }
+  var lines=['안녕하세요. 남겨 주신 질문과 고르신 카드 '+need+'장을 하나의 흐름으로 이어서 읽어 드릴게요. ('+PRICE[need]+' · 리딩 '+TARGET_LINES[need]+'줄)','',
+  '질문: '+question,
+  '고른 카드: '+picked.map(function(n){return n+'번 '+NAMES[n];}).join(', '),
+  '선택한 카드 사진: '+picked.map(function(n){return n<=3?(n+'번 '+NAMES[n]+' '+location.origin+location.pathname.replace(/pick\.html$/,'')+'cards/'+n+'.jpg'):(n+'번 '+NAMES[n]+' (앞면 사진 준비 중, 번호·이름으로 확인해 주세요)');}).join(' / '),''];
+  reading.forEach(function(line){lines.push(line);lines.push('');});
   lines.push('※ 재미로 보는 타로예요. 의료·법률·투자 조언이 아니에요. 중요한 결정은 스스로, 전문가와 함께하세요.');
   return lines.join('\n');
 }
@@ -242,7 +289,7 @@ function lockAfterSend(){
   copy.disabled=true;paidTest.disabled=true;
   copy.textContent='이메일 받기 완료 · 변경할 수 없어요';
   paidTest.textContent='이메일 받기 완료';
-  statusEl.textContent='메일 앱이 열렸어요. 메일 앱에서 보내기를 누르면 입력한 이메일로 리딩이 도착해요. 질문·카드·이메일은 바꿀 수 없어요. 새 리딩은 새 코드번호가 필요해요.';
+  statusEl.textContent='미리보기가 떴어요. 질문·카드·이메일은 바꿀 수 없어요. 새 리딩은 새 코드번호가 필요해요.';
 }
 paidTest.onclick=function(){
   if(locked)return;
@@ -253,10 +300,10 @@ paidTest.onclick=function(){
   lockAfterSend();
   var esc=function(t){return String(t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});};
   var photos=picked.map(function(n,idx){return '<figure style="margin:0;text-align:center;flex:1;min-width:86px">'+(n<=3?'<img src="cards/'+n+'.jpg" alt="'+esc(NAMES[n])+'" style="width:100%;max-width:150px;aspect-ratio:2/3;object-fit:cover;border-radius:12px;display:block;margin:0 auto">':'<div style="width:100%;max-width:150px;aspect-ratio:2/3;border-radius:12px;background:rgba(247,240,226,.1);display:flex;flex-direction:column;align-items:center;justify-content:center;margin:0 auto"><b>'+n+'번</b><span>'+esc(NAMES[n])+'</span></div>')+'<figcaption style="margin-top:8px;font-size:13px">'+(idx+1)+'번째 · '+n+'번 '+esc(NAMES[n])+'</figcaption></figure>';}).join('');
-  mailOut.innerHTML='<b>[테스트 이메일 미리보기]</b><br>받는 사람: '+esc(mail)+'<br>제목: kingcarrot타로 '+need+'장 리딩이 도착했어요<div style="display:flex;gap:12px;flex-wrap:wrap;margin:16px 0">'+photos+'</div><pre style="white-space:pre-wrap;font:inherit;margin:0">'+esc(mailBody)+'</pre>';
-  mailDraft.disabled=false;mailDraft.textContent='이메일 다시 받기';
+  mailOut.innerHTML='<b>[테스트 이메일 미리보기 · '+PRICE[need]+' · 리딩 '+TARGET_LINES[need]+'줄]</b><br>받는 사람: '+esc(mail)+'<br>제목: kingcarrot타로 '+need+'장 리딩이 도착했어요<div style="display:flex;gap:12px;flex-wrap:wrap;margin:16px 0">'+photos+'</div><pre style="white-space:pre-wrap;font:inherit;margin:0">'+esc(mailBody)+'</pre>';
+  mailDraft.disabled=false;mailDraft.textContent='이메일로 보내기 (메일 앱 열기)';
+  statusEl.textContent='미리보기가 아래에 떴어요. 이메일로 받으려면 “이메일로 보내기 (메일 앱 열기)”를 누르고, 메일 앱 안에서 보내기를 눌러 주세요. 정적 페이지라 사이트가 자동으로 보내지는 못해요.';
   mailOut.scrollIntoView({behavior:'smooth',block:'center'});
-  setTimeout(function(){mailDraft.click();},700);
 };
 mailDraft.onclick=function(){
   if(locked&&mailBody){var subject=encodeURIComponent('kingcarrot타로 '+need+'장 리딩이 도착했어요');location.href='mailto:'+encodeURIComponent(email.value.trim())+'?subject='+subject+'&body='+encodeURIComponent(mailBody);return;}
