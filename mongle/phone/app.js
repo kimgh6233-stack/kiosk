@@ -939,6 +939,7 @@ function petProtectedRects() {
     const panel = folderPanelRectCache
       || (document.querySelector('.folder-panel') || {}).getBoundingClientRect?.();
     if (panel) rects.push({ left: panel.left, top: panel.top, w: panel.width, h: panel.height, kind: 'panel' });
+    petProtCache = { key: cacheKey, at: nowMs, rects };   // v188: 폴더 화면에서도 캐시해 매번 다시 재지 않는다
     return rects;
   }
   if (deviceMode) {
@@ -948,6 +949,7 @@ function petProtectedRects() {
       rects.push({ left: rect.x, top: rect.y + rect.h - f.bottom + 18, w: rect.w, h: f.bottom - 18, kind: 'dock' });
       rects.push({ left: rect.x + rect.w * 0.18, top: rect.y + f.top - 52, w: rect.w * 0.64, h: 40, kind: 'search' });
     }
+    petProtCache = { key: cacheKey, at: nowMs, rects };
     return rects;
   }
   if (screenMode() && homePage === 0) {
@@ -1431,10 +1433,14 @@ document.addEventListener('scroll', (e) => {
   disturbBlocks({ descend: !keep, keepBlock: keep });
   if (!keep) dodgeForScroll(e);   // 스크롤 중에는 즉시 가장자리로 비켜 화면을 가리지 않는다
 }, { capture: true, passive: true });
+let lastScrollDodgeAt = 0;
 function dodgeForScroll(e) {
   // v186: 스크롤 때 루나를 가장자리로 밀어내지 않는다. 밀었다가 돌아오는 움직임이
   // 타로 웹사이트 루나처럼 계속 밀리는 문제였다. 자리 그대로, 안내 말풍선만 숨긴다.
+  // v188: 스크롤 이벤트마다 타이머를 지우고 다시 걸면 그 자체가 렉이 된다. 120ms로 묶는다.
   const now = performance.now();
+  if (now - lastScrollDodgeAt < 120) return;
+  lastScrollDodgeAt = now;
   const t = e && e.target;
   const top = t === document ? scrollY : (t && typeof t.scrollTop === 'number' ? t.scrollTop : null);
   if (top !== null && scrollDodge.lastTop !== null && now > scrollDodge.lastAt) {
@@ -1472,7 +1478,7 @@ function tickFrame(now) {
     // 아이콘을 툭 치는 순간
     lift = -3; sx = 1.04; sy = 0.94;   // v167: 톡 칠 때 몸이 옆으로 눌려 깨져 보이지 않게
   } else if (!st.jump && !blockTrip && !st.onBlock && alive() && st.mode !== 'walk'
-      && now - lastAsideAt > 6000 && now - (st.asideCheckAt || 0) > 450
+      && now - lastAsideAt > 6000 && now - (st.asideCheckAt || 0) > 900
       && (st.asideCheckAt = now, petCoverScore(st.x, st.y) > (now >= Math.max(placeStayUntil, arriveStayUntil) ? 350 : 1400))) {
     // 지나가는 중(걷기)에는 비켜나기를 새로 고르지 않는다. 걷는 도중 목표를 바꾸면
     // 방향이 갑자기 꺾여 위치가 튀어 보인다. 도착해서 쉬기 시작하면 그때 비켜난다.
@@ -1878,7 +1884,7 @@ function tickFrame(now) {
   // v183: 알약·말풍선 자리 계산은 몸이 움직였거나 90ms 지났을 때만 한다(매 프레임 레이아웃 렉 제거).
   if (!layoutDragging) {
     const movedPx = Math.hypot(st.x - (tickFrame._lx || 0), st.y - (tickFrame._ly || 0));
-    if (movedPx > 1.5 || now - (tickFrame._lt || 0) > 90) {
+    if (movedPx > 1.5 || now - (tickFrame._lt || 0) > 500) { // v188: 서 있을 때 90ms마다 다시 재지 않는다
       tickFrame._lx = st.x; tickFrame._ly = st.y; tickFrame._lt = now;
       placeGuidePill(sbNow); if (bubble.classList.contains('show')) placeBubble();
     }
@@ -1906,7 +1912,7 @@ function stageRect() {
 }
 function bubbleSize() {
   // 키보드·폴더 상태가 바뀌면 말풍선 최대 높이가 달라지므로 크기 캐시도 함께 나눈다.
-  const key = `${bubbleText.textContent}|${bubbleActions.textContent}|${bubbleImg.hidden ? '' : bubbleImg.src}|${bubble.classList.contains('has-field')}${bubble.classList.contains('long')}${bubble.classList.contains('hint')}${bubble.classList.contains('has-actions')}|${innerWidth}x${innerHeight}|kb${keyboardInset > 80 ? 1 : 0}|folder${document.body.classList.contains('folder-open') ? 1 : 0}`;
+  const key = `${bubbleText.textContent}|${bubbleActions.textContent}|${bubbleImg.hidden ? '' : bubbleImg.src.length + ':' + bubbleImg.src.slice(-24)}|${bubble.classList.contains('has-field')}${bubble.classList.contains('long')}${bubble.classList.contains('hint')}${bubble.classList.contains('has-actions')}|${innerWidth}x${innerHeight}|kb${keyboardInset > 80 ? 1 : 0}|folder${document.body.classList.contains('folder-open') ? 1 : 0}`;
   if (!bubbleSizeCache || bubbleSizeCache.key !== key) {
     bubbleSizeCache = { key, w: bubble.offsetWidth, h: bubble.offsetHeight };
   }
@@ -2782,10 +2788,19 @@ function screenSnapshot() {
   const personal = personalAppsVisible();
   const items = [];
   if (openFolderState) {
-    const title = openFolderState.name || '폴더';
+    const title = personal ? (openFolderState.name || '폴더') : '폴더';
     const labels = [...document.querySelectorAll('#folder-grid .folder-item')]
-      .map((el) => (el.getAttribute('aria-label') || '').trim()).filter(Boolean);
+      .map((el) => (el.getAttribute('aria-label') || '').trim())
+      .filter((x) => x && x !== '자리');
     items.push(`${title} 폴더가 열려 있어요${personal && labels.length ? `: ${[...new Set(labels)].slice(0, 9).join(', ')}` : ''}`);
+  } else if (homePage === 1) {
+    items.push('옆 페이지가 보여요. 동치미 아이콘과 아래 독이 있어요');
+  } else if (homePage === 2) {
+    const labels = personal
+      ? [...document.querySelectorAll('.library-card .library-label, .library-card [class*=label]')]
+        .map((el) => (el.textContent || '').trim()).filter(Boolean)
+      : [];
+    items.push(labels.length ? `앱 보관함이 보여요: ${[...new Set(labels)].slice(0, 9).join(', ')}` : '앱 보관함이 보여요');
   } else if (screenMode()) {
     const names = Object.values(store.icons).filter((ic) => ic && !ic.away).map((ic) => ic.name).filter(Boolean);
     items.push(personal && names.length
@@ -2793,28 +2808,45 @@ function screenSnapshot() {
       : '홈 화면 사진과 폴더 자리들이 보여요. 공개 화면이라 실제 앱 이름은 가려져 있어요');
   } else {
     const labels = [...document.querySelectorAll('#default-home button')]
-      .filter((el) => el.offsetParent !== null)
+      .filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight; })
       .map((el) => (el.getAttribute('data-default-app') || el.textContent || '').trim()).filter(Boolean);
     items.push(labels.length ? `기본 폴더와 앱이 보여요: ${[...new Set(labels)].slice(0, 9).join(', ')}` : '동치미 홈 화면이 보여요');
   }
-  if (store.savedPlaces.length) items.push(`저장한 곳 ${store.savedPlaces.length}개: ${store.savedPlaces.slice(-3).map((x) => x.label).join(', ')}`);
+  // v188: 공개 화면에서는 저장한 장소 이름도 보여 주지 않는다(개인 화면에서만).
+  if (store.savedPlaces.length) {
+    items.push(personal
+      ? `저장한 곳 ${store.savedPlaces.length}개: ${store.savedPlaces.slice(-3).map((x) => x.label).join(', ')}`
+      : `저장한 곳 ${store.savedPlaces.length}개가 있어요`);
+  }
   return items;
 }
 function findOnScreen(name) {
   const target = snapName(name);
   if (!target) return null;
-  const key = iconFor(target);
-  if (key && store.icons[key] && !store.icons[key].away) {
-    const ic = store.icons[key];
-    return { name: ic.name, pt: { x: ic.x * innerWidth, y: ic.y * shotH() }, r: ic.r || 36 };
+  const personal = personalAppsVisible();
+  // v188: 공개 화면에서는 기억한 실제 앱 이름·자리를 표시하지 않는다.
+  if (personal) {
+    const key = iconFor(target);
+    if (key && store.icons[key] && !store.icons[key].away) {
+      const ic = store.icons[key];
+      const pt = { x: ic.x * innerWidth, y: ic.y * shotH() };
+      if (pt.x >= 0 && pt.x <= innerWidth && pt.y >= 0 && pt.y <= innerHeight) {
+        return { name: ic.name, pt, r: ic.r || 36 };
+      }
+    }
   }
   const els = [...document.querySelectorAll('#folder-grid .folder-item, #default-home button')];
   for (const el of els) {
     const label = (el.getAttribute('aria-label') || el.getAttribute('data-default-app') || el.textContent || '').trim();
-    if (label && normName(label) === normName(target) && el.offsetParent !== null) {
-      const rect = el.getBoundingClientRect();
-      return { name: label, pt: { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }, r: Math.max(rect.width, rect.height) / 2 };
-    }
+    if (!label || label === '자리') continue;
+    const hit = normName(label) === normName(target)
+      || aliasesOf(label).includes(normName(target))
+      || aliasesOf(target).includes(normName(label));
+    if (!hit) continue;
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0 || rect.bottom < 0 || rect.top > innerHeight
+        || rect.right < 0 || rect.left > innerWidth) continue;   // 화면 밖 자리는 표시하지 않는다
+    return { name: label, pt: { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }, r: Math.max(rect.width, rect.height) / 2 };
   }
   return null;
 }
@@ -2830,11 +2862,13 @@ async function markOnScreen(name) {
   showRing(found.pt, found.r);
   ripple(found.pt.x, found.pt.y);
   tapPulse(found.pt, found.r);
-  walkToGround(found.pt.x, Math.min(innerHeight - 90, found.pt.y + found.r + 46), true, true);
+  walkToGround(found.pt.x, Math.min(innerHeight - 150, found.pt.y + found.r + 46), true, true);   // v188: 독·알약을 가리지 않게
   say(`여기예요. ${found.name}에 동그라미로 표시했어요.`, { ms: 3600 });
   setTimeout(() => { if (!pending && !picking) showRing(null); }, 3600);
+  await wait(700);   // 순서 실행에서 표시가 보인 뒤 다음 일로 넘어간다
 }
 function savePlaceByVoice(rawLabel) {
+  return new Promise((resolveSave) => {
   const label = (rawLabel || '지금 있는 곳').replace(/^(눈앞의|앞에 있는|여기 있는)\s*/, '').trim().slice(0, 80) || '지금 있는 곳';
   const finish = (pos) => {
     const item = { id: `saved-${Date.now()}`, label, at: Date.now(),
@@ -2846,12 +2880,14 @@ function savePlaceByVoice(rawLabel) {
     say(pos
       ? `${label}을 저장했어요. 내 위치도 함께 표시해 뒀어요. 이 기기 안에만 저장돼요.`
       : `${label}을 저장했어요. 위치는 확인 안 됨이라 이름만 저장했어요. 이 기기 안에만 저장돼요.`, { ms: 5500, speak: false });
+    resolveSave();
   };
   if (!navigator.geolocation) { finish(null); return; }
   setFace('think');
   say(`${label}을 저장할게요. 위치를 확인 중이에요.`, { ms: 3500, speak: false });
   navigator.geolocation.getCurrentPosition(finish, () => finish(null),
     { enableHighAccuracy: false, timeout: 6000, maximumAge: 60000 });
+  });
 }
 function showSavedPlaces() {
   st.busy = false;
@@ -2867,9 +2903,24 @@ function showSavedPlaces() {
   });
 }
 // 여러 일을 한 번에 말하면 나눠서 순서대로 한다. 앱을 여는 일은 화면이 바뀌므로 마지막에 한다.
+// v188: "타이머 맞추고 카톡 열어줘"처럼 동사 어미 '고'로 이어진 말도 나눈다.
 function splitCompound(text) {
-  const parts = text.split(/\s*(?:그리고|그다음에|그 다음에|하고 나서|한 뒤에|한 다음에)\s*/).map((x) => x.trim()).filter(Boolean);
-  return parts.length >= 2 && parts.every((x) => x.length >= 2) ? parts : null;
+  let parts = text.split(/\s*(?:그리고|그다음에|그 다음에|하고 나서|한 뒤에|한 다음에|하고나서)\s*/)
+    .map((x) => x.trim()).filter(Boolean);
+  if (parts.length < 2) {
+    const m = text.match(/^(.+?(?:맞추고|켜고|끄고|보고|표시하고|저장하고|열고|찾고|알려주고|해줘\s*고))\s+(.+)$/);
+    if (m) {
+      // 잘린 조각을 명령 문장으로 되돌린다: 맞추→맞춰줘, 표시하→표시해줘, 보→봐줘
+      const head = m[1].replace(/고$/, '').trim()
+        .replace(/맞추$/, '맞춰줘').replace(/표시하$/, '표시해줘')
+        .replace(/저장하$/, '저장해줘').replace(/\s보$/, ' 봐줘').replace(/알려주$/, '알려줘').replace(/\s열$/, ' 열어줘').replace(/\s켜$/, ' 켜줘');
+      parts = [head, m[2].trim()].filter(Boolean);
+    }
+  }
+  if (parts.length < 2 || parts.some((x) => x.length < 2)) return null;
+  // 각 조각이 실제로 할 일처럼 보일 때만 나눈다(긴 문장을 함부로 쪼개지 않는다).
+  const looksLikeTask = (x) => /(열어|켜|실행|들어가|맞춰|맞추|타이머|표시|저장|보여|찾아|검색|알려|해줘|해\s*주세요|봐줘|읽어|화면)/.test(x);
+  return parts.every(looksLikeTask) ? parts : null;
 }
 async function handle(text, opts = {}) {
   disturbBlocks({ descend: false });   // 새 명령이 오면 등반을 멈추고 명령 이동이 먼저다
@@ -2910,13 +2961,19 @@ async function handle(text, opts = {}) {
     text = stripWakePrefix(text, petName());
   }
   // v187: 여러 일을 한 번에 말하면 계획해서 순서대로 실행한다(앱 열기는 마지막).
-  if (!opts.compound) {
+  if ((opts.depth || 0) < 2) {   // v188: 세 가지 일을 이어 말해도 안쪽 조각까지 나눈다
     const parts = splitCompound(text);
     if (parts && !isNegatedCommand(text)) {
-      const opens = parts.filter((x) => /(열어|켜|실행|들어가)/.test(x));
-      const ordered = [...parts.filter((x) => !opens.includes(x)), ...opens];
-      say(`${ordered.length}가지 일을 순서대로 할게요.`, { ms: 2200, speak: false });
-      for (const part of ordered) { await wait(650); await handle(part, { compound: true }); }
+      // 앱 열기는 화면이 바뀌므로 마지막에 한다. 나머지는 말한 순서를 지킨다.
+      const isOpen = (x) => /(열어|켜\s*줘|실행|들어가)/.test(x) && !/(타이머|표시|저장|화면)/.test(x);
+      const ordered = [...parts.filter((x) => !isOpen(x)), ...parts.filter(isOpen)];
+      const seq = cmdSeq;
+      if (!opts.depth) say(`${ordered.length}가지 일을 순서대로 할게요.`, { ms: 2200, speak: false });
+      for (const part of ordered) {
+        await wait(650);
+        if (seq !== cmdSeq) return;   // 새 명령이 오면 옛 순서 실행은 멈춘다
+        await handle(part, { compound: true, depth: (opts.depth || 0) + 1 });
+      }
       return;
     }
   }
@@ -2931,8 +2988,8 @@ async function handle(text, opts = {}) {
     if (/(저장한거보여|저장한곳보여|저장목록|저장한거뭐)/.test(flat)) { showSavedPlaces(); return; }
     const saveMatch = text.match(/^(?:눈앞의\s*)?(.+?)\s*(?:을|를)?\s*(?:저장해\s*줘|저장해\s*주세요|저장해|기억해\s*줘)$/)
       || (/^(여기|내 위치|지금 위치)\s*(?:를)?\s*저장/.test(text) ? [text, '지금 있는 곳'] : null);
-    if (saveMatch && !/(기억|메모)/.test(saveMatch[1])) { savePlaceByVoice(saveMatch[1]); return; }
-    if (/내\s*위치.*(표시|보여|어디|저장)/.test(text)) { savePlaceByVoice('내 위치'); return; }
+    if (saveMatch && !/(기억|메모)/.test(saveMatch[1])) { await savePlaceByVoice(saveMatch[1]); return; }
+    if (/내\s*위치.*(표시|보여|어디|저장)/.test(text)) { await savePlaceByVoice('내 위치'); return; }
     const markMatch = text.match(/^(.+?)\s*(?:에)?\s*(?:동그라미\s*(?:쳐|표시해)\s*줘|표시해\s*줘|어디\s*(?:있어|야)\??)$/);
     if (markMatch) { await markOnScreen(markMatch[1].replace(/(앱|어플)$/, '').trim()); return; }
   }
