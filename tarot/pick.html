@@ -255,11 +255,10 @@ render();
   }
   document.addEventListener('pointerdown',function(e){
     var r=root();if(!r||!r.contains(e.target))return;
-    if(e.target.closest&&e.target.closest('button,a,.lg-bubble,#luna-ask'))return;
+    if(e.target.closest&&e.target.closest('a,.lg-bubble,.lg-pill,.lg-meal,#luna-ask'))return;
     var rect=r.getBoundingClientRect();
     drag={id:e.pointerId,sx:e.clientX,sy:e.clientY,ox:offX,oy:offY,moved:false,
           left:rect.left,top:rect.top,width:rect.width,height:rect.height};
-    try{r.setPointerCapture(e.pointerId);}catch(_){}
   },true);
   function flushDrag(){
     dragFrame=0;
@@ -279,11 +278,12 @@ render();
     if(!drag||e.pointerId!==drag.id)return;
     var dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;
     if(!drag.moved&&Math.hypot(dx,dy)<6)return;
-    drag.moved=true;
+    drag.moved=true;e.preventDefault();e.stopPropagation();
     pendingDrag={x:e.clientX,y:e.clientY};
     if(!dragFrame)dragFrame=requestAnimationFrame(flushDrag);
     e.preventDefault();e.stopPropagation();
   },{capture:true,passive:false});
+  document.addEventListener('touchmove',function(e){if(drag&&drag.moved){e.preventDefault();e.stopPropagation();}},{capture:true,passive:false});
   function endDrag(e){
     if(!drag||e.pointerId!==drag.id)return;
     if(dragFrame){cancelAnimationFrame(dragFrame);dragFrame=0;flushDrag();}
@@ -298,7 +298,7 @@ render();
     }
   },true);
   var style=document.createElement('style');
-  style.textContent='#luna-guide{touch-action:none!important;cursor:grab}#luna-guide:active{cursor:grabbing}#luna-guide .lg-pet{touch-action:none!important;-webkit-user-drag:none;user-select:none}';
+  style.textContent='#luna-guide,#luna-guide *{touch-action:none!important;-webkit-user-drag:none;user-select:none}#luna-guide{cursor:grab}#luna-guide:active{cursor:grabbing}';
   document.head.appendChild(style);
 
   /* 카드·버튼·입력 칸을 가릴 때만, 스크롤이 멈춘 뒤 왼쪽 아래로 부드럽게 비켜납니다 */
