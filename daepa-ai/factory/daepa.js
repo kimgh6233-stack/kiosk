@@ -9,11 +9,15 @@
  *  - 스스로 돌아다닌다. 동물 특성대로: 토끼·원숭이 깡충, 고양이·호랑이·개 사뿐, 곰·소·돼지 뒤뚱,
  *    쥐 종종, 뱀 꿈틀, 새 파닥, 고래·돌고래 둥실.
  *  - 8방향으로 몸을 돌린다. 없는 방향 그림은 가까운 방향으로 대신한다.
- *    방향을 바꿀 때는 중간 45도 각도를 거쳐 한 칸씩 돌고, 몸을 살짝 웅크렸다 펴는
- *    220ms 회전 동작(정점 110ms)을 쓴다.
+ *    방향을 바꿀 때는 중간 45도 각도를 거쳐 한 칸씩 돌되, 그림이 바뀌지 않는 칸(4방향 캐릭터의
+ *    대각선 등)은 기다리지 않고 지나간다. 그림이 바뀌는 칸에서는 몸을 살짝 들었다 내려놓으며
+ *    (step lift) 돌아서는 쪽으로 기울인다. 가로로 납작하게 찌그러뜨리는 회전은 쓰지 않는다.
  *    그림은 언제나 한 장만(opacity 1) 보여 준다. 두 장을 겹쳐 투명하게 넘기는
  *    크로스페이드는 쓰지 않는다(겹치면 눈·귀·망토가 두 겹으로 보인다).
- *    그림 교체는 몸이 가장 좁아진 순간(110ms)에 한 번에 한다.
+ *    그림 교체는 한 칸 간격의 42%(몸이 가장 높이 뜬 순간)에 한 번에 한다.
+ *  - 걸음새: 보폭·박자는 실제로 움직인 거리와 몸 크기에 맞춘다(스케이트 타듯 미끄러지지 않는다).
+ *    hop은 웅크림 → 공중(그림자 작아짐) → 착지, walk·waddle·scurry는 좌우 발걸음에 맞춘
+ *    바운스와 기울기, 정면 그림만 있는 캐릭터는 가는 쪽으로 살짝 기울이며 걷는다.
  *  - 두 번 누르면 그 자리에 서서 듣는다. 3초 동안 말이 없으면 천천히 말하라고 한다.
  *  - 1분 이상 아무 터치가 없으면 아래로 내려가 웃으며 발바닥을 보여 준다. 다시 만지면 바로 멈춘다.
  *  - 말풍선은 한 번에 하나만 띄운다. 새 말이 나오면 이전 말풍선과 타이머는 즉시 취소하고 바꾼다.
@@ -40,7 +44,8 @@
   if (window.DaepaAI) return;
 
   var T = { doubleTap: 380, silence: 3000, listenMax: 12000, idleBottom: 60000,
-            turnDur: 220, bubbleGap: 1000, idleThink: 1200, idleSolo: 25000 };
+            turnDur: 220, turnMove45: 110, turnRest45: 165, turnSwap: 0.42,
+            bubbleGap: 1000, idleThink: 1200, idleSolo: 25000 };
   var DIRS = ["back", "back_right", "right", "front_right", "front", "front_left", "left", "back_left"];
   var FALLBACK = {
     front: ["front", "idle"],
@@ -118,7 +123,7 @@
     "-webkit-tap-highlight-color:transparent;cursor:pointer;will-change:transform;overflow:visible}" +
     ".ai.inbox{position:absolute}" +
     ".fig{position:relative;width:100%;height:100%;transform-origin:50% 100%;will-change:transform}" +
-    ".shadow{position:absolute;left:22%;right:22%;bottom:-4px;height:10px;border-radius:50%;background:rgba(20,30,25,.18);filter:blur(2px);transition:transform .2s ease-out,opacity .2s ease-out}" +
+    ".shadow{position:absolute;left:22%;right:22%;bottom:-4px;height:10px;border-radius:50%;background:rgba(20,30,25,.18);filter:blur(2px);transform-origin:50% 50%;will-change:transform}" +
     "img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 100%;pointer-events:none;-webkit-user-drag:none;opacity:1}" +
     ".bubble{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translate(-50%,4px);opacity:0;pointer-events:none;" +
     "background:#FFFDF8;color:#22302A;font:600 13px/1.45 -apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;" +
@@ -192,6 +197,8 @@
   function Daepa(def, reg, opt) {
     var self = this;
     this.def = def; this.grade = reg.grades[def.grade] || {};
+    // 정면 그림만 있어 좌우를 뒤집어서 보여 주는 캐릭터 (견본 일부·작은 동물 등)
+    this.frontOnly = !!(def.mirror && !def.sprites.left && !def.sprites.right);
     // 512 캔버스(캐릭터 440px) 그림은 정사각 상자, size = 캐릭터 키
     var H = def.canvas ? Math.round((opt.size || 120) * 512 / 440 * (def.scale || 1))
                        : Math.round((opt.size || 120) * (def.scale || 1));
@@ -215,7 +222,7 @@
       shadow.style.right = padPct;
     }
     if (def.canvas) { shadow.style.bottom = (36 / 512 * 100 - 1.5) + "%"; ring.style.bottom = (36 / 512 * 100 - 1.5) + "%"; }
-    var img = el("img", "body"); img.alt = ""; img.draggable = false; img.decoding = "async";
+    var img = el("img", "body"); img.alt = ""; img.draggable = false; img.decoding = "sync";
     var tail = el("img", "tail"); tail.alt = ""; tail.draggable = false; tail.decoding = "async";
     var bubble = el("div", "bubble");
     var fx = el("div", "fx");
@@ -245,18 +252,20 @@
     this.ver = "?v=" + String((reg && reg.updated) || "");
     Object.keys(def.sprites).forEach(function (k) {
       var im = new Image(); im.src = BASE + def.dir + def.sprites[k] + self.ver; self.cache[k] = im.src;
+      if (im.decode) try { im.decode().catch(function () {}); } catch (e1) {}   // 미리 풀어 둬 그림을 바꿀 때 빈 프레임이 보이지 않게
     });
 
     var vw = this.vw(), vh = this.vh();
     this.s = {
       x: opt.x != null ? opt.x : vw - this.W - 24, y: opt.y != null ? opt.y : vh - this.H - 40,
       tx: null, ty: null, state: "rest", facing: "front", face: null, flip: false,
-      until: now() + 1500, last: now(), idleDone: false, phase: 0,
+      until: now() + 1500, last: now(), idleDone: false, phase: 0, dist: 0,
       vx: 0, vy: 0, want: "front", turnAt: 0, hold: 0,
       lastInteract: now()
     };
     this.voiceEl = null;
     this.turnAnim = null; this._turnDir = 0; this._turnHold = 0;
+    this._pivotDur = 0; this._swapWait = null; this._amp = 0; this._landAt = 0;   // 방향 전환 발디딤 길이 · 그림 교체 지연 · 걸음새 세기 · 착지 시각
     this.bubbleKind = null; this.bubbleUntil = 0; this.lastAutoSay = 0; this.lastBubbleEnd = 0;
     this._autoT = null; this._soloT = null; this.solo = false; this._soloIdx = 0;
     this._thinkAt = 0; this._ctx = null; this._ctxAt = 0; this._secName = null; this._secSince = 0;
@@ -359,7 +368,7 @@
     }
     var src = this.cache[key], tf = flip ? "scaleX(-1)" : "";
 
-    // 예약된 교체가 있으면: 몸이 가장 좁아진 순간(110ms)까지 기다렸다가 한 번에 바꾼다.
+    // 예약된 교체가 있으면: 몸이 살짝 뜬 순간까지 기다렸다가 한 번에 바꾼다.
     // 기다리는 동안 방향이 또 바뀌면 예약 시각은 그대로 두고 바꿀 그림만 최신 것으로 갱신한다.
     if (this._swap) {
       this._swap.src = src; this._swap.tf = tf;
@@ -369,19 +378,19 @@
 
     var prevSrc = this.img.getAttribute("src"), prevTf = this.img.style.transform || "";
     if (prevSrc !== src || prevTf !== tf) {
-      // 방향이 바뀐 순간이면 짧게 몸을 돌리는 동작을 걸고, 그 정점에서 그림을 바꾼다 (표정 변화에는 쓰지 않는다)
-      var dir = 0;
-      if (!s.face && prevSrc) {
-        dir = this._turnDir;
-        if (!dir && flip !== this._prevFlip) dir = flip ? -1 : 1;   // 4방향 캐릭터: 좌우 반전이 바뀐 순간
-      }
-      if (dir && !reduced) {
-        this._swap = { src: src, tf: tf, at: now() + Math.round(T.turnDur / 2) };
-        this.turnAnim = { t0: now(), dur: T.turnDur, dir: dir };
+      // 방향이 바뀐 순간이면 발을 디뎌 도는 동작(turnAnim)을 걸고, 그 정점 부근에서 그림을 바꾼다 (표정 변화에는 쓰지 않는다)
+      var dir = s.face ? 0 : this._turnDir;
+      var wait0 = this._swapWait;
+      this._turnDir = 0; this._swapWait = null;   // 표정(face)이 덮고 있으면 방향 동작 없이 바로 바꾼다
+      if (dir && prevSrc && !reduced) {
+        var dur = this._pivotDur || T.turnDur;
+        var wait = wait0 != null ? wait0 : Math.round(dur * T.turnSwap);
+        this._swap = { src: src, tf: tf, at: now() + wait };
+        this.turnAnim = { t0: now(), dur: dur, dir: dir };
       } else {
         this.paint(src, tf);
       }
-      if (!s.face) { this._prevFlip = flip; this._turnDir = 0; }
+      if (!s.face) this._prevFlip = flip;
     }
     this.ai.dataset.state = s.state; this.ai.dataset.facing = s.facing; this.ai.dataset.sprite = key;
     this.ai.classList.toggle("listen", s.state === "listen");
@@ -906,16 +915,40 @@
   // 방향 숫자 (0=back … 4=front)
   function dirIndex(name) { return DIRS.indexOf(name); }
 
-  // 몸을 돌릴 때 한 번에 휙 바꾸지 않고 옆 방향을 거쳐 한 칸씩 돈다
+  // 방향 그림: 이 방향에서 실제로 보이는 그림(키)과 좌우 뒤집기 여부
+  // 4방향 캐릭터는 대각선이 옆 그림으로, 정면만 캐릭터는 좌우가 뒤집힌 앞 그림으로 대신 보인다.
+  Daepa.prototype.dirLook = function (name) {
+    var key = this.sprite(name), flip = false;
+    if (this.def.mirror && /left|right/.test(name) && !/left|right/.test(key)) flip = /left/.test(name);
+    return { key: key, flip: flip };
+  };
+
+  // 몸을 돌릴 때 한 번에 휙 바꾸지 않고 옆 방향을 거쳐 45도씩 돈다.
+  // 그림이 그대로인 칸(4방향 캐릭터의 대각선 등)은 기다리지 않고 바로 지나가고,
+  // 그림이 실제로 바뀌는 칸에서만 잠깐 기다리며(그 시간 동안 살짝 들었다 기울였다 내려놓는다) 돈다.
   Daepa.prototype.turn = function (t) {
     var s = this.s;
     if (s.facing === s.want || t < s.turnAt) return;
-    var a = dirIndex(s.facing), b = dirIndex(s.want);
-    if (a < 0 || b < 0) { s.facing = s.want; return; }
-    var diff = (b - a + 8) % 8, stepDir = diff <= 4 ? 1 : -1;
-    s.facing = DIRS[(a + stepDir + 8) % 8];
-    this._turnDir = stepDir;                         // 몸 돌림 방향 (그림이 실제로 바뀔 때 동작에 쓴다)
-    s.turnAt = t + (s.state === "move" ? 90 : 130);
+    var b = dirIndex(s.want);
+    if (b < 0) { s.facing = s.want; return; }
+    var moving = s.state === "move", guard = 0, span = 0;
+    while (s.facing !== s.want && guard++ < 8) {
+      var a = dirIndex(s.facing);
+      if (a < 0 || b < 0) { s.facing = s.want; break; }
+      var before = this.dirLook(s.facing);
+      var diff = (b - a + 8) % 8, stepDir = diff <= 4 ? 1 : -1;
+      var next = DIRS[(a + stepDir + 8) % 8];
+      s.facing = next; span++;
+      var after = this.dirLook(next);
+      if (after.key === before.key && after.flip === before.flip) continue;   // 보이는 그림이 그대로면 기다리지 않는다
+      // 이번에 지나온 45도 칸 수만큼 시간을 준다 (4방향 캐릭터의 90도 전환은 2칸만큼)
+      var gap = (moving ? T.turnMove45 : T.turnRest45) * span;
+      this._turnDir = stepDir;                    // 몸을 기울일 방향 (시계 방향 = +)
+      this._pivotDur = gap;                       // 한 번의 발디딤 동작이 gap 안에 끝나 다음 칸과 이어지게
+      this._swapWait = Math.max(30, Math.round(gap * T.turnSwap));
+      s.turnAt = t + gap;
+      break;
+    }
   };
 
   var SPEED = { hop: 95, waddle: 55, scurry: 125, slither: 50, flap: 90, swim: 50 };
@@ -939,11 +972,12 @@
       var v = Math.sqrt(s.vx * s.vx + s.vy * s.vy);
       if (!s.useW && d < 2.5) {
         s.x = s.tx; s.y = s.ty; s.vx = s.vy = 0;
+        if (this._amp > 0.12 && !reduced) this._landAt = t;   // 뛰거나 걷다 멈추면 착지하며 살짝 눌렀다 편다
         s.state = "rest"; s.tx = null; s.want = "front"; s.until = t + 2500 + Math.random() * 4000;
         if (s.then) { var fn = s.then; s.then = null; fn(); }
       } else {
         s.x += s.vx * dt; s.y += s.vy * dt;
-        s.phase += v * dt / speed; // 걸음 박자는 실제 움직인 거리에 맞춘다
+        s.dist += v * dt; // 걸음 박자는 실제로 움직인 거리에 맞춘다 (미끄러지지 않게)
         if (v > 12 && t > s.hold) {
           // 방향은 경계에서 흔들리지 않게 여유(약 10도)를 두고 바꾼다
           var ang = Math.atan2(s.vx, -s.vy) / (Math.PI / 4);
@@ -962,8 +996,18 @@
     this.turn(t);
     this.clamp();
 
-    // 걸음새: 속도에 따라 크기가 자연스럽게 커지고 작아진다
-    var lift = 0, tilt = 0, squash = 1, k = Math.min(1, Math.sqrt(s.vx * s.vx + s.vy * s.vy) / speed), ph = s.phase;
+    // ── 걸음새 ── 몸 크기(보폭·뛰는 높이)와 실제로 움직인 거리에 맞춰 탄성을 만든다
+    var vmag = Math.sqrt(s.vx * s.vx + s.vy * s.vy);
+    var k = Math.min(1, vmag / speed);
+    // 출발·도착 때 동작이 뚝 끊기지 않게 세기를 조금 늦게 따라간다 (도착하면 남은 탄성이 잦아들며 착지)
+    var ampT = s.state === "move" ? k : 0;
+    if (this._amp == null) this._amp = ampT;
+    this._amp += (ampT - this._amp) * Math.min(1, dt * (ampT > this._amp ? 16 : 10));
+    if (this._amp < 0.025) this._amp = 0;
+    var A = this._amp, dist = s.dist || 0, g = this.def.gait || "walk";
+    var sK = Math.max(0.72, Math.min(1.4, this.H / 210));       // 몸 크기 비율 (기준 210px)
+    var lift = 0, tilt = 0, squash = 1, th, sgn;
+
     if (s.state === "sit") {
       // 앉아서 쉬기: 몸을 낮게 웅크리고(scaleY) 아주 천천히 숨쉰다
       lift = -2; squash = 0.87 + (reduced ? 0 : Math.sin(t / 1700) * 0.012);
@@ -971,31 +1015,96 @@
       // 냠냠 먹기: 앞뒤로 살짝 숙이며 씹는다
       var ch = Math.sin(t / 130);
       lift = Math.abs(ch) * 5; squash = 1 + ch * 0.07; tilt = Math.sin(t / 260) * 3;
-    } else if (s.state === "move" && !reduced) {
-      var g = this.def.gait;
-      if (g === "hop") { var p = (ph * 2.4) % 1; lift = Math.sin(p * Math.PI) * 13 * k; squash = 1 - (p < 0.1 || p > 0.9 ? 0.05 : 0) * k; tilt = Math.sin(p * Math.PI * 2) * 2 * k; }
-      else if (g === "waddle") { lift = Math.abs(Math.sin(ph * 6)) * 2 * k; tilt = Math.sin(ph * 6) * 4.5 * k; }
-      else if (g === "scurry") { lift = Math.abs(Math.sin(ph * 16)) * 1.5 * k; tilt = Math.sin(ph * 16) * 1 * k; }
-      else if (g === "slither") { tilt = Math.sin(ph * 4) * 5 * k; squash = 1 + Math.sin(ph * 8) * 0.015 * k; }
-      else if (g === "flap") { var q = (ph * 3) % 1; lift = (4 + Math.sin(q * Math.PI) * 7) * k; tilt = Math.sin(ph * 6) * 2 * k; }
-      else if (g === "swim") { lift = (4 + Math.sin(ph * 3) * 4) * k; tilt = Math.sin(ph * 3) * 3 * k; }
-      else { lift = Math.abs(Math.sin(ph * 8)) * 2.2 * k; tilt = Math.sin(ph * 8) * 2 * k; squash = 1 - Math.abs(Math.cos(ph * 8)) * 0.012 * k; }
+    } else if (!reduced && (s.state === "move" || A > 0)) {
+      if (g === "hop") {
+        // 깡충: 발을 박차며 살짝 웅크림 → 공중에 둥실(그림자 작아짐) → 착지하며 다시 웅크림
+        var hStride = Math.max(44, Math.min(110, this.H * 0.42)), hopH = Math.max(10, Math.min(28, this.H * 0.085));
+        var hp = ((dist / hStride) % 1 + 1) % 1;
+        var cr = hp < 0.12 ? Math.sin(Math.PI * hp / 0.12) : 0;
+        var ha = (hp >= 0.12 && hp <= 0.88) ? (hp - 0.12) / 0.76 : -1;
+        var hAir = ha >= 0 ? Math.sin(Math.PI * ha) : 0;
+        lift = hopH * Math.pow(hAir, 0.85) * A;
+        squash = 1 - 0.055 * cr * A + (ha >= 0 ? 0.030 * Math.sin(Math.PI * ha) * (1 - ha) * 2 * A : 0);
+        tilt = Math.sin(hp * Math.PI * 2) * 1.5 * A;
+      } else if (g === "waddle") {
+        // 뒤뚱뒤뚱: 무거운 몸을 좌우로 크게 실어 나른다
+        var wStride = Math.max(48, Math.min(150, this.H * 0.56));
+        th = (dist / wStride) * Math.PI * 2; sgn = Math.sin(th);
+        lift = Math.max(1.6, Math.min(4.2, this.H * 0.014)) * sgn * sgn * A;
+        tilt = 4.6 * sgn * A;
+        squash = 1 - 0.022 * Math.cos(th) * Math.cos(th) * A;
+      } else if (g === "scurry") {
+        // 종종: 짧고 빠른 발놀림
+        var cStride = Math.max(26, Math.min(60, this.H * 0.30));
+        th = (dist / cStride) * Math.PI * 2; sgn = Math.sin(th);
+        lift = Math.max(1.2, Math.min(3, this.H * 0.011)) * sgn * sgn * A;
+        tilt = 1.5 * sgn * A;
+        squash = 1 - 0.02 * Math.cos(th) * Math.cos(th) * A;
+      } else if (g === "slither") {
+        // 꿈틀꿈틀: 몸을 좌우로 밀며 기어간다
+        var lStride = Math.max(60, Math.min(140, this.H * 0.62));
+        th = (dist / lStride) * Math.PI * 2;
+        tilt = Math.sin(th) * 5.2 * A;
+        squash = 1 + Math.sin(th * 2) * 0.018 * A;
+      } else if (g === "flap") {
+        // 파닥파닥: 날개 박자에 맞춰 둥실
+        var fStride = Math.max(34, Math.min(90, this.H * 0.36));
+        var fq = ((dist / fStride) % 1 + 1) % 1, flH = Math.max(5, Math.min(11, this.H * 0.042));
+        lift = (flH * 0.4 + Math.sin(fq * Math.PI) * flH) * A;
+        tilt = Math.sin(fq * Math.PI * 2) * 2.2 * A;
+      } else if (g === "swim") {
+        // 둥실둥실: 물결처럼 천천히 오르내린다
+        var mStride = Math.max(52, Math.min(130, this.H * 0.55));
+        th = (dist / mStride) * Math.PI * 2;
+        lift = (4 + Math.sin(th) * 4) * sK * A;
+        tilt = Math.sin(th) * 3 * A;
+      } else {
+        // 사뿐사뿐(걷기): 좌우 발걸음에 맞춰 오르내리고 무게중심을 좌우로 싣는다 (딛는 순간 살짝 눌림)
+        var bStride = Math.max(46, Math.min(150, this.H * 0.52));
+        th = (dist / bStride) * Math.PI * 2; sgn = Math.sin(th);
+        var bounce = Math.max(2.4, Math.min(6.5, this.H * 0.024));
+        lift = bounce * (sgn * sgn) * A;
+        tilt = 2.4 * sgn * A;
+        squash = 1 - 0.022 * Math.cos(th) * Math.cos(th) * A;
+      }
+      // 정면 그림만 있는 캐릭터: 좌우로 갈 땐 가는 쪽으로 살짝 기울이며 걷는다 (과하게 뒤집거나 찌그러지지 않게)
+      if (this.frontOnly && g !== "flap" && g !== "swim" && g !== "slither") {
+        var hv = speed ? Math.max(-1, Math.min(1, s.vx / speed)) : 0;
+        tilt += hv * 3.0 * A;
+        lift *= 1.15;
+      }
     } else if (!reduced) { squash = 1 + Math.sin(t / 900) * 0.01; } // 숨쉬기
 
-    // 방향이 바뀔 때: 몸을 살짝 웅크렸다 펴며 45도 돌아서는 짧은 동작 (그림 교체 티를 줄인다)
-    var turnScale = 1, turnRot = 0, turnLift = 0;
+    // 방향을 돌 때: 납작하게 찌그러뜨리지 않고, 몸을 살짝 들었다(step lift) 내려놓으며 도는 쪽으로 기운다
+    var turnRot = 0, turnLift = 0, turnSq = 0;
     if (this.turnAnim) {
-      var tp = (t - this.turnAnim.t0) / (this.turnAnim.dur || 1);
+      var ta = this.turnAnim, tp = (t - ta.t0) / (ta.dur || 1);
       if (tp >= 1 || tp < 0) this.turnAnim = null;
       else {
-        var sk = Math.sin(Math.PI * tp);
-        turnScale = 1 - 0.13 * sk;
-        turnRot = this.turnAnim.dir * 5.5 * sk;
-        turnLift = 2.5 * sk;
+        var sk = Math.sin(Math.PI * tp), tg = this.def.gait;
+        var liftK = tg === "hop" ? 4.4 : tg === "waddle" ? 1.4 : (tg === "slither" || tg === "swim") ? 0 : 2.6;
+        var leanK = tg === "hop" ? 4.6 : tg === "waddle" ? 4.2 : (tg === "slither" || tg === "swim") ? 4.6 : 4.0;
+        var sqK   = tg === "hop" ? 0.040 : tg === "waddle" ? 0.026 : (tg === "slither" || tg === "swim") ? 0.010 : 0.024;
+        var moveK = s.state === "move" ? Math.max(0.45, A) : 0.35;   // 서서 두리번거릴 땐 기울이기만 살짝
+        turnLift = liftK * sK * sk * moveK;
+        turnRot = ta.dir * leanK * sk * (s.state === "move" ? 1 : 0.85);
+        turnSq = sqK * sk * moveK;      // 세로로만 아주 살짝 (가로 찌그러짐 없음)
       }
     }
-    this.fig.style.transform = "translateY(" + (-lift - turnLift).toFixed(1) + "px) rotate(" + (tilt + turnRot).toFixed(2) + "deg) scale(" + ((2 - squash) * turnScale).toFixed(4) + "," + squash.toFixed(4) + ")";
-    this.shadowEl.style.transform = "scale(" + (1 - lift / 40).toFixed(3) + ")";
+    // 착지: 뛰거나 걷다 멈추면 쿵 하고 아주 살짝 눌렀다 펴며 안정을 찾는다
+    var landSq = 0;
+    if (this._landAt) {
+      var lq = (t - this._landAt) / 300;
+      if (lq >= 1) this._landAt = 0;
+      else if (lq >= 0) landSq = 0.08 * Math.sin(Math.min(1, lq * 3.2) * Math.PI / 2) * Math.exp(-lq * 3.2) * Math.cos(lq * Math.PI * 2.2);
+    }
+    var sqF = Math.max(0.86, Math.min(1.10, squash - turnSq - landSq));
+    var air = Math.max(0, lift + turnLift), rot = tilt + turnRot;
+    this.fig.style.transform = "translateY(" + (-air).toFixed(1) + "px) rotate(" + rot.toFixed(2) + "deg) scale(" + (2 - sqF).toFixed(4) + "," + sqF.toFixed(4) + ")";
+    // 그림자는 몸이 뜬 만큼 제자리(땅)에 남아 작아지고 옅어진다
+    var shS = Math.max(0.6, 1 - air / 55);
+    this.shadowEl.style.transform = "translateY(" + air.toFixed(1) + "px) rotate(" + (-rot).toFixed(2) + "deg) scale(" + shS.toFixed(3) + ")";
+    this.shadowEl.style.opacity = Math.max(0.5, 1 - air / 70).toFixed(2);
     this.ai.style.transform = "translate(" + s.x.toFixed(1) + "px," + s.y.toFixed(1) + "px)";
     this.fitBubble();
     this.render();
@@ -1019,13 +1128,12 @@
       var y = Math.max((this._topPad || 68) + 4, Math.min(vh - this.H - 20, s.y + Math.sin(ang) * dist));
       this.go(x, y);
     } else if (r < 0.78) {
-      // 두리번: 한쪽을 보고 → 반대쪽 → 다시 앞
+      // 두리번: 한쪽을 보고 → 반대쪽 → 다시 앞 (도는 방향은 turn()이 방향 고리 순서대로 정한다)
       var side = Math.random() < 0.5 ? ["front_left", "left"] : ["front_right", "right"];
       var other = side[0] === "front_left" ? "front_right" : "front_left";
-      this._turnDir = side[0] === "front_left" ? 1 : -1;
       s.want = side[Math.random() < 0.6 ? 0 : 1]; s.until = now() + 2600;
-      setTimeout(function () { if (self.s.state === "rest") { self._turnDir = -self._turnDir; self.s.want = other; } }, 1000);
-      setTimeout(function () { if (self.s.state === "rest") { self._turnDir = other === "front_left" ? 1 : -1; self.s.want = "front"; } }, 1900);
+      setTimeout(function () { if (self.s.state === "rest") { self.s.want = other; } }, 1000);
+      setTimeout(function () { if (self.s.state === "rest") { self.s.want = "front"; } }, 1900);
     } else { s.face = Math.random() < 0.5 ? "think" : "idle"; s.until = now() + 2600;
       setTimeout(function () { if (self.s.state === "rest") self.s.face = null; }, 2400);
     }
