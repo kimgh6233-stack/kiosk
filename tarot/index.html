@@ -616,8 +616,10 @@ img{display:block;max-width:100%}
 }
 #luna-ask i{background:#F0D49B!important;box-shadow:0 0 8px #F0D49B!important}
 #luna-guide .lg-bubble{
-  background:rgba(13,44,44,.95)!important;border-color:rgba(245,226,180,.5)!important;color:#F8F1E3!important;
+  background:rgba(13,44,44,.95)!important;border-color:rgba(245,226,180,.5)!important;color:#F8F1E3!important;max-width:150px!important;pointer-events:none!important;transition:opacity .2s ease-out!important;
 }
+#luna-guide.luna-quiet .lg-bubble{opacity:0!important}
+#luna-sheet{max-height:72dvh!important;overflow-y:auto!important}
 #luna-guide .lg-tail{
   background:rgba(13,44,44,.95)!important;border-color:rgba(245,226,180,.5)!important;
 }
@@ -1554,6 +1556,7 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
   },true);
   var st=document.createElement('style');
   st.textContent='#luna-guide,#luna-guide *{touch-action:none!important;-webkit-user-drag:none;user-select:none}#luna-guide{cursor:grab}#luna-guide:active{cursor:grabbing}';
+  addEventListener('scroll',function(){var r=root();if(r){r.classList.add('luna-quiet');clearTimeout(r._quietTimer);r._quietTimer=setTimeout(function(){r.classList.remove('luna-quiet');},1400);}},{passive:true});
   document.head.appendChild(st);
 })();
 </script>
