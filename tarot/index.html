@@ -802,10 +802,27 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
   var VOL = 0.4, DUCK = 0.28, on = true, ducked = false, fadeTimer = null, started = false;
   var probe = document.createElement("audio");
   var SRC = (probe.canPlayType && probe.canPlayType('audio/ogg; codecs="opus"') ? "bgm/kingcarrot-tarot-bgm.ogg" : "bgm/kingcarrot-tarot-bgm.mp3") + "?v=20261217-loop2";
-  audio.loop = true;
-  audio.src = SRC;
+  audio.loop = false; var audio2=audio.cloneNode(); audio2.loop=false; audio2.removeAttribute("id"); document.body.appendChild(audio2); var active=audio, standby=audio2, crossTimer=null;
+  audio.src = SRC; audio2.src = SRC;
   audio.volume = VOL;
   function targetVol(){ return ducked ? DUCK : VOL; }
+  function scheduleCrossfade(){
+    clearInterval(crossTimer);
+    crossTimer=setInterval(function(){
+      if(!on||document.hidden||active.paused||!isFinite(active.duration))return;
+      var remain=active.duration-active.currentTime, fade=2.4;
+      if(remain<=fade&&standby.paused){
+        standby.currentTime=0; standby.volume=0;
+        var pr=standby.play(); if(pr&&pr.catch)pr.catch(function(){});
+      }
+      if(!standby.paused&&remain<=fade){
+        var t=Math.max(0,Math.min(1,(fade-remain)/fade));
+        active.volume=targetVol()*Math.cos(t*Math.PI/2);
+        standby.volume=targetVol()*Math.sin(t*Math.PI/2);
+        if(remain<=0.05){var old=active;active=standby;standby=old;standby.pause();standby.currentTime=0;active.volume=targetVol();}
+      }
+    },80);
+  }
   /* 자동재생이 막혔는지 안내 쪽에 알려 줍니다. */
   function tell(kind){ try { document.dispatchEvent(new CustomEvent('bgmstate', { detail: kind })); } catch (e) {} }
   function setUI(){
@@ -824,8 +841,8 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
   function tryPlay(){
     if (!on || document.hidden || !audio.paused) return;
     /* 자동재생이 허용된 곳에서는 40%로 바로, 터치로 처음 켜질 때는 0에서 40%로 부드럽게 올립니다. */
-    audio.volume = started ? targetVol() : 0;
-    var pr = audio.play();
+    active.volume = started ? targetVol() : 0;
+    var pr = active.play(); scheduleCrossfade();
     if (pr && pr.then) {
       pr.then(function () {
         if (!started) { started = true; fadeTo(targetVol()); }
@@ -840,16 +857,16 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
   /* 인스타·카카오 인앱 브라우저는 터치 없이 소리를 막으므로, 화면 어디를 처음 누르는 순간 바로 켭니다.
      capture로 먼저 받아 다른 버튼·링크 동작에도 음악이 같이 시작됩니다. */
   ["pointerdown","touchstart","touchend","mousedown","click","keydown","wheel","scroll"].forEach(function(ev){
-    document.addEventListener(ev, function(){ if (on && (audio.paused || audio.ended)) tryPlay(); }, {passive:true, capture:true});
+    document.addEventListener(ev, function(){ if (on && active.paused) tryPlay(); }, {passive:true, capture:true});
   });
   btn.addEventListener("click", function(e){
     e.stopPropagation();
     on = !on; setUI();
-    if (on) { tryPlay(); } else { audio.pause(); }
+    if (on) { tryPlay(); } else { audio.pause(); audio2.pause(); }
   });
   document.addEventListener("visibilitychange", function(){
     document.body.classList.toggle("page-hidden", document.hidden);
-    if (document.hidden) { audio.pause(); }
+    if (document.hidden) { audio.pause(); audio2.pause(); }
     else if (on) { tryPlay(); }
   });
   window.addEventListener("luna-speaking-start", function(){ ducked = true; if (on && !audio.paused) fadeTo(DUCK); });
