@@ -424,7 +424,7 @@ render();
     }
   },true);
   var style=document.createElement('style');
-  style.textContent='#luna-guide,#luna-guide *{touch-action:none!important;-webkit-user-drag:none;user-select:none}#luna-guide{cursor:grab;scale:.85;transform-origin:bottom right;z-index:30!important}#luna-guide:active{cursor:grabbing}#luna-guide .lg-pill{display:none!important}#luna-guide .lg-bubble{max-width:132px!important;font-size:11.5px!important;bottom:calc(100% + 6px)!important;pointer-events:none!important;transition:opacity .2s ease-out!important}#luna-guide.luna-quiet .lg-bubble{opacity:0!important}';
+  style.textContent='#luna-guide,#luna-guide *{touch-action:none!important;-webkit-user-drag:none;user-select:none}#luna-guide{cursor:grab;scale:.85;transform:none!important;transform-origin:bottom right;z-index:30!important;right:14px!important;bottom:96px!important}#luna-guide:active{cursor:grabbing}#luna-guide .lg-pill{display:none!important}#luna-guide .lg-bubble{max-width:132px!important;font-size:11.5px!important;bottom:calc(100% + 6px)!important;pointer-events:none!important;transition:opacity .2s ease-out!important}#luna-guide.luna-quiet .lg-bubble{opacity:0!important}';
   document.head.appendChild(style);
 
   /* 카드·버튼·입력 칸을 가릴 때만, 스크롤이 멈춘 뒤 왼쪽 아래로 부드럽게 비켜납니다 */
@@ -462,13 +462,8 @@ render();
   };
   addEventListener('scroll',function(){
     scrollingUntil=Date.now()+220;var lr=root();if(lr){lr.classList.add('luna-quiet');clearTimeout(lr._quietTimer);lr._quietTimer=setTimeout(function(){lr.classList.remove('luna-quiet');},1400);}
-    clearTimeout(scrollTimer);
-    scrollTimer=setTimeout(avoidInteractive,260);
   },{passive:true});
-  document.addEventListener('focusin',function(e){
-    if(e.target.matches&&e.target.matches('textarea,input'))setTimeout(avoidInteractive,120);
-  });
-  setInterval(function(){var all=document.querySelectorAll('#luna-guide');for(var i=1;i<all.length;i++)all[i].remove();avoidInteractive();},900);
+  setInterval(function(){var all=document.querySelectorAll('#luna-guide');for(var i=1;i<all.length;i++)all[i].remove();},900);
 })();
 </script>
 </body></html>

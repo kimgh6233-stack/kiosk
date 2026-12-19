@@ -1608,5 +1608,29 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
   document.addEventListener('keydown',function(e){if(e.key==='Escape')close();});
 })();
 </script>
+
+<script>
+/* '무엇을 도와드릴까요?' 안내에서 결제·카드 뽑기로 바로 이동 */
+(function(){
+  var map={price:'#price',pay:'#pay',free:'#sanctuary'};
+  document.addEventListener('click',function(e){
+    var item=e.target.closest?e.target.closest('#luna-sheet [data-act]'):null;
+    var chip=e.target.closest?e.target.closest('#luna-sheet [data-q]'):null;
+    var sel=null;
+    if(item&&map[item.getAttribute('data-act')])sel=map[item.getAttribute('data-act')];
+    else if(chip){var q=chip.getAttribute('data-q')||'';if(/결제|금액|몇 장/.test(q))sel=/금액/.test(q)?'#price':'#pay';}
+    if(!sel)return;
+    var el=document.querySelector(sel);if(!el)return;
+    e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+    document.body.classList.remove('luna-open');
+    setTimeout(function(){
+      var top=el.getBoundingClientRect().top+(window.pageYOffset||0)-84;
+      window.scrollTo({top:Math.max(0,top),behavior:'smooth'});
+      el.classList.remove('luna-spot');void el.offsetWidth;el.classList.add('luna-spot');
+      setTimeout(function(){el.classList.remove('luna-spot');},6200);
+    },60);
+  },true);
+})();
+</script>
 </body>
 </html>
