@@ -1372,10 +1372,10 @@ body.device-frame-on .top { position: relative; z-index: 3; }
 }
 #guide-pill .pill-dot { width: 6px; height: 6px; border-radius: 50%; background: #7fd08c; flex: none; }
 #guide-pill:active { background: rgba(28, 28, 30, 0.96); }
-body.folder-open #guide-pill, body.page-open #guide-pill, body.settings-open #guide-pill,
+/* v214: 홈 2·3페이지(page-open)·기다리기·고르기·들고 가기에서는 알약을 숨기지 않는다. */
+body.folder-open #guide-pill, body.settings-open #guide-pill,
 body.show-ask #guide-pill, body.typing #guide-pill, body.keyboard-open #guide-pill,
-body.sensitive-folder #guide-pill, body.wait-tap #guide-pill, body.picking #guide-pill,
-body.carrying #guide-pill { display: none !important; }
+body.sensitive-folder #guide-pill { display: none !important; }
 /* v129: 말풍선이 떠 있어도 '텍스트로 말하기' 알약은 숨기지 않는다.
    말풍선은 머리 옆에 붙고 알약은 몸 아래에 붙어 서로 덮지 않으며, 알약이 위에 보인다. */
 #guide-pill { z-index: 4; }
@@ -1640,7 +1640,7 @@ body.folder-opening #bubble:not(.has-field) { display: none !important; }
 
 /* v182: 사용자 기준 — 한 번에 하나만 보인다. 처음 쓰는 사람이 헷갈리지 않게. */
 /* 메뉴·반응 말풍선이 떠 있으면 알약 숨김, 입력 중에도 알약 숨김(종료는 ✕ 닫기 하나) */
-body.bubble-open #guide-pill,
+/* v214: 말풍선이 떠 있어도 알약은 몸 아래에 보인다(말풍선만 비킨다). */
 body.show-ask #guide-pill, body.typing #guide-pill, body.keyboard-open #guide-pill {
   display: none !important;
 }
@@ -1656,8 +1656,7 @@ body.show-ask #guide-pill, body.typing #guide-pill, body.keyboard-open #guide-pi
 #bubble-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
 #bubble-actions button { min-height: 36px; font-size: 12.5px; white-space: nowrap; }
 
-/* v186: 말풍선이 떠 있으면 안내 알약을 숨겨 겹치지 않게 한다 */
-body.bubble-open #guide-pill { visibility: hidden !important; }
+/* v214: v186 말풍선-알약 숨김 규칙 폐기. 겹침은 말풍선 이동으로 푼다. */
 
 /* v192: 음성 되묻기 말풍선 — 선택지 버튼이 길어도 잘리지 않게 넓히고 줄바꿈을 허용한다 */
 #bubble.has-actions.voice-ask { max-width: min(320px, calc(100vw - 24px)); }
