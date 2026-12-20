@@ -671,7 +671,7 @@ mailDraft.onclick=function(){
 })();
 render();
 </script>
-<script src="luna-tarot.js?v=20261220d-uxqueue-clean" defer></script>
+<script src="luna-tarot.js?v=20261220e-luna-watchdog" defer></script>
 <script>
 /* 이 화면에서만: 루나가 카드·글자·입력 칸을 가리지 않게 아래쪽 가장자리에 상주하고,
    가릴 것이 있으면 버튼 바 뒤로 물러납니다(peek → tuck).
@@ -822,6 +822,50 @@ render();
   /* 수정·저장·전송 등으로 화면 내용이 바뀌면 다시 자리 계산 */
   try{ new MutationObserver(function(){ scheduleDock(); }).observe(document.querySelector('main'),{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','class']}); }catch(e){}
   setInterval(function(){var all=document.querySelectorAll('#luna-guide');for(var i=1;i<all.length;i++)all[i].remove();},900);
+})();
+</script>
+<script>
+/* 루나 상주 감시: 스크롤·화면 이동·뒤로가기 뒤에도 사라지지 않게.
+   없으면 다시 불러오고, 화면 밖/숨김이면 버튼 바 위 오른쪽 아래로 되돌립니다.
+   사용자가 드래그해 둔 화면 안 자리는 건드리지 않습니다. */
+(function(){
+  var tries=0;
+  function rescue(){
+    var r=document.getElementById('luna-guide');
+    if(!r){
+      if(tries<3){ tries++; window.__lunaGuideLoaded=false;
+        var s=document.createElement('script');
+        s.src='luna-tarot.js?v=20261220e-luna-watchdog-'+tries;
+        document.body.appendChild(s);
+      }
+      return;
+    }
+    tries=0;
+    var rect=r.getBoundingClientRect();
+    var cs=getComputedStyle(r);
+    var hidden=cs.display==='none'||cs.visibility==='hidden'||parseFloat(cs.opacity)===0;
+    var off=rect.width<10||rect.height<10||rect.bottom<40||rect.top>innerHeight-40||rect.right<40||rect.left>innerWidth-40;
+    if(hidden||off){
+      r.style.setProperty('position','fixed','important');
+      r.style.setProperty('display','block','important');
+      r.style.setProperty('visibility','visible','important');
+      r.style.setProperty('opacity','1','important');
+      r.style.setProperty('right','10px','important');
+      r.style.setProperty('left','auto','important');
+      r.style.setProperty('top','auto','important');
+      var bar=document.querySelector('.bar');
+      var bh=bar?bar.getBoundingClientRect().height:0;
+      r.style.setProperty('bottom',(bh+16)+'px','important');
+      r.style.setProperty('translate','0px 0px','important');
+      r.style.setProperty('transform','none','important');
+      r.style.setProperty('z-index','9998','important');
+      if(r.parentNode!==document.body) document.body.appendChild(r);
+    }
+  }
+  setTimeout(rescue,1600);
+  setInterval(rescue,1200);
+  addEventListener('pageshow',function(){setTimeout(rescue,300);});
+  addEventListener('scroll',function(){setTimeout(rescue,350);},{passive:true});
 })();
 </script>
 </body></html>
