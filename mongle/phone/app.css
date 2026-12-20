@@ -1667,3 +1667,6 @@ body.bubble-open #guide-pill { visibility: hidden !important; }
   font-size: 13px; white-space: normal; word-break: keep-all; line-height: 1.25;
 }
 #bubble.voice-ask #bubble-actions button.primary { flex-basis: 100%; }
+
+/* v193: 입력 카드와 알약이 말풍선·설정창에 가려지지 않게 */
+#ask{z-index:60}#quick-actions{z-index:59}#guide-pill{z-index:58}
