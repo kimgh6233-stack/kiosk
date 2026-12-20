@@ -395,6 +395,16 @@
     bubFit = { baseLeft: rr.left - pos.x, rootW: rr.width, vw: vw, bw: bw, dx: 0 };
     root.style.setProperty('--lg-bub-dx', '0px');
     slideBubble();
+    /* 꼬리는 말풍선 아래 가운데에 붙습니다. 페이지별 CSS가 말풍선 높이를 바꿔도(pick 등) 꼬리가 따라가게 합니다. */
+    try {
+      var rRect = root.getBoundingClientRect();
+      var bRect = bubble.getBoundingClientRect();
+      var sc = (root.offsetHeight && rRect.height) ? (rRect.height / root.offsetHeight) : 1;
+      if (sc > 0.01 && bRect.height > 0) {
+        var bubBottom = (rRect.bottom - bRect.bottom) / sc;
+        if (bubBottom > 20) tail.style.bottom = (bubBottom - 5).toFixed(1) + 'px';
+      }
+    } catch (e) {}
     /* 루나가 화면 맨 위에 있을 때 긴 말풍선 윗부분이 잘리지 않게 높이를 줄여 안에서 스크롤합니다. */
     var br = bubble.getBoundingClientRect();
     if (br.top < 6) bubble.style.setProperty('max-height', Math.max(34, Math.floor(br.bottom - 6)) + 'px', 'important');
