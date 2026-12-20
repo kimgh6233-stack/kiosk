@@ -392,10 +392,11 @@ paidTest.onclick=function(){
   tarotApi({action:'send',code:code.value.trim(),email:mail,question:question,cards:picked.slice()}).then(function(res){
     sending=false;
     if(res&&res.ok&&res.sent){
+      var toEmail=(res&&res.email)?res.email:mail;
       mailBody=res.reading||buildReading(question);
       lockAfterSend();
-      mailOut.innerHTML='<b>✅ 이메일을 보냈어요!</b><br>받는 사람: '+escHtml_(mail)+'<br>제목: kingcarrot타로 '+need+'장 리딩이 도착했어요<div style="display:flex;gap:12px;flex-wrap:wrap;margin:16px 0">'+mailPhotosHtml_()+'</div><pre style="white-space:pre-wrap;font:inherit;margin:0">'+escHtml_(mailBody)+'</pre><p class="note">메일이 보이지 않으면 스팸함도 확인해 주세요. 리딩에 쓰인 코드번호는 사용 처리됐어요.</p>';
-      statusEl.textContent='✅ '+mail+' 로 리딩 이메일을 보냈어요. 질문·카드·이메일은 이제 바꿀 수 없고, 새 리딩은 새 코드번호가 필요해요.';
+      mailOut.innerHTML='<b>✅ 이메일을 보냈어요!</b><br>받는 사람: '+escHtml_(toEmail)+(mail?'':' <span class="note">(입력란이 비어 있어 기본 주소로 보냈어요)</span>')+'<br>제목: kingcarrot타로 '+need+'장 리딩이 도착했어요<div style="display:flex;gap:12px;flex-wrap:wrap;margin:16px 0">'+mailPhotosHtml_()+'</div><pre style="white-space:pre-wrap;font:inherit;margin:0">'+escHtml_(mailBody)+'</pre><p class="note">메일이 보이지 않으면 스팸함도 확인해 주세요.'+(res.reuse?'':' 리딩에 쓰인 코드번호는 사용 처리됐어요.')+'</p>';
+      statusEl.textContent='✅ '+toEmail+' 로 리딩 이메일을 보냈어요. 질문·카드·이메일은 이제 바꿀 수 없고, 새 리딩은 '+(res.reuse?'새 리딩 시작에서 다시 받을 수 있어요.':'새 코드번호가 필요해요.');
       mailOut.scrollIntoView({behavior:'smooth',block:'center'});
     } else {
       mailOut.innerHTML='<b>⚠️ '+escHtml_(sendErrText(res))+'</b>';
