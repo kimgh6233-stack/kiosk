@@ -5,7 +5,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="tarot-build" content="2026-12-20-already-paid-guide">
+<meta name="tarot-build" content="2026-12-20-bgm-stop-on-leave">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#05080F">
 <meta name="description" content="동물 타로 · 가입 없이 무료 3장 뽑기 체험. 매일 아침 7시 행운, 밤 10시 그 사람의 속마음. 1:1 리딩은 크몽에서 신청할 수 있어요.">
@@ -825,7 +825,7 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
       <span class="bgm-ic" aria-hidden="true"><i></i><i></i><i></i></span><span class="bgm-tx">음악 끄기</span>
     </button>
 </header>
-<audio id="bgmAudio" loop preload="auto" autoplay playsinline webkit-playsinline></audio>
+<audio id="bgmAudio" preload="auto" playsinline webkit-playsinline></audio>
 
 <!-- 자동재생 안내만 남깁니다. 인앱 브라우저(인스타·유튜브 등)에서 링크 복사·브라우저 열기를 권하는 띠는 없앴습니다. -->
 <div class="media-tip" id="mediaTip" role="status" aria-live="polite" hidden>
@@ -859,28 +859,72 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
 <script>
 (function(){
   "use strict";
-  /* 배경 음악: 기본 켜짐(40%). 곡 자체가 처음과 끝이 이어지게 만들어진 1분 반복곡이라,
-     두 재생기를 겹쳐 틀지 않고 한 재생기로 끊김 없이 반복합니다.
-     겹쳐 틀면 끝부분과 처음 부분이 동시에 들려 오히려 안 이어지게 들립니다.
-     들어오면 바로 재생을 시도하고, 아이폰이 터치 없는 소리를 막으면 첫 터치에 바로 켜집니다. */
+  /* 배경 음악: 처음 들어왔을 때만 기본 켜짐(40%)으로 재생을 시도합니다.
+     화면을 닫거나 숨기거나 다른 앱으로 옮기면 두 재생기를 모두 즉시 멈추고 꺼진 상태로 바꿉니다.
+     다시 돌아와도 저절로 켜지지 않으며, 사용자가 음악 켜기 버튼을 눌렀을 때만 다시 재생합니다. */
   var btn = document.getElementById("bgmBtn");
   var audio = document.getElementById("bgmAudio");
   if (!btn || !audio) { if (btn) btn.hidden = true; return; }
   var VOL = 0.4, DUCK = 0.28, on = true, ducked = false, fadeTimer = null, started = false;
+  var pageActive = !document.hidden, playSeq = 0;
   var probe = document.createElement("audio");
   var SRC = (probe.canPlayType && probe.canPlayType('audio/ogg; codecs="opus"') ? "bgm/kingcarrot-tarot-bgm.ogg" : "bgm/kingcarrot-tarot-bgm.mp3") + "?v=20261217-loop2";
   audio.loop = false; var audio2=audio.cloneNode(); audio2.loop=false; audio2.removeAttribute("id"); document.body.appendChild(audio2); var active=audio, standby=audio2, crossTimer=null;
   audio.src = SRC; audio2.src = SRC;
-  audio.volume = VOL;
+  audio.volume = VOL; audio2.volume = VOL;
   function targetVol(){ return ducked ? DUCK : VOL; }
+  function tell(kind){ try { document.dispatchEvent(new CustomEvent('bgmstate', { detail: kind })); } catch (e) {} }
+  function setUI(){
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+    btn.setAttribute("aria-label", on ? "배경 음악 끄기" : "배경 음악 켜기");
+    var tx = btn.querySelector(".bgm-tx"); if (tx) tx.textContent = on ? "음악 끄기" : "음악 켜기";
+    try {
+      if ("mediaSession" in navigator) navigator.mediaSession.playbackState = on && pageActive && (!audio.paused || !audio2.paused) ? "playing" : "none";
+    } catch (e) {}
+  }
+  function ensureSource(){
+    [audio, audio2].forEach(function(a){
+      if (!a.getAttribute("src")) { a.src = SRC; try { a.load(); } catch (e) {} }
+    });
+  }
+  function stopMusic(finalStop){
+    playSeq += 1;
+    on = false;
+    if (crossTimer) { clearInterval(crossTimer); crossTimer = null; }
+    if (fadeTimer) { clearInterval(fadeTimer); fadeTimer = null; }
+    [audio, audio2].forEach(function(a){
+      try { a.muted = true; a.pause(); } catch (e) {}
+      if (finalStop) {
+        try { a.removeAttribute("src"); a.load(); } catch (e) {}
+      }
+    });
+    setUI();
+    tell('stopped');
+  }
+  function leavePage(finalStop){
+    pageActive = false;
+    document.body.classList.add("page-hidden");
+    stopMusic(finalStop);
+  }
+  function returnPage(){
+    pageActive = !document.hidden;
+    document.body.classList.toggle("page-hidden", document.hidden);
+    setUI();
+    /* 돌아온 것만으로는 재생하지 않습니다. 음악 켜기 버튼을 눌러야 합니다. */
+  }
   function scheduleCrossfade(){
     clearInterval(crossTimer);
     crossTimer=setInterval(function(){
-      if(!on||document.hidden||active.paused||!isFinite(active.duration))return;
+      if(!on||!pageActive||document.hidden||active.paused||!isFinite(active.duration))return;
       var remain=active.duration-active.currentTime, fade=2.4;
       if(remain<=fade&&standby.paused){
-        standby.currentTime=0; standby.volume=0;
-        var pr=standby.play(); if(pr&&pr.catch)pr.catch(function(){});
+        var seq=playSeq, next=standby;
+        next.currentTime=0; next.volume=0; next.muted=false;
+        var pr=next.play();
+        if(pr&&pr.catch)pr.catch(function(){});
+        if(pr&&pr.then)pr.then(function(){
+          if(seq!==playSeq||!on||!pageActive||document.hidden){ try{next.muted=true;next.pause();}catch(e){} }
+        },function(){});
       }
       if(!standby.paused&&remain<=fade){
         var t=Math.max(0,Math.min(1,(fade-remain)/fade));
@@ -890,54 +934,70 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
       }
     },80);
   }
-  /* 자동재생이 막혔는지 안내 쪽에 알려 줍니다. */
-  function tell(kind){ try { document.dispatchEvent(new CustomEvent('bgmstate', { detail: kind })); } catch (e) {} }
-  function setUI(){
-    btn.setAttribute("aria-pressed", on ? "true" : "false");
-    btn.setAttribute("aria-label", on ? "배경 음악 끄기" : "배경 음악 켜기");
-    var tx = btn.querySelector(".bgm-tx"); if (tx) tx.textContent = on ? "음악 끄기" : "음악 켜기";
-  }
   function fadeTo(to){
     if (fadeTimer) clearInterval(fadeTimer);
     fadeTimer = setInterval(function(){
-      var v = audio.volume, d = to - v;
-      if (Math.abs(d) < 0.02) { audio.volume = to; clearInterval(fadeTimer); fadeTimer = null; return; }
-      audio.volume = Math.max(0, Math.min(1, v + d * 0.25));
+      if (!on || !pageActive || document.hidden) { clearInterval(fadeTimer); fadeTimer = null; return; }
+      var v = active.volume, d = to - v;
+      if (Math.abs(d) < 0.02) { active.volume = to; clearInterval(fadeTimer); fadeTimer = null; return; }
+      active.volume = Math.max(0, Math.min(1, v + d * 0.25));
     }, 60);
   }
   function tryPlay(){
-    if (!on || document.hidden || !audio.paused) return;
+    if (!on || !pageActive || document.hidden || !audio.paused || !audio2.paused) return;
+    ensureSource();
+    var seq = playSeq, current = active;
+    current.muted = false;
     /* 자동재생이 허용된 곳에서는 40%로 바로, 터치로 처음 켜질 때는 0에서 40%로 부드럽게 올립니다. */
-    active.volume = started ? targetVol() : 0;
-    var pr = active.play(); scheduleCrossfade();
+    current.volume = started ? targetVol() : 0;
+    var pr = current.play(); scheduleCrossfade();
     if (pr && pr.then) {
       pr.then(function () {
+        if (seq !== playSeq || !on || !pageActive || document.hidden) {
+          try { current.muted = true; current.pause(); } catch (e) {}
+          return;
+        }
         if (!started) { started = true; fadeTo(targetVol()); }
-        tell('playing');
-      }, function () { tell('blocked'); });
+        setUI(); tell('playing');
+      }, function () {
+        if (seq === playSeq && on && pageActive && !document.hidden) tell('blocked');
+      });
     } else {
-      started = true; audio.volume = targetVol(); tell('playing');
+      started = true; current.volume = targetVol(); setUI(); tell('playing');
     }
   }
+  try {
+    if ("mediaSession" in navigator && navigator.mediaSession.setActionHandler) {
+      navigator.mediaSession.setActionHandler("pause", function(){ stopMusic(false); });
+      navigator.mediaSession.setActionHandler("stop", function(){ stopMusic(false); });
+    }
+  } catch (e) {}
   setUI();
-  tryPlay();
-  /* 인스타·카카오 인앱 브라우저는 터치 없이 소리를 막으므로, 화면 어디를 처음 누르는 순간 바로 켭니다.
-     capture로 먼저 받아 다른 버튼·링크 동작에도 음악이 같이 시작됩니다. */
+  if (document.hidden) leavePage(false); else tryPlay();
+  /* 인스타·카카오 인앱 브라우저는 터치 없이 소리를 막으므로, 처음 들어온 화면에서
+     사용자가 처음 누르는 순간 바로 켭니다. 화면을 떠났다 돌아온 뒤에는 on이 꺼져 있어
+     스크롤이나 다른 터치만으로 다시 켜지지 않습니다. */
   ["pointerdown","touchstart","touchend","mousedown","click","keydown","wheel","scroll"].forEach(function(ev){
-    document.addEventListener(ev, function(){ if (on && active.paused) tryPlay(); }, {passive:true, capture:true});
+    document.addEventListener(ev, function(){ if (on && pageActive && audio.paused && audio2.paused) tryPlay(); }, {passive:true, capture:true});
   });
   btn.addEventListener("click", function(e){
     e.stopPropagation();
-    on = !on; setUI();
-    if (on) { tryPlay(); } else { audio.pause(); audio2.pause(); }
+    if (on) { stopMusic(false); return; }
+    on = true; pageActive = !document.hidden; setUI(); tryPlay();
   });
   document.addEventListener("visibilitychange", function(){
-    document.body.classList.toggle("page-hidden", document.hidden);
-    if (document.hidden) { audio.pause(); audio2.pause(); }
-    else if (on) { tryPlay(); }
+    if (document.hidden) leavePage(false);
+    else returnPage();
   });
-  window.addEventListener("luna-speaking-start", function(){ ducked = true; if (on && !audio.paused) fadeTo(DUCK); });
-  window.addEventListener("luna-speaking-end", function(){ ducked = false; if (on && !audio.paused) fadeTo(VOL); });
+  document.addEventListener("freeze", function(){ leavePage(false); });
+  window.addEventListener("blur", function(){ leavePage(false); });
+  window.addEventListener("focus", returnPage);
+  window.addEventListener("pagehide", function(){ leavePage(true); });
+  window.addEventListener("pageshow", returnPage);
+  window.addEventListener("beforeunload", function(){ leavePage(true); });
+  window.addEventListener("unload", function(){ leavePage(true); });
+  window.addEventListener("luna-speaking-start", function(){ ducked = true; if (on && pageActive && (!audio.paused || !audio2.paused)) fadeTo(DUCK); });
+  window.addEventListener("luna-speaking-end", function(){ ducked = false; if (on && pageActive && (!audio.paused || !audio2.paused)) fadeTo(VOL); });
 })();
 </script>
 
