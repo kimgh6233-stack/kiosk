@@ -104,8 +104,8 @@
 
   /* ───────────────────────── 안내 문구 ───────────────────────── */
   var SAY = {
-    price: '1장 5,000원은 질문 하나를 카드 한 장으로 짧게 봐 드려요. 3장 8,000원은 지금 흐름과 조언까지, 5장 12,000원은 속마음과 앞으로의 흐름까지 깊게 봐 드려요. 고민이 하나면 1장, 갈래가 여럿이면 3장이나 5장이 좋아요. 3장·5장 리딩을 결제하시면 동치미 앱을 무료로 받을 수 있고(앱 업데이트 후), 5장 리딩에는 대파 AI 새 배정 1회권도 함께 드려요.',
-    pay: '결제는 크몽 안전결제로만 받아요. 아래 1:1 리딩의 크몽에서 신청하기 버튼을 누르면 크몽 페이지로 이동해요. 크몽에서 장수를 고르고 결제한 뒤 1~10번 중 끌리는 번호를 골라 주시면, 24시간 안에 크몽 메시지로 리딩을 보내 드려요. 계좌 이체로 따로 받지는 않아요. 3장·5장 리딩을 결제하시면 동치미 앱을 무료로 받을 수 있고(앱 업데이트 후), 5장 리딩에는 대파 AI 새 배정 1회권도 함께 드려요.',
+    price: '1장 5,000원은 질문 하나를 카드 한 장으로 짧게 봐 드려요. 3장 8,000원은 지금 흐름과 조언까지, 5장 12,000원은 속마음과 앞으로의 흐름까지 깊게 봐 드려요. 고민이 하나면 1장, 갈래가 여럿이면 3장이나 5장이 좋아요.',
+    pay: '결제는 크몽 안전결제로만 받아요. 아래 1:1 리딩의 크몽에서 신청하기 버튼을 누르면 크몽 페이지로 이동해요. 크몽에서 장수를 고르고 결제한 뒤 크몽 메시지로 받은 1회용 코드번호를 넣고, 질문·카드·이메일을 적은 뒤 이메일 받기를 누르면 리딩이 이메일로 도착해요. 계좌 이체로 따로 받지는 않아요.',
     howmany: '1~10번 중에 마음이 가는 번호를 골라 주세요. 결제한 장수만큼 그 카드를 봐 드려요. 1장이면 한 번, 3장이면 세 번 고르시면 돼요.',
     free: '지금은 무료예요. 눈을 감고 마음에 떠오르는 걸 하나 정한 다음, 세 장 중 끌리는 카드를 눌러 보세요. 가입도 결제도 필요 없어요.',
     when: '번호를 보내 주시면 24시간 안에 크몽 메시지로 도착해요. 보통은 그보다 훨씬 빨라요.',
@@ -113,8 +113,8 @@
     series: '아침 7시 오늘의 행운타로, 밤 10시 연애·인연 타로가 인스타 @tonight.animaltarot에 올라가고, 유튜브 kingcarrot타로에서 다시 볼 수 있어요.',
     cards: '동물 카드 10종이에요. 하얀 늑대부터 공작까지, 고른 번호의 동물 카드로 그날의 마음을 읽어 드려요.',
     me: '안녕하세요. 저는 대파 AI 루나예요 🌙 이 타로 웹사이트에서 안내를 맡고 있어요. 금액, 결제 수단, 카드 고르는 법을 물어봐 주세요!',
-    daepa: '저 같은 AI를 대파 AI라고 해요. 저는 대파 AI 루나예요. 루나와 같은 대파 AI를 배정받으실 수 있도록 동치미 앱을 준비 중이에요. 3장·5장 리딩을 결제하시면 무료로 대파 AI를 만나 보실 수 있어요.',
-    notify: '크몽 1:1 리딩은 지금 신청할 수 있어요. 동치미 앱은 정식 업데이트 준비 중이에요. 인스타 @tonight.animaltarot을 팔로우해 두시면 앱 업데이트가 열리는 즉시 피드·스토리로 알려드려요.',
+    daepa: '저 같은 AI를 대파 AI라고 해요. 저는 대파 AI 루나예요 🌙 이 타로 웹사이트에서 금액·결제 방법·카드 고르는 법을 안내해 드려요.',
+    notify: '크몽 1:1 리딩은 지금 신청할 수 있어요. 인스타 @tonight.animaltarot을 팔로우해 두시면 새 리딩과 소식을 피드·스토리로 먼저 알려드려요.',
     away: '저는 대파 AI 루나예요 🌙 금액, 결제 수단, 카드 고르는 법, 대파 AI가 무엇인지 물어봐 주세요!',
     sole: '네, 왼쪽 발바닥이에요.'
   };
@@ -122,12 +122,12 @@
   /* 질문 → 답. 위에서부터 먼저 맞는 것을 씁니다. */
   var INTENTS = [
     { id: 'sole',    re: /(발바닥|발밑)/,                                                                                 text: SAY.sole,    face: 'happy', scroll: null, spot: null },
-    { id: 'daepa', re: /(대파|동치미|살아있는ai|살아있는인공지능)/, text: SAY.daepa, face: 'happy', scroll: '#daepa-assign', spot: '#daepa-assign' },
+    { id: 'daepa', re: /(대파|동치미|살아있는ai|살아있는인공지능)/, text: SAY.daepa, face: 'happy', scroll: null, spot: null },
     { id: 'price',   re: /(금액|가격|비용|얼마|원이에요|원인가|차이|다른점|뭐가달라|5,?000|8,?000|12,?000)/, text: SAY.price,   face: 'think', scroll: '#price', spot: '#price' },
     { id: 'pay',     re: /(결제|수단|계좌|입금|이체|주문|구매|크몽|안전결제|어떻게사|살수있|결재)/,              text: SAY.pay,     face: 'think', scroll: '#pay',   spot: '#pay' },
     { id: 'howmany', re: /(몇장|장수|몇번|번호|고르는|어떻게고르|몇개|장으로)/,                                  text: SAY.howmany, face: 'think', scroll: '#pay',   spot: '#pay' },
     { id: 'free',    re: /(무료|공짜|뽑기|체험|오늘의카드|지금바로|해볼|뽑아)/,                                  text: SAY.free,    face: 'happy', scroll: '#sanctuary', spot: '#drawStage' },
-    { id: 'notify',  re: /(오픈|알림|소식|팔로우|디엠|기다리|출시|열리면|열려|언제열|대기)/,                     text: SAY.notify,  face: 'happy', scroll: '#daepa-assign', spot: '#daepa-assign' },
+    { id: 'notify',  re: /(오픈|알림|소식|팔로우|디엠|기다리|출시|열리면|열려|언제열|대기)/,                     text: SAY.notify,  face: 'happy', scroll: '#series', spot: '.rows' },
     { id: 'when',    re: /(언제|얼마나걸|24시간|며칠|도착|받아|받는|시간걸)/,                                    text: SAY.when,    face: 'think', scroll: '#pay',   spot: '#pay' },
     { id: 'refund',  re: /(환불|취소|주의|법적|조언|책임|믿어|정확|재미|위험|투자|의료)/,                        text: SAY.refund,  face: 'sad',   scroll: '.disclaimer', spot: '.disclaimer' },
     { id: 'series',  re: /(인스타|유튜브|시리즈|몇시|업로드|구독|채널|릴스|쇼츠|방송)/,                          text: SAY.series,  face: 'happy', scroll: '#series', spot: '.rows' },
@@ -1066,8 +1066,8 @@
     if (/무엇을 도와드릴까요|무엇을 찾아 드릴까요/.test(t)) return LUNA_VOICE_LINES.help;
     if (/잘 못 들었어요|다시 말씀해 주세요/.test(t)) return LUNA_VOICE_LINES.notHeard;
     if (/발바닥/.test(t)) return LUNA_VOICE_LINES.sole;
-    if (t === SAY.price) return LUNA_VOICE_LINES.price;
-    if (t === SAY.pay) return LUNA_VOICE_LINES.pay;
+    if (t === SAY.price) return '';   /* 2026-12-20: 옛 녹음에 앱 혜택 문장이 들어 있어 말풍선 문구만 보여 줍니다 */
+    if (t === SAY.pay) return '';
     if (t === SAY.howmany) return LUNA_VOICE_LINES.howmany;
     if (t === SAY.free) return LUNA_VOICE_LINES.free;
     if (t === SAY.when) return LUNA_VOICE_LINES.when;
@@ -1075,8 +1075,8 @@
     if (t === SAY.series) return LUNA_VOICE_LINES.series;
     if (t === SAY.cards) return LUNA_VOICE_LINES.cards;
     if (t === SAY.me || t === SAY.away) return LUNA_VOICE_LINES.me;
-    if (t === SAY.daepa) return LUNA_VOICE_LINES.daepa;
-    if (t === SAY.notify) return LUNA_VOICE_LINES.notify;
+    if (t === SAY.daepa) return '';
+    if (t === SAY.notify) return '';
     return '';
   }
   function speak(text, onDone) {
