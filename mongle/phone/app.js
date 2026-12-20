@@ -676,7 +676,7 @@ function showHintBubble() {
   bubbleSpotLock = ''; placeBubble();
 }
 function hideHintBubble() { clearTimeout(hintTimer); if (bubble.classList.contains('hint')) { bubble.classList.remove('show', 'hint'); bubbleSpotLock = ''; } }   // v181: 예약된 안내가 입력창·폴더 위에 뒤늦게 뜨지 않게
-function say(text, { ms = 0, actions = [], speak = true, field = null, img = '', onDone = null } = {}) {
+function say(text, { ms = 0, actions = [], speak = true, field = null, img = '', onDone = null, wide = false } = {}) {
   clearTimeout(hintTimer); bubble.classList.remove('hint');
   // 금융·결제·비밀번호 폴더에서는 말풍선을 띄우지 않는다.
   // 사용자가 직접 연 이름 입력칸(field)만 예외로 둔다.
@@ -720,6 +720,7 @@ function say(text, { ms = 0, actions = [], speak = true, field = null, img = '',
   }
   bubble.classList.toggle('has-field', !!field);
   bubble.classList.toggle('has-actions', actions.length > 0);   // v181: 메뉴 말풍선 너비 규칙이 실제로 적용되게
+  bubble.classList.toggle('voice-ask', !!wide);   // v192: 긴 선택지 버튼이 잘리지 않게 넓게 + 줄바꿈
   bubble.classList.toggle('long', text.length > 110 || text.split('\n').length > 5);
   bubbleSpotLock = '';   // 새 말풍선은 붙을 쪽을 새로 고르고, 떠 있는 동안은 그 쪽을 유지한다
   bubble.classList.add('show');
@@ -4330,7 +4331,7 @@ function presentVoiceAsk(va, phase) {
   st.busy = !giveup;
   setFace('listen');
   say(text, {
-    speak: !giveup, ms: 0, actions,
+    speak: !giveup, ms: 0, actions, wide: true,
     onDone: () => { if (!giveup && voiceAskState === va) voiceAskAutoListen(va.token); },
   });
 }

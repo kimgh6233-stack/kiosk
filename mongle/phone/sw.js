@@ -4,13 +4,13 @@
 // 없는 파일 주소를 서비스 워커가 만들어 주면 아이폰이 홈 화면 추가 때 가져가지 못해 남색 '동' 글자로 떨어진다.
 const CACHE = 'dongchimi-v192';
 // v165: 실제로 불러오는 버전 주소만 미리 받는다. 안 쓰는 버전의 큰 그림 파일을 또 받으면 시작이 늦어진다.
-const SHELL = ['./', './index.html', './app.css?v=191', './app.js?v=192', './commands.js?v=155', './icons.js?v=97', './scan.js?v=162', './manifest.webmanifest?v=164', './icon-180.png', './icon-512.png', './faces3d.js?v=155', './bg-video-data.js?v=164', './quad.js?v=164'];
+const SHELL = ['./', './index.html', './app.css?v=192', './app.js?v=192', './commands.js?v=155', './icons.js?v=97', './scan.js?v=162', './manifest.webmanifest?v=164', './icon-180.png', './icon-512.png', './faces3d.js?v=155', './bg-video-data.js?v=164', './quad.js?v=164'];
 
 self.addEventListener('install', (event) => {
   // 설치 때 HTTP 캐시에 남은 옛 index/app.js를 새 캐시에 넣지 않게 reload로 받는다.
   // v181: 핵심 파일(index·app.js·app.css)을 못 받으면 새 워커를 켜지 않는다.
   // 반쯤 받은 캐시로 옛 캐시를 지우면 오프라인에서 옛 화면도 새 화면도 못 연다.
-  const critical = ['./index.html', './app.css?v=191', './app.js?v=192'];
+  const critical = ['./index.html', './app.css?v=192', './app.js?v=192'];
   event.waitUntil(caches.open(CACHE).then(async (cache) => {
     await Promise.all(critical.map((path) => cache.add(new Request(path, { cache: 'reload' }))));
     await Promise.allSettled(SHELL.filter((path) => !critical.includes(path)).map((path) => cache.add(new Request(path, { cache: 'reload' }))));

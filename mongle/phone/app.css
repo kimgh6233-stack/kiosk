@@ -1658,3 +1658,12 @@ body.show-ask #guide-pill, body.typing #guide-pill, body.keyboard-open #guide-pi
 
 /* v186: 말풍선이 떠 있으면 안내 알약을 숨겨 겹치지 않게 한다 */
 body.bubble-open #guide-pill { visibility: hidden !important; }
+
+/* v192: 음성 되묻기 말풍선 — 선택지 버튼이 길어도 잘리지 않게 넓히고 줄바꿈을 허용한다 */
+#bubble.has-actions.voice-ask { max-width: min(320px, calc(100vw - 24px)); }
+#bubble.voice-ask #bubble-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+#bubble.voice-ask #bubble-actions button {
+  flex: 1 1 auto; max-width: 100%; min-height: 40px; padding: 7px 12px;
+  font-size: 13px; white-space: normal; word-break: keep-all; line-height: 1.25;
+}
+#bubble.voice-ask #bubble-actions button.primary { flex-basis: 100%; }
