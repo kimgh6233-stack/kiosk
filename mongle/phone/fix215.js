@@ -17,7 +17,7 @@
 (() => {
   if (window.__fix215) return;
   window.__fix215 = true;
-  const CURRENT = 215;
+  const CURRENT = Number(window.__DONGCHIMI_VERSION__ || 216);
   const $ = (s) => document.querySelector(s);
   const PET_W = 104, PET_H = 120, BODY_H = 106, BODY_MAX_W = 118, QUAD_W = 118;
   const norm = (s) => String(s || '').toLowerCase().replace(/[\s.·_-]/g, '');
@@ -84,18 +84,19 @@
   `;
   document.head.appendChild(style);
 
-  // ---- 버전 표시: 정적 배지를 확인만 하고, 옛 배지 문구는 v215로 맞춘다 ----
+  // ---- 버전 표시: 정적 배지를 확인만 하고, 옛 배지 문구는 현재 버전으로 맞춘다 ----
   function badge() {
     const b = document.getElementById('dc-version-badge');
+    const label = 'v' + CURRENT;
     if (b) {
-      if (b.textContent !== 'v215') b.textContent = 'v215';
+      if (b.textContent !== label) b.textContent = label;
       b.style.setProperty('display', 'block', 'important');
       b.style.setProperty('visibility', 'visible', 'important');
       b.style.setProperty('opacity', '1', 'important');
     }
     for (const id of ['ver-badge', 'ver']) {
       const v = document.getElementById(id);
-      if (v && v.textContent !== 'v215') v.textContent = 'v215';
+      if (v && v.textContent !== label) v.textContent = label;
     }
   }
 
@@ -550,7 +551,7 @@
       if (!res.ok) return;
       const m = (await res.text()).match(/app\.js\?v=(\d+)/);
       if (!m || Number(m[1]) <= CURRENT) return;
-      const key = 'mongle.upd215';
+      const key = 'mongle.upd' + CURRENT;
       const prev = sessionStorage.getItem(key) || '';
       const parts = prev.split(':');
       let tries = parts[0] === m[1] ? Number(parts[1] || 0) : 0;
@@ -568,7 +569,7 @@
     finally { checking = false; }
   }
   try {
-    navigator.serviceWorker?.register('sw.js?v=215', { updateViaCache: 'none' })
+    navigator.serviceWorker?.register('sw.js?v=' + CURRENT, { updateViaCache: 'none' })
       .then((r) => r.update && r.update()).catch(() => {});
   } catch (e) {}
   setInterval(checkUpdate, 60000);

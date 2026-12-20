@@ -712,7 +712,7 @@ footer{
     <img src="icon.png?v=dongchimi-20261218" alt="" width="36" height="36">
     <span>동치미</span>
   </a>
-  <span class="ver-chip" title="현재 배포 중인 최신 버전"><i aria-hidden="true"></i>최신 버전 <b id="ver-chip-name">4.77</b></span>
+  <span class="ver-chip" title="현재 배포 중인 최신 버전"><i aria-hidden="true"></i>최신 버전 <b id="ver-chip-name">4.82</b></span>
 </header>
 
 <main>
@@ -764,7 +764,7 @@ footer{
             <small>Download for Galaxy · Android</small>
           </span>
         </button>
-        <p class="under" id="ver-under" title="배포 정보(update.json) 기준">최신 버전 <b id="ver-name">4.77</b> · 갤럭시·안드로이드용 APK (약 3.0MB)</p>
+        <p class="under" id="ver-under" title="배포 정보(update.json) 기준">최신 버전 <b id="ver-name">4.82</b> · 갤럭시·안드로이드용 APK (약 3.0MB)</p>
       </div>
 
       <div class="cta-item">
@@ -969,7 +969,7 @@ footer{
   });
 
 
-  var $update = { versionName:'4.77', versionCode:117, sha256:'a32ff06a0dfbf42f4b7ff1a8093dd17279603cfede0edeae32a103546a8c8a8b', notes:'', apkBase64Url:'dongchimi-galaxy.apk.b64.txt' };
+  var $update = { versionName:'4.82', versionCode:122, sha256:'e8f6dac03fa555e83a931ad51e07215cfd7e4824f637d1babdf982e12609170f', notes:'동치미 4.82: 폴더를 열면 텍스트로 말하기 알약 숨김 (앱 전용)', apkBase64Url:'https://kingcarrot.pages.dev/dongchimi/dongchimi-galaxy.apk.b64.txt' };
   var busy = false;
 
   /* ---------- version from update.json ---------- */
@@ -986,7 +986,7 @@ footer{
       return r.json();
     });
   }
-  fetchUpdate().then(applyVersion).catch(function(){ /* static 4.77 stays */ });
+  fetchUpdate().then(applyVersion).catch(function(){ /* static 4.82 stays */ });
 
   function relApk(u){
     var name = String(u || '').split('/').pop();

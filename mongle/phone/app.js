@@ -272,9 +272,9 @@ const cleanCounts = (o) => (isObj(o) ? Object.fromEntries(Object.entries(o)
   .map(([k, v]) => [String(k).slice(0, 60), clampNum(v, 0, 100000, NaN)])
   .filter(([, v]) => Number.isFinite(v) && v > 0).slice(0, 60)) : {});
 const store = {
-  // API 키는 오래 남기지 않는다: 예전 저장본은 지우고, 이번 화면에서만 잠깐 보관한다.
-  get key() { safeRemove('mongle.key'); try { return sessionStorage.getItem('mongle.key') || ''; } catch { return ''; } },
-  set key(v) { safeRemove('mongle.key'); try { v ? sessionStorage.setItem('mongle.key', v) : sessionStorage.removeItem('mongle.key'); } catch { /* 보관 실패 시 키 없이 동작 */ } },
+  // v216: 사용자 API 키 입력은 없앴다. 예전 저장본이 있어도 지우고 쓰지 않는다.
+  get key() { safeRemove('mongle.key'); try { sessionStorage.removeItem('mongle.key'); } catch { /* 무시 */ } return ''; },
+  set key(v) { safeRemove('mongle.key'); try { sessionStorage.removeItem('mongle.key'); } catch { /* 무시 */ } },
   get voice() { return safeGet('mongle.voice') !== 'off'; },
   set voice(v) { safeSet('mongle.voice', v ? 'on' : 'off'); },
   get shortcut() { return safeGet('mongle.shortcut') === 'on'; },
@@ -3317,33 +3317,12 @@ async function handle(text, opts = {}) {
   if (local && local.action === 'place_search' && local.nearby && !/(주변|근처|현재\s*위치|가까운|내\s*주변)/.test(text)) { askPlaceWithVoice(local.category || local.query); return; }
   if (local) { run(local, null); return; }
 
-  if (!store.key) {
-    setFace('think', 2500);
-    say('앱 이름을 말해 주세요. 아이콘을 눌러 주세요.', { ms: 4500 });
-    st.busy = false;
-    return;
-  }
-  setFace('think');
-  say('생각 중', { speak: false });
-  try {
-    const { askClaude } = await import('./brain.js?v=97');
-    history.push({ role: 'user', content: text });
-    const out = await askClaude(store.key, history.slice(-8));
-    // 카톡 문장은 대화 기록에 남기지 않음 (보낸 말 자리도 가림으로 바꾼다)
-    if (out.action === 'kakao_message') history[history.length - 1] = { role: 'user', content: '(카카오톡 보내기 요청)' };
-    history.push({ role: 'assistant', content: out.action === 'kakao_message' ? '(카카오톡 보내기 확인을 띄움)' : out.reply });
-    run(out, out.reply);
-  } catch (err) {
-    history.pop();
-    const brain = await import('./brain.js?v=97').catch(() => null);
-    let msg = '지금은 대답이 어려워요. 잠시 뒤에 다시 불러 주세요.';
-    if (brain && brain.isAuthError(err)) msg = 'API 키가 맞지 않아요. 설정에서 다시 넣어 주세요.';
-    else if (brain && brain.isRateLimit(err)) msg = '요청이 많아 잠깐 쉬어야 해요. 조금 뒤에 불러 주세요.';
-    else if (brain && brain.isConnectionError(err)) msg = '인터넷 연결을 확인해 주세요.';
-    setFace('sad', 3000);
-    say(msg, { ms: 5000 });
-    st.busy = false;
-  }
+  // v216: 자유 대화는 서버 중계가 준비될 때까지 키 입력 없이 준비 중으로 안내한다.
+  // 앱 열기·검색·카톡 입력 같은 로컬 명령은 위에서 이미 처리됐다.
+  setFace('think', 2500);
+  say('자유 대화는 서버 중계 준비 중이에요. 앱 열기·검색·카톡 입력은 지금 쓸 수 있어요.', { ms: 5200 });
+  st.busy = false;
+  return;
 }
 
 // 다른 앱으로 나간 뒤에는 타이머로 마이크를 되살리지 않는다.
@@ -5759,99 +5738,28 @@ const HOME_COLS = [0.156, 0.382, 0.612, 0.842];
 const HOME_ROWS = [0.344, 0.459, 0.574, 0.689, 0.804];
 const DOCK_Y = 0.928;
 const FOLDER_MINI_FRACTIONS = [0.264, 0.500, 0.736];
-const KNOWN_DOCK_FOLDER = ['사진', '카메라', '메모', '시계', '카카오톡', 'Instagram', 'Chrome', 'Netflix', 'KREAM'];
+const KNOWN_DOCK_FOLDER = [];
 // 사용자가 보낸 실제 바탕화면 영상에서 확인한 기본 기억이다.
 // 영상에서 새로 읽어 확인한 내용이 있으면 그 내용이 이 기본값보다 먼저다.
-const VIDEO_HOME_FOLDERS = {
-  'cell-0-0': { name: '생산성', apps: ['ChatGPT', 'OpenClaw', 'Grok', '유니브 AI', 'Meta AI'] },
-  'cell-1-0': { name: '사진 및 비디오', apps: ['YouTube 스튜디오', '삼성증권', '사람인'] },
-  'cell-2-0': { name: '유틸리티', apps: ['성경', 'HTML Viewer', 'VLLO', '레드커넥트', 'Drive', 'X', '모두의카드', 'Wine Discovery', 'NextBlind'] },
-  'cell-3-0': { name: '라이프스타일', apps: ['우체국', "McDonald's", 'Google Maps'] },
-  'cell-0-1': { name: '엔터테인먼트', apps: ['CGV', '롯데시네마', '모바일티머니'] },
-  'cell-1-1': { name: '탐색', apps: ['Hcafeteria', 'Canva', 'Samsung CIC', '음성 메모'] },
-  'cell-2-1': { name: '라이프스타일', apps: ['정부24', '국민신문고', '고용24직업훈련출석', '네이버 블로그'] },
-  'cell-3-1': { name: '유틸리티', apps: ['ChatGPT', 'Google', '모바일드론자격증명', 'Manus', 'Zoom', 'Suno', 'Genspark'] },
-  'cell-0-2': { name: '의료', apps: ['T 멤버십', '안전신문고', 'filmhwa', '내 곁에 국민연금'] },
-  'cell-1-2': { name: '라이프스타일', apps: ['다방', '컴포즈커피', '수한글', '버거킹', '모바일신분증', 'Threads', 'Codex Relay'] },
-  'cell-2-2': { name: '라이프스타일', apps: ['러너포커', '러너러너', '한게임 로얄홀덤', 'TFT', '삼성증권 mPOP', 'HeyZyla'] },
-  'dock-0': { name: '생산성', apps: ['사진', '카메라', '메모', '시계', '카카오톡', 'Instagram', 'Chrome', 'Netflix', 'KREAM'] },
-  'dock-1': { name: '', apps: ['전화', '메시지', '연락처', 'KB스타뱅킹', 'KB Pay', 'AliExpress', 'filmhwa', 'YouTube', '토스'] },
-  'dock-2': { name: '생산성', apps: ['Muse', 'Claude', 'Gemini', '피클', 'KLINGAI', '주차등록', '날씨', '이번정거장'] },
-  'dock-3': { name: '책갈피', apps: ['Wi-Fi 설정', '저전력 모드 설정', '핫스팟 끔', 'Watch', 'App Store', 'Safari', '음악', '설정', 'NAVER'] },
-};
+const VIDEO_HOME_FOLDERS = {};
 function seedFolderFor(key) {
   const imported = store.videoFolders;
   if (imported && imported[key]) return imported[key];
   return VIDEO_HOME_FOLDERS[key] || null;
 }
 
-// 예전 배치로 저장된 기억도 새 배치로 옮긴다. 토스는 사진 및 비디오 폴더에서 독 둘째 폴더 아래 오른쪽으로 옮겨졌다.
+// v216: 개인 배치 마이그레이션은 공개 소스에서 제거했다.
 function migrateLayoutV33() {
-  try {
-    if (localStorage.getItem('dongchimi.layoutV33')) return;
-    const saved = store.videoFolders;
-    if (saved) {
-      const out = { ...saved };
-      let changed = false;
-      const photo = out['cell-1-0'];
-      const dock = out['dock-1'];
-      if (photo && Array.isArray(photo.apps) && photo.apps.includes('토스')) {
-        out['cell-1-0'] = { ...photo, apps: photo.apps.filter((a) => a !== '토스') };
-        changed = true;
-      }
-      if (dock && Array.isArray(dock.apps) && !dock.apps.includes('토스')) {
-        out['dock-1'] = { ...dock, apps: [...dock.apps, '토스'].slice(0, 9) };
-        changed = true;
-      }
-      if (changed) store.videoFolders = out;
-    }
-    const icons = { ...store.icons };
-    const toss = icons[normName('토스')];
-    if (toss && toss.folder === 'cell-1-0') {
-      const offsets = folderMiniOffsets();
-      icons[normName('토스')] = {
-        ...toss, folder: 'dock-1', cell: 8, away: false,
-        x: (HOME_COLS[1] * innerWidth + offsets[2]) / innerWidth,
-        y: (DOCK_Y * shotH() + offsets[2]) / shotH(),
-      };
-      store.icons = icons;
-    }
-    safeSet('dongchimi.layoutV33', '1');
-  } catch { /* 마이그레이션이 안 돼도 기본 기억으로 쓴다 */ }
+  // v216: 공개 소스에 개인 앱·폴더명을 남기지 않기 위해 옛 개인 배치 마이그레이션은 중단한다.
+  try { localStorage.setItem('dongchimi.layoutV33', '1'); } catch { /* 무시 */ }
 }
 
 function migrateLayoutV36() {
-  try {
-    if (localStorage.getItem('dongchimi.layoutV36')) return;
-    const folders = currentFolders();
-    const tossIcon = store.icons[normName('토스')];
-    const dock = folders['dock-1'] || { name: '', apps: [] };
-    const dockApps = dock.apps.filter(Boolean);
-    const tossElsewhere = Object.entries(folders).some(([key, f]) => key !== 'dock-1' && key !== 'cell-1-0' && f.apps.includes('토스'));
-    if (!(tossIcon && tossIcon.single) && !dockApps.includes('토스') && !tossElsewhere && dockApps.length < 9) {
-      const photo = folders['cell-1-0'];
-      if (photo && photo.apps.includes('토스')) {
-        folders['cell-1-0'] = { ...photo, apps: photo.apps.filter((a) => a !== '토스') };
-      }
-      const apps = [...dockApps];
-      while (apps.length < 8) apps.push('');
-      apps[8] = '토스';
-      folders['dock-1'] = { name: dock.name === '생산성' ? '' : (dock.name || ''), apps };
-      store.videoFolders = folders;
-      syncFolderIcons(folders, ['dock-1'], null);
-    }
-    safeSet('dongchimi.layoutV36', '1');
-  } catch { /* 마이그레이션이 안 돼도 기본 기억으로 쓴다 */ }
+  try { localStorage.setItem('dongchimi.layoutV36', '1'); } catch { /* 무시 */ }
 }
 function migrateLayoutV35() {
-  try {
-    if (localStorage.getItem('dongchimi.layoutV35')) return;
-    const saved = store.videoFolders;
-    if (saved && saved['dock-1'] && saved['dock-1'].name === '생산성') {
-      store.videoFolders = { ...saved, 'dock-1': { ...saved['dock-1'], name: '' } };
-    }
-    safeSet('dongchimi.layoutV35', '1');
-  } catch { /* 마이그레이션이 안 돼도 이름 표시에서 막는다 */ }
+  // v216: 공개 소스에 개인 앱·폴더명을 남기지 않기 위해 옛 개인 배치 마이그레이션은 중단한다.
+  try { localStorage.setItem('dongchimi.layoutV35', '1'); } catch { /* 무시 */ }
 }
 
 // ---------- 자동 위치 맞추기 ----------
@@ -6086,10 +5994,9 @@ function migrateLayoutV50() {
     const cur = folders['cell-1-0'];
     if (!cur || (cur.apps || []).filter(Boolean).length || singleAtKey('cell-1-0')) return;
     const seed = VIDEO_HOME_FOLDERS['cell-1-0'];
+    if (!seed) return;
     const elsewhere = Object.entries(folders).some(([k, f]) => k !== 'cell-1-0' && ((f && f.apps) || []).some((a) => seed.apps.includes(a)));
-    const knownLayout = ['생산성', '유틸리티', '엔터테인먼트', '탐색', '의료']
-      .filter((n) => Object.values(folders).some((f) => f && f.name === n)).length >= 4;
-    if (elsewhere || !knownLayout) return;
+    if (elsewhere) return;
     folders['cell-1-0'] = { name: seed.name, apps: [...seed.apps] };
     store.videoFolders = folders;
     const set = vacatedCells(); set.delete('cell-1-0');
@@ -7627,7 +7534,7 @@ function openSettings(part) {
   disturbBlocks({ descend: false });
   pauseVoiceForOverlay();
   closeKeyboard();
-  keyInput.value = store.key ? '••••••••' : '';   // 키 일부도 화면에 다시 보여 주지 않는다
+  if (keyInput) keyInput.value = '';   // v216: API 키 입력칸을 없앴고 예전 값도 보여 주지 않는다
   $('#voice').checked = store.voice;
   $('#wake').checked = wakeArmed;   // 켜짐 표시는 이번 실행에서 직접 켠 상태만. 예전 설정이 남아 있어도 자동으로 듣지 않는다
   $('#shortcut').checked = store.shortcut;
@@ -7670,13 +7577,10 @@ $('#mem-clear').addEventListener('click', (e) => { if (!e.isTrusted) return;   /
   renderMemList();
   $('#mem-state').textContent = '모두 지웠어요';
 });
-$('#save-key').addEventListener('click', (e) => { if (!e.isTrusted) return;   // 합성 클릭으로 키를 저장하지 않는다
-  const v = keyInput.value.trim();
-  if (v && !v.startsWith('••')) store.key = v;
-  keyInput.value = store.key ? '••••••••' : '';
-  $('#key-state').textContent = store.key ? '이번 화면에서만 보관 중' : '';
-});
-$('#clear-key').addEventListener('click', (e) => { if (!e.isTrusted) return; store.key = ''; keyInput.value = ''; $('#key-state').textContent = '지웠어요'; });
+// v216: API 키 저장·지우기 버튼은 화면에서 없앴다. 숨은 호환 요소가 있어도 값을 받지 않는다.
+const saveKeyBtn = $('#save-key'), clearKeyBtn = $('#clear-key');
+if (saveKeyBtn) saveKeyBtn.addEventListener('click', (e) => { if (!e.isTrusted) return; if (keyInput) keyInput.value = ''; const stEl = $('#key-state'); if (stEl) stEl.textContent = '자유 대화는 서버 중계 준비 중이에요'; });
+if (clearKeyBtn) clearKeyBtn.addEventListener('click', (e) => { if (!e.isTrusted) return; if (keyInput) keyInput.value = ''; const stEl = $('#key-state'); if (stEl) stEl.textContent = '자유 대화는 서버 중계 준비 중이에요'; });
 $('#voice').addEventListener('change', (e) => {
   if (!e.isTrusted || !consumeSwitchGesture('voice')) { e.target.checked = store.voice; return; }   // 합성 변경·이름표 합성 클릭으로 목소리 설정을 바꾸지 않는다
   store.voice = e.target.checked;
@@ -8867,7 +8771,7 @@ document.querySelectorAll('[data-device-frame]').forEach((b) => {
   b.addEventListener('click', (e) => { if (!e.isTrusted) return; setDeviceFrame(b.dataset.deviceFrame || ''); });   // 합성 클릭으로 틀을 바꾸지 않는다
 });
 const videoReviewEl = $('#video-review');
-if (videoReviewEl && !videoReviewEl.value) videoReviewEl.value = videoReviewText(store.videoFolders || VIDEO_HOME_FOLDERS);
+if (videoReviewEl && !videoReviewEl.value) videoReviewEl.value = store.videoFolders ? videoReviewText(store.videoFolders) : '';
 $('#video-file').addEventListener('change', async (e) => {
   const f = e.target.files && e.target.files[0];
   e.target.value = '';
@@ -8889,7 +8793,7 @@ $('#video-save').addEventListener('click', (e) => { if (!e.isTrusted) return;
     $('#video-save-state').textContent = '형식을 확인해 주세요';
     return;
   }
-  store.videoFolders = { ...VIDEO_HOME_FOLDERS, ...parsed };
+  store.videoFolders = parsed;
   $('#video-save-state').textContent = '기억했어요';
   say('영상 속 폴더와 앱 이름을 기억했어요.', { ms: 3200, speak: false });
 });
@@ -8981,24 +8885,7 @@ function libraryFolders() {
 // 실제 앱 보관함처럼 분류 카드로 보여 준다. 큰 타일 3개와 작은 타일 묶음 1칸이 한 카드다.
 // v158: 다른 회사 앱 로고와 이름은 보여 주지 않는다. 이름은 열어 줄 때만 안에서 쓰고 화면에는 내지 않는다.
 function libraryCategories() {
-  return [
-    ['제안', ['설정', 'KB Pay', '전화', '삼성증권 mPOP']],
-    ['최근 추가된 항목', ['YouTube', 'Grok', 'Meta AI', 'Muse', '네이버 블로그', 'YouTube 스튜디오', '유니브 AI']],
-    ['금융', ['토스', '삼성증권 mPOP', 'KB스타뱅킹', 'KB Pay', '삼성증권', '모두의카드', 'T 멤버십']],
-    ['소셜 미디어', ['Instagram', '카카오톡', '전화', 'Threads', 'X', '네이버 블로그', 'Meta AI']],
-    ['생산성', ['피클', 'Claude', '메모', '삼성증권', 'Muse', 'Gemini', '주차등록']],
-    ['유틸리티', ['Safari', 'HeyZyla', 'App Store', '설정', 'Google', '시계', '날씨']],
-    ['정보 및 도서', ['NAVER', '성경', 'NextBlind', 'HTML Viewer', 'Drive', 'Google Maps', '이번정거장']],
-    ['엔터테인먼트', ['Netflix', 'CGV', 'Suno', '음악', 'YouTube', 'KLINGAI', '롯데시네마']],
-    ['창의력', ['사진', '카메라', 'Meta AI', 'Grok', 'VLLO', 'YouTube 스튜디오', 'filmhwa']],
-    ['쇼핑 및 음식', ['AliExpress', 'KREAM', 'T 멤버십', "McDonald's", '버거킹', '컴포즈커피', '다방']],
-    ['음식 및 음료', ["McDonald's", '컴포즈커피', '버거킹', '다방']],
-    ['여행', ['이번정거장', 'Google Maps', '모바일티머니', '우체국', 'Safari', 'NAVER', '날씨']],
-    ['건강 및 피트니스', ['내 곁에 국민연금', '모바일신분증', 'Watch', '날씨']],
-    ['교육', ['유니브 AI', 'Samsung CIC', '수한글', '고용24직업훈련출석', '모바일드론자격증명', 'ChatGPT', 'Manus']],
-    ['기타', ['러너포커', '한게임 로얄홀덤', 'TFT', '토스', '정부24', '국민신문고', '안전신문고']],
-    ['가려짐', []],
-  ];
+  return libraryFolders();
 }
 function allLibraryApps() {
   const apps = [];
@@ -9483,7 +9370,7 @@ async function importHomeVideo(file) {
         const overlap = f.apps.filter((app) => apps.includes(app)).length;
         if (overlap > bestOverlap) { bestOverlap = overlap; key = k; }
       }
-      if (!key) key = Object.keys(VIDEO_HOME_FOLDERS).find((k) => !found[k]);
+      if (!key) key = allHomeCells().map((c) => c.key).find((k) => !found[k]);
       if (key) {
         matchedFolders += 1;
         found[key] = { name: title.text, apps };
@@ -9646,6 +9533,7 @@ function setupDownloadSheet() {
   const standalone = !!navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
   if (standalone) return false;
   try { if (sessionStorage.getItem('dongchimi.dlClosed') === '1') return false; } catch { /* 무시 */ }
+  try { if (localStorage.getItem('dongchimi.downloadSeen') === '1') return false; } catch { /* 무시 */ }
   const ua = navigator.userAgent || '';
   const inKakao = /KAKAOTALK/i.test(ua);
   const inApp = inKakao || /Instagram|FBAN|FBAV|Line\//i.test(ua);
@@ -9657,6 +9545,7 @@ function setupDownloadSheet() {
   }
   sheetEl.hidden = false;
   downloadSheetShown = true;
+  try { localStorage.setItem('dongchimi.downloadSeen', '1'); } catch { /* 무시 */ }
   const close = () => {
     sheetEl.hidden = true;
     try { sessionStorage.setItem('dongchimi.dlClosed', '1'); } catch { /* 무시 */ }
@@ -9773,8 +9662,10 @@ addEventListener('scroll', () => { if (screenMode() && !document.activeElement.m
 
 // ---------- 새 버전 자동 받기 ----------
 // 홈 화면 앱은 옛 화면을 오래 들고 있어서, 열 때마다 새 버전이 있는지 보고 있으면 새로 불러옴
-const MY_VER = (new URL(import.meta.url).searchParams.get('v')) || '';
+const MY_VER = String(window.__DONGCHIMI_VERSION__ || (new URL(import.meta.url).searchParams.get('v')) || '');
 $('#ver').textContent = MY_VER ? 'v' + MY_VER : '';
+const versionBadge = document.getElementById('dc-version-badge');
+if (versionBadge && MY_VER) versionBadge.textContent = 'v' + MY_VER;
 async function clearAppCaches() {
   // 옛 서비스 워커·캐시가 옛 index/app.js를 계속 주면 새 코드가 영영 안 뜬다. 모두 비운다.
   try {

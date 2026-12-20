@@ -5,12 +5,11 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="tarot-build" content="2026-12-20-tarot-load-fix2">
+<meta name="tarot-build" content="2026-12-20-tarot-load-fix3">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#05080F">
 <meta name="description" content="동물 타로 · 가입 없이 무료 3장 뽑기 체험. 매일 아침 7시 행운, 밤 10시 그 사람의 속마음. 1:1 리딩은 크몽에서 신청할 수 있어요.">
 <title>kingcarrot타로 · 오늘 밤, 당신의 마음을 읽는 수호 동물</title>
-<link rel="preload" as="script" href="luna-tarot.js?v=20261220i-fast2">
 <style>
     /* iOS Safari 더블탭 확대 막기 — 카드·버튼 두 번 눌렀을 때 화면이 커지지 않게 */
     html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
@@ -979,7 +978,9 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
   else {
     var startIdleBgm = function(){
       var idle = window.requestIdleCallback || function(cb){ return setTimeout(cb, 2500); };
-      idle(function(){ if (on && pageActive && !document.hidden) tryPlay(); }, {timeout: 6000});
+      setTimeout(function(){
+        idle(function(){ if (on && pageActive && !document.hidden) tryPlay(); }, {timeout: 6000});
+      }, 2500);
     };
     if (document.readyState === 'complete') startIdleBgm();
     else window.addEventListener('load', startIdleBgm, {once:true});
@@ -1911,7 +1912,7 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
     if (voicePromise) return voicePromise;
     voicePromise = new Promise(function(resolve, reject){
       var s = document.createElement('script');
-      s.src = 'luna-voice-lines.js?v=20261220i-fast2';
+      s.src = 'luna-voice-lines.js?v=20261220j-fast3';
       s.onload = function(){ resolve(window.__LUNA_VOICE_LINES); };
       s.onerror = function(){ voicePromise = null; reject(new Error('luna voice load failed')); };
       document.body.appendChild(s);
@@ -1921,16 +1922,21 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
   /* 제작 목소리(1.15MB)는 아무 터치·한가할 때 미리 받지 않습니다.
      루나가 실제로 말할 때 본체가 __loadLunaVoiceLines()를 부릅니다. */
   window.__lunaLoading = true;
-  var s = document.createElement('script');
-  s.src = 'luna-tarot.js?v=20261220i-fast2';
-  s.onload = function(){
-    window.__lunaLoading = false;
-    var f = document.createElement('script');
-    f.src = 'luna-voice-fix2.js?v=20261220i-fast2';
-    document.body.appendChild(f);
-  };
-  s.onerror = function(){ window.__lunaLoading = false; window.__lunaLoadFailed = true; };
-  document.body.appendChild(s);
+  function loadLunaAfterFirstPaint(){
+    var s = document.createElement('script');
+    s.src = 'luna-tarot.js?v=20261220j-fast3';
+    s.onload = function(){
+      window.__lunaLoading = false;
+      var f = document.createElement('script');
+      f.src = 'luna-voice-fix2.js?v=20261220j-fast3';
+      document.body.appendChild(f);
+    };
+    s.onerror = function(){ window.__lunaLoading = false; window.__lunaLoadFailed = true; };
+    document.body.appendChild(s);
+  }
+  requestAnimationFrame(function(){
+    requestAnimationFrame(function(){ setTimeout(loadLunaAfterFirstPaint, 250); });
+  });
 
   /* 아래쪽 카드 앞면은 첫 화면과 함께 받지 않고, 뽑기 구역에 가까워질 때 받습니다. */
   function loadDrawImages(){
@@ -2143,7 +2149,7 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
       if(window.__lunaLoading) return; /* LTE에서 받는 중이면 같은 파일을 또 받지 않습니다 */
       if(tries<3){ tries++; window.__lunaGuideLoaded=false; window.__lunaLoading=true;
         var s=document.createElement('script');
-        s.src='luna-tarot.js?v=20261220i-fast2';
+        s.src='luna-tarot.js?v=20261220j-fast3';
         s.onload=s.onerror=function(){ window.__lunaLoading=false; };
         document.body.appendChild(s);
       }
