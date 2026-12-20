@@ -5,11 +5,12 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="tarot-build" content="2026-12-20-tarot-scroll-fix">
+<meta name="tarot-build" content="2026-12-20-tarot-load-fix2">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#05080F">
 <meta name="description" content="동물 타로 · 가입 없이 무료 3장 뽑기 체험. 매일 아침 7시 행운, 밤 10시 그 사람의 속마음. 1:1 리딩은 크몽에서 신청할 수 있어요.">
 <title>kingcarrot타로 · 오늘 밤, 당신의 마음을 읽는 수호 동물</title>
+<link rel="preload" as="script" href="luna-tarot.js?v=20261220i-fast2">
 <style>
     /* iOS Safari 더블탭 확대 막기 — 카드·버튼 두 번 눌렀을 때 화면이 커지지 않게 */
     html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
@@ -785,7 +786,7 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
 @media (prefers-reduced-motion:reduce){.order-prep .op-chip{transition:none}}
 
 /* 자동재생 안내: 음악이 막혔을 때만 내비게이션 바로 아래 작은 띠로 잠깐(6.5초) 보여 줍니다. 인앱 브라우저용 링크 복사·브라우저 열기 띠는 없앴습니다. */
-.media-tip{position:fixed;top:calc(60px + env(safe-area-inset-top));right:12px;z-index:90;display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100vw - 24px);padding:9px 10px 9px 14px;border-radius:14px;background:rgba(8,26,27,.95);border:1px solid rgba(245,226,180,.34);color:#F7F0E2;font-family:var(--f-sans);font-size:12.5px;line-height:1.55;box-shadow:0 16px 38px rgba(0,0,0,.46);opacity:0;pointer-events:none;transform:translateY(-8px);transition:opacity .3s ease-out,transform .3s ease-out;word-break:keep-all}
+.media-tip{position:fixed;bottom:calc(78px + env(safe-area-inset-bottom));left:12px;right:auto;z-index:90;display:flex;align-items:center;gap:10px;width:max-content;max-width:min(78vw,320px);padding:9px 10px 9px 14px;border-radius:14px;background:rgba(8,26,27,.95);border:1px solid rgba(245,226,180,.34);color:#F7F0E2;font-family:var(--f-sans);font-size:12.5px;line-height:1.55;box-shadow:0 16px 38px rgba(0,0,0,.46);opacity:0;pointer-events:none;transform:translateY(8px);transition:opacity .3s ease-out,transform .3s ease-out;word-break:keep-all}
 .media-tip.show{opacity:1;transform:none;pointer-events:auto}
 .media-tip[hidden]{display:none}
 .media-tip p{margin:0;color:rgba(247,240,226,.9)}
@@ -986,7 +987,7 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
   /* 인스타·카카오 인앱 브라우저는 터치 없이 소리를 막으므로, 처음 들어온 화면에서
      사용자가 처음 누르는 순간 바로 켭니다. 화면을 떠났다 돌아온 뒤에는 on이 꺼져 있어
      스크롤이나 다른 터치만으로 다시 켜지지 않습니다. */
-  ["pointerdown","touchstart","touchend","mousedown","click","keydown","wheel","scroll"].forEach(function(ev){
+  ["pointerdown","touchstart","touchend","mousedown","click","keydown"].forEach(function(ev){
     document.addEventListener(ev, function(){ if (on && pageActive && audio.paused && audio2.paused) tryPlay(); }, {passive:true, capture:true});
   });
   btn.addEventListener("click", function(e){
@@ -1910,32 +1911,23 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
     if (voicePromise) return voicePromise;
     voicePromise = new Promise(function(resolve, reject){
       var s = document.createElement('script');
-      s.src = 'luna-voice-lines.js?v=20261220h-fast';
+      s.src = 'luna-voice-lines.js?v=20261220i-fast2';
       s.onload = function(){ resolve(window.__LUNA_VOICE_LINES); };
       s.onerror = function(){ voicePromise = null; reject(new Error('luna voice load failed')); };
       document.body.appendChild(s);
     });
     return voicePromise;
   };
-  function warmVoice(){
-    var c = navigator.connection;
-    if (c && (c.saveData || /(^|-)2g$/.test(c.effectiveType || ''))) return;
-    var idle = window.requestIdleCallback || function(cb){ return setTimeout(cb, 4000); };
-    idle(function(){ window.__loadLunaVoiceLines().catch(function(){}); }, {timeout: 9000});
-  }
-  ['pointerdown','keydown'].forEach(function(ev){
-    document.addEventListener(ev, function(){ window.__loadLunaVoiceLines().catch(function(){}); }, {once:true, capture:true, passive:true});
-  });
+  /* 제작 목소리(1.15MB)는 아무 터치·한가할 때 미리 받지 않습니다.
+     루나가 실제로 말할 때 본체가 __loadLunaVoiceLines()를 부릅니다. */
   window.__lunaLoading = true;
   var s = document.createElement('script');
-  s.src = 'luna-tarot.js?v=20261220h-fast';
+  s.src = 'luna-tarot.js?v=20261220i-fast2';
   s.onload = function(){
     window.__lunaLoading = false;
     var f = document.createElement('script');
-    f.src = 'luna-voice-fix2.js?v=20261220h-fast';
+    f.src = 'luna-voice-fix2.js?v=20261220i-fast2';
     document.body.appendChild(f);
-    if (document.readyState === 'complete') warmVoice();
-    else window.addEventListener('load', warmVoice, {once:true});
   };
   s.onerror = function(){ window.__lunaLoading = false; window.__lunaLoadFailed = true; };
   document.body.appendChild(s);
@@ -1951,13 +1943,13 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
   if (sanctuary && 'IntersectionObserver' in window) {
     var io = new IntersectionObserver(function(entries){
       if (entries.some(function(e){ return e.isIntersecting; })) { loadDrawImages(); io.disconnect(); }
-    }, {rootMargin: '700px 0px'});
+    }, {rootMargin: '0px 0px -12% 0px'});
     io.observe(sanctuary);
   } else {
     window.addEventListener('load', loadDrawImages, {once:true});
   }
   document.addEventListener('pointerdown', function(e){
-    if (e.target.closest && e.target.closest('.pick')) loadDrawImages();
+    if (e.target.closest && e.target.closest('.pick, a[href="#sanctuary"]')) loadDrawImages();
   }, {capture:true, passive:true});
 })();
 </script>
@@ -2151,7 +2143,7 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
       if(window.__lunaLoading) return; /* LTE에서 받는 중이면 같은 파일을 또 받지 않습니다 */
       if(tries<3){ tries++; window.__lunaGuideLoaded=false; window.__lunaLoading=true;
         var s=document.createElement('script');
-        s.src='luna-tarot.js?v=20261220h-fast';
+        s.src='luna-tarot.js?v=20261220i-fast2';
         s.onload=s.onerror=function(){ window.__lunaLoading=false; };
         document.body.appendChild(s);
       }
