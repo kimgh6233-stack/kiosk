@@ -1,7 +1,7 @@
 {
-  "versionCode": 122,
-  "versionName": "4.82",
-  "notes": "동치미 4.82: 폴더를 열면 텍스트로 말하기 알약 숨김 (앱 전용)",
-  "apkBase64Url": "https://kingcarrot.pages.dev/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "e8f6dac03fa555e83a931ad51e07215cfd7e4824f637d1babdf982e12609170f"
+  "versionCode": 140,
+  "versionName": "5.00",
+  "notes": "동치미 5.00: 터치·텍스트 입력 카드·제작 목소리·버스 방면 음성 되묻기 수정",
+  "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
+  "sha256": "53e17bc507a5c28fa2cc4ac3b5face4f984c07ab9c4852a8ec2990cafe8051f3"
 }
