@@ -281,7 +281,8 @@ var PRICE={1:'5,000원',3:'8,000원',5:'12,000원'};
 var TARGET_LINES={1:10,3:15,5:25};
 var TOPIC_RULES=[
 ['lotto',/로또|복권|당첨\s*번호|1등\s*번호|당첨될|당첨\s*운|횡재|대박\s*번호/],
-['money',/주식|코인|비트코인|투자|마이너스|손실|수익|매수|매도|종목|계좌|빚|대출|월급|재물|금전|자산|로또|복권|횡재|돈|벌|대박/],
+['wealth',/부자|부유|돈복|재물운|금전운|수입|지출|저축|연봉|월급|돈\s*모|돈이\s*모|돈\s*벌|돈벌|수익|자산|재산|경제적/],
+['money',/주식|코인|비트코인|투자|마이너스|손실|매수|매도|종목|계좌|빚|대출|재물|금전|로또|복권|횡재|돈|벌|대박/],
 ['love',/그 ?사람|좋아해|좋아하|연애|사랑|결혼|재회|남자|여자|남친|여친|전남친|전여친|썸|상대|속마음|어떻게 생각|생각하는지|마음|호감|관심|밀당|읽씹|답장|연락|인연|헤어|이별|고백|짝사랑|소개팅|바람|외도/],
 ['work',/직장|퇴사|이직|취업|면접|회사|사업|창업|일자리|시험|합격|공부|승진|자격증|진로|적성|유학/],
 ['health',/건강|몸|병원|아프|수술|잠|피곤|불면|수면|스트레스|우울|불안|다이어트/]];
@@ -311,6 +312,23 @@ advice:[
 '정리하면, 당첨 번호는 알려 드릴 수 없고 보장도 없지만, 기대하는 마음을 재미로 돌아보는 리딩으로 봐 주세요.',
 '오늘 할 수 있는 작은 행동은, 로또에 쓸 금액의 상한을 정하고 나머지는 생활과 저축으로 돌리는 거예요.',
 '운은 재미로, 돈은 기준으로. 그 균형이 이 질문에 맞는 카드 흐름이에요.']},
+wealth:{label:'돈·부자 질문',roles:{1:['지금 돈 흐름과 조언'],3:['지금 돈 흐름','조심할 점','돈이 모이는 행동과 조언'],5:['지금 돈 흐름','돈이 새는 이유','조심할 점','기회와 확인할 것','돈이 모이는 행동과 조언']},
+advice:[
+'질문으로 돌아가 보면, “언제 부자가 될까”에 카드로 날짜를 찍어 드릴 수는 없어요. 부자가 되는 시기는 카드가 정하는 것이 아니라, 수입이 들어오는 길과 지출이 새는 구멍, 그리고 기회를 잡는 준비가 쌓이는 속도로 정해져요.',
+'지금 돈 흐름은 한 번에 크게 터지는 쪽보다, 들어오는 돈을 지키고 조금씩 불리는 쪽에 무게가 실려 있어요. 그래서 시기를 기다리기보다 흐름을 만드는 것이 먼저예요.',
+'수입 쪽에서는 지금 하는 일에서 값을 올릴 수 있는 부분, 또는 작게라도 두 번째 수입이 될 수 있는 씨앗을 하나 정해 키워 보세요. 부는 대개 한 번의 대박보다 수입의 길이 늘어날 때 가까워져요.',
+'지출 쪽에서는 매달 자동으로 나가는 돈부터 점검하세요. 안 쓰는 구독, 습관처럼 나가는 작은 지출이 모이면 저축으로 돌릴 수 있는 돈이 됩니다.',
+'조심할 점은 부자가 되고 싶은 마음이 급해져서, 감당 못 할 투자나 빚으로 속도를 내려는 거예요. 그럴수록 돈 흐름이 한 번에 흔들릴 수 있어요.',
+'기회는 준비된 사람에게 먼저 보여요. 지금 할 수 있는 준비는, 비상금을 생활비 몇 달치로 정해 두고 그다음 돈을 어디에 쓸지 기준을 적어 두는 거예요.',
+'현금으로 기다리는 것도 분명한 선택지예요. 기회가 왔을 때 움직일 수 있는 여유가, 조급하게 넣은 돈보다 강할 때가 많아요.',
+'오늘 할 수 있는 작은 행동은, 이번 달 수입과 지출을 한 장에 적어 보는 거예요. 돈이 어디서 들어와 어디로 새는지 보이면, 부자가 되는 길도 막연한 꿈이 아니라 숫자로 보이기 시작해요.',
+'그다음은 저축을 남는 돈으로 하지 말고, 월급이 들어오면 먼저 떼어 두는 순서로 바꾸는 거예요. 순서 하나가 몇 년 뒤 차이를 만듭니다.',
+'주변에서 “이걸 사면 부자 된다”는 말은 조심하세요. 수익을 보장한다는 말은 대개 돈이 새는 가장 빠른 길이에요.',
+'타이밍은 마음이 급한 날보다, 수입·지출·저축 숫자를 차분히 확인한 날이 좋아요. 큰 결정은 그날 하세요.',
+'카드 흐름은 “기다리면 저절로”가 아니라 “작은 흐름을 만들면 기회가 붙는다”는 쪽이에요. 지금 만드는 작은 수입과 저축이 그 시작입니다.',
+'정리하면, 시기는 단정할 수 없지만 방향은 분명해요. 수입의 길을 늘리고, 지출의 구멍을 막고, 기회를 잡을 여유를 쌓는 쪽이 부에 가까워지는 길이에요.',
+'혼자 막막하면 믿을 수 있는 전문가에게 가계 흐름을 객관적으로 점검받아 보는 것도 방법이에요. 다만 최종 결정은 스스로 하셔야 해요.',
+'오늘은 큰돈을 꿈꾸기보다, 돈이 모이는 행동 하나를 정해 바로 시작해 보세요. 그 하나가 쌓여 흐름이 됩니다.']},
 money:{label:'돈·투자 질문',roles:{1:['지금 돈 흐름과 조언'],3:['지금 돈 흐름','조심할 점','행동 타이밍과 조언'],5:['지금 돈 흐름','흔들리는 이유','조심할 점','기다릴 것과 확인할 것','행동 타이밍과 조언']},
 advice:[
 '질문으로 돌아가 보면, 지금 마음이 가장 힘든 지점은 손실 그 자체보다 “이걸 언제, 어떻게 되돌릴 수 있을까” 하는 막막함으로 보여요. 카드 흐름은 한 번에 만회하려는 조급함을 먼저 가라앉히라고 말해요.',
@@ -411,6 +429,13 @@ function buildReading(question){
   picked.forEach(function(n,idx){
     reading.push((idx+1)+'번째 카드 '+n+'번 '+NAMES[n]+' — '+roles[idx]);
     var line='짧게 보면, '+NAMES[n]+' 카드는 '+CARD_WORD[n]+'의 카드예요. '+SHORT[n];
+    if(topicKey==='wealth'||topicKey==='money'){
+      if(/돈 흐름/.test(roles[idx]))line+=' 이 자리는 지금 돈이 들어오고 나가는 흐름을 보여 줘요.';
+      else if(/새는|흔들리는/.test(roles[idx]))line+=' 이 자리는 돈이 새거나 마음이 흔들리는 이유를 보여 줘요.';
+      else if(/조심/.test(roles[idx]))line+=' 이 자리는 돈을 지킬 때 조심할 점을 보여 줘요.';
+      else if(/기회|확인/.test(roles[idx]))line+=' 이 자리는 기회가 왔을 때 확인할 것을 보여 줘요.';
+      else if(/행동|타이밍|조언/.test(roles[idx]))line+=' 이 자리는 돈이 모이는 행동과 그 타이밍을 보여 줘요.';
+    }
     if(topicKey==='love'){
       if(/속마음/.test(roles[idx]))line+=' 이 자리는 그 사람 속마음을 보여 주는 자리라, 겉으로 드러난 태도보다 안에 있는 마음을 읽는 쪽이 맞아요.';
       else if(/지금 마음/.test(roles[idx]))line+=' 이 자리는 지금 두 사람 사이에 흐르는 마음의 온도를 보여 줘요.';
@@ -699,12 +724,16 @@ render();
   var style=document.createElement('style');
   style.textContent =
     '#luna-guide,#luna-guide *{touch-action:none!important;-webkit-user-drag:none;user-select:none}' +
-    '#luna-guide{cursor:grab;scale:.8;transform:none!important;transform-origin:bottom right;z-index:30!important;right:10px!important;bottom:calc(6px + env(safe-area-inset-bottom))!important;transition:translate .26s ease-out,opacity .18s ease-out}' +
+    '#luna-guide{cursor:grab;scale:.72;transform:none!important;transform-origin:bottom right;z-index:30!important;right:10px!important;bottom:calc(6px + env(safe-area-inset-bottom))!important;transition:translate .26s ease-out,opacity .18s ease-out}' +
     '#luna-guide[data-dock="peek"],#luna-guide[data-dock="tuck"]{z-index:30!important}' +
     '#luna-guide[data-dock="peek"] .lg-bubble,#luna-guide[data-dock="tuck"] .lg-bubble{opacity:0!important}' +
     '#luna-guide[data-dock="tuck"]{transition:translate .18s ease-in}' +
-    '#luna-guide .lg-pill{display:none!important}' +
-    '#luna-guide .lg-bubble{max-width:132px!important;font-size:11.5px!important;bottom:calc(100% + 6px)!important;pointer-events:none!important;transition:opacity .2s ease-out!important}' +
+    '#luna-guide .lg-pill,#luna-guide .lg-meal{display:none!important}' +
+    '#luna-guide.luna-mini{scale:.52!important}' +
+    '#luna-guide.luna-mini .lg-bubble,#luna-guide.luna-input .lg-bubble,#luna-guide.luna-input .lg-tail{opacity:0!important;visibility:hidden!important}' +
+    '#luna-sheet{max-height:46dvh!important;width:min(92vw,420px)!important;overflow-y:auto!important}' +
+    '#luna-sheet .lg-close,#luna-sheet [data-close]{min-width:44px!important;min-height:44px!important;font-size:20px!important}' +
+    '#luna-guide .lg-bubble{max-width:118px!important;font-size:11px!important;bottom:calc(100% + 6px)!important;pointer-events:none!important;transition:opacity .2s ease-out!important}' +
     '#luna-guide.luna-quiet .lg-bubble{opacity:0!important}' +
     '#luna-guide .lg-q{position:absolute!important;left:50%!important;top:-26px!important;bottom:auto!important;transform:translateX(-50%)!important;z-index:40!important}' +
     '#luna-guide[data-dock="peek"] .lg-tail,#luna-guide[data-dock="tuck"] .lg-tail{opacity:0!important;visibility:hidden!important}' +
@@ -817,7 +846,14 @@ render();
     var petW=base.pet?base.pet.width:90;
     var leftDx=-(innerWidth-petW-20);
     var wantSide=0;
+    var ae=document.activeElement;
+    var typing=ae&&(ae.tagName==='INPUT'||ae.tagName==='TEXTAREA'||ae.isContentEditable);
+    r.classList.toggle('luna-input',!!typing);
+    if(typing)r.classList.add('luna-quiet');
     if(blocked('open',-sideX) && !blocked('open',leftDx-sideX)) wantSide=leftDx;
+    /* 양쪽 다 가리면 작아져서 가장자리로 물러나고 말풍선은 숨깁니다 */
+    var bothBlocked=blocked('open',-sideX)&&blocked('open',leftDx-sideX);
+    r.classList.toggle('luna-mini',!!(bothBlocked||typing));
     if(next!==dock || ns!==shift || wantSide!==sideX){ dock=next; shift=ns; sideX=wantSide; apply(); }
   }
 
@@ -857,6 +893,8 @@ render();
     scheduleDock();
   },{passive:true});
   addEventListener('resize',scheduleDock);
+  document.addEventListener('focusin',function(){var lr=root();if(lr){lr.classList.add('luna-quiet','luna-input');}scheduleDock();});
+  document.addEventListener('focusout',function(){setTimeout(function(){var lr=root();var ae=document.activeElement;if(lr&&!(ae&&(ae.tagName==='INPUT'||ae.tagName==='TEXTAREA'))){lr.classList.remove('luna-input');lr.classList.remove('luna-quiet');}scheduleDock();},120);});
   setInterval(function(){ updateDock(false); },450);
   var wanderDir=-1;
   setInterval(function(){
@@ -865,8 +903,8 @@ render();
     if(drag||now<movingUntil||(manualUntil&&now<manualUntil))return;
     var ae=document.activeElement;
     if(ae&&(ae.tagName==='TEXTAREA'||ae.tagName==='INPUT'))return;
-    var maxLeft=Math.max(0,innerWidth-150);
-    wanderX+=wanderDir*(70+Math.random()*70);
+    var maxLeft=Math.min(120,Math.max(0,innerWidth-220)); /* 가장자리 구간에서만 오갑니다 */
+    wanderX+=wanderDir*(36+Math.random()*36);
     if(wanderX<-maxLeft){wanderX=-maxLeft;wanderDir=1;}
     if(wanderX>=0){wanderX=0;wanderDir=-1;}
     movingUntil=now+1300;
