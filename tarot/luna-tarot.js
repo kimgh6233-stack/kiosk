@@ -216,7 +216,7 @@
     'body.luna-kb #luna-sheet .lg-list,body.luna-kb #luna-sheet .lg-chips,body.luna-kb #luna-sheet .lg-foot{display:none}',
     '#luna-sheet .lg-grab{display:none}',
     '#luna-sheet .lg-head{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding:2px 36px 12px;border-bottom:1px solid rgba(223,189,105,.14)}',
-    '#luna-sheet .lg-head img{width:56px;height:56px;border-radius:50%;object-fit:cover;object-position:50% 18%;background:#0B1220;border:1px solid rgba(223,189,105,.4);flex:none}',
+    '#luna-sheet .lg-head img{width:56px;height:56px;border-radius:50%;object-fit:cover;object-position:50% 18%;background:#0F241D;border:1px solid rgba(223,189,105,.4);flex:none}',
     '#luna-sheet .lg-k{margin:0;font-size:9.5px;letter-spacing:.28em;color:rgba(223,189,105,.75)}',
     '#luna-sheet .lg-t{margin:2px 0 0;font-family:Hahmlet,serif;font-size:18px;color:#F4EFE2;letter-spacing:.01em}',
     '#luna-sheet .lg-x{position:absolute;right:0;top:0;width:32px;height:32px;flex:none;border:1px solid rgba(255,255,255,.14);border-radius:50%;background:transparent;color:#B9BFCC;font-size:14px;line-height:1;cursor:pointer}',
