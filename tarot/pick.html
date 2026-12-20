@@ -207,7 +207,9 @@ var grid=document.getElementById('grid'),statusEl=document.getElementById('statu
 for(var i=1;i<=10;i++)(function(i){
   var b=document.createElement('button');b.className='card';b.type='button';b.dataset.n=i;
   b.setAttribute('aria-pressed','false');b.setAttribute('aria-label',i+'번 카드 뒷면');
-  var front='<img src="'+pickImg(i)+'" alt="'+NAMES[i]+'">';
+  /* 2026-12-21: 카드 앞면 그림 10장(약 850KB)을 처음부터 다 받지 않고
+     사용자가 그 카드를 고를 때만 그 한 장을 받습니다(카드 뒤집기 전 미리 받기 시작). */
+  var front='<img data-front="'+pickImg(i)+'" alt="'+NAMES[i]+'" decoding="async">';
   b.innerHTML='<span class="flip"><span class="face back"><img src="cards/back.jpg" alt=""></span><span class="face front">'+front+'</span></span><span class="num">'+i+'</span><span class="order"></span>';
   b.onclick=function(){
     if(locked)return;
@@ -215,6 +217,8 @@ for(var i=1;i<=10;i++)(function(i){
     if(at>=0){picked.splice(at,1);if(pendingFlip[i])lunaBusyUntil=0;delete pendingFlip[i];}
     else if(picked.length<need){
       picked.push(i);
+      var fi=b.querySelector('.face.front img[data-front]');
+      if(fi){fi.src=fi.getAttribute('data-front');fi.removeAttribute('data-front');}
       /* 루나는 한 번에 한 장만 열러 갑니다.
          먼저 누른 카드로 가는 동안 다른 카드를 눌러도 그곳으로 가지 않고,
          그 카드들은 바로 열립니다. 첫 카드를 연 뒤 새로 누르는 카드가 있으면
@@ -244,7 +248,7 @@ function render(){
   statusEl.textContent=picked.length+' / '+need+'장 골랐어요'+(picked.length?' · 고른 순서: '+picked.join(', '):'');
   revealSec.hidden=!picked.length;
   reveal.innerHTML=picked.map(function(n,idx){
-    var front='<img src="'+pickImg(n)+'" alt="'+NAMES[n]+'">';
+    var front='<img src="'+pickImg(n)+'" alt="'+NAMES[n]+'" decoding="async">';
     return '<figure>'+front+'<figcaption>'+(idx+1)+'번째 · <b>'+n+'번 '+NAMES[n]+'</b></figcaption></figure>';
   }).join('');
   var question=q.value.trim(),mail=email.value.trim(),mailOptional=!!(codeMeta&&codeMeta.emailOptional),mailOk=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)||(mailOptional&&!mail),ready=question&&picked.length===need&&mailOk&&codeOk(code.value);
@@ -710,7 +714,8 @@ mailDraft.onclick=function(){
 })();
 render();
 </script>
-<script src="luna-tarot.js?v=20261220e-luna-watchdog" defer></script>
+<script>window.__lunaLoading=true;</script>
+<script src="luna-tarot.js?v=20261220e-luna-watchdog" defer onload="window.__lunaLoading=false" onerror="window.__lunaLoading=false;window.__lunaLoadFailed=true"></script>
 <script>
 /* 이 화면에서만: 루나가 카드·글자·입력 칸을 가리지 않게 아래쪽 가장자리에 상주하고,
    가릴 것이 있으면 버튼 바 뒤로 물러납니다(peek → tuck).
@@ -929,9 +934,13 @@ render();
   function rescue(){
     var r=document.getElementById('luna-guide');
     if(!r){
-      if(tries<3){ tries++; window.__lunaGuideLoaded=false;
+      /* 2026-12-21: 루나 스크립트가 아직 받는 중이면 같은 파일을 또 받지 않습니다.
+         LTE에서 309KB를 여러 번 받아 로딩이 느려지던 문제를 막습니다. */
+      if(window.__lunaLoading) return;
+      if(tries<3){ tries++; window.__lunaLoading=true; window.__lunaGuideLoaded=false;
         var s=document.createElement('script');
         s.src='luna-tarot.js?v=20261220e-luna-watchdog-'+tries;
+        s.onload=s.onerror=function(){ window.__lunaLoading=false; };
         document.body.appendChild(s);
       }
       return;
