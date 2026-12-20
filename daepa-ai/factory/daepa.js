@@ -180,7 +180,18 @@
     "100%{opacity:0;transform:translate(-50%,-8px) scale(.16)}}" +
     ".ai.eating .crumb{animation:crumbUp 1.5s ease-out forwards}" +
     ".crumb{position:absolute;left:50%;bottom:22%;font-size:11px;opacity:0;pointer-events:none}" +
-    "@keyframes crumbUp{0%{opacity:0;transform:translate(-50%,0) scale(.6)}30%{opacity:.95}100%{opacity:0;transform:translate(calc(-50% + 14px),-26px) scale(.9)}}";
+    "@keyframes crumbUp{0%{opacity:0;transform:translate(-50%,0) scale(.6)}30%{opacity:.95}100%{opacity:0;transform:translate(calc(-50% + 14px),-26px) scale(.9)}}" +
+    // v20261220: 행동 전 카운트다운 게이트. 3초→2초→1초 칩 + 하려는 일 + [지금 취소] 버튼
+    ".gate{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translate(-50%,4px);opacity:0;visibility:hidden;pointer-events:none;display:flex;align-items:center;gap:6px;" +
+    "background:#FFFDF8;color:#22302A;font:700 12.5px/1.3 -apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;padding:6px 6px 6px 10px;border-radius:999px;" +
+    "box-shadow:0 5px 18px rgba(217,119,91,.28),0 0 0 1.5px rgba(217,119,91,.55);white-space:nowrap;z-index:6;transition:opacity .18s ease-out,transform .18s ease-out;max-width:88vw}" +
+    ".gate.on{opacity:1;visibility:visible;transform:translate(-50%,0);pointer-events:auto}" +
+    ".gate .chip{display:inline-block;min-width:34px;text-align:center;padding:2px 8px;border-radius:999px;background:#D9775B;color:#fff;font-weight:800;font-size:12px}" +
+    ".gate .lbl{max-width:46vw;overflow:hidden;text-overflow:ellipsis}" +
+    ".gate .go{pointer-events:auto;border:0;border-radius:999px;padding:6px 11px;background:#C7502F;color:#fff;font:800 12px/1.15 -apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent}" +
+    ".gate .go:active{transform:scale(.95)}" +
+    ".ai.gating .bubble{opacity:0!important}" +
+    ".gate:after{content:'';position:absolute;left:50%;top:100%;margin-left:-5px;border:5px solid transparent;border-top-color:#FFFDF8}";
 
   function el(tag, cls) { var e = document.createElement(tag); if (cls) e.className = cls; return e; }
 
@@ -237,9 +248,20 @@
     fig.appendChild(shadow); fig.appendChild(ring); fig.appendChild(tail); fig.appendChild(img);
     ai.appendChild(fig); ai.appendChild(bubble); ai.appendChild(fx); ai.appendChild(burst);
     ai.appendChild(meal); ai.appendChild(zz); ai.appendChild(bowl); ai.appendChild(crumb);
+    // v20261220: 행동 전 카운트다운 + 지금 취소 게이트 (그림자 DOM 안)
+    var gate = el("div", "gate"); gate.setAttribute("role", "status");
+    var gateChip = el("span", "chip"); gateChip.textContent = "3초";
+    var gateLbl = el("span", "lbl");
+    var gateBtn = el("button", "go"); gateBtn.type = "button"; gateBtn.textContent = "지금 취소";
+    gate.appendChild(gateChip); gate.appendChild(gateLbl); gate.appendChild(gateBtn);
+    ai.appendChild(gate);
+    gateBtn.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
+    gateBtn.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); if (self._gateCancel) self._gateCancel(); });
+    gate.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
+    this.gateEl = gate; this.gateChip = gateChip; this.gateLbl = gateLbl; this.gateBtn = gateBtn; this._gateOn = false; this._gateCancel = null; this._gateT = null;
     root.appendChild(ai);
     (this.box || document.body).appendChild(host);
-    this.host = host; this.ai = ai; this.fig = fig; this.img = img; this.tail = tail; this.bubble = bubble; this.shadowEl = shadow;
+    this.host = host; host.__daepa = this; this.ai = ai; this.fig = fig; this.img = img; this.tail = tail; this.bubble = bubble; this.shadowEl = shadow;
     this.fx = fx; this.mealBtn = meal; this.zzEl = zz; this.bowlEl = bowl;
     this._born = now(); this._acts = []; this._resting = false; this._mealOn = false;
     this._tapTimer = 0; this._lastTap = 0; this._str = null; this._strokeAt = 0;
@@ -276,7 +298,7 @@
     // 터치: 이 대파 AI를 누르면 한 번/두 번 판단, 화면 아무 곳 터치는 1분 타이머 초기화 + 혼잣말 중단
     //       누른 채나 손가락으로 좌우로 문지르면 '쓰담'으로 보고 좋아한다.
     ai.addEventListener("pointerdown", function (e) {
-      if (e.target === meal) return;
+      if (e.target === meal || e.target === gate || (gate.contains && gate.contains(e.target))) return;
       e.stopPropagation(); self.touched();
       var t = now();
       try { if (ai.setPointerCapture) ai.setPointerCapture(e.pointerId); } catch (e1) {}
@@ -305,7 +327,7 @@
     ai.addEventListener("pointerleave", function (e) { if (!self._str || !self._str.down) endStroke(); });
     // 손가락: 브라우저가 스크롤로 가져가도(pointercancel) 문지름을 놓치지 않게 touchmove로도 센다
     ai.addEventListener("touchstart", function (e) {
-      if (e.target === meal || !e.touches || !e.touches[0]) return;
+      if (e.target === meal || (gate.contains && gate.contains(e.target)) || !e.touches || !e.touches[0]) return;
       var x = e.touches[0].clientX;
       if (!self._str || !self._str.down) self._str = { x: x, lx: x, ly: e.touches[0].clientY, travel: 0, vy: 0, dir: 0, turns: 0, down: true, touch: true, done: false, t0: now() };
     }, { passive: true });
@@ -421,6 +443,9 @@
   Daepa.prototype.say = function (text, ms, kind) {
     if (!text) return;
     kind = kind || "user";
+    if (this._gateOn) {   // v20261220: 카운트다운 중에는 다른 말풍선으로 덮지 않는다
+      if (kind !== "user" || !/^취소했어요/.test(String(text))) return;
+    }
     if (kind !== "user" && (this.s.state === "listen" || this.s.state === "sit")) return;   // 질문 기다리는 중·앉아서 쉬는 중에는 혼잣말 금지
     clearTimeout(this._bt); this._bt = null;
     var b = this.bubble; b.textContent = text; b.style.marginLeft = "0px";
@@ -821,14 +846,7 @@
         r.onresult = function (e) {
           heard = true; var t = (e.results[0][0].transcript || "").trim(); if (!t) return;
           window.dispatchEvent(new CustomEvent("daepa:heard", { detail: { id: self.def.id, name: self.def.name, text: t } }));
-          // 고유번호는 보여 주지 않는다 (서버 통제실에서만 관리)
-          if (/번호|고유|아이디|ID/i.test(t)) { self.say("고유번호는 서버 통제실에서만 관리해요", 3200, "user"); setTimeout(function () { self.stopListen(); }, 1800); return; }
-          if (/발바닥/.test(t)) { self.showSole(); return; }
-          if (/밥|배고|식사|간식|먹을래|먹을까/.test(t)) { self.offerMeal(true); setTimeout(function () { self.stopListen(); }, 1600); return; }
-          if (/오늘의\s?한마디|명언|글귀|위로/.test(t)) { self.sayQuote(); setTimeout(function () { self.stopListen(); }, 1600); return; }
-          if (/졸려|졸리|하품|피곤|쉬었다|쉬어 가/.test(t)) { self.tire(); setTimeout(function () { self.stopListen(); }, 1600); return; }
-          if (/도와|도움/.test(t)) { self.say(VOICE_TEXT["도움"], 3000, "user"); }
-          else self.answerFromPage(t);
+          self.heard(t);
           setTimeout(function () { self.stopListen(); }, 1800);
         };
         r.onerror = function () {}; r.start();
@@ -850,14 +868,136 @@
         if (hit) break;
       }
     } catch (e) {}
+    var self = this;
     if (hit) {
-      try { hit.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" }); } catch (e) {}
-      this.say("‘" + hitText.slice(0, 16) + "’ 쪽으로 왔어요", 3000, "user");
-      this.s.face = "happy";
-      var self = this; setTimeout(function () { if (self.s.state !== "listen" && self.s.face === "happy") { self.s.face = null; self.render(); } }, 1800);
+      // v20261220: 화면을 옮기기 전에 3→2→1 카운트다운, [지금 취소]를 누르면 안 옮긴다.
+      this.gate("‘" + hitText.slice(0, 12) + "’ 쪽으로 이동할게요", 2200, function (ok) {
+        if (!ok) return;
+        try { hit.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" }); } catch (e) {}
+        self.say("‘" + hitText.slice(0, 16) + "’ 쪽으로 왔어요", 3000, "user");
+        self.s.state = "rest"; self.s.face = "happy"; self.s.until = now() + 1500; self.render();
+        setTimeout(function () { if (self.s.state !== "listen" && self.s.face === "happy") { self.s.face = null; self.render(); } }, 1800);
+      });
     } else {
       this.say("“" + t.slice(0, 18) + "” 알겠어요", 3200, "user");
     }
+  };
+
+  // ---------- v20261220: 행동 전 카운트다운(3→2→1) + [지금 취소] ----------
+  // gate(label, ms, done): 무엇을 할지 보여 주고 카운트다운 뒤 done(true). [지금 취소]·새 동작이면 done(false).
+  Daepa.prototype.gate = function (label, ms, done) {
+    var self = this, s = this.s;
+    if (this._gateOn) this.cancelGate(true);   // 앞 카운트다운은 조용히 접는다
+    ms = ms || 2400;
+    var steps = ms >= 2000 ? [3, 2, 1] : [2, 1];
+    var stepMs = Math.max(420, Math.round(ms / steps.length));
+    var i = 0, finished = false;
+    var token = (this._gateSeq = (this._gateSeq || 0) + 1);
+    this._gateOn = true;
+    s.tx = s.ty = null; s.vx = s.vy = 0; s.state = "listen"; s.facing = s.want = "front"; s.face = "listen";
+    this.ai.classList.add("gating"); this.render();
+    this.gateLbl.textContent = label; this.gateEl.classList.add("on");
+    this.gateBtn.textContent = "지금 취소";
+    var paint = function () { self.gateChip.textContent = steps[i] + "초"; };
+    paint();
+    var closeGate = function () {
+      clearTimeout(self._gateT); self._gateT = null;
+      self._gateOn = false; self._gateCancel = null;
+      self.gateEl.classList.remove("on"); self.ai.classList.remove("gating");
+    };
+    var finish = function (ok) {
+      if (finished) return; finished = true;
+      closeGate();
+      if (ok) {
+        countdownPass = now() + 6000;
+        done(true);
+      } else {
+        s.state = "rest"; s.face = null; s.until = now() + 900; self.render();
+        done(false);
+      }
+    };
+    this._gateCancel = function () {
+      if (finished) return;
+      finished = true;
+      closeGate();
+      s.state = "rest"; s.face = null; s.until = now() + 900; self.render();
+      self.say("취소했어요. 아무것도 하지 않았어요.", 2400, "user");
+      if (done) done(false);
+      self._gateCancelled = (self._gateCancelled || 0) + 1;
+    };
+    var tick = function () {
+      if (finished || token !== self._gateSeq) return;
+      i += 1;
+      if (i >= steps.length) { finish(true); return; }
+      paint();
+      self._gateT = setTimeout(tick, stepMs);
+    };
+    this._gateT = setTimeout(tick, stepMs);
+  };
+  Daepa.prototype.cancelGate = function (quiet) {
+    if (!this._gateOn) return;
+    clearTimeout(this._gateT); this._gateT = null;
+    this._gateSeq = (this._gateSeq || 0) + 1;
+    this._gateOn = false; this._gateCancel = null;
+    this.gateEl.classList.remove("on"); this.ai.classList.remove("gating");
+    if (!quiet) { this.s.state = "rest"; this.s.until = now() + 900; this.render(); }
+  };
+  var countdownPass = 0;   // 방금 카운트다운을 통과한 한 번의 열기/실행은 두 번 묻지 않는다
+
+  // v20261220: 들은 말 처리(음성 인식 onresult에서 부름). 페이지 밖에서도 host.__daepa.heard("...")로 부를 수 있다.
+  Daepa.prototype.heard = function (t) {
+    var self = this;
+    t = String(t == null ? "" : t).trim();
+    if (!t) return;
+    if (this._gateOn) this.cancelGate(true);   // 새 말이 오면 앞 카운트다운은 멈춘다
+    // 고유번호는 보여 주지 않는다 (서버 통제실에서만 관리)
+    if (/번호|고유|아이디|ID/i.test(t)) { this.say("고유번호는 서버 통제실에서만 관리해요", 3200, "user"); return; }
+    if (/발바닥/.test(t)) { this.showSole(); return; }
+    if (/밥|배고|식사|간식|먹을래|먹을까/.test(t)) { this.offerMeal(true); return; }
+    if (/오늘의\s?한마디|명언|글귀|위로/.test(t)) { this.sayQuote(); return; }
+    if (/졸려|졸리|하품|피곤|쉬었다|쉬어 가/.test(t)) { this.tire(); return; }
+    if (/도와|도움/.test(t)) { this.say(VOICE_TEXT["도움"], 3000, "user"); return; }
+    if (this.answerLive(t)) return;   // v20261220: 가게 영업시간 질문(웹사이트 안내 범위)
+    this.answerFromPage(t);
+  };
+
+  // ---------- v20261220: 가게 영업시간 질문 (웹사이트 파견용 대파AI의 화면 안내 범위) ----------
+  // 이 웹페이지는 다른 앱·지도 화면을 볼 수 없고 실시간 영업시간의 무료 데이터도 없다.
+  // 그래서 지어내지 않고: 가게 이름이 함께 있으면 네이버 지도 검색을 (카운트다운 뒤) 새 탭으로 열어 주고,
+  // 이름이 없으면 같이 말해 달라고 안내한다. 버스·지하철·앱 열기·타이머 같은 동치미 앱 전용 개인 기기 기능은 넣지 않는다.
+  Daepa.prototype.answerLive = function (raw) {
+    var self = this;
+    var t = String(raw || "").replace(/\s+/g, " ").trim();
+    var openAfterGate = function (label, url) {
+      self.gate(label, 2400, function (ok) {
+        if (!ok) return;
+        self.s.state = "rest"; self.until = now() + 800; self.face = null; self.render();
+        var w = null;
+        try { w = window.open(url, "_blank"); if (w) { try { w.opener = null; } catch (e1) {} } } catch (e) { w = null; }
+        if (!w) {
+          self.say("새 탭이 막혔어요. 브라우저 설정에서 팝업을 허용해 주세요.", 3600, "user");
+        } else {
+          self.say("새 탭에서 찾아볼게요", 2600, "user");
+        }
+      });
+    };
+    var hoursWord = /(몇\s*시(?:에|까지)?\s*(?:닫|문\s*닫|영업|끝나|오픈|열|해)|영업\s*시간|오픈\s*시간|닫는\s*시간|여는\s*시간|몇\s*시부터\s*몇\s*시)/.test(t);
+    if (hoursWord) {
+      var name = t.replace(/(?:저|이|그|여기|거기)\s*가게/g, " ")
+        .replace(/(?:몇\s*시(?:에|까지)?\s*(?:닫(?:아|아요|나요|는지|지)?|문\s*닫(?:아|아요|나요|지)?|영업\s*(?:해|하나요|하나|시간|끝|종료)|끝나(?:요|나요|는지|지)?)|오픈\s*(?:해|하나요|하나|시간)|여는\s*시간|닫는\s*시간|영업\s*시간|오픈\s*시간)(?:\s*(?:이|은|는))?(?:\s*(?:몇\s*시(?:야|예요|에요|까지야|까지예요)?))?/g, " ")
+        .replace(/(?:알려\s*줘|알려\s*주세요|알려|뭐야|뭐예요|있어|있어요|해줘|해\s*주세요|까지야|까지예요|인가요|이야|예요|에요)/g, " ")
+        .replace(/[?!~.,]/g, " ").replace(/\s+/g, " ").trim();
+      var generic = /^(?:가게|저기|거기|여기|그곳|저곳|앞|눈앞|화면|쪽)?$/.test(name.replace(/\s/g, ""));
+      if (generic) {
+        this.say("어느 가게인지 이름을 같이 말해 주세요. 예: \"스타벅스 강남점 몇 시에 닫아?\"\n다른 앱 화면은 제가 볼 수 없어서 \"저 가게\"만으로는 찾을 수 없어요.", 6200, "user");
+        return true;
+      }
+      name = name.slice(0, 40);
+      this.say(name + " 영업시간은 가게마다 달라서 제가 미리 확인해 두진 못했어요.\n네이버 지도에서 찾아 드릴게요.", 3000, "user");
+      setTimeout(function () { openAfterGate(name + " 영업시간 찾아볼게요", "https://map.naver.com/p/search/" + encodeURIComponent(name + " 영업시간")); }, 1100);
+      return true;
+    }
+    return false;
   };
 
   Daepa.prototype.stopListen = function () {

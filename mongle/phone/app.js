@@ -2837,8 +2837,10 @@ function findOnScreen(name) {
   }
   const els = [...document.querySelectorAll('#folder-grid .folder-item, #default-home button')];
   for (const el of els) {
-    const label = (el.getAttribute('aria-label') || el.getAttribute('data-default-app') || el.textContent || '').trim();
-    if (!label || label === '자리') continue;
+    // v191: 기본 홈 화면 자리표시 타일은 aria-label이 '자리'라서 data-default-app(카카오톡 등) 이름을 쓴다.
+    const aria = (el.getAttribute('aria-label') || '').trim();
+    const label = (aria && aria !== '자리' ? aria : (el.getAttribute('data-default-app') || el.textContent || aria)).trim();
+    if (!label) continue;
     const hit = normName(label) === normName(target)
       || aliasesOf(label).includes(normName(target))
       || aliasesOf(target).includes(normName(label));
@@ -2861,6 +2863,9 @@ async function markOnScreen(name) {
     say(`지금 동치미 화면에서는 '${name}'을 찾지 못했어요.\n다른 앱 안쪽 화면은 제가 볼 수 없어요. 홈 화면 사진을 넣거나 아이콘을 한 번 알려 주시면 다음부터 표시할 수 있어요.`, { ms: 6500, speak: false });
     return;
   }
+  // v191: 표시하기 전에 3→2→1 카운트다운, [지금 취소]로 멈출 수 있다.
+  const okMark = await countdownGate(`${found.name}에 동그라미로 표시할게요`, { ms: 1800 });
+  if (!okMark) return;
   setFace('happy', 1800);
   showRing(found.pt, found.r);
   ripple(found.pt.x, found.pt.y);
@@ -2884,13 +2889,13 @@ function savePlaceByVoice(rawLabel) {
     st.busy = false;
     setFace('happy', 2000);
     say(pos
-      ? `${label}을 저장했어요. 내 위치도 함께 표시해 뒀어요. 이 기기 안에만 저장돼요.`
-      : `${label}을 저장했어요. 위치는 확인 안 됨이라 이름만 저장했어요. 이 기기 안에만 저장돼요.`, { ms: 5500, speak: false });
+      ? `${josa(label, '을', '를')} 저장했어요. 내 위치도 함께 표시해 뒀어요. 이 기기 안에만 저장돼요.`
+      : `${josa(label, '을', '를')} 저장했어요. 위치는 확인 안 됨이라 이름만 저장했어요. 이 기기 안에만 저장돼요.`, { ms: 5500, speak: false });
     resolveSave();
   };
   if (!navigator.geolocation) { finish(null); return; }
   setFace('think');
-  say(`${label}을 저장할게요. 위치를 확인 중이에요.`, { ms: 3500, speak: false });
+  say(`${josa(label, '을', '를')} 저장할게요. 위치를 확인 중이에요.`, { ms: 3500, speak: false });
   navigator.geolocation.getCurrentPosition(finish, () => finish(null),
     { enableHighAccuracy: false, timeout: 6000, maximumAge: 60000 });
   setTimeout(() => finish(null), 6500);   // v190: 콜백이 안 오면 이름만 저장하고 다음 일로 넘어간다
@@ -2909,6 +2914,150 @@ function showSavedPlaces() {
     } })).concat([{ label: '닫기', run: () => hideBubble() }]),
   });
 }
+// ---------- v191: 행동 전 카운트다운(3→2→1) + [지금 취소] ----------
+// 말·글 명령으로 앱 열기·이동·표시·실행을 하기 직전에, 무엇을 하려는지 보여 주고 카운트다운 뒤 실행한다.
+// 금융·결제·비밀번호 폴더에서는 기존 안전 규칙대로 말풍선을 띄우지 않고 바로 통과한다(대신 누르지 않음).
+let countGateSeq = 0;
+let goPassUntil = 0;   // 방금 카운트다운을 통과한 한 번의 동작(같은 흐름의 뒤따르는 go/tryOpen)은 다시 묻지 않는다
+function markCountdownPass() { goPassUntil = Date.now() + 6000; }
+function consumeCountdownPass() { if (goPassUntil && Date.now() <= goPassUntil) { goPassUntil = 0; return true; } return false; }
+function describeActionLabel(url) {
+  try {
+    const u = String(url || '');
+    if (/^kakaotalk:/i.test(u)) return '카카오톡을 열게요';
+    if (/^shortcuts:\/\/run-shortcut/i.test(u)) { const m = u.match(/name=([^&]+)/); return `${m ? decodeURIComponent(m[1]) : '단축어'} 단축어를 실행할게요`; }
+    if (/youtube|youtu\.be/i.test(u)) return '유튜브를 열게요';
+    if (/instagram/i.test(u)) return '인스타그램을 열게요';
+    if (/map\.naver\.com\/p\/search\//.test(u)) { const q = decodeURIComponent(u.split('/p/search/')[1].split(/[?#]/)[0] || ''); return `네이버 지도에서 '${q.slice(0, 24)}' 찾아볼게요`; }
+    if (/^https?:\/\/m\.map\.naver\.com\/bus\//.test(u)) return '네이버 버스에서 도착 정보를 열게요';
+    if (/map\.naver\.com|maps\.apple\.com/.test(u)) return '지도를 열게요';
+    if (/search\.naver\.com|search\.daum\.net|google\.[^/]+\/search/.test(u)) { const m = u.match(/[?&](?:query|q)=([^&]+)/); return `'${decodeURIComponent(m ? (m[1] || '') : '').slice(0, 24)}' 검색할게요`; }
+    if (/^https?:\/\//i.test(u)) { const h = (u.match(/^https?:\/\/([^/]+)/i) || [])[1] || ''; return `${h.replace(/^www\./, '')} 페이지를 열게요`; }
+    if (/^[a-z][a-z0-9+.-]*:/i.test(u)) { const sc = u.split(':')[0]; return `${sc === 'tel' ? '전화' : sc === 'sms' ? '문자' : sc === 'shortcuts' ? '단축어' : '앱'}을 열게요`; }
+  } catch { /* 무시 */ }
+  return '앱을 열게요';
+}
+function countdownGate(label, { ms = 2400 } = {}) {
+  return new Promise((resolve) => {
+    try { if (sensitiveFolderOpen()) { resolve(true); return; } } catch { /* 초기화 전이면 통과 */ }
+    const myGate = ++countGateSeq, myCmd = cmdSeq;
+    const wasBusy = st.busy;
+    const steps = ms >= 2000 ? [3, 2, 1] : [2, 1];
+    const stepMs = Math.max(420, Math.round(ms / steps.length));
+    let i = 0, done = false, timer = null;
+    const stop = (ok, byUser) => {
+      if (done) return; done = true; clearTimeout(timer);
+      bubble.classList.remove('counting');
+      if (ok) { st.busy = wasBusy; hideBubble(); clearTimeout(hintTimer); resolve(true); return; }
+      if (!byUser) { resolve(false); return; }   // 새 명령·새 카운트다운으로 조용히 멈춤
+      // [지금 취소]: 하던 일과 뒤에 이어질 순서 실행까지 모두 멈춘다.
+      cmdSeq += 1; flowSeq += 1; iconTapSeq += 1;
+      st.busy = false;
+      hideBubble(); setFace('idle');
+      say('취소했어요. 아무것도 하지 않았어요.', { ms: 2200, speak: false });
+      resolve(false);
+    };
+    const paint = () => {
+      bubbleText.textContent = '';
+      const chip = document.createElement('span');
+      chip.className = 'count-chip'; chip.textContent = `${steps[i]}초`;
+      bubbleText.appendChild(chip);
+      bubbleText.appendChild(document.createTextNode(` 뒤에 ${label}\n지금 취소를 누르면 멈춰요`));
+    };
+    st.busy = true;
+    setFace('listen', Math.max(ms, 900));
+    say(`3초 뒤에 ${label}\n지금 취소를 누르면 멈춰요`, { ms: 0, speak: false, actions: [{ label: '지금 취소', primary: true, run: () => stop(false, true) }] });
+    bubble.classList.add('counting');
+    paint();
+    const tick = () => {
+      if (done) return;
+      if (myGate !== countGateSeq || myCmd !== cmdSeq) { stop(false, false); return; }   // 새 명령이 오면 조용히 멈춘다
+      i += 1;
+      if (i >= steps.length) { stop(true); return; }
+      paint();
+      timer = setTimeout(tick, stepMs);
+    };
+    timer = setTimeout(tick, stepMs);
+  });
+}
+
+// ---------- v191: 영업시간·막차·버스 소요 시간 질문 ----------
+// 휴대폰 웹앱은 다른 앱 안쪽 화면(지도·가게 정보)을 볼 수 없고 실시간 영업시간·도착 시각의 무료 데이터도 없다.
+// 그래서 지어내지 않고: 이름이 있으면 네이버 지도·검색으로 (카운트다운 뒤) 연결하고, 이름이 없으면 이름을 같이 말해 달라고 안내한다.
+function parseLiveQuestion(text) {
+  const t = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!t) return null;
+  const hasHoursWord = /(몇\s*시(?:에|까지)?\s*(?:닫|문\s*닫|영업|끝나|오픈|열|해)|영업\s*시간|오픈\s*시간|닫는\s*시간|여는\s*시간|몇\s*시부터\s*몇\s*시)/.test(t);
+  if (hasHoursWord) {
+    if (/역|지하철|전철/.test(t)) {
+      const stn = (t.match(/([가-힣A-Za-z0-9]{1,12}역)/) || [])[1] || '';
+      return { kind: 'station_hours', station: stn && !/^(?:저|이|그|여기|거기)$/.test(stn) ? stn : '' };
+    }
+    let name = t.replace(/(?:저|이|그|여기|거기)\s*가게/g, ' ')
+      .replace(/(?:몇\s*시(?:에|까지)?\s*(?:닫(?:아|아요|나요|는지|지)?|문\s*닫(?:아|아요|나요|지)?|영업\s*(?:해|하나요|하나|시간|끝|종료)|끝나(?:요|나요|는지|지)?)|오픈\s*(?:해|하나요|하나|시간)|여는\s*시간|닫는\s*시간|영업\s*시간|오픈\s*시간)(?:\s*(?:이|은|는))?(?:\s*(?:몇\s*시(?:야|예요|에요|까지야|까지예요)?))?/g, ' ')
+      .replace(/(?:알려\s*줘|알려\s*주세요|알려|뭐야|뭐예요|있어|있어요|해줘|해\s*주세요|까지야|까지예요|인가요|이야|예요|에요)/g, ' ')
+      .replace(/[?!~.,]/g, ' ').replace(/\s+/g, ' ').trim();
+    const generic = /^(?:가게|저기|거기|여기|그곳|저곳|앞|눈앞|화면|쪽)?$/.test(name.replace(/\s/g, ''));
+    return { kind: 'hours', place: generic ? '' : name.slice(0, 40) };
+  }
+  if (/(막차|첫차|첫\s*차|마지막\s*차|몇\s*시까지\s*(?:운행|타|있어))/.test(t)) {
+    const stn = (t.match(/([가-힣A-Za-z0-9]{1,12}역)/) || [])[1] || '';
+    return { kind: 'station_hours', station: stn || '' };
+  }
+  if (/버스/.test(t) && /(타면|타고|타서|도착|얼마나|걸려|소요)/.test(t) && /(몇\s*시|얼마나|몇\s*분|도착|걸려|소요)/.test(t)) {
+    const noM = t.match(/(?:^|[^0-9A-Za-z])((?:[A-Za-z])?[0-9]{3,4}(?:-[0-9]{1,2})?|[가-힣]{2,4}[0-9]{1,2})\s*번?/);
+    const dm = t.match(/(?:타면|타고|타서)\s*(?:서)?\s*([가-힣A-Za-z0-9]{2,16}?)\s*(?:엔|에는|에|으로|로|까지)?\s*(?:몇\s*시|얼마나|몇\s*분|도착|걸려|소요)/)
+      || t.match(/([가-힣A-Za-z0-9]{2,16}?)\s*(?:엔|에는|에|으로|로|까지)\s*(?:몇\s*시|얼마나|몇\s*분|도착|걸려|소요)/);
+    let dest = dm ? dm[1].replace(/^(?:이|그|저)\s*/, '').trim() : '';
+    if (/^(?:어디|어디쯤|여기|거기|저기)$/.test(dest)) dest = '';
+    return { kind: 'bus_time', no: noM ? noM[1] : '', dest };
+  }
+  return null;
+}
+async function answerLiveQuestion(q) {
+  setFace('think', 2000);
+  if (q.kind === 'hours') {
+    if (!q.place) {
+      st.busy = false;
+      say('어느 가게인지 이름을 같이 말해 주세요.\n예: "스타벅스 강남점 몇 시에 닫아?"\n휴대폰 밖 다른 앱 화면은 제가 볼 수 없어서 "저 가게"만으로는 찾을 수 없어요.', {
+        ms: 7000, speak: false,
+        actions: [
+          { label: '네이버 지도 열기', primary: true, run: () => { hideBubble(); st.busy = false; go('https://map.naver.com/'); } },
+          { label: '닫기', run: () => { hideBubble(); st.busy = false; } },
+        ],
+      });
+      return;
+    }
+    say(`${q.place} 영업시간은 가게마다 달라서 제가 미리 확인해 두진 못했어요.\n네이버 지도에서 '${q.place} 영업시간'을 찾아 드릴게요.`, { ms: 2600, speak: false });
+    await wait(700);
+    st.busy = false;
+    go(`https://map.naver.com/p/search/${encodeURIComponent(q.place + ' 영업시간')}`);
+    return;
+  }
+  if (q.kind === 'station_hours') {
+    const stn = q.station || TRANSIT_STATION;
+    say(`${stn} 막차·운행 시간은 노선과 방향마다 달라서 제가 미리 알진 못했어요.\n네이버에서 '${stn} 막차 시간'을 찾아 드릴게요.`, { ms: 2600, speak: false });
+    await wait(700);
+    st.busy = false;
+    go(searchUrl('naver', `${stn} 막차 시간`));
+    return;
+  }
+  if (q.kind === 'bus_time') {
+    if (!q.no || !q.dest) {
+      const miss = !q.no && !q.dest ? '버스 번호와 내릴 곳을' : (!q.no ? '버스 번호를' : '내릴 곳을');
+      st.busy = false;
+      say(`${miss} 같이 말해 주세요.\n예: "5627번 버스 타고 강남역 몇 시에 도착해?"\n실시간 도착·소요 시간은 제 화면에서 직접 볼 수 없어서, 번호를 알려 주시면 찾아 드릴게요.`, { ms: 7000, speak: false });
+      return;
+    }
+    say(`${q.no}번 버스로 ${q.dest}까지 몇 시에 도착하는지는 실시간 교통 정보가 필요해서 제가 직접 계산하진 못해요.\n네이버에서 찾아 드릴게요.`, { ms: 2800, speak: false });
+    await wait(700);
+    st.busy = false;
+    go(searchUrl('naver', `${q.no}번 버스 ${q.dest} 소요시간`));
+    return;
+  }
+  st.busy = false;
+}
+
 // 여러 일을 한 번에 말하면 나눠서 순서대로 한다. 앱을 여는 일은 화면이 바뀌므로 마지막에 한다.
 // v188: "타이머 맞추고 카톡 열어줘"처럼 동사 어미 '고'로 이어진 말도 나눈다.
 function splitCompound(text) {
@@ -3001,6 +3150,17 @@ async function handle(text, opts = {}) {
     if (/내\s*위치.*(표시|보여|어디|저장)/.test(text)) { await savePlaceByVoice('내 위치'); return; }
     const markMatch = text.match(/^(.+?)\s*(?:에)?\s*(?:동그라미\s*(?:쳐|표시해)\s*줘|표시해\s*줘|어디\s*(?:있어|야)\??)$/);
     if (markMatch) { await markOnScreen(markMatch[1].replace(/(앱|어플)$/, '').trim()); return; }
+    // v191: "카톡 찾아줘"처럼 화면에 있는 아이콘을 찾아 달라고 하면 검색으로 보내지 않고 그 자리에 동그라미로 표시한다.
+    const findMatch = text.match(/^(.+?)\s*(?:을|를|이|가)?\s*(?:찾아\s*줘|찾아\s*봐|찾아\s*주세요|찾아)$/);
+    if (findMatch) {
+      const nm = findMatch[1].trim();
+      if (findOnScreen(nm)) { await markOnScreen(nm.replace(/(앱|어플)$/, '').trim()); return; }
+    }
+  }
+  // v191: 영업시간·막차·버스 소요 시간 질문. 실시간 정보는 지어내지 않고, 이름이 있으면 네이버 지도·검색으로 (카운트다운 뒤) 연결한다.
+  if (!isNegatedCommand(text) && !sensitiveFolderOpen()) {
+    const liveQ = parseLiveQuestion(text);
+    if (liveQ) { await answerLiveQuestion(liveQ); return; }
   }
   // "발바닥 보여 줘": 왼쪽 발바닥 고유번호(은결 000001)를 보여 준다.
   // 금융·결제·비밀번호 폴더와 숨은 상태에서는 실행하지 않는다.
@@ -3163,7 +3323,12 @@ async function handle(text, opts = {}) {
 // 숨김·초점 신호를 놓친 기기에서는 그 타이머가 다른 앱 화면에서 마이크를 다시 켤 수 있다.
 // 돌아와도 마이크는 저절로 다시 켜지지 않는다. 설정에서 이름 호출을 직접 켜거나
 // 은리를 두 번 눌러 한 번 듣는 경우에만 다시 시작한다.
-function go(url, fallback = '') {
+function go(url, fallback = '', label = '') {
+  if (!url) return;
+  if (consumeCountdownPass()) { goNow(url, fallback); return; }   // v191: 바로 앞 카운트다운을 통과한 동작은 두 번 묻지 않는다
+  countdownGate(label || describeActionLabel(url)).then((ok) => { if (ok) goNow(url, fallback); });
+}
+function goNow(url, fallback = '') {
   suspendMic();   // 다른 앱으로 나가기 전에 인식기·스트림을 먼저 끈다(주황 점이 남지 않게)
   try { sessionStorage.setItem('mongle.pos', JSON.stringify({ x: st.x, y: st.y, t: Date.now() })); } catch { /* 저장 실패 무시 */ }
   leftAt = Date.now();
@@ -3184,6 +3349,10 @@ function go(url, fallback = '') {
 let leftAt = 0;
 // 앱 바로 열기: 몽글이 화면이 가려지면(다른 앱이 열리면) 성공
 function tryOpen(url) {
+  if (consumeCountdownPass()) return tryOpenNow(url);   // v191: 앞 카운트다운을 통과한 동작
+  return countdownGate(describeActionLabel(url)).then((ok) => { if (!ok) return true; return tryOpenNow(url); });
+}
+function tryOpenNow(url) {
   suspendMic();   // 앱이 열리기 전에 마이크를 끈다. 타이머로는 되살리지 않는다(위 go 설명 참고)
   return new Promise((resolve) => {
     let left = false;
@@ -3192,7 +3361,7 @@ function tryOpen(url) {
     try { sessionStorage.setItem('mongle.pos', JSON.stringify({ x: st.x, y: st.y, t: Date.now() })); } catch { /* 무시 */ }
     leftAt = Date.now();
     try { window.location.href = url; } catch { /* 열기 실패 */ }
-    setTimeout(() => { document.removeEventListener('visibilitychange', onVis); resolve(left || document.hidden); }, 1800);
+    setTimeout(() => { document.removeEventListener('visibilitychange', onVis); if (!left && !document.hidden) markCountdownPass(); resolve(left || document.hidden); }, 1800);   // v191: 앱이 안 열려 대신 웹 주소를 이어 열 때는 다시 묻지 않는다
   });
 }
 const hasShortcut = (name) => store.sc.includes(normName(name));
@@ -4794,6 +4963,9 @@ async function autoOpenAtIcon({ name = '', url, fallback = '' }) {
   if (typeof closeFolder === 'function') closeFolder();
   if (isSensitiveName(name)) { hideBubble(); disarmWake(); stopAllMic(); }   // 이동하는 동안에도 금융 앱은 듣기·말풍선 없이
   if (!url) { noUrlHelp(name); return; }
+  // v191: 아이콘으로 가서 누르기 전에 3→2→1 카운트다운. [지금 취소]를 누르면 아무것도 누르지 않는다.
+  if (!(await countdownGate(`${name} 아이콘을 눌러 열게요`))) return;
+  markCountdownPass();
   clearPending(); cancelLearn();
   const seq = ++flowSeq;
   clearTimeout(failNoticeTimer); failNoticeTimer = null;
@@ -4864,6 +5036,9 @@ async function fastOpenIcon(ic, tapPt = null) {
   hideBubble();
   const pt = tapPt || { x: ic.x * innerWidth, y: ic.y * shotH() }, r = ic.r || 34;
   if (isSensitiveName(ic.name)) { disarmWake(); stopAllMic(); }   // 금융 앱을 직접 눌러 열 때도 듣기를 멈추고 무장까지 해제한다
+  // v191: 아이콘으로 가서 누르기 전에 3→2→1 카운트다운. [지금 취소]를 누르면 멈춘다.
+  if (!(await countdownGate(`${ic.name} 아이콘을 눌러 열게요`))) return;
+  markCountdownPass();
   setFace('happy');
   await standBy(pt, { urgent: true });   // 직접 눌러 여는 업무는 급하게 간다
   if (seq !== iconTapSeq) return;
@@ -9151,20 +9326,22 @@ function setupDownloadSheet() {
   if (inApp && desc) desc.textContent = '지금은 앱 안 브라우저라 바로 설치할 수 없어요. Safari에서 열면 홈 화면에 추가할 수 있어요.';
   if (inKakao && main) {
     main.textContent = 'Safari에서 다운로드 페이지 열기';
-    main.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent('https://kimgh6233-stack.github.io/kiosk/dongchimi/');
+    main.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent('https://kingcarrot.pages.dev/dongchimi/');
   }
   sheetEl.hidden = false;
   downloadSheetShown = true;
   const close = () => {
     sheetEl.hidden = true;
     try { sessionStorage.setItem('dongchimi.dlClosed', '1'); } catch { /* 무시 */ }
+    // v191: 다운로드 창을 닫으면 처음 안내(온보딩)를 이어서 보여 준다(예전에는 다운로드 창을 닫으면 안내를 영영 못 봤다).
+    try { if (!safeGet('dongchimi.onboarded') && !store.shot) setupOnboarding(); } catch { /* 무시 */ }
   };
   const closeBtn = $('#download-close');
   if (closeBtn) closeBtn.addEventListener('click', (e) => { if (e.isTrusted) close(); });
   const copyBtn = $('#download-copy');
   if (copyBtn) copyBtn.addEventListener('click', async (e) => {
     if (!e.isTrusted) return;
-    try { await navigator.clipboard.writeText('https://kimgh6233-stack.github.io/kiosk/dongchimi/'); copyBtn.textContent = '복사했어요. Safari 주소창에 붙여 넣어 주세요'; }
+    try { await navigator.clipboard.writeText('https://kingcarrot.pages.dev/dongchimi/'); copyBtn.textContent = '복사했어요. Safari 주소창에 붙여 넣어 주세요'; }
     catch { copyBtn.textContent = '복사가 안 돼요. 다운로드 페이지 버튼을 눌러 주세요'; }
   });
   return true;
