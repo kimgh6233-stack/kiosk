@@ -5,11 +5,22 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="tarot-build" content="2026-12-20-tarot-load-fix3">
+<meta name="tarot-build" content="2026-12-20-tarot-mobile-visible-fix4">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#05080F">
 <meta name="description" content="동물 타로 · 가입 없이 무료 3장 뽑기 체험. 매일 아침 7시 행운, 밤 10시 그 사람의 속마음. 1:1 리딩은 크몽에서 신청할 수 있어요.">
 <title>kingcarrot타로 · 오늘 밤, 당신의 마음을 읽는 수호 동물</title>
+<link rel="preload" as="image" href="cards/back.jpg">
+<script defer src="luna-tarot.js?v=20261220j-fast3"></script>
+<style>
+/* LTE·인앱 브라우저에서 HTML 아래쪽이 늦게 도착해도 본문과 카드가 비지 않게 합니다. */
+[data-reveal]{opacity:1!important;transform:none!important}
+.sec{scroll-margin-top:88px}
+@media(max-width:759px){
+  .nav{background:linear-gradient(180deg,rgba(5,24,24,.92),rgba(5,24,24,.78))!important;border-bottom:1px solid rgba(245,226,180,.16)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  .brand::before{opacity:1!important}
+}
+</style>
 <style>
     /* iOS Safari 더블탭 확대 막기 — 카드·버튼 두 번 눌렀을 때 화면이 커지지 않게 */
     html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
@@ -1066,22 +1077,22 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
         <div class="draw-stage" id="drawStage" data-luna-block>
           <button class="pick" type="button" data-i="0" aria-label="1번 카드 뽑기" aria-pressed="false">
             <span class="pick-card"><span class="tilt"><span class="card3d">
-              <span class="face back"><img data-src="cards/back.jpg" alt="" loading="lazy" decoding="async" fetchpriority="low"></span>
-              <span class="face front"><img data-src="cards/1.jpg" alt="황금 잉어 카드" loading="lazy" decoding="async" fetchpriority="low"></span>
+              <span class="face back"><img src="cards/back.jpg" alt="" decoding="async" fetchpriority="high"></span>
+              <span class="face front"><img src="cards/1.jpg" alt="황금 잉어 카드" loading="lazy" decoding="async" fetchpriority="low"></span>
             </span></span></span>
             <span class="pick-num">1</span>
           </button>
           <button class="pick" type="button" data-i="1" aria-label="2번 카드 뽑기" aria-pressed="false">
             <span class="pick-card"><span class="tilt"><span class="card3d">
-              <span class="face back"><img data-src="cards/back.jpg" alt="" loading="lazy" decoding="async" fetchpriority="low"></span>
-              <span class="face front"><img data-src="cards/2.jpg" alt="파랑새 카드" loading="lazy" decoding="async" fetchpriority="low"></span>
+              <span class="face back"><img src="cards/back.jpg" alt="" decoding="async" fetchpriority="high"></span>
+              <span class="face front"><img src="cards/2.jpg" alt="파랑새 카드" loading="lazy" decoding="async" fetchpriority="low"></span>
             </span></span></span>
             <span class="pick-num">2</span>
           </button>
           <button class="pick" type="button" data-i="2" aria-label="3번 카드 뽑기" aria-pressed="false">
             <span class="pick-card"><span class="tilt"><span class="card3d">
-              <span class="face back"><img data-src="cards/back.jpg" alt="" loading="lazy" decoding="async" fetchpriority="low"></span>
-              <span class="face front"><img data-src="cards/3.jpg" alt="흰 코끼리 카드" loading="lazy" decoding="async" fetchpriority="low"></span>
+              <span class="face back"><img src="cards/back.jpg" alt="" decoding="async" fetchpriority="high"></span>
+              <span class="face front"><img src="cards/3.jpg" alt="흰 코끼리 카드" loading="lazy" decoding="async" fetchpriority="low"></span>
             </span></span></span>
             <span class="pick-num">3</span>
           </button>
