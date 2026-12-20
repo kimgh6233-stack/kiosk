@@ -34,24 +34,24 @@ input,textarea,[contenteditable]{-webkit-user-select:text!important;user-select:
 #rPath .chips em.no{font-style:normal;display:inline-grid;place-items:center;min-width:1.5em;height:1.5em;border-radius:50%;background:var(--blue);color:#fff;font-size:.8em;font-weight:900;flex:none}
 #rPath .pn .tip{color:#1a2233;font-weight:600;font-size:20px!important}#rPath .pn .help{margin-top:8px;padding:8px 12px;border-radius:10px;background:#fff7e0;color:#7a5200;font-weight:700;word-break:keep-all;font-size:18px!important}#rPath .pn .help b{color:#0a3a92}
 @media (orientation:landscape) and (max-height:0px){#rPath .pn .tip{font-size:12px!important}#rPath .pn .help{font-size:11px!important;padding:5px 8px;margin-top:5px}}</style><style id="badgeFade20261215">
-/* ── 2026-12-15: '터치하세요' 알약 배지(노란 배경 + 흰 테두리 + 글자)를 한 덩어리로 서서히 사라지게 ──
-   이전에는 글자만 먼저 사라지고 빈 알약 잔상이 남았다(패드 실기기 사진 확인).
-   지금은 ① 배지 요소 전체의 opacity·visibility를 함께 움직이고
-            ② 사라진 뒤에는 display:none까지 적용해 어떤 기기에서도 잔상이 남지 않게 한다. */
+/* ── '터치하세요' 알약 배지(노란 배경 + 흰 테두리 + 글자)를 한 덩어리로 천천히 표시 ──
+   기존 k7TouchPill 17.5초 주기를 사용한다: 3.5초 동안 천천히 나타나고,
+   10.5초까지 보인 뒤 2초 동안 천천히 사라진다. 글자만 먼저 사라지지 않는다. */
 html body #kiosk #tiles.cats .tile.cat .k7Click{
   animation:none!important;
-  opacity:0!important;
+  opacity:0;
   visibility:hidden!important;
-  transition:opacity .9s ease, visibility 0s linear .9s !important;
+  transition:none!important;
 }
 /* 안쪽 글자(.bt 등)는 따로 애니메이션하지 않고 배지 전체를 그대로 따른다 */
 html body #kiosk #tiles.cats .tile.cat .k7Click *{
   animation:none!important;opacity:1!important;transition:none!important;visibility:inherit!important;
 }
 html.k7TouchHint body #kiosk #tiles.cats .tile.cat .k7Click{
-  opacity:1!important;
+  opacity:1;
   visibility:visible!important;
-  transition:opacity .55s ease, visibility 0s !important;
+  transition:none!important;
+  animation:k7TouchPill 17.5s linear infinite!important;
 }
 /* 사라진 뒤 완전히 숨김(잔상·재등장 방지) */
 html.k7NoHint body #kiosk #tiles.cats .tile.cat .k7Click{display:none!important}
@@ -3350,10 +3350,9 @@ html body #rDocs li,html body #rDocs ol{font-size:clamp(22px,2vw,28px)!important
 }
 </style>
 <script>
-/* 전체화면 + 대기/목록 화면에서 3초 동안 터치가 없으면 '터치하세요' 배지를 부드럽게 표시 */
-/* 2026-12-15: 3초 터치가 없으면 '터치하세요' 배지를 띄우고, 10.5초 뒤 배지 전체(노란 알약 배경+테두리+글자)를
-   0.9초 동안 함께 서서히 지운 뒤 display로 완전히 숨긴다. 17.5초 박자로 반복.
-   (예전에는 글자만 먼저 사라지고 빈 알약이 남았음) */
+/* 대기/목록 화면에서 3초 동안 터치가 없으면 '터치하세요' 배지를 부드럽게 표시 */
+/* 3초 터치가 없으면 '터치하세요' 배지를 띄운다. 배지 전체가 3.5초 동안 천천히 나타나고
+   10.5초까지 보인 뒤 2초 동안 천천히 사라진다. 12.5초에 숨기고 5초 뒤 다시 시작해 17.5초 박자로 반복한다. */
 (function(){
   var root=document.documentElement,timers={};
   function stop(){Object.keys(timers).forEach(function(k){clearTimeout(timers[k]);delete timers[k]})}
@@ -3366,15 +3365,15 @@ html body #rDocs li,html body #rDocs ol{font-size:clamp(22px,2vw,28px)!important
   }
   function show(){
     root.classList.remove('k7NoHint');void root.offsetWidth;root.classList.add('k7TouchHint');
-    later('hold',10500,function(){
+    later('hold',12500,function(){
       hide();
-      later('cycle',6200,function(){if(isFs()&&isIdleScreen())show()});
+      later('cycle',5000,function(){if(isIdleScreen())show()});
     });
   }
   function arm(){
     stop();hide();
-    if(!isFs()||!isIdleScreen())return;
-    later('start',3000,function(){if(isFs()&&isIdleScreen())show()});
+    if(!isIdleScreen())return;
+    later('start',3000,function(){if(isIdleScreen())show()});
   }
   ['pointerdown','touchstart','keydown'].forEach(function(ev){document.addEventListener(ev,arm,{capture:true,passive:true})});
   ['fullscreenchange','webkitfullscreenchange'].forEach(function(ev){document.addEventListener(ev,arm)});
