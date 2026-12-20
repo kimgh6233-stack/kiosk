@@ -10,3 +10,6 @@
 credentials*
 .muse-github-snapshot-sync.json
 *.muse-github-snapshot-sync.json.tmp-*
+
+# 동치미 핵심 소스는 비공개 저장소(kimgh6233-stack/dongchimi-private)에만 둔다
+dongchimi-galaxy/

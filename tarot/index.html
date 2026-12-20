@@ -363,6 +363,32 @@ img{display:block;max-width:100%}
 .pick.is-picked .card3d{transform:rotateY(180deg)}
 .pick.is-dim .face{opacity:.72}
 
+/* 길게 눌러 뽑기 (hold to charge): 누르는 동안 카드가 은은하게 빛나고 게이지가 차오른다 */
+.pick{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
+.pick .pick-card{position:relative}
+.pick .pick-card img{-webkit-user-drag:none;pointer-events:none}
+.pick-num{position:relative}
+.pick-num::before{
+  content:"";position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;
+  background:conic-gradient(var(--gold-2) calc(var(--charge,0) * 360deg),rgba(245,226,180,.14) 0);
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2.4px));
+  mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2.4px));
+  opacity:0;transition:opacity .18s ease;pointer-events:none;
+}
+.pick.is-charging .pick-num::before{opacity:1}
+.pick.is-charging .pick-num{border-color:var(--gold-2);color:#FFF8E9}
+.pick.is-charging .pick-card{transform:scale(calc(1 + .028 * var(--charge,0)));transition:transform .08s linear}
+.pick.is-charging .face.back{
+  box-shadow:0 26px 44px -22px rgba(4,22,22,.95),0 0 0 1px rgba(245,226,180,calc(.55 + .45 * var(--charge,0))),
+    0 0 calc(10px + 30px * var(--charge,0)) rgba(245,226,180,calc(.18 + .55 * var(--charge,0)));
+}
+.pick.is-charging .face.back img{filter:brightness(calc(1 + .2 * var(--charge,0))) saturate(calc(1 + .12 * var(--charge,0)))}
+.pick.is-charging .face.back::after{opacity:calc(.4 + .6 * var(--charge,0))}
+.pick.is-charged .pick-card{animation:chargePop .5s cubic-bezier(.2,.8,.2,1)}
+.pick.is-charged .face.back{box-shadow:0 0 0 2px rgba(255,238,196,.95),0 0 46px rgba(245,226,180,.85),0 26px 44px -22px rgba(4,22,22,.95)}
+@keyframes chargePop{0%{transform:scale(1.06)}45%{transform:scale(1.1)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.pick.is-charging .pick-card{transition:none}.pick.is-charged .pick-card{animation:none}}
+
 /* 리딩 패널 (루나 상시 버튼 자리 확보: padding-bottom 크게) */
 .panel{
   position:relative;padding:clamp(20px,3.4vw,30px) clamp(18px,3.2vw,30px) clamp(54px,8vw,40px);
@@ -413,6 +439,19 @@ img{display:block;max-width:100%}
 .again:hover{color:var(--gold-2);border-bottom-color:rgba(245,226,180,.5)}
 .again[hidden]{display:none}
 .again svg{width:12px;height:12px}
+
+/* 결과 카드 이미지 저장 버튼 */
+.save-card{margin-top:16px;width:100%;padding:14px 18px;font-size:13.5px;font-weight:700}
+.save-card svg{width:15px;height:15px;flex:none}
+.save-card[disabled]{opacity:.6;pointer-events:none}
+.save-note{margin:9px 0 0;font-size:11px;line-height:1.6;color:rgba(247,240,226,.58);text-align:center;word-break:keep-all}
+.toast{
+  position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));transform:translate(-50%,16px);z-index:60;
+  padding:11px 18px;border-radius:999px;border:1px solid rgba(245,226,180,.5);background:rgba(10,34,34,.92);color:#FFF8E9;
+  font-size:12.5px;font-weight:600;box-shadow:0 18px 40px -18px rgba(0,0,0,.8);
+  opacity:0;pointer-events:none;transition:opacity .3s ease,transform .3s ease;max-width:86vw;text-align:center;
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
 
 /* ───────────────── 02 리딩 맛보기 (실제 답변 예시) ───────────────── */
 .sample{margin-top:clamp(20px,3.4vw,32px);display:grid;grid-template-columns:1fr;gap:16px}
@@ -528,6 +567,20 @@ img{display:block;max-width:100%}
 .kmong-cta{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:15px 26px;border-radius:999px;background:linear-gradient(170deg,#FBEECB,#E7C789 52%,#C9A05E);color:#1E302C;font-weight:800;font-size:14.5px;line-height:1.3;letter-spacing:.01em;text-decoration:none;box-shadow:0 16px 34px -22px rgba(6,30,30,.9);transition:transform .35s,box-shadow .35s;-webkit-tap-highlight-color:transparent}
 .kmong-cta:hover{transform:translateY(-2px);box-shadow:0 20px 38px -20px rgba(6,30,30,.95)}
 .kmong-cta:active{transform:scale(.98)}
+/* 결제 안내 CTA 2갈래: 크몽에서 결제하기 / 이미 결제했어요 · 코드번호 입력 */
+.pay-cta-row{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center;margin-top:16px}
+.code-cta{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:13px 22px;border-radius:999px;
+  border:1.5px solid rgba(245,226,180,.72);background:rgba(247,240,226,.14);color:#FFF8E9;
+  font-weight:800;font-size:14px;line-height:1.3;text-decoration:none;
+  box-shadow:0 14px 30px -22px rgba(6,30,30,.9);transition:transform .3s,background .3s,border-color .3s;
+}
+.code-cta:hover{transform:translateY(-2px);background:rgba(245,226,180,.24);border-color:var(--gold-2);color:#fff}
+.code-cta:active{transform:scale(.98)}
+.cta-note{margin:10px 0 0;font-size:12px;line-height:1.75;color:rgba(247,240,226,.68);max-width:60ch;word-break:keep-all}
+.cta-note b{color:var(--gold-2);font-weight:600}
+.pay-cta-row .btn,.pay-cta-row .kmong-cta{white-space:normal;text-align:center}
+@media(max-width:520px){.pay-cta-row{flex-direction:column;align-items:stretch}.pay-cta-row .kmong-cta,.pay-cta-row .code-cta{width:100%}}
 .wait-btn{display:inline-flex;align-items:center;justify-content:center;padding:15px 26px;border-radius:999px;border:1px solid rgba(245,226,180,.45);background:rgba(245,226,180,.12);color:var(--gold-2);font-weight:800;font-size:14px;letter-spacing:.01em}
 .wait-btn[disabled]{opacity:.78;cursor:not-allowed}
 .ghost-link{display:inline-flex;align-items:center;padding:15px 26px;border-radius:999px;border:1.5px solid rgba(247,240,226,.45);color:#f7f0e2;font-weight:800;font-size:14px;text-decoration:none}
@@ -923,7 +976,7 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
 
       <p class="hint" data-reveal>
         숨을 한 번 고르고, 지금 마음에 걸리는 질문 하나를 떠올려 보세요.<br>
-        <b>1 · 2 · 3</b> 중 손이 가는 카드를 누르면 앞면이 열려요.
+        <b>1 · 2 · 3</b> 중 손이 가는 카드를 한 번 누르거나, 꾹 누르고 있으면 카드가 빛나며 열려요.
       </p>
 
       <div class="draw" data-reveal>
@@ -965,6 +1018,12 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
             <p class="r-key" id="rKey">재물 · 뜻밖의 이득</p>
             <p class="r-body" id="rBody"></p>
             <p class="r-do"><span>TODAY</span><b id="rDo"></b></p>
+
+            <button class="btn solid save-card" id="saveCard" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 17v2.5A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5V17"/></svg>
+              결과 카드 이미지로 저장
+            </button>
+            <p class="save-note">오늘의 3장 카드와 한 줄 리딩을 담은 이미지(PNG)로 저장하거나 공유해요</p>
 
             <div class="conv">
               <p class="conv-k">한 걸음 더 · 1:1 리딩</p>
@@ -1068,10 +1127,14 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
 
       <div class="preopen-note" data-reveal>
         <b>크몽에서 1:1 리딩을 신청할 수 있어요</b>
-        <p><b>첫 페이지 → 크몽 결제 → 두 번째 페이지</b> 순서예요. 지금은 테스트라 <b>결제하기</b>를 누르면 크몽 결제창은 생략하고, 코드번호를 크몽 메시지로 받은 것으로 쳐서 바로 두 번째 페이지로 넘어가요. 두 번째 페이지에서 질문·카드 선택·이메일·코드번호 <b>123456</b>을 넣고 <b>이메일 받기</b>를 누르면 리딩이 이메일로 가요. <a href="#sanctuary">무료 3장 뽑기</a>는 가입 없이 지금 바로 해 볼 수 있어요 🔮</p>
+        <p><b>① 크몽에서 결제하기 → ② 크몽 메시지로 코드번호 받기 → ③ 코드번호 넣고 카드 고르기</b> 순서예요. 지금은 테스트라 <b>크몽에서 결제하기</b>를 누르면 크몽 결제창은 생략하고, 코드번호를 크몽 메시지로 받은 것으로 쳐서 바로 카드 고르기로 넘어가요. <b>이미 결제해서 코드번호를 받으신 분</b>은 <b>이미 결제했어요 · 코드번호 입력</b>을 누르면 크몽으로 다시 가지 않고 바로 카드 고르기 화면으로 들어가요. 크몽 메시지로 받은 <b>?code=코드번호</b> 링크로 들어오면 코드가 자동으로 채워져요. 테스트 코드번호는 <b>123456</b>이고, 질문·카드 선택·이메일·코드번호를 넣고 <b>이메일 받기</b>를 누르면 리딩이 이메일로 가요. <a href="#sanctuary">무료 3장 뽑기</a>는 가입 없이 지금 바로 해 볼 수 있어요 🔮</p>
       </div>
 
-      <p style="margin-top:14px" data-reveal><a class="kmong-cta" href="pick.html?test=1&free=1&paid=1&codeReceived=1&plan=3" data-pay-plan="3" data-luna="off">💳 결제하기 (테스트·크몽 결제창 생략)</a></p>
+      <div class="pay-cta-row" data-reveal>
+        <a class="kmong-cta" href="pick.html?test=1&free=1&paid=1&codeReceived=1&plan=3" data-pay-plan="3" data-luna="off">💳 크몽에서 결제하기</a>
+        <a class="btn code-cta" id="alreadyPaidBtn" href="pick.html?entry=code#pick" data-luna="off">🎟️ 이미 결제했어요 · 코드번호 입력</a>
+      </div>
+      <p class="cta-note" data-reveal>크몽 결제를 마치면 <b>크몽 메시지로 코드번호</b>가 와요. 코드번호를 받으신 분은 <b>이미 결제했어요 · 코드번호 입력</b>으로 바로 카드 고르기로 넘어가요. 크몽으로 다시 가지 않아도 돼요.</p>
 
       <div class="concern" id="concern" hidden>
         <p class="c-k">고르신 고민</p>
@@ -1091,7 +1154,7 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
             <li>24시간 안에 메시지</li>
           </ul>
           <p class="p-fit">이런 분께 · 결정은 이미 했고 마지막 확인만 필요할 때</p>
-          <a class="p-buy" href="pick.html?test=1&free=1&paid=1&codeReceived=1&plan=1" data-pay-plan="1" data-luna="off">결제하기 (테스트·크몽 결제창 생략)</a>
+          <a class="p-buy" href="pick.html?test=1&free=1&paid=1&codeReceived=1&plan=1" data-pay-plan="1" data-luna="off">💳 크몽에서 결제하기</a>
         </div>
 
         <div class="prod rec" data-prod="3">
@@ -1105,7 +1168,7 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
             <li><b>동치미 앱 혜택 (업데이트 후)</b></li>
           </ul>
           <p class="p-fit">이런 분께 · 지금 이 사람 마음과 내가 뭘 해야 할지 같이 알고 싶을 때</p>
-          <a class="p-buy" href="pick.html?test=1&free=1&paid=1&codeReceived=1&plan=3" data-pay-plan="3" data-luna="off">결제하기 (테스트·크몽 결제창 생략)</a>
+          <a class="p-buy" href="pick.html?test=1&free=1&paid=1&codeReceived=1&plan=3" data-pay-plan="3" data-luna="off">💳 크몽에서 결제하기</a>
         </div>
 
         <div class="prod" data-prod="5">
@@ -1119,7 +1182,7 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
             <li><b>동치미 앱 혜택 + 5장 전용 추가 혜택 (업데이트 후)</b></li>
           </ul>
           <p class="p-fit">이런 분께 · 헤어진 사람, 또는 오래 고민한 관계를 한 번에 정리하고 싶을 때</p>
-          <a class="p-buy" href="pick.html?test=1&free=1&paid=1&codeReceived=1&plan=5" data-pay-plan="5" data-luna="off">결제하기 (테스트·크몽 결제창 생략)</a>
+          <a class="p-buy" href="pick.html?test=1&free=1&paid=1&codeReceived=1&plan=5" data-pay-plan="5" data-luna="off">💳 크몽에서 결제하기</a>
         </div>
       </div>
 
@@ -1128,11 +1191,11 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
       <div class="pay" id="pay">
         <div>
           <p class="pay-k">주문 방법</p>
-          <p style="margin-top:8px">크몽 <b>안전결제</b>로만 받아요. 계좌 이체나 따로 입금받는 일은 없어요. 지금은 테스트라 크몽 결제창은 생략하고, 코드번호를 크몽 메시지로 받은 것으로 쳐서 두 번째 페이지로 넘어가요.</p>
+          <p style="margin-top:8px">크몽 <b>안전결제</b>로만 받아요. 계좌 이체나 따로 입금받는 일은 없어요. 지금은 테스트라 크몽 결제창은 생략하고, 코드번호를 크몽 메시지로 받은 것으로 쳐서 바로 카드 고르기 화면으로 넘어가요.</p>
           <ul class="steps">
-            <li><span>1</span>첫 페이지에서 장수(1·3·5장)를 고르고 결제하기</li>
-            <li><span>2</span>크몽 결제창은 테스트라 생략 · 코드번호를 메시지로 받은 것으로 쳐요 (테스트 코드번호 123456)</li>
-            <li><span>3</span>두 번째 페이지에서 질문·카드 선택·이메일·코드번호 입력</li>
+            <li><span>1</span>크몽에서 장수(1·3·5장)를 고르고 <b>크몽에서 결제하기</b></li>
+            <li><span>2</span>결제를 마치면 크몽 메시지로 <b>코드번호</b>가 와요 (테스트 코드번호 123456)</li>
+            <li><span>3</span><b>이미 결제했어요 · 코드번호 입력</b>에서 코드번호를 넣고 질문·카드 선택</li>
             <li><span>4</span><b>이메일 받기</b>를 누르면 고른 카드와 리딩이 이메일로 가요</li>
           </ul>
         </div>
@@ -1147,10 +1210,13 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
 
       <div class="notify-wrap" data-luna-block>
         <h3>더 깊은 이야기는 크몽 1:1 리딩으로 이어가세요</h3>
-        <p>첫 페이지에서 결제하기를 누르면, 테스트라 크몽 결제창은 생략하고 코드번호를 메시지로 받은 것으로 쳐서 두 번째 페이지로 넘어가요. 질문·카드 선택·이메일·코드번호 123456을 넣고 이메일 받기를 누르면 리딩이 이메일로 가요.</p>
-        <a class="notify-btn" id="notifyBtn" href="pick.html?test=1&free=1&paid=1&codeReceived=1&plan=3" data-pay-plan="3" data-luna="off">
-          💳 결제하기 (테스트·크몽 결제창 생략)
-        </a>
+        <p>크몽에서 결제하고 받은 코드번호가 있으면 <b>이미 결제했어요 · 코드번호 입력</b>으로 바로 카드 고르기를 시작하세요. 질문·카드 선택·이메일·코드번호를 넣고 이메일 받기를 누르면 리딩이 이메일로 가요.</p>
+        <div class="pay-cta-row">
+          <a class="notify-btn" id="notifyBtn" href="pick.html?test=1&free=1&paid=1&codeReceived=1&plan=3" data-pay-plan="3" data-luna="off">
+            💳 크몽에서 결제하기
+          </a>
+          <a class="btn code-cta" href="pick.html?entry=code#pick" data-luna="off">🎟️ 이미 결제했어요 · 코드번호 입력</a>
+        </div>
         <p class="tiny">매일 아침 7시 행운타로, 밤 10시 연애·인연 타로는 인스타 <b>@tonight.animaltarot</b>에서 만나 보세요. 동치미 앱 업데이트 소식도 이곳에서 알려드릴게요.</p>
       </div>
     </div>
@@ -1234,6 +1300,8 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
   </div>
 </footer>
 
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
 <script>
 (function(){
   "use strict";
@@ -1269,21 +1337,24 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
   /* ── 카드 ── */
   var CARDS = [
     {
-      name: "황금 잉어", latin: "Golden Koi", num: 1,
+      name: "황금 잉어", latin: "Golden Koi", num: 1, img: "cards/1.jpg",
       key: "재물 · 뜻밖의 이득",
       body: "물빛이 금빛으로 번지는 날이에요. 잊고 있던 돈이 돌아오거나, 생각지 못한 곳에서 작은 이득이 생겨요. 오늘은 미뤄 둔 연락 하나를 먼저 해 보세요. 그게 물길을 열어요.",
+      one: "물빛이 금빛으로 번지는 날 — 미뤄 둔 연락 하나가 물길을 열어요.",
       todo: "미뤄 둔 연락 하나 보내 보기"
     },
     {
-      name: "파랑새", latin: "Blue Bird", num: 2,
+      name: "파랑새", latin: "Blue Bird", num: 2, img: "cards/2.jpg",
       key: "반가운 소식 · 연락",
       body: "기다리던 답장이 오늘 도착할지 몰라요. 오래 연락 못 한 사람의 안부일 수도 있어요. 오늘 온 알림 하나는 그냥 넘기지 마세요. 그 안에 오늘의 기회가 들어 있어요.",
+      one: "기다리던 답장이 오늘 도착할지 몰라요 — 온 알림 하나는 그냥 넘기지 마세요.",
       todo: "온 알림은 한 번 더 읽어 보기"
     },
     {
-      name: "흰 코끼리", latin: "White Elephant", num: 3,
+      name: "흰 코끼리", latin: "White Elephant", num: 3, img: "cards/3.jpg",
       key: "귀인 · 든든한 도움",
       body: "혼자 버티지 않아도 되는 날이에요. 말 한마디만 꺼내면 생각보다 큰 도움이 나타나요. 오늘은 부탁하는 쪽이 더 좋은 선택이에요.",
+      one: "혼자 버티지 않아도 되는 날 — 부탁하는 쪽이 더 좋은 선택이에요.",
       todo: "도움을 청할 사람 한 명 떠올려 보기"
     }
   ];
@@ -1292,6 +1363,7 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
   var panelEmpty = document.getElementById("panelEmpty");
   var panelFull = document.getElementById("panelFull");
   var againBtn = document.getElementById("again");
+  var saveBtn = document.getElementById("saveCard");
   var chosen = -1;
 
   function todayKey(){
@@ -1338,16 +1410,326 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
     store("kc2-pick-index", "");
   }
 
+  function pickCard(i){
+    if (i === chosen) return;
+    choose(i, false);
+    store("kc2-pick-date", todayKey());
+    store("kc2-pick-index", String(i));
+  }
+
+  /* ── 뽑기: 짧은 탭(클릭) + 길게 눌러 차오르기(hold to charge) ── */
+  var HOLD_FULL = 700;  /* 완충까지 ms */
+  var HOLD_MIN = 140;   /* 이 시간 이상 누르고 떼면 뽑힘 */
+  function buzz(ms){ try { if (navigator.vibrate) navigator.vibrate(ms); } catch(e){} }
+  function nowMs(){ return (window.performance && performance.now) ? performance.now() : Date.now(); }
+
   Array.prototype.forEach.call(picks, function(p){
-    p.addEventListener("click", function(){
-      var i = parseInt(p.getAttribute("data-i"), 10);
-      if (i === chosen) return;
-      choose(i, false);
-      store("kc2-pick-date", todayKey());
-      store("kc2-pick-index", String(i));
-    });
+    var i = parseInt(p.getAttribute("data-i"), 10);
+    var holding = false, charged = false, holdStart = 0, raf = 0, sx0 = 0, sy0 = 0;
+
+    function paint(){
+      if (!holding) return;
+      var v = Math.min(1, Math.max(0, (nowMs() - holdStart) / HOLD_FULL));
+      p.style.setProperty("--charge", v.toFixed(3));
+      if (v >= 1){ finish(); return; }
+      raf = requestAnimationFrame(paint);
+    }
+    function clearCharge(){
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+      p.classList.remove("is-charging");
+      p.style.setProperty("--charge", "0");
+    }
+    function cancelHold(){
+      holding = false;
+      clearCharge();
+    }
+    function finish(){
+      if (charged) return;
+      charged = true;
+      holding = false;
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+      p.classList.remove("is-charging");
+      p.classList.add("is-charged");
+      p.style.setProperty("--charge", "1");
+      buzz(22);
+      pickCard(i);
+      setTimeout(function(){
+        p.classList.remove("is-charged");
+        p.style.setProperty("--charge", "0");
+      }, 560);
+    }
+    function startHold(x, y){
+      if (chosen === i || holding) return;
+      holding = true; charged = false;
+      sx0 = x; sy0 = y;
+      holdStart = nowMs();
+      p.classList.add("is-charging");
+      p.style.setProperty("--charge", "0");
+      buzz(5);
+      raf = requestAnimationFrame(paint);
+    }
+    function endHold(){
+      if (!holding) return;
+      holding = false;
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+      var held = nowMs() - holdStart;
+      if (held >= HOLD_MIN || charged){ finish(); }
+      else { clearCharge(); } /* 짧은 탭 — click 이벤트가 뽑는다 */
+    }
+
+    /* 포인터(마우스·터치·펜): iOS Safari 13+ 포함, 구형은 touch/mouse 폴백 */
+    if (window.PointerEvent){
+      p.addEventListener("pointerdown", function(e){
+        if (e.pointerType === "mouse" && e.button !== 0) return;
+        startHold(e.clientX, e.clientY);
+      });
+      p.addEventListener("pointermove", function(e){
+        if (!holding) return;
+        if (Math.abs(e.clientX - sx0) + Math.abs(e.clientY - sy0) > 26) cancelHold();
+      }, { passive: true });
+      p.addEventListener("pointerup", endHold);
+      p.addEventListener("pointercancel", cancelHold);
+      p.addEventListener("pointerleave", function(e){ if (e.pointerType === "mouse") endHold(); });
+    } else {
+      p.addEventListener("touchstart", function(e){
+        var t = e.changedTouches && e.changedTouches[0]; if (t) startHold(t.clientX, t.clientY);
+      }, { passive: true });
+      p.addEventListener("touchmove", function(e){
+        var t = e.changedTouches && e.changedTouches[0];
+        if (holding && t && Math.abs(t.clientX - sx0) + Math.abs(t.clientY - sy0) > 26) cancelHold();
+      }, { passive: true });
+      p.addEventListener("touchend", endHold);
+      p.addEventListener("touchcancel", cancelHold);
+      p.addEventListener("mousedown", function(e){ if (e.button === 0) startHold(e.clientX, e.clientY); });
+      p.addEventListener("mouseup", endHold);
+    }
+    p.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+    p.addEventListener("click", function(){ pickCard(i); });
   });
   againBtn.addEventListener("click", reset);
+
+  /* ── 결과 카드 이미지 저장 (Canvas 1080×1350 · 4:5) ── */
+  var toastEl = document.getElementById("toast"), toastTimer = 0;
+  function toast(msg){
+    if (!toastEl) return;
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ toastEl.classList.remove("show"); }, 2800);
+  }
+  function loadImg(src){
+    return new Promise(function(res, rej){
+      var im = new Image();
+      im.onload = function(){ res(im); };
+      im.onerror = function(){ rej(new Error(src)); };
+      im.src = src;
+    });
+  }
+  function rrect(g, x, y, w, h, r){
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.arcTo(x + w, y, x + w, y + h, r);
+    g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r);
+    g.arcTo(x, y, x + w, y, r);
+    g.closePath();
+  }
+  function dateLabel(){
+    var d = new Date();
+    var wk = ["일","월","화","수","목","금","토"][d.getDay()];
+    return d.getFullYear() + "." + ("0" + (d.getMonth() + 1)).slice(-2) + "." + ("0" + d.getDate()).slice(-2) + " (" + wk + ")";
+  }
+  function wrapCentered(g, text, cx, y, maxW, lh){
+    var words = text.split(" "), line = "", lines = [];
+    for (var k = 0; k < words.length; k++){
+      var test = line ? line + " " + words[k] : words[k];
+      if (g.measureText(test).width > maxW && line){ lines.push(line); line = words[k]; }
+      else line = test;
+    }
+    if (line) lines.push(line);
+    for (var j = 0; j < lines.length; j++) g.fillText(lines[j], cx, y + j * lh);
+    return lines.length;
+  }
+  function drawCover(g, img, x, y, w, h, r){
+    g.save();
+    rrect(g, x, y, w, h, r); g.clip();
+    var ir = img.width / img.height, tr = w / h, sw, sh, sx, sy;
+    if (ir > tr){ sh = img.height; sw = sh * tr; sx = (img.width - sw) / 2; sy = 0; }
+    else { sw = img.width; sh = sw / tr; sx = 0; sy = (img.height - sh) / 2; }
+    g.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+    g.restore();
+  }
+  function buildResultCanvas(i){
+    var c = CARDS[i];
+    var imgsP = Promise.all([loadImg(CARDS[0].img), loadImg(CARDS[1].img), loadImg(CARDS[2].img)]);
+    var fontsP = (document.fonts && document.fonts.load)
+      ? Promise.all([
+          document.fonts.load("700 62px Hahmlet", "오늘의 동물 타로"),
+          document.fonts.load("500 34px Hahmlet", c.one)
+        ]).catch(function(){})
+      : Promise.resolve();
+    return Promise.all([imgsP, fontsP]).then(function(r){
+      var imgs = r[0];
+      var W = 1080, H = 1350;
+      var cv = document.createElement("canvas");
+      cv.width = W; cv.height = H;
+      var g = cv.getContext("2d");
+
+      /* 배경: 사이트와 같은 자연 색감 */
+      var base = g.createLinearGradient(0, 0, 0, H);
+      base.addColorStop(0, "#123F48"); base.addColorStop(.42, "#1B4A43"); base.addColorStop(.82, "#14332F"); base.addColorStop(1, "#060A10");
+      g.fillStyle = base; g.fillRect(0, 0, W, H);
+      var glows = [
+        [120, 60, 760, "rgba(86,168,176,.50)"],
+        [1020, 80, 640, "rgba(248,204,140,.34)"],
+        [1000, 1180, 720, "rgba(150,182,100,.30)"],
+        [0, 700, 620, "rgba(178,116,146,.28)"]
+      ];
+      glows.forEach(function(gl){
+        var rg = g.createRadialGradient(gl[0], gl[1], 0, gl[0], gl[1], gl[2]);
+        rg.addColorStop(0, gl[3]); rg.addColorStop(1, "rgba(0,0,0,0)");
+        g.fillStyle = rg; g.fillRect(0, 0, W, H);
+      });
+      /* 은은한 별빛 */
+      var stars = [[110,220,3],[210,110,2],[930,190,3],[990,300,2],[86,520,2],[1000,560,3],[120,980,3],[980,980,2],[160,1240,2],[920,1270,3]];
+      g.fillStyle = "rgba(255,244,214,.55)";
+      stars.forEach(function(s){ g.beginPath(); g.arc(s[0], s[1], s[2], 0, Math.PI * 2); g.fill(); });
+
+      /* 프레임 */
+      g.strokeStyle = "rgba(245,226,180,.36)"; g.lineWidth = 2; rrect(g, 34, 34, W - 68, H - 68, 40); g.stroke();
+      g.strokeStyle = "rgba(245,226,180,.14)"; g.lineWidth = 1; rrect(g, 50, 50, W - 100, H - 100, 30); g.stroke();
+
+      g.textAlign = "center"; g.textBaseline = "alphabetic";
+
+      /* 헤더 */
+      g.fillStyle = "rgba(245,226,180,.86)";
+      g.font = "700 22px Hahmlet, serif";
+      if ("letterSpacing" in g) g.letterSpacing = "6px";
+      g.fillText("KINGCARROT TAROT", W / 2, 126);
+      if ("letterSpacing" in g) g.letterSpacing = "0px";
+      g.fillStyle = "#FFF8E9";
+      g.font = "700 62px Hahmlet, serif";
+      g.fillText("오늘의 동물 타로", W / 2, 210);
+      g.fillStyle = "rgba(245,226,180,.82)";
+      g.font = "500 26px Hahmlet, serif";
+      g.fillText(dateLabel() + " · 3장 중 한 장", W / 2, 262);
+
+      /* 카드 3장 (2:3) */
+      var cw = 250, ch = 375, gap = 36;
+      var total = cw * 3 + gap * 2, x0 = (W - total) / 2, y0 = 336;
+      for (var k = 0; k < 3; k++){
+        var isPick = k === i;
+        var w = isPick ? cw * 1.1 : cw, h = isPick ? ch * 1.1 : ch;
+        var cx = x0 + k * (cw + gap) + cw / 2;
+        var ty = isPick ? y0 - 16 - (h - ch) / 2 : y0;
+        var x = cx - w / 2;
+        g.save();
+        if (!isPick) g.globalAlpha = .82;
+        if (isPick){ g.shadowColor = "rgba(245,226,180,.8)"; g.shadowBlur = 44; }
+        g.fillStyle = "rgba(10,26,26,.9)";
+        rrect(g, x, ty, w, h, 16); g.fill();
+        g.shadowBlur = 0; g.shadowColor = "transparent";
+        drawCover(g, imgs[k], x, ty, w, h, 16);
+        g.restore();
+        /* 테두리 */
+        rrect(g, x, ty, w, h, 16);
+        g.strokeStyle = isPick ? "rgba(255,238,196,.95)" : "rgba(245,226,180,.42)";
+        g.lineWidth = isPick ? 5 : 2; g.stroke();
+        /* 번호 배지 */
+        var bx = x + 34, by = ty + 34;
+        g.beginPath(); g.arc(bx, by, 23, 0, Math.PI * 2);
+        g.fillStyle = isPick ? "#E9CC93" : "rgba(14,48,48,.82)"; g.fill();
+        g.lineWidth = 2; g.strokeStyle = isPick ? "rgba(255,255,255,.7)" : "rgba(245,226,180,.6)"; g.stroke();
+        g.fillStyle = isPick ? "#1B332F" : "#F5E2B4";
+        g.font = "700 24px Hahmlet, serif";
+        g.fillText(String(k + 1), bx, by + 8);
+      }
+
+      /* 오늘의 카드 배지 */
+      var pillTxt = "오늘 당신의 카드 · " + c.num + "번 " + c.name;
+      g.font = "700 30px Hahmlet, serif";
+      var pw = Math.max(360, g.measureText(pillTxt).width + 76), ph = 64, py = 800;
+      var pg = g.createLinearGradient(0, py, 0, py + ph);
+      pg.addColorStop(0, "#FBEECB"); pg.addColorStop(.5, "#EDCF92"); pg.addColorStop(1, "#D0A45F");
+      rrect(g, (W - pw) / 2, py, pw, ph, 32); g.fillStyle = pg; g.fill();
+      g.fillStyle = "#17322E";
+      g.fillText(pillTxt, W / 2, py + 43);
+
+      /* 키워드 */
+      g.fillStyle = "#F5E2B4";
+      g.font = "700 42px Hahmlet, serif";
+      g.fillText(c.key, W / 2, 928);
+
+      /* 한 줄 리딩 — — 앞뒤로 두 줄에 나눠 자연스럽게 */
+      g.fillStyle = "rgba(247,240,226,.94)";
+      g.font = "500 34px Hahmlet, serif";
+      var parts = c.one.split(" — ");
+      if (parts.length === 2){
+        g.fillText(parts[0] + " —", W / 2, 1004);
+        wrapCentered(g, parts[1], W / 2, 1004 + 58, 900, 56);
+      } else {
+        wrapCentered(g, c.one, W / 2, 1004, 900, 56);
+      }
+
+      /* 구분선 · 워터마크 · 안내 */
+      g.strokeStyle = "rgba(245,226,180,.22)"; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(250, 1188); g.lineTo(W - 250, 1188); g.stroke();
+      g.fillStyle = "#E2C285";
+      g.font = "700 32px Hahmlet, serif";
+      g.fillText("kingcarrot.pages.dev/tarot", W / 2, 1244);
+      g.fillStyle = "rgba(247,240,226,.62)";
+      g.font = "500 21px Hahmlet, serif";
+      g.fillText("※ 재미로 보는 타로예요 · 의료·법률·투자 조언이 아니에요", W / 2, 1288);
+
+      return cv;
+    });
+  }
+  function downloadBlob(blob, name){
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url; a.download = name; a.rel = "noopener";
+    document.body.appendChild(a); a.click();
+    setTimeout(function(){ a.remove(); URL.revokeObjectURL(url); }, 4000);
+  }
+  function saveCardImage(){
+    if (chosen < 0 || !saveBtn) return;
+    saveBtn.disabled = true;
+    saveBtn.setAttribute("aria-busy", "true");
+    function done(){
+      saveBtn.disabled = false;
+      saveBtn.removeAttribute("aria-busy");
+    }
+    buildResultCanvas(chosen).then(function(cv){
+      return new Promise(function(res){ cv.toBlob(function(b){ res(b); }, "image/png"); });
+    }).then(function(blob){
+      if (!blob){ toast("이미지를 만들지 못했어요. 다시 한 번 눌러 주세요."); done(); return; }
+      var name = "kingcarrot-tarot-" + todayKey().replace(/-/g, "") + ".png";
+      var file = null;
+      try { file = new File([blob], name, { type: "image/png" }); } catch(e){}
+      var mobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || "");
+      if (mobile && file && navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share){
+        navigator.share({ files: [file], title: "오늘의 동물 타로", text: "kingcarrot.pages.dev/tarot" })
+          .then(function(){ toast("결과 카드를 공유했어요"); done(); })
+          .catch(function(err){
+            if (err && err.name === "AbortError"){ done(); return; }
+            downloadBlob(blob, name);
+            toast("결과 카드 이미지를 저장했어요");
+            done();
+          });
+        return;
+      }
+      downloadBlob(blob, name);
+      toast("결과 카드 이미지를 저장했어요 · kingcarrot.pages.dev/tarot");
+      done();
+    }).catch(function(){
+      toast("이미지를 만들지 못했어요. 다시 한 번 눌러 주세요.");
+      done();
+    });
+  }
+  if (saveBtn) saveBtn.addEventListener("click", saveCardImage);
 
   (function restore(){
     var d = read("kc2-pick-date"), idx = read("kc2-pick-index");
@@ -1589,8 +1971,9 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
       '<li>테스트라 결제 없이, 코드번호를 크몽 메시지로 받은 것으로 쳐요.</li>'+
       '<li>테스트 코드번호는 <b>123456</b>이에요.</li>'+
       '</ol>'+
-      '<p style="margin:14px 0 0;line-height:1.7;font-size:14px;color:rgba(247,240,226,.82)">이제 두 번째 페이지에서 질문·카드 선택·이메일·코드번호를 넣고 이메일 받기를 눌러 주세요.</p>'+
-      '<a href="'+href+'" style="display:flex;align-items:center;justify-content:center;margin-top:20px;padding:15px 18px;border-radius:999px;background:linear-gradient(170deg,#FBEECB,#E7C789 52%,#C9A05E);color:#1E302C;font-weight:800;text-decoration:none">두 번째 페이지로 가기</a>'+
+      '<p style="margin:14px 0 0;line-height:1.7;font-size:14px;color:rgba(247,240,226,.82)">이제 카드 고르기 화면에서 질문·카드 선택·이메일·코드번호를 넣고 이메일 받기를 눌러 주세요.</p>'+
+      '<a href="'+href+'" style="display:flex;align-items:center;justify-content:center;margin-top:20px;padding:15px 18px;border-radius:999px;background:linear-gradient(170deg,#FBEECB,#E7C789 52%,#C9A05E);color:#1E302C;font-weight:800;text-decoration:none">카드 고르기 화면으로 가기</a>'+
+      '<p style="margin:10px 0 0;font-size:12px;line-height:1.6;color:rgba(247,240,226,.66);text-align:center">이미 코드번호를 받으셨다면 이 창을 닫고 <b>이미 결제했어요 · 코드번호 입력</b>을 눌러 주세요.</p>'+
       '<button type="button" data-close style="display:block;width:100%;margin-top:10px;padding:12px;border:0;background:transparent;color:rgba(247,240,226,.78);font:inherit;font-weight:700;cursor:pointer">닫기</button>'+
       '</div>';
     document.body.appendChild(overlay);
