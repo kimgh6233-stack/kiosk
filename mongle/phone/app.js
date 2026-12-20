@@ -2850,10 +2850,13 @@ function findOnScreen(name) {
   }
   return null;
 }
+let markSeq = 0;   // v190: 앞 표시의 숨김 타이머가 뒤 표시를 지우지 않게 한다
 async function markOnScreen(name) {
+  const myMark = ++markSeq;
   const found = findOnScreen(name);
   st.busy = false;
   if (!found) {
+    showRing(null);   // v190: 못 찾았는데 옛 동그라미가 남아 있으면 찾은 것처럼 보인다
     setFace('think', 2000);
     say(`지금 동치미 화면에서는 '${name}'을 찾지 못했어요.\n다른 앱 안쪽 화면은 제가 볼 수 없어요. 홈 화면 사진을 넣거나 아이콘을 한 번 알려 주시면 다음부터 표시할 수 있어요.`, { ms: 6500, speak: false });
     return;
@@ -2864,13 +2867,16 @@ async function markOnScreen(name) {
   tapPulse(found.pt, found.r);
   walkToGround(found.pt.x, clamp(found.pt.y + found.r + 46, 96, Math.max(96, innerHeight - 150)), true, true);   // v189: 위쪽 아이콘 표시 때도 화면 위로 밀려나지 않게, 독·알약도 가리지 않게
   say(`여기예요. ${found.name}에 동그라미로 표시했어요.`, { ms: 3600 });
-  setTimeout(() => { if (!pending && !picking) showRing(null); }, 3600);
+  setTimeout(() => { if (myMark === markSeq && !pending && !picking) showRing(null); }, 3600);
   await wait(700);   // 순서 실행에서 표시가 보인 뒤 다음 일로 넘어간다
 }
 function savePlaceByVoice(rawLabel) {
   return new Promise((resolveSave) => {
   const label = (rawLabel || '지금 있는 곳').replace(/^(눈앞의|앞에 있는|여기 있는)\s*/, '').trim().slice(0, 80) || '지금 있는 곳';
+  let saveDone = false;
   const finish = (pos) => {
+    if (saveDone) return;   // v190: 위치 콜백과 시간 초과가 겹쳐도 한 번만 저장한다
+    saveDone = true;
     const item = { id: `saved-${Date.now()}`, label, at: Date.now(),
       lat: pos ? Math.round(pos.coords.latitude * 100000) / 100000 : null,
       lng: pos ? Math.round(pos.coords.longitude * 100000) / 100000 : null };
@@ -2887,6 +2893,7 @@ function savePlaceByVoice(rawLabel) {
   say(`${label}을 저장할게요. 위치를 확인 중이에요.`, { ms: 3500, speak: false });
   navigator.geolocation.getCurrentPosition(finish, () => finish(null),
     { enableHighAccuracy: false, timeout: 6000, maximumAge: 60000 });
+  setTimeout(() => finish(null), 6500);   // v190: 콜백이 안 오면 이름만 저장하고 다음 일로 넘어간다
   });
 }
 function showSavedPlaces() {
@@ -2908,26 +2915,28 @@ function splitCompound(text) {
   let parts = text.split(/\s*(?:그리고|그다음에|그 다음에|하고 나서|한 뒤에|한 다음에|하고나서)\s*/)
     .map((x) => x.trim()).filter(Boolean);
   if (parts.length < 2) {
-    const m = text.match(/^(.+?(?:맞추고|켜고|끄고|보고|봐주고|보여주고|읽어주고|표시하고|저장하고|열고|찾고|알려주고|해줘\s*고))\s+(.+)$/);   // v189: 봐주고·보여주고·읽어주고도 나눈다
+    const m = text.match(/^(.+?(?:맞추고|켜고|끄고|보고|봐주고|보여주고|읽어주고|표시하고|저장하고|열고|찾고|검색하고|알려주고|해줘\s*고))\s+(.+)$/);   // v189: 봐주고·보여주고·읽어주고도 나눈다
     if (m) {
       // 잘린 조각을 명령 문장으로 되돌린다: 맞추→맞춰줘, 표시하→표시해줘, 보→봐줘
       const head = m[1].replace(/고$/, '').trim()
         .replace(/맞추$/, '맞춰줘').replace(/표시하$/, '표시해줘')
-        .replace(/저장하$/, '저장해줘').replace(/봐주$/, '봐줘').replace(/보여주$/, '보여줘').replace(/읽어주$/, '읽어줘').replace(/\s보$/, ' 봐줘').replace(/알려주$/, '알려줘').replace(/\s열$/, ' 열어줘').replace(/\s켜$/, ' 켜줘');
+        .replace(/저장하$/, '저장해줘').replace(/봐주$/, '봐줘').replace(/보여주$/, '보여줘').replace(/읽어주$/, '읽어줘').replace(/\s보$/, ' 봐줘').replace(/알려주$/, '알려줘').replace(/\s열$/, ' 열어줘').replace(/\s켜$/, ' 켜줘').replace(/찾$/, '찾아줘').replace(/검색하$/, '검색해줘');
       parts = [head, m[2].trim()].filter(Boolean);
     }
   }
   if (parts.length < 2 || parts.some((x) => x.length < 2)) return null;
   // 각 조각이 실제로 할 일처럼 보일 때만 나눈다(긴 문장을 함부로 쪼개지 않는다).
-  const looksLikeTask = (x) => /(열어|켜|실행|들어가|맞춰|맞추|타이머|표시|저장|보여|찾아|검색|알려|해줘|해\s*주세요|봐줘|읽어|화면)/.test(x);
+  const looksLikeTask = (x) => /(열어|켜|실행|들어가|맞춰|맞추|타이머|표시|저장|보여|찾아|찾|검색|알려|해줘|해\s*주세요|봐줘|읽어|화면)/.test(x);
   return parts.every(looksLikeTask) ? parts : null;
 }
 async function handle(text, opts = {}) {
-  disturbBlocks({ descend: false });   // 새 명령이 오면 등반을 멈추고 명령 이동이 먼저다
-  closeKeyboard();
-  if (!opts.compound) cmdSeq += 1;   // v189: 순서 실행 안쪽 명령이 순번을 바꾸면 다음 일이 새 명령으로 오해돼 멈춘다. 바깥 새 명령만 순번을 바꾼다
-  flowSeq += 1;   // 새 명령이 오면 진행 중이던 아이콘 안내·자동 열기는 버린다
-  iconTapSeq += 1;
+  if (!opts.compound) {
+    disturbBlocks({ descend: false });   // 새 명령이 오면 등반을 멈추고 명령 이동이 먼저다
+    closeKeyboard();
+    cmdSeq += 1;   // v189: 순서 실행 안쪽 명령이 순번을 바꾸면 다음 일이 새 명령으로 오해돼 멈춘다. 바깥 새 명령만 순번을 바꾼다
+    flowSeq += 1;   // v190: 안쪽 명령이 앞일의 아이콘 안내·자동 열기를 버리지 않게 바깥 명령에서만 바꾼다
+    iconTapSeq += 1;
+  }
   st.busy = true;
   if (isSensitiveText(text)) {
     // 민감한 내용은 기억하지도, 검색하지도, 되읽지도, 밖으로 보내지도 않는다.
