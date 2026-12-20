@@ -19,6 +19,18 @@
   .help{margin-top:14px;max-width:420px;font-size:13px;line-height:1.65;color:var(--muted)}
   .floor{position:fixed;left:0;right:0;bottom:0;height:38%;background:radial-gradient(ellipse 60% 70% at 50% 100%,rgba(31,77,58,.13) 0%,rgba(31,77,58,.05) 45%,rgba(31,77,58,0) 100%);pointer-events:none}
   .err{padding:120px 28px 0;font-size:15px;line-height:1.7}
+  /* v20261221: 몸 아래 알약(바로가기) + 글자로 묻기 입력카드 — 차트·버튼을 가리지 않게 몸을 따라간다 */
+  #askPill{position:fixed;left:0;top:0;z-index:10;display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border-radius:999px;
+    border:1px solid rgba(31,77,58,.30);background:#FFFDF8;color:var(--green);font:700 12.5px/1.2 -apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo',sans-serif;
+    box-shadow:0 6px 16px rgba(10,25,18,.18);cursor:pointer;white-space:nowrap;will-change:transform;-webkit-tap-highlight-color:transparent}
+  #askPill .dot{width:6px;height:6px;border-radius:50%;background:var(--coral)}
+  #askPill:active{transform:scale(.97)}
+  #askCard{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 18px);z-index:11;display:none;gap:6px;width:min(420px,calc(100vw - 24px));transform:translateX(-50%);
+    background:#FFFDF8;border:1px solid #DED6C4;border-radius:16px;padding:8px;box-shadow:0 14px 34px rgba(10,25,18,.24)}
+  #askCard.on{display:flex}
+  #askCard input{flex:1;min-width:0;border:1px solid #C9D6CD;border-radius:999px;padding:10px 13px;font:500 14px/1.2 inherit;background:#fff;color:var(--ink)}
+  #askCard button{padding:10px 15px;border-radius:999px;border:0;background:var(--green);color:#fff;font:700 13px/1 inherit;cursor:pointer}
+  #askCard button.close{background:transparent;color:var(--muted);box-shadow:inset 0 0 0 1px #C9D6CD}
 </style>
 </head>
 <body>
@@ -52,8 +64,38 @@
     var top=Math.max(head.bottom+14,16), bottomPad=wide?40:24;
     var y=Math.max(top, Math.min(innerHeight-H-bottomPad, top+Math.max(0,(innerHeight-top-bottomPad-H)/2)));
     var x=Math.max(8, Math.round((innerWidth-W)/2));
-    DaepaAI.spawn({id:id,size:size,x:x,y:y});
+    DaepaAI.spawn({id:id,size:size,x:x,y:y}).then(function(inst){ setupPill(inst); });
   }).catch(function(){nameEl.textContent="잠시 후 다시 열어 주세요";meta.textContent="등록부를 불러오지 못했어요."});
+
+  // v20261221: 살아 움직이는 몸 아래를 따라다니는 알약과 글자로 묻기 입구
+  function setupPill(inst){
+    var old = document.getElementById('askPill'); if (old) old.parentNode.removeChild(old);
+    var pill = document.createElement('button'); pill.type='button'; pill.id='askPill'; pill.setAttribute('aria-label','바로가기, 글로 물어보기');
+    pill.innerHTML='<span class="dot" aria-hidden="true"></span>바로가기 · 무엇을 도와드릴까요?';
+    var card = document.createElement('form'); card.id='askCard'; card.setAttribute('autocomplete','off');
+    card.innerHTML='<input type="text" aria-label="대파 AI에게 글자로 묻기" placeholder="'+inst.def.name+'에게 글자로 물어보기"><button type="submit">묻기</button><button type="button" class="close" aria-label="닫기">✕</button>';
+    document.body.appendChild(pill); document.body.appendChild(card);
+    var input = card.querySelector('input'), closeB = card.querySelector('.close');
+    var open = function(){ card.classList.add('on'); pill.style.display='none'; input.focus(); };
+    var shut = function(){ card.classList.remove('on'); pill.style.display=''; place(); };
+    pill.addEventListener('click', open);
+    closeB.addEventListener('click', shut);
+    card.addEventListener('submit', function(e){ e.preventDefault(); var v=input.value.trim(); if(!v) return; input.value=''; shut(); try{ inst.heard(v); }catch(err){} });
+    // 몸(그림 박스) 중심 아래를 따라간다. 화면 밖으로 나가지 않게 좌우 여백을 둔다.
+    function place(){
+      try{
+        var r = inst.ai.getBoundingClientRect(); if(!r.width){ pill.style.display='none'; return; }
+        if (!card.classList.contains('on')) pill.style.display='';
+        var w = pill.offsetWidth || 200, h = pill.offsetHeight || 28;
+        var cx = r.left + r.width/2;
+        var left = Math.max(8, Math.min(innerWidth - w - 8, cx - w/2));
+        var top = Math.max(8, Math.min(innerHeight - h - 6, r.bottom - 4));
+        pill.style.transform = 'translate3d(' + Math.round(left) + 'px,' + Math.round(top) + 'px,0)';
+      }catch(e){}
+    }
+    place(); setInterval(place, 260);
+    addEventListener('resize', place);
+  }
 })();
 </script>
 </body>
