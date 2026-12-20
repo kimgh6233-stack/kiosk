@@ -5,13 +5,13 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="tarot-build" content="2026-12-20-tarot-mobile-visible-fix4">
+<meta name="tarot-build" content="2026-12-21-tarot-lte-lazy-load-fix5">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#05080F">
 <meta name="description" content="동물 타로 · 가입 없이 무료 3장 뽑기 체험. 매일 아침 7시 행운, 밤 10시 그 사람의 속마음. 1:1 리딩은 크몽에서 신청할 수 있어요.">
 <title>kingcarrot타로 · 오늘 밤, 당신의 마음을 읽는 수호 동물</title>
 <link rel="preload" as="image" href="cards/back.jpg">
-<script defer src="luna-tarot.js?v=20261220j-fast3"></script>
+<!-- 루나 본체(309KB)는 첫 화면이 뜬 뒤 아래 동적 로더가 한 번만 받습니다. head에서 함께 받으면 LTE에서 상단 로딩 바가 중간에 멈춥니다. -->
 <style>
 /* LTE·인앱 브라우저에서 HTML 아래쪽이 늦게 도착해도 본문과 카드가 비지 않게 합니다. */
 [data-reveal]{opacity:1!important;transform:none!important}
@@ -988,10 +988,17 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
   if (document.hidden) leavePage(false);
   else {
     var startIdleBgm = function(){
+      /* LTE에서 BGM(1.44MB)과 루나·카드가 동시에 받히면 상단 로딩 바가 중간에 멈춥니다.
+         루나 로딩이 끝난 뒤 한가할 때만 자동으로 받고, 데이터 절약·느린 연결에서는
+         첫 터치 때만 받습니다. */
+      var conn = navigator.connection || {};
+      if (conn.saveData || /(^|-)2g$/.test(conn.effectiveType || '')) return;
       var idle = window.requestIdleCallback || function(cb){ return setTimeout(cb, 2500); };
-      setTimeout(function(){
-        idle(function(){ if (on && pageActive && !document.hidden) tryPlay(); }, {timeout: 6000});
-      }, 2500);
+      var waitLuna = function(tries){
+        if (window.__lunaLoading && tries < 40) { setTimeout(function(){ waitLuna(tries + 1); }, 500); return; }
+        idle(function(){ if (on && pageActive && !document.hidden) tryPlay(); }, {timeout: 8000});
+      };
+      setTimeout(function(){ waitLuna(0); }, 2500);
     };
     if (document.readyState === 'complete') startIdleBgm();
     else window.addEventListener('load', startIdleBgm, {once:true});
@@ -1078,21 +1085,21 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
           <button class="pick" type="button" data-i="0" aria-label="1번 카드 뽑기" aria-pressed="false">
             <span class="pick-card"><span class="tilt"><span class="card3d">
               <span class="face back"><img src="cards/back.jpg" alt="" decoding="async" fetchpriority="high"></span>
-              <span class="face front"><img src="cards/1.jpg" alt="황금 잉어 카드" loading="lazy" decoding="async" fetchpriority="low"></span>
+              <span class="face front"><img data-src="cards/1.jpg" alt="황금 잉어 카드" loading="lazy" decoding="async" fetchpriority="low"></span>
             </span></span></span>
             <span class="pick-num">1</span>
           </button>
           <button class="pick" type="button" data-i="1" aria-label="2번 카드 뽑기" aria-pressed="false">
             <span class="pick-card"><span class="tilt"><span class="card3d">
               <span class="face back"><img src="cards/back.jpg" alt="" decoding="async" fetchpriority="high"></span>
-              <span class="face front"><img src="cards/2.jpg" alt="파랑새 카드" loading="lazy" decoding="async" fetchpriority="low"></span>
+              <span class="face front"><img data-src="cards/2.jpg" alt="파랑새 카드" loading="lazy" decoding="async" fetchpriority="low"></span>
             </span></span></span>
             <span class="pick-num">2</span>
           </button>
           <button class="pick" type="button" data-i="2" aria-label="3번 카드 뽑기" aria-pressed="false">
             <span class="pick-card"><span class="tilt"><span class="card3d">
               <span class="face back"><img src="cards/back.jpg" alt="" decoding="async" fetchpriority="high"></span>
-              <span class="face front"><img src="cards/3.jpg" alt="흰 코끼리 카드" loading="lazy" decoding="async" fetchpriority="low"></span>
+              <span class="face front"><img data-src="cards/3.jpg" alt="흰 코끼리 카드" loading="lazy" decoding="async" fetchpriority="low"></span>
             </span></span></span>
             <span class="pick-num">3</span>
           </button>
