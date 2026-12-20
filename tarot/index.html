@@ -260,7 +260,7 @@ img{display:block;max-width:100%}
 @keyframes breathe{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
 .hcard .peek{
   position:absolute;inset:0;pointer-events:none;
-  background-image:url(cards/2.jpg);background-size:cover;background-position:50% 52%;
+  background-image:url(cards/back.jpg);background-size:cover;background-position:50% 52%;
   -webkit-mask-image:radial-gradient(44% 34% at 50% 52%,#000 0%,rgba(0,0,0,.55) 52%,transparent 78%);
   mask-image:radial-gradient(44% 34% at 50% 52%,#000 0%,rgba(0,0,0,.55) 52%,transparent 78%);
   opacity:.45;filter:saturate(.9) brightness(1.05) blur(.4px);mix-blend-mode:screen;
@@ -873,7 +873,7 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
   var probe = document.createElement("audio");
   var SRC = (probe.canPlayType && probe.canPlayType('audio/ogg; codecs="opus"') ? "bgm/kingcarrot-tarot-bgm.ogg" : "bgm/kingcarrot-tarot-bgm.mp3") + "?v=20261217-loop2";
   audio.loop = false; var audio2=audio.cloneNode(); audio2.loop=false; audio2.removeAttribute("id"); document.body.appendChild(audio2); var active=audio, standby=audio2, crossTimer=null;
-  audio.src = SRC; /* 두 번째 재생기는 크로스페이드 직전에만 불러 본문 로딩을 막지 않습니다 */
+  /* 첫 화면 로딩을 막지 않게 BGM 파일은 처음부터 받지 않습니다. 첫 터치나 화면이 다 열린 뒤 한가할 때만 받습니다. */
   audio.volume = VOL; audio2.volume = VOL;
   function targetVol(){ return ducked ? DUCK : VOL; }
   function tell(kind){ try { document.dispatchEvent(new CustomEvent('bgmstate', { detail: kind })); } catch (e) {} }
@@ -886,9 +886,7 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
     } catch (e) {}
   }
   function ensureSource(){
-    [audio, audio2].forEach(function(a){
-      if (!a.getAttribute("src")) { a.src = SRC; try { a.load(); } catch (e) {} }
-    });
+    if (!active.getAttribute("src")) { active.src = SRC; try { active.load(); } catch (e) {} }
   }
   function stopMusic(finalStop){
     playSeq += 1;
@@ -976,7 +974,15 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
     }
   } catch (e) {}
   setUI();
-  if (document.hidden) leavePage(false); else tryPlay();
+  if (document.hidden) leavePage(false);
+  else {
+    var startIdleBgm = function(){
+      var idle = window.requestIdleCallback || function(cb){ return setTimeout(cb, 2500); };
+      idle(function(){ if (on && pageActive && !document.hidden) tryPlay(); }, {timeout: 6000});
+    };
+    if (document.readyState === 'complete') startIdleBgm();
+    else window.addEventListener('load', startIdleBgm, {once:true});
+  }
   /* 인스타·카카오 인앱 브라우저는 터치 없이 소리를 막으므로, 처음 들어온 화면에서
      사용자가 처음 누르는 순간 바로 켭니다. 화면을 떠났다 돌아온 뒤에는 on이 꺼져 있어
      스크롤이나 다른 터치만으로 다시 켜지지 않습니다. */
@@ -1026,9 +1032,9 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
     </div>
 
     <div class="hero-stage" data-luna-block aria-hidden="true">
-      <div class="hcard c1"><div class="hfloat"><img src="cards/back.jpg" alt=""><span class="sheen"></span></div></div>
-      <div class="hcard c2"><div class="hfloat"><img src="cards/back.jpg" alt=""><span class="peek"></span><span class="sheen"></span></div></div>
-      <div class="hcard c3"><div class="hfloat"><img src="cards/back.jpg" alt=""><span class="sheen"></span></div></div>
+      <div class="hcard c1"><div class="hfloat"><img src="cards/back.jpg" alt="" fetchpriority="high" decoding="async"><span class="sheen"></span></div></div>
+      <div class="hcard c2"><div class="hfloat"><img src="cards/back.jpg" alt="" fetchpriority="high" decoding="async"><span class="peek"></span><span class="sheen"></span></div></div>
+      <div class="hcard c3"><div class="hfloat"><img src="cards/back.jpg" alt="" decoding="async"><span class="sheen"></span></div></div>
     </div>
 
     <div class="hero-foot">
@@ -1058,22 +1064,22 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
         <div class="draw-stage" id="drawStage" data-luna-block>
           <button class="pick" type="button" data-i="0" aria-label="1번 카드 뽑기" aria-pressed="false">
             <span class="pick-card"><span class="tilt"><span class="card3d">
-              <span class="face back"><img src="cards/back.jpg" alt=""></span>
-              <span class="face front"><img src="cards/1.jpg" alt="황금 잉어 카드"></span>
+              <span class="face back"><img data-src="cards/back.jpg" alt="" loading="lazy" decoding="async" fetchpriority="low"></span>
+              <span class="face front"><img data-src="cards/1.jpg" alt="황금 잉어 카드" loading="lazy" decoding="async" fetchpriority="low"></span>
             </span></span></span>
             <span class="pick-num">1</span>
           </button>
           <button class="pick" type="button" data-i="1" aria-label="2번 카드 뽑기" aria-pressed="false">
             <span class="pick-card"><span class="tilt"><span class="card3d">
-              <span class="face back"><img src="cards/back.jpg" alt=""></span>
-              <span class="face front"><img src="cards/2.jpg" alt="파랑새 카드"></span>
+              <span class="face back"><img data-src="cards/back.jpg" alt="" loading="lazy" decoding="async" fetchpriority="low"></span>
+              <span class="face front"><img data-src="cards/2.jpg" alt="파랑새 카드" loading="lazy" decoding="async" fetchpriority="low"></span>
             </span></span></span>
             <span class="pick-num">2</span>
           </button>
           <button class="pick" type="button" data-i="2" aria-label="3번 카드 뽑기" aria-pressed="false">
             <span class="pick-card"><span class="tilt"><span class="card3d">
-              <span class="face back"><img src="cards/back.jpg" alt=""></span>
-              <span class="face front"><img src="cards/3.jpg" alt="흰 코끼리 카드"></span>
+              <span class="face back"><img data-src="cards/back.jpg" alt="" loading="lazy" decoding="async" fetchpriority="low"></span>
+              <span class="face front"><img data-src="cards/3.jpg" alt="흰 코끼리 카드" loading="lazy" decoding="async" fetchpriority="low"></span>
             </span></span></span>
             <span class="pick-num">3</span>
           </button>
@@ -1895,27 +1901,64 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
 })();
 </script>
 <script>
-/* 루나 자동 최신 불러오기: 기본 링크만 열어도 최신 루나가 나옵니다.
-   업데이트할 때는 luna-tarot.js와 luna-version.json의 version만 바꾸면 됩니다. */
+/* 루나 빠른 불러오기: 몸 먼저, 제작 목소리 대사는 필요할 때만 받습니다.
+   옛 방식은 목소리 파일 1.15MB를 다 받은 뒤에야 루나 1.51MB를 받기 시작해 LTE에서 루나가 안 보였습니다. */
 (function(){
-  function loadLuna(v){
-    var q=v?('?v='+encodeURIComponent(v)):'';
-    var fix=document.createElement('script');
-    fix.src='luna-voice-speed-fix.js'+q;
-    fix.onload=fix.onerror=function(){
-      var s=document.createElement('script');
-      s.src='luna-tarot.js'+q;
-      s.onload=s.onerror=function(){var f=document.createElement('script');f.src='luna-voice-fix2.js'+q;document.body.appendChild(f);};
+  var voicePromise = null;
+  window.__loadLunaVoiceLines = function(){
+    if (window.__LUNA_VOICE_LINES) return Promise.resolve(window.__LUNA_VOICE_LINES);
+    if (voicePromise) return voicePromise;
+    voicePromise = new Promise(function(resolve, reject){
+      var s = document.createElement('script');
+      s.src = 'luna-voice-lines.js?v=20261220h-fast';
+      s.onload = function(){ resolve(window.__LUNA_VOICE_LINES); };
+      s.onerror = function(){ voicePromise = null; reject(new Error('luna voice load failed')); };
       document.body.appendChild(s);
-    };
-    document.body.appendChild(fix);
+    });
+    return voicePromise;
+  };
+  function warmVoice(){
+    var c = navigator.connection;
+    if (c && (c.saveData || /(^|-)2g$/.test(c.effectiveType || ''))) return;
+    var idle = window.requestIdleCallback || function(cb){ return setTimeout(cb, 4000); };
+    idle(function(){ window.__loadLunaVoiceLines().catch(function(){}); }, {timeout: 9000});
   }
-  try{
-    fetch('luna-version.json?t='+Date.now(),{cache:'no-store'})
-      .then(function(r){return r.ok?r.json():null;})
-      .then(function(d){loadLuna(d&&d.version?String(d.version):'');})
-      .catch(function(){loadLuna('');});
-  }catch(e){loadLuna('');}
+  ['pointerdown','keydown'].forEach(function(ev){
+    document.addEventListener(ev, function(){ window.__loadLunaVoiceLines().catch(function(){}); }, {once:true, capture:true, passive:true});
+  });
+  window.__lunaLoading = true;
+  var s = document.createElement('script');
+  s.src = 'luna-tarot.js?v=20261220h-fast';
+  s.onload = function(){
+    window.__lunaLoading = false;
+    var f = document.createElement('script');
+    f.src = 'luna-voice-fix2.js?v=20261220h-fast';
+    document.body.appendChild(f);
+    if (document.readyState === 'complete') warmVoice();
+    else window.addEventListener('load', warmVoice, {once:true});
+  };
+  s.onerror = function(){ window.__lunaLoading = false; window.__lunaLoadFailed = true; };
+  document.body.appendChild(s);
+
+  /* 아래쪽 카드 앞면은 첫 화면과 함께 받지 않고, 뽑기 구역에 가까워질 때 받습니다. */
+  function loadDrawImages(){
+    document.querySelectorAll('img[data-src]').forEach(function(img){
+      img.src = img.getAttribute('data-src');
+      img.removeAttribute('data-src');
+    });
+  }
+  var sanctuary = document.getElementById('sanctuary');
+  if (sanctuary && 'IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function(entries){
+      if (entries.some(function(e){ return e.isIntersecting; })) { loadDrawImages(); io.disconnect(); }
+    }, {rootMargin: '700px 0px'});
+    io.observe(sanctuary);
+  } else {
+    window.addEventListener('load', loadDrawImages, {once:true});
+  }
+  document.addEventListener('pointerdown', function(e){
+    if (e.target.closest && e.target.closest('.pick')) loadDrawImages();
+  }, {capture:true, passive:true});
 })();
 </script>
 
@@ -2105,9 +2148,11 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
   function rescue(){
     var r=document.getElementById('luna-guide');
     if(!r){
-      if(tries<3){ tries++; window.__lunaGuideLoaded=false;
+      if(window.__lunaLoading) return; /* LTE에서 받는 중이면 같은 파일을 또 받지 않습니다 */
+      if(tries<3){ tries++; window.__lunaGuideLoaded=false; window.__lunaLoading=true;
         var s=document.createElement('script');
-        s.src='luna-tarot.js?v=20261220e-luna-watchdog-'+tries;
+        s.src='luna-tarot.js?v=20261220h-fast';
+        s.onload=s.onerror=function(){ window.__lunaLoading=false; };
         document.body.appendChild(s);
       }
       return;
@@ -2134,7 +2179,7 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
       if(r.parentNode!==document.body) document.body.appendChild(r);
     }
   }
-  setTimeout(rescue,1600);
+  setTimeout(rescue,6000);
   setInterval(rescue,1200);
   addEventListener('pageshow',function(){setTimeout(rescue,300);});
   addEventListener('scroll',function(){setTimeout(rescue,350);},{passive:true});
@@ -2239,9 +2284,9 @@ body.luna-open #luna-guide{scale:.72!important;transform-origin:bottom right!imp
 })();
 </script>
 
-<script src="polish-20261220.js?v=20261220"></script>
-<script src="daepa-factory-base.js?v=20261220g"></script>
-<script src="monday-ready.js?v=20261220"></script>
+<script defer src="polish-20261220.js?v=20261220"></script>
+<script defer src="daepa-factory-base.js?v=20261220g"></script>
+<script defer src="monday-ready.js?v=20261220"></script>
 
 <!-- 첫 화면 튕김·아래 내용 안 보임 수정 (2026-12-20) -->
 <style>
