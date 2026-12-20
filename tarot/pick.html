@@ -68,7 +68,7 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
 .card .front{transform:rotateY(-180deg);background:var(--teal-ink)}
 .card .front .tile{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px;text-align:center}
 .card .front .tile .no{color:var(--gold);font-size:12px;letter-spacing:.2em}
-.card .front .tile .name{font-family:var(--f-serif);font-size:19px;line-height:1.4;color:#FFF8E9}
+.card .front .tile .name{font-family:var(--f-serif);font-size:19px;line-height:1.4;color:#FFF8E9;word-break:keep-all;overflow-wrap:break-word}
 .card .num{position:absolute;left:8px;top:8px;z-index:2;background:rgba(14,42,44,.82);color:var(--gold-2);border:1px solid var(--line-soft);border-radius:999px;padding:2px 10px;font-weight:700;font-size:13px}
 .card .order{position:absolute;right:8px;bottom:8px;z-index:2;background:var(--gold);color:#17322E;border-radius:999px;padding:2px 10px;font-weight:800;font-size:12px;display:none}
 .card.flipped .order{display:block}
@@ -81,7 +81,7 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
 .reveal .face{aspect-ratio:2/3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:12px}
 .reveal .face .no{color:var(--gold);font-size:13px;letter-spacing:.2em}
 .reveal .face .name{font-family:var(--f-serif);font-size:20px;line-height:1.4}
-.reveal figcaption{padding:12px 8px;font-size:14px;line-height:1.5}
+.reveal figcaption{padding:12px 8px;font-size:14px;line-height:1.5;word-break:keep-all;overflow-wrap:break-word}
 .reveal figcaption b{color:var(--gold-2)}
 .out{white-space:pre-wrap;background:rgba(5,20,20,.55);border:1px solid var(--line-soft);border-radius:18px;padding:18px;line-height:1.7;min-height:110px}
 .bar{position:fixed;left:0;right:0;bottom:0;z-index:5;background:rgba(5,16,16,.92);border-top:1px solid var(--line-soft);padding:12px 18px calc(12px + env(safe-area-inset-bottom))}
@@ -241,16 +241,22 @@ var SHORT={
 5:'눈치와 감각이 빠르게 움직이는 카드입니다.',6:'따뜻함과 여유로 좋은 흐름을 끌어당기는 모습을 보여 줍니다.',
 7:'강한 집중력과 결단력을 보여 주지만, 혼자 감당하려는 경향도 있습니다.',8:'가까운 곳에서 오는 기회와 빠른 움직임을 보여 줍니다.',
 9:'솔직한 표현과 눈에 띄는 매력을 보여 줍니다.',10:'자신감과 존재감을 드러내는 모습을 보여 줍니다.'};
+var CARD_WORD={1:'방향과 의지',2:'적응과 균형',3:'차분한 신뢰',4:'지혜와 정보',5:'눈치와 기회',6:'풍요와 여유',7:'결단과 집중',8:'기회와 도약',9:'표현과 매력',10:'자신감과 존재감'};
 var mailBody='';
 var PRICE={1:'5,000원',3:'8,000원',5:'12,000원'};
 var TARGET_LINES={1:10,3:15,5:25};
+var TOPIC_RULES=[
+['money',/주식|코인|비트코인|투자|마이너스|손실|수익|매수|매도|종목|계좌|빚|대출|월급|재물|금전|자산|로또|복권|횡재|돈|벌|대박/],
+['love',/그 ?사람|좋아해|연애|사랑|결혼|재회|남자|여자|남친|여친|전남친|전여친|썸|상대|속마음|연락|인연|헤어|이별|고백|짝사랑|소개팅|바람|외도/],
+['work',/직장|퇴사|이직|취업|면접|회사|사업|창업|일자리|시험|합격|공부|승진|자격증|진로|적성|유학/],
+['health',/건강|몸|병원|아프|수술|잠|피곤|불면|수면|스트레스|우울|불안|다이어트/]];
 function topicOf(question){
-  var q=question;
-  if(/주식|코인|투자|마이너스|손실|돈|벌|수익|매수|매도|종목|계좌|빚|대출|월급|재물/.test(q))return 'money';
-  if(/그 ?사람|좋아해|연애|사랑|결혼|재회|남자|여자|남친|여친|썸|상대|속마음|연락|인연|헤어|고백/.test(q))return 'love';
-  if(/직장|퇴사|이직|취업|면접|회사|사업|창업|일자리|시험|합격|공부/.test(q))return 'work';
-  if(/건강|몸|병원|아프|수술|잠|피곤/.test(q))return 'health';
+  for(var i=0;i<TOPIC_RULES.length;i++){if(TOPIC_RULES[i][1].test(question))return TOPIC_RULES[i][0];}
   return 'general';
+}
+function topicKeyword(question){
+  for(var i=0;i<TOPIC_RULES.length;i++){var m=String(question).match(TOPIC_RULES[i][1]);if(m)return m[0];}
+  return '';
 }
 var TOPIC={
 money:{label:'돈·투자 질문',roles:{1:['지금 돈 흐름과 조언'],3:['지금 돈 흐름','조심할 점','행동 타이밍과 조언'],5:['지금 돈 흐름','흔들리는 이유','조심할 점','기다릴 것과 확인할 것','행동 타이밍과 조언']},
@@ -340,12 +346,13 @@ advice:[
 '오늘은 작은 일 하나를 끝까지 마무리해 보세요.']}
 };
 function buildReading(question){
-  var topic=TOPIC[topicOf(question)];
+  var topic=TOPIC[topicOf(question)],kw=topicKeyword(question);
   var roles=topic.roles[need]||topic.roles[3];
   var reading=[];
+  if(kw)reading.push('질문에 담긴 ‘'+kw+'’ 흐름을 중심에 두고, 고르신 카드 '+need+'장을 이어서 읽어 드릴게요.');
   picked.forEach(function(n,idx){
     reading.push((idx+1)+'번째 카드 '+n+'번 '+NAMES[n]+' — '+roles[idx]);
-    reading.push('짧게 보면, '+NAMES[n]+' 카드예요. '+SHORT[n]);
+    reading.push('짧게 보면, '+NAMES[n]+' 카드는 '+CARD_WORD[n]+'의 카드예요. '+SHORT[n]);
   });
   reading.push('— 질문에 맞춘 조언 —');
   var needAdvice=TARGET_LINES[need]-reading.length;
@@ -368,7 +375,7 @@ function lockAfterSend(){
   statusEl.textContent='이메일을 보냈어요. 질문·카드·이메일은 바꿀 수 없어요. 새 리딩은 새 코드번호가 필요해요.';
 }
 function escHtml_(t){return String(t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
-function mailPhotosHtml_(){return picked.map(function(n,idx){return '<figure style="margin:0;text-align:center;flex:1;min-width:86px">'+'<img src="'+pickImg(n)+'" alt="'+escHtml_(NAMES[n])+'" style="width:100%;max-width:150px;aspect-ratio:2/3;object-fit:cover;border-radius:12px;display:block;margin:0 auto">'+'<figcaption style="margin-top:8px;font-size:13px">'+(idx+1)+'번째 · '+n+'번 '+escHtml_(NAMES[n])+'</figcaption></figure>';}).join('');}
+function mailPhotosHtml_(){return picked.map(function(n,idx){return '<figure style="margin:0;text-align:center;flex:1;min-width:86px">'+'<img src="'+pickImg(n)+'" alt="'+escHtml_(NAMES[n])+'" style="width:100%;max-width:150px;aspect-ratio:2/3;object-fit:cover;border-radius:12px;display:block;margin:0 auto">'+'<figcaption style="margin-top:8px;font-size:13px;word-break:keep-all;overflow-wrap:break-word">'+(idx+1)+'번째 · '+n+'번 '+escHtml_(NAMES[n])+'</figcaption></figure>';}).join('');}
 var sending=false;
 var SEND_ERR={invalid_code:'코드번호를 찾을 수 없어요. 크몽 메시지로 받은 6자리 코드번호를 다시 확인해 주세요.',code_used:'이미 사용한 코드번호예요. 1회용 코드번호라 한 번만 쓸 수 있어요. 새 리딩은 새 코드번호가 필요해요.',invalid_email:'이메일 주소를 다시 확인해 주세요.',question_required:'질문을 적어 주세요.',question_too_long:'질문이 너무 길어요. 500자 이하로 적어 주세요.',busy:'지금 요청이 몰리고 있어요. 잠시 후 다시 눌러 주세요.',send_failed:'이메일 발송에 실패했어요. 잠시 후 다시 시도해 주세요.'};
 function sendErrText(res){
@@ -407,7 +414,7 @@ mailDraft.onclick=function(){
   mailOut.innerHTML='<b>[이메일 미리보기 · '+PRICE[need]+' · 리딩 '+TARGET_LINES[need]+'줄]</b><br>받는 사람: '+escHtml_(email.value.trim())+'<br>제목: kingcarrot타로 '+need+'장 리딩이 도착했어요<div style="display:flex;gap:12px;flex-wrap:wrap;margin:16px 0">'+mailPhotosHtml_()+'</div><pre style="white-space:pre-wrap;font:inherit;margin:0">'+escHtml_(reading)+'</pre><p class="note">아직 보내지 않았어요. “이메일 받기”를 누르면 이 내용이 이메일로 자동 발송돼요.</p>';
   mailOut.scrollIntoView({behavior:'smooth',block:'center'});
 };
-(function(){var plan=new URLSearchParams(location.search).get('plan');if(['1','3','5'].indexOf(plan)>=0){var chosen=document.querySelector('.plan[data-n="'+plan+'"]');chosen.click();document.querySelectorAll('.plan').forEach(function(b){b.disabled=b!==chosen;b.style.opacity=b===chosen?'1':'.38';b.setAttribute('aria-disabled',b===chosen?'false':'true');});var note=document.createElement('p');note.className='note';var free=new URLSearchParams(location.search).get('free');var qq=new URLSearchParams(location.search);var viaCode=!!(qq.get('code')||qq.get('entry')==='code');note.textContent=viaCode?('결제하신 '+plan+'장 리딩으로 고정됐어요. 코드번호를 넣었으니 바로 카드를 골라 주세요. 다른 장수는 고를 수 없어요.'):('첫 페이지에서 고른 '+plan+'장으로 고정됐어요. 테스트라 크몽 결제창은 생략했고, 코드번호를 메시지로 받은 것으로 쳐요. 다른 장수는 고를 수 없어요.');document.getElementById('plans').after(note);}})();
+(function(){var plan=new URLSearchParams(location.search).get('plan');if(['1','3','5'].indexOf(plan)>=0){var chosen=document.querySelector('.plan[data-n="'+plan+'"]');chosen.click();document.querySelectorAll('.plan').forEach(function(b){b.disabled=b!==chosen;b.style.opacity=b===chosen?'1':'.38';b.setAttribute('aria-disabled',b===chosen?'false':'true');});var note=document.createElement('p');note.className='note';var free=new URLSearchParams(location.search).get('free');var qq=new URLSearchParams(location.search);var viaCode=!!(qq.get('code')||qq.get('entry')==='code');note.textContent=viaCode?('결제하신 '+plan+'장 리딩으로 고정됐어요. 코드번호를 넣었으니 바로 카드를 골라 주세요. 다른 장수는 고를 수 없어요.'):('첫 페이지에서 고른 '+plan+'장으로 고정됐어요. 크몽 결제 후 크몽 메시지로 받은 코드번호를 넣으면 바로 카드를 고를 수 있어요. 다른 장수는 바꿀 수 없어요.');document.getElementById('plans').after(note);}})();
 /* ── 코드번호 입구: ?code=ABC123 자동 입력 · ?entry=code 바로 입력 모드 · ?plan=1|3|5 ── */
 (function(){
   var qs=new URLSearchParams(location.search);
