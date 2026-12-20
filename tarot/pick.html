@@ -715,7 +715,7 @@ mailDraft.onclick=function(){
 render();
 </script>
 <script>window.__lunaLoading=true;</script>
-<script src="luna-tarot.js?v=20261220e-luna-watchdog" defer onload="window.__lunaLoading=false" onerror="window.__lunaLoading=false;window.__lunaLoadFailed=true"></script>
+<script src="luna-tarot.js?v=20261221a-3d-brain" defer onload="window.__lunaLoading=false" onerror="window.__lunaLoading=false;window.__lunaLoadFailed=true"></script>
 <script>
 /* 이 화면에서만: 루나가 카드·글자·입력 칸을 가리지 않게 아래쪽 가장자리에 상주하고,
    가릴 것이 있으면 버튼 바 뒤로 물러납니다(peek → tuck).
@@ -939,7 +939,7 @@ render();
       if(window.__lunaLoading) return;
       if(tries<3){ tries++; window.__lunaLoading=true; window.__lunaGuideLoaded=false;
         var s=document.createElement('script');
-        s.src='luna-tarot.js?v=20261220e-luna-watchdog-'+tries;
+        s.src='luna-tarot.js?v=20261221a-3d-brain-'+tries;
         s.onload=s.onerror=function(){ window.__lunaLoading=false; };
         document.body.appendChild(s);
       }

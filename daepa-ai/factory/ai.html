@@ -17,7 +17,7 @@
   .meta b{color:var(--ink);font-weight:700}
   .grade{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:1px;box-shadow:0 0 0 1px rgba(0,0,0,.12)}
   .help{margin-top:14px;max-width:420px;font-size:13px;line-height:1.65;color:var(--muted)}
-  .floor{position:fixed;left:0;right:0;bottom:0;height:34%;background:linear-gradient(to bottom,rgba(31,77,58,0),rgba(31,77,58,.06));pointer-events:none}
+  .floor{position:fixed;left:0;right:0;bottom:0;height:38%;background:radial-gradient(ellipse 60% 70% at 50% 100%,rgba(31,77,58,.13) 0%,rgba(31,77,58,.05) 45%,rgba(31,77,58,0) 100%);pointer-events:none}
   .err{padding:120px 28px 0;font-size:15px;line-height:1.7}
 </style>
 </head>
@@ -29,7 +29,7 @@
   <p class="meta" id="meta"></p>
   <p class="help">한 번 누르면 인사하고, 두 번 누르면 서서 들어요. 좌우로 쓰다듬어 주면 좋아해요. 식사 시간엔 옆에 뜬 🍚 밥 주기 버튼을 눌러 주세요. 1분 동안 만지지 않으면 아래로 내려가 웃어요. 화면을 옮기거나 검색을 열기 전에는 3→2→1 카운트다운이 뜨고 [지금 취소]로 멈출 수 있어요.</p>
 </header>
-<script src="daepa.js?v=20261220c"></script>
+<script src="daepa.js?v=20261221a-3d-brain"></script>
 <script>
 (function(){
   var raw=(new URLSearchParams(location.search).get("id")||"").trim();

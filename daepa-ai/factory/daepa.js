@@ -122,9 +122,17 @@
     ".ai{position:fixed;left:0;top:0;z-index:2147483000;touch-action:manipulation;user-select:none;-webkit-user-select:none;" +
     "-webkit-tap-highlight-color:transparent;cursor:pointer;will-change:transform;overflow:visible}" +
     ".ai.inbox{position:absolute}" +
-    ".fig{position:relative;width:100%;height:100%;transform-origin:50% 100%;will-change:transform}" +
-    ".shadow{position:absolute;left:22%;right:22%;bottom:-4px;height:10px;border-radius:50%;background:rgba(20,30,25,.18);filter:blur(2px);transform-origin:50% 50%;will-change:transform}" +
-    "img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 100%;pointer-events:none;-webkit-user-drag:none;opacity:1}" +
+    ".fig{position:relative;width:100%;height:100%;transform-origin:50% 100%;will-change:transform;isolation:isolate}" +
+    // v20261221: 3D 클레이·피규어 쉐이딩 — 광택·림라이트·아래쪽 입체 그늘을 같은 그림 실루엣에만 얹는다(가벼운 CSS 레이어)
+    ".fig::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:2;" +
+    "-webkit-mask-image:var(--d3-spr,linear-gradient(transparent,transparent));mask-image:var(--d3-spr,linear-gradient(transparent,transparent));" +
+    "-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:50% 100%;mask-position:50% 100%;-webkit-mask-size:contain;mask-size:contain;" +
+    "background:radial-gradient(ellipse 46% 30% at 33% 19%,rgba(255,255,255,.95) 0%,rgba(255,255,255,.5) 34%,rgba(255,255,255,0) 72%)," +
+    "linear-gradient(180deg,rgba(255,255,255,.42) 0%,rgba(255,255,255,.1) 20%,rgba(255,255,255,0) 40%,rgba(8,14,22,0) 62%,rgba(8,14,22,.42) 100%);" +
+    "mix-blend-mode:soft-light;opacity:.95}" +
+    ".shadow{position:absolute;left:22%;right:22%;bottom:-5px;height:13px;border-radius:50%;background:radial-gradient(ellipse at 50% 42%,rgba(12,22,17,.46) 0%,rgba(12,22,17,.30) 36%,rgba(12,22,17,.10) 64%,rgba(12,22,17,0) 100%);transform-origin:50% 50%;will-change:transform}" +
+    "img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 100%;pointer-events:none;-webkit-user-drag:none;opacity:1;" +
+    "filter:contrast(1.06) saturate(1.12) brightness(1.02) drop-shadow(0 1.5px 0 rgba(255,255,255,.32)) drop-shadow(0 5px 3px rgba(8,16,12,.26)) drop-shadow(0 12px 14px rgba(8,16,12,.20))}" +
     ".bubble{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translate(-50%,4px);opacity:0;pointer-events:none;" +
     "background:#FFFDF8;color:#22302A;font:600 13px/1.45 -apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;" +
     "padding:7px 12px;border-radius:14px;white-space:nowrap;max-width:68vw;overflow:hidden;text-overflow:ellipsis;" +
@@ -389,6 +397,8 @@
   Daepa.prototype.paint = function (src, tf) {
     this.img.src = src;
     this.img.style.transform = tf || "";
+    // v20261221: 3D 광택·그늘 레이어(.fig::after)가 같은 그림 실루엣을 쓰도록 주소를 맞춘다
+    try { this.fig.style.setProperty("--d3-spr", 'url("' + String(src).replace(/"/g, "%22") + '")'); } catch (e1) {}
     if (this.ai.classList.contains("wag") && this.tail.getAttribute("src") !== src) this.tail.src = src;
   };
 
@@ -866,6 +876,45 @@
     }
   };
 
+  // ---------- v20261221: 무료 Gemini 두뇌 중계(키는 서버 Apps Script에만, 클라이언트엔 키 없음) ----------
+  var CHAT_API = "https://script.google.com/macros/s/AKfycbzasZUPPu4zO3pWZ_trL76j9YXDoXGw530GGRYUOZUyMeDoRLdFdoVMlC_OZi8k0fWa/exec";
+  var chatHistory = [];
+  function chatClientId() {
+    try {
+      var id = safeStore("daepa.chatid");
+      if (!id || !/^[a-z0-9]{6,32}$/.test(id)) { id = "d" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); safeStore("daepa.chatid", id); }
+      return id;
+    } catch (e) { return "anon"; }
+  }
+  function askBrain(c, def, text, done) {
+    var persona = def && def.id === "airi" ? "airi" : "daepa";
+    var headings = [];
+    try {
+      var hs = document.querySelectorAll("h1,h2,h3");
+      for (var i = 0; i < hs.length && headings.length < 40; i++) {
+        var h = (hs[i].textContent || "").replace(/\s+/g, " ").trim();
+        if (h) headings.push(h.slice(0, 60));
+      }
+    } catch (e) {}
+    var ctx = { title: (document.title || "").slice(0, 80), section: (c && c.section) || "", page: (location.pathname + location.search).slice(0, 120), headings: headings };
+    var ctl = ("AbortController" in window) ? new AbortController() : null;
+    var tid = ctl ? setTimeout(function () { try { ctl.abort(); } catch (e) {} }, 12000) : 0;
+    var finish = function (data) { clearTimeout(tid); done(data || null); };
+    try {
+      fetch(CHAT_API, {
+        method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ action: "dongchimi_chat", persona: persona, text: String(text).slice(0, 400), history: chatHistory.slice(-6), client: chatClientId(), context: ctx }),
+        signal: ctl ? ctl.signal : undefined
+      }).then(function (r) { return r.ok ? r.json() : null; }).then(function (data) {
+        if (!data || !data.ok || !data.reply) { finish(null); return; }
+        chatHistory.push({ role: "user", content: String(text).slice(0, 160) });
+        chatHistory.push({ role: "assistant", content: String(data.reply).slice(0, 160) });
+        if (chatHistory.length > 8) chatHistory = chatHistory.slice(-8);
+        finish(data);
+      }).catch(function () { finish(null); });
+    } catch (e) { finish(null); }
+  }
+
   // 들은 말이 페이지 내용과 맞으면 그 자리로 안내한다 (맥락 추론)
   Daepa.prototype.answerFromPage = function (t) {
     var q = String(t).replace(/[?!.,~]/g, " ").replace(/\s+/g, " ").trim();
@@ -891,7 +940,51 @@
         setTimeout(function () { if (self.s.state !== "listen" && self.s.face === "happy") { self.s.face = null; self.render(); } }, 1800);
       });
     } else {
-      this.say("“" + t.slice(0, 18) + "” 알겠어요", 3200, "user");
+      // v20261221: 정해진 규칙에 안 걸리는 자유 질문·대화·복합 명령은 무료 Gemini 두뇌에게 물어본다(실패하면 기존 안내로 폴백).
+      var seq0 = this._chatSeq = (this._chatSeq || 0) + 1;
+      this.say("잠깐 생각해 볼게요.", 1400, "user");
+      askBrain(this.readContext(), this.def, t, function (data) {
+        if (seq0 !== self._chatSeq || self.dead) return;
+        if (!data) { self.say("“" + t.slice(0, 18) + "” 알겠어요", 3200, "user"); return; }
+        var intent = data.intent, act = data.action || {};
+        var reply = String(data.reply || "").slice(0, 220);
+        if (intent === "scroll_to" && act.heading) {
+          var hitEl = null;
+          try {
+            var hs2 = document.querySelectorAll("h1,h2,h3");
+            var target2 = String(act.heading).replace(/\s/g, "");
+            for (var k = 0; k < hs2.length; k++) {
+              var ht = (hs2[k].textContent || "").replace(/\s+/g, "").trim();
+              if (ht && (ht.indexOf(target2) >= 0 || target2.indexOf(ht) >= 0)) { hitEl = hs2[k]; break; }
+            }
+          } catch (e2) {}
+          if (hitEl) {
+            self.say(reply, 2600, "user");
+            self.gate("‘" + String(act.heading).slice(0, 12) + "’ 쪽으로 이동할게요", 1300, function (ok) {
+              if (!ok) return;
+              try { hitEl.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" }); } catch (e3) {}
+              self.say(reply || "그쪽으로 왔어요", 3200, "user");
+            });
+            return;
+          }
+        }
+        if (intent === "search" && act.query) {
+          self.say(reply, 2600, "user");
+          var url2 = "https://search.naver.com/search.naver?query=" + encodeURIComponent(String(act.query));
+          self.gate("‘" + String(act.query).slice(0, 16) + "’ 검색해 볼게요", 2400, function (ok) {
+            if (!ok) return;
+            var w = null;
+            try { w = window.open(url2, "_blank"); if (w) { try { w.opener = null; } catch (e4) {} } } catch (e4) { w = null; }
+            if (!w) self.say("새 탭이 막혔어요. 브라우저 설정에서 팝업을 허용해 주세요.", 3600, "user");
+          });
+          return;
+        }
+        self.say(reply, Math.min(9000, Math.max(3200, reply.length * 120)), "user");
+        if (data.face && data.face !== "idle" && self.def.sprites && self.def.sprites[data.face] && self.s.state !== "listen") {
+          self.s.face = data.face; self.s.until = now() + 1900; self.render();
+          setTimeout(function () { if (self.s.face === data.face && self.s.state !== "listen") { self.s.face = null; self.render(); } }, 2000);
+        }
+      });
     }
   };
 
@@ -1011,6 +1104,7 @@
     var self = this;
     t = String(t == null ? "" : t).trim();
     if (!t) return;
+    this._chatSeq = (this._chatSeq || 0) + 1;   // v20261221: 새 말이 오면 앞서 보낸 두뇌 요청 답은 버린다
     if (this._gateOn || (this._q && this._q.length)) {   // 새 말이 오면 앞 카운트다운과 예약 대기열을 비운다
       if (this._q) this._q.length = 0;
       this._paintGateQueue();

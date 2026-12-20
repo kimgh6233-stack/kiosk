@@ -152,7 +152,12 @@
     '#luna-guide .lg-gait{position:absolute;left:50%;bottom:17px;margin-left:-62px;width:124px;height:124px;background-repeat:no-repeat;background-size:800% 800%;opacity:0;transition:opacity .18s ease-out;pointer-events:none;transform-origin:50% 92%;will-change:transform,background-position}',
     '#luna-guide.lg-quad-mode .lg-gait{opacity:1}',
     '#luna-guide.lg-quad-mode .lg-pet img{opacity:0!important}',
-    '#luna-guide .lg-shadow{position:absolute;left:50%;bottom:14px;width:88px;height:15px;margin-left:-44px;border-radius:50%;background:radial-gradient(ellipse at center,rgba(0,0,0,.55),rgba(0,0,0,0) 68%);opacity:.3;pointer-events:none;transform-origin:50% 50%}',
+    '#luna-guide .lg-shadow{position:absolute;left:50%;bottom:14px;width:88px;height:15px;margin-left:-44px;border-radius:50%;background:radial-gradient(ellipse at 50% 45%,rgba(0,0,0,.62) 0%,rgba(0,0,0,.38) 38%,rgba(0,0,0,.12) 66%,rgba(0,0,0,0) 100%);opacity:.36;pointer-events:none;transform-origin:50% 50%}',
+    /* v20261221: 3D 클레이·피규어 쉐이딩 — 광택·림라이트·아래쪽 입체 그늘을 루나 그림 실루엣에만 얹는다(가벼운 CSS 레이어) */
+    '#luna-guide .lg-pet .lg-d3{position:absolute;left:var(--d3-l,0px);top:var(--d3-t,0px);width:var(--d3-w,100%);height:var(--d3-h,100%);pointer-events:none;z-index:2;transform:var(--d3-tf,none);transform-origin:50% 50%;-webkit-mask-image:var(--d3-spr,linear-gradient(transparent,transparent));mask-image:var(--d3-spr,linear-gradient(transparent,transparent));-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:50% 100%;mask-position:50% 100%;-webkit-mask-size:contain;mask-size:contain;background:radial-gradient(ellipse 46% 30% at 33% 19%,rgba(255,255,255,.95) 0%,rgba(255,255,255,.5) 34%,rgba(255,255,255,0) 72%),linear-gradient(180deg,rgba(255,255,255,.42) 0%,rgba(255,255,255,.1) 20%,rgba(255,255,255,0) 40%,rgba(8,14,22,0) 62%,rgba(8,14,22,.42) 100%);mix-blend-mode:soft-light;opacity:.95;transition:opacity .16s ease-out}',
+    '#luna-guide.lg-quad-mode .lg-pet .lg-d3{opacity:0!important}',
+    '#luna-guide .lg-pet img{filter:contrast(1.06) saturate(1.12) brightness(1.02) drop-shadow(0 1.5px 0 rgba(255,255,255,.3)) drop-shadow(0 4px 3px rgba(0,0,0,.42)) drop-shadow(0 10px 12px rgba(0,0,0,.34)) drop-shadow(0 0 12px rgba(240,212,155,.22))!important}',
+    '@media(max-width:759px){#luna-guide .lg-pet .lg-d3{left:var(--d3-l,0px);top:var(--d3-t,0px);width:var(--d3-w,100%);height:var(--d3-h,100%)}}',
     '#luna-guide.lg-crouch .lg-pet{animation:lg-crouch .36s ease-in-out}',
     '@keyframes lg-crouch{0%{transform:translateY(0) scale(1,1)}55%{transform:translateY(7px) scale(1.04,.9)}100%{transform:translateY(2px) scale(1.01,.97)}}',
     '#luna-guide.lg-rise .lg-pet{animation:lg-rise .4s ease-out}',
@@ -314,7 +319,7 @@
     '<button type="button" class="lg-q" hidden aria-label="예약한 동작 전체 취소">다음 예약 0건 · 전체 취소</button>' +
     '<button type="button" class="lg-meal" aria-label="루나에게 밥 주기">🍚 밥 주기</button>' +
     '<span class="lg-paw" aria-hidden="true"><i></i><b>000001</b></span>' +
-    '<button type="button" class="lg-pet" aria-label="루나에게 물어보기"><span class="lg-shadow" aria-hidden="true"></span><span class="lg-gait" aria-hidden="true"></span><img alt="루나"><img alt="" aria-hidden="true" style="opacity:0"></button>';
+    '<button type="button" class="lg-pet" aria-label="루나에게 물어보기"><span class="lg-shadow" aria-hidden="true"></span><span class="lg-gait" aria-hidden="true"></span><img alt="루나"><img alt="" aria-hidden="true" style="opacity:0"><span class="lg-d3" aria-hidden="true"></span></button>';
   document.body.appendChild(root);
 
   setInterval(function () { fitBubble(); syncTail(); }, 900);
@@ -355,6 +360,7 @@
     if (window.__LUNA_LATE_FACES) {
       Object.keys(window.__LUNA_LATE_FACES).forEach(function (k) { FACES[k] = window.__LUNA_LATE_FACES[k]; });
     }
+    try { if (typeof petBtn !== 'undefined' && petBtn && typeof face === 'string' && FACES[face]) petBtn.style.setProperty('--d3-spr', 'url("' + String(FACES[face]).replace(/"/g, '%22') + '")'); } catch (e0) {}
     if (window.__LUNA_GAIT && !GAIT) {
       GAIT = window.__LUNA_GAIT;
       gaitEl.style.backgroundImage = 'url(' + GAIT + ')';
@@ -410,6 +416,19 @@
     show.style.opacity = '1';
     hide.style.opacity = '0';
     imgFront = !imgFront;
+    try {
+      if (petBtn) {
+        petBtn.style.setProperty('--d3-spr', 'url("' + String(FACES[name]).replace(/"/g, '%22') + '")');
+        var d3El = petBtn.querySelector('.lg-d3');
+        if (d3El && show.offsetWidth && show.offsetHeight) {
+          d3El.style.left = show.offsetLeft + 'px';
+          d3El.style.top = show.offsetTop + 'px';
+          d3El.style.width = show.offsetWidth + 'px';
+          d3El.style.height = show.offsetHeight + 'px';
+          d3El.style.transform = show.style.transform || 'none';
+        }
+      }
+    } catch (e1) {}
   }
   setFace('idle');
   Object.keys(FACES).forEach(function (k) { var p = new Image(); p.src = FACES[k]; });
@@ -1153,7 +1172,7 @@
     try {
       if (lunaVoiceAudio) { lunaVoiceAudio.pause(); lunaVoiceAudio.currentTime = 0; }
       lunaVoiceAudio = new Audio(src);
-      lunaVoiceAudio.volume = 0.78;
+      lunaVoiceAudio.volume = 1;
       duckStart();
       clearTimeout(speakDuckTimer);
       speakDuckTimer = setTimeout(finish, Math.max(2500, String(text).length * 190));
@@ -1294,6 +1313,36 @@
     setTimeout(function () { if (face === 'happy') setFace('idle'); }, 3400);
   }
 
+  // v20261221: 무료 Gemini 두뇌 중계(키는 서버 Apps Script에만, 클라이언트엔 키 없음). 규칙에 안 걸리는 자유 질문만 물어본다.
+  var CHAT_API = 'https://script.google.com/macros/s/AKfycbzasZUPPu4zO3pWZ_trL76j9YXDoXGw530GGRYUOZUyMeDoRLdFdoVMlC_OZi8k0fWa/exec';
+  var askSeq = 0;
+  var lunaChatHistory = [];
+  function lunaClientId() {
+    try {
+      var id = localStorage.getItem('luna.chatid');
+      if (!id || !/^[a-z0-9]{6,32}$/.test(id)) { id = 'l' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); localStorage.setItem('luna.chatid', id); }
+      return id;
+    } catch (e) { return 'anon'; }
+  }
+  function askLunaBrain(text, done) {
+    var ctl = ('AbortController' in window) ? new AbortController() : null;
+    var tid = ctl ? setTimeout(function () { try { ctl.abort(); } catch (e) {} }, 12000) : 0;
+    function finish(d) { clearTimeout(tid); done(d || null); }
+    try {
+      fetch(CHAT_API, {
+        method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'dongchimi_chat', persona: 'luna', text: String(text).slice(0, 400), history: lunaChatHistory.slice(-6), client: lunaClientId(), context: { title: (document.title || '').slice(0, 80), page: (location.pathname + location.search).slice(0, 120) } }),
+        signal: ctl ? ctl.signal : undefined
+      }).then(function (r) { return r.ok ? r.json() : null; }).then(function (data) {
+        if (!data || !data.ok || !data.reply) { finish(null); return; }
+        lunaChatHistory.push({ role: 'user', content: String(text).slice(0, 160) });
+        lunaChatHistory.push({ role: 'assistant', content: String(data.reply).slice(0, 160) });
+        if (lunaChatHistory.length > 8) lunaChatHistory = lunaChatHistory.slice(-8);
+        finish(data);
+      }).catch(function () { finish(null); });
+    } catch (e) { finish(null); }
+  }
+
   function ask(text) {
     var q = norm(text);
     if (!q) return;
@@ -1319,10 +1368,31 @@
         return it.id;
       }
     }
-    respond(SAY.away, null, null, 'think');
-    return 'away';
+    // v20261221: 규칙에 안 걸리는 자유 질문·대화는 무료 Gemini 두뇌에게 묻고, 실패하면 기존 SAY.away로 안전하게 폴백한다.
+    var seqB = (askSeq = (askSeq || 0) + 1);
+    state('잠깐 생각해 볼게요…');
+    showAnswer('잠깐 생각해 볼게요…');
+    setFace('think');
+    faceImg.src = FACES.think || faceImg.src;
+    askLunaBrain(text, function (data) {
+      if (seqB !== askSeq) return;
+      state('');
+      if (!data) { respond(SAY.away, null, null, 'think'); return; }
+      if (data.intent === 'site' && data.action && data.action.id) {
+        var found = null;
+        for (var k = 0; k < INTENTS.length; k++) if (INTENTS[k].id === data.action.id) { found = INTENTS[k]; break; }
+        if (found) {
+          respond(String(data.reply || found.text).slice(0, 220), found.scroll, found.spot, found.face || 'think');
+          if (found.id === 'sole') { root.classList.add('lg-paw-show'); setTimeout(function () { root.classList.remove('lg-paw-show'); }, 5200); }
+          if (found.id === 'notify') { var nn = document.getElementById('notifyNote'); if (nn) nn.hidden = false; }
+          return;
+        }
+      }
+      var okFace = ['happy', 'think', 'sad', 'surprised', 'listen', 'idle'].indexOf(data.face) >= 0 ? data.face : 'think';
+      respond(String(data.reply || SAY.away).slice(0, 220), null, null, okFace);
+    });
+    return 'brain';
   }
-
   var recognizer = null;
   var micWatch = null;
 

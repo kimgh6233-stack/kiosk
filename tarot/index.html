@@ -1913,7 +1913,7 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
     if (voicePromise) return voicePromise;
     voicePromise = new Promise(function(resolve, reject){
       var s = document.createElement('script');
-      s.src = 'luna-voice-lines.js?v=20261220j-fast3';
+      s.src = 'luna-voice-lines.js?v=20261221a-3d-brain';
       s.onload = function(){ resolve(window.__LUNA_VOICE_LINES); };
       s.onerror = function(){ voicePromise = null; reject(new Error('luna voice load failed')); };
       document.body.appendChild(s);
@@ -1925,7 +1925,7 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
   window.__lunaLoading = true;
   function loadLunaAfterFirstPaint(){
     var s = document.createElement('script');
-    s.src = 'luna-tarot.js?v=20261220j-fast3';
+    s.src = 'luna-tarot.js?v=20261221a-3d-brain';
     s.onload = function(){
       window.__lunaLoading = false;
       var f = document.createElement('script');
@@ -2156,7 +2156,7 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
       if(window.__lunaLoading) return; /* LTE에서 받는 중이면 같은 파일을 또 받지 않습니다 */
       if(tries<3){ tries++; window.__lunaGuideLoaded=false; window.__lunaLoading=true;
         var s=document.createElement('script');
-        s.src='luna-tarot.js?v=20261220j-fast3';
+        s.src='luna-tarot.js?v=20261221a-3d-brain';
         s.onload=s.onerror=function(){ window.__lunaLoading=false; };
         document.body.appendChild(s);
       }
