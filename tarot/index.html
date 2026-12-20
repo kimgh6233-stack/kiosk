@@ -547,8 +547,11 @@ img{display:block;max-width:100%}
 .pay p{margin:0;font-size:12.8px;line-height:1.9;color:rgba(247,240,226,.84);word-break:keep-all}
 .pay p b{color:var(--cream);font-weight:600}
 .pay .steps{display:flex; flex-direction:column; gap:7px;margin-top:8px;padding:0;list-style:none}
-.pay .steps li{display:flex;gap:9px;font-size:12.4px;line-height:1.7;color:rgba(247,240,226,.82)}
-.pay .steps li span{flex:none;width:17px;height:17px;border-radius:50%;border:1px solid rgba(245,226,180,.5);display:grid;place-items:center;font-size:9.5px;color:var(--gold-2)}
+.pay .steps li{position:relative;padding-left:26px;font-size:12.4px;line-height:1.7;color:rgba(247,240,226,.82);text-align:left;letter-spacing:normal;word-break:keep-all;overflow-wrap:break-word}
+.pay .steps li span{position:absolute;left:0;top:2px;width:17px;height:17px;border-radius:50%;border:1px solid rgba(245,226,180,.5);display:grid;place-items:center;font-size:9.5px;color:var(--gold-2)}
+/* 본문·목록 텍스트 깨짐 방지: 양쪽 정렬·과한 자간·단어 중간 줄바꿈 금지 (2026-12-20) */
+.pay p,.pay li,.preopen-note,.preopen-note p,.notify-wrap p,.msg-q,.part p,.msg-foot,.why-card p,.concern .c-d,.prod li,.prod .p-fit,.cta-note{text-align:left;letter-spacing:normal;word-break:keep-all;overflow-wrap:break-word}
+.pay-k{letter-spacing:.12em}
 .status{
   display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;
   border:1px solid rgba(245,226,180,.42);background:rgba(12,44,44,.4);
