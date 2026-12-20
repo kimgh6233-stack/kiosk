@@ -17,7 +17,7 @@
 (() => {
   if (window.__fix215) return;
   window.__fix215 = true;
-  const CURRENT = Number(window.__DONGCHIMI_VERSION__ || 216);
+  const CURRENT = Number(window.__DONGCHIMI_VERSION__ || 217);
   const $ = (s) => document.querySelector(s);
   const PET_W = 104, PET_H = 120, BODY_H = 106, BODY_MAX_W = 118, QUAD_W = 118;
   const norm = (s) => String(s || '').toLowerCase().replace(/[\s.·_-]/g, '');
@@ -44,7 +44,6 @@
     html body.screen-mode #guide-pill,html body.device-frame-on #guide-pill,
     html body.layout-dragging #guide-pill{display:inline-flex !important;visibility:visible !important;opacity:1 !important}
     html body.folder-open #guide-pill,html body.folder-opening #guide-pill,html body.settings-open #guide-pill,
-    html body.show-ask #guide-pill,html body.typing #guide-pill,html body.keyboard-open #guide-pill,
     html body.sensitive-folder #guide-pill{display:none !important}
     html body #dc-version-badge{display:block !important;visibility:visible !important;opacity:1 !important}
     html body #flip, html body #hop {
@@ -192,14 +191,21 @@
 
   // ---- 알약 자리: 몸 중심 아래, transform만, 값이 바뀔 때만 쓴다 ----
   let pillW = 0, pillH = 0, lastPillKey = '', rafPending = false;
-  const HIDE_CLASSES = ['folder-open', 'folder-opening', 'settings-open', 'show-ask',
-    'typing', 'keyboard-open', 'sensitive-folder'];
+  // v217: 입력 카드(show-ask·typing·keyboard-open)와 첫 안내에서는 fix216이
+  // 알약 자리를 맡는다. 여기서 인라인 표시를 지우면 두 코드가 번갈아 지웠다
+  // 다시 켜서 알약이 깜빡이고 입력 카드와 겹쳐 보인다.
+  const HIDE_CLASSES = ['folder-open', 'folder-opening', 'settings-open', 'sensitive-folder'];
+  const INPUT_CLASSES = ['show-ask', 'typing', 'keyboard-open'];
   const pillHiddenNow = () => HIDE_CLASSES.some((c) => document.body.classList.contains(c));
 
   function placePill() {
     rafPending = false;
     if (document.hidden) return;
-    if (pillHiddenNow()) { // 폴더·설정·입력 중에는 숨김 규칙이 먹게 인라인 표시를 푼다
+    if (INPUT_CLASSES.some((c) => document.body.classList.contains(c))) return; // 입력 중 알약은 fix216 담당
+    const guideEl = document.getElementById('onboarding');
+    const sheetEl = document.getElementById('download-sheet');
+    if ((guideEl && !guideEl.hidden) || (sheetEl && !sheetEl.hidden)) return; // 첫 안내 중 알약은 fix216 담당
+    if (pillHiddenNow()) { // 폴더·설정 중에는 숨김 규칙이 먹게 인라인 표시를 푼다
       const p = $('#guide-pill');
       if (p) { p.style.removeProperty('display'); p.style.removeProperty('visibility'); p.style.removeProperty('opacity'); }
       lastPillKey = '';

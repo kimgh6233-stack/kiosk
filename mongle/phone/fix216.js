@@ -1,3 +1,7 @@
+// v217: 알약 표시 제어 충돌 수정. v216에서는 첫 안내·폴더·설정에서
+// 인라인 display !important가 남아 숨김 규칙을 이겨 알약이 겹쳐 보일 수 있었고,
+// 입력 카드에서는 fix215가 인라인 표시를 지워 알약이 깜빡였다.
+// 이제 숨겨야 하는 상태에서는 인라인 표시를 직접 풀고, 입력 중에는 이 파일만 맡는다.
 // v216: 클라우드 검토 수정.
 // 1) 실제 앱 목록 기본값은 app.js에서 제거했다. 여기서는 저장값 없는 새 브라우저의
 //    설정 입력칸이 빈칸으로 남는지 한 번 더 지킨다.
@@ -8,7 +12,7 @@
 (() => {
   if (window.__fix216) return;
   window.__fix216 = true;
-  const VERSION = Number(window.__DONGCHIMI_VERSION__ || 216);
+  const VERSION = Number(window.__DONGCHIMI_VERSION__ || 217);
   const $ = (s) => document.querySelector(s);
 
   const style = document.createElement('style');
@@ -111,6 +115,10 @@
     body.classList.toggle('dc216-input-open', inputOpen && !isGuide);
 
     if (isGuide) {
+      // 인라인 !important가 남으면 숨김 규칙을 이기므로 직접 푼다.
+      pill.style.removeProperty('display');
+      pill.style.removeProperty('visibility');
+      pill.style.removeProperty('opacity');
       if (petDy) { pet.style.translate = ''; petDy = 0; }
       lastPillKey = '';
       return;
@@ -121,6 +129,9 @@
       body.classList.contains('settings-open') ||
       body.classList.contains('sensitive-folder');
     if (hardHidden) {
+      pill.style.removeProperty('display');
+      pill.style.removeProperty('visibility');
+      pill.style.removeProperty('opacity');
       if (petDy) { pet.style.translate = ''; petDy = 0; }
       lastPillKey = '';
       return;
