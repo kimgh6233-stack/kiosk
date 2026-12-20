@@ -33,7 +33,7 @@ self.addEventListener('fetch', (event) => {
   // 매번 네트워크로 다시 받지 않고 저장된 것을 바로 쓴다. 예전에는 열 때마다
   // 큰 파일을 전부 다시 받아 시작과 움직임이 끊겼다. 문서는 아래에서 항상 새로 확인한다.
   const ver = url.searchParams.get('v');
-  if (!isDoc && url.origin === self.location.origin && ['197', '196', '195', '194', '193', '192', '191', '190', '189', '188', '187', '186', '185', '184', '182', '181', '167', '165', '164', '162', '161', '160', '159', '158', '157', '156', '155', '152', '150', '97'].includes(ver)
+  if (!isDoc && url.origin === self.location.origin && ['198','197', '196', '195', '194', '193', '192', '191', '190', '189', '188', '187', '186', '185', '184', '182', '181', '167', '165', '164', '162', '161', '160', '159', '158', '157', '156', '155', '152', '150', '97'].includes(ver)
       && !url.searchParams.has('t') && !url.searchParams.has('check')) {
     event.respondWith(caches.match(event.request).then((hit) => hit || fetch(event.request).then((response) => {
       if (response && response.ok) {
@@ -52,7 +52,7 @@ self.addEventListener('fetch', (event) => {
         // 넣어 두면 오프라인에서 옛 코드가 되살아나거나 명령이 다시 실행될 수 있다.
         const fileVer = url.searchParams.get('v');
         if (response && response.ok && url.origin === self.location.origin
-            && (!fileVer || ['97','150','152','155','156','157','158','159','160','161','162','163','164','165','167','181','182','184','185','186','187','188','189','190','191','192','193','194','195','196','197'].includes(fileVer))
+            && (!fileVer || ['97','150','152','155','156','157','158','159','160','161','162','163','164','165','167','181','182','184','185','186','187','188','189','190','191','192','193','194','195','196','197','198'].includes(fileVer))
             && !url.searchParams.has('t') && !url.searchParams.has('check') && !url.searchParams.has('u')
             && !url.searchParams.has('cmd') && !url.searchParams.has('visit')) {
           const copy = response.clone();
