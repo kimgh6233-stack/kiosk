@@ -37,7 +37,7 @@
     #bubble.counting #bubble-actions button.primary { background: #C7502F !important; }
   </style>
   <meta name="claude:search" content="휴대폰 화면을 돌아다니는 캐릭터가 있는 동치미 앱. 앱 이름을 말하거나 입력하면 루나가 그 아이콘 자리로 가서 앱을 열어 주고, 표정이 여섯 가지로 바뀐다. 은결 고양이 루나가 청록 망토를 입었다. 데스크 펫, 음성 비서와 비슷한 장난감.">
-  <link rel="stylesheet" href="app.css?v=217">
+  <link rel="stylesheet" href="app.css?v=218">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -45,7 +45,7 @@
     // 옛 캐시·서비스 워커가 옛 화면을 주면 새 코드가 안 뜬다.
     // app.js보다 먼저 최신 버전을 확인해 다르면 캐시를 비우고 강제로 새로 받는다(세 번까지).
     (function () {
-      window.__DONGCHIMI_VERSION__ = 217;
+      window.__DONGCHIMI_VERSION__ = 218;
       var CURRENT = window.__DONGCHIMI_VERSION__; // v216: 클라우드 검토 수정, 버전은 이 한 곳에서만 읽는다
       // app.js가 이 약속을 보고, 새 버전으로 갈아타는 중이면 옛 코드가 마이크를 켜지 않게 기다린다.
       window.__dongchimiUpdateChecking = true;   // 확인이 끝날 때까지 마이크를 켜지 않는다(주황 점 방지)
@@ -151,7 +151,9 @@
     #hop img.mongle-img.quad{inset:-20px -16px 0 !important;width:calc(100% + 32px) !important;height:calc(100% + 20px) !important;object-fit:contain;object-position:50% 100%}
   </style>
   <style>
-    /* v216: 두 번째·세 번째 화면(page-open)과 말풍선(bubble-open)에서도 알약 표시 유지(v214 규칙).
+    /* v218: 알약 크기 고정. 너비는 글자만큼, 높이는 26~32px로 묶고 right·bottom을 풀어
+       어떤 상태 규칙이 겹쳐도 세로 막대처럼 늘어나 입력칸·아이콘을 가리지 않게 한다.
+       v216: 두 번째·세 번째 화면(page-open)과 말풍선(bubble-open)에서도 알약 표시 유지(v214 규칙).
        app.css의 body.page-open #guide{display:none} / body.bubble-open #guide{visibility:hidden} 규칙이
        v213의 #guide-pill 규칙보다 선택자 우선순위가 높아서 기본 표시를 이겼다.
        여기서는 html body.상태 #guide-pill 로 우선순위를 맞춰 홈 1·2·3페이지, 앱 보관함,
@@ -163,7 +165,8 @@
     html body.screen-mode #guide-pill,html body.device-frame-on #guide-pill,
     html body.layout-dragging #guide-pill{display:inline-flex !important;visibility:visible !important;opacity:1 !important;
       position:fixed !important;left:0 !important;top:0 !important;z-index:9998 !important;
-      transform:translate3d(calc(50vw - 84px),calc(100dvh - 150px),0);white-space:nowrap !important}
+      transform:translate3d(calc(50vw - 84px),calc(100dvh - 150px),0);white-space:nowrap !important;
+      width:max-content !important;min-width:0 !important;max-width:calc(100vw - 16px) !important;height:auto !important;min-height:26px !important;max-height:32px !important;right:auto !important;bottom:auto !important;align-self:flex-start !important;flex:none !important;line-height:1.25 !important;box-sizing:border-box !important;overflow:hidden !important;}
     html body.folder-open #guide-pill,html body.folder-opening #guide-pill,html body.settings-open #guide-pill,
     html body.sensitive-folder #guide-pill{display:none !important}
     html body #dc-version-badge{display:block !important;visibility:visible !important;opacity:1 !important;
@@ -236,7 +239,7 @@
       <span class="shadow"></span>
       <span id="flip"><span id="hop"></span></span>
     </button>
-    <div id="dc-version-badge" aria-hidden="true">v217</div>
+    <div id="dc-version-badge" aria-hidden="true">v218</div>
     <button id="guide-pill" type="button" aria-label="바로가기, 텍스트로 말하기. 자판 입력과 빠른 기능 보기" aria-controls="quick-actions" aria-expanded="false"><span class="pill-dot" aria-hidden="true"></span>바로가기, 텍스트로 말하기</button>
   </main>
 
@@ -467,24 +470,24 @@
   </section>
 
   <script defer src="bg-video-data.js?v=164"></script>
-  <script type="module" src="app.js?v=217"></script>
-  <script src="fix193.js?v=217"></script>
-  <script src="fix194.js?v=217"></script>
-  <script src="fix195.js?v=217"></script>
-  <script src="fix196.js?v=217"></script>
-  <script src="fix197.js?v=217"></script>
-  <script src="fix198.js?v=217"></script>
-  <script src="fix199.js?v=217"></script>
-  <script src="fix200.js?v=217"></script>
-  <script src="fix201.js?v=217"></script>
-  <script src="fix202.js?v=217"></script>
-  <script src="fix203.js?v=217"></script>
-  <script src="fix204.js?v=217"></script>
-  <script src="fix205.js?v=217"></script>
-  <script src="daepa-factory-base.js?v=217"></script>
-  <script src="fix207.js?v=217"></script>
-  <script src="fix210.js?v=217"></script>
-  <script src="fix215.js?v=217"></script>
-  <script src="fix216.js?v=217"></script>
+  <script type="module" src="app.js?v=218"></script>
+  <script src="fix193.js?v=218"></script>
+  <script src="fix194.js?v=218"></script>
+  <script src="fix195.js?v=218"></script>
+  <script src="fix196.js?v=218"></script>
+  <script src="fix197.js?v=218"></script>
+  <script src="fix198.js?v=218"></script>
+  <script src="fix199.js?v=218"></script>
+  <script src="fix200.js?v=218"></script>
+  <script src="fix201.js?v=218"></script>
+  <script src="fix202.js?v=218"></script>
+  <script src="fix203.js?v=218"></script>
+  <script src="fix204.js?v=218"></script>
+  <script src="fix205.js?v=218"></script>
+  <script src="daepa-factory-base.js?v=218"></script>
+  <script src="fix207.js?v=218"></script>
+  <script src="fix210.js?v=218"></script>
+  <script src="fix215.js?v=218"></script>
+  <script src="fix216.js?v=218"></script>
 </body>
 </html>

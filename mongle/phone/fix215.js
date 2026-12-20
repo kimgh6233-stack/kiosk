@@ -17,7 +17,7 @@
 (() => {
   if (window.__fix215) return;
   window.__fix215 = true;
-  const CURRENT = Number(window.__DONGCHIMI_VERSION__ || 217);
+  const CURRENT = Number(window.__DONGCHIMI_VERSION__ || 218);
   const $ = (s) => document.querySelector(s);
   const PET_W = 104, PET_H = 120, BODY_H = 106, BODY_MAX_W = 118, QUAD_W = 118;
   const norm = (s) => String(s || '').toLowerCase().replace(/[\s.·_-]/g, '');
@@ -42,7 +42,8 @@
     html body #guide-pill,html body.page-open #guide-pill,html body.bubble-open #guide-pill,
     html body.wait-tap #guide-pill,html body.picking #guide-pill,html body.carrying #guide-pill,
     html body.screen-mode #guide-pill,html body.device-frame-on #guide-pill,
-    html body.layout-dragging #guide-pill{display:inline-flex !important;visibility:visible !important;opacity:1 !important}
+    html body.layout-dragging #guide-pill{display:inline-flex !important;visibility:visible !important;opacity:1 !important;
+      width:max-content !important;min-width:0 !important;max-width:calc(100vw - 16px) !important;height:auto !important;min-height:26px !important;max-height:32px !important;right:auto !important;bottom:auto !important;align-self:flex-start !important;flex:none !important;line-height:1.25 !important;box-sizing:border-box !important;overflow:hidden !important;}
     html body.folder-open #guide-pill,html body.folder-opening #guide-pill,html body.settings-open #guide-pill,
     html body.sensitive-folder #guide-pill{display:none !important}
     html body #dc-version-badge{display:block !important;visibility:visible !important;opacity:1 !important}
@@ -217,7 +218,14 @@
       pill.innerHTML = '<span class="pill-dot" aria-hidden="true"></span>바로가기, 텍스트로 말하기';
       pillW = 0;
     }
+    // v218: 옛 코드가 인라인 height·bottom을 남기면 알약이 세로로 늘어난다. 재기 전에 푼다.
+    for (const prop of ['width', 'height', 'right', 'bottom']) {
+      if (pill.style.getPropertyValue(prop)) pill.style.removeProperty(prop);
+    }
+    if (pillW > 240 || pillH > 40) { pillW = 0; pillH = 0; }
     if (!pillW) { pillW = pill.offsetWidth || 168; pillH = pill.offsetHeight || 28; }
+    pillW = Math.min(pillW, Math.max(120, innerWidth - 16));
+    pillH = Math.min(Math.max(pillH, 26), 32);
     const pr = pet.getBoundingClientRect();
     if (!pr.width) return;
     let left = pr.left + pr.width / 2 - pillW / 2;

@@ -1,3 +1,4 @@
+// v218: 알약 크기 고정(너비 글자만큼, 높이 26~32px, right·bottom 해제). 입력 카드에서도 세로로 늘어나지 않는다.
 // v217: 알약 표시 제어 충돌 수정. v216에서는 첫 안내·폴더·설정에서
 // 인라인 display !important가 남아 숨김 규칙을 이겨 알약이 겹쳐 보일 수 있었고,
 // 입력 카드에서는 fix215가 인라인 표시를 지워 알약이 깜빡였다.
@@ -12,7 +13,7 @@
 (() => {
   if (window.__fix216) return;
   window.__fix216 = true;
-  const VERSION = Number(window.__DONGCHIMI_VERSION__ || 217);
+  const VERSION = Number(window.__DONGCHIMI_VERSION__ || 218);
   const $ = (s) => document.querySelector(s);
 
   const style = document.createElement('style');
@@ -29,6 +30,7 @@
     html body.dc216-input-open #guide-pill{
       display:inline-flex !important; visibility:visible !important; opacity:1 !important;
       pointer-events:auto !important; z-index:10005 !important;
+      width:max-content !important;min-width:0 !important;max-width:calc(100vw - 16px) !important;height:auto !important;min-height:26px !important;max-height:32px !important;right:auto !important;bottom:auto !important;align-self:flex-start !important;flex:none !important;line-height:1.25 !important;box-sizing:border-box !important;overflow:hidden !important;
     }
     #onboarding-guide{margin-top:14px}
     #onboarding-guide summary{
@@ -141,8 +143,12 @@
     const viewportTop = vv ? vv.offsetTop : 0;
     const viewportHeight = vv ? vv.height : innerHeight;
     const viewportBottom = viewportTop + viewportHeight;
-    const pillW = pill.offsetWidth || 168;
-    const pillH = pill.offsetHeight || 28;
+    // v218: 입력 카드 상태에서도 인라인 height·bottom 잔재를 풀고 크기 상한을 지킨다.
+    for (const prop of ['width', 'height', 'right', 'bottom']) {
+      if (pill.style.getPropertyValue(prop)) pill.style.removeProperty(prop);
+    }
+    const pillW = Math.min(pill.offsetWidth || 168, Math.max(120, innerWidth - 16));
+    const pillH = Math.min(Math.max(pill.offsetHeight || 28, 26), 32);
 
     const petRect = pet.getBoundingClientRect();
     if (!petRect.width || !petRect.height) return;
