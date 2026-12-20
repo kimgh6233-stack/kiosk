@@ -2109,5 +2109,48 @@ body.tarot-pick-open #luna-guide,body.tarot-pick-open #luna-sheet,body.tarot-pic
 })();
 </script>
 
+
+<!-- 바로가기 안내: 결제 완료 항목 + 본문 가리지 않기 (2026-12-20) -->
+<style>
+#luna-sheet{max-height:38dvh!important;width:min(88vw,360px)!important;padding:14px 16px calc(14px + env(safe-area-inset-bottom))!important;border-radius:18px 18px 0 0!important}
+#luna-sheet .lg-item{padding:10px 12px!important;font-size:14px!important;line-height:1.35!important}
+#luna-sheet .lg-close,#luna-sheet [data-close]{position:sticky!important;top:0!important;float:right!important;z-index:2!important;background:rgba(245,226,180,.16)!important;border-radius:999px!important}
+body.luna-open #luna-guide{scale:.72!important;transform-origin:bottom right!important}
+#luna-guide .lg-bubble{max-width:104px!important}
+.luna-paid-spot{outline:3px solid #F0D49B!important;outline-offset:4px!important;transition:outline-color .2s ease-out!important}
+</style>
+<script>
+(function(){
+  function ensurePaid(){
+    var sheet=document.getElementById('luna-sheet');
+    if(!sheet||sheet.querySelector('[data-act="paid"]'))return;
+    var first=sheet.querySelector('.lg-item,[data-act]');
+    var btn=document.createElement('button');
+    btn.type='button';btn.className='lg-item';btn.setAttribute('data-act','paid');
+    btn.textContent='🎟️ 결제 완료했어요 · 코드번호 입력';
+    if(first&&first.parentNode){first.parentNode.insertBefore(btn,first);}
+    else{sheet.appendChild(btn);}
+  }
+  new MutationObserver(ensurePaid).observe(document.body,{childList:true,subtree:true});
+  ensurePaid();setInterval(ensurePaid,1500);
+  document.addEventListener('click',function(e){
+    var item=e.target.closest?e.target.closest('#luna-sheet [data-act="paid"]'):null;
+    if(!item)return;
+    e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+    document.body.classList.remove('luna-open');
+    var target=document.getElementById('alreadyPaidBtn')||document.querySelector('.code-cta');
+    if(!target)return;
+    setTimeout(function(){
+      var top=target.getBoundingClientRect().top+(window.pageYOffset||0)-110;
+      window.scrollTo({top:Math.max(0,top),behavior:'smooth'});
+      target.classList.add('luna-paid-spot');
+      setTimeout(function(){target.classList.remove('luna-paid-spot');},5000);
+      var r=document.getElementById('luna-guide');
+      if(r){r.style.setProperty('right','10px','important');r.style.setProperty('left','auto','important');}
+    },80);
+  },true);
+})();
+</script>
+
 </body>
 </html>
