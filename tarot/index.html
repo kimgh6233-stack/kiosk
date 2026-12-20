@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<meta name="tarot-build" content="2026-12-20-already-paid-guide">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#05080F">
 <meta name="description" content="동물 타로 · 가입 없이 무료 3장 뽑기 체험. 매일 아침 7시 행운, 밤 10시 그 사람의 속마음. 1:1 리딩은 크몽에서 신청할 수 있어요.">
@@ -2110,7 +2113,7 @@ body.tarot-pick-open #luna-guide,body.tarot-pick-open #luna-sheet,body.tarot-pic
 </script>
 
 
-<!-- 바로가기 안내: 결제 완료 항목 + 본문 가리지 않기 (2026-12-20) -->
+<!-- 바로가기 안내: 이미 결제했어요 항목 맨 앞 + 본문 가리지 않기 (2026-12-20) -->
 <style>
 #luna-sheet{max-height:38dvh!important;width:min(88vw,360px)!important;padding:14px 16px calc(14px + env(safe-area-inset-bottom))!important;border-radius:18px 18px 0 0!important}
 #luna-sheet .lg-item{padding:10px 12px!important;font-size:14px!important;line-height:1.35!important}
@@ -2123,16 +2126,27 @@ body.luna-open #luna-guide{scale:.72!important;transform-origin:bottom right!imp
 (function(){
   function ensurePaid(){
     var sheet=document.getElementById('luna-sheet');
-    if(!sheet||sheet.querySelector('[data-act="paid"]'))return;
-    var first=sheet.querySelector('.lg-item,[data-act]');
-    var btn=document.createElement('button');
-    btn.type='button';btn.className='lg-item';btn.setAttribute('data-act','paid');
-    btn.textContent='🎟️ 결제 완료했어요 · 코드번호 입력';
-    if(first&&first.parentNode){first.parentNode.insertBefore(btn,first);}
-    else{sheet.appendChild(btn);}
+    if(!sheet)return;
+    var btn=sheet.querySelector('[data-act="paid"]');
+    if(!btn){
+      btn=document.createElement('button');
+      btn.type='button';btn.className='lg-item';btn.setAttribute('data-act','paid');
+    }
+    btn.textContent='🎟️ 이미 결제했어요 · 코드번호 입력';
+    var first=sheet.querySelector('.lg-item:not([data-act="paid"]),[data-act]:not([data-act="paid"])');
+    if(first&&first.parentNode&&btn.parentNode!==first.parentNode){first.parentNode.insertBefore(btn,first);}
+    else if(first&&btn.nextElementSibling!==first){first.parentNode.insertBefore(btn,first);}
+    else if(!btn.parentNode){sheet.appendChild(btn);}
   }
   new MutationObserver(ensurePaid).observe(document.body,{childList:true,subtree:true});
-  ensurePaid();setInterval(ensurePaid,1500);
+  ensurePaid();setInterval(ensurePaid,800);
+  new MutationObserver(function(){
+    if(document.body.classList.contains('luna-open')){
+      ensurePaid();
+      var sheet=document.getElementById('luna-sheet');
+      if(sheet)sheet.scrollTop=0;
+    }
+  }).observe(document.body,{attributes:true,attributeFilter:['class']});
   document.addEventListener('click',function(e){
     var item=e.target.closest?e.target.closest('#luna-sheet [data-act="paid"]'):null;
     if(!item)return;
