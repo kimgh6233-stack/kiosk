@@ -202,7 +202,9 @@
     /* 말풍선 */
     '#luna-guide .lg-bubble{position:absolute;left:50%;bottom:120px;width:max-content;max-width:min(56vw,208px);padding:7px 10px;border:1px solid rgba(223,189,105,.55);border-radius:14px;background:rgba(18, 42, 34, .95);color:#f3e7cf;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-size:12px;line-height:1.5;letter-spacing:0;opacity:1;transform:translateX(calc(-50% + var(--lg-bub-dx,0px)));transition:opacity .25s ease-out,transform .25s ease-out;pointer-events:auto;cursor:pointer;text-align:left;white-space:normal;word-break:keep-all;box-shadow:0 14px 30px -18px #000}',
     '#luna-guide.lg-say .lg-bubble{opacity:1;transform:translateX(calc(-50% + var(--lg-bub-dx,0px)))}',
-    '#luna-guide .lg-tail{position:absolute;z-index:2;left:50%;bottom:115px;width:10px;height:10px;background:rgba(18, 42, 34, .95);border-right:1px solid rgba(223,189,105,.55);border-bottom:1px solid rgba(223,189,105,.55);transform:translate(calc(-50% + var(--lg-bub-dx,0px)),0) rotate(45deg);pointer-events:none}',
+    '#luna-guide .lg-tail{position:absolute;z-index:2;left:50%;bottom:115px;width:10px;height:10px;background:rgba(18, 42, 34, .95);border-right:1px solid rgba(223,189,105,.55);border-bottom:1px solid rgba(223,189,105,.55);transform:translate(calc(-50% + var(--lg-bub-dx,0px)),0) rotate(45deg);pointer-events:none;opacity:1;visibility:visible;transition:opacity .2s ease-out,visibility 0s linear 0s}',
+    /* 말풍선이 숨겨질 때(스크롤 중 luna-quiet · 표시 숨김)는 꼬리도 함께 사라지게 해 머리 위에 마름모만 남지 않게 합니다. */
+    '#luna-guide.luna-quiet .lg-tail,#luna-guide .lg-tail.lg-tail-off{opacity:0;visibility:hidden;transition:opacity .2s ease-out,visibility 0s linear .2s}',
     /* 루나 몸 중심 아래에 바짝 붙는 바로가기 알약 */
     '#luna-guide .lg-pill{position:absolute;z-index:4;left:50%;bottom:1px;transform:translateX(calc(-50% + var(--lg-pill-shift,0px)));width:max-content;max-width:calc(100vw - 16px);padding:5px 11px;border:1px solid rgba(223,189,105,.55);border-radius:999px;background:rgba(18, 42, 34, .95);color:#f3e7cf;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-size:11.5px;line-height:1.35;letter-spacing:0;white-space:nowrap;pointer-events:auto;cursor:pointer;box-shadow:0 10px 24px -14px #000;-webkit-tap-highlight-color:transparent}',
     '#luna-guide .lg-pill:active{border-color:rgba(223,189,105,.85);color:#F2DEA9}',
@@ -302,11 +304,29 @@
     '<button type="button" class="lg-pet" aria-label="루나에게 물어보기"><span class="lg-shadow" aria-hidden="true"></span><span class="lg-gait" aria-hidden="true"></span><img alt="루나"><img alt="" aria-hidden="true" style="opacity:0"></button>';
   document.body.appendChild(root);
 
-  setInterval(function () { fitBubble(); }, 900);
+  setInterval(function () { fitBubble(); syncTail(); }, 900);
   var img = root.querySelectorAll('img')[0];
   var imgB = root.querySelectorAll('img')[1];
   var imgFront = true;
   var bubble = root.querySelector('.lg-bubble');
+  var tail = root.querySelector('.lg-tail');
+  /* 말풍선 꼬리는 말풍선이 실제로 보일 때만 보입니다. 말풍선이 숨겨진 상태(스크롤 중 luna-quiet, display:none, opacity:0 등)면 꼬리도 완전히 숨깁니다. */
+  function bubbleHidden() {
+    if (!bubble || bubble.hidden) return true;
+    if (root.classList.contains('luna-quiet')) return true;
+    if (bubble.style.display === 'none' || bubble.style.visibility === 'hidden') return true;
+    if (bubble.style.opacity !== '' && parseFloat(bubble.style.opacity) === 0) return true;
+    try {
+      var cs = window.getComputedStyle(bubble);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) return true;
+    } catch (e) {}
+    return false;
+  }
+  function syncTail() {
+    if (!tail) return;
+    var off = bubbleHidden();
+    if (off !== tail.classList.contains('lg-tail-off')) tail.classList.toggle('lg-tail-off', off);
+  }
   var pill = root.querySelector('.lg-pill'); /* 몸 중심 아래 바로가기 알약이 루나와 함께 움직입니다 */
   root.classList.add('lg-say');
   setTimeout(fitBubble, 60);
@@ -424,6 +444,7 @@
       fitBubble();
       document.body.classList.remove('luna-talking');
       root.classList.remove('lg-say');
+      syncTail();
     }, dur);
   }
 
@@ -2901,7 +2922,7 @@
       };
     },
     hide: function () { root.style.display = 'none'; pill.style.display = 'none'; },
-    show: function () { root.style.display = ''; pill.style.display = ''; }
+    show: function () { root.style.display = ''; pill.style.display = ''; syncTail(); }
   };
 
   setTimeout(function () { say('무엇을 찾아 드릴까요? 🌙', 3600); }, 1100);})();
