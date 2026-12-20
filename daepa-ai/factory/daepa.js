@@ -184,10 +184,10 @@
     // v20261220: 행동 전 카운트다운 게이트. 3초→2초→1초 칩 + 하려는 일 + [지금 취소] 버튼
     ".gate{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translate(-50%,4px);opacity:0;visibility:hidden;pointer-events:none;display:flex;align-items:center;gap:6px;" +
     "background:#FFFDF8;color:#22302A;font:700 12.5px/1.3 -apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;padding:6px 6px 6px 10px;border-radius:999px;" +
-    "box-shadow:0 5px 18px rgba(217,119,91,.28),0 0 0 1.5px rgba(217,119,91,.55);white-space:nowrap;z-index:6;transition:opacity .18s ease-out,transform .18s ease-out;max-width:88vw}" +
+    "box-shadow:0 5px 18px rgba(217,119,91,.28),0 0 0 1.5px rgba(217,119,91,.55);white-space:nowrap;z-index:6;transition:opacity .18s ease-out,transform .18s ease-out;max-width:calc(100vw - 16px)}" +
     ".gate.on{opacity:1;visibility:visible;transform:translate(-50%,0);pointer-events:auto}" +
     ".gate .chip{display:inline-block;min-width:34px;text-align:center;padding:2px 8px;border-radius:999px;background:#D9775B;color:#fff;font-weight:800;font-size:12px}" +
-    ".gate .lbl{max-width:46vw;overflow:hidden;text-overflow:ellipsis}" +
+    ".gate .lbl{max-width:36vw;overflow:hidden;text-overflow:ellipsis}" +
     ".gate .go{pointer-events:auto;border:0;border-radius:999px;padding:6px 11px;background:#C7502F;color:#fff;font:800 12px/1.15 -apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent}" +
     ".gate .go:active{transform:scale(.95)}" +
     ".ai.gating .bubble{opacity:0!important}" +
@@ -898,6 +898,7 @@
     this.ai.classList.add("gating"); this.render();
     this.gateLbl.textContent = label; this.gateEl.classList.add("on");
     this.gateBtn.textContent = "지금 취소";
+    this.fitGate();   // 화면 가장자리로 넘치지 않게: 취소 버튼이 항상 화면 안에 보이게 한다
     var paint = function () { self.gateChip.textContent = steps[i] + "초"; };
     paint();
     var closeGate = function () {
@@ -933,6 +934,17 @@
       self._gateT = setTimeout(tick, stepMs);
     };
     this._gateT = setTimeout(tick, stepMs);
+  };
+  // 카운트다운 게이트가 화면 밖으로 넘치면(캐릭터가 가장자리에 있을 때) 안쪽으로 밀어 넣는다.
+  Daepa.prototype.fitGate = function () {
+    var g = this.gateEl; if (!g) return;
+    g.style.marginLeft = "0px";
+    try {
+      var r = g.getBoundingClientRect(), pad = 8, dx = 0, w = window.innerWidth;
+      if (r.right > w - pad) dx = (w - pad) - r.right;
+      if (r.left + dx < pad) dx = pad - r.left;
+      if (dx) g.style.marginLeft = Math.round(dx) + "px";
+    } catch (e) {}
   };
   Daepa.prototype.cancelGate = function (quiet) {
     if (!this._gateOn) return;
