@@ -190,6 +190,13 @@
     ".gate .lbl{max-width:36vw;overflow:hidden;text-overflow:ellipsis}" +
     ".gate .go{pointer-events:auto;border:0;border-radius:999px;padding:6px 11px;background:#C7502F;color:#fff;font:800 12px/1.15 -apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent}" +
     ".gate .go:active{transform:scale(.95)}" +
+    // v20261220c: 연속 클릭 순서 대기열 표시(다음 예약 N건) + [전체 취소]
+    ".gate .qn{display:none;padding:2px 7px;border-radius:999px;background:#F6E5DE;color:#A2503A;font-weight:800;font-size:11.5px;line-height:1.2;white-space:nowrap}" +
+    ".gate.hasq .qn{display:inline-block}" +
+    ".gate .qa{display:none;pointer-events:auto;border:0;border-radius:999px;padding:6px 10px;background:#7E3A22;color:#fff;font:800 11.5px/1.15 -apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent}" +
+    ".gate.hasq .qa{display:inline-block}" +
+    ".gate .qa:active{transform:scale(.95)}" +
+    ".gate.hasq .lbl{max-width:22vw}" +
     ".ai.gating .bubble{opacity:0!important}" +
     ".gate:after{content:'';position:absolute;left:50%;top:100%;margin-left:-5px;border:5px solid transparent;border-top-color:#FFFDF8}";
 
@@ -252,13 +259,18 @@
     var gate = el("div", "gate"); gate.setAttribute("role", "status");
     var gateChip = el("span", "chip"); gateChip.textContent = "3초";
     var gateLbl = el("span", "lbl");
+    var gateQn = el("span", "qn");
     var gateBtn = el("button", "go"); gateBtn.type = "button"; gateBtn.textContent = "지금 취소";
-    gate.appendChild(gateChip); gate.appendChild(gateLbl); gate.appendChild(gateBtn);
+    var gateQa = el("button", "qa"); gateQa.type = "button"; gateQa.textContent = "전체 취소";
+    gate.appendChild(gateChip); gate.appendChild(gateLbl); gate.appendChild(gateQn); gate.appendChild(gateBtn); gate.appendChild(gateQa);
     ai.appendChild(gate);
     gateBtn.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
     gateBtn.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); if (self._gateCancel) self._gateCancel(); });
+    gateQa.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
+    gateQa.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); self.cancelAllGates(false); });
     gate.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
-    this.gateEl = gate; this.gateChip = gateChip; this.gateLbl = gateLbl; this.gateBtn = gateBtn; this._gateOn = false; this._gateCancel = null; this._gateT = null;
+    this.gateEl = gate; this.gateChip = gateChip; this.gateLbl = gateLbl; this.gateQn = gateQn; this.gateBtn = gateBtn; this.gateQa = gateQa;
+    this._gateOn = false; this._gateCancel = null; this._gateT = null; this._gateCur = null; this._q = []; this._gateQueueMax = 6;
     root.appendChild(ai);
     (this.box || document.body).appendChild(host);
     this.host = host; host.__daepa = this; this.ai = ai; this.fig = fig; this.img = img; this.tail = tail; this.bubble = bubble; this.shadowEl = shadow;
@@ -871,7 +883,7 @@
     var self = this;
     if (hit) {
       // v20261220: 화면을 옮기기 전에 3→2→1 카운트다운, [지금 취소]를 누르면 안 옮긴다.
-      this.gate("‘" + hitText.slice(0, 12) + "’ 쪽으로 이동할게요", 2200, function (ok) {
+      this.gate("‘" + hitText.slice(0, 12) + "’ 쪽으로 이동할게요", 1300, function (ok) {   // v20261220c: 이동 안내는 1.3초로 경쾌하게
         if (!ok) return;
         try { hit.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" }); } catch (e) {}
         self.say("‘" + hitText.slice(0, 16) + "’ 쪽으로 왔어요", 3000, "user");
@@ -884,38 +896,68 @@
   };
 
   // ---------- v20261220: 행동 전 카운트다운(3→2→1) + [지금 취소] ----------
-  // gate(label, ms, done): 무엇을 할지 보여 주고 카운트다운 뒤 done(true). [지금 취소]·새 동작이면 done(false).
+  // v20261220c: 연속 지시는 FIFO 대기열에 쌓아 순서대로 자동 실행한다.
+  // gate(label, ms, done): 무엇을 할지 보여 주고 카운트다운 뒤 done(true). [지금 취소]는 지금 것만, [전체 취소]는 대기열까지 취소.
   Daepa.prototype.gate = function (label, ms, done) {
+    if (this._gateOn || (this._q && this._q.length)) {
+      // 실행 중에 들어온 2번째·3번째 지시는 버리지 않고 대기열에 쌓는다 (최대 6건, 같은 지시 연타만 디바운스)
+      var t0 = now(), last = this._q.length ? this._q[this._q.length - 1] : this._gateCur;
+      if (last && last.label === label && t0 - (last.at || 0) < 600) return;
+      if (!this._q) this._q = [];
+      if (this._q.length >= (this._gateQueueMax || 6)) return;
+      this._q.push({ label: label, ms: ms, done: done, at: t0 });
+      this._paintGateQueue();
+      return;
+    }
+    this._startGate(label, ms, done);
+  };
+  Daepa.prototype._paintGateQueue = function () {
+    var n = (this._q && this._q.length) || 0;
+    if (this.gateEl) this.gateEl.classList.toggle("hasq", n > 0);
+    if (this.gateQn) this.gateQn.textContent = "다음 예약 " + n + "건";
+    this.fitGate();
+  };
+  Daepa.prototype._pumpGate = function () {
+    var self = this;
+    if (this._gateOn) return;
+    if (!this._q || !this._q.length) { this._paintGateQueue(); return; }
+    var it = this._q.shift();
+    this._paintGateQueue();
+    this._startGate(it.label, it.ms, it.done);
+  };
+  Daepa.prototype._startGate = function (label, ms, done) {
     var self = this, s = this.s;
-    if (this._gateOn) this.cancelGate(true);   // 앞 카운트다운은 조용히 접는다
-    ms = ms || 2400;
-    var steps = ms >= 2000 ? [3, 2, 1] : [2, 1];
-    var stepMs = Math.max(420, Math.round(ms / steps.length));
+    ms = ms || 1300;
+    var steps = ms >= 1150 ? [3, 2, 1] : [2, 1];
+    var stepMs = Math.max(280, Math.round(ms / steps.length));
     var i = 0, finished = false;
     var token = (this._gateSeq = (this._gateSeq || 0) + 1);
-    this._gateOn = true;
+    this._gateOn = true; this._gateCur = { label: label, at: now() };
     s.tx = s.ty = null; s.vx = s.vy = 0; s.state = "listen"; s.facing = s.want = "front"; s.face = "listen";
     this.ai.classList.add("gating"); this.render();
     this.gateLbl.textContent = label; this.gateEl.classList.add("on");
     this.gateBtn.textContent = "지금 취소";
+    this._paintGateQueue();
     this.fitGate();   // 화면 가장자리로 넘치지 않게: 취소 버튼이 항상 화면 안에 보이게 한다
     var paint = function () { self.gateChip.textContent = steps[i] + "초"; };
     paint();
     var closeGate = function () {
       clearTimeout(self._gateT); self._gateT = null;
-      self._gateOn = false; self._gateCancel = null;
+      self._gateOn = false; self._gateCancel = null; self._gateCur = null;
       self.gateEl.classList.remove("on"); self.ai.classList.remove("gating");
     };
+    var after = function () { setTimeout(function () { self._pumpGate(); }, 140); };   // 끝나면 대기열 다음 것을 자동으로
     var finish = function (ok) {
       if (finished) return; finished = true;
       closeGate();
       if (ok) {
         countdownPass = now() + 6000;
-        done(true);
+        if (done) done(true);
       } else {
         s.state = "rest"; s.face = null; s.until = now() + 900; self.render();
-        done(false);
+        if (done) done(false);
       }
+      after();
     };
     this._gateCancel = function () {
       if (finished) return;
@@ -925,6 +967,7 @@
       self.say("취소했어요. 아무것도 하지 않았어요.", 2400, "user");
       if (done) done(false);
       self._gateCancelled = (self._gateCancelled || 0) + 1;
+      after();   // [지금 취소]는 지금 것만 취소하고 예약된 다음 동작은 이어서 실행
     };
     var tick = function () {
       if (finished || token !== self._gateSeq) return;
@@ -934,6 +977,13 @@
       self._gateT = setTimeout(tick, stepMs);
     };
     this._gateT = setTimeout(tick, stepMs);
+  };
+  // v20261220c: [전체 취소] — 대기열을 비우고 지금 실행 중인 카운트다운도 멈춘다.
+  Daepa.prototype.cancelAllGates = function (quiet) {
+    if (this._q) this._q.length = 0;
+    this._paintGateQueue();
+    if (this._gateOn && this._gateCancel) this._gateCancel();
+    else if (!quiet) this.say("예약한 동작이 없어요.", 1800, "user");
   };
   // 카운트다운 게이트가 화면 밖으로 넘치면(캐릭터가 가장자리에 있을 때) 안쪽으로 밀어 넣는다.
   Daepa.prototype.fitGate = function () {
@@ -950,7 +1000,7 @@
     if (!this._gateOn) return;
     clearTimeout(this._gateT); this._gateT = null;
     this._gateSeq = (this._gateSeq || 0) + 1;
-    this._gateOn = false; this._gateCancel = null;
+    this._gateOn = false; this._gateCancel = null; this._gateCur = null;
     this.gateEl.classList.remove("on"); this.ai.classList.remove("gating");
     if (!quiet) { this.s.state = "rest"; this.s.until = now() + 900; this.render(); }
   };
@@ -961,7 +1011,11 @@
     var self = this;
     t = String(t == null ? "" : t).trim();
     if (!t) return;
-    if (this._gateOn) this.cancelGate(true);   // 새 말이 오면 앞 카운트다운은 멈춘다
+    if (this._gateOn || (this._q && this._q.length)) {   // 새 말이 오면 앞 카운트다운과 예약 대기열을 비운다
+      if (this._q) this._q.length = 0;
+      this._paintGateQueue();
+      this.cancelGate(true);
+    }
     // 고유번호는 보여 주지 않는다 (서버 통제실에서만 관리)
     if (/번호|고유|아이디|ID/i.test(t)) { this.say("고유번호는 서버 통제실에서만 관리해요", 3200, "user"); return; }
     if (/발바닥/.test(t)) { this.showSole(); return; }

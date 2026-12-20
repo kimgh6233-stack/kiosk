@@ -92,6 +92,21 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
 @media(max-width:560px){.grid{grid-template-columns:repeat(5,1fr);gap:8px}.card{border-radius:10px}.card .face{border-radius:10px}.card .num{left:4px;top:4px;padding:1px 6px;font-size:11px}.card .order{right:4px;bottom:4px;padding:1px 6px;font-size:10px}.card .front .tile{padding:4px;gap:4px}.card .front .tile .no{font-size:10px}.card .front .tile .name{font-size:13px}.plans{grid-template-columns:1fr}.bar .hint{display:none}}
 @media(prefers-reduced-motion:reduce){.card .flip{transition:none}.blob{animation:none}}
 @media(pointer:coarse){.blob{animation:none;will-change:auto;-webkit-mask-image:none;mask-image:none}}
+.done-actions{position:relative;z-index:2;margin:16px 0 0;padding:18px;border-radius:20px;border:1px solid rgba(245,226,180,.45);background:rgba(12,44,44,.55)}
+.done-actions[hidden]{display:none}
+.done-actions .da-k{margin:0 0 12px;font-weight:800;color:var(--gold-2);font-size:14px}
+.da-row{display:flex;flex-wrap:wrap;gap:8px}
+.da-row+.da-row{margin-top:8px}
+.da-btn{flex:1 1 150px;display:inline-flex;align-items:center;justify-content:center;padding:13px 12px;border-radius:999px;border:1px solid var(--line);background:rgba(247,240,226,.1);color:var(--cream);font-weight:800;font-size:13.5px;line-height:1.3;text-decoration:none;text-align:center;cursor:pointer;word-break:keep-all}
+.da-row .da-btn.main{flex-basis:100%}
+.da-btn.main,.da-btn.conv{background:linear-gradient(168deg,#F5E2B4,#C89248);color:#17322E;border-color:transparent}
+.da-btn.conv{margin-top:12px}
+.da-conv{margin-top:14px;padding-top:14px;border-top:1px solid var(--line-soft)}
+.da-conv-t{margin:0 0 4px;font-weight:800;font-size:15px}
+.da-conv-d{margin:0 0 10px;font-size:13px;color:rgba(247,240,226,.8)}
+.da-msg{margin:10px 0 0;min-height:18px;font-size:12.5px;color:var(--gold-2)}
+.card.luna-pulse{animation:lunaCardPulse .66s ease-out}
+@keyframes lunaCardPulse{0%{box-shadow:0 0 0 0 rgba(245,226,180,.8)}100%{box-shadow:0 0 0 14px rgba(245,226,180,0)}}
 </style></head><body><div class="bg" aria-hidden="true"><i class="blob b-teal"></i><i class="blob b-rose"></i><i class="blob b-amber"></i></div><main>
 <header class="hero">
 <p class="brand">Animal Tarot · Seoul</p>
@@ -155,6 +170,25 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
 </div>
 <div class="out" id="mailOut" style="margin-top:14px">질문·카드·이메일·코드번호를 넣고 “이메일 받기”를 누르면, 입력한 이메일로 리딩이 자동 발송돼요.</div>
 <p class="note">※ 재미로 보는 타로예요. 의료·법률·투자 조언이 아니에요.</p>
+</section>
+<div class="done-actions" id="doneActions" hidden>
+  <p class="da-k">✅ 리딩을 보내 드렸어요 · 다음에 할 수 있는 것</p>
+  <div class="da-row">
+    <button type="button" id="againPick" class="da-btn main">새 질문으로 다시 보기</button>
+    <button type="button" id="savePick" class="da-btn">결과 카드 PNG 저장</button>
+    <button type="button" id="sharePick" class="da-btn">공유 · 링크 복사</button>
+  </div>
+  <div class="da-row">
+    <a class="da-btn" href="./#sanctuary">🃏 오늘의 무료 3장 뽑기</a>
+    <a class="da-btn" href="pick.html?entry=code#pick">🎟️ 다른 코드 입력</a>
+  </div>
+  <div class="da-conv">
+    <p class="da-conv-t">더 깊은 이야기는 <b>크몽 1:1 리딩</b>으로 이어가세요</p>
+    <p class="da-conv-d">질문에 맞춘 1장·3장·5장 리딩을 크몽 안전결제로 신청하고, 코드번호를 받아 다시 카드를 고를 수 있어요.</p>
+    <a class="da-btn conv" href="https://kmong.com/gig/906411" target="_blank" rel="noopener" data-luna="off">💳 크몽에서 1:1 리딩 보기</a>
+  </div>
+  <p class="da-msg" id="doneMsg" role="status" aria-live="polite"></p>
+</div>
 </section>
 </main>
 <div class="bar"><div class="inner">
@@ -397,6 +431,7 @@ paidTest.onclick=function(){
       lockAfterSend();
       mailOut.innerHTML='<b>✅ 이메일을 보냈어요!</b><br>받는 사람: '+escHtml_(toEmail)+(mail?'':' <span class="note">(입력란이 비어 있어 기본 주소로 보냈어요)</span>')+'<br>제목: kingcarrot타로 '+need+'장 리딩이 도착했어요<div style="display:flex;gap:12px;flex-wrap:wrap;margin:16px 0">'+mailPhotosHtml_()+'</div><pre style="white-space:pre-wrap;font:inherit;margin:0">'+escHtml_(mailBody)+'</pre><p class="note">메일이 보이지 않으면 스팸함도 확인해 주세요.'+(res.reuse?'':' 리딩에 쓰인 코드번호는 사용 처리됐어요.')+'</p>';
       statusEl.textContent='✅ '+toEmail+' 로 리딩 이메일을 보냈어요. 질문·카드·이메일은 이제 바꿀 수 없고, 새 리딩은 '+(res.reuse?'새 리딩 시작에서 다시 받을 수 있어요.':'새 코드번호가 필요해요.');
+      var da=document.getElementById('doneActions');if(da)da.hidden=false;
       mailOut.scrollIntoView({behavior:'smooth',block:'center'});
     } else {
       mailOut.innerHTML='<b>⚠️ '+escHtml_(sendErrText(res))+'</b>';
@@ -415,6 +450,114 @@ mailDraft.onclick=function(){
   mailOut.innerHTML='<b>[이메일 미리보기 · '+PRICE[need]+' · 리딩 '+TARGET_LINES[need]+'줄]</b><br>받는 사람: '+escHtml_(email.value.trim())+'<br>제목: kingcarrot타로 '+need+'장 리딩이 도착했어요<div style="display:flex;gap:12px;flex-wrap:wrap;margin:16px 0">'+mailPhotosHtml_()+'</div><pre style="white-space:pre-wrap;font:inherit;margin:0">'+escHtml_(reading)+'</pre><p class="note">아직 보내지 않았어요. “이메일 받기”를 누르면 이 내용이 이메일로 자동 발송돼요.</p>';
   mailOut.scrollIntoView({behavior:'smooth',block:'center'});
 };
+/* ── 완료 후 동선: 새 질문으로 다시 보기 · 결과 카드 PNG 저장 · 공유(링크 복사) · 크몽 1:1 리딩 ── */
+(function(){
+  var again=document.getElementById('againPick'), save=document.getElementById('savePick'), share=document.getElementById('sharePick'), msg=document.getElementById('doneMsg');
+  var SHARE_URL='https://kingcarrot.pages.dev/tarot/';
+  function note(t){ if(msg) msg.textContent=t; }
+  if(again) again.onclick=function(){
+    try{ sessionStorage.removeItem('tarot-reading-locked'); }catch(e){}
+    location.href='pick.html?entry=code#pick';   /* 새 리딩은 새 코드번호로 시작해요 */
+  };
+  if(share) share.onclick=function(){
+    var text='kingcarrot타로 · 동물 타로 '+need+'장 리딩';
+    if(navigator.share){ navigator.share({title:'kingcarrot타로', text:text, url:SHARE_URL}).then(function(){ note('공유 창을 열었어요.'); }).catch(function(){}); return; }
+    if(navigator.clipboard && window.isSecureContext){
+      navigator.clipboard.writeText(SHARE_URL).then(function(){ note('공유 링크를 복사했어요 · '+SHARE_URL); }, function(){ window.prompt('복사해 주세요', SHARE_URL); });
+    } else window.prompt('복사해 주세요', SHARE_URL);
+  };
+  function loadImg(src){ return new Promise(function(res,rej){ var im=new Image(); im.onload=function(){res(im);}; im.onerror=function(){rej(new Error(src));}; im.src=src; }); }
+  function rrect(g,x,y,w,h,r){ g.beginPath(); g.moveTo(x+r,y); g.arcTo(x+w,y,x+w,y+h,r); g.arcTo(x+w,y+h,x,y+h,r); g.arcTo(x,y+h,x,y,r); g.arcTo(x,y,x+w,y,r); g.closePath(); }
+  function drawCover(g,img,x,y,w,h,r){
+    g.save(); rrect(g,x,y,w,h,r); g.clip();
+    var ir=img.width/img.height, tr=w/h, sw, sh, sx, sy;
+    if(ir>tr){ sh=img.height; sw=sh*tr; sx=(img.width-sw)/2; sy=0; } else { sw=img.width; sh=sw/tr; sx=0; sy=(img.height-sh)/2; }
+    g.drawImage(img,sx,sy,sw,sh,x,y,w,h); g.restore();
+  }
+  function wrapC(g,text,cx,y,maxW,lh){
+    var words=String(text||'').replace(/\s+/g,' ').trim().split(' '), line='', lines=[];
+    for(var i=0;i<words.length;i++){ var test=line?line+' '+words[i]:words[i]; if(g.measureText(test).width>maxW&&line){lines.push(line);line=words[i];}else line=test; }
+    if(line) lines.push(line);
+    if(lines.length>2){ lines=lines.slice(0,2); lines[1]=lines[1].replace(/\s?\S*$/,'')+'…'; }
+    for(var j=0;j<lines.length;j++) g.fillText(lines[j],cx,y+j*lh);
+  }
+  function buildCard(){
+    var n=picked.length, qtext=q.value.trim();
+    var imgsP=Promise.all(picked.map(function(x){ return loadImg(pickImg(x)); }));
+    var fontsP=(document.fonts&&document.fonts.load)?Promise.all([document.fonts.load('700 64px Hahmlet','오늘의 동물 타로'),document.fonts.load('500 32px Hahmlet','질문')]).catch(function(){}):Promise.resolve();
+    return Promise.all([imgsP,fontsP]).then(function(r){
+      var imgs=r[0], W=1080, H=1350, cv=document.createElement('canvas'); cv.width=W; cv.height=H;
+      var g=cv.getContext('2d');
+      var base=g.createLinearGradient(0,0,0,H); base.addColorStop(0,'#123F48'); base.addColorStop(.42,'#1B4A43'); base.addColorStop(.82,'#14332F'); base.addColorStop(1,'#060A10');
+      g.fillStyle=base; g.fillRect(0,0,W,H);
+      [[120,60,760,'rgba(86,168,176,.5)'],[1020,80,640,'rgba(248,204,140,.34)'],[1000,1180,720,'rgba(150,182,100,.3)'],[0,700,620,'rgba(178,116,146,.28)']].forEach(function(gl){
+        var rg=g.createRadialGradient(gl[0],gl[1],0,gl[0],gl[1],gl[2]); rg.addColorStop(0,gl[3]); rg.addColorStop(1,'rgba(0,0,0,0)'); g.fillStyle=rg; g.fillRect(0,0,W,H);
+      });
+      g.strokeStyle='rgba(245,226,180,.36)'; g.lineWidth=2; rrect(g,34,34,W-68,H-68,40); g.stroke();
+      g.strokeStyle='rgba(245,226,180,.14)'; g.lineWidth=1; rrect(g,50,50,W-100,H-100,30); g.stroke();
+      g.textAlign='center'; g.textBaseline='alphabetic';
+      g.fillStyle='rgba(245,226,180,.86)'; g.font='700 22px Hahmlet, serif'; if('letterSpacing' in g) g.letterSpacing='6px';
+      g.fillText('KINGCARROT TAROT',W/2,118); if('letterSpacing' in g) g.letterSpacing='0px';
+      g.fillStyle='#FFF8E9'; g.font='700 64px Hahmlet, serif'; g.fillText('오늘의 동물 타로',W/2,206);
+      g.fillStyle='rgba(245,226,180,.82)'; g.font='500 27px Hahmlet, serif';
+      var dd=new Date(), wk=['일','월','화','수','목','금','토'][dd.getDay()];
+      g.fillText(dd.getFullYear()+'.'+('0'+(dd.getMonth()+1)).slice(-2)+'.'+('0'+dd.getDate()).slice(-2)+' ('+wk+') · '+n+'장 리딩',W/2,258);
+      /* 고른 카드 */
+      var big=(n<=1), cw=big?300:(n===3?230:(n===5?168:200)), ch=Math.round(cw*1.5), gap=big?0:(n===5?22:34);
+      var total=cw*n+gap*(n-1), x0=(W-total)/2, y0=318;
+      for(var k=0;k<n;k++){
+        var x=x0+k*(cw+gap), y=y0+(big?16:0);
+        g.fillStyle='rgba(10,26,26,.9)'; rrect(g,x,y,cw,ch,16); g.fill();
+        drawCover(g,imgs[k],x,y,cw,ch,16);
+        rrect(g,x,y,cw,ch,16); g.strokeStyle='rgba(255,238,196,.9)'; g.lineWidth=4; g.stroke();
+        var bx=x+32, by=y+32; g.beginPath(); g.arc(bx,by,22,0,Math.PI*2); g.fillStyle='#E9CC93'; g.fill();
+        g.fillStyle='#1B332F'; g.font='700 23px Hahmlet, serif'; g.fillText(String(k+1),bx,by+8);
+        g.fillStyle='#F5E2B4'; g.font='700 25px Hahmlet, serif';
+        g.fillText((k+1)+'번째 · '+picked[k]+'번 '+NAMES[picked[k]],x+cw/2,y+ch+42);
+      }
+      /* 질문 */
+      g.fillStyle='rgba(245,226,180,.8)'; g.font='700 24px Hahmlet, serif';
+      g.fillText('질문',W/2,y0+ch+110);
+      g.fillStyle='#FFF8E9'; g.font='500 32px Hahmlet, serif';
+      wrapC(g,'“'+qtext+'”',W/2,y0+ch+158,900,46);
+      /* 리딩 첫 문장 한 줄 맛보기 (이메일로 보낸 리딩에서) */
+      var brief='';
+      if(mailBody){
+        var ls=String(mailBody).split('\n').filter(function(l){ l=l.trim(); return l && l.indexOf('안녕하세요')<0 && l.indexOf('질문:')<0 && l.indexOf('고른 카드:')<0 && l.indexOf('※')<0 && !/^\d+번째 카드/.test(l) && !/^짧게 보면/.test(l) && l.indexOf('—')<0; });
+        if(ls.length) brief=ls[0];
+      }
+      if(brief){
+        g.fillStyle='rgba(245,226,180,.8)'; g.font='700 24px Hahmlet, serif';
+        g.fillText('리딩 맛보기',W/2,y0+ch+232);
+        g.fillStyle='rgba(247,240,226,.94)'; g.font='500 29px Hahmlet, serif';
+        wrapC(g,brief,W/2,y0+ch+278,860,44);
+      }
+      /* 마무리 */
+      g.strokeStyle='rgba(245,226,180,.22)'; g.lineWidth=1; g.beginPath(); g.moveTo(230,1200); g.lineTo(W-230,1200); g.stroke();
+      g.fillStyle='#E2C285'; g.font='700 30px Hahmlet, serif'; g.fillText('kingcarrot.pages.dev/tarot',W/2,1252);
+      g.fillStyle='rgba(247,240,226,.62)'; g.font='500 20px Hahmlet, serif'; g.fillText('※ 재미로 보는 타로예요 · 의료·법률·투자 조언이 아니에요',W/2,1292);
+      return cv;
+    });
+  }
+  if(save) save.onclick=function(){
+    if(!picked.length) return;
+    save.disabled=true; note('결과 카드를 만드는 중…');
+    buildCard().then(function(cv){ return new Promise(function(res){ cv.toBlob(function(b){res(b);},'image/png'); }); }).then(function(blob){
+      save.disabled=false;
+      if(!blob){ note('이미지를 만들지 못했어요. 다시 한 번 눌러 주세요.'); return; }
+      var d=new Date(), name='kingcarrot-tarot-'+picked.length+'jang-'+d.getFullYear()+('0'+(d.getMonth()+1)).slice(-2)+('0'+d.getDate()).slice(-2)+'.png';
+      var file=null; try{ file=new File([blob],name,{type:'image/png'}); }catch(e){}
+      var mobile=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent||'');
+      if(mobile&&file&&navigator.canShare&&navigator.canShare({files:[file]})&&navigator.share){
+        navigator.share({files:[file],title:'오늘의 동물 타로',text:'kingcarrot.pages.dev/tarot'}).then(function(){ note('결과 카드를 공유했어요.'); }).catch(function(err){ if(err&&err.name==='AbortError'){note('');return;} var u=URL.createObjectURL(blob), a=document.createElement('a'); a.href=u; a.download=name; document.body.appendChild(a); a.click(); setTimeout(function(){a.remove();URL.revokeObjectURL(u);},4000); note('결과 카드 이미지를 저장했어요.'); });
+        return;
+      }
+      var u=URL.createObjectURL(blob), a=document.createElement('a'); a.href=u; a.download=name; a.rel='noopener'; document.body.appendChild(a); a.click();
+      setTimeout(function(){ a.remove(); URL.revokeObjectURL(u); },4000);
+      note('결과 카드 이미지를 저장했어요 · kingcarrot.pages.dev/tarot');
+    }).catch(function(){ save.disabled=false; note('이미지를 만들지 못했어요. 다시 한 번 눌러 주세요.'); });
+  };
+})();
 (function(){var plan=new URLSearchParams(location.search).get('plan');if(['1','3','5'].indexOf(plan)>=0){var chosen=document.querySelector('.plan[data-n="'+plan+'"]');chosen.click();document.querySelectorAll('.plan').forEach(function(b){b.disabled=b!==chosen;b.style.opacity=b===chosen?'1':'.38';b.setAttribute('aria-disabled',b===chosen?'false':'true');});var note=document.createElement('p');note.className='note';var free=new URLSearchParams(location.search).get('free');var qq=new URLSearchParams(location.search);var viaCode=!!(qq.get('code')||qq.get('entry')==='code');note.textContent=viaCode?('결제하신 '+plan+'장 리딩으로 고정됐어요. 코드번호를 넣었으니 바로 카드를 골라 주세요. 다른 장수는 고를 수 없어요.'):('첫 페이지에서 고른 '+plan+'장으로 고정됐어요. 크몽 결제 후 크몽 메시지로 받은 코드번호를 넣으면 바로 카드를 고를 수 있어요. 다른 장수는 바꿀 수 없어요.');document.getElementById('plans').after(note);}})();
 /* ── 코드번호 입구: ?code=ABC123 자동 입력 · ?entry=code 바로 입력 모드 · ?plan=1|3|5 ── */
 (function(){
@@ -510,104 +653,149 @@ mailDraft.onclick=function(){
 })();
 render();
 </script>
-<script src="luna-tarot.js" defer></script>
+<script src="luna-tarot.js?v=20261220c-uxqueue" defer></script>
 <script>
-/* 이 화면에서만: 루나 잡고 옮기기 + 카드·버튼 가리지 않기.
-   렉 방지: 전역 requestAnimationFrame 시간 가속을 쓰지 않고,
-   스크롤 중에는 회피 검사를 하지 않으며, 순간이동 대신 부드럽게 비켜납니다. */
+/* 이 화면에서만: 루나가 카드·글자·입력 칸을 가리지 않게 아래쪽 가장자리에 상주하고,
+   가릴 것이 있으면 버튼 바 뒤로 물러납니다(peek → tuck).
+   카드 클릭은 luna-tarot.js의 순서 대기열(걷지 않고 그 자리 콕 0.26초)이 처리하며,
+   여기서는 카드가 콕 눌린 반짝임만 더합니다. */
 (function(){
-  var offX=0,offY=0,drag=null,suppressClickUntil=0,manualUntil=0;
-  var scrollingUntil=0,avoidCooldownUntil=0,scrollTimer=0,dragFrame=0,pendingDrag=null;
+  window.__lunaNoWalk = true;   /* 이 화면에서는 걷지 않고 그 자리 콕: 빠르고 본문·카드를 가리지 않음 */
   function root(){return document.getElementById('luna-guide');}
-  function applyOff(smooth){
-    var r=root();if(!r)return;
-    r.style.setProperty('transition',smooth?'translate .26s ease-out':'none','important');
-    r.style.setProperty('translate',offX+'px '+offY+'px','important');
+  function barEl(){return document.querySelector('.bar');}
+
+  var style=document.createElement('style');
+  style.textContent =
+    '#luna-guide,#luna-guide *{touch-action:none!important;-webkit-user-drag:none;user-select:none}' +
+    '#luna-guide{cursor:grab;scale:.8;transform:none!important;transform-origin:bottom right;z-index:30!important;right:10px!important;bottom:calc(6px + env(safe-area-inset-bottom))!important;transition:translate .26s ease-out,opacity .18s ease-out}' +
+    '#luna-guide[data-dock="peek"],#luna-guide[data-dock="tuck"]{z-index:4!important}' +
+    '#luna-guide[data-dock="peek"] .lg-bubble,#luna-guide[data-dock="tuck"] .lg-bubble{opacity:0!important}' +
+    '#luna-guide[data-dock="tuck"]{transition:translate .18s ease-in}' +
+    '#luna-guide .lg-pill{display:none!important}' +
+    '#luna-guide .lg-bubble{max-width:132px!important;font-size:11.5px!important;bottom:calc(100% + 6px)!important;pointer-events:none!important;transition:opacity .2s ease-out!important}' +
+    '#luna-guide.luna-quiet .lg-bubble{opacity:0!important}' +
+    '#luna-guide .lg-q{position:absolute!important;left:50%!important;top:-26px!important;bottom:auto!important;transform:translateX(-50%)!important;z-index:40!important}' +
+    '#luna-guide[data-dock="peek"] .lg-tail,#luna-guide[data-dock="tuck"] .lg-tail{opacity:0!important;visibility:hidden!important}' +
+    '@media(prefers-reduced-motion:reduce){#luna-guide{transition:none}}';
+  document.head.appendChild(style);
+
+  /* 카드 선택: 루나가 카드 위로 올라가지 않고, 카드만 콕 눌린 듯 반짝입니다 */
+  window.__lunaGoToCard=function(card){
+    if(!card)return;
+    card.classList.remove('luna-pulse'); void card.offsetWidth; card.classList.add('luna-pulse');
+    clearTimeout(card._lunaPulseT); card._lunaPulseT=setTimeout(function(){card.classList.remove('luna-pulse');},700);
+  };
+
+  /* ── 가림 방지 안전 상주 ──
+     open = 버튼 바 위에 서서 말풍선까지 (글자·카드·입력·결과 글을 하나도 가리지 않을 때만)
+     peek = 버튼 바 뒤로 내려가 머리만 살짝 (그 머리도 아무것도 가리지 않을 때)
+     tuck = 완전히 뒤로 숨어 물러남 (텍스트를 읽는 구간) */
+  var dock='', shift=0, up=0, offX=0, offY=0, manualUntil=0, lastDockAt=0, suppressClickUntil=0;
+  var PROT='main h1,main h2,main h3,main p,main label,main input,main textarea,main button,main a,main .card,main .plan,main .out,main figure,main .reveal,main .code-entry,main .done-actions';
+
+  function apply(){
+    var r=root(); if(!r) return;
+    r.dataset.dock=dock;
+    r.style.setProperty('translate', offX+'px '+(shift+offY)+'px', 'important');
   }
+  function shiftFor(d){ return d==='open' ? -up : d==='tuck' ? 34 : 0; }
+  function inter(a,b,pad){
+    if(!a||!b) return false; pad=pad||0;
+    return a.left+pad<b.right && a.right-pad>b.left && a.top+pad<b.bottom && a.bottom-pad>b.top;
+  }
+  function measureRects(){
+    var r=root(); if(!r) return null;
+    var pet=r.querySelector('.lg-pet img')||r.querySelector('.lg-pet');
+    var bub=r.querySelector('.lg-bubble');
+    return { pet: pet?pet.getBoundingClientRect():null, bub: bub?bub.getBoundingClientRect():null };
+  }
+  function updateDock(force){
+    var r=root(); if(!r) return;
+    var bar=barEl(), barR=bar?bar.getBoundingClientRect():{top:innerHeight,height:0};
+    var nup=Math.round((barR.height||0)+10);
+    if(!shift && !dock) shift=nup? -nup : 0;
+    var now=Date.now();
+    if(manualUntil && now<manualUntil) return;                 /* 사용자가 끌어 놓은 자리는 잠시 존중 */
+    if(manualUntil && now>=manualUntil){ manualUntil=0; offX=0; offY=0; }
+    if(!force && now-lastDockAt<200) return;
+    lastDockAt=now;
+    up=nup;
+    var base=measureRects(); if(!base||!base.pet) return;
+    var curShift=shift;
+    var list=[], nodes=document.querySelectorAll(PROT);
+    for(var i=0;i<nodes.length;i++){
+      var el=nodes[i];
+      if(r.contains(el)) continue;
+      if(el.closest && el.closest('[hidden]')) continue;
+      var st=getComputedStyle(el);
+      if(st.display==='none'||st.visibility==='hidden'||parseFloat(st.opacity)===0) continue;
+      var q=el.getBoundingClientRect();
+      if(q.width<4||q.height<4) continue;
+      if(q.bottom<-40||q.top>innerHeight+40) continue;
+      list.push(q);
+    }
+    function shifted(q,d){ if(!q) return null; var delta=shiftFor(d)-curShift; return {left:q.left,right:q.right,top:q.top+delta,bottom:q.bottom+delta}; }
+    function blocked(d){
+      var p=shifted(base.pet,d), b=shifted(base.bub,d);
+      for(var k=0;k<list.length;k++){
+        if(inter(p,list[k],6)) return true;
+        if(d==='open' && inter(b,list[k],4)) return true;
+      }
+      return false;
+    }
+    function headBlocked(){
+      var p=shifted(base.pet,'peek'); if(!p) return false;
+      var head={left:p.left,right:p.right,top:p.top,bottom:Math.min(p.bottom,barR.top-2)};
+      if(head.bottom-head.top<6) return false;
+      for(var k=0;k<list.length;k++) if(inter(head,list[k],2)) return true;
+      return false;
+    }
+    var next='open';
+    if(blocked('open')) next = headBlocked() ? 'tuck' : 'peek';
+    var ns=shiftFor(next);
+    if(next!==dock || ns!==shift){ dock=next; shift=ns; apply(); }
+  }
+
+  /* 끌어서 옮기기(15초 동안은 그 자리를 지킴) */
+  var drag=null;
   document.addEventListener('pointerdown',function(e){
-    var r=root();if(!r||!r.contains(e.target))return;
-    if(e.target.closest&&e.target.closest('a,.lg-bubble,.lg-pill,.lg-meal,#luna-ask'))return;
-    var rect=r.getBoundingClientRect();
-    drag={id:e.pointerId,sx:e.clientX,sy:e.clientY,ox:offX,oy:offY,moved:false,
-          left:rect.left,top:rect.top,width:rect.width,height:rect.height};
+    var r=root(); if(!r||!r.contains(e.target)) return;
+    if(e.target.closest && e.target.closest('.lg-bubble,.lg-q,.lg-meal')) return;
+    drag={id:e.pointerId,sx:e.clientX,sy:e.clientY,ox:offX,oy:offY,moved:false};
   },true);
-  function flushDrag(){
-    dragFrame=0;
-    if(!drag||!pendingDrag)return;
-    var dx=pendingDrag.x-drag.sx,dy=pendingDrag.y-drag.sy;
-    pendingDrag=null;
-    /* 시작 위치 기준으로만 계산해 이동 중 레이아웃을 다시 읽지 않습니다 */
-    offX=drag.ox+dx;offY=drag.oy+dy;
-    var left=drag.left+dx,top=drag.top+dy;
-    if(left<4)offX+=4-left;
-    if(left+drag.width>innerWidth-4)offX-=(left+drag.width)-(innerWidth-4);
-    if(top<4)offY+=4-top;
-    if(top+drag.height>innerHeight-4)offY-=(top+drag.height)-(innerHeight-4);
-    applyOff(false);
-  }
   document.addEventListener('pointermove',function(e){
-    if(!drag||e.pointerId!==drag.id)return;
-    var dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;
-    if(!drag.moved&&Math.hypot(dx,dy)<6)return;
-    drag.moved=true;e.preventDefault();e.stopPropagation();
-    pendingDrag={x:e.clientX,y:e.clientY};
-    if(!dragFrame)dragFrame=requestAnimationFrame(flushDrag);
-    e.preventDefault();e.stopPropagation();
+    if(!drag||e.pointerId!==drag.id) return;
+    var dx=e.clientX-drag.sx, dy=e.clientY-drag.sy;
+    if(!drag.moved && Math.sqrt(dx*dx+dy*dy)<8) return;
+    drag.moved=true; e.preventDefault();
+    offX=drag.ox+dx; offY=drag.oy+dy; apply();
   },{capture:true,passive:false});
-  document.addEventListener('touchmove',function(e){if(drag&&drag.moved){e.preventDefault();e.stopPropagation();}},{capture:true,passive:false});
   function endDrag(e){
-    if(!drag||e.pointerId!==drag.id)return;
-    if(dragFrame){cancelAnimationFrame(dragFrame);dragFrame=0;flushDrag();}
-    if(drag.moved){suppressClickUntil=Date.now()+450;manualUntil=Date.now()+10000;}
-    drag=null;pendingDrag=null;
+    if(!drag||e.pointerId!==drag.id) return;
+    if(drag.moved){ manualUntil=Date.now()+15000; suppressClickUntil=Date.now()+420; }
+    drag=null;
   }
   document.addEventListener('pointerup',endDrag,true);
   document.addEventListener('pointercancel',endDrag,true);
   document.addEventListener('click',function(e){
-    if(Date.now()<suppressClickUntil&&e.target.closest&&e.target.closest('#luna-guide')){
-      e.stopPropagation();e.preventDefault();
-    }
+    if(Date.now()<suppressClickUntil && e.target.closest && e.target.closest('#luna-guide')){ e.stopPropagation(); e.preventDefault(); }
   },true);
-  var style=document.createElement('style');
-  style.textContent='#luna-guide,#luna-guide *{touch-action:none!important;-webkit-user-drag:none;user-select:none}#luna-guide{cursor:grab;scale:.85;transform:none!important;transform-origin:bottom right;z-index:30!important;right:14px!important;bottom:96px!important}#luna-guide:active{cursor:grabbing}#luna-guide .lg-pill{display:none!important}#luna-guide .lg-bubble{max-width:132px!important;font-size:11.5px!important;bottom:calc(100% + 6px)!important;pointer-events:none!important;transition:opacity .2s ease-out!important}#luna-guide.luna-quiet .lg-bubble{opacity:0!important}';
-  document.head.appendChild(style);
 
-  /* 카드·버튼·입력 칸을 가릴 때만, 스크롤이 멈춘 뒤 왼쪽 아래로 부드럽게 비켜납니다 */
-  function avoidInteractive(){
-    var now=Date.now();
-    if(document.hidden||drag||now<manualUntil||now<scrollingUntil||now<avoidCooldownUntil)return;
-    var r=root();if(!r)return;
-    var rect=r.getBoundingClientRect();
-    if(!rect.width)return;
-    var zones=document.querySelectorAll('textarea,input,.card,.plan,.bar button');
-    for(var k=0;k<zones.length;k++){
-      var z=zones[k].getBoundingClientRect();
-      if(z.bottom<0||z.top>innerHeight||z.right<0||z.left>innerWidth)continue;
-      var overlap=(rect.left+12)<z.right&&(rect.right-12)>z.left&&(rect.top+12)<z.bottom&&(rect.bottom-12)>z.top;
-      if(overlap){
-        offX+=(innerWidth-rect.width-8)-rect.left;
-        offY+=(innerHeight-150)-rect.bottom;
-        applyOff(true);
-        avoidCooldownUntil=now+1600;
-        return;
-      }
-    }
+  var dockTimer=null;
+  function scheduleDock(){
+    if(dockTimer) return;
+    dockTimer=setTimeout(function(){ dockTimer=null; updateDock(false); }, 140);
   }
-  window.__lunaGoToCard=function(card){
-    var r=root();if(!r||!card||drag)return;
-    var rect=r.getBoundingClientRect(),z=card.getBoundingClientRect();
-    if(!rect.width||!z.width)return;
-    var side=(z.left+z.width/2<innerWidth/2)?(z.right+2):(z.left-rect.width-2);
-    var targetLeft=Math.max(4,Math.min(innerWidth-rect.width-4,side));
-    var targetTop=Math.max(4,Math.min(innerHeight-rect.height-150,z.bottom-rect.height));
-    offX+=targetLeft-rect.left;offY+=targetTop-rect.top;
-    manualUntil=Date.now()+2600;avoidCooldownUntil=Date.now()+2600;
-    r.style.setProperty('transition','translate .42s cubic-bezier(.2,.7,.25,1)','important');
-    r.style.setProperty('translate',offX+'px '+offY+'px','important');
-  };
   addEventListener('scroll',function(){
-    scrollingUntil=Date.now()+220;var lr=root();if(lr){lr.classList.add('luna-quiet');clearTimeout(lr._quietTimer);lr._quietTimer=setTimeout(function(){lr.classList.remove('luna-quiet');},1400);}
+    var lr=root(); if(lr){ lr.classList.add('luna-quiet'); clearTimeout(lr._quietTimer); lr._quietTimer=setTimeout(function(){lr.classList.remove('luna-quiet');},900); }
+    scheduleDock();
   },{passive:true});
+  addEventListener('resize',scheduleDock);
+  setInterval(function(){ updateDock(false); },450);
+  setTimeout(function(){ updateDock(true); },260);
+  setTimeout(function(){ updateDock(true); },1200);
+  /* 수정·저장·전송 등으로 화면 내용이 바뀌면 다시 자리 계산 */
+  try{ new MutationObserver(function(){ scheduleDock(); }).observe(document.querySelector('main'),{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','class']}); }catch(e){}
   setInterval(function(){var all=document.querySelectorAll('#luna-guide');for(var i=1;i<all.length;i++)all[i].remove();},900);
 })();
 </script>

@@ -75,6 +75,14 @@
   · 안내 알약은 루나 틀에 고정돼 완전히 같은 속도로 움직이고, 말풍선은 머리 옆에 붙습니다.
   · 두 번 터치하면 그 자리에 서서 듣고, 결제 영역에서도 사라지지 않고 비켜납니다.
 
+  2026-12-20 v13 (연속 클릭 순서 대기열 · 본문·카드 가림 방지)
+  · 사이트 버튼·카드를 빠르게 1·2·3번 눌러도 버리거나 순서를 뒤섞지 않고 FIFO 대기열(최대 6건)로
+    누른 순서대로 자동 실행합니다. 남은 대기 건수는 "다음 예약 N건 · 전체 취소" 배지로 보여 주고,
+    누르면 대기열을 비우고 지금 예약도 멈춥니다.
+  · 카드(.pick·.card)와 걷기 없는 페이지(타로 카드 고르기, window.__lunaNoWalk)는 걷지 않고
+    그 자리에서 콕 0.26초만에 처리해 바로바로 열리고 본문·카드를 가리지 않습니다.
+  · 카드 옆 자리는 글자·버튼을 가장 적게 가리는 후보를 골라 섭니다.
+
   2026-12-17 v8 (움직임 끊김·왕복·45도 연결 수정)
   · CSS transition 이동을 버리고 매 프레임 조금씩 움직이는 물리 이동으로 교체(가속·감속, 목적지 앞 제동)
   · 방향은 8방향(45도) 단계를 반드시 거쳐 돌고, 앞모습에서 옆모습으로 바로 바뀌지 않음.
@@ -208,6 +216,10 @@
     /* 루나 몸 중심 아래에 바짝 붙는 바로가기 알약 */
     '#luna-guide .lg-pill{position:absolute;z-index:4;left:50%;bottom:1px;transform:translateX(calc(-50% + var(--lg-pill-shift,0px)));width:max-content;max-width:calc(100vw - 16px);padding:5px 11px;border:1px solid rgba(223,189,105,.55);border-radius:999px;background:rgba(18, 42, 34, .95);color:#f3e7cf;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-size:11.5px;line-height:1.35;letter-spacing:0;white-space:nowrap;pointer-events:auto;cursor:pointer;box-shadow:0 10px 24px -14px #000;-webkit-tap-highlight-color:transparent}',
     '#luna-guide .lg-pill:active{border-color:rgba(223,189,105,.85);color:#F2DEA9}',
+    /* v20261220c: 연속 클릭 순서 대기열 배지 ("다음 예약 N건 · 전체 취소") */
+    '#luna-guide .lg-q{position:absolute;z-index:6;left:50%;bottom:-26px;transform:translateX(calc(-50% + var(--lg-pill-shift,0px)));width:max-content;max-width:calc(100vw - 16px);padding:6px 12px;border:1px solid rgba(223,189,105,.85);border-radius:999px;background:#1E3B33;color:#FFE9B5;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-size:11.5px;font-weight:700;line-height:1.25;letter-spacing:0;white-space:nowrap;pointer-events:auto;cursor:pointer;box-shadow:0 8px 20px -10px #000;-webkit-tap-highlight-color:transparent}',
+    '#luna-guide .lg-q[hidden]{display:none!important}',
+    '#luna-guide .lg-q:active{border-color:#FFF1C9;color:#FFF6DD}',
     /* 패널 */
     '#luna-dim{position:fixed;inset:0;z-index:99993;background:rgba(3,5,9,.16);opacity:0;pointer-events:none;transition:opacity .3s;touch-action:none;overscroll-behavior:contain}',
     'body.luna-open #luna-dim{opacity:1;pointer-events:auto}',
@@ -299,6 +311,7 @@
     '<span class="lg-fx" aria-hidden="true"></span>' +
     '<span class="lg-zz" aria-hidden="true"><i>z</i><i>Z</i></span>' +
     '<span class="lg-bowl" aria-hidden="true">🍚</span>' +
+    '<button type="button" class="lg-q" hidden aria-label="예약한 동작 전체 취소">다음 예약 0건 · 전체 취소</button>' +
     '<button type="button" class="lg-meal" aria-label="루나에게 밥 주기">🍚 밥 주기</button>' +
     '<span class="lg-paw" aria-hidden="true"><i></i><b>000001</b></span>' +
     '<button type="button" class="lg-pet" aria-label="루나에게 물어보기"><span class="lg-shadow" aria-hidden="true"></span><span class="lg-gait" aria-hidden="true"></span><img alt="루나"><img alt="" aria-hidden="true" style="opacity:0"></button>';
@@ -1555,9 +1568,97 @@
     if (e.key === 'Escape' && sheetOpen) closeSheet();
   });
 
-  /* 사이트의 버튼·카드를 누르면 루나가 먼저 가서 콕 눌러 줍니다 (안내 패널 안은 그대로 동작) */
+  /* ───────────────────────── 연속 클릭 순서 대기열 (2026-12-20 v13) ─────────────────────────
+     버튼·카드를 빠르게 1·2·3번 눌러도 버리거나 순서를 뒤섞지 않고 누른 순서(FIFO)대로 하나씩 자동 실행합니다.
+     - 1번째 클릭은 즉시 시작. 실행 중에 들어온 2~6번째 클릭은 대기열에 쌓고, 앞 동작이 끝나면 자동으로 이어서 실행
+     - 카드·작은 버튼(.pick, .card, [data-luna-quick])과 걷기 없는 페이지(window.__lunaNoWalk)는
+       걷지 않고 그 자리에서 콕 0.26초만에 처리 → 카드·본문을 가리지 않고 바로바로 열립니다
+     - 남은 대기 건수는 "다음 예약 N건 · 전체 취소" 배지로 보여 주고, 누르면 대기열을 비우고 지금 예약도 멈춥니다 */
+  var tapQ = [], tapQMax = 6, tapSeq = 0, tapCur = null, lastTapEl = null, lastTapAt = 0, tapRunTimer = null;
+  var qBadge = root.querySelector('.lg-q');
+  function paintTapQueue() {
+    if (!qBadge) return;
+    var n = tapQ.length;
+    if (n > 0) { qBadge.textContent = '다음 예약 ' + n + '건 · 전체 취소'; qBadge.hidden = false; }
+    else qBadge.hidden = true;
+    fitBubble();
+  }
+  function cancelTapQueue() {
+    tapQ.length = 0;
+    clearTimeout(tapRunTimer); tapRunTimer = null;
+    paintTapQueue();
+    var had = tapCur; tapCur = null; tapSeq++;
+    if (had) {
+      stopActiveMotion();
+      busy = false;
+      say('예약한 동작을 모두 취소했어요', 2000, true);
+    }
+  }
+  if (qBadge) qBadge.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); cancelTapQueue(); });
+  function scheduleTapQueue(ms) {
+    clearTimeout(tapRunTimer);
+    tapRunTimer = setTimeout(function () { tapRunTimer = null; runTapQueue(); }, ms == null ? 60 : ms);
+  }
+  function finishSiteTap(it) {
+    var el = it.el;
+    busy = false;
+    bypass = true;
+    try { el.click(); } catch (e) {}
+    bypass = false;
+    if (it.isCard) { setFace('happy'); sparkle(); }
+    else if (it.isChip) { setFace('surprised'); }
+    scheduleTapQueue(60);
+  }
+  function runTapQueue() {
+    if (busy || sheetOpen || bypass || tapCur) return;
+    var it = null;
+    while (tapQ.length) {
+      var c = tapQ.shift();
+      if (c.el && c.el.isConnected !== false && !c.el.disabled) { it = c; break; }
+    }
+    paintTapQueue();
+    if (!it) return;
+    var el = it.el, r = el.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) { finishSiteTap(it); return; }
+    var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    var my = ++tapSeq;
+    tapCur = it; busy = true; stopSpeak();
+    if (it.quick || window.__lunaNoWalk) {
+      /* 걷지 않고 그 자리에서 콕: 0.26초면 끝나 연달아 눌러도 답답하지 않고 카드를 가리지 않습니다 */
+      ripple(cx, cy);
+      root.classList.remove('lg-tap'); void root.offsetWidth; root.classList.add('lg-tap');
+      setFace('happy');
+      setTimeout(function () {
+        if (my !== tapSeq || tapCur !== it) return;
+        tapCur = null;
+        finishSiteTap(it);
+      }, reduceMotion ? 0 : 260);
+    } else {
+      tapAt(cx, cy, function () {
+        if (my !== tapSeq || tapCur !== it) return;
+        tapCur = null;
+        finishSiteTap(it);
+      });
+    }
+  }
+  function enqueueSiteTap(el, cx, cy, isCard, isChip, quick) {
+    var t = Date.now();
+    if (el === lastTapEl && t - lastTapAt < 280) return;   /* 같은 곳을 아주 빠르게 연타한 것만 디바운스 */
+    lastTapEl = el; lastTapAt = t;
+    if (tapQ.length >= tapQMax) return;                    /* 대기열은 최대 6건까지 */
+    tapQ.push({ el: el, x: cx, y: cy, isCard: isCard, isChip: isChip, quick: quick });
+    paintTapQueue();
+  }
+  /* 예약이 남아 있는데 busy 가 다른 이유로 풀린 경우를 대비한 안전 점검 */
+  setInterval(function () {
+    if (document.hidden || sheetOpen || bypass) return;
+    if (tapCur && !busy) { var it = tapCur; tapCur = null; finishSiteTap(it); return; }
+    if (tapQ.length && !busy && !tapCur) runTapQueue();
+  }, 250);
+
+  /* 사이트의 버튼·카드를 누르면 루나가 순서대로 콕 눌러 줍니다 (안내 패널 안은 그대로 동작) */
   document.addEventListener('click', function (e) {
-    if (bypass || busy || reduceMotion || sheetOpen || payHidden) return;
+    if (bypass || reduceMotion || sheetOpen || payHidden) return;
     if (root.contains(e.target) || sheet.contains(e.target) || pill.contains(e.target)) return;
     if (e.target.closest && e.target.closest('input,textarea,label,form,[data-luna="off"]')) return;
     var el = e.target.closest && e.target.closest('button, a, [role="button"], .pick');
@@ -1566,20 +1667,13 @@
     if (r.width === 0 || r.height === 0) return;
     e.preventDefault();
     e.stopPropagation();
-    busy = true;
-    stopSpeak();
-    var isCard = !!(el.closest && el.closest('.pick, .hcard'));
+    var isCard = !!(el.closest && el.closest('.pick, .hcard, .card'));
     var isChip = !!(el.closest && el.closest('.chip-btn, .notify-btn'));
+    var quick = !!(window.__lunaNoWalk || (el.closest && el.closest('.pick, .card, [data-luna-quick]')));
     var cx = e.clientX || (r.left + r.width / 2);
     var cy = e.clientY || (r.top + r.height / 2);
-    tapAt(cx, cy, function () {
-      busy = false;
-      bypass = true;
-      el.click();
-      bypass = false;
-      if (isCard) { setFace('happy'); sparkle(); }
-      else if (isChip) { setFace('surprised'); }
-    });
+    enqueueSiteTap(el, cx, cy, isCard, isChip, quick);
+    runTapQueue();
   }, true);
 
   /* ───────────────────────── 살아 있는 움직임 ───────────────────────── */
@@ -2754,7 +2848,12 @@
       returnTimer = setTimeout(tryReturnHome, 400);   /* 아직 스크롤 중이거나 바쁘면 다시 확인 */
       return;
     }
-    var homePos = evadeHome; evadeHome = null;
+    var homePos = evadeHome;
+    /* 원래 자리가 이제 글자·버튼을 가리는 자리면 돌아가지 않고 비켜난 자리에 머뭅니다 */
+    var hb = baseRect();
+    var hc = coverAt(hb.left + homePos.x + hb.w / 2, hb.top + homePos.y + hb.h - FOOT);
+    evadeHome = null;
+    if (hc.off || hc.ctl > 240 || hc.text > 1700) return;
     moveTo(homePos.x, homePos.y, null, null, null, 0);  /* 복귀는 거리별 평소 속도로 자연스럽게 */
   }
   function onFastScrollSignal() {
@@ -2817,16 +2916,33 @@
   function cardSideTarget(el) {
     var r = el.getBoundingClientRect();
     var W = window.innerWidth, H = window.innerHeight;
-    /* 카드 바로 옆: 몸 중심이 카드 가장자리에서 38px, 발은 카드 아래쪽과 나란히 */
-    var goRight = (W - r.right) >= r.left;
-    var sideX = goRight ? r.right + 38 : r.left - 38;
-    sideX = Math.max(54, Math.min(W - 54, sideX));
-    var feetY = Math.max(170, Math.min(H - 64, r.bottom - 4));
-    return { x: sideX, y: feetY, rect: r };
+    /* 카드 옆·아래 후보 중 글자·버튼을 가장 적게 가리는 자리를 고릅니다(본문·이웃 카드 가림 방지). */
+    var raw = [
+      { x: r.right + 38, y: r.bottom - 4 }, { x: r.left - 38, y: r.bottom - 4 },
+      { x: r.right + 38, y: r.bottom + 46 }, { x: r.left - 38, y: r.bottom + 46 }
+    ];
+    var best = null, bestScore = Infinity;
+    for (var i = 0; i < raw.length; i++) {
+      var sx = Math.max(54, Math.min(W - 54, raw[i].x));
+      var fy = Math.max(170, Math.min(H - 64, raw[i].y));
+      var cov = coverAt(sx, fy, el);
+      var score = cov.ctl * 4 + cov.text + (cov.off ? 9000 : 0) + i * 30;
+      if (score < bestScore) { bestScore = score; best = { x: sx, y: fy }; }
+    }
+    return { x: best.x, y: best.y, rect: r };
   }
   function cardVisible(el) {
     var r = el.getBoundingClientRect();
     return r.bottom > 90 && r.top < window.innerHeight - 90 && r.right > 0 && r.left < window.innerWidth;
+  }
+  function tapInPlace(el) {
+    /* 가던 자리에서 콕 치기만 하고 본문 위로는 올라가지 않습니다 */
+    var r2 = el.getBoundingClientRect();
+    lookAtPoint(r2.left + r2.width / 2, r2.top + r2.height / 2);
+    root.classList.remove('lg-tap'); void root.offsetWidth; root.classList.add('lg-tap');
+    setFace('happy');
+    say(aliveCardLines[aliveCardLineAt++ % aliveCardLines.length], 2400);
+    setTimeout(function () { if (!busy && !sheetOpen) setFace('idle'); }, 2600);
   }
   function approachCard(el) {
     if (!el || busy || sheetOpen || payHidden || reduceMotion) return;
@@ -2843,15 +2959,12 @@
     setTimeout(function () {
       if (busy || sheetOpen || payHidden || !cardVisible(el)) { pendingCardEl = el; return; }
       var t2 = cardSideTarget(el);  /* 이동 직전 카드 위치를 다시 재서 바로 옆에 섬 */
+      /* 카드 옆·아래 후보가 모두 글자·버튼을 가리는 좁은 화면(휴대폰)에서는 무리해서 가지 않고
+         그 자리에서 콕 치기만 합니다 — 리딩 결과 글자를 가리지 않게 */
+      var cov2 = coverAt(t2.x, t2.y, el);
+      if (cov2.off || cov2.ctl > 240 || cov2.text > 1300) { tapInPlace(el); return; }
       var p = clampXY(feetXY(t2.x, t2.y));
-      moveTo(p.x, p.y, null, null, function () {
-        var r2 = el.getBoundingClientRect();
-        lookAtPoint(r2.left + r2.width / 2, r2.top + r2.height / 2);
-        root.classList.remove('lg-tap'); void root.offsetWidth; root.classList.add('lg-tap');
-        setFace('happy');
-        say(aliveCardLines[aliveCardLineAt++ % aliveCardLines.length], 2400);
-        setTimeout(function () { if (!busy && !sheetOpen) setFace('idle'); }, 2600);
-      });
+      moveTo(p.x, p.y, null, null, function () { tapInPlace(el); });
     }, 260);
   }
   function reactToCard(el) { approachCard(el); }
@@ -2936,4 +3049,62 @@
     show: function () { root.style.display = ''; pill.style.display = ''; syncTail(); }
   };
 
+  /* ── 본문 비키기 (2026-12-20 v13): 쉬고 있을 때 글자를 많이 가리면 가장 덜 가리는 자리로 살짝 비켜섭니다 ──
+     긴 스크롤 뒤 내용이 루나 밑으로 지나가도 리딩 결과·본문 글자 위에 계속 앉아 있지 않게 합니다. */
+  var lastSettleAt = 0;
+  function settleClear() {
+    if (document.hidden || busy || sheetOpen || payHidden || reduceMotion || isMoving() || posture !== 'biped' || evadeHome) return;
+    if (typeof recognizer !== 'undefined' && recognizer) return;
+    var t = Date.now();
+    if (t - lastSettleAt < 1600) return;
+    if (t - lastScrollAt < 520) return;
+    var feet = curFeet(), W = window.innerWidth, H = window.innerHeight, b = baseRect();
+    var els = document.querySelectorAll('main p, main li, main h1, main h2, main h3, main b, main a, main button, main span.chip-btn, header a, header button, header span, footer p, footer a, .overline');
+    var boxes = [];
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      if (el.closest('#luna-guide,#luna-ask,#luna-sheet,#luna-dim')) continue;
+      if (el.closest('[hidden]') || !el.innerText || !el.innerText.trim()) continue;
+      var ctl = (el.tagName === 'A' || el.tagName === 'BUTTON' || el.classList.contains('chip-btn')) ? 1 : 0;
+      var rs = textBoxes(el);
+      for (var q = 0; q < rs.length; q++) {
+        var r = rs[q];
+        if (r.width < 6 || r.height < 6) continue;
+        if (r.bottom < 50 || r.top > H - 30) continue;
+        boxes.push({ l: r.left, r: r.right, t: r.top, b: r.bottom, c: ctl });
+      }
+    }
+    function sc(cx, fy) {
+      var bw = b.w * 0.72, bh = b.h * 0.86;
+      var left = cx - bw / 2, right = cx + bw / 2, top = fy - bh, bottom = fy - 2;
+      if (right > W - 4 || left < 4) return { off: true, ctl: 0, text: 0, score: 1e12 };
+      var txt = 0, cl = 0;
+      for (var k = 0; k < boxes.length; k++) {
+        var z = boxes[k];
+        if (z.b < top || z.t > bottom || z.r < left || z.l > right) continue;
+        var ix = Math.min(z.r, right) - Math.max(z.l, left), iy = Math.min(z.b, bottom) - Math.max(z.t, top);
+        if (ix > 0 && iy > 0) { if (z.c) cl += ix * iy; else txt += ix * iy; }
+      }
+      return { off: false, ctl: cl, text: txt, score: cl * 4 + txt };
+    }
+    var cur = sc(feet.x, feet.y);
+    if (!cur.off && cur.ctl <= 240 && cur.text <= 1400) return;   /* 이미 괜찮은 자리 */
+    var best = null, bestVal = cur.score * 0.5;
+    for (var yy = 160; yy <= H - 60; yy += 80) {
+      for (var xx = 54; xx <= W - 54; xx += 70) {
+        var dd = Math.abs(xx - feet.x) + Math.abs(yy - feet.y);
+        if (dd < 90) continue;
+        var c2 = sc(xx, yy);
+        if (c2.off) continue;
+        var val = c2.score + dd * 1.5;
+        if (val < bestVal) { bestVal = val; best = { x: xx, y: yy }; }
+      }
+    }
+    if (!best) return;
+    lastSettleAt = t;
+    hopEvadeTo(clampXY(feetXY(best.x, best.y)));
+  }
+  setInterval(settleClear, 900);
+
+  paintTapQueue();
   setTimeout(function () { say('무엇을 찾아 드릴까요? 🌙', 3600); }, 1100);})();

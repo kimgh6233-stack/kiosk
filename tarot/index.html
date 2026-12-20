@@ -445,6 +445,8 @@ img{display:block;max-width:100%}
 .save-card svg{width:15px;height:15px;flex:none}
 .save-card[disabled]{opacity:.6;pointer-events:none}
 .save-note{margin:9px 0 0;font-size:11px;line-height:1.6;color:rgba(247,240,226,.58);text-align:center;word-break:keep-all}
+.share-link{margin-top:8px}
+.conv-cta{margin-top:12px;width:100%;padding:13px 18px;font-size:13px}
 .toast{
   position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));transform:translate(-50%,16px);z-index:60;
   padding:11px 18px;border-radius:999px;border:1px solid rgba(245,226,180,.5);background:rgba(10,34,34,.92);color:#FFF8E9;
@@ -1025,6 +1027,7 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
               결과 카드 이미지로 저장
             </button>
             <p class="save-note">오늘의 3장 카드와 한 줄 리딩을 담은 이미지(PNG)로 저장하거나 공유해요</p>
+            <button class="again share-link" id="shareCard" type="button">🔗 친구에게 공유 · 링크 복사</button>
 
             <div class="conv">
               <p class="conv-k">한 걸음 더 · 1:1 리딩</p>
@@ -1035,6 +1038,7 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
                 <button class="chip-btn" type="button" data-concern="reunion">🔄 재회 타이밍</button>
                 <button class="chip-btn" type="button" data-concern="money">💼 일·금전운</button>
               </div>
+              <a class="btn solid conv-cta" href="https://kmong.com/gig/906411" target="_blank" rel="noopener" data-luna="off">💳 크몽에서 1:1 리딩 신청하기</a>
             </div>
           </div>
 
@@ -1731,6 +1735,15 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
     });
   }
   if (saveBtn) saveBtn.addEventListener("click", saveCardImage);
+  /* 친구에게 공유 · 링크 복사 */
+  var shareCardBtn = document.getElementById("shareCard");
+  if (shareCardBtn) shareCardBtn.addEventListener("click", function(){
+    var url = "https://kingcarrot.pages.dev/tarot/";
+    if (navigator.share){ navigator.share({ title: "오늘의 동물 타로 · kingcarrot타로", text: "오늘의 동물 타로 한 장 뽑아 보세요 🔮", url: url }).catch(function(){}); return; }
+    if (navigator.clipboard && window.isSecureContext){
+      navigator.clipboard.writeText(url).then(function(){ toast("공유 링크를 복사했어요 · " + url); }, function(){ toast(url); });
+    } else toast(url);
+  });
 
   (function restore(){
     var d = read("kc2-pick-date"), idx = read("kc2-pick-index");
