@@ -17,7 +17,15 @@
 (() => {
   if (window.__fix215) return;
   window.__fix215 = true;
-  const CURRENT = Number(window.__DONGCHIMI_VERSION__ || 218);
+  // v221: index의 버전 변수와 app.js?v=가 어긋나면(예: 변수 219, app.js 220)
+  // 자기 자신을 새 버전으로 오인해 1분마다 캐시를 비우고 다시 여는 루프가 생겼다.
+  // 둘 중 큰 값을 현재 버전으로 삼아 표기 불일치가 있어도 재로딩 루프가 안 생기게 한다.
+  const __scriptVer = (() => {
+    const el = document.querySelector('script[src*="app.js?v="]');
+    const m = el && String(el.getAttribute('src')).match(/app\.js\?v=(\d+)/);
+    return m ? Number(m[1]) : 0;
+  })();
+  const CURRENT = Math.max(Number(window.__DONGCHIMI_VERSION__ || 0), __scriptVer, 218);
   const $ = (s) => document.querySelector(s);
   const PET_W = 104, PET_H = 120, BODY_H = 106, BODY_MAX_W = 118, QUAD_W = 118;
   const norm = (s) => String(s || '').toLowerCase().replace(/[\s.·_-]/g, '');
@@ -565,11 +573,22 @@
       if (!res.ok) return;
       const m = (await res.text()).match(/app\.js\?v=(\d+)/);
       if (!m || Number(m[1]) <= CURRENT) return;
+      // v221: 사용자가 입력·설정·폴더를 쓰는 중이거나 긴 말풍선(계획 등)을
+      // 읽는 중이면 업데이트 재로딩으로 화면을 끊지 않는다. 다음 확인 때 다시 본다.
+      const busy = document.body && /\b(typing|keyboard-open|settings-open|folder-open|folder-opening|show-ask|picking|carrying)\b/.test(document.body.className || '');
+      const longBubble = document.querySelector('#bubble.long');
+      const focused = document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName || '');
+      if (busy || focused || (longBubble && longBubble.offsetParent !== null)) return;
       const key = 'mongle.upd' + CURRENT;
       const prev = sessionStorage.getItem(key) || '';
       const parts = prev.split(':');
       let tries = parts[0] === m[1] ? Number(parts[1] || 0) : 0;
-      if (parts[2] && Date.now() - Number(parts[2]) > 120000) tries = 0;
+      const sinceTry = parts[2] ? Date.now() - Number(parts[2]) : Infinity;
+      // v221: 재로딩해도 버전이 안 오르면 CDN 반영 지연일 수 있다.
+      // 1분마다 다시 열지 말고 최소 5분 간격, 3회 실패 뒤에는 30분 쉬어
+      // 말풍선·계획이 사라지는 재로딩 루프를 막는다.
+      if (tries >= 1 && sinceTry < 300000) return;
+      if (sinceTry > 1800000) tries = 0;
       if (tries >= 3) return;
       sessionStorage.setItem(key, m[1] + ':' + (tries + 1) + ':' + Date.now());
       const jobs = [];
