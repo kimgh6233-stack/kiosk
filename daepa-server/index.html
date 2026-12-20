@@ -274,8 +274,10 @@
   }
 
   /* 대파 AI 객체 공통 — 루나·딸기처럼 3D 입체 몸으로 살아 움직인다 */
-  .daepa{position:fixed;left:0;top:0;z-index:60;cursor:pointer;-webkit-tap-highlight-color:transparent;
-    touch-action:manipulation;user-select:none;will-change:transform}
+  .daepa{position:fixed;left:0;top:0;z-index:60;cursor:grab;-webkit-tap-highlight-color:transparent;
+    touch-action:none;user-select:none;-webkit-user-select:none;will-change:transform}
+  .daepa.dragging{cursor:grabbing}
+  .daepa .pill{pointer-events:auto}
   .daepa .shadow{position:absolute;left:24%;bottom:14px;width:52%;height:11px;border-radius:50%;
     background:rgba(0,0,0,.42);filter:blur(3px)}
   .daepa .body{position:relative;transform-origin:50% 94%;filter:drop-shadow(0 10px 12px rgba(0,0,0,.38))}
@@ -1107,7 +1109,7 @@ function DaepaAI(cfg,i){
   this.w=cfg.size*scale; this.h=this.w*1.32; this.bodyH=cfg.size*1.22*scale;
   this.x=Math.max(20,(innerWidth-this.w)/2); this.y=innerHeight-this.h-90;
   this.tx=this.x; this.ty=this.y; this.vx=0; this.vy=0; this.phase=Math.random()*6.28;
-  this.state="rest"; this.expr="bright"; this.until=Date.now()+1200+i*700;
+  this.state="rest"; this.expr="bright"; this.until=Date.now()+600+i*700;
   this.heading=4; this.targetHeading=4; this.nextTurnAt=0; this.dir="front";
   this.hopPhase=0; this.lastStep=Date.now(); this.lastAct="";
   this.bubbleTimer=0; this.silenceTimer=0; this.listenTimer=0; this.answerTimer=0;
@@ -1129,7 +1131,7 @@ function DaepaAI(cfg,i){
     '<div class="body"><div class="sprite-wrap"><img class="sprite on" alt="" draggable="false" src="'+cfg.imgs.front+'">'+
     '<img class="sprite" alt="" draggable="false" src="'+cfg.imgs.front+'"></div>'+
     '<div class="solebadge">'+cfg.sole+'</div><div class="tag">'+cfg.name+'</div></div>'+
-    '<div class="shadow"></div><button class="pill" type="button">• 무엇을 도와드릴까요?</button>'+
+    '<div class="shadow"></div><button class="pill show" type="button">바로가기, 텍스트로 말하기</button>'+
     '<div class="ask"><input type="text" placeholder="'+cfg.name+'에게 부탁해 보세요" maxlength="120">'+
     '<div class="row"><button type="button" class="send">보내기</button>'+
     '<button type="button" class="close">닫기</button></div></div>';
@@ -1143,12 +1145,53 @@ function DaepaAI(cfg,i){
   Object.keys(cfg.imgs).forEach(function(k){var im=new Image(); im.src=cfg.imgs[k];
     if(im.decode)im.decode().catch(function(){});});
   var me=this,lastTap=0;
-  el.addEventListener("click",function(e){
+  /* 끌어다 옮기기: 짧은 터치는 찌르기, 8px 넘게 움직이면 드래그.
+     말풍선은 pointer-events:none이라 드래그를 막지 않고, 알약·입력창에서 시작한 터치는 제외한다. */
+  var drag=null;
+  el.addEventListener("pointerdown",function(e){
     if(e.target.closest(".pill,.ask"))return;
-    var now=Date.now(); lastActivity=now; idleDone=false;
-    if(now-lastTap<450){lastTap=0; me.listen();}
-    else{lastTap=now; me.say(GUIDE_BUBBLE,1800);} /* 머리 옆 말풍선, 문구 유지 */
+    if(e.pointerType==="mouse"&&e.button!==0)return;
+    lastActivity=Date.now(); idleDone=false;
+    drag={id:e.pointerId,sx:e.clientX,sy:e.clientY,ox:me.x,oy:me.y,moved:false};
+    try{el.setPointerCapture(e.pointerId);}catch(err){}
   });
+  el.addEventListener("pointermove",function(e){
+    if(!drag||e.pointerId!==drag.id)return;
+    var dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;
+    if(!drag.moved&&Math.hypot(dx,dy)<8)return;
+    if(!drag.moved){
+      drag.moved=true; el.classList.add("dragging");
+      me.plan=null; me.pendingDest=null; me.pendingListen=false;
+      me.speed=0; me.vx=0; me.vy=0; me.dodging=false; me.homeBeforeScroll=null;
+      if(me.state!=="listen"&&me.state!=="answer"){me.state="rest"; me.expr="surprised";}
+      me.say("어디로 옮겨 주실 거예요?",1600);
+    }
+    e.preventDefault();
+    me.x=Math.max(4,Math.min(drag.ox+dx,innerWidth-me.w-4));
+    me.y=Math.max(70,Math.min(drag.oy+dy,innerHeight-me.h-46));
+    me.tx=me.x; me.ty=me.y;
+    lastActivity=Date.now(); idleDone=false;
+  });
+  function endDrag(e,cancelled){
+    if(!drag||e.pointerId!==drag.id)return;
+    var wasMoved=drag.moved; drag=null; el.classList.remove("dragging");
+    lastActivity=Date.now(); idleDone=false;
+    if(wasMoved&&!cancelled){
+      me.state=me.state==="listen"||me.state==="answer"?me.state:"rest";
+      me.expr="happy"; me.targetHeading=4; me.until=Date.now()+60000;
+      me.currentActivity=null; me.say("여기 있을게요!",1800);
+      lastTap=0; return;
+    }
+    if(cancelled)return;
+    var now=Date.now();
+    if(now-lastTap<450){lastTap=0; me.listen();}
+    else{lastTap=now; me.expr="happy"; me.fx.textContent="★ ♥ ★";
+      el.classList.add("show-fx"); setTimeout(function(){el.classList.remove("show-fx")},1400);
+      me.say(GUIDE_BUBBLE,1800);}
+  }
+  el.addEventListener("pointerup",function(e){endDrag(e,false);});
+  el.addEventListener("pointercancel",function(e){endDrag(e,true);});
+  el.addEventListener("click",function(e){e.preventDefault();});
   el.addEventListener("keydown",function(e){if(e.key==="Enter")me.listen();});
   this.pill.addEventListener("click",function(e){e.stopPropagation(); lastActivity=Date.now(); idleDone=false;
     me.ask.classList.add("open"); me.state="listen"; me.expr="listen"; me.turnDelayUntil=0;
@@ -1272,8 +1315,13 @@ DaepaAI.prototype.think=function(){
   if(a.target){
     var el=document.querySelector(a.target);
     if(el){var r=el.getBoundingClientRect();
-      x=Math.max(10,Math.min(r.left+r.width*0.72,innerWidth-this.w-10));
-      y=Math.max(86,Math.min(r.top+r.height*0.45,innerHeight-this.h-60));
+      if(r.bottom>80&&r.top<innerHeight-60){
+        x=Math.max(10,Math.min(r.left+r.width*0.72,innerWidth-this.w-10));
+        y=Math.max(86,Math.min(r.top+r.height*0.45,innerHeight-this.h-60));
+      }else{
+        x=innerWidth*0.68+(Math.random()*40-20);
+        y=innerHeight-this.h-110-Math.random()*30;
+      }
     }
   }
   if(x===undefined){x=innerWidth*0.60+(Math.random()*60-30); /* 순찰 쉼터는 한쪽으로 고정해 화면을 가로질러 왕복하지 않는다 */
@@ -1286,6 +1334,7 @@ DaepaAI.prototype.think=function(){
     this.currentActivity=a; this.finishArrive(); return;
   }
   this.brain.lastDest={x:this.x,y:this.y};
+  if(a.say)this.say(a.say,2600);
   this.moveTo(x,y,false,a);
 };
 DaepaAI.prototype.roam=function(){this.think();};
@@ -1348,7 +1397,7 @@ DaepaAI.prototype.stopListen=function(){
   this.stopRecog();
   clearTimeout(this.silenceTimer); clearTimeout(this.listenTimer); clearTimeout(this.answerTimer);
   if(voice){try{voice.pause();}catch(e){}}
-  this.pill.classList.remove("show"); this.state="rest"; this.expr="bright";
+  this.pill.classList.add("show"); this.state="rest"; this.expr="bright";
   this.targetHeading=4; this.until=Date.now()+2200;};
 DaepaAI.prototype.listen=function(){
   var me=this; lastActivity=Date.now(); idleDone=false;
@@ -1427,7 +1476,7 @@ DaepaAI.prototype.answer=function(text,expr,voiceKind){
   var me=this;
   this.stopRecog();
   clearTimeout(this.silenceTimer); clearTimeout(this.listenTimer); clearTimeout(this.answerTimer);
-  this.pill.classList.remove("show"); this.ask.classList.remove("open");
+  this.pill.classList.add("show"); this.ask.classList.remove("open");
   this.state="answer"; this.expr=expr||"happy"; this.actName="answer"; this.actStart=Date.now();
   this.targetHeading=4;
   var ms=Math.max(4600,Math.min(9500,text.length*190));
