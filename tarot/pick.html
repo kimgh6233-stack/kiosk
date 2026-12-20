@@ -168,6 +168,7 @@ var need=3, picked=[], locked=false, pendingFlip={}, lunaBusyUntil=0;
 function codeOk(v){v=String(v||'').trim();return /^[0-9A-Za-z]{6}$/.test(v);}
 var TAROT_MAIL_API='https://script.google.com/macros/s/AKfycbzasZUPPu4zO3pWZ_trL76j9YXDoXGw530GGRYUOZUyMeDoRLdFdoVMlC_OZi8k0fWa/exec';
 function tarotApi(payload){return fetch(TAROT_MAIL_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)}).then(function(r){return r.json();});}
+var codeMeta=null, lastVerifiedCode='';
 var grid=document.getElementById('grid'),statusEl=document.getElementById('status'),out=document.getElementById('out'),copy=document.getElementById('copy'),q=document.getElementById('q'),email=document.getElementById('email'),code=document.getElementById('code'),paidTest=document.getElementById('paidTest'),mailDraft=document.getElementById('mailDraft'),mailOut=document.getElementById('mailOut'),reveal=document.getElementById('reveal'),revealSec=document.getElementById('revealSec');
 for(var i=1;i<=10;i++)(function(i){
   var b=document.createElement('button');b.className='card';b.type='button';b.dataset.n=i;
@@ -212,7 +213,7 @@ function render(){
     var front='<img src="'+pickImg(n)+'" alt="'+NAMES[n]+'">';
     return '<figure>'+front+'<figcaption>'+(idx+1)+'번째 · <b>'+n+'번 '+NAMES[n]+'</b></figcaption></figure>';
   }).join('');
-  var question=q.value.trim(),mail=email.value.trim(),mailOk=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail),ready=question&&picked.length===need&&mailOk&&codeOk(code.value);
+  var question=q.value.trim(),mail=email.value.trim(),mailOptional=!!(codeMeta&&codeMeta.emailOptional),mailOk=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)||(mailOptional&&!mail),ready=question&&picked.length===need&&mailOk&&codeOk(code.value);
   out.textContent=ready?
     '안녕하세요. '+need+'장 리딩 신청합니다.\n질문: '+question+'\n고른 카드: '+picked.map(function(n){return n+'번 '+NAMES[n];}).join(', ')+'\n잘 부탁드립니다.':
     '장수·질문·카드 '+need+'장·이메일 주소·코드번호(크몽 메시지로 받은 1회용 코드번호 6자리)를 모두 넣으면 이메일로 리딩을 받아 볼 수 있어요.'
@@ -223,7 +224,8 @@ function render(){
 function missingStep(){
   if(!q.value.trim())return q;
   if(picked.length!==need)return document.getElementById('grid');
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim()))return email;
+  var mailOptional=!!(codeMeta&&codeMeta.emailOptional),mail=email.value.trim();
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)&&!(mailOptional&&!mail))return email;
   if(!codeOk(code.value))return code;
   return null;
 }
@@ -420,10 +422,20 @@ mailDraft.onclick=function(){
     if(sec){ sec.classList.add('pick-target'); setTimeout(function(){sec.classList.remove('pick-target');},2400); }
   }
   function verifyAndGo(v,silent){
+    lastVerifiedCode=v;
     tarotApi({action:'verify',code:v}).then(function(r){
       if(r&&r.valid){
+        codeMeta={anyPlan:!!r.anyPlan,emailOptional:!!r.emailOptional,plan:r.plan||0};
+        if(r.anyPlan){
+          box.classList.add('is-ok'); box.classList.remove('is-hot');
+          msg.textContent='✅ 코드번호 확인 완료! 원하는 장수(1·3·5장)를 고르고, 그 장수만큼 카드를 골라 주세요.';
+          if(!locked)render();
+          if(!silent) jumpToCards();
+          return;
+        }
         var pb=document.querySelector('.plan[data-n="'+r.plan+'"]');
         if(pb&&pb.disabled&&need!==r.plan){
+          codeMeta=null;
           box.classList.remove('is-ok');
           msg.textContent='이 코드번호는 '+r.plan+'장 리딩용이에요. 지금 화면은 '+need+'장으로 열려 있어요. 첫 페이지에서 '+r.plan+'장으로 다시 선택해 주세요.';
           return;
@@ -431,14 +443,18 @@ mailDraft.onclick=function(){
         if(pb&&need!==r.plan) pb.click();
         box.classList.add('is-ok'); box.classList.remove('is-hot');
         msg.textContent='✅ 코드번호 확인 완료! '+r.plan+'장 리딩 코드예요. 이제 아래에서 카드를 '+r.plan+'장 골라 주세요.';
+        if(!locked)render();
         if(!silent) jumpToCards();
       } else if(r&&r.used){
+        codeMeta=null;
         box.classList.remove('is-ok');
         msg.textContent='이미 사용한 코드번호예요. 1회용 코드번호라 한 번만 쓸 수 있어요. 새 리딩은 새 코드번호가 필요해요.';
       } else if(r&&r.found===false){
+        codeMeta=null;
         box.classList.remove('is-ok');
         msg.textContent='코드번호를 찾을 수 없어요. 크몽 메시지로 받은 6자리 코드번호를 다시 확인해 주세요.';
       } else {
+        codeMeta=null;
         box.classList.remove('is-ok');
         msg.textContent='이 코드번호는 지금 쓸 수 없어요. 코드번호를 다시 확인해 주세요.';
       }
@@ -451,9 +467,16 @@ mailDraft.onclick=function(){
   if(top){
     top.addEventListener('input',function(){
       var v=top.value.replace(/[^0-9A-Za-z]/g,''); if(v!==top.value) top.value=v;
-      code.value=v; if(!locked)render();
+      code.value=v;
+      if(v!==lastVerifiedCode){ codeMeta=null; if(v.length===6) verifyAndGo(v,true); }
+      if(!locked)render();
     });
-    code.addEventListener('input',function(){ if(top.value!==code.value.trim()) top.value=code.value.trim(); });
+    code.addEventListener('input',function(){
+      if(top.value!==code.value.trim()) top.value=code.value.trim();
+      var v=code.value.trim();
+      if(v!==lastVerifiedCode){ codeMeta=null; if(v.length===6) verifyAndGo(v,true); }
+      if(!locked)render();
+    });
     go.addEventListener('click',function(){
       var v=top.value.trim().replace(/[^0-9A-Za-z]/g,''); top.value=v; code.value=v; render();
       if(!codeOk(v)){ msg.textContent='코드번호 6자리를 다시 확인해 주세요. 크몽 메시지로 받은 1회용 코드번호예요.'; box.classList.remove('is-ok'); top.focus(); return; }
