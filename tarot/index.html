@@ -5,7 +5,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="tarot-build" content="2026-12-20-bgm-stop-on-leave">
+<meta name="tarot-build" content="2026-12-20-body-visible-fix">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#05080F">
 <meta name="description" content="동물 타로 · 가입 없이 무료 3장 뽑기 체험. 매일 아침 7시 행운, 밤 10시 그 사람의 속마음. 1:1 리딩은 크몽에서 신청할 수 있어요.">
@@ -759,7 +759,10 @@ img{display:block;max-width:100%}
 }
 .daepa-note{margin:18px 0 0;padding:16px 18px;border:1px solid rgba(245,226,180,.45);border-radius:16px;background:rgba(10,38,38,.78);line-height:1.85;word-break:keep-all}
 .daepa-note b{color:var(--gold-2)}
-body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animation-play-state:paused!important}
+body.page-hidden .blob{animation-play-state:paused!important}
+/* 본문은 배경음악 종료 처리와 무관하게 항상 보입니다 */
+.hero-copy,.hero-copy *, .hero-stage,.hero-foot{animation-play-state:running!important}
+body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
 /* 주문 문장 준비: 크몽에서 헤매지 않게, 개인정보는 저장하지 않는다 */
 .order-prep{margin-top:clamp(16px,2.8vw,22px);padding:clamp(18px,3vw,26px);border-radius:18px;background:rgba(255,248,233,.06);border:1px solid rgba(232,196,118,.28)}
 .order-prep h3{margin:0;font-family:var(--f-serif);font-size:clamp(17px,4.4vw,21px);color:#FFF8E9;font-weight:600;word-break:keep-all}
@@ -825,7 +828,7 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
       <span class="bgm-ic" aria-hidden="true"><i></i><i></i><i></i></span><span class="bgm-tx">음악 끄기</span>
     </button>
 </header>
-<audio id="bgmAudio" preload="auto" playsinline webkit-playsinline></audio>
+<audio id="bgmAudio" preload="none" playsinline webkit-playsinline></audio>
 
 <!-- 자동재생 안내만 남깁니다. 인앱 브라우저(인스타·유튜브 등)에서 링크 복사·브라우저 열기를 권하는 띠는 없앴습니다. -->
 <div class="media-tip" id="mediaTip" role="status" aria-live="polite" hidden>
@@ -870,7 +873,7 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
   var probe = document.createElement("audio");
   var SRC = (probe.canPlayType && probe.canPlayType('audio/ogg; codecs="opus"') ? "bgm/kingcarrot-tarot-bgm.ogg" : "bgm/kingcarrot-tarot-bgm.mp3") + "?v=20261217-loop2";
   audio.loop = false; var audio2=audio.cloneNode(); audio2.loop=false; audio2.removeAttribute("id"); document.body.appendChild(audio2); var active=audio, standby=audio2, crossTimer=null;
-  audio.src = SRC; audio2.src = SRC;
+  audio.src = SRC; /* 두 번째 재생기는 크로스페이드 직전에만 불러 본문 로딩을 막지 않습니다 */
   audio.volume = VOL; audio2.volume = VOL;
   function targetVol(){ return ducked ? DUCK : VOL; }
   function tell(kind){ try { document.dispatchEvent(new CustomEvent('bgmstate', { detail: kind })); } catch (e) {} }
@@ -908,7 +911,7 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
   }
   function returnPage(){
     pageActive = !document.hidden;
-    document.body.classList.toggle("page-hidden", document.hidden);
+    if (!document.hidden) document.body.classList.remove("page-hidden");
     setUI();
     /* 돌아온 것만으로는 재생하지 않습니다. 음악 켜기 버튼을 눌러야 합니다. */
   }
@@ -919,7 +922,7 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
       var remain=active.duration-active.currentTime, fade=2.4;
       if(remain<=fade&&standby.paused){
         var seq=playSeq, next=standby;
-        next.currentTime=0; next.volume=0; next.muted=false;
+        if(!next.getAttribute("src")){next.src=SRC;} next.currentTime=0; next.volume=0; next.muted=false;
         var pr=next.play();
         if(pr&&pr.catch)pr.catch(function(){});
         if(pr&&pr.then)pr.then(function(){
@@ -1387,6 +1390,12 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
   } else {
     Array.prototype.forEach.call(reveals, function(el){ el.classList.add("in"); });
   }
+  /* 인앱 브라우저에서 관찰자가 늦거나 멈춰도 본문이 검게 비지 않게 합니다 */
+  setTimeout(function(){
+    document.body.classList.remove("page-hidden");
+    document.body.classList.add("force-visible");
+    Array.prototype.forEach.call(reveals, function(el){ el.classList.add("in"); });
+  }, 1600);
 
   /* ── 카드 ── */
   var CARDS = [
