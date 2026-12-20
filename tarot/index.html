@@ -2059,5 +2059,50 @@ body.page-hidden .blob,body.page-hidden .bokeh i,body.page-hidden .hfloat{animat
   addEventListener('scroll',function(){setTimeout(rescue,350);},{passive:true});
 })();
 </script>
+
+<!-- 두개 합쳐진 타로 웹사이트: 첫 페이지 안에서 카드 고르기까지 이어짐 (pick.html 직접 링크도 그대로 유지) -->
+<style>
+#tarot-merged-pick{position:fixed;inset:0;z-index:99990;background:#07120f;display:none}
+#tarot-merged-pick.open{display:block}
+#tarot-merged-pick iframe{width:100%;height:100%;border:0;display:block}
+#tarot-merged-close{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:10px;z-index:99991;display:none;border:1px solid rgba(255,255,255,.35);background:rgba(7,18,15,.88);color:#fff;border-radius:999px;padding:10px 16px;font-weight:800;font-size:15px}
+#tarot-merged-close.open{display:block}
+body.tarot-pick-open{overflow:hidden}
+body.tarot-pick-open #luna-guide,body.tarot-pick-open #luna-sheet,body.tarot-pick-open #luna-ask{display:none!important}
+</style>
+<div id="tarot-merged-pick" aria-hidden="true"><iframe id="tarot-merged-frame" title="카드 고르기"></iframe></div>
+<button type="button" id="tarot-merged-close">← 첫 페이지로 돌아가기</button>
+<script>
+(function(){
+  var wrap=document.getElementById('tarot-merged-pick');
+  var frame=document.getElementById('tarot-merged-frame');
+  var closeBtn=document.getElementById('tarot-merged-close');
+  function openPick(href){
+    frame.src=href;
+    wrap.classList.add('open');wrap.setAttribute('aria-hidden','false');
+    closeBtn.classList.add('open');
+    document.body.classList.add('tarot-pick-open');
+    try{history.pushState({tarotPick:1},'',location.pathname+location.search+'#pick');}catch(e){}
+  }
+  function closePick(){
+    wrap.classList.remove('open');wrap.setAttribute('aria-hidden','true');
+    closeBtn.classList.remove('open');
+    document.body.classList.remove('tarot-pick-open');
+    frame.removeAttribute('src');
+  }
+  document.addEventListener('click',function(e){
+    var a=e.target.closest?e.target.closest('a[href*="pick.html"]'):null;
+    if(!a)return;
+    e.preventDefault();
+    openPick(a.getAttribute('href'));
+  },true);
+  closeBtn.addEventListener('click',function(){closePick();try{history.pushState({},'',location.pathname+location.search);}catch(e){}});
+  addEventListener('popstate',function(){if(wrap.classList.contains('open'))closePick();});
+  var q=new URLSearchParams(location.search);
+  if(q.get('code')){openPick('pick.html?entry=code&code='+encodeURIComponent(q.get('code'))+'#pick');}
+  else if(location.hash==='#pick'){openPick('pick.html?entry=code#pick');}
+})();
+</script>
+
 </body>
 </html>
