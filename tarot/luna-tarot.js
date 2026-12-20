@@ -310,22 +310,23 @@
   var imgFront = true;
   var bubble = root.querySelector('.lg-bubble');
   var tail = root.querySelector('.lg-tail');
-  /* 말풍선 꼬리는 말풍선이 실제로 보일 때만 보입니다. 말풍선이 숨겨진 상태(스크롤 중 luna-quiet, display:none, opacity:0 등)면 꼬리도 완전히 숨깁니다. */
-  function bubbleHidden() {
+  /* 말풍선 꼬리는 말풍선이 실제로 보일 때만 보입니다.
+     스크롤 중 숨김은 CSS(luna-quiet .lg-tail)가 말풍선과 같은 속도로 숨기고,
+     말풍선이 인라인 스타일로 숨겨진 상태(display:none, visibility:hidden, opacity:0, hidden)는 lg-tail-off로 따라갑니다. */
+  function bubbleInlineHidden() {
     if (!bubble || bubble.hidden) return true;
-    if (root.classList.contains('luna-quiet')) return true;
     if (bubble.style.display === 'none' || bubble.style.visibility === 'hidden') return true;
     if (bubble.style.opacity !== '' && parseFloat(bubble.style.opacity) === 0) return true;
-    try {
-      var cs = window.getComputedStyle(bubble);
-      if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) return true;
-    } catch (e) {}
     return false;
   }
   function syncTail() {
     if (!tail) return;
-    var off = bubbleHidden();
+    var off = bubbleInlineHidden();
     if (off !== tail.classList.contains('lg-tail-off')) tail.classList.toggle('lg-tail-off', off);
+  }
+  if (bubble && window.MutationObserver) {
+    var tailWatch = new MutationObserver(syncTail);
+    tailWatch.observe(bubble, { attributes: true, attributeFilter: ['style', 'hidden'] });
   }
   var pill = root.querySelector('.lg-pill'); /* 몸 중심 아래 바로가기 알약이 루나와 함께 움직입니다 */
   root.classList.add('lg-say');
