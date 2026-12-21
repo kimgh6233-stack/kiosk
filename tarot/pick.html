@@ -224,11 +224,11 @@ for(var i=1;i<=10;i++)(function(i){
          그 카드들은 바로 열립니다. 첫 카드를 연 뒤 새로 누르는 카드가 있으면
          그때 그 카드에 맞춰 루나가 갑니다. */
       if(Date.now()>=lunaBusyUntil){
-        lunaBusyUntil=Date.now()+520;
         pendingFlip[i]=true;
-        var go=function(){if(window.__lunaGoToCard)window.__lunaGoToCard(b);};
-        go();setTimeout(go,120);
-        setTimeout(function(){delete pendingFlip[i];render();},520);
+        var wait=520;
+        if(window.__lunaGoToCard)wait=Math.max(520,Math.min(2400,window.__lunaGoToCard(b)||520));
+        lunaBusyUntil=Date.now()+wait;
+        setTimeout(function(){delete pendingFlip[i];render();},wait);
       }
     }
     else{statusEl.textContent=need+'장까지 고를 수 있어요. 바꾸려면 고른 카드를 다시 눌러 주세요.';return;}
@@ -731,176 +731,138 @@ render();
 <script>window.__lunaLoading=true;</script>
 <script src="luna-tarot.js?v=20261221b-perf-safe" defer onload="window.__lunaLoading=false" onerror="window.__lunaLoading=false;window.__lunaLoadFailed=true"></script>
 <script>
-/* 이 화면에서만: 루나가 카드·글자·입력 칸을 가리지 않게 화면 오른쪽 아래 '안전 구역'에만 머뭅니다.
-   2026-12-21 12:35 사용자 실제 보고 수정: 겹침·입력·스크롤 때 투명하게 사라지던 tuck를 없앴습니다.
-   겹칠 때는 아래 버튼 바 오른쪽에 비워 둔 자리에 작게 앉아 계속 보이고, 끌어서 옮길 수 있습니다. */
+/* 카드 고르기 화면에서도 루나는 원래 크기로 화면을 돌아다닙니다.
+   2026-12-21 12:44 사용자 실제 보고 수정: 오른쪽 아래 버튼 바 옆에 scale .42로
+   작게 앉혀 둔 것을 없앴습니다. 자율 이동·방향 보고 걷기·쉬기·둘러보기·표정은
+   luna-tarot.js 본체가 하고, 이 스크립트는 카드 옆으로 걸어가기·드래그·
+   말풍선 가림 최소화만 보탭니다. 사라지거나 작아져 구석에 박히지 않습니다. */
 (function(){
-  window.__lunaNoWalk = true;   /* 루나는 이 화면에서 걷지 않고 가장자리 안전 구역에만 머뭅니다 */
+  window.__lunaNoWalk = false;
   function root(){return document.getElementById('luna-guide');}
-  function barEl(){return document.querySelector('.bar');}
 
+  var bar=document.querySelector('.bar');
+  var barH=bar?Math.round(bar.getBoundingClientRect().height):0;
   var style=document.createElement('style');
   style.textContent =
-    '#luna-guide,#luna-guide *{touch-action:none!important;-webkit-user-drag:none;user-select:none}' +
-    '#luna-guide{cursor:grab;scale:.72;transform:none!important;transform-origin:bottom right;z-index:30!important;right:10px!important;bottom:calc(6px + env(safe-area-inset-bottom))!important;opacity:1;transition:opacity .16s ease-out,scale .2s ease-out,translate .2s ease-out!important}' +
-    '.bar .inner{padding-right:82px}' +
-    '#luna-guide[data-dock="tuck"]{opacity:1!important;scale:.42;pointer-events:none!important}' +
-    '#luna-guide[data-dock="tuck"] .lg-pet{pointer-events:auto!important}' +
-    '#luna-guide[data-dock="tuck"] .lg-bubble,#luna-guide[data-dock="tuck"] .lg-tail,#luna-guide[data-dock="tuck"] .lg-q{opacity:0!important;visibility:hidden!important}' +
-    '#luna-guide .lg-pill,#luna-guide .lg-meal{display:none!important}' +
-    '#luna-guide .lg-bubble{max-width:118px!important;font-size:11px!important;bottom:calc(100% + 6px)!important;pointer-events:none!important;transition:opacity .2s ease-out!important}' +
-    '#luna-guide.luna-quiet .lg-bubble{opacity:0!important}' +
-    '#luna-guide .lg-q{position:absolute!important;left:50%!important;top:-26px!important;bottom:auto!important;transform:translateX(-50%)!important;z-index:40!important}' +
-    '#luna-guide[data-dock="tuck"] .lg-tail{opacity:0!important;visibility:hidden!important}' +
-    '@media(prefers-reduced-motion:reduce){#luna-guide{transition:none!important}}';
+    '#luna-guide{scale:1!important;opacity:1!important;visibility:visible!important;cursor:grab}' +
+    (barH?'#luna-guide{bottom:'+(barH+4)+'px!important}':'') +
+    '#luna-guide .lg-pet{touch-action:none!important;-webkit-user-drag:none;user-select:none}' +
+    '#luna-guide:active{cursor:grabbing}' +
+    '#luna-guide .lg-meal{display:none!important}' +
+    '#luna-guide .lg-bubble{max-width:min(46vw,168px)!important;font-size:11.5px!important;pointer-events:none!important;transition:opacity .2s ease-out!important}' +
+    '#luna-guide.luna-quiet .lg-bubble,#luna-guide.luna-quiet .lg-tail{opacity:0!important;visibility:hidden!important}' +
+    '@media(prefers-reduced-motion:reduce){#luna-guide .lg-bubble{transition:none!important}}';
   document.head.appendChild(style);
 
-  /* 카드 선택: 카드는 제자리에서 열리고(반짝임만), 루나는 이동하지 않습니다 — 글자 위를 지나가지 않음 */
+  /* 카드 선택: 루나가 그 카드 옆으로 걸어가 도착하면 반짝이며 카드가 열립니다.
+     걸어가는 데 걸릴 시간(ms)을 돌려줘 카드 뒤집기가 도착에 맞춰집니다. */
+  var lastGoCard=null,lastGoUntil=0,lastGoWait=520;
   window.__lunaGoToCard=function(card){
-    if(!card)return;
-    card.classList.remove('luna-pulse'); void card.offsetWidth; card.classList.add('luna-pulse');
-    clearTimeout(card._lunaPulseT); card._lunaPulseT=setTimeout(function(){card.classList.remove('luna-pulse');},700);
+    if(!card)return 520;
+    var now=Date.now();
+    if(card===lastGoCard&&now<lastGoUntil)return Math.max(520,lastGoUntil-now);
+    var LT=window.LunaTarot,r=root();
+    if(!LT||!LT.moveTo||!LT.debugState||!r)return 900;
+    if(LT.pause)try{LT.pause(false);}catch(e){}
+    var cr=card.getBoundingClientRect(),rr=r.getBoundingClientRect();
+    var pos=LT.debugState().pos;
+    /* 발끝(몸 중심 아래)이 카드 옆에 서도록: 화면 안쪽 옆자리를 고릅니다 */
+    var feetX=(cr.left+cr.width/2<innerWidth/2)?cr.right+54:cr.left-54;
+    feetX=Math.max(58,Math.min(innerWidth-58,feetX));
+    var feetY=Math.min(cr.bottom+8,innerHeight-(barH||0)-14);
+    var curFeetX=rr.left+rr.width/2,curFeetY=rr.bottom-24;
+    var tx=pos.x+(feetX-curFeetX),ty=pos.y+(feetY-curFeetY);
+    var wait=LT.moveTo(tx,ty,null,null,function(){
+      card.classList.remove('luna-pulse');void card.offsetWidth;card.classList.add('luna-pulse');
+      clearTimeout(card._lunaPulseT);card._lunaPulseT=setTimeout(function(){card.classList.remove('luna-pulse');},700);
+      if(LT.setFace)try{LT.setFace('happy');}catch(e){}
+    })||900;
+    wait=Math.max(520,Math.min(2400,wait));
+    lastGoCard=card;lastGoWait=wait;lastGoUntil=now+wait;
+    return wait;
   };
 
-  /* ── 가장자리 안전 구역 상주 ──
-     open = 버튼 바 바로 위 오른쪽 모서리에 서서 말풍선까지 (그 자리가 비어 있을 때만)
-     tuck = 겹치거나 입력·스크롤 중이면 버튼 바 오른쪽 빈자리에 작게 앉음(사라지지 않음) */
-  var dock='', shift=0, lastShift=0, offX=0, offY=0, manualUntil=0, lastDockAt=0, suppressClickUntil=0;
-  var PROT='main h1,main h2,main h3,main p,main label,main input,main textarea,main button,main a,main .card,main .plan,main .out,main figure,main .reveal,main .code-entry,main .done-actions';
-
-  function apply(){
-    var r=root(); if(!r) return;
-    r.dataset.dock=dock;
-    r.style.setProperty('translate', (offX)+'px '+((dock==='tuck'?0:shift)+offY)+'px', 'important');
-  }
-  function inter(a,b,pad){
-    if(!a||!b) return false; pad=pad||0;
-    return a.left+pad<b.right && a.right-pad>b.left && a.top+pad<b.bottom && a.bottom-pad>b.top;
-  }
-  function petRect(barR){
-    /* 지금 dock와 상관없이 open 자리(버튼 바 위, scale .72)의 몸통 범위를 계산합니다.
-       tuck 자리로 계산하면 겹침이 풀린 것으로 오인해 open/tuck가 반복됩니다. */
-    var bottom=innerHeight-6-((barR&&barR.height)||0)-10;
-    var right=innerWidth-38, width=71, height=97;
-    return {left:right-width,right:right,top:bottom-height,bottom:bottom};
-  }
-  function isTyping(){
-    var ae=document.activeElement;
-    return !!(ae&&(ae.tagName==='INPUT'||ae.tagName==='TEXTAREA'||ae.isContentEditable));
-  }
-  function updateDock(force){
-    var r=root(); if(!r) return;
-    var bar=barEl(), barR=bar?bar.getBoundingClientRect():{top:innerHeight,height:0};
-    var nup=Math.round((barR.height||0)+10);
-    shift=-nup;
-    var now=Date.now();
-    if(manualUntil && now<manualUntil) return;                 /* 사용자가 끌어 놓은 자리는 잠시 존중 */
-    if(manualUntil && now>=manualUntil){ manualUntil=0; offX=0; offY=0; }
-    if(!force && now-lastDockAt<180) return;
-    lastDockAt=now;
-    var typing=isTyping();
-    r.classList.toggle('luna-quiet',typing);
-    var hit=typing;
-    if(!hit){
-      var pr=petRect(barR);
-      if(pr){
-        var nodes=document.querySelectorAll(PROT);
-        for(var i=0;i<nodes.length;i++){
-          var el=nodes[i];
-          if(r.contains(el)) continue;
-          if(el.closest && el.closest('[hidden]')) continue;
-          var st=getComputedStyle(el);
-          if(st.display==='none'||st.visibility==='hidden'||parseFloat(st.opacity)===0) continue;
-          var q=el.getBoundingClientRect();
-          if(q.width<4||q.height<4) continue;
-          if(q.bottom<-20||q.top>innerHeight+20) continue;
-          if(inter(pr,q,3)){ hit=true; break; }
-        }
-      }
-    }
-    var next=hit?'tuck':'open';
-    if(next!==dock || shift!==lastShift){ dock=next; lastShift=shift; apply(); }
-  }
-
-  /* 끌어서 옮기기(15초 동안은 그 자리를 지킴) */
-  var drag=null;
+  /* 끌어서 옮기기: 본체 좌표(pos)로 옮겨 자율 이동이 그 자리에서 이어집니다.
+     놓은 뒤 12초는 그 자리에 머물고, 그 뒤 다시 돌아다닙니다. */
+  var drag=null,suppressUntil=0,resumeTimer=null;
   document.addEventListener('pointerdown',function(e){
-    var r=root(); if(!r||!r.contains(e.target)) return;
-    if(e.target.closest && e.target.closest('.lg-bubble,.lg-q,.lg-meal')) return;
-    drag={id:e.pointerId,sx:e.clientX,sy:e.clientY,ox:offX,oy:offY,moved:false};
+    var r=root();if(!r||!r.contains(e.target))return;
+    if(!e.target.closest||!e.target.closest('.lg-pet'))return;
+    var LT=window.LunaTarot;if(!LT||!LT.debugState)return;
+    var rect=r.getBoundingClientRect(),pos=LT.debugState().pos;
+    drag={id:e.pointerId,sx:e.clientX,sy:e.clientY,px:pos.x,py:pos.y,moved:false,
+          left:rect.left,top:rect.top,width:rect.width,height:rect.height};
   },true);
   document.addEventListener('pointermove',function(e){
-    if(!drag||e.pointerId!==drag.id) return;
-    var dx=e.clientX-drag.sx, dy=e.clientY-drag.sy;
-    if(!drag.moved && Math.sqrt(dx*dx+dy*dy)<8) return;
-    drag.moved=true; e.preventDefault();
-    offX=drag.ox+dx; offY=drag.oy+dy; apply();
+    if(!drag||e.pointerId!==drag.id)return;
+    var dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;
+    if(!drag.moved&&Math.hypot(dx,dy)<8)return;
+    if(!drag.moved){drag.moved=true;var LT0=window.LunaTarot;if(LT0&&LT0.pause)try{LT0.pause(true);}catch(err){}}
+    e.preventDefault();e.stopPropagation();
+    if(drag.left+dx<4)dx=4-drag.left;
+    if(drag.left+drag.width+dx>innerWidth-4)dx=innerWidth-4-drag.left-drag.width;
+    if(drag.top+dy<4)dy=4-drag.top;
+    if(drag.top+drag.height+dy>innerHeight-4)dy=innerHeight-4-drag.top-drag.height;
+    var LT=window.LunaTarot;
+    if(LT&&LT.moveTo)LT.moveTo(drag.px+dx,drag.py+dy,null,'instant');
   },{capture:true,passive:false});
   function endDrag(e){
-    if(!drag||e.pointerId!==drag.id) return;
-    if(drag.moved){ manualUntil=Date.now()+15000; suppressClickUntil=Date.now()+420; }
+    if(!drag||e.pointerId!==drag.id)return;
+    if(drag.moved){
+      suppressUntil=Date.now()+500;e.preventDefault();e.stopPropagation();
+      clearTimeout(resumeTimer);
+      resumeTimer=setTimeout(function(){var LT=window.LunaTarot;if(LT&&LT.pause)try{LT.pause(false);}catch(err){}},12000);
+    }
     drag=null;
   }
   document.addEventListener('pointerup',endDrag,true);
   document.addEventListener('pointercancel',endDrag,true);
   document.addEventListener('click',function(e){
-    if(Date.now()<suppressClickUntil && e.target.closest && e.target.closest('#luna-guide')){ e.stopPropagation(); e.preventDefault(); }
+    var r=root();
+    if(Date.now()<suppressUntil&&r&&r.contains(e.target)){e.stopPropagation();e.preventDefault();}
   },true);
 
-  var dockTimer=null, scrollTimer=null;
-  function scheduleDock(){
-    if(dockTimer) return;
-    dockTimer=setTimeout(function(){ dockTimer=null; updateDock(false); }, 140);
+  /* 스크롤·입력 중에는 말풍선만 잠깐 숨기고 몸은 그대로 돌아다닙니다 */
+  var quietTimer=null;
+  function quiet(ms){
+    var r=root();if(!r)return;
+    r.classList.add('luna-quiet');clearTimeout(quietTimer);
+    quietTimer=setTimeout(function(){
+      var ae=document.activeElement;
+      if(!(ae&&(ae.tagName==='INPUT'||ae.tagName==='TEXTAREA')))r.classList.remove('luna-quiet');
+    },ms);
   }
-  addEventListener('scroll',function(){
-    var lr=root(); if(lr){
-      lr.classList.add('luna-quiet');
-      /* 스크롤하는 동안에는 본문이 루나 자리로 지나가므로 버튼 바 빈자리로 작게 물러납니다(사라지지 않음) */
-      if(dock!=='tuck'){ dock='tuck'; apply(); }
-      clearTimeout(scrollTimer);
-      scrollTimer=setTimeout(function(){
-        var r2=root(); if(!r2) return;
-        if(!isTyping()) r2.classList.remove('luna-quiet');
-        updateDock(true);
-      },420);
-    }
-  },{passive:true});
-  addEventListener('resize',scheduleDock);
-  document.addEventListener('focusin',function(){
-    var lr=root(); if(lr){ lr.classList.add('luna-quiet'); dock='tuck'; apply(); }
+  addEventListener('scroll',function(){quiet(900);},{passive:true});
+  document.addEventListener('focusin',function(e){
+    if(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'))quiet(60000);
   });
-  document.addEventListener('focusout',function(){
-    setTimeout(function(){ updateDock(true); },160);
-  });
-  setInterval(function(){ updateDock(false); },520);
-  setTimeout(function(){ updateDock(true); },260);
-  setTimeout(function(){ updateDock(true); },1200);
-  addEventListener('load',function(){ updateDock(true); });
+  document.addEventListener('focusout',function(){quiet(160);});
 
-  /* luna-tarot.js 자율 산책·점프는 이 화면에서 멈춥니다(위치·모양은 이 스크립트가 안전 구역으로 관리) */
-  var pauseTries=0, pauseTimer=setInterval(function(){
-    if(window.LunaTarot && window.LunaTarot.pause){
-      try{ window.LunaTarot.pause(true); }catch(e){}
-      clearInterval(pauseTimer);
-    } else if(++pauseTries>40){ clearInterval(pauseTimer); }
+  /* 들어온 뒤 잠시 지나면 스스로 돌아다니기 시작합니다(본체 자율 행동) */
+  var actTries=0,actTimer=setInterval(function(){
+    var LT=window.LunaTarot;
+    if(LT&&LT.act){
+      clearInterval(actTimer);
+      if(LT.pause)try{LT.pause(false);}catch(e){}
+      setTimeout(function(){
+        var ae=document.activeElement;
+        if(document.hidden||(ae&&(ae.tagName==='INPUT'||ae.tagName==='TEXTAREA')))return;
+        try{LT.act();}catch(e){}
+      },2600);
+    }else if(++actTries>60)clearInterval(actTimer);
   },250);
 
-  /* 수정·저장·전송 등으로 화면 내용이 바뀌면 다시 자리 계산 */
-  try{ new MutationObserver(function(){ scheduleDock(); }).observe(document.querySelector('main'),{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','class']}); }catch(e){}
   setInterval(function(){var all=document.querySelectorAll('#luna-guide');for(var i=1;i<all.length;i++)all[i].remove();},900);
 })();
 </script>
 <script>
-/* 루나 상주 감시: 스크롤·화면 이동·뒤로가기 뒤에도 사라지지 않게.
-   없으면 다시 불러오고, 화면 밖/숨김이면 버튼 바 위 오른쪽 아래로 되돌립니다.
-   사용자가 드래그해 둔 화면 안 자리는 건드리지 않습니다. */
+/* 루나 상주 감시: 사라졌으면 다시 불러오고, 숨김/화면 밖이면 본체 home으로
+   걸어 돌아오게 합니다. 돌아다니는 자리나 드래그해 둔 자리는 건드리지 않습니다. */
 (function(){
   var tries=0;
   function rescue(){
     var r=document.getElementById('luna-guide');
     if(!r){
-      /* 2026-12-21: 루나 스크립트가 아직 받는 중이면 같은 파일을 또 받지 않습니다.
-         LTE에서 309KB를 여러 번 받아 로딩이 느려지던 문제를 막습니다. */
       if(window.__lunaLoading) return;
       if(tries<3){ tries++; window.__lunaLoading=true; window.__lunaGuideLoaded=false;
         var s=document.createElement('script');
@@ -911,34 +873,21 @@ render();
       return;
     }
     tries=0;
-    /* 2026-12-21: 이 화면의 안전 구역 스크립트(data-dock)가 위치·표시를 관리합니다.
-       여기서 다시 보정하면 글자를 가리거나(r자체 숨김 무시) 자리가 어긋나므로 건드리지 않습니다. */
-    if(r.dataset && r.dataset.dock) return;
     var rect=r.getBoundingClientRect();
     var cs=getComputedStyle(r);
     var hidden=cs.display==='none'||cs.visibility==='hidden'||parseFloat(cs.opacity)===0;
     var off=rect.width<10||rect.height<10||rect.bottom<40||rect.top>innerHeight-40||rect.right<40||rect.left>innerWidth-40;
     if(hidden||off){
-      r.style.setProperty('position','fixed','important');
-      r.style.setProperty('display','block','important');
-      r.style.setProperty('visibility','visible','important');
-      r.style.setProperty('opacity','1','important');
-      r.style.setProperty('right','10px','important');
-      r.style.setProperty('left','auto','important');
-      r.style.setProperty('top','auto','important');
-      var bar=document.querySelector('.bar');
-      var bh=bar?bar.getBoundingClientRect().height:0;
-      r.style.setProperty('bottom',(bh+16)+'px','important');
-      r.style.setProperty('translate','0px 0px','important');
-      r.style.setProperty('transform','none','important');
-      r.style.setProperty('z-index','9998','important');
+      r.style.removeProperty('display');r.style.removeProperty('visibility');
+      r.style.removeProperty('opacity');r.style.removeProperty('scale');
+      r.style.removeProperty('translate');
+      if(window.LunaTarot&&window.LunaTarot.home)try{window.LunaTarot.home();}catch(e){}
       if(r.parentNode!==document.body) document.body.appendChild(r);
     }
   }
   setTimeout(rescue,1600);
-  setInterval(rescue,1200);
+  setInterval(rescue,1500);
   addEventListener('pageshow',function(){setTimeout(rescue,300);});
-  addEventListener('scroll',function(){setTimeout(rescue,350);},{passive:true});
 })();
 </script>
 </body></html>
