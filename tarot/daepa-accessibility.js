@@ -12,19 +12,26 @@
   var style = document.createElement('style');
   style.id = 'daepa-accessibility-style';
   style.textContent = [
-    '#daepa-a11y-btn{position:fixed;left:calc(10px + env(safe-area-inset-left));bottom:calc(10px + env(safe-area-inset-bottom));z-index:2147483000;min-width:52px;min-height:52px;padding:10px 14px;border-radius:999px;border:2px solid #F5E2B4;background:rgba(5,24,24,.94);color:#FFF8E9;font:700 15px/1.2 system-ui,-apple-system,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.35);cursor:pointer}',
+    '#daepa-a11y-btn{position:fixed;left:calc(8px + env(safe-area-inset-left));bottom:calc(8px + env(safe-area-inset-bottom));z-index:2147483000;display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:44px;min-height:44px;height:44px;padding:0 11px 0 9px;box-sizing:border-box;border-radius:999px;border:1.5px solid rgba(245,226,180,.88);background:rgba(5,24,24,.92);color:#FFF8E9;font:700 12px/1 system-ui,-apple-system,sans-serif;letter-spacing:-.01em;white-space:nowrap;box-shadow:0 6px 18px rgba(0,0,0,.32);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}',
+    '#daepa-a11y-btn svg{width:16px;height:16px;flex:none;display:block;color:#F5E2B4}',
+    '#daepa-a11y-btn:active{background:rgba(9,34,34,.98)}',
+    '#daepa-a11y-backdrop{position:fixed;inset:0;z-index:2147482999;background:rgba(2,10,10,.28);touch-action:manipulation;-webkit-tap-highlight-color:transparent}',
+    '#daepa-a11y-backdrop[hidden]{display:none!important}',
     '#daepa-a11y-btn:focus-visible,#daepa-a11y-panel button:focus-visible,#daepa-a11y-panel input:focus-visible{outline:4px solid #FFD166;outline-offset:3px}',
-    '#daepa-a11y-panel{position:fixed;left:calc(10px + env(safe-area-inset-left));bottom:calc(72px + env(safe-area-inset-bottom));z-index:2147483001;width:min(340px,calc(100vw - 20px));max-height:min(72dvh,560px);overflow:auto;padding:16px;border-radius:18px;border:2px solid #F5E2B4;background:rgba(5,24,24,.97);color:#FFF8E9;font:16px/1.55 system-ui,-apple-system,sans-serif;box-shadow:0 18px 48px rgba(0,0,0,.45)}',
+    '#daepa-a11y-panel{position:fixed;left:calc(8px + env(safe-area-inset-left));bottom:calc(60px + env(safe-area-inset-bottom));z-index:2147483001;width:min(340px,calc(100vw - 16px));max-height:min(72dvh,560px);overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:16px;box-sizing:border-box;border-radius:18px;border:2px solid #F5E2B4;background:rgba(5,24,24,.97);color:#FFF8E9;font:16px/1.55 system-ui,-apple-system,sans-serif;box-shadow:0 18px 48px rgba(0,0,0,.45)}',
     '#daepa-a11y-panel[hidden]{display:none!important}',
     '#daepa-a11y-panel h2{margin:0 44px 6px 0;font-size:21px;line-height:1.3}',
     '#daepa-a11y-panel p{margin:0 0 12px;color:#EDE3C8}',
-    '#daepa-a11y-close{position:absolute;top:10px;right:10px;width:44px;height:44px;border-radius:50%;border:1px solid #F5E2B4;background:transparent;color:#FFF8E9;font-size:22px;cursor:pointer}',
+    '#daepa-a11y-close{position:sticky;top:0;float:right;z-index:5;display:flex;align-items:center;justify-content:center;width:44px;height:44px;min-width:44px;min-height:44px;margin:-6px -6px 0 0;padding:0;border-radius:50%;border:1.5px solid #F5E2B4;background:rgba(5,24,24,.92);color:#FFF8E9;font-size:22px;line-height:1;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}',
+    '#daepa-a11y-close:active{background:rgba(245,226,180,.18)}',
     '.daepa-a11y-row{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:52px;padding:8px 0;border-top:1px solid rgba(245,226,180,.28);cursor:pointer}',
     '.daepa-a11y-row span{font-weight:700}.daepa-a11y-row small{display:block;font-weight:400;color:#D8D2C2}',
     '.daepa-a11y-row input{flex:0 0 auto;width:30px;height:30px;accent-color:#E2C285}',
     '#daepa-caption{position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2147482999;width:min(680px,calc(100vw - 280px));min-width:200px;padding:6px 12px;border-radius:12px;border:1.5px solid rgba(245,226,180,.9);background:rgba(0,0,0,.86);color:#fff;font:700 clamp(13px,2.2vw,18px)/1.35 system-ui,-apple-system,sans-serif;text-align:center;pointer-events:none;box-shadow:0 8px 22px rgba(0,0,0,.36);max-height:120px;overflow:hidden}',
     /* v228(mobile): 자막 바는 화면 맨 아래 오른쪽의 작은 자막 칸(접근성 버튼 옆)에 붙여 카드·루나·입력칸을 덮지 않는다. */
-    '@media(max-width:759px){#daepa-caption{left:calc(130px + env(safe-area-inset-left));right:8px;bottom:calc(8px + env(safe-area-inset-bottom));transform:none;width:auto;padding:6px 10px;border-width:1.5px;border-radius:12px;font:700 clamp(13px,3.7vw,18px)/1.35 system-ui,-apple-system,sans-serif;text-align:center;max-height:120px;overflow:hidden}}',
+    '@media(max-width:759px){#daepa-caption{left:calc(97px + env(safe-area-inset-left));right:8px;bottom:calc(8px + env(safe-area-inset-bottom));transform:none;width:auto;padding:6px 10px;border-width:1.5px;border-radius:12px;font:700 clamp(13px,3.7vw,18px)/1.35 system-ui,-apple-system,sans-serif;text-align:center;max-height:120px;overflow:hidden}}',
+    '@media(max-width:759px){html.daepa-large-text #daepa-caption{left:calc(132px + env(safe-area-inset-left))}}',
+    'html.daepa-a11y-panel-open #daepa-caption{display:none!important}',
     '#daepa-caption[hidden]{display:none!important}',
     '#daepa-flash{position:fixed;inset:0;z-index:2147482998;pointer-events:none;border:6px solid transparent;box-sizing:border-box}',
     '#daepa-flash.on{border-color:#FFD166;transition:border-color .18s ease-out}',
@@ -44,7 +51,8 @@
   document.head.appendChild(style);
 
   var btn = document.createElement('button');
-  btn.id = 'daepa-a11y-btn'; btn.type = 'button'; btn.textContent = '접근성 도움';
+  btn.id = 'daepa-a11y-btn'; btn.type = 'button';
+  btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.6" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="6.9" r="1.5" fill="currentColor"/><path d="M7.2 10.6h9.6M12 10.6v4.2m0 0-2.6 3.9m2.6-3.9 2.6 3.9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>접근성</span>';
   btn.setAttribute('aria-haspopup','dialog'); btn.setAttribute('aria-expanded','false'); btn.setAttribute('aria-controls','daepa-a11y-panel');
   btn.setAttribute('aria-label','접근성 도움 열기. 큰 글씨, 자막, 고대비, 진동, 움직임 줄이기 설정');
 
@@ -64,6 +72,9 @@
     return '<label class="daepa-a11y-row"><span>'+label+'<small>'+help+'</small></span><input type="checkbox" data-daepa-a11y="'+key+'" aria-label="'+label+'"></label>';
   }
 
+  var backdrop = document.createElement('div');
+  backdrop.id = 'daepa-a11y-backdrop'; backdrop.hidden = true; backdrop.setAttribute('aria-hidden','true');
+
   var caption = document.createElement('div');
   caption.id = 'daepa-caption'; caption.hidden = true;
   caption.setAttribute('role','status'); caption.setAttribute('aria-live','polite'); caption.setAttribute('aria-atomic','true');
@@ -74,7 +85,7 @@
   function mount(){
     if(!document.body) return setTimeout(mount,30);
     document.body.appendChild(flash); document.body.appendChild(caption); document.body.appendChild(live);
-    document.body.appendChild(btn); document.body.appendChild(panel);
+    document.body.appendChild(backdrop); document.body.appendChild(btn); document.body.appendChild(panel);
     apply(false); labelControls(); observe();
   }
 
@@ -92,14 +103,53 @@
     if(!input) return;
     settings[input.dataset.daepaA11y] = input.checked; save(); apply(true); buzz(35);
   });
+  panel.addEventListener('click',function(e){ e.stopPropagation(); });
+  function focusEl(el){ if(!el) return; try{ el.focus({preventScroll:true}); }catch(e){ try{ el.focus(); }catch(err){} } }
   function togglePanel(open){
-    panel.hidden = !open; btn.setAttribute('aria-expanded',open?'true':'false');
-    if(open){ var first=panel.querySelector('input'); if(first) first.focus(); }
-    else btn.focus();
+    open = !!open;
+    panel.hidden = !open;
+    backdrop.hidden = !open;
+    document.documentElement.classList.toggle('daepa-a11y-panel-open', open);
+    btn.setAttribute('aria-expanded',open?'true':'false');
+    if(open){ focusEl(panel.querySelector('input')); }
+    else { focusEl(btn); }
   }
-  btn.addEventListener('click',function(){ togglePanel(panel.hidden); buzz(25); });
-  panel.querySelector('#daepa-a11y-close').addEventListener('click',function(){ togglePanel(false); });
-  document.addEventListener('keydown',function(e){ if(e.key==='Escape' && !panel.hidden) togglePanel(false); });
+  function closePanel(){ if(!panel.hidden) togglePanel(false); }
+  /* iOS Safari·인앱 WebView에서도 반응이 빠르도록 touchend와 click을 함께 받되,
+     한 번의 손가락 터치가 두 번 처리되지 않게 350ms 잠금으로 중복 토글을 막는다. */
+  function bindTap(el, fn){
+    if(!el) return;
+    var last = 0, sx = 0, sy = 0, tracking = false;
+    el.addEventListener('touchstart', function(e){
+      if(e.touches && e.touches.length === 1){ tracking = true; sx = e.touches[0].clientX; sy = e.touches[0].clientY; }
+    }, {passive:true});
+    el.addEventListener('touchmove', function(e){
+      if(!tracking || !e.touches || !e.touches[0]) return;
+      if(Math.abs(e.touches[0].clientX - sx) > 12 || Math.abs(e.touches[0].clientY - sy) > 12) tracking = false;
+    }, {passive:true});
+    el.addEventListener('touchcancel', function(){ tracking = false; }, {passive:true});
+    el.addEventListener('touchend', function(e){
+      if(!tracking) return;
+      tracking = false;
+      if(e.cancelable) e.preventDefault();
+      e.stopPropagation();
+      var now = Date.now();
+      if(now - last < 350) return;
+      last = now;
+      fn(e);
+    }, {passive:false});
+    el.addEventListener('click', function(e){
+      e.preventDefault(); e.stopPropagation();
+      var now = Date.now();
+      if(now - last < 350) return;
+      last = now;
+      fn(e);
+    });
+  }
+  bindTap(btn,function(){ togglePanel(panel.hidden); buzz(25); });
+  bindTap(panel.querySelector('#daepa-a11y-close'),closePanel);
+  bindTap(backdrop,closePanel);
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape' && !panel.hidden){ e.stopPropagation(); togglePanel(false); } });
   window.addEventListener('storage',function(e){
     if(e.key!==KEY) return;
     try{settings=Object.assign({},defaults,JSON.parse(e.newValue||'{}'));apply(false);}catch(err){}
@@ -159,8 +209,9 @@
     });
     observer.observe(document.body,{subtree:true,childList:true,characterData:true});
     document.addEventListener('click',function(e){
+      if(e.target.closest && e.target.closest('#daepa-a11y-btn,#daepa-a11y-panel,#daepa-a11y-backdrop,#daepa-caption')) return;
       var el=e.target.closest && e.target.closest('button,a[href],.card,.pick,.plan');
-      if(!el || el.id==='daepa-a11y-btn') return;
+      if(!el) return;
       buzz(20);
       var label=el.getAttribute('aria-label') || el.textContent.replace(/\s+/g,' ').trim();
       if(label && /카드|결제|이메일|질문|코드/.test(label)) say(label, /카드|결제|이메일/.test(label));

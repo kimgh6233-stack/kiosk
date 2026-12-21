@@ -2145,7 +2145,8 @@
   document.addEventListener('click', function (e) {
     if (bypass || reduceMotion || sheetOpen || payHidden) return;
     if (root.contains(e.target) || sheet.contains(e.target) || pill.contains(e.target)) return;
-    if (e.target.closest && e.target.closest('input,textarea,label,form,[data-luna="off"]')) return;
+    /* 2026-12-22: 접근성 도움 버튼·패널·닫기·배경은 루나의 대리 탭 대기열을 거치지 않고 즉시 동작해야 한다(닫기 안 됨 수정). */
+    if (e.target.closest && e.target.closest('input,textarea,label,form,[data-luna="off"],#daepa-a11y-btn,#daepa-a11y-panel,#daepa-a11y-backdrop,#daepa-caption')) return;
     var el = e.target.closest && e.target.closest('button, a, [role="button"], .pick');
     if (!el) return;
     var r = el.getBoundingClientRect();
@@ -3623,9 +3624,9 @@
   try{ if(window.speechSynthesis){ window.speechSynthesis.speak=function(){}; window.speechSynthesis.cancel(); } }catch(e){}
   var style=document.createElement('style');
   style.textContent=[
-    '#luna-guide .lg-bubble{z-index:3!important;max-height:calc(100% - 92px)!important;overflow-y:auto!important;overscroll-behavior:contain}',
+    '#luna-guide .lg-bubble{z-index:3!important;max-height:min(40dvh,300px)!important;overflow-y:auto!important;overscroll-behavior:contain}',
     '#luna-guide .lg-pill{z-index:8!important}',
-    '#luna-guide.lg-quad-mode .lg-bubble{max-height:calc(100% - 102px)!important}',
+    '#luna-guide.lg-quad-mode .lg-bubble{max-height:min(44dvh,320px)!important}',
     '@media(max-width:759px){#luna-guide .lg-bubble{max-width:min(58vw,220px)!important}}'
   ].join('');
   document.head.appendChild(style);
