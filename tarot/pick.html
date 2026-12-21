@@ -1157,7 +1157,7 @@ render();
     '#luna-guide .lg-meal{display:none!important}' +
     '#luna-guide .lg-bubble{max-width:min(46vw,168px)!important;font-size:11.5px!important;pointer-events:none!important;transition:opacity .2s ease-out!important}' +
     '#luna-guide.luna-quiet .lg-bubble,#luna-guide.luna-quiet .lg-tail{opacity:0!important;visibility:hidden!important}' +
-    '#luna-guide.luna-away{opacity:0!important;visibility:hidden!important;pointer-events:none!important}' +
+    '#luna-guide.luna-away{opacity:1!important;visibility:visible!important}' +   /* 2026-12-22: 빈 자리가 없어도 루나는 사라지지 않는다 */
     '#luna-guide.luna-tight .lg-bubble,#luna-guide.luna-tight .lg-tail,#luna-guide.luna-tight .lg-pill{opacity:0!important;visibility:hidden!important}' +
     '#luna-guide .lg-bubble{display:-webkit-box!important;-webkit-box-orient:vertical!important;-webkit-line-clamp:2!important;overflow:hidden!important}' +
     '@media(prefers-reduced-motion:reduce){#luna-guide .lg-bubble{transition:none!important}}';
@@ -1411,7 +1411,10 @@ render();
     if(spot){moveToSpot(g,spot,false);return;}
     spot=pickSafeSpot(g,true,true);
     if(spot){moveToSpot(g,spot,true);return;}
-    if(!safeAway){safeAway=true;r.classList.add('luna-away');}
+    /* 2026-12-22 사용자 실제 보고: 카드 영역을 지날 때 사라짐. 빈 자리가 없어도
+       몸은 보이게 두고 말풍선·알약만 잠깐 접는다(luna-tight). 절대 투명해지지 않는다. */
+    if(safeAway){safeAway=false;r.classList.remove('luna-away');}
+    if(!tight)setTight(true);
     geoCacheFor(g,true);
   }
   window.__lunaEnsureSafe=doGuard;
@@ -1496,5 +1499,5 @@ render();
 </script>
 <script defer src="luna-meet.js?v=20261221v-meet-dialogue"></script>
 <script defer src="luna-autoflow.js?v=20261222ask-sheet"></script>
-<script defer src="daepa-accessibility.js?v=20261222a11y-caption-off"></script>
+<script defer src="daepa-accessibility.js?v=20261222flash-optin"></script>
 </body></html>

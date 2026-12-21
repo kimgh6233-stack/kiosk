@@ -6,10 +6,11 @@
   var KEY = 'daepa-accessibility-v1';
   /* v229: 큰 자막 창(#daepa-caption)은 기본으로 뜨지 않는다. 대파AI 안내는 말풍선(.lg-bubble/#bubble)으로만 보이고,
      사용자가 접근성 패널에서 '큰 자막'을 직접 켤 때(captionsOptIn)만 화면 아래 자막이 보인다. */
-  var defaults = {largeText:false,captions:false,captionsOptIn:false,highContrast:false,vibration:true,reduceMotion:false,flashAlerts:true};
+  var defaults = {largeText:false,captions:false,captionsOptIn:false,highContrast:false,vibration:true,reduceMotion:false,flashAlerts:false,flashOptIn:false};
   var settings = Object.assign({}, defaults);
   try { settings = Object.assign(settings, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch(e){}
   if(settings.captions && !settings.captionsOptIn) settings.captions = false;   // 예전 기본값(captions:true)으로 저장된 값은 끈다
+  if(settings.flashAlerts && !settings.flashOptIn) settings.flashAlerts = false;   // 2026-12-22: 테두리 깜빡임은 직접 켠 경우에만
   if(matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches && localStorage.getItem(KEY) === null) settings.reduceMotion = true;
 
   var style = document.createElement('style');
@@ -106,6 +107,7 @@
     if(!input) return;
     settings[input.dataset.daepaA11y] = input.checked;
     if(input.dataset.daepaA11y === 'captions') settings.captionsOptIn = input.checked;   // 사용자가 직접 켠 경우에만 자막 창 표시
+    if(input.dataset.daepaA11y === 'flashAlerts') settings.flashOptIn = input.checked;
     save(); apply(true); buzz(35);
   });
   panel.addEventListener('click',function(e){ e.stopPropagation(); });
@@ -157,13 +159,17 @@
   document.addEventListener('keydown',function(e){ if(e.key==='Escape' && !panel.hidden){ e.stopPropagation(); togglePanel(false); } });
   window.addEventListener('storage',function(e){
     if(e.key!==KEY) return;
-    try{settings=Object.assign({},defaults,JSON.parse(e.newValue||'{}'));if(settings.captions && !settings.captionsOptIn) settings.captions=false;apply(false);}catch(err){}
+    try{settings=Object.assign({},defaults,JSON.parse(e.newValue||'{}'));if(settings.captions && !settings.captionsOptIn) settings.captions=false;if(settings.flashAlerts && !settings.flashOptIn) settings.flashAlerts=false;apply(false);}catch(err){}
   });
 
   var captionTimer = 0, lastText = '', lastAt = 0;
   function buzz(pattern){ if(settings.vibration && navigator.vibrate){ try{navigator.vibrate(pattern);}catch(e){} } }
+  var lastFlashAt = 0;
   function flashAlert(){
-    if(!settings.flashAlerts) return;
+    if(!settings.flashAlerts || !settings.flashOptIn) return;
+    var now = Date.now();
+    if(now - lastFlashAt < 8000) return;
+    lastFlashAt = now;
     flash.classList.add('on'); setTimeout(function(){flash.classList.remove('on');},650);
   }
   function say(text, important){
@@ -221,7 +227,7 @@
       var label=el.getAttribute('aria-label') || el.textContent.replace(/\s+/g,' ').trim();
       if(label && /카드|결제|이메일|질문|코드/.test(label)) say(label, /카드|결제|이메일/.test(label));
     },true);
-    window.addEventListener('luna-speaking-start',function(){ buzz(45); flashAlert(); });
+    window.addEventListener('luna-speaking-start',function(){ buzz(45); });
     window.addEventListener('luna-speaking-end',function(){ buzz(25); });
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',mount); else mount();
