@@ -1,7 +1,7 @@
 {
-  "versionCode": 146,
-  "versionName": "5.06",
-  "notes": "동치미 5.06: 말하기 방식 기본이 말풍선과 음성 둘 다예요. 바로가기 메뉴 안에 홈센터가 생겼고, 홈센터에서 이름 부르기를 켜면 이름을 불러도 들어요. 주변 피부과 검색은 네이버에서 주변 피부과를 찾아 줘요.",
+  "versionCode": 147,
+  "versionName": "5.07",
+  "notes": "동치미 5.07: 맛집·치킨집·병원·약국 등 장소 검색하면 네이버에서 찾아 줘요. 강남 맛집처럼 지역을 말하면 그 지역으로 찾아요.",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "5b285253fabb78ba07dcec0229a51bb37f780af92aa7912b829c7a7bf0459de1"
+  "sha256": "e67755e244988f8aea074ba39db3e7dfc8dc6e343b9e5c2321ff9f4671b9a8c5"
 }

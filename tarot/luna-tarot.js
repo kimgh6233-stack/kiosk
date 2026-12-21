@@ -1437,23 +1437,34 @@
     } catch (e) { finish(null); }
   }
 
-  var PLACE_CATS = ['피부과','동물병원','치과','병원','약국','맛집','카페','식당','음식점','편의점','주차장','화장실','은행','영화관','노래방','미용실','마트','시장','빵집','베이커리','꽃집','서점','헬스장','찜질방','호텔','모텔','주유소','충전소','세탁소','술집','학원','정형외과','안과','이비인후과','내과','소아과'];
+  var PLACE_CATS = ['동물병원', '정신건강의학과', '이비인후과', '정형외과', '산부인과', '비뇨기과', '피부과', '치과', '한의원', '안과', '내과', '소아과', '의원', '클리닉', '병원', '약국', '치킨집', '피자집', '햄버거집', '고깃집', '횟집', '국밥집', '분식집', '중식당', '일식집', '양식집', '술집', '맛집', '카페', '식당', '음식점', '빵집', '베이커리', '디저트카페', '편의점', '마트', '시장', '문구점', '철물점', '꽃집', '미용실', '네일샵', '목욕탕', '찜질방', '헬스장', '수영장', '세탁소', '수선집', '사진관', '안경점', '휴대폰매장', '서점', '학원', '어린이집', '유치원', '학교', '도서관', '은행', '우체국', '주민센터', '경찰서', '소방서', '주차장', '주유소', '충전소', '카센터', '정비소', '영화관', '노래방', '피시방', 'PC방', '볼링장', '당구장', '호텔', '모텔', '펜션', '공원', '화장실', '버스정류장', '지하철역', '기차역', '공항', '터미널', '놀이터', '명소', '관광지', '가게', '매장', '상점'];
   function placeQueryOf(raw) {
     var t = String(raw || '').replace(/\s+/g, ' ').trim()
       .replace(/^(루나야|루나아|루나)[,!\s]*/, '').replace(/[.!?~]+$/, '').trim();
     if (!t) return null;
     var nearby = /(주변|근처|가까운|내\s*주변)/.test(t);
-    var searchVerb = /(검색|찾아|어디\s*있|보여줘|알려줘)/.test(t);
+    var searchVerb = /(검색|찾아|어디\s*있|보여줘|알려줘|추천)/.test(t);
     var naver = /네이버/.test(t);
-    if (/(팁|방법|관리법|어떻게)/.test(t) && !nearby && !naver) return null;
+    if (/(팁|방법|관리법|레시피|만드는\s*법|어떻게)/.test(t) && !(naver && /검색/.test(t))) return null;
     var cat = null;
     for (var i = 0; i < PLACE_CATS.length; i++) if (t.indexOf(PLACE_CATS[i]) >= 0) { cat = PLACE_CATS[i]; break; }
-    if (cat && (nearby || naver)) return { query: '주변 ' + cat, cat: cat };
-    if (nearby && searchVerb) {
-      var m = t.replace(/네이버(에서|로)?/g, ' ')
-        .match(/(?:주변|근처|가까운)\s*(.+?)\s*(?:검색해\s*줘|검색|찾아\s*줘|찾아줘|찾아|어디\s*있어|보여줘|알려줘)?$/);
+    if (cat && (nearby || naver || searchVerb)) {
+      var before = t.slice(0, t.indexOf(cat)).replace(/네이버(에서|로|에)?/g, ' ')
+        .replace(/(주변|근처|가까운|내\s*주변|여기서)/g, ' ').replace(/\s+/g, ' ').trim();
+      if (/^(좀|제발|나|저|우리|여기|거기)$/.test(before)) before = '';
+      var query = before && before.length <= 16 ? before + ' ' + cat : '주변 ' + cat;
+      return { query: query, cat: query };
+    }
+    if (nearby) {
+      var m = t.replace(/네이버(에서|로|에)?/g, ' ')
+        .match(/(?:주변|근처|가까운)\s*(.+?)\s*(?:검색해\s*줘|검색|찾아\s*줘|찾아줘|찾아|어디\s*있어|보여줘|알려줘|추천해\s*줘|추천)?$/);
       var what = m && m[1] ? m[1].trim() : '';
-      if (what && what.length <= 14 && !/(팁|방법|날씨|뉴스)/.test(what)) return { query: '주변 ' + what, cat: what };
+      if (what && what.length <= 14 && !/(팁|방법|날씨|뉴스)/.test(what)) return { query: '주변 ' + what, cat: '주변 ' + what };
+    }
+    if (searchVerb) {
+      var g = t.replace(/네이버(에서|로|에)?/g, ' ')
+        .match(/^(.+?(?:집|점|가게|매장))\s*(?:검색해\s*줘|검색|찾아\s*줘|찾아줘|찾아|어디\s*있어|보여줘|알려줘|추천해\s*줘|추천)/);
+      if (g && g[1].trim().length <= 18) return { query: '주변 ' + g[1].trim(), cat: '주변 ' + g[1].trim() };
     }
     return null;
   }
@@ -1474,12 +1485,12 @@
       setSpeechMode(/말풍선만/.test(stripped) ? 'bubble' : /음성만/.test(stripped) ? 'voice' : 'both', true);
       return 'speech-mode';
     }
-    /* 주변+업종은 피부관리 팁이 아니라 네이버 주변 찾기 */
+    /* 맛집·치킨집·병원·약국 등 장소 검색은 네이버 연결 */
     var place = placeQueryOf(rawText);
     if (place) {
       var qUrl = 'https://m.search.naver.com/search.naver?query=' + encodeURIComponent(place.query);
       var mapUrl = 'https://m.map.naver.com/search?query=' + encodeURIComponent(place.cat);
-      var msg = '네이버에서 ' + place.query + '를 찾아 드릴게요. 팁이 아니라 가까운 곳 목록이에요.';
+      var msg = '네이버에서 ' + place.query + '를 찾아 드릴게요.';
       showAnswer(msg);
       var link = document.createElement('a');
       link.href = mapUrl; link.target = '_blank'; link.rel = 'noopener';

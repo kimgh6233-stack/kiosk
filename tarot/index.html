@@ -5,7 +5,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="tarot-build" content="2026-12-21t-walk-home">
+<meta name="tarot-build" content="2026-12-21u-place-naver">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#05080F">
 <meta name="description" content="동물 타로 · 가입 없이 무료 3장 뽑기 체험. 매일 아침 7시 행운, 밤 10시 그 사람의 속마음. 1:1 리딩은 크몽에서 신청할 수 있어요.">
@@ -1974,7 +1974,7 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
   window.__lunaLoading = true;
   function loadLunaAfterFirstPaint(){
     var s = document.createElement('script');
-    s.src = 'luna-tarot.js?v=20261221t-walk-home';
+    s.src = 'luna-tarot.js?v=20261221u-place-naver';
     s.onload = function(){
       window.__lunaLoading = false;
       var f = document.createElement('script');
@@ -2220,7 +2220,7 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
       if(window.__lunaLoading) return; /* LTE에서 받는 중이면 같은 파일을 또 받지 않습니다 */
       if(tries<3){ tries++; window.__lunaGuideLoaded=false; window.__lunaLoading=true;
         var s=document.createElement('script');
-        s.src='luna-tarot.js?v=20261221t-walk-home';
+        s.src='luna-tarot.js?v=20261221u-place-naver';
         s.onload=s.onerror=function(){ window.__lunaLoading=false; };
         document.body.appendChild(s);
       }
@@ -2309,7 +2309,7 @@ body.tarot-pick-open #luna-guide,body.tarot-pick-open #luna-sheet,body.tarot-pic
     var sep=href.indexOf('?')>=0?'&':'?';
     var hash=''; var hi=href.indexOf('#');
     if(hi>=0){hash=href.slice(hi);href=href.slice(0,hi);}
-    frame.src=href+sep+'v=20261221t-pick-bgmfix'+hash;
+    frame.src=href+sep+'v=20261221u-place-naver'+hash;
     wrap.classList.add('open');wrap.setAttribute('aria-hidden','false');
     closeBtn.classList.add('open');
     if(mergedBgm){mergedBgm.classList.add('open');syncMergedBgm();}
