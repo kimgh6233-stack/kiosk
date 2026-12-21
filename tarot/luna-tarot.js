@@ -1426,34 +1426,108 @@
     setTimeout(function () { if (face === 'happy') setFace('idle'); }, 3400);
   }
 
-  // v20261221: 무료 Gemini 두뇌 중계(키는 서버 Apps Script에만, 클라이언트엔 키 없음). 규칙에 안 걸리는 자유 질문만 물어본다.
-  var CHAT_API = 'https://script.google.com/macros/s/AKfycbzasZUPPu4zO3pWZ_trL76j9YXDoXGw530GGRYUOZUyMeDoRLdFdoVMlC_OZi8k0fWa/exec';
-  var askSeq = 0;
-  var lunaChatHistory = [];
-  function lunaClientId() {
-    try {
-      var id = localStorage.getItem('luna.chatid');
-      if (!id || !/^[a-z0-9]{6,32}$/.test(id)) { id = 'l' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); localStorage.setItem('luna.chatid', id); }
-      return id;
-    } catch (e) { return 'anon'; }
+  /* 2026-12-21: API 결제 없이 쓰는 무료 로컬 두뇌.
+     손님 문장은 이 화면 안에서만 규칙으로 읽고 답한다. 외부 API·서버로 보내지 않고,
+     대화 내용과 식별자를 저장하지 않는다. 마지막 주제만 현재 화면 메모리에 잠시 둔다. */
+  var lunaFreeLastTopic = '';
+  var lunaFreeTurns = 0;
+  function lunaFreeTopic(q) {
+    if (/(결혼|남편|아내|배우자|시댁|처가)/.test(q)) return '결혼';
+    if (/(연애|남자친구|여자친구|남친|여친|짝사랑|헤어|이별|썸|연락이없|답장이없)/.test(q)) return '연애';
+    if (/(돈|월급|빚|대출|생활비|카드값|수입|지출|사업|장사|매출)/.test(q)) return '돈';
+    if (/(직장|회사|상사|동료|이직|취업|면접|알바|업무|퇴사)/.test(q)) return '일';
+    if (/(가족|엄마|아빠|부모|형제|자매|동생|자녀|아이)/.test(q)) return '가족';
+    if (/(친구|인간관계|사람들|모임)/.test(q)) return '사람 관계';
+    if (/(시험|공부|학교|학원|성적|과제)/.test(q)) return '공부';
+    if (/(건강|몸이|아파|병원|잠이안|불면|피곤)/.test(q)) return '몸과 마음';
+    if (/(외로|우울|불안|걱정|힘들|속상|무서|답답|막막|눈물|기분이안)/.test(q)) return '마음';
+    return '';
   }
-  function askLunaBrain(text, done) {
-    var ctl = ('AbortController' in window) ? new AbortController() : null;
-    var tid = ctl ? setTimeout(function () { try { ctl.abort(); } catch (e) {} }, 12000) : 0;
-    function finish(d) { clearTimeout(tid); done(d || null); }
-    try {
-      fetch(CHAT_API, {
-        method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'dongchimi_chat', persona: 'luna', text: String(text).slice(0, 400), history: lunaChatHistory.slice(-6), client: lunaClientId(), context: { title: (document.title || '').slice(0, 80), page: (location.pathname + location.search).slice(0, 120) } }),
-        signal: ctl ? ctl.signal : undefined
-      }).then(function (r) { return r.ok ? r.json() : null; }).then(function (data) {
-        if (!data || !data.ok || !data.reply) { finish(null); return; }
-        lunaChatHistory.push({ role: 'user', content: String(text).slice(0, 160) });
-        lunaChatHistory.push({ role: 'assistant', content: String(data.reply).slice(0, 160) });
-        if (lunaChatHistory.length > 8) lunaChatHistory = lunaChatHistory.slice(-8);
-        finish(data);
-      }).catch(function () { finish(null); });
-    } catch (e) { finish(null); }
+  function lunaFreeEmpathy(topic) {
+    var lines = {
+      '결혼': '결혼 이야기는 마음이 많이 쓰이셨겠어요. 혼자만 애쓰는 느낌이 들면 더 지치죠.',
+      '연애': '연애 고민은 작은 말 한마디에도 마음이 크게 흔들리죠. 많이 속상하셨겠어요.',
+      '돈': '돈 걱정은 하루 종일 머릿속에 남아서 사람을 지치게 해요. 마음이 무거우셨겠어요.',
+      '일': '일 고민은 쉬는 시간에도 머릿속을 떠나지 않죠. 많이 애쓰고 계세요.',
+      '가족': '가족 일은 가깝기 때문에 더 마음이 아프죠. 쉽게 말하기도 어려웠겠어요.',
+      '사람 관계': '사람 관계는 정답이 없어서 더 답답하죠. 마음이 많이 쓰이셨겠어요.',
+      '공부': '공부 고민은 노력해도 바로 보이지 않을 때 더 불안하죠. 그래도 여기까지 애쓰셨어요.',
+      '몸과 마음': '몸과 마음이 지치면 작은 일도 크게 느껴져요. 먼저 무리하지 않는 게 중요해요.',
+      '마음': '마음이 무거우셨겠어요. 괜찮아요, 천천히 같이 봐요.'
+    };
+    return lines[topic] || '말씀해 주셔서 고마워요. 마음이 쓰이는 일이 있으셨나 봐요.';
+  }
+  function lunaFreeReply(raw, q) {
+    lunaFreeTurns += 1;
+    var topic = lunaFreeTopic(q);
+    if (topic) lunaFreeLastTopic = topic;
+    function out(text, face, scroll, spot) { return { text: text, face: face || 'think', scroll: scroll || null, spot: spot || null }; }
+
+    if (/(안할래|하기싫|부담돼|부담되|돈이없|무료만|공짜만|결제안|그냥구경|강요하지)/.test(q)) {
+      return out('네, 전혀 강요하지 않을게요. 편하게 구경만 하셔도 되고, 원하시면 가입 없이 무료 3장 뽑기만 해 보세요.', 'happy', '#sanctuary', '#drawStage');
+    }
+    if (/(공짜로봐|무료로봐|무료리딩|공짜리딩)/.test(q)) {
+      return out('무료로는 오늘의 3장 뽑기를 해 드릴 수 있어요. 질문에 맞춘 1:1 리딩은 크몽 결제가 필요하지만, 부담되시면 무료 3장만 하셔도 돼요.', 'happy', '#sanctuary', '#drawStage');
+    }
+    if (/^(안녕|안녕하세요|하이|헬로|반가워|왔어)/.test(q)) {
+      return out('안녕하세요? 어떤 고민이 있어서 들어오셨을까요? 편하게 한마디만 말씀해 주세요. 얘기를 들어드릴게요.', 'happy');
+    }
+    if (/(고마워|감사해|감사합니다|고맙)/.test(q)) return out('저도 고마워요. 마음이 조금 가벼워지셨으면 좋겠어요.', 'happy');
+    if (/(잘가|안녕히|다음에봐|또올게|바이)/.test(q)) return out('네, 조심히 가세요. 다음에 또 놀러 와요~', 'happy');
+    if (/(누구야|너는누구|이름이뭐|루나가뭐)/.test(q)) return out('저는 kingcarrot타로에서 안내하는 대파 AI 루나예요. 고민을 들어드리고, 무료 3장과 1:1 리딩 길을 안내해요.', 'happy');
+    if (/(기분어때|잘지내|뭐해|뭐하고있)/.test(q)) return out('저는 손님 이야기를 들을 준비를 하고 있어요. 오늘 마음은 어떠세요?', 'happy');
+    if (/(귀여워|예뻐|착해|좋아해|사랑해)/.test(q)) return out('헤헤, 고마워요. 저도 손님이 편하게 이야기하실 수 있게 옆에 있을게요.', 'happy');
+    if (/(놀아줘|장난|춤춰|노래해|재미있게)/.test(q)) return out('좋아요. 카드 한 장을 마음속으로 골라 보세요. 저는 옆에서 신나게 응원할게요!', 'happy', '#sanctuary', '#drawStage');
+
+    if (/(오늘날짜|며칠이야|무슨요일|지금몇시|현재시간|몇시야)/.test(q)) {
+      var now = new Date();
+      var days = ['일요일','월요일','화요일','수요일','목요일','금요일','토요일'];
+      return out('지금 기기 시간으로 ' + (now.getMonth() + 1) + '월 ' + now.getDate() + '일 ' + days[now.getDay()] + ', ' + now.getHours() + '시 ' + now.getMinutes() + '분이에요.', 'happy');
+    }
+    if (/(날씨|비가와|눈이와|추워|더워)/.test(q)) {
+      return out('날씨는 외부 정보를 불러오지 않아서 제가 정확히 알 수는 없어요. 나가시기 전에 날씨 앱을 한 번 확인해 주세요. 마음 날씨는 제가 같이 봐 드릴게요.', 'think');
+    }
+    if (/(계획세워|계획짜|체크리스트|할일정리|순서정해)/.test(q)) {
+      var subject = String(raw || '').replace(/루나야|루나/g, '').replace(/(계획\s*세워\s*줘|계획\s*짜\s*줘|체크리스트\s*만들어\s*줘|할\s*일\s*정리해\s*줘|순서\s*정해\s*줘)/g, '').trim();
+      var head = subject && subject.length <= 36 ? '“' + subject + '” 계획은 이렇게 나눠 보세요. ' : '계획은 이렇게 나눠 보세요. ';
+      return out(head + '1) 목표를 한 문장으로 적기 2) 오늘 할 가장 작은 일 하나 고르기 3) 필요한 것을 준비하기 4) 끝나면 체크하고 다음 하나만 정하기. 한 번에 다 하지 않아도 돼요.', 'think');
+    }
+    if (/(아이디어줘|아이디어|추천해줘|뭐하면좋)/.test(q) && !topic) {
+      return out('아이디어는 세 가지로 나눠 볼게요. 가장 쉬운 것, 가장 재미있는 것, 나중에 크게 될 것 중 하나를 먼저 골라 보세요. 어떤 주제인지 말씀하시면 그쪽으로 좁혀 드릴게요.', 'think');
+    }
+    if (/(요약해|줄여줘)/.test(q)) {
+      var body = String(raw || '').replace(/(요약해\s*줘|줄여\s*줘)/g, '').trim();
+      if (body.length < 30) return out('요약할 글을 조금 더 길게 넣어 주세요. 글은 이 화면 안에서만 보고 정리할게요.', 'think');
+      var parts = body.split(/[.!?。\n]+/).map(function (x) { return x.trim(); }).filter(Boolean);
+      var summary = parts.slice(0, 2).join('. ');
+      if (parts.length > 3) summary += '. 마지막으로 ' + parts[parts.length - 1];
+      return out('짧게 정리하면 이래요. ' + summary.slice(0, 260), 'think');
+    }
+    if (/(의료|병원가야|약먹|진단|법률|소송|계약서|투자|주식사|코인사)/.test(q)) {
+      return out('그건 제가 단정해서 조언하면 안 되는 일이에요. 의료·법률·투자는 전문가와 확인해 주세요. 마음이 불안한 부분은 제가 천천히 들어드릴게요.', 'sad');
+    }
+    if (topic) {
+      return out(lunaFreeEmpathy(topic) + ' 같이 타로카드로 알아볼까요? 깊게 보시려면 3장이나 5장을 추천해 드려요. 그래도 가격이 부담되시면 1장만 하셔도 되고, 무료 3장만 보셔도 돼요.', 'sad', '#sanctuary', '#drawStage');
+    }
+    if (/(그래서|그럼어떡|어떻게해|더말해|계속말해|조언해)/.test(q) && lunaFreeLastTopic) {
+      return out(lunaFreeEmpathy(lunaFreeLastTopic) + ' 지금 할 수 있는 가장 작은 선택 하나만 정해 보세요. 원하시면 무료 3장으로 지금 흐름부터 가볍게 봐도 돼요.', 'think', '#sanctuary', '#drawStage');
+    }
+    if (/(모르겠|글쎄|그냥|심심해|할말이없)/.test(q)) {
+      return out('괜찮아요. 말하기 어려우면 무료 3장부터 가볍게 뽑아 보세요. 카드가 먼저 말을 걸어 줄 거예요.', 'happy', '#sanctuary', '#drawStage');
+    }
+    var prompts = [
+      '조금만 더 말씀해 주실래요? 연애, 돈, 일, 가족 중 어떤 고민에 가까운가요?',
+      '제가 정확히 이해했는지 확인하고 싶어요. 지금 가장 마음에 걸리는 한 가지만 말씀해 주세요.',
+      '괜찮아요. 고민을 말씀하셔도 되고, 무료 3장 뽑기부터 하셔도 돼요.'
+    ];
+    return out(prompts[(lunaFreeTurns - 1) % prompts.length], 'listen');
+  }
+  function lunaSensitiveInput(raw) {
+    var t = String(raw || '');
+    return /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(t) ||
+      /01[016789][-\s]?\d{3,4}[-\s]?\d{4}/.test(t) ||
+      /(?:\d[-\s]?){12,19}/.test(t) ||
+      /(비밀번호|패스워드|주민등록번호|보안코드|카드번호|계좌번호)\s*(는|은|:|=)?\s*\S+/.test(t);
   }
 
   var PLACE_CATS = ['동물병원', '정신건강의학과', '이비인후과', '정형외과', '산부인과', '비뇨기과', '피부과', '치과', '한의원', '안과', '내과', '소아과', '의원', '클리닉', '병원', '약국', '치킨집', '피자집', '햄버거집', '고깃집', '횟집', '국밥집', '분식집', '중식당', '일식집', '양식집', '술집', '맛집', '카페', '식당', '음식점', '빵집', '베이커리', '디저트카페', '편의점', '마트', '시장', '문구점', '철물점', '꽃집', '미용실', '네일샵', '목욕탕', '찜질방', '헬스장', '수영장', '세탁소', '수선집', '사진관', '안경점', '휴대폰매장', '서점', '학원', '어린이집', '유치원', '학교', '도서관', '은행', '우체국', '주민센터', '경찰서', '소방서', '주차장', '주유소', '충전소', '카센터', '정비소', '영화관', '노래방', '피시방', 'PC방', '볼링장', '당구장', '호텔', '모텔', '펜션', '공원', '화장실', '버스정류장', '지하철역', '기차역', '공항', '터미널', '놀이터', '명소', '관광지', '가게', '매장', '상점'];
@@ -1489,6 +1563,14 @@
   }
   function ask(text) {
     var rawText = String(text || '').trim();
+    if (/(죽고싶|자살|자해|사라지고싶|살기싫)/.test(norm(rawText))) {
+      respond('지금 많이 힘드신 것 같아 걱정돼요. 혼자 견디지 마시고 가까운 사람에게 바로 알려 주세요. 당장 위험하면 112나 119에 먼저 연락해 주세요. 저는 여기에서 이야기를 들어드릴게요.', null, null, 'sad');
+      return 'safety';
+    }
+    if (lunaSensitiveInput(rawText)) {
+      respond('그 정보는 저에게 말씀하지 마세요. 비밀번호·인증번호·카드·계좌 정보는 제가 보거나 기억하면 안 돼요. 고민만 편하게 말씀해 주세요.', null, null, 'sad');
+      return 'sensitive';
+    }
     /* 루나 자동 안내 흐름(luna-autoflow.js)이 맡는 말은 그쪽이 처리한다 */
     try{ if(window.__lunaAutoflowHandle && window.__lunaAutoflowHandle(rawText)) return 'autoflow'; }catch(e){}
     var stripped = rawText.replace(/^(루나야|루나아|루나)[,!\s]*/, '').trim();
@@ -1551,30 +1633,10 @@
         return it.id;
       }
     }
-    // v20261221: 규칙에 안 걸리는 자유 질문·대화는 무료 Gemini 두뇌에게 묻고, 실패하면 기존 SAY.away로 안전하게 폴백한다.
-    var seqB = (askSeq = (askSeq || 0) + 1);
-    state('잠깐 생각해 볼게요…');
-    showAnswer('잠깐 생각해 볼게요…');
-    setFace('think');
-    faceImg.src = FACES.think || faceImg.src;
-    askLunaBrain(text, function (data) {
-      if (seqB !== askSeq) return;
-      state('');
-      if (!data) { respond(SAY.away, null, null, 'think'); return; }
-      if (data.intent === 'site' && data.action && data.action.id) {
-        var found = null;
-        for (var k = 0; k < INTENTS.length; k++) if (INTENTS[k].id === data.action.id) { found = INTENTS[k]; break; }
-        if (found) {
-          respond(String(data.reply || found.text).slice(0, 220), found.scroll, found.spot, found.face || 'think');
-          if (found.id === 'sole') { root.classList.add('lg-paw-show'); setTimeout(function () { root.classList.remove('lg-paw-show'); }, 5200); }
-          if (found.id === 'notify') { var nn = document.getElementById('notifyNote'); if (nn) nn.hidden = false; }
-          return;
-        }
-      }
-      var okFace = ['happy', 'think', 'sad', 'surprised', 'listen', 'idle'].indexOf(data.face) >= 0 ? data.face : 'think';
-      respond(String(data.reply || SAY.away).slice(0, 220), null, null, okFace);
-    });
-    return 'brain';
+    /* 규칙에 안 걸리는 자유 질문도 API 없이 이 화면 안에서만 답한다. */
+    var freeReply = lunaFreeReply(rawText, q);
+    respond(freeReply.text, freeReply.scroll, freeReply.spot, freeReply.face);
+    return 'free-local';
   }
   var recognizer = null;
   var micWatch = null;
