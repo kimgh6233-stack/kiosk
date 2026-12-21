@@ -1608,10 +1608,20 @@
     }
     if (q) { state(q); ask(q); return; }
     if (act === 'close') closeSheet();
-    else if (act === 'price') respond(SAY.price, '#price', '#price', 'think');
-    else if (act === 'pay') respond(SAY.pay, '#pay', '#pay', 'think');
+    else if (act === 'free' || act === 'price' || act === 'pay') {
+      /* 2026-12-21 사용자 지시: 무료 3장·결제 금액·결제 수단 안내는 첫 페이지로 이동합니다. */
+      closeSheet(); stopSpeak();
+      try {
+        var parentClose = window.parent !== window ? window.parent.document.getElementById('tarot-merged-close') : null;
+        if (parentClose && parentClose.classList.contains('open')) { parentClose.click(); return; }
+      } catch (e) {}
+      if (/\/pick\.html$/.test(location.pathname)) { location.href = './'; return; }
+      var mergedClose = document.getElementById('tarot-merged-close');
+      if (mergedClose && mergedClose.classList.contains('open')) mergedClose.click();
+      try { history.replaceState({}, '', location.pathname + location.search); } catch (e) {}
+      window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+    }
     else if (act === 'paidDone') { var codeEntry = document.querySelector('#codeEntry'); if (codeEntry) { closeSheet(); goTo('#codeEntry', '#codeEntry'); setTimeout(function () { var codeInput = document.getElementById('codeTop'); if (codeInput) codeInput.focus(); }, 520); } else { var paidLink = document.getElementById('alreadyPaidBtn') || document.querySelector('.code-cta'); closeSheet(); if (paidLink) paidLink.click(); else respond(SAY.paidDone, null, null, 'happy'); } }
-    else if (act === 'free') respond(SAY.free, '#sanctuary', '#drawStage', 'happy');
     else if (act === 'mic') { stopSpeak(); listenRetry = 0; startListening(); }
     else if (act === 'sound') {
       soundOn = !soundOn;
