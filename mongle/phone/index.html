@@ -173,13 +173,11 @@
       position:fixed !important;top:calc(env(safe-area-inset-top,0px) + 6px) !important;right:8px !important;z-index:2147483000 !important;
       font:700 11px system-ui;color:#fff;background:rgba(0,0,0,.45);border-radius:999px;padding:2px 7px;pointer-events:none}
     /* v228: 입력 카드가 열리면 접근성 버튼·자막 바가 입력칸·빠른 버튼 줄 위로 비켜나 서로 가리지 않는다.
-       설정(홈센터)이 열리면 접근성 버튼·자막은 숨긴다. */
-    @media(max-width:759px){
-      html body.show-ask #daepa-a11y-btn,html body.typing #daepa-a11y-btn,
-      html body.show-ask #daepa-caption,html body.typing #daepa-caption{display:none !important}
-      html body.settings-open #daepa-caption,html body.settings-open #daepa-a11y-btn,html body.folder-open #daepa-caption,html body.folder-open #daepa-a11y-btn{display:none !important}
-      html body.page-open #daepa-caption{display:none !important}
-    }
+       설정(홈센터)·폴더가 열리면 접근성 버튼·자막은 숨긴다. (모바일 전용이 아니라 모든 폭에 적용) */
+    html body.show-ask #daepa-a11y-btn,html body.typing #daepa-a11y-btn,
+    html body.show-ask #daepa-caption,html body.typing #daepa-caption{display:none !important}
+    html body.settings-open #daepa-caption,html body.settings-open #daepa-a11y-btn,html body.folder-open #daepa-caption,html body.folder-open #daepa-a11y-btn{display:none !important}
+    html body.page-open #daepa-caption{display:none !important}
   </style>
   <script>
     // v216: 옛 fix 스크립트들이 각자 옛 sw.js를 등록해 서로 경합하면
