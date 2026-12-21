@@ -1964,7 +1964,7 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
   window.__lunaLoading = true;
   function loadLunaAfterFirstPaint(){
     var s = document.createElement('script');
-    s.src = 'luna-tarot.js?v=20261221p-walk-fix';
+    s.src = 'luna-tarot.js?v=20261221q-homecenter';
     s.onload = function(){
       window.__lunaLoading = false;
       var f = document.createElement('script');
@@ -2210,7 +2210,7 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
       if(window.__lunaLoading) return; /* LTE에서 받는 중이면 같은 파일을 또 받지 않습니다 */
       if(tries<3){ tries++; window.__lunaGuideLoaded=false; window.__lunaLoading=true;
         var s=document.createElement('script');
-        s.src='luna-tarot.js?v=20261221p-walk-fix';
+        s.src='luna-tarot.js?v=20261221q-homecenter';
         s.onload=s.onerror=function(){ window.__lunaLoading=false; };
         document.body.appendChild(s);
       }

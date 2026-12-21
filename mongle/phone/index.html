@@ -37,7 +37,7 @@
     #bubble.counting #bubble-actions button.primary { background: #C7502F !important; }
   </style>
   <meta name="claude:search" content="휴대폰 화면을 돌아다니는 캐릭터가 있는 동치미 앱. 앱 이름을 말하거나 입력하면 루나가 그 아이콘 자리로 가서 앱을 열어 주고, 표정이 여섯 가지로 바뀐다. 은결 고양이 루나가 청록 망토를 입었다. 데스크 펫, 음성 비서와 비슷한 장난감.">
-  <link rel="stylesheet" href="app.css?v=224">
+  <link rel="stylesheet" href="app.css?v=225">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -250,11 +250,12 @@
       <span class="shadow"></span>
       <span id="flip"><span id="hop"></span></span>
     </button>
-    <div id="dc-version-badge" aria-hidden="true">v224</div>
+    <div id="dc-version-badge" aria-hidden="true">v225</div>
     <button id="guide-pill" type="button" aria-label="바로가기, 텍스트로 말하기. 자판 입력과 빠른 기능 보기" aria-controls="quick-actions" aria-expanded="false"><span class="pill-dot" aria-hidden="true"></span>바로가기, 텍스트로 말하기</button>
   </main>
 
   <nav id="quick-actions" aria-label="자주 쓰는 기능" aria-hidden="true">
+    <button type="button" id="dc225-homecenter">🏠 홈센터</button>
     <button type="button" data-quick="교통 안내">🚇 교통</button>
     <button type="button" data-quick="오늘 날씨 알려줘">☀️ 날씨</button>
     <button type="button" data-quick="5분 뒤에 알려줘">⏱️ 5분 타이머</button>
@@ -287,7 +288,7 @@
         <li><b>아이콘 누르기</b><span>루나가 빠르게 가서 앱을 열어 줘요.</span></li>
         <li><b>꾹 눌러 옮기기</b><span>폴더와 아이콘을 끌어 새 자리에 놓을 수 있어요.</span></li>
         <li><b>두 번 눌러 듣기</b><span>루나를 두 번 누르면 그 자리에서 듣기 시작해요.</span></li>
-        <li><b>4초 꾹 눌러 설정</b><span>루나를 4초 이상 꾹 누르면 사진, 영상, 기억 지우기를 찾을 수 있어요.</span></li>
+        <li><b>4초 꾹 눌러 홈센터</b><span>루나를 4초 이상 꾹 누르거나, 바로가기 메뉴에서 홈센터를 누르면 말하기 방식, 이름 부르면 듣기, 사진, 영상, 기억 지우기를 찾을 수 있어요.</span></li>
       </ol>
       <p class="hint">사진과 영상은 이 기기 안에서만 처리하고 밖으로 보내지 않아요. 마이크는 말로 부를 때 필요하며, 음성 인식은 기기나 브라우저 제공자의 서버로 전송될 수 있어요. 허용하지 않아도 아이콘을 눌러 쓸 수 있어요.</p>
       </details>
@@ -315,10 +316,10 @@
   </section>
   <div id="error-toast" role="status" aria-live="polite" hidden></div>
 
-  <section id="settings" aria-label="설정">
+  <section id="settings" aria-label="홈센터">
     <div class="sheet">
       <div class="sheet-head">
-        <h2>설정 <small id="ver" class="ver"></small></h2>
+        <h2>홈센터 <small id="ver" class="ver"></small></h2>
         <button id="close-settings" type="button" class="text-btn">닫기</button>
       </div>
       <p class="field-label">이렇게 해 주세요</p>
@@ -327,7 +328,7 @@
         <li><b>찍은 영상 고르기:</b> 아래 “바탕화면 영상 고르기”를 누르고 사진 앱에서 방금 찍은 영상을 골라요.</li>
         <li><b>읽는 동안 기다리기:</b> “폴더와 앱 이름을 읽는 중이에요”가 끝나면 읽은 내용이 아래 칸에 나와요.</li>
         <li><b>확인한 내용 기억하기:</b> 폴더와 앱 이름이 맞는지 보고 “확인한 내용 기억하기”를 눌러요.</li>
-        <li><b>루나 부르기:</b> 루나를 두 번 누르면 그 자리에서 듣기 시작해요. 루나를 4초 꾹 누르면 설정이 열려요.</li>
+        <li><b>루나 부르기:</b> 루나를 두 번 누르면 그 자리에서 듣기 시작해요. 홈센터에서 이름 부르면 듣기를 켜면 이름만 불러도 들어요. 루나를 4초 꾹 누르거나 바로가기에서 홈센터를 누르면 홈센터가 열려요.</li>
         <li><b>텍스트로 말하기:</b> “바로가기, 텍스트로 말하기”를 누르면 설정창이 아니라 작은 입력 카드가 떠요.</li>
       </ol>
       <p class="field-label">바탕화면 영상 가져오기</p>
@@ -343,7 +344,7 @@
       </div>
 
 
-      <p class="hint">두 번 누르면 듣고, <b>4초 꾹 누르면 설정</b>이 열려요. 마이크는 기본으로 꺼져 있어요.</p>
+      <p class="hint">두 번 누르면 듣고, <b>4초 꾹 누르거나 바로가기에서 홈센터</b>를 누르면 홈센터가 열려요. 말하기 방식 기본은 말풍선+음성 둘 다예요. 마이크는 기본으로 꺼져 있어요.</p>
       <div class="quick-actions" aria-label="빠른 설정">
         <button class="file-btn primary" type="button" data-file-target="shot-file">사진 넣기</button>
         <button class="file-btn" type="button" data-file-target="video-file">영상 넣기</button>
@@ -481,27 +482,28 @@
   </section>
 
   <script defer src="bg-video-data.js?v=164"></script>
-  <script type="module" src="app.js?v=224"></script>
-  <script src="fix193.js?v=224"></script>
-  <script src="fix194.js?v=224"></script>
-  <script src="fix195.js?v=224"></script>
-  <script src="fix196.js?v=224"></script>
-  <script src="fix197.js?v=224"></script>
-  <script src="fix198.js?v=224"></script>
-  <script src="fix199.js?v=224"></script>
-  <script src="fix200.js?v=224"></script>
-  <script src="fix201.js?v=224"></script>
-  <script src="fix202.js?v=224"></script>
-  <script src="fix203.js?v=224"></script>
-  <script src="fix204.js?v=224"></script>
-  <script src="fix205.js?v=224"></script>
-  <script src="daepa-factory-base.js?v=224"></script>
-  <script src="fix207.js?v=224"></script>
-  <script src="fix210.js?v=224"></script>
-  <script src="fix215.js?v=224"></script>
-  <script src="fix216.js?v=224"></script>
-  <script src="fix219.js?v=224"></script>
-  <script src="fix220.js?v=224"></script>
-  <script src="fix224.js?v=224"></script>
+  <script type="module" src="app.js?v=225"></script>
+  <script src="fix193.js?v=225"></script>
+  <script src="fix194.js?v=225"></script>
+  <script src="fix195.js?v=225"></script>
+  <script src="fix196.js?v=225"></script>
+  <script src="fix197.js?v=225"></script>
+  <script src="fix198.js?v=225"></script>
+  <script src="fix199.js?v=225"></script>
+  <script src="fix200.js?v=225"></script>
+  <script src="fix201.js?v=225"></script>
+  <script src="fix202.js?v=225"></script>
+  <script src="fix203.js?v=225"></script>
+  <script src="fix204.js?v=225"></script>
+  <script src="fix205.js?v=225"></script>
+  <script src="daepa-factory-base.js?v=225"></script>
+  <script src="fix207.js?v=225"></script>
+  <script src="fix210.js?v=225"></script>
+  <script src="fix215.js?v=225"></script>
+  <script src="fix216.js?v=225"></script>
+  <script src="fix219.js?v=225"></script>
+  <script src="fix220.js?v=225"></script>
+  <script src="fix224.js?v=225"></script>
+  <script src="fix225.js?v=225"></script>
 </body>
 </html>

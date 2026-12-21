@@ -248,6 +248,13 @@
     '#luna-sheet .lg-item i{font-style:normal;font-size:11.5px;color:#8B93A3}',
     '#luna-sheet .lg-item .go{margin-left:auto;flex:none;color:#7C8494;font-size:12px}',
     /* 음성 · 글 입력 */
+    '#luna-sheet .lg-home{margin:12px 0 0;padding:11px 12px;border:1px solid rgba(223,189,105,.35);border-radius:14px;background:rgba(223,189,105,.05)}',
+    '#luna-sheet .lg-home h3{margin:0 0 4px;font-size:13px;font-weight:600;color:#F2DEA9}',
+    '#luna-sheet .lg-home p{margin:0;font-size:11.5px;line-height:1.5;color:#9AA2B2}',
+    '#luna-sheet .lg-home .lg-modes{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}',
+    '#luna-sheet .lg-home button{padding:8px 11px;border:1px solid rgba(255,255,255,.18);border-radius:999px;background:transparent;color:#F0ECE1;font-size:12px;cursor:pointer}',
+    '#luna-sheet .lg-home button[aria-pressed="true"]{border-color:#DFBD69;color:#FFE9B5;font-weight:700}',
+    '#luna-guide.lg-voice-only .lg-bubble,#luna-guide.lg-voice-only .lg-tail{opacity:0!important;visibility:hidden!important}',
     '#luna-sheet .lg-voice{display:flex;gap:8px;margin:10px 0 0}',
     '#luna-sheet .lg-mic{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:11px 12px;border:1px solid rgba(223,189,105,.42);border-radius:999px;background:rgba(223,189,105,.08);color:#F2DEA9;font-size:13px;cursor:pointer}',
     '#luna-sheet .lg-mic.on{background:rgba(223,189,105,.22);border-color:#DFBD69}',
@@ -486,8 +493,19 @@
      앞 말풍선이 끝나고 최소 0.4초가 지난 뒤에야 다음 말풍선이 나옵니다.
      자율 말풍선은 그때까지 기다리고, 사용자가 직접 부른 답만 앞당깁니다. */
   var sayUntil = 0, sayQueueTimer = null, sayQueued = null;
+  function lunaSpeechMode() {
+    try {
+      var m = localStorage.getItem('luna-speech-mode');
+      if (m === 'both' || m === 'bubble' || m === 'voice') return m;
+      if (localStorage.getItem('luna-sound') === '0') return 'bubble';
+    } catch (e) {}
+    return 'both'; /* 기본: 말풍선+음성 둘 다 */
+  }
   function say(text, ms, urgent) {
     var now = Date.now();
+    var voiceOnly = lunaSpeechMode() === 'voice' &&
+      !/듣고 있어요|말씀하세요|잘 못 들었어요/.test(String(text || ''));
+    root.classList.toggle('lg-voice-only', voiceOnly);
     var wait = sayUntil + 400 - now;
     if (wait > 0 && !urgent) {
       sayQueued = { text: text, ms: ms };
@@ -1149,8 +1167,7 @@
   }
 
   /* ───────────────────────── 음성 ───────────────────────── */
-  var soundOn = true;
-  try { soundOn = localStorage.getItem('luna-sound') !== '0'; } catch (e) {}
+  var soundOn = lunaSpeechMode() !== 'bubble'; /* 말풍선만일 때만 음성 끔, 기본 둘 다 */
 
   /* 제작된 17살 한국말 동물 안내 목소리만 소리 낸다. 기기 기계음은 쓰지 않는다. */
   var LUNA_VOICE_LINES = {"daepa": "voice:daepa", "speak": "voice:speak", "listen": "voice:listen", "help": "voice:help", "notHeard": "voice:notHeard", "sole": "voice:sole", "price": "voice:price", "pay": "voice:pay", "howmany": "voice:howmany", "free": "voice:free", "when": "voice:when", "refund": "voice:refund", "series": "voice:series", "cards": "voice:cards", "me": "voice:me", "notify": "voice:notify"};
@@ -1272,6 +1289,16 @@
       '<button type="button" class="lg-item" data-act="pay"><span class="e">💳</span><span class="tx"><b>결제 수단 &amp; 주문 방법</b><i>크몽 안전결제 · 24시간 안에</i></span><span class="go">›</span></button>' +
       '<button type="button" class="lg-item" data-act="paidDone"><span class="e">🎟️</span><span class="tx"><b>이미 결제 완료했어요</b><i>코드 넣고 질문하러 가기</i></span><span class="go">›</span></button>' +
     '</div>' +
+    '<div class="lg-home" aria-label="홈센터">' +
+      '<h3>🏠 홈센터</h3>' +
+      '<p>말하기 방식 기본은 말풍선+음성 둘 다예요. 저를 두 번 터치하면 바로 듣고, 이름 부르면 듣기를 켜면 이름만 불러도 들어요. 4초 꾹 눌러도 이 홈센터가 열려요.</p>' +
+      '<div class="lg-modes" role="group" aria-label="말하기 방식">' +
+        '<button type="button" data-mode="both">말풍선+음성 둘 다</button>' +
+        '<button type="button" data-mode="bubble">말풍선만</button>' +
+        '<button type="button" data-mode="voice">음성만</button>' +
+        '<button type="button" data-act="wake" aria-pressed="false">이름 부르면 듣기 켜기</button>' +
+      '</div>' +
+    '</div>' +
     '<div class="lg-voice">' +
       '<button type="button" class="lg-mic" data-act="mic">🎙️ 음성으로 물어보기</button>' +
       '<button type="button" class="lg-snd" data-act="sound" aria-label="루나 목소리 켜기·끄기"></button>' +
@@ -1304,6 +1331,25 @@
   function setSnd() {
     sndBtn.textContent = soundOn ? '🔊' : '🔇';
     sndBtn.setAttribute('aria-pressed', soundOn ? 'true' : 'false');
+    var mode = lunaSpeechMode();
+    sheet.querySelectorAll('[data-mode]').forEach(function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-mode') === mode ? 'true' : 'false');
+    });
+    root.classList.toggle('lg-voice-only', mode === 'voice');
+  }
+  function setSpeechMode(mode, announce) {
+    try {
+      localStorage.setItem('luna-speech-mode', mode);
+      localStorage.setItem('luna-sound', mode === 'bubble' ? '0' : '1');
+    } catch (e) {}
+    soundOn = mode !== 'bubble';
+    if (!soundOn) stopSpeak();
+    setSnd();
+    if (announce) {
+      var msg = mode === 'both' ? '말풍선과 음성 둘 다로 말할게요.'
+        : mode === 'bubble' ? '말풍선으로만 말할게요.' : '음성으로만 말할게요. 제작 목소리가 없는 긴 안내는 이 패널에 글로 보여 드릴게요.';
+      showAnswer(msg); say(msg, 4200, true);
+    }
   }
   setSnd();
 
@@ -1384,8 +1430,64 @@
     } catch (e) { finish(null); }
   }
 
+  var PLACE_CATS = ['피부과','동물병원','치과','병원','약국','맛집','카페','식당','음식점','편의점','주차장','화장실','은행','영화관','노래방','미용실','마트','시장','빵집','베이커리','꽃집','서점','헬스장','찜질방','호텔','모텔','주유소','충전소','세탁소','술집','학원','정형외과','안과','이비인후과','내과','소아과'];
+  function placeQueryOf(raw) {
+    var t = String(raw || '').replace(/\s+/g, ' ').trim()
+      .replace(/^(루나야|루나아|루나)[,!\s]*/, '').replace(/[.!?~]+$/, '').trim();
+    if (!t) return null;
+    var nearby = /(주변|근처|가까운|내\s*주변)/.test(t);
+    var searchVerb = /(검색|찾아|어디\s*있|보여줘|알려줘)/.test(t);
+    var naver = /네이버/.test(t);
+    if (/(팁|방법|관리법|어떻게)/.test(t) && !nearby && !naver) return null;
+    var cat = null;
+    for (var i = 0; i < PLACE_CATS.length; i++) if (t.indexOf(PLACE_CATS[i]) >= 0) { cat = PLACE_CATS[i]; break; }
+    if (cat && (nearby || naver)) return { query: '주변 ' + cat, cat: cat };
+    if (nearby && searchVerb) {
+      var m = t.replace(/네이버(에서|로)?/g, ' ')
+        .match(/(?:주변|근처|가까운)\s*(.+?)\s*(?:검색해\s*줘|검색|찾아\s*줘|찾아줘|찾아|어디\s*있어|보여줘|알려줘)?$/);
+      var what = m && m[1] ? m[1].trim() : '';
+      if (what && what.length <= 14 && !/(팁|방법|날씨|뉴스)/.test(what)) return { query: '주변 ' + what, cat: what };
+    }
+    return null;
+  }
   function ask(text) {
-    var q = norm(text);
+    var rawText = String(text || '').trim();
+    var stripped = rawText.replace(/^(루나야|루나아|루나)[,!\s]*/, '').trim();
+    /* 이름만 부르면 바로 듣기 시작 */
+    if (!stripped && /루나/.test(rawText)) {
+      say('네! 말씀하세요', 3000, true);
+      var started = false;
+      var begin = function () { if (!started) { started = true; startListening(true); } };
+      speak('네! 말씀하세요', begin);
+      setTimeout(begin, 1500);
+      return 'name-call';
+    }
+    if (stripped.length <= 24 && /(말풍선만|음성만|둘\s*다로|말풍선\s*과?\s*음성\s*둘\s*다)/.test(stripped) &&
+        /(해|말해|바꿔|켜|로)/.test(stripped)) {
+      setSpeechMode(/말풍선만/.test(stripped) ? 'bubble' : /음성만/.test(stripped) ? 'voice' : 'both', true);
+      return 'speech-mode';
+    }
+    /* 주변+업종은 피부관리 팁이 아니라 네이버 주변 찾기 */
+    var place = placeQueryOf(rawText);
+    if (place) {
+      var qUrl = 'https://m.search.naver.com/search.naver?query=' + encodeURIComponent(place.query);
+      var mapUrl = 'https://m.map.naver.com/search?query=' + encodeURIComponent(place.cat);
+      var msg = '네이버에서 ' + place.query + '를 찾아 드릴게요. 팁이 아니라 가까운 곳 목록이에요.';
+      showAnswer(msg);
+      var link = document.createElement('a');
+      link.href = mapUrl; link.target = '_blank'; link.rel = 'noopener';
+      link.className = 'lg-go'; link.textContent = '네이버 지도에서 ' + place.query + ' 보기';
+      answerEl.appendChild(link);
+      var link2 = document.createElement('a');
+      link2.href = qUrl; link2.target = '_blank'; link2.rel = 'noopener';
+      link2.className = 'lg-go'; link2.textContent = '네이버 검색에서 보기';
+      answerEl.appendChild(link2);
+      say(msg, 5200, true);
+      setFace('happy');
+      try { window.open(qUrl, '_blank', 'noopener'); } catch (e) {}
+      return 'place-search';
+    }
+    var q = norm(stripped || text);
     if (!q) return;
     /* 밥 달라고 하면 언제든 준다 */
     if (/(밥|배고|먹을래|먹을까|식사|간식|군것질)/.test(q)) {
@@ -1466,7 +1568,53 @@
     if (typeof micBtn !== 'undefined' && micBtn) micBtn.classList.remove('on');
     listenStandalone = false;
   }
-  document.addEventListener('visibilitychange', function () { if (document.hidden) stopListening(); });
+  var wakeOn = false, wakeRec = null, wakeTimer = null;
+  function stopWake() {
+    wakeOn = false;
+    clearTimeout(wakeTimer);
+    if (wakeRec) { try { wakeRec.abort(); } catch (e) {} wakeRec = null; }
+    var wb = sheet.querySelector('[data-act="wake"]');
+    if (wb) { wb.setAttribute('aria-pressed', 'false'); wb.textContent = '이름 부르면 듣기 켜기'; }
+  }
+  function startWake() {
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { state('여기서는 음성 인식이 막혀 있어요. 두 번 터치하거나 글로 물어봐 주세요.'); return; }
+    wakeOn = true;
+    var wb = sheet.querySelector('[data-act="wake"]');
+    if (wb) { wb.setAttribute('aria-pressed', 'true'); wb.textContent = '이름 부르면 듣기 끄기'; }
+    state('이름 부르면 듣기가 켜졌어요. "루나야"라고 불러 보세요. 끄려면 홈센터에서 다시 눌러 주세요.');
+    (function loop() {
+      if (!wakeOn || document.hidden || recognizer) { wakeTimer = setTimeout(loop, 1200); return; }
+      var rec;
+      try { rec = new SR(); } catch (e) { stopWake(); return; }
+      wakeRec = rec;
+      rec.lang = 'ko-KR'; rec.interimResults = false; rec.continuous = false;
+      var heard = '';
+      rec.onresult = function (ev) {
+        for (var i = 0; i < ev.results.length; i++) heard += ev.results[i][0].transcript || '';
+      };
+      rec.onerror = function (ev) {
+        if (ev && (ev.error === 'not-allowed' || ev.error === 'service-not-allowed')) {
+          stopWake(); state('마이크가 막혀 있어요. 브라우저에서 마이크를 허용해 주세요.');
+        }
+      };
+      rec.onend = function () {
+        if (wakeRec === rec) wakeRec = null;
+        if (!wakeOn || document.hidden) return;
+        var t = heard.replace(/\s+/g, ' ').trim();
+        if (/루나/.test(t)) {
+          var rest = t.replace(/^.*?(루나야|루나아|루나)[,!\s]*/, '').trim();
+          if (rest && rest !== t) { ask(rest); wakeTimer = setTimeout(loop, 6000); return; }
+          ask('루나야');
+          wakeTimer = setTimeout(loop, 9000);
+          return;
+        }
+        wakeTimer = setTimeout(loop, 350);
+      };
+      try { rec.start(); } catch (e) { wakeTimer = setTimeout(loop, 900); }
+    })();
+  }
+  document.addEventListener('visibilitychange', function () { if (document.hidden) { stopListening(); stopWake(); } });
   window.addEventListener('pagehide', stopListening);
   window.addEventListener('blur', stopListening);
   refreshMicPermission();
@@ -1588,7 +1736,27 @@
   var petTapN = 0, petTapTimer = null;
   pill.addEventListener('click', function () { if (sheetOpen) closeSheet(); else openSheet(); });
   bubble.addEventListener('click', function () { if (sheetOpen) closeSheet(); else openSheet(); });
+  var longPressTimer = null, longPressSuppress = false;
+  petBtn.addEventListener('pointerdown', function (e) {
+    clearTimeout(longPressTimer);
+    var sx = e.clientX, sy = e.clientY;
+    longPressTimer = setTimeout(function () {
+      longPressSuppress = true;
+      openSheet();
+      say('홈센터예요. 말하기 방식과 이름 부르면 듣기를 여기서 골라요.', 4200, true);
+    }, 4000);
+    petBtn.addEventListener('pointermove', function mv(ev) {
+      if (Math.hypot(ev.clientX - sx, ev.clientY - sy) > 24) {
+        clearTimeout(longPressTimer);
+        petBtn.removeEventListener('pointermove', mv);
+      }
+    });
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) {
+    petBtn.addEventListener(ev, function () { clearTimeout(longPressTimer); });
+  });
   petBtn.addEventListener('click', function () {
+    if (longPressSuppress) { longPressSuppress = false; return; }
     if (strokeSuppress()) return;      /* 방금 쓰다듬었으면 안내 패널을 열지 않는다 */
     if (resting) { wakeUp(true); return; }
     petTapN++;
@@ -1641,7 +1809,7 @@
   }, { passive: false });
 
   sheet.addEventListener('click', function (e) {
-    var t = e.target.closest ? e.target.closest('[data-act],[data-q],[data-go]') : null;
+    var t = e.target.closest ? e.target.closest('[data-act],[data-q],[data-go],[data-mode]') : null;
     if (!t) return;
     var act = t.getAttribute('data-act');
     var q = t.getAttribute('data-q');
@@ -1654,6 +1822,9 @@
       return;
     }
     if (q) { state(q); ask(q); return; }
+    var modeBtn = t.getAttribute('data-mode');
+    if (modeBtn) { setSpeechMode(modeBtn, true); return; }
+    if (act === 'wake') { if (wakeOn) { stopWake(); state('이름 부르면 듣기를 껐어요. 마이크도 꺼졌어요.'); } else startWake(); return; }
     if (act === 'close') closeSheet();
     else if (act === 'free' || act === 'price' || act === 'pay') {
       /* 2026-12-21 사용자 지시: 무료 3장·결제 금액·결제 수단 안내는 첫 페이지로 이동합니다. */
@@ -1671,10 +1842,7 @@
     else if (act === 'paidDone') { var codeEntry = document.querySelector('#codeEntry'); if (codeEntry) { closeSheet(); goTo('#codeEntry', '#codeEntry'); setTimeout(function () { var codeInput = document.getElementById('codeTop'); if (codeInput) codeInput.focus(); }, 520); } else { var paidLink = document.getElementById('alreadyPaidBtn') || document.querySelector('.code-cta'); closeSheet(); if (paidLink) paidLink.click(); else respond(SAY.paidDone, null, null, 'happy'); } }
     else if (act === 'mic') { stopSpeak(); listenRetry = 0; startListening(); }
     else if (act === 'sound') {
-      soundOn = !soundOn;
-      try { localStorage.setItem('luna-sound', soundOn ? '1' : '0'); } catch (e) {}
-      setSnd();
-      if (!soundOn) stopSpeak();
+      setSpeechMode(lunaSpeechMode() === 'bubble' ? 'both' : 'bubble', false);
     } else if (act === 'hide') {
       closeSheet();
       root.style.display = 'none';

@@ -1,5 +1,5 @@
 // v193 보완: 텍스트로 말하기는 설정창이 아니라 작은 입력 카드만 연다.
-// 설정은 루나를 4초 이상 꾹 눌렀을 때만 열린다.
+// 홈센터(설정)는 루나를 4초 이상 꾹 누르거나 바로가기 메뉴의 홈센터로 연다(v225).
 (() => {
   const $ = (s) => document.querySelector(s);
   let pillAt = 0;
@@ -21,9 +21,10 @@
     const sheet = $('#settings');
     if (!sheet || !sheet.classList.contains('open')) return;
     const longPressed = petDownAt && Date.now() - petDownAt >= 3800 && !petMoved;
+    const fromHomeCenter = window.__dc225HomeCenterAt && Date.now() - window.__dc225HomeCenterAt < 3000;
     const fromPill = pillAt && Date.now() - pillAt < 1800;
     const typing = document.body.classList.contains('show-ask') || document.body.classList.contains('typing');
-    if ((fromPill || typing) && !longPressed) {
+    if ((fromPill || typing) && !longPressed && !fromHomeCenter) {
       sheet.classList.remove('open');
       document.body.classList.remove('settings-open');
       const input = $('#ask-input');
