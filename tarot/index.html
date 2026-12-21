@@ -1029,7 +1029,15 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
     else returnPage();
   });
   document.addEventListener("freeze", function(){ leavePage(false); });
-  window.addEventListener("blur", function(){ leavePage(false); });
+  window.addEventListener("blur", function(){
+    /* 두 번째 페이지(카드 고르기 iframe)를 누르면 부모 창 blur가 떠서 BGM이 꺼지던 문제:
+       카드 고르기 화면이 열려 있거나 iframe에 포커스가 있으면 떠나지 않은 것으로 봅니다.
+       앱 전환·닫기는 visibilitychange·pagehide가 즉시 멈춥니다. */
+    if (document.body.classList.contains("tarot-pick-open")) return;
+    var ae = document.activeElement;
+    if (ae && ae.tagName === "IFRAME") return;
+    leavePage(false);
+  });
   window.addEventListener("focus", returnPage);
   window.addEventListener("pagehide", function(){ leavePage(true); });
   window.addEventListener("pageshow", returnPage);
@@ -2252,26 +2260,49 @@ body.tarot-pick-open #luna-guide,body.tarot-pick-open #luna-sheet,body.tarot-pic
 </style>
 <div id="tarot-merged-pick" aria-hidden="true"><iframe id="tarot-merged-frame" title="카드 고르기"></iframe></div>
 <button type="button" id="tarot-merged-close" data-luna="off">← 첫 페이지로 돌아가기</button>
+<button type="button" id="tarot-merged-bgm" data-luna="off" aria-pressed="false" aria-label="배경 음악 켜기">음악 켜기</button>
+<style>
+#tarot-merged-bgm{position:fixed;top:calc(env(safe-area-inset-top,0px) + 9px);right:10px;z-index:99992;display:none;height:34px;padding:0 13px;border-radius:999px;border:1px solid rgba(245,226,180,.32);background:rgba(8,26,27,.55);color:rgba(247,240,226,.9);font:inherit;font-size:11.5px;letter-spacing:.06em;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:border-color .2s ease-out,background .2s ease-out,color .2s ease-out,transform .15s ease-out}
+#tarot-merged-bgm.open{display:block}
+#tarot-merged-bgm:active{transform:scale(.96)}
+#tarot-merged-bgm[aria-pressed="true"]{border-color:rgba(226,194,133,.7);color:#F5E2B4}
+</style>
 <script>
 (function(){
   var wrap=document.getElementById('tarot-merged-pick');
   var frame=document.getElementById('tarot-merged-frame');
   var closeBtn=document.getElementById('tarot-merged-close');
+  var mergedBgm=document.getElementById('tarot-merged-bgm');
+  function syncMergedBgm(){
+    var b=document.getElementById('bgmBtn');
+    var on=!!(b&&b.getAttribute('aria-pressed')==='true');
+    if(mergedBgm){mergedBgm.textContent=on?'음악 끄기':'음악 켜기';mergedBgm.setAttribute('aria-pressed',on?'true':'false');mergedBgm.setAttribute('aria-label',on?'배경 음악 끄기':'배경 음악 켜기');}
+  }
+  if(mergedBgm){
+    mergedBgm.addEventListener('click',function(e){
+      e.stopPropagation();
+      var b=document.getElementById('bgmBtn'); if(b)b.click();
+      setTimeout(syncMergedBgm,60); setTimeout(syncMergedBgm,600);
+    });
+    document.addEventListener('bgmstate',function(){setTimeout(syncMergedBgm,30);});
+  }
   function openPick(href){
     /* 고정 링크 뒤에서 캐시 강제 교체: 옛 pick.html이 아이폰에 남아
        질문 흐름 수정이 안 닿는 것을 막습니다(사용자 새 링크 복사 없음) */
     var sep=href.indexOf('?')>=0?'&':'?';
     var hash=''; var hi=href.indexOf('#');
     if(hi>=0){hash=href.slice(hi);href=href.slice(0,hi);}
-    frame.src=href+sep+'v=20261221p-walk-fix'+hash;
+    frame.src=href+sep+'v=20261221q-pick-bgm'+hash;
     wrap.classList.add('open');wrap.setAttribute('aria-hidden','false');
     closeBtn.classList.add('open');
+    if(mergedBgm){mergedBgm.classList.add('open');syncMergedBgm();}
     document.body.classList.add('tarot-pick-open');
     try{history.pushState({tarotPick:1},'',location.pathname+location.search+'#pick');}catch(e){}
   }
   function closePick(){
     wrap.classList.remove('open');wrap.setAttribute('aria-hidden','true');
     closeBtn.classList.remove('open');
+    if(mergedBgm)mergedBgm.classList.remove('open');
     document.body.classList.remove('tarot-pick-open');
     frame.removeAttribute('src');
   }
