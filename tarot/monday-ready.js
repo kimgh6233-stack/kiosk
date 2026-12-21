@@ -5,7 +5,8 @@
   style.textContent = `
     html,body{overflow-x:hidden!important}
     p,li,.lg-item,.lg-answer{word-break:keep-all!important;overflow-wrap:anywhere!important;text-align:left!important;letter-spacing:normal!important}
-    #luna-guide,body.luna-open #luna-guide,body.luna-typing #luna-guide{scale:1!important;transform:none!important}
+    /* transform은 루나 이동 좌표(translate)라 절대 지우지 않는다. 지우면 다리만 움직이고 몸은 제자리에 고정된다. */
+    #luna-guide,body.luna-open #luna-guide{scale:1!important}
     #luna-guide img{object-fit:contain!important;aspect-ratio:1/1!important}
     #luna-guide .lg-bubble{max-width:min(190px,calc(100vw - 150px))!important;max-height:24dvh!important;overflow:auto!important;pointer-events:none!important}
     #luna-sheet{max-height:40dvh!important;width:min(88vw,360px)!important;overflow:auto!important;box-sizing:border-box!important}
