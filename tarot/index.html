@@ -893,8 +893,8 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
     if (audio) { try { audio.pause(); audio.removeAttribute("src"); audio.remove(); } catch (e) {} }
     if (parentBgm) {
       try {
-        document.addEventListener("luna-speaking-start", function(){ try { parentBgm.duck(true); } catch (e) {} });
-        document.addEventListener("luna-speaking-end", function(){ try { parentBgm.duck(false); } catch (e) {} });
+        window.addEventListener("luna-speaking-start", function(){ try { parentBgm.duck(true); } catch (e) {} });
+        window.addEventListener("luna-speaking-end", function(){ try { parentBgm.duck(false); } catch (e) {} });
         var askParent = function(){
           try {
             if (parentBgm.wantsOn && parentBgm.wantsOn() && parentBgm.isPlaying && !parentBgm.isPlaying() && parentBgm.play) parentBgm.play();
@@ -914,7 +914,7 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
   }
   window.__tarotBgmSingle = true;
 
-  var VOL = 0.4, DUCK = 0.28, ducked = false, started = false;
+  var VOL = 0.22, DUCK = 0.035, ducked = false, started = false;
   var wantOn = true, pageActive = !document.hidden, playSeq = 0, envTimer = null;
   var probe = document.createElement("audio");
   var SRC = (probe.canPlayType && probe.canPlayType('audio/ogg; codecs="opus"') ? "bgm/kingcarrot-tarot-bgm.ogg" : "bgm/kingcarrot-tarot-bgm.mp3") + "?v=20261217-loop2";
@@ -926,6 +926,29 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
   try { if ("BroadcastChannel" in window) channel = new BroadcastChannel("kingcarrot-tarot-bgm-single"); } catch (e) {}
 
   function targetVol(){ return ducked ? DUCK : VOL; }
+  /* 아이폰은 audio.volume을 무시할 수 있어 실제 음량은 WebAudio 게인 하나로 조절합니다.
+     재생기는 여전히 하나뿐이고, 안내 음성 중에는 0.035까지 낮춥니다. */
+  var bgmCtx = null, bgmGain = null;
+  function ensureGain(){
+    if (bgmGain) { try { if (bgmCtx.state === "suspended") bgmCtx.resume(); } catch (e) {} return true; }
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
+      bgmCtx = new AC(); bgmGain = bgmCtx.createGain();
+      bgmGain.gain.value = 0;
+      bgmCtx.createMediaElementSource(audio).connect(bgmGain);
+      bgmGain.connect(bgmCtx.destination);
+      if (bgmCtx.state === "suspended") bgmCtx.resume();
+      return true;
+    } catch (e) { bgmCtx = null; bgmGain = null; return false; }
+  }
+  function setGain(to, ms){
+    if (!bgmGain) return;
+    try {
+      var t = bgmCtx.currentTime, g = bgmGain.gain;
+      g.cancelScheduledValues(t); g.setValueAtTime(g.value, t);
+      g.linearRampToValueAtTime(to, t + Math.max(0.03, (ms || 80) / 1000));
+    } catch (e) {}
+  }
   function tell(kind){ try { document.dispatchEvent(new CustomEvent('bgmstate', { detail: kind })); } catch (e) {} }
   function isPlaying(){ return !!audio && !audio.paused && !audio.ended; }
   function sweepDuplicates(){
@@ -975,7 +998,9 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
         var edge = Math.min(t, Math.max(0, d - t));
         if (edge < 0.8) { var x = Math.max(0, edge / 0.8); gain = x * x * (3 - 2 * x); }
       }
-      audio.volume = Math.max(0, Math.min(1, targetVol() * gain));
+      var level = Math.max(0, Math.min(1, targetVol() * gain));
+      if (bgmGain) { try { bgmGain.gain.value = level; } catch (e) {} audio.volume = 1; }
+      else audio.volume = level;
     }, 50);
   }
   function stopMusic(finalStop){
@@ -1016,10 +1041,12 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
     if (!wantOn || !pageActive || document.hidden || isPlaying()) return;
     claimOwner();
     sweepDuplicates();
+    ensureGain();
     ensureSource();
     var seq = playSeq;
     audio.muted = false;
-    audio.volume = 0;
+    audio.volume = bgmGain ? 1 : 0;
+    if (bgmGain) { try { bgmGain.gain.value = 0; } catch (e) {} }
     var pr;
     try { pr = audio.play(); } catch (e) { setUI(); tell('blocked'); return; }
     startEnvelope();
@@ -1075,15 +1102,15 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
   window.addEventListener("pageshow", returnPage);
   window.addEventListener("beforeunload", function(){ leavePage(true); });
   document.addEventListener("tarot-bgm-stop", function(){ stopMusic(false); });
-  window.addEventListener("luna-speaking-start", function(){ ducked = true; });
-  window.addEventListener("luna-speaking-end", function(){ ducked = false; });
+  window.addEventListener("luna-speaking-start", function(){ ducked = true; setGain(DUCK, 80); });
+  window.addEventListener("luna-speaking-end", function(){ ducked = false; setGain(VOL, 400); });
   window.__tarotBgm = {
     isPlaying: isPlaying,
     wantsOn: function(){ return wantOn; },
     play: function(){ wantOn = true; pageActive = !document.hidden; tryPlay(); },
     stop: function(){ wantOn = false; stopMusic(false); },
     toggle: function(){ if (isPlaying()) { wantOn = false; stopMusic(false); } else { wantOn = true; pageActive = !document.hidden; tryPlay(); } },
-    duck: function(on){ ducked = !!on; }
+    duck: function(on){ ducked = !!on; setGain(ducked ? DUCK : VOL, ducked ? 80 : 400); }
   };
 })();
 </script>
@@ -2005,7 +2032,7 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
     s.onload = function(){
       window.__lunaLoading = false;
       var f = document.createElement('script');
-      f.src = 'luna-voice-fix2.js?v=20261220j-fast3';
+      f.src = 'luna-voice-fix2.js?v=20261221z-voice-duck';
       document.body.appendChild(f);
     };
     s.onerror = function(){ window.__lunaLoading = false; window.__lunaLoadFailed = true; };
@@ -2333,7 +2360,7 @@ body.tarot-pick-open #luna-guide,body.tarot-pick-open #luna-sheet,body.tarot-pic
     var sep=href.indexOf('?')>=0?'&':'?';
     var hash=''; var hi=href.indexOf('#');
     if(hi>=0){hash=href.slice(hi);href=href.slice(0,hi);}
-    frame.src=href+sep+'v=20261221z-bgm-single'+hash;
+    frame.src=href+sep+'v=20261221z2-bgm-single-duck'+hash;
     wrap.classList.add('open');wrap.setAttribute('aria-hidden','false');
     closeBtn.classList.add('open');
     if(mergedBgm){mergedBgm.classList.add('open');syncMergedBgm();}
