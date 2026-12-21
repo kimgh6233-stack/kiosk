@@ -16,7 +16,7 @@ function seq(list,gap){ list.forEach(function(t,i){ later(function(){say(t,6500)
 function isPick(){ return !!document.getElementById('codeEntry'); }
 function scrollToEl(el){ if(el) el.scrollIntoView({behavior:'smooth',block:'center'}); }
 
-/* 1) 먼저 말 걸기 (첫 페이지, 한 번만, 말풍선으로) */
+/* 1) 첫 터치 인사 뒤 먼저 말 걸기 (첫 페이지, 한 번만, 말풍선으로) */
 function greet(){
   if(greeted||isPick())return;
   try{ if(sessionStorage.getItem('luna-greeted'))return; sessionStorage.setItem('luna-greeted','1'); }catch(e){}
@@ -26,10 +26,20 @@ function greet(){
     '저에게 말씀하실 거면 저를 두 번 터치하고 음성을 허용해 주세요. 얘기를 들어드릴게요.'
   ],4600);
 }
+/* 첫 터치 인사(kingcarrot타로에 어서오세요) 뒤에 고민 질문을 잇는다.
+   터치 전에는 기본 말풍선이 터치를 안내하므로 먼저 말 걸지 않는다. */
 var waitLuna=setInterval(function(){
-  if(document.getElementById('luna-guide')&&window.__lunaSay){ clearInterval(waitLuna); later(greet,1800); }
+  if(document.getElementById('luna-guide')&&window.__lunaSay&&(window.__lunaFirstGreetDone)){
+    clearInterval(waitLuna); later(greet,4000);
+  }
 },600);
-setTimeout(function(){clearInterval(waitLuna);},30000);
+window.addEventListener('luna-first-greet',function(){
+  var iv=setInterval(function(){
+    if(document.getElementById('luna-guide')&&window.__lunaSay){ clearInterval(iv); clearInterval(waitLuna); later(greet,4000); }
+  },400);
+  setTimeout(function(){clearInterval(iv);},30000);
+});
+setTimeout(function(){clearInterval(waitLuna);},120000);
 
 /* 2) 손님 말 처리: 고민 공감·구매 안내 / 결제 완료 → 인증번호 창 */
 window.__lunaAutoflowHandle=function(raw){
