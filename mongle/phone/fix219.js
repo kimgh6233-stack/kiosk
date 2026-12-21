@@ -212,6 +212,9 @@
       const m = (listenState.textContent || '').match(/[“"](.+?)[”"]/);
       if (!m || m[1] === lastHeard) return;
       lastHeard = m[1];
+      // v227 비서 두뇌가 이미 처리한 음성 명령은 여기서 또 처리하지 않는다.
+      if (window.__dc227Handled === m[1]
+          && Date.now() - (window.__dc227HandledAt || 0) < 5000) return;
       const c = classify(m[1]);
       if (c.kind !== 'normal' && c.kind !== 'empty') handle(m[1], 'voice');
     }).observe(listenState, { childList: true, characterData: true, subtree: true });

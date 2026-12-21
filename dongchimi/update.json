@@ -1,7 +1,7 @@
 {
-  "versionCode": 150,
-  "versionName": "5.10",
-  "notes": "동치미 5.10: 무파가 떠 있는 동안 15분마다 새 버전을 확인해 말풍선과 알림으로 알려 줘요. 누르면 업데이트 창이 열리고 자동으로 받아요. 마지막 설치 화면에서 설치를 한 번 눌러 주세요.",
+  "versionCode": 151,
+  "versionName": "5.11",
+  "notes": "동치미 5.11: 무파에게 계획 세워줘·체크리스트 만들어줘·글 써줘·아이디어 줘·요약해줘·할 일 정리해줘라고 말하면 기기 안에서 만들고 저장해요. 다음 단계라고 하면 완료를 체크하며 순서대로 안내해요. 마지막 설치 화면에서 설치를 한 번 눌러 주세요.",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "97f3b472aef2c625387f8f64cc2c8ecbb500a082ca9858eb473fe1978d5f32d7"
+  "sha256": "716eec61bff7b94f671d062909e5eab70a930748c6f39aee17daa48660ea7356"
 }
