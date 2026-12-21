@@ -146,10 +146,11 @@
     '#luna-guide .lg-pet img{pointer-events:none;position:absolute;left:50%;bottom:24px;margin-left:-72px;width:144px;max-width:none;height:141px;object-fit:contain;object-position:50% 100%;display:block;animation:lg-breathe 2.8s ease-in-out infinite;transform-origin:50% 92%;transform:translateZ(0);backface-visibility:hidden;-webkit-backface-visibility:hidden}',
     '#luna-guide.lg-blink .lg-pet img{animation:lg-blink .18s ease-in-out}',
     '#luna-guide.lg-tap .lg-pet img{animation:lg-tap .32s ease-out}',
-    /* 네 발 이동 프레임(아틀라스)과 발밑 그림자. 두 발 안내 그림과 같은 키·같은 발높이로 맞춰
-       걷기 시작할 때 몸이 작아지거나 떠 보이지 않게 합니다(아틀라스 한 칸 152px 중 캐릭터 세로 119px·아래 여백 8px 기준).
+    /* 네 발 이동 프레임(아틀라스)과 발밑 그림자. 두 발 안내 그림(400px 원본, 캐릭터 세로 252/400=0.63)과
+       같은 키·같은 발높이로 맞춰 걷기 시작할 때 몸이 커지거나 떠 보이지 않게 합니다.
+       아틀라스는 한 칸 152px 중 캐릭터 세로 119px·아래 여백 8px → 박스 114px·bottom 42.5px(데스크톱 176px 틀 기준).
        들어갈 때는 두 발 그림을 즉시 감추고 네 발만 페이드 인, 나올 때는 네 발을 즉시 감춰 두 그림이 겹치지 않게 합니다. */
-    '#luna-guide .lg-gait{position:absolute;left:50%;bottom:26px;margin-left:-77.5px;width:155px;height:155px;background-repeat:no-repeat;background-size:800% 800%;opacity:0;transition:none;pointer-events:none;transform-origin:50% 92%;will-change:transform,background-position}',
+    '#luna-guide .lg-gait{position:absolute;left:50%;bottom:42.5px;margin-left:-57px;width:114px;height:114px;background-repeat:no-repeat;background-size:800% 800%;opacity:0;transition:none;pointer-events:none;transform-origin:50% 92%;will-change:transform,background-position}',
     '#luna-guide.lg-quad-mode .lg-gait{opacity:1;transition:opacity .14s ease-out}',
     '#luna-guide.lg-quad-mode .lg-pet img{opacity:0!important;transition:none!important}',
     '#luna-guide .lg-shadow{position:absolute;left:50%;bottom:38px;width:88px;height:15px;margin-left:-44px;border-radius:50%;background:radial-gradient(ellipse at 50% 45%,rgba(0,0,0,.62) 0%,rgba(0,0,0,.38) 38%,rgba(0,0,0,.12) 66%,rgba(0,0,0,0) 100%);opacity:.36;pointer-events:none;transform-origin:50% 50%}',
@@ -159,6 +160,8 @@
     '@keyframes lg-crouch{0%{transform:translateY(0) scale(1,1)}55%{transform:translateY(7px) scale(1.04,.9)}100%{transform:translateY(2px) scale(1.01,.97)}}',
     '#luna-guide.lg-rise .lg-pet{animation:lg-rise .4s ease-out}',
     '@keyframes lg-rise{0%{transform:translateY(6px) scale(1.03,.92)}60%{transform:translateY(-3px) scale(.98,1.03)}100%{transform:translateY(0) scale(1,1)}}',
+    '#luna-guide.lg-quad-mode .lg-bubble{bottom:124px}',
+    '#luna-guide.lg-quad-mode .lg-tail{bottom:119px}',
     '#luna-guide .lg-pet{transform-origin:50% 94%}',
     '#luna-guide .lg-pet img{transition:opacity .16s ease-out}',
     '@keyframes lg-breathe{0%,100%{transform:translateY(0) scale(1,1)}50%{transform:translateY(-3px) scale(1.015,.985)}}',
@@ -275,7 +278,7 @@
     '@keyframes lunaSpot{0%{box-shadow:0 0 0 0 rgba(223,189,105,.42)}100%{box-shadow:0 0 0 18px rgba(223,189,105,0)}}',
     '.lg-ripple{position:fixed;z-index:99989;width:18px;height:18px;margin:-9px 0 0 -9px;border:2px solid rgba(216,178,106,.95);border-radius:50%;pointer-events:none;animation:lg-ripple .5s ease-out forwards}',
     '@keyframes lg-ripple{from{transform:scale(.4);opacity:1}to{transform:scale(2.6);opacity:0}}',
-    '@media(max-width:759px){#luna-guide{right:4px;bottom:calc(54px + env(safe-area-inset-bottom));width:168px;height:168px}#luna-guide .lg-pet{left:50%;margin-left:-48px;right:auto;bottom:0;width:96px;height:100%}#luna-guide .lg-pet img{left:50%;right:auto;margin-left:-68px;width:136px;max-width:none;height:133px}#luna-guide .lg-bubble{bottom:113px;max-width:min(54vw,196px)}#luna-guide .lg-tail{bottom:108px}#luna-guide .lg-gait{width:146px;height:146px;margin-left:-73px;bottom:26px}}',
+    '@media(max-width:759px){#luna-guide{right:4px;bottom:calc(54px + env(safe-area-inset-bottom));width:168px;height:168px}#luna-guide .lg-pet{left:50%;margin-left:-48px;right:auto;bottom:0;width:96px;height:100%}#luna-guide .lg-pet img{left:50%;right:auto;margin-left:-68px;width:136px;max-width:none;height:133px}#luna-guide .lg-bubble{bottom:113px;max-width:min(54vw,196px)}#luna-guide .lg-tail{bottom:108px}#luna-guide .lg-gait{width:107px;height:107px;margin-left:-53.5px;bottom:41.7px}#luna-guide.lg-quad-mode .lg-bubble{bottom:118px}#luna-guide.lg-quad-mode .lg-tail{bottom:113px}}',
     /* 루나가 커진 만큼 모바일 하단 스크롤 문구가 캐릭터 뒤로 숨지 않게 오른쪽 여백 확보 */
     '@media(max-width:480px){.hero-foot{padding:0 214px 0 12px}}',
     /* 생활 리듬 (2026-12-18): 쓰담 하트 · 밥 주기 · 앉아서 쉬기 · 오늘의 한마디 */
