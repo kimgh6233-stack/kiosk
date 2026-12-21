@@ -1220,10 +1220,10 @@
     '</div>' +
     '<div class="lg-answer" id="lg-answer" hidden aria-live="polite"></div>' +
     '<div class="lg-list">' +
-      '<button type="button" class="lg-item" data-act="paidDone"><span class="e">🎟️</span><span class="tx"><b>이미 결제 완료했어요</b><i>코드 넣고 질문하러 가기</i></span><span class="go">›</span></button>' +
+      '<button type="button" class="lg-item" data-act="free"><span class="e">🃏</span><span class="tx"><b>오늘의 무료 3장 뽑기</b><i>가입 없이, 지금 바로</i></span><span class="go">›</span></button>' +
       '<button type="button" class="lg-item" data-act="price"><span class="e">🔮</span><span class="tx"><b>타로 결제 금액 &amp; 카드 설명</b><i>1장·3장·5장, 뭐가 다른가요?</i></span><span class="go">›</span></button>' +
       '<button type="button" class="lg-item" data-act="pay"><span class="e">💳</span><span class="tx"><b>결제 수단 &amp; 주문 방법</b><i>크몽 안전결제 · 24시간 안에</i></span><span class="go">›</span></button>' +
-      '<button type="button" class="lg-item" data-act="free"><span class="e">🃏</span><span class="tx"><b>오늘의 무료 3장 뽑기</b><i>가입 없이, 지금 바로</i></span><span class="go">›</span></button>' +
+      '<button type="button" class="lg-item" data-act="paidDone"><span class="e">🎟️</span><span class="tx"><b>이미 결제 완료했어요</b><i>코드 넣고 질문하러 가기</i></span><span class="go">›</span></button>' +
     '</div>' +
     '<div class="lg-voice">' +
       '<button type="button" class="lg-mic" data-act="mic">🎙️ 음성으로 물어보기</button>' +
