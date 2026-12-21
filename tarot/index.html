@@ -5,7 +5,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="tarot-build" content="2026-12-21q-bgm-first-touch">
+<meta name="tarot-build" content="2026-12-21p-walk-fix">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#05080F">
 <meta name="description" content="동물 타로 · 가입 없이 무료 3장 뽑기 체험. 매일 아침 7시 행운, 밤 10시 그 사람의 속마음. 1:1 리딩은 크몽에서 신청할 수 있어요.">
@@ -1956,7 +1956,7 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
   window.__lunaLoading = true;
   function loadLunaAfterFirstPaint(){
     var s = document.createElement('script');
-    s.src = 'luna-tarot.js?v=20261221n-safe-guard';
+    s.src = 'luna-tarot.js?v=20261221p-walk-fix';
     s.onload = function(){
       window.__lunaLoading = false;
       var f = document.createElement('script');
@@ -2058,30 +2058,45 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
 <script>
 /* 루나 잡고 옆으로 옮기기 (시작 페이지) */
 (function(){
-  var offX=0,offY=0,drag=null,suppressUntil=0;
+  var drag=null,suppressUntil=0,resumeTimer=null;
   function root(){return document.getElementById('luna-guide');}
-  function applyOff(){var r=root();if(r)r.style.setProperty('translate',offX+'px '+offY+'px','important');}
   document.addEventListener('pointerdown',function(e){
     var r=root();if(!r||!r.contains(e.target))return;
     if(e.target.closest&&e.target.closest('a,.lg-bubble,.lg-pill,.lg-meal,#luna-ask'))return;
-    var rect=r.getBoundingClientRect();
-    drag={id:e.pointerId,sx:e.clientX,sy:e.clientY,ox:offX,oy:offY,moved:false,left:rect.left,top:rect.top,width:rect.width,height:rect.height};
+    var LT=window.LunaTarot;if(!LT||!LT.debugState||!LT.moveTo)return;
+    var rect=r.getBoundingClientRect(),pos=LT.debugState().pos;
+    drag={id:e.pointerId,sx:e.clientX,sy:e.clientY,px:pos.x,py:pos.y,moved:false,left:rect.left,top:rect.top,width:rect.width,height:rect.height};
   },true);
   document.addEventListener('pointermove',function(e){
     if(!drag||e.pointerId!==drag.id)return;
     var dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;
     if(!drag.moved&&Math.hypot(dx,dy)<6)return;
-    drag.moved=true;e.preventDefault();e.stopPropagation();offX=drag.ox+dx;offY=drag.oy+dy;
-    var left=drag.left+dx,top=drag.top+dy;
-    if(left<4)offX+=4-left;
-    if(left+drag.width>innerWidth-4)offX-=(left+drag.width)-(innerWidth-4);
-    if(top<4)offY+=4-top;
-    if(top+drag.height>innerHeight-4)offY-=(top+drag.height)-(innerHeight-4);
-    if(!drag.frame)drag.frame=requestAnimationFrame(function(){if(drag)drag.frame=0;applyOff();});
+    if(!drag.moved){
+      drag.moved=true;
+      var LT0=window.LunaTarot;
+      if(LT0&&LT0.pause)try{LT0.pause(true);}catch(err){}
+      var r=root();if(r)r.style.removeProperty('translate');
+    }
     e.preventDefault();e.stopPropagation();
+    if(drag.left+dx<4)dx=4-drag.left;
+    if(drag.left+drag.width+dx>innerWidth-4)dx=innerWidth-4-drag.left-drag.width;
+    if(drag.top+dy<4)dy=4-drag.top;
+    if(drag.top+drag.height+dy>innerHeight-4)dy=innerHeight-4-drag.top-drag.height;
+    /* 별도 translate로 밀면 본체 좌표와 어긋나 걷는 방향·벽 판정이 틀어집니다.
+       카드 화면처럼 본체 좌표(pos) 자체를 옮깁니다. */
+    var LT=window.LunaTarot;
+    if(LT&&LT.moveTo)LT.moveTo(drag.px+dx,drag.py+dy,null,'instant');
   },{capture:true,passive:false});
   document.addEventListener('touchmove',function(e){if(drag&&drag.moved){e.preventDefault();e.stopPropagation();}},{capture:true,passive:false});
-  function end(e){if(!drag||e.pointerId!==drag.id)return;if(drag.moved){suppressUntil=Date.now()+500;e.preventDefault();e.stopPropagation();}drag=null;}
+  function end(e){
+    if(!drag||e.pointerId!==drag.id)return;
+    if(drag.moved){
+      suppressUntil=Date.now()+500;e.preventDefault();e.stopPropagation();
+      clearTimeout(resumeTimer);
+      resumeTimer=setTimeout(function(){var LT=window.LunaTarot;if(LT&&LT.pause)try{LT.pause(false);}catch(err){}},12000);
+    }
+    drag=null;
+  }
   document.addEventListener('pointerup',end,true);
   document.addEventListener('pointercancel',end,true);
   document.addEventListener('click',function(e){
@@ -2187,7 +2202,7 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
       if(window.__lunaLoading) return; /* LTE에서 받는 중이면 같은 파일을 또 받지 않습니다 */
       if(tries<3){ tries++; window.__lunaGuideLoaded=false; window.__lunaLoading=true;
         var s=document.createElement('script');
-        s.src='luna-tarot.js?v=20261221n-safe-guard';
+        s.src='luna-tarot.js?v=20261221p-walk-fix';
         s.onload=s.onerror=function(){ window.__lunaLoading=false; };
         document.body.appendChild(s);
       }
@@ -2209,8 +2224,9 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
       var bar=document.querySelector('.bar');
       var bh=bar?bar.getBoundingClientRect().height:0;
       r.style.setProperty('bottom',(bh+16)+'px','important');
-      r.style.setProperty('translate','0px 0px','important');
-      r.style.setProperty('transform','none','important');
+      r.style.removeProperty('translate');
+      /* 본체 transform(pos)을 지우면 순간이동합니다. 화면 밖이면 걸어서 돌아옵니다. */
+      if(window.LunaTarot&&window.LunaTarot.home)try{window.LunaTarot.home();}catch(e){}
       r.style.setProperty('z-index','9998','important');
       if(r.parentNode!==document.body) document.body.appendChild(r);
     }
@@ -2247,7 +2263,7 @@ body.tarot-pick-open #luna-guide,body.tarot-pick-open #luna-sheet,body.tarot-pic
     var sep=href.indexOf('?')>=0?'&':'?';
     var hash=''; var hi=href.indexOf('#');
     if(hi>=0){hash=href.slice(hi);href=href.slice(0,hi);}
-    frame.src=href+sep+'v=20261221o-meet-play'+hash;
+    frame.src=href+sep+'v=20261221p-walk-fix'+hash;
     wrap.classList.add('open');wrap.setAttribute('aria-hidden','false');
     closeBtn.classList.add('open');
     document.body.classList.add('tarot-pick-open');

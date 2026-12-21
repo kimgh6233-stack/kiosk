@@ -359,6 +359,14 @@
       GAIT = window.__LUNA_GAIT;
       gaitEl.style.backgroundImage = 'url(' + GAIT + ')';
       var p = new Image(); p.src = GAIT;
+      /* 걷기 그림이 이동 중에 도착하면 그 자리에서 네 발로 바꿉니다.
+         도착 전 두 발 그림으로 미끄러지듯 이동하던 모습을 없앱니다. */
+      if (typeof quadWanted !== 'undefined' && quadWanted && typeof posture !== 'undefined'
+          && posture !== 'quad' && typeof setPosture === 'function'
+          && (phase === 'crouch' || phase === 'turn' || phase === 'travel'
+              || phase === 'brake' || phase === 'evade' || phase === 'arc' || phase === 'fall')) {
+        setPosture('quad');
+      }
     }
     if (pendingFace && FACES[pendingFace] && (typeof posture === 'undefined' || posture === 'biped')) {
       var pf = pendingFace; pendingFace = null; setFace(pf);
@@ -577,15 +585,15 @@
   var PACES = {
     walk:  { id: 'walk',  label: '천천히 걷기', from: 0,   under: 150,
              speedFrom: 66,  speedTo: 98,  accelFrom: 170, accelTo: 250,
-             stride: 62,  bob: 2.6, roll: 1.4, squash: 0.022, leanMax: 2.2,
+             stride: 44,  bob: 2.2, roll: 1.4, squash: 0.022, leanMax: 2.2,
              turnMs: 85, creepMs: 90, runRows: false },
     brisk: { id: 'brisk', label: '빠른 걸음',   from: 150, under: 340,
              speedFrom: 106, speedTo: 178, accelFrom: 290, accelTo: 420,
-             stride: 88,  bob: 4.6, roll: 2.1, squash: 0.036, leanMax: 2.9,
+             stride: 58,  bob: 3.8, roll: 2.1, squash: 0.036, leanMax: 2.9,
              turnMs: 75, creepMs: 80, runRows: false },
     run:   { id: 'run',   label: '뛰어가기',    from: 340, under: 720,
              speedFrom: 190, speedTo: 282, accelFrom: 450, accelTo: 560,
-             stride: 130, bob: 8.0, roll: 3.0, squash: 0.052, leanMax: 3.8,
+             stride: 88,  bob: 6.4, roll: 3.0, squash: 0.052, leanMax: 3.8,
              turnMs: 65, creepMs: 70, runRows: true }
   };
   function paceForDist(dist, mode, boost) {
@@ -686,6 +694,7 @@
   /* v9 상태 */
   var phase = 'idle';            /* idle|crouch|turn|travel|brake|rise|arc|fall */
   var posture = 'biped';         /* biped=두 발 안내, quad=네 발 이동 */
+  var quadWanted = false;        /* 이동 중 걷기 그림이 도착하면 네 발로 바꿀지 */
   var journeySeq = 0, queuedJourney = null, brakeNext = null;
   var gaitPhase = 0, gaitFrame = 0, gaitRun = false, gaitShown = '', gaitPace = paceForDist(0);
   var bobY = 0, rollDeg = 0, squashY = 1, airLift = 0;
@@ -732,6 +741,14 @@
       ' rotate(' + (rollDeg + lean * 0.35).toFixed(2) + 'deg)' +
       ' skewX(' + skew.toFixed(2) + 'deg)' +
       ' scale(' + (2 - squashY).toFixed(3) + ',' + squashY.toFixed(3) + ')';
+    if (posture !== 'quad' && (phase === 'travel' || phase === 'brake' || phase === 'evade')) {
+      /* 걷기 그림을 못 받은 동안에도 몸이 굳은 채 미끄러지지 않게
+         이동 거리로 만든 bob·roll을 두 발 몸에 그대로 적용합니다. */
+      petBtn.style.transform =
+        'translateY(' + (bobY - airLift).toFixed(2) + 'px)' +
+        ' rotate(' + (rollDeg + lean * 0.35).toFixed(2) + 'deg)' +
+        ' scale(' + (2 - squashY).toFixed(3) + ',' + squashY.toFixed(3) + ')';
+    }
     var sh = Math.max(0.55, 1 + bobY * 0.012 - airLift * 0.006);
     shadowEl.style.transform = 'scale(' + sh.toFixed(3) + ',1)';
     shadowEl.style.opacity = Math.max(0.12, 0.36 + bobY * 0.014 - airLift * 0.004).toFixed(3);
@@ -750,24 +767,39 @@
   }
   /* 두 발 → 네 발: 웅크렸다가 앞발을 짚는 짧은 전환. 위치는 그대로입니다. */
   function ensureQuad(done) {
+    quadWanted = true;
     if (posture === 'quad') { if (done) done(); return; }
-    if (!GAIT) { /* 아틀라스 도착 전: 두 발 방향 그림으로 이동(사라짐 방지) */
-      if (window.__loadLunaLateAssets) window.__loadLunaLateAssets();
-      if (done) done();
-      return;
-    }
     phase = 'crouch';
     root.classList.remove('lg-rise'); void root.offsetWidth;
     root.classList.add('lg-crouch');
     clearTimeout(postureTimer);
-    postureTimer = setTimeout(function () { setPosture('quad'); }, currentBoost() > 0.5 ? 80 : 150);
-    setTimeout(function () {
+    var finished = false;
+    function finish() {
+      if (finished) return;
+      finished = true;
       root.classList.remove('lg-crouch');
+      if (GAIT) setPosture('quad');
       if (done) done();
-    }, reduceMotion ? 0 : (currentBoost() > 0.5 ? 190 : 360));
+    }
+    if (GAIT) {
+      postureTimer = setTimeout(function () { setPosture('quad'); },
+        currentBoost() > 0.5 ? 80 : 150);
+      setTimeout(finish, reduceMotion ? 0 : (currentBoost() > 0.5 ? 190 : 360));
+      return;
+    }
+    /* 네 발 걷기 그림이 아직 없으면 두 발 그림으로 미끄러져 출발하지 않습니다.
+       그림을 받는 동안 웅크려 기다리고, 오래 걸리면 두 발 걸음 자세로만 출발합니다.
+       그림이 뒤늦게 도착하면 __applyLunaLateAssets가 이동 중에 네 발로 바꿉니다. */
+    var wait = window.__loadLunaLateAssets ? window.__loadLunaLateAssets() : Promise.resolve();
+    Promise.race([
+      wait,
+      new Promise(function (resolve) { setTimeout(resolve, 3500); })
+    ]).then(finish, finish);
   }
   /* 네 발 → 두 발: 앞발을 들고 일어서서 안내 자세가 됩니다. */
   function ensureBiped(done) {
+    quadWanted = false;
+    petBtn.style.transform = '';
     if (posture === 'biped') { if (done) done(); return; }
     phase = 'rise';
     bobY = 0; rollDeg = 0; squashY = 1; airLift = 0; renderGait();
@@ -796,8 +828,11 @@
       var path = turnPath(heading, to);
       if (!path.length) {
         turnTimer = null; turnLean = 0;
-        bobY = 0; rollDeg = 0; squashY = 1;
-        if (posture === 'quad') renderGait();
+        if (phase !== 'travel' && phase !== 'brake' && phase !== 'evade'
+            && phase !== 'arc' && phase !== 'fall') {
+          bobY = 0; rollDeg = 0; squashY = 1;
+          if (posture === 'quad') renderGait();
+        }
         if (phase === 'turn') phase = 'idle';
         if (done) done();
         return;
@@ -805,10 +840,8 @@
       var dirSign = ((to - heading + 8) % 8) <= 4 ? 1 : -1;
       heading = path[0];
       turnLean = dirSign * 2.2;
-      /* 제자리 회전 중에도 발을 번갈아 짚습니다(미끄러지며 돌지 않음) */
-      gaitPhase += 0.25;
-      gaitPoseFromPhase();
-      bobY *= 0.5;
+      /* 제자리에서는 다리를 행진시키지 않습니다. 방향 그림만 45도씩 바뀌고,
+         다리 프레임은 실제로 이동한 거리로만 넘어갑니다. */
       if (posture === 'quad') renderGait();
       else setFace(HEAD_FACE[heading]);
       if (heading === to && onLastStep && !lastFired) { lastFired = true; onLastStep(); }
@@ -876,6 +909,10 @@
       var nsp = Math.max(0, sp - (560 + 950 * currentBoost()) * dt);  /* 빠른 사용자면 제동도 짧게 */
       if (sp > 0) { vel.x *= nsp / sp; vel.y *= nsp / sp; }
       pos.x += vel.x * dt; pos.y += vel.y * dt;
+      if (sp > 30 && !turnTimer) {
+        var brakeHeading = headingFor(vel.x, vel.y);
+        if (brakeHeading !== heading) turnStepToward(brakeHeading, 45);
+      }
       gaitPhase += (sp * dt) / gaitPace.stride;
       gaitPoseFromPhase(); renderGait(); applyFramePos();
       if (nsp <= 1) {
@@ -895,9 +932,15 @@
     var remain = physStep(st, dest, dt, destMaxSpeed, destAccel, speedCap);
     pos.x = st.x; pos.y = st.y; vel.x = st.vx; vel.y = st.vy;
     var moved = Math.sqrt(Math.pow(pos.x - beforeX, 2) + Math.pow(pos.y - beforeY, 2));
-    /* 다리는 이동한 거리만큼만 움직입니다. 한 프레임 = 천천히 15.5px, 빠른 걸음 22px, 뛰기 32.5px */
+    /* 다리는 이동한 거리만큼만 움직입니다. 한 프레임 = 천천히 11px, 빠른 걸음 14.5px, 뛰기 22px라 발이 땅에서 덜 미끄러집니다. */
     gaitPhase += moved / gaitPace.stride;
     gaitPoseFromPhase();
+    /* 목적지 방향과 몸 방향을 계속 맞춥니다. 처음 방향만 보고 가다가
+       옆·뒤로 걷는 것처럼 보이는 일을 막습니다. */
+    if (remain > 28 && !turnTimer) {
+      var wantHeading = headingFor(dest.x - pos.x, dest.y - pos.y);
+      if (wantHeading !== heading) turnStepToward(wantHeading, 45);
+    }
     /* 귀·망토 늦은 흔들림: 속도 반대쪽으로 살짝 늦게 기웁니다 */
     var targetLean = Math.max(-gaitPace.leanMax, Math.min(gaitPace.leanMax, vel.x * 0.014)) + turnLean;
     leanVel += ((targetLean - lean) * 70 - leanVel * 13) * dt;
@@ -917,6 +960,8 @@
   /* 대화·듣기가 시작되면 지금 보이는 자리에서 멈추고 두 발로 섭니다.
      keepPosture=true 면 이동을 이어받기 위해 네 발 자세를 유지합니다. */
   function stopActiveMotion(keepPosture) {
+    if (!keepPosture) quadWanted = false;
+    if (typeof evadeSeq !== 'undefined') evadeSeq++;
     journeySeq++;
     if (busy) { busy = false; busySeq = 0; }
     queuedJourney = null; brakeNext = null;
@@ -1002,6 +1047,7 @@
      목적지는 도착할 때까지 유지됩니다. 이동 중 새 목적지가 오면 마지막 목적지로
      바로 방향을 틀고(정반대일 때만 짧게 제동), 중간 목적지는 거치지 않습니다. */
   function moveTo(x, y, ms, mode, done, boostOverride) {
+    if (typeof evadeSeq !== 'undefined') evadeSeq++;  /* 비켜나기 대기 중 새 목적지가 오면 비켜나기 취소 */
     root.classList.remove('lg-sleep');   /* 걷는 동안 잠/Z 표시 금지 */
     if (typeof stopSing === 'function') stopSing();
     onBlock = null;
@@ -1041,7 +1087,7 @@
       destPace = pace; gaitPace = pace;
       destRun = pace.runRows; gaitRun = pace.runRows;
       destMaxSpeed = pace.maxSpeed; destAccel = pace.accel; creepUntil = 0;
-      turnStepToward(headingFor(dx, dy), pace.turnMs);
+      turnStepToward(headingFor(dx, dy), 45);
       return estimate;
     }
     if (phase === 'travel') {
@@ -2938,31 +2984,36 @@
     var dur = Math.max(480, Math.min(1150, dist * 3.4));  /* 점프하지 않고 걷기·빠른 걸음으로 비켜남 */
     gaitPace = paceForDist(dist, null, 0); gaitRun = gaitPace.runRows;
     phase = 'evade';
-    turnStepToward(headingFor(dx, dy), 75);
-    var t0 = 0;
-    function frame(ts) {
-      if (my !== evadeSeq) { evadeRaf = 0; return; }
-      if (!t0) t0 = ts;
-      var p = Math.min(1, (ts - t0) / dur);
-      var e = 1 - Math.pow(1 - p, 3);                    /* 처음 빠르게, 착지 부드럽게 */
-      pos.x = from.x + dx * e;
-      pos.y = from.y + dy * e;
-      /* 스크롤 비켜나기는 점프가 아닙니다. 발은 땅에 붙이고 걸어서만 옮깁니다. */
-      if (posture === 'quad') {
-        gaitPhase += (dist * (e - (frame.prevE || 0))) / gaitPace.stride;
+    ensureQuad(function () {
+      if (my !== evadeSeq) return;
+      phase = 'evade';
+      turnStepToward(headingFor(dx, dy), 45);
+      var t0 = 0;
+      function frame(ts) {
+        if (my !== evadeSeq) { evadeRaf = 0; return; }
+        if (!t0) t0 = ts;
+        var p = Math.min(1, (ts - t0) / dur);
+        var e = 1 - Math.pow(1 - p, 3);                    /* 처음 빠르게, 착지 부드럽게 */
+        var prevX = pos.x, prevY = pos.y;
+        pos.x = from.x + dx * e;
+        pos.y = from.y + dy * e;
+        var moved = Math.sqrt(Math.pow(pos.x - prevX, 2) + Math.pow(pos.y - prevY, 2));
+        /* 스크롤 비켜나기는 점프가 아닙니다. 발은 땅에 붙이고 걸어서만 옮깁니다. */
+        gaitPhase += moved / gaitPace.stride;
         gaitPoseFromPhase(); airLift = 0; renderGait();
-      } else {
-        petBtn.style.transform = '';
+        if (!turnTimer && p < 0.82) {
+          var wantHeading = headingFor(dx, dy);
+          if (wantHeading !== heading) turnStepToward(wantHeading, 45);
+        }
+        applyFramePos();
+        if (p < 1) { evadeRaf = requestAnimationFrame(frame); return; }
+        evadeRaf = 0; airLift = 0; petBtn.style.transform = '';
+        phase = 'idle';
+        dwellUntil = Date.now() + 1500;   /* 스크롤 중에는 자율 산책으로 다시 가리지 않음 */
+        if (posture === 'quad') { bobY = 0; rollDeg = 0; squashY = 0.985; renderGait(); }
       }
-      frame.prevE = e;
-      applyFramePos();
-      if (p < 1) { evadeRaf = requestAnimationFrame(frame); return; }
-      evadeRaf = 0; airLift = 0; petBtn.style.transform = '';
-      phase = 'idle';
-      dwellUntil = Date.now() + 1500;   /* 스크롤 중에는 자율 산책으로 다시 가리지 않음 */
-      if (posture === 'quad') { bobY = 0; rollDeg = 0; squashY = 0.985; renderGait(); }
-    }
-    evadeRaf = requestAnimationFrame(frame);
+      evadeRaf = requestAnimationFrame(frame);
+    });
   }
   function startEvade() {
     if (window.__lunaSafeGuard) return;   /* 카드 고르기 화면은 자체 안전 구역 가드가 즉시 비켜냅니다 */
@@ -3191,6 +3242,7 @@
         pos: { x: pos.x, y: pos.y }, heading: heading, phase: phase,
         posture: posture, frame: gaitFrame, run: gaitRun, pace: gaitPace.id, face: face,
         speed: Math.round(Math.sqrt(vel.x * vel.x + vel.y * vel.y)),
+        dest: dest ? { x: dest.x, y: dest.y } : null, gaitLoaded: !!GAIT,
         pillLeft: pill.style.left, payHidden: payHidden,
         dwellMs: Math.max(0, dwellUntil - Date.now()),
         boost: currentBoost(), evading: !!evadeHome
@@ -3272,30 +3324,6 @@
     '@media(max-width:759px){#luna-guide .lg-bubble{max-width:min(58vw,220px)!important}}'
   ].join('');
   document.head.appendChild(style);
-  var nativeRaf=window.requestAnimationFrame.bind(window);
-  var boostUntil=0, virtualBase=null, realBase=null, factor=1;
-  function setBoost(ms){
-    var now=performance.now();
-    if(virtualBase!==null){ virtualBase=virtualBase+(now-realBase)*factor; realBase=now; }
-    factor=2.35; boostUntil=Date.now()+ms;
-  }
-  window.requestAnimationFrame=function(cb){
-    return nativeRaf(function(ts){
-      if(virtualBase===null){virtualBase=ts;realBase=ts;}
-      if(factor!==1 && Date.now()>boostUntil){ virtualBase=virtualBase+(ts-realBase)*factor; realBase=ts;factor=1; }
-      cb(virtualBase+(ts-realBase)*factor);
-    });
-  };
-  function arm(e){ var t=e.target; if(t && t.closest && t.closest('.pick')) setBoost(3600); }
-  document.addEventListener('pointerdown',arm,true);
-  document.addEventListener('click',arm,true);
-  if(window.MutationObserver){
-    var mo=new MutationObserver(function(records){
-      for(var i=0;i<records.length;i++){ if(records[i].target.classList && records[i].target.classList.contains('is-picked')) setBoost(3600); }
-    });
-    function watch(){ document.querySelectorAll('.pick').forEach(function(el){mo.observe(el,{attributes:true,attributeFilter:['class']});}); }
-    if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',watch);else watch();
-  }
   var pokeLines=['앗, 간지러워요!','왜 찔러요?','건들지 마세요…','히히, 그만요!'], pokeIdx=0, pokeTimer=null;
   document.addEventListener('pointerdown',function(e){
     var pet=e.target && e.target.closest && e.target.closest('#luna-guide .lg-pet');

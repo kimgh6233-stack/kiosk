@@ -2,7 +2,7 @@
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<meta name="tarot-pick-build" content="20261221o-meet-play">
+<meta name="tarot-pick-build" content="20261221p-walk-fix">
 <title>kingcarrot타로 · 카드 고르기</title>
 <meta name="description" content="질문 하나와 카드 뒷면을 신중하게 골라, 고른 카드를 확인하고 이메일로 리딩을 받아 보세요.">
 <style>
@@ -781,7 +781,7 @@ mailDraft.onclick=function(){
 render();
 </script>
 <script>window.__lunaLoading=true;</script>
-<script src="luna-tarot.js?v=20261221n-safe-guard" defer onload="window.__lunaLoading=false" onerror="window.__lunaLoading=false;window.__lunaLoadFailed=true"></script>
+<script src="luna-tarot.js?v=20261221p-walk-fix" defer onload="window.__lunaLoading=false" onerror="window.__lunaLoading=false;window.__lunaLoadFailed=true"></script>
 <script>
 /* 카드 고르기 화면에서도 루나는 원래 크기로 화면을 돌아다닙니다.
    2026-12-21 12:44 사용자 실제 보고 수정: 오른쪽 아래 버튼 바 옆에 scale .42로
@@ -1004,15 +1004,29 @@ render();
     if(tight===v)return;
     tight=v;var r=root();if(r)r.classList.toggle('luna-tight',v);
   }
+  var guardMoveUntil=0;
   function moveToSpot(g,spot,petOnly){
     var LT=window.LunaTarot;
-    var pos=LT.debugState().pos;
+    var st=LT.debugState(), pos=st.pos;
     var dx=spot.L-g.rr.left,dy=spot.T-g.rr.top;
-    if(Math.abs(dx)>=0.5||Math.abs(dy)>=0.5)LT.moveTo(pos.x+dx,pos.y+dy,null,'instant');
-    if(LT.debugState&&LT.debugState().posture==='quad'&&LT.setFace){try{LT.setFace('idle');}catch(e){}}
+    var dist=Math.hypot(dx,dy);
     setTight(petOnly);
     geoCacheFor(g,petOnly);
     quiet(900);
+    if(dist<8)return;
+    var moving=st.phase&&st.phase!=='idle'&&st.phase!=='rise';
+    var now=Date.now();
+    /* 걷는 도중 180ms마다 순간이동시키면 다리가 끊기고 몸이 미끄러져 보입니다.
+       안전 자리까지는 걸어서 가고, 가는 동안에는 같은 지시를 반복하지 않습니다. */
+    if(moving&&now<guardMoveUntil)return;
+    guardMoveUntil=now+1400;
+    var ae=document.activeElement;
+    var inputFocused=!!(ae&&(ae.tagName==='INPUT'||ae.tagName==='TEXTAREA'||ae.isContentEditable));
+    if(!moving&&(dist>300||inputFocused)){
+      LT.moveTo(pos.x+dx,pos.y+dy,null,'instant');
+    }else{
+      LT.moveTo(pos.x+dx,pos.y+dy,null,'walk');
+    }
   }
   function doGuard(force){
     var r=root(),LT=window.LunaTarot;
@@ -1102,7 +1116,7 @@ render();
       if(window.__lunaLoading) return;
       if(tries<3){ tries++; window.__lunaLoading=true; window.__lunaGuideLoaded=false;
         var s=document.createElement('script');
-        s.src='luna-tarot.js?v=20261221n-safe-guard-'+tries;
+        s.src='luna-tarot.js?v=20261221p-walk-fix-'+tries;
         s.onload=s.onerror=function(){ window.__lunaLoading=false; };
         document.body.appendChild(s);
       }
