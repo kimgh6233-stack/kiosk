@@ -1,7 +1,7 @@
 {
-  "versionCode": 140,
-  "versionName": "5.00",
-  "notes": "동치미 5.00: 터치·텍스트 입력 카드·제작 목소리·버스 방면 음성 되묻기 수정",
+  "versionCode": 141,
+  "versionName": "5.01",
+  "notes": "동치미 5.01: 바로가기·텍스트로 말하기 알약 한 줄 표시 수정",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "53e17bc507a5c28fa2cc4ac3b5face4f984c07ab9c4852a8ec2990cafe8051f3"
+  "sha256": "521daffd314aafb03b7ec0fd2ba60544adefb8834e2cf28d8215ff695850d4fb"
 }
