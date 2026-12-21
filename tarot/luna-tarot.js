@@ -228,9 +228,9 @@
     'body.luna-open #luna-dim{opacity:1;pointer-events:auto}',
     '#luna-sheet{position:fixed;left:auto;right:14px;top:calc(10px + env(safe-area-inset-top));bottom:auto;z-index:99994;width:min(368px,calc(100vw - 28px));height:min(80vh,600px);height:min(80dvh,600px);max-height:min(80vh,600px);max-height:min(80dvh,600px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border:1px solid rgba(223,189,105,.45);border-radius:18px;background:linear-gradient(180deg, #17342A 0%, #0F241D 64%, #0B1B15 100%);color:#E7E3D9;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-size:14px;line-height:1.6;padding:14px 14px calc(14px + env(safe-area-inset-bottom));opacity:0;visibility:hidden;pointer-events:none;transform:translateY(-10px) scale(.985);transform-origin:top right;transition:opacity .22s ease-out,transform .22s ease-out,visibility 0s linear .22s;box-shadow:0 24px 60px -24px #000}',
     'body.luna-open #luna-sheet{opacity:1;visibility:visible;pointer-events:auto;transform:translateY(0) scale(1);transition:opacity .22s ease-out,transform .22s ease-out,visibility 0s}',
-    'body.luna-kb #luna-sheet{height:auto}',
+    'body.luna-kb #luna-sheet{height:auto!important;max-height:var(--lg-max,min(80dvh,600px))!important}',
     '@media(min-width:760px){#luna-sheet{right:24px;top:24px;bottom:auto;width:400px;height:min(80dvh,600px);max-height:min(80dvh,600px);border:1px solid rgba(223,189,105,.45);border-radius:16px;padding:18px 18px calc(18px + env(safe-area-inset-bottom))}}',
-    'body.luna-kb #luna-sheet .lg-list,body.luna-kb #luna-sheet .lg-chips,body.luna-kb #luna-sheet .lg-foot{display:none}',
+    'body.luna-kb #luna-sheet .lg-list,body.luna-kb #luna-sheet .lg-chips,body.luna-kb #luna-sheet .lg-foot,body.luna-kb #luna-sheet .lg-home,body.luna-kb #luna-sheet .lg-voice{display:none}',
     '#luna-sheet .lg-grab{display:none}',
     '#luna-sheet .lg-head{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding:2px 36px 12px;border-bottom:1px solid rgba(223,189,105,.14)}',
     '#luna-sheet .lg-head img{width:46px;height:46px;border-radius:50%;object-fit:cover;object-position:50% 18%;background:#0F241D;border:1px solid rgba(223,189,105,.4);flex:none}',
@@ -262,12 +262,15 @@
     '#luna-sheet .lg-mic{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:11px 12px;border:1px solid rgba(223,189,105,.42);border-radius:999px;background:rgba(223,189,105,.08);color:#F2DEA9;font-size:13px;cursor:pointer}',
     '#luna-sheet .lg-mic.on{background:rgba(223,189,105,.22);border-color:#DFBD69}',
     '#luna-sheet .lg-snd{width:44px;flex:none;border:1px solid rgba(255,255,255,.16);border-radius:999px;background:transparent;color:#C6CBD6;font-size:14px;cursor:pointer}',
-    '#luna-sheet .lg-state{margin:4px 0 0;min-height:16px;font-size:11.5px;line-height:1.5;color:#9AA2B2}',
-    '#luna-sheet .lg-form{display:flex;gap:7px;margin:6px 0 0}',
-    '#luna-sheet .lg-form input{flex:1;min-width:0;padding:11px 13px;border:1px solid rgba(255,255,255,.16);border-radius:999px;background:rgba(255,255,255,.04);color:#F0ECE1;font-family:inherit;font-size:13.5px;outline:none}',
-    '#luna-sheet .lg-form input::placeholder{color:#6C7484}',
-    '#luna-sheet .lg-form input:focus{border-color:rgba(223,189,105,.6)}',
-    '#luna-sheet .lg-form button{flex:none;padding:0 16px;border:1px solid transparent;border-radius:999px;background:linear-gradient(180deg,#F0DA9E,#D2AB5A);color:#1A1408;font-size:13px;font-weight:600;cursor:pointer}',
+    '#luna-sheet .lg-state{margin:5px 2px 0;min-height:16px;font-size:11.5px;line-height:1.5;color:#9AA2B2}',
+    /* 루나에게 묻기 (2026-12-22: 바로가기 아래 패널 안에 눈에 띄게) */
+    '#luna-sheet .lg-form{display:flex;flex-direction:column;gap:6px;margin:10px 0 0;padding:9px 10px 10px;border:1px solid rgba(245,226,180,.3);border-radius:14px;background:rgba(245,226,180,.055)}',
+    '#luna-sheet .lg-ask-label{display:block;margin:0;padding:0 2px;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-size:11.5px;font-weight:700;line-height:1.25;letter-spacing:.03em;color:#F2DEA9}',
+    '#luna-sheet .lg-ask-row{display:flex;align-items:center;gap:7px}',
+    '#luna-sheet .lg-form input{flex:1;min-width:0;height:42px;padding:0 14px;border:1px solid rgba(245,226,180,.3);border-radius:999px;background:rgba(5,20,20,.42);color:#F8F1E3;font-family:inherit;font-size:14px;outline:none;-webkit-appearance:none;appearance:none}',
+    '#luna-sheet .lg-form input::placeholder{color:#87948F}',
+    '#luna-sheet .lg-form input:focus{border-color:rgba(245,226,180,.78);box-shadow:0 0 0 3px rgba(245,226,180,.12)}',
+    '#luna-sheet .lg-form button{flex:none;min-width:64px;height:42px;padding:0 15px;border:0;border-radius:999px;background:linear-gradient(180deg,#F9ECCC,#D6AE68);color:#17322E;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-size:13.5px;font-weight:800;letter-spacing:.01em;cursor:pointer;-webkit-tap-highlight-color:transparent}',
     '#luna-sheet .lg-chips{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0 0}',
     '#luna-sheet .lg-chips button{padding:5px 8px;border:1px solid rgba(223,189,105,.24);border-radius:999px;background:transparent;color:#AEB5C2;font-size:11px;cursor:pointer}',
     '#luna-sheet .lg-chips button:active{border-color:rgba(223,189,105,.7);color:#F2DEA9}',
@@ -1314,6 +1317,23 @@
       '<button type="button" class="lg-item" data-act="pay"><span class="e">💳</span><span class="tx"><b>결제 수단 &amp; 주문 방법</b><i>크몽 안전결제 · 24시간 안에</i></span><span class="go">›</span></button>' +
       '<button type="button" class="lg-item" data-act="paidDone"><span class="e">🎟️</span><span class="tx"><b>이미 결제 완료했어요</b><i>코드 넣고 질문하러 가기</i></span><span class="go">›</span></button>' +
     '</div>' +
+    '<form class="lg-form" id="lg-form" autocomplete="off" aria-label="루나에게 묻기">' +
+      '<label class="lg-ask-label" for="lg-input">루나에게 묻기</label>' +
+      '<div class="lg-ask-row">' +
+        '<input id="lg-input" type="text" inputmode="text" enterkeyhint="send" autocomplete="off" placeholder="예) 오늘 운세가 궁금해요" aria-label="루나에게 묻기">' +
+        '<button type="submit">보내기</button>' +
+      '</div>' +
+    '</form>' +
+    '<p class="lg-state" id="lg-state"></p>' +
+    '<div class="lg-chips">' +
+      '<button type="button" data-q="결제 완료했어요">결제 완료</button>' +
+      '<button type="button" data-q="금액이 얼마예요?">금액</button>' +
+      '<button type="button" data-q="결제는 어떻게 해요?">결제 방법</button>' +
+      '<button type="button" data-q="몇 장 골라요?">몇 장</button>' +
+      '<button type="button" data-q="언제 받아요?">언제 와요</button>' +
+      '<button type="button" data-q="오픈하면 알려줘">오픈 알림</button>' +
+      '<button type="button" data-q="환불 되나요?">환불</button>' +
+    '</div>' +
     '<div class="lg-home" aria-label="홈센터">' +
       '<h3>🏠 홈센터</h3>' +
       '<p>말하기 방식 기본은 말풍선+음성 둘 다예요. 저를 두 번 터치하면 바로 듣고, 이름 부르면 듣기를 켜면 이름만 불러도 들어요. 4초 꾹 눌러도 이 홈센터가 열려요.</p>' +
@@ -1327,20 +1347,6 @@
     '<div class="lg-voice">' +
       '<button type="button" class="lg-mic" data-act="mic">🎙️ 음성으로 물어보기</button>' +
       '<button type="button" class="lg-snd" data-act="sound" aria-label="루나 목소리 켜기·끄기"></button>' +
-    '</div>' +
-    '<p class="lg-state" id="lg-state"></p>' +
-    '<form class="lg-form" id="lg-form" autocomplete="off">' +
-      '<input id="lg-input" type="text" inputmode="text" placeholder="예) 몇 장 골라요?" aria-label="루나에게 타로 질문">' +
-      '<button type="submit">묻기</button>' +
-    '</form>' +
-    '<div class="lg-chips">' +
-      '<button type="button" data-q="결제 완료했어요">결제 완료</button>' +
-      '<button type="button" data-q="금액이 얼마예요?">금액</button>' +
-      '<button type="button" data-q="결제는 어떻게 해요?">결제 방법</button>' +
-      '<button type="button" data-q="몇 장 골라요?">몇 장</button>' +
-      '<button type="button" data-q="언제 받아요?">언제 와요</button>' +
-      '<button type="button" data-q="오픈하면 알려줘">오픈 알림</button>' +
-      '<button type="button" data-q="환불 되나요?">환불</button>' +
     '</div>' +
     '<p class="lg-foot">저는 대파 AI 루나예요 🌙<button type="button" data-act="hide">루나 잠시 숨기기</button></p>';
   document.body.appendChild(sheet);
@@ -1415,7 +1421,7 @@
     answerEl.hidden = false;
   }
 
-  window.__lunaSay=function(text,ms){ say(text,ms||7000,true); speak(text); };
+  window.__lunaSay=function(text,ms){ if (sheetOpen) showAnswer(text); say(text,ms||7000,true); speak(text); };
   function respond(text, scrollSel, spotSel, faceName) {
     showAnswer(text, scrollSel, spotSel);
     setFace(faceName || 'think');
@@ -1981,7 +1987,9 @@
     if (!v) { inputEl.focus(); return; }
     state('"' + v + '"');
     inputEl.value = '';
+    try { inputEl.blur(); } catch (err) {}
     ask(v);
+    sheet.scrollTop = 0;
   });
 
   /* 살아 있는 공통 모델: 만세 · 손 핥기 · 하품 · 터치한 자리로 걸어가 콕 치기 */

@@ -1134,7 +1134,7 @@ mailDraft.onclick=function(){
 render();
 </script>
 <script>window.__lunaLoading=true;</script>
-<script src="luna-tarot.js?v=20261221ad-free-local" defer onload="window.__lunaLoading=false" onerror="window.__lunaLoading=false;window.__lunaLoadFailed=true"></script>
+<script src="luna-tarot.js?v=20261222ask-sheet" defer onload="window.__lunaLoading=false" onerror="window.__lunaLoading=false;window.__lunaLoadFailed=true"></script>
 <script>
 /* 카드 고르기 화면에서도 루나는 원래 크기로 화면을 돌아다닙니다.
    2026-12-21 12:44 사용자 실제 보고 수정: 오른쪽 아래 버튼 바 옆에 scale .42로
@@ -1469,7 +1469,7 @@ render();
       if(window.__lunaLoading) return;
       if(tries<3){ tries++; window.__lunaLoading=true; window.__lunaGuideLoaded=false;
         var s=document.createElement('script');
-        s.src='luna-tarot.js?v=20261221ad-free-local-'+tries;
+        s.src='luna-tarot.js?v=20261222ask-sheet-'+tries;
         s.onload=s.onerror=function(){ window.__lunaLoading=false; };
         document.body.appendChild(s);
       }
@@ -1495,6 +1495,6 @@ render();
 })();
 </script>
 <script defer src="luna-meet.js?v=20261221v-meet-dialogue"></script>
-<script defer src="luna-autoflow.js?v=20261221ad-free-local"></script>
+<script defer src="luna-autoflow.js?v=20261222ask-sheet"></script>
 <script defer src="daepa-accessibility.js?v=20261221-accessibility"></script>
 </body></html>

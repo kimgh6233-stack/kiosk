@@ -41,6 +41,7 @@ try{
 /* 1) 첫 터치 인사 뒤 먼저 말 걸기 (첫 페이지, 한 번만, 말풍선으로) */
 function greet(){
   if(greeted||isPick())return;
+  if(document.body.classList.contains('luna-open')){ later(greet,5000); return; }
   try{ if(sessionStorage.getItem('luna-greeted'))return; sessionStorage.setItem('luna-greeted','1'); }catch(e){}
   greeted=true;
   seq([
