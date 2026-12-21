@@ -22,7 +22,7 @@
           if (u.text === lastText && now - lastAt < 1200) return;
           lastText = u.text; lastAt = now;
           const v = pick(); if (v) u.voice = v;
-          u.lang = 'ko-KR'; u.pitch = 1.15; u.rate = 1.02;
+          u.lang = 'ko-KR'; u.pitch = 1.15; u.rate = 1.02; u.volume = 1;
         }
       } catch (e) {}
       orig(u);
@@ -58,7 +58,7 @@
     try {
       if (!('speechSynthesis' in window)) { go(); return; }
       speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance('네! 말씀하세요');
+      const u = new SpeechSynthesisUtterance('네! 말씀하세요'); u.volume = 1;
       u.onend = go; u.onerror = go;
       speechSynthesis.speak(u);
       setTimeout(go, 1800); // 음성이 막혀도 듣기는 시작한다

@@ -2,7 +2,7 @@
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<meta name="tarot-pick-build" content="20261221x-bgm-one-loop">
+<meta name="tarot-pick-build" content="20261221z-voice-duck">
 <title>kingcarrot타로 · 카드 고르기</title>
 <meta name="description" content="질문 하나와 카드 뒷면을 신중하게 골라, 고른 카드를 확인하고 이메일로 리딩을 받아 보세요.">
 <style>
@@ -153,8 +153,8 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
     if (audio) { try { audio.pause(); audio.removeAttribute("src"); } catch (e) {} }
     if (parentBgm) {
       try {
-        document.addEventListener("luna-speaking-start", function(){ try { parentBgm.duck(true); } catch (e) {} });
-        document.addEventListener("luna-speaking-end", function(){ try { parentBgm.duck(false); } catch (e) {} });
+        window.addEventListener("luna-speaking-start", function(){ try { parentBgm.duck(true); } catch (e) {} });
+        window.addEventListener("luna-speaking-end", function(){ try { parentBgm.duck(false); } catch (e) {} });
         var askParent = function(){
           try {
             if (parentBgm.wantsOn && parentBgm.wantsOn() && parentBgm.isPlaying && !parentBgm.isPlaying() && parentBgm.play) parentBgm.play();
@@ -168,7 +168,7 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
     return;
   }
   if (!btn || !audio) { if (btn) btn.hidden = true; return; }
-  var VOL = 0.4, DUCK = 0.28, ducked = false, fadeTimer = null, started = false;
+  var VOL = 0.22, DUCK = 0.035, ducked = false, fadeTimer = null, started = false;
   var wantOn = true;   /* 사용자가 음악을 원하는 상태: 처음엔 켜짐(첫 터치에 재생), 버튼으로 끄면 false */
   var pageActive = !document.hidden, playSeq = 0;
   var probe = document.createElement("audio");
@@ -176,7 +176,30 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
   audio.loop = false; var audio2=audio.cloneNode(); audio2.loop=false; audio2.removeAttribute("id"); document.body.appendChild(audio2); var active=audio, standby=audio2, crossTimer=null;
   /* BGM 파일은 첫 터치(사용자 제스처)가 있을 때까지 받지 않습니다. */
   audio.volume = VOL; audio2.volume = VOL;
-  function targetVol(){ return ducked ? DUCK : VOL; }
+  var bgmCtx = null, bgmGain = null;
+  function ensureGain(){
+    if (bgmGain) { try { if (bgmCtx.state === "suspended") bgmCtx.resume(); } catch (e) {} return true; }
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
+      bgmCtx = new AC(); bgmGain = bgmCtx.createGain();
+      bgmGain.gain.value = ducked ? DUCK : VOL;
+      [audio, audio2].forEach(function(a){ bgmCtx.createMediaElementSource(a).connect(bgmGain); });
+      bgmGain.connect(bgmCtx.destination);
+      if (bgmCtx.state === "suspended") bgmCtx.resume();
+      return true;
+    } catch (e) { bgmCtx = null; bgmGain = null; return false; }
+  }
+  function setGain(to, ms){
+    if (!bgmGain) return;
+    try {
+      var t = bgmCtx.currentTime, g = bgmGain.gain;
+      g.cancelScheduledValues(t); g.setValueAtTime(g.value, t);
+      g.linearRampToValueAtTime(to, t + Math.max(0.03, (ms || 250) / 1000));
+    } catch (e) {}
+  }
+  /* 아이폰은 audio.volume 조절을 무시할 수 있어 실제 음량은 WebAudio 게인으로 낮춥니다.
+     게인이 켜지면 요소 볼륨은 1(크로스페이드 비율)로 두고, 안내 음성 중에는 게인을 0.035까지 내립니다. */
+  function targetVol(){ return bgmGain ? 1 : (ducked ? DUCK : VOL); }
   function tell(kind){ try { document.dispatchEvent(new CustomEvent('bgmstate', { detail: kind })); } catch (e) {} }
   /* 실제로 소리가 나고 있는지: 멈추지 않았고 재생할 데이터가 준비된 요소만 재생 중으로 인정합니다. */
   function isPlaying(){
@@ -255,21 +278,23 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
         }
       }else if(active.ended&&standby.paused){
         /* 대기 재생기가 못 켜졌으면 끊긴 채 두지 않고 처음부터 부드럽게 다시 잇습니다. */
-        try{active.currentTime=0;active.volume=0;active.muted=false;var rp=active.play();if(rp&&rp.catch)rp.catch(function(){});fadeTo(targetVol());}catch(e){}
+        try{active.currentTime=0;active.volume=0;active.muted=false;var rp=active.play();if(rp&&rp.catch)rp.catch(function(){});fadeTo(ducked ? DUCK : VOL);}catch(e){}
       }
     },40);
   }
-  function fadeTo(to){
+  function fadeTo(to, ms){
+    setGain(to, ms);
     if (fadeTimer) clearInterval(fadeTimer);
     fadeTimer = setInterval(function(){
       if (!wantOn || !pageActive || document.hidden) { clearInterval(fadeTimer); fadeTimer = null; return; }
-      var v = active.volume, d = to - v;
-      if (Math.abs(d) < 0.02) { active.volume = to; clearInterval(fadeTimer); fadeTimer = null; return; }
+      var v = active.volume, d = (bgmGain ? 1 : to) - v;
+      if (Math.abs(d) < 0.02) { active.volume = bgmGain ? 1 : to; clearInterval(fadeTimer); fadeTimer = null; return; }
       active.volume = Math.max(0, Math.min(1, v + d * 0.25));
     }, 60);
   }
   function tryPlay(){
     if (!wantOn || !pageActive || document.hidden || !audio.paused || !audio2.paused) return;
+    ensureGain();
     ensureSource(active);
     try{standby.preload="auto";ensureSource(standby);}catch(e){}
     var seq = playSeq, current = active;
@@ -286,7 +311,7 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
           setUI();
           return;
         }
-        if (!started) { started = true; fadeTo(targetVol()); }
+        if (!started) { started = true; fadeTo(ducked ? DUCK : VOL); }
         setUI(); tell('playing');
       }, function () {
         /* 제스처로 인정되지 않았거나 데이터를 아직 못 받았으면, 다음 터치에서 다시 시도합니다. */
@@ -345,8 +370,8 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
   document.addEventListener("tarot-bgm-stop", function(){ stopMusic(false); });
   /* 2026-12-21: Chrome이 unload 리스너를 콘솔 오류로 기록하고 권장하지 않아 뺐습니다.
      pagehide·beforeunload·visibilitychange가 같은 정지를 이미 맡습니다. */
-  window.addEventListener("luna-speaking-start", function(){ ducked = true; if (wantOn && pageActive && (!audio.paused || !audio2.paused)) fadeTo(DUCK); });
-  window.addEventListener("luna-speaking-end", function(){ ducked = false; if (wantOn && pageActive && (!audio.paused || !audio2.paused)) fadeTo(VOL); });
+  window.addEventListener("luna-speaking-start", function(){ ducked = true; if (wantOn && pageActive && (!audio.paused || !audio2.paused)) fadeTo(DUCK, 80); });
+  window.addEventListener("luna-speaking-end", function(){ ducked = false; if (wantOn && pageActive && (!audio.paused || !audio2.paused)) fadeTo(VOL, 400); });
 })();
 </script>
 <main>
