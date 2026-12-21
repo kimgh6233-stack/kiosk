@@ -16,12 +16,8 @@
   document.head.appendChild(style);
   function stopSound() {
     try { speechSynthesis.cancel(); } catch (e) {}
-    document.querySelectorAll('audio').forEach(a => { try { a.pause(); a.muted = true; } catch (e) {} });
-    const btn = document.getElementById('bgmBtn');
-    if (btn) {
-      btn.setAttribute('aria-pressed','false'); btn.setAttribute('aria-label','배경 음악 켜기');
-      const tx = btn.querySelector('.bgm-tx'); if (tx) tx.textContent = '음악 켜기';
-    }
+    /* 2026-12-21: BGM 정지·버튼 표시는 index.html의 재생기 하나만 거칩니다(상태 어긋남 방지). */
+    try { document.dispatchEvent(new CustomEvent('tarot-bgm-stop')); } catch (e) {}
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden) stopSound(); });
   addEventListener('pagehide', stopSound); addEventListener('blur', stopSound);
