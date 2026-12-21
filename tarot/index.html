@@ -1925,7 +1925,7 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
   window.__lunaLoading = true;
   function loadLunaAfterFirstPaint(){
     var s = document.createElement('script');
-    s.src = 'luna-tarot.js?v=20261221j-swap-order';
+    s.src = 'luna-tarot.js?v=20261221k-paid-fourth';
     s.onload = function(){
       window.__lunaLoading = false;
       var f = document.createElement('script');
@@ -2156,7 +2156,7 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
       if(window.__lunaLoading) return; /* LTE에서 받는 중이면 같은 파일을 또 받지 않습니다 */
       if(tries<3){ tries++; window.__lunaGuideLoaded=false; window.__lunaLoading=true;
         var s=document.createElement('script');
-        s.src='luna-tarot.js?v=20261221j-swap-order';
+        s.src='luna-tarot.js?v=20261221k-paid-fourth';
         s.onload=s.onerror=function(){ window.__lunaLoading=false; };
         document.body.appendChild(s);
       }
@@ -2216,7 +2216,7 @@ body.tarot-pick-open #luna-guide,body.tarot-pick-open #luna-sheet,body.tarot-pic
     var sep=href.indexOf('?')>=0?'&':'?';
     var hash=''; var hi=href.indexOf('#');
     if(hi>=0){hash=href.slice(hi);href=href.slice(0,hi);}
-    frame.src=href+sep+'v=20261221j-swap-order'+hash;
+    frame.src=href+sep+'v=20261221k-paid-fourth'+hash;
     wrap.classList.add('open');wrap.setAttribute('aria-hidden','false');
     closeBtn.classList.add('open');
     document.body.classList.add('tarot-pick-open');
@@ -2243,7 +2243,7 @@ body.tarot-pick-open #luna-guide,body.tarot-pick-open #luna-sheet,body.tarot-pic
 </script>
 
 
-<!-- 바로가기 안내: 이미 결제했어요 항목 맨 앞 + 본문 가리지 않기 (2026-12-20) -->
+<!-- 바로가기 안내: 무료·금액·수단·이미 결제 완료 순서 + 본문 가리지 않기 (2026-12-20) -->
 <style>
 #luna-sheet{max-height:38dvh!important;width:min(88vw,360px)!important;padding:14px 16px calc(14px + env(safe-area-inset-bottom))!important;border-radius:18px 18px 0 0!important}
 #luna-sheet .lg-item{padding:10px 12px!important;font-size:14px!important;line-height:1.35!important}
@@ -2273,9 +2273,17 @@ body.luna-open #luna-guide{scale:1!important}
         btn.type='button';btn.className='lg-item';btn.setAttribute('data-act','paid');
       }
       if(btn.getAttribute('data-act')==='paid'&&btn.textContent!==PAID_LABEL)btn.textContent=PAID_LABEL;
-      var first=sheet.querySelector('.lg-item:not([data-act="paid"]):not([data-act="paidDone"])');
-      if(first&&first.parentNode){
-        if(btn.parentNode!==first.parentNode||btn.nextElementSibling!==first)first.parentNode.insertBefore(btn,first);
+      /* 2026-12-21 사용자 확정 순서: 1 무료 3장, 2 결제 금액, 3 결제 수단, 4 이미 결제 완료했어요.
+         옛 스크립트가 결제 항목을 맨 앞으로 끌어올려 순서가 안 바뀌던 원인이라,
+         정확한 순서일 때만 DOM을 건드리지 않고 틀렸을 때만 다시 정렬합니다. */
+      var list=sheet.querySelector('.lg-list');
+      if(list){
+        var order=['free','price','pay'];
+        var items=order.map(function(act){return list.querySelector('[data-act="'+act+'"]');}).filter(Boolean);
+        items.push(btn);
+        var current=Array.prototype.slice.call(list.querySelectorAll('.lg-item'));
+        var same=current.length===items.length&&current.every(function(el,i){return el===items[i];});
+        if(!same)items.forEach(function(el){list.appendChild(el);});
       }else if(!btn.parentNode){
         sheet.appendChild(btn);
       }
