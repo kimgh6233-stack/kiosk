@@ -38,6 +38,7 @@
     'html.daepa-high-contrast button,html.daepa-high-contrast input,html.daepa-high-contrast textarea,html.daepa-high-contrast .panel,html.daepa-high-contrast #luna-sheet{background:#111!important}',
     'html.daepa-high-contrast :focus-visible{outline:4px solid #FFD166!important;outline-offset:3px!important}',
     'html.daepa-reduce-motion *,html.daepa-reduce-motion *::before,html.daepa-reduce-motion *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}',
+    'body.luna-ask-open #daepa-caption,body.luna-open #daepa-caption{display:none!important}',
     '.daepa-sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}'
   ].join('\n');
   document.head.appendChild(style);
@@ -150,6 +151,8 @@
           var visBub = hit.closest && hit.closest('.lg-bubble,#bubble,#listen-state');
           if(visBub){ var br=visBub.getBoundingClientRect(), bs=getComputedStyle(visBub);
             if(br.width>1 && br.height>1 && bs.display!=='none' && bs.visibility!=='hidden' && parseFloat(bs.opacity)>0.05) return; }
+          /* 타로 루나 말풍선은 음성만 모드가 아니면 같은 글을 화면에 보여 준다. 스크롤·입력 중 잠시 숨은 것까지 자막으로 덮지 않는다. */
+          if(hit.closest && hit.closest('.lg-bubble')){ var _lg=document.getElementById('luna-guide'); if(_lg && !_lg.classList.contains('lg-voice-only')) return; }
           say(hit.textContent, /완료|확인|오류|실패|듣는 중|선택|카드/.test(hit.textContent));
         }
       });
