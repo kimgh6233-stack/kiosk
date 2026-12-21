@@ -25,9 +25,9 @@
     /* 알약은 폴더·설정 때만 숨기고 평소에는 항상 보인다 */
     #guide-pill{display:inline-flex !important;opacity:1 !important;visibility:visible !important;z-index:58 !important;pointer-events:auto !important;white-space:nowrap !important}
     body.folder-open #guide-pill,body.settings-open #guide-pill{display:none !important}
-    /* 폴더를 열면 말풍선은 숨기고 캐릭터는 작아져 가장자리로 비킨다 */
+    /* 폴더를 열면 말풍선은 숨긴다. v229: 캐릭터를 translate(-36vw,32vh)로 화면 밖에 보내던 규칙 제거.
+       폴더 화면에서는 v197부터 dc197-folder-open이 캐릭터를 숨기고, 닫으면 그대로 제자리로 돌아온다. */
     body.folder-open #bubble{opacity:0 !important;visibility:hidden !important;pointer-events:none !important}
-    body.folder-open #pet{opacity:.5 !important;pointer-events:none !important;transform:translate(-36vw,32vh) scale(.6) !important;transform-origin:50% 100% !important}
     #bubble{max-width:min(220px,calc(100vw - 28px)) !important;z-index:57 !important}
   `;
   document.head.appendChild(style);

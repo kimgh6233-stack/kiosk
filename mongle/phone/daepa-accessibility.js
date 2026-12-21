@@ -4,9 +4,12 @@
   if(window.__daepaAccessibility) return;
   window.__daepaAccessibility = true;
   var KEY = 'daepa-accessibility-v1';
-  var defaults = {largeText:false,captions:true,highContrast:false,vibration:true,reduceMotion:false,flashAlerts:true};
+  /* v229: 큰 자막 창(#daepa-caption)은 기본으로 뜨지 않는다. 대파AI 안내는 말풍선(.lg-bubble/#bubble)으로만 보이고,
+     사용자가 접근성 패널에서 '큰 자막'을 직접 켤 때(captionsOptIn)만 화면 아래 자막이 보인다. */
+  var defaults = {largeText:false,captions:false,captionsOptIn:false,highContrast:false,vibration:true,reduceMotion:false,flashAlerts:true};
   var settings = Object.assign({}, defaults);
   try { settings = Object.assign(settings, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch(e){}
+  if(settings.captions && !settings.captionsOptIn) settings.captions = false;   // 예전 기본값(captions:true)으로 저장된 값은 끈다
   if(matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches && localStorage.getItem(KEY) === null) settings.reduceMotion = true;
 
   var style = document.createElement('style');
@@ -95,13 +98,15 @@
     document.documentElement.classList.toggle('daepa-high-contrast',!!settings.highContrast);
     document.documentElement.classList.toggle('daepa-reduce-motion',!!settings.reduceMotion);
     panel.querySelectorAll('[data-daepa-a11y]').forEach(function(input){ input.checked = !!settings[input.dataset.daepaA11y]; });
-    if(!settings.captions) caption.hidden = true;
+    if(!(settings.captions && settings.captionsOptIn)) caption.hidden = true;
     if(announce) say('접근성 설정을 저장했어요.', false);
   }
   panel.addEventListener('change',function(e){
     var input = e.target.closest && e.target.closest('[data-daepa-a11y]');
     if(!input) return;
-    settings[input.dataset.daepaA11y] = input.checked; save(); apply(true); buzz(35);
+    settings[input.dataset.daepaA11y] = input.checked;
+    if(input.dataset.daepaA11y === 'captions') settings.captionsOptIn = input.checked;   // 사용자가 직접 켠 경우에만 자막 창 표시
+    save(); apply(true); buzz(35);
   });
   panel.addEventListener('click',function(e){ e.stopPropagation(); });
   function focusEl(el){ if(!el) return; try{ el.focus({preventScroll:true}); }catch(e){ try{ el.focus(); }catch(err){} } }
@@ -152,7 +157,7 @@
   document.addEventListener('keydown',function(e){ if(e.key==='Escape' && !panel.hidden){ e.stopPropagation(); togglePanel(false); } });
   window.addEventListener('storage',function(e){
     if(e.key!==KEY) return;
-    try{settings=Object.assign({},defaults,JSON.parse(e.newValue||'{}'));apply(false);}catch(err){}
+    try{settings=Object.assign({},defaults,JSON.parse(e.newValue||'{}'));if(settings.captions && !settings.captionsOptIn) settings.captions=false;apply(false);}catch(err){}
   });
 
   var captionTimer = 0, lastText = '', lastAt = 0;
@@ -168,7 +173,7 @@
     if(text === lastText && now - lastAt < 1800) return;
     lastText = text; lastAt = now;
     live.textContent = ''; setTimeout(function(){live.textContent=text;},30);
-    if(settings.captions){
+    if(settings.captions && settings.captionsOptIn){
       caption.textContent = text; caption.hidden = false;
       clearTimeout(captionTimer);
       captionTimer = setTimeout(function(){caption.hidden=true;}, Math.max(4500, Math.min(12000, text.length*180)));

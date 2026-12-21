@@ -33,31 +33,16 @@
         el.textContent='금융·전화 앱은 제가 열지 않아요. 아이콘을 직접 눌러 주세요.';
       }
     });
-    // 알약 문구·위치 보장
     const pill=document.getElementById('guide-pill');
     const folder=document.querySelector('.folder-open,[data-folder-open="true"]');
+    // 알약 위치 보정은 v229(fix229)가 하나로 맡는다. 여기서 position:fixed/left:50%/transform !important를
+    // 넣으면 transform으로 발 밑을 따라가던 알약이 화면 아래에 따로 붙어 버린다.
     if(pill && !folder){
       if(!/바로가기, 텍스트로 말하기/.test(pill.textContent||'')) pill.textContent='바로가기, 텍스트로 말하기';
-      const r=pill.getBoundingClientRect();
-      if(r.width && (r.bottom>innerHeight-4 || r.top<0 || r.left<0 || r.right>innerWidth)){
-        pill.style.setProperty('position','fixed','important');
-        pill.style.setProperty('left','50%','important');
-        pill.style.setProperty('transform','translateX(-50%)','important');
-        pill.style.setProperty('bottom','calc(12px + env(safe-area-inset-bottom))','important');
-        pill.style.setProperty('top','auto','important');
-        pill.style.setProperty('z-index','9999','important');
-      }
-      pill.style.visibility='visible';
     }
-    // 캐릭터가 화면 밖으로 나가면 안쪽으로
-    const pet=document.getElementById('pet');
-    if(pet){
-      const r=pet.getBoundingClientRect();
-      if(r.width && (r.right<8||r.left>innerWidth-8||r.bottom<8||r.top>innerHeight-8)){
-        pet.style.setProperty('left',Math.max(8,innerWidth-r.width-12)+'px','important');
-        pet.style.setProperty('top',Math.max(8,innerHeight-r.height-76)+'px','important');
-      }
-    }
+    // v229: 캐릭터가 화면 밖으로 나갔다고 #pet에 left/top !important를 넣던 보정 제거.
+    // #pet은 position:relative라 그 오프셋이 그대로 남아, 폴더를 닫아도 캐릭터가 화면 밖에 머물렀다.
+    // 캐릭터 자리는 app.js의 transform과 fix229의 복귀 보정 하나만 쓴다.
     // 말풍선이 알약을 가리면 위로
     const bub=document.getElementById('bubble');
     if(bub && pill && bub.offsetParent!==null){
