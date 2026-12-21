@@ -1,3 +1,5 @@
+// v223: 입력 카드가 열린 typing·keyboard 상태에서도 말풍선 compact를 적용해
+// 계획 말풍선이 메모·설정 아이콘을 크게 가리지 않게 한다(피클 2026-12-21 관찰).
 // v220: 말풍선이 아이콘을 가리는 정도와 긴 계획 말풍선 잘림을 줄인다.
 // 2026-12-20 브라우저 확인에서 말풍선이 폴더·메모·설정 아이콘을 가리고,
 // 긴 계획 응답 아래쪽이 잘려 스크롤바가 보였다. 위치를 강제로 옮기면
@@ -48,9 +50,7 @@
       || bubble.classList.contains('has-field')
       || bubble.classList.contains('counting')
       || body.classList.contains('settings-open')
-      || body.classList.contains('folder-open')
-      || body.classList.contains('typing')
-      || body.classList.contains('keyboard-open');
+      || body.classList.contains('folder-open');
     if (skip) {
       if (compact) { bubble.classList.remove('dc220-compact'); compact = false; }
       return;
@@ -67,5 +67,5 @@
   }
 
   setInterval(tick, 300);
-  window.__daepaBubbleGuard = { overlapRatio, maxIconOverlap, version: 220 };
+  window.__daepaBubbleGuard = { overlapRatio, maxIconOverlap, version: 223 };
 })();
