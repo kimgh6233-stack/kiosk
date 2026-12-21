@@ -1,7 +1,7 @@
 {
-  "versionCode": 148,
-  "versionName": "5.08",
-  "notes": "동치미 5.08: 타로 웹사이트에서 루나를 만나면 무파가 자기 자리에서 옆으로 가 인사하고 얘기 나눠요. 사용자가 만지면 바로 멈추고 터치한 곳을 우선해요.",
+  "versionCode": 149,
+  "versionName": "5.09",
+  "notes": "동치미 5.09: 홈·앱서랍에서 아이콘·폴더를 누르면 무파가 그 옆으로 가요. 아이콘을 가리지 않게 비켜 서요.",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "fb047e9b8c9f6e50f3a73f23554c79a034927eb0a54f3fcb4a45f08a0612938c"
+  "sha256": "3e818593e74ceee747252b57d929a51ee41176ab145764236784d007c57bce3a"
 }
