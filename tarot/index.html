@@ -2204,7 +2204,7 @@ body.tarot-pick-open{overflow:hidden}
 body.tarot-pick-open #luna-guide,body.tarot-pick-open #luna-sheet,body.tarot-pick-open #luna-ask{display:none!important}
 </style>
 <div id="tarot-merged-pick" aria-hidden="true"><iframe id="tarot-merged-frame" title="카드 고르기"></iframe></div>
-<button type="button" id="tarot-merged-close">← 첫 페이지로 돌아가기</button>
+<button type="button" id="tarot-merged-close" data-luna="off">← 첫 페이지로 돌아가기</button>
 <script>
 (function(){
   var wrap=document.getElementById('tarot-merged-pick');
@@ -2232,7 +2232,7 @@ body.tarot-pick-open #luna-guide,body.tarot-pick-open #luna-sheet,body.tarot-pic
   closeBtn.addEventListener('click',function(){closePick();try{history.pushState({},'',location.pathname+location.search);}catch(e){}});
   addEventListener('popstate',function(){if(wrap.classList.contains('open'))closePick();});
   var q=new URLSearchParams(location.search);
-  if(q.get('code')){openPick('pick.html?entry=code&code='+encodeURIComponent(q.get('code'))+'#pick');}
+  if(q.get('code')){var _pl=q.get('plan');openPick('pick.html?entry=code&code='+encodeURIComponent(q.get('code'))+((_pl==='1'||_pl==='3'||_pl==='5')?'&plan='+_pl:'')+'#pick');}
   else if(location.hash==='#pick'){openPick('pick.html?entry=code#pick');}
 })();
 </script>
