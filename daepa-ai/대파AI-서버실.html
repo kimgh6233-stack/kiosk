@@ -213,7 +213,7 @@
           <li><b>연속 클릭 대기열</b>: 카드를 1·2·3번 빠르게 눌러도 <b>누른 순서 그대로</b> 0.26초 콕으로 차례로 열림</li>
           <li><b>가림 방지</b>: 카드·입력창·리딩 결과 글 위로 올라가지 않고 아래쪽 가장자리 상주(open→peek→tuck)</li>
           <li><b>완료 후 동선</b>: [새 질문으로 다시 보기] · 결과 카드 PNG 저장 · 공유(링크 복사) · 크몽 1:1 리딩</li>
-          <li><b>990726 코드 · 이메일 자동 발송</b>: Apps Script가 코드 확인 후 리딩 메일 발송, 메일 하단에 <b>웹으로 다시 가기</b> 링크</li>
+          <li><b>1회용 코드 · 이메일 자동 발송</b>: Apps Script가 코드 확인 후 리딩 메일 발송, 메일 하단에 <b>웹으로 다시 가기</b> 링크</li>
         </ul>
         <div class="blinks">
           <a href="https://kingcarrot.pages.dev/tarot/" target="_blank" rel="noopener">타로 웹</a>
@@ -232,7 +232,7 @@
           <tr><td><b>연속 클릭 · 지시 대기열(FIFO)</b></td><td class="st">적용</td><td>타로 웹 루나 · 웹 대파AI 게이트</td><td>빠르게 3번 누르면 <code>다음 예약 2건 · 전체 취소</code> 배지 → 순서대로 자동 실행</td></tr>
           <tr><td><b>본문·카드 가림 방지</b></td><td class="st">적용</td><td>타로 카드 고르기(pick) · 타로 웹(index)</td><td>카드·입력창·리딩 결과 글을 가리지 않고 아래쪽 가장자리 상주</td></tr>
           <tr><td><b>목소리 통일(17살 목소리)</b></td><td class="st">적용</td><td>대파 AI 엔진 · 루나 · 동치미</td><td>글자와 100% 같은 녹음 대사만 재생 · 기기 기계음 TTS 없음</td></tr>
-          <tr><td><b>990726 코드 · 이메일 자동 발송</b></td><td class="st">적용</td><td>타로 카드 고르기 · Apps Script 웹앱</td><td>코드 확인 → 리딩 생성 → MailApp 발송(1회용 코드, 990726은 관리자 반복 코드)</td></tr>
+          <tr><td><b>1회용 코드 · 이메일 자동 발송</b></td><td class="st">적용</td><td>타로 카드 고르기 · Apps Script 웹앱</td><td>코드 확인 → 리딩 생성 → MailApp 발송(1회용 코드 1건씩 사용, 관리자 반복 코드는 2026-12-22 비활성화)</td></tr>
           <tr><td><b>메일 하단 웹으로 다시 가기 링크</b></td><td class="st wait">소스 반영 · Apps Script 재배포 필요</td><td><code>work/tarot_mail/Code.gs</code>(사본) · <code>pick.html</code></td><td>Apps Script 편집기에 붙여넣고 배포하면 새 메일부터 적용</td></tr>
         </tbody>
       </table>

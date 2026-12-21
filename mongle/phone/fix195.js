@@ -34,7 +34,7 @@
 
   const badge = document.createElement('div');
   badge.id = 'dongchimi-ver';
-  badge.textContent = 'v195';
+  badge.textContent = 'v' + (window.__DONGCHIMI_VERSION__ || 228);
   document.body.appendChild(badge);
 
   const overlap = (a, b) => a.width && b.width && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;

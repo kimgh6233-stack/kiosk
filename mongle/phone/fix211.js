@@ -53,9 +53,9 @@
       b.style.cssText = 'position:fixed;top:8px;right:10px;z-index:10005;font-size:11px;opacity:.55;pointer-events:none';
       document.body.appendChild(b);
     }
-    if (b.textContent !== 'v211') b.textContent = 'v211';
+    if (b.textContent !== ('v' + (window.__DONGCHIMI_VERSION__ || 228))) b.textContent = 'v' + (window.__DONGCHIMI_VERSION__ || 228);
     const v = document.getElementById('ver');
-    if (v && v.textContent !== 'v211') v.textContent = 'v211';
+    if (v && v.textContent !== ('v' + (window.__DONGCHIMI_VERSION__ || 228))) v.textContent = 'v' + (window.__DONGCHIMI_VERSION__ || 228);
   }
 
   const visible = (el) => {

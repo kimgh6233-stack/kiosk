@@ -87,14 +87,14 @@
   function badge() {
     const b = document.getElementById('dc-version-badge');
     if (b) {
-      if (b.textContent !== 'v214') b.textContent = 'v214';
+      if (b.textContent !== ('v' + (window.__DONGCHIMI_VERSION__ || 228))) b.textContent = 'v' + (window.__DONGCHIMI_VERSION__ || 228);
       b.style.setProperty('display', 'block', 'important');
       b.style.setProperty('visibility', 'visible', 'important');
       b.style.setProperty('opacity', '1', 'important');
     }
     for (const id of ['ver-badge', 'ver']) {
       const v = document.getElementById(id);
-      if (v && v.textContent !== 'v214') v.textContent = 'v214';
+      if (v && v.textContent !== ('v' + (window.__DONGCHIMI_VERSION__ || 228))) v.textContent = 'v' + (window.__DONGCHIMI_VERSION__ || 228);
     }
   }
 

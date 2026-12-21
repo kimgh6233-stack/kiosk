@@ -23,6 +23,8 @@
     '.daepa-a11y-row span{font-weight:700}.daepa-a11y-row small{display:block;font-weight:400;color:#D8D2C2}',
     '.daepa-a11y-row input{flex:0 0 auto;width:30px;height:30px;accent-color:#E2C285}',
     '#daepa-caption{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2147482999;width:min(680px,calc(100vw - 24px));padding:12px 16px;border-radius:14px;border:2px solid rgba(245,226,180,.9);background:rgba(0,0,0,.88);color:#fff;font:700 clamp(18px,4.8vw,26px)/1.45 system-ui,-apple-system,sans-serif;text-align:center;pointer-events:none;box-shadow:0 10px 30px rgba(0,0,0,.4)}',
+    /* v228(mobile): 자막 바는 화면 맨 아래 오른쪽의 작은 자막 칸(접근성 버튼 옆)에 붙여 카드·루나·입력칸을 덮지 않는다. */
+    '@media(max-width:759px){#daepa-caption{left:calc(130px + env(safe-area-inset-left));right:8px;bottom:calc(8px + env(safe-area-inset-bottom));transform:none;width:auto;padding:6px 10px;border-width:1.5px;border-radius:12px;font:700 clamp(13px,3.7vw,18px)/1.35 system-ui,-apple-system,sans-serif;text-align:center;max-height:120px;overflow:hidden}}',
     '#daepa-caption[hidden]{display:none!important}',
     '#daepa-flash{position:fixed;inset:0;z-index:2147482998;pointer-events:none;border:6px solid transparent;box-sizing:border-box}',
     '#daepa-flash.on{border-color:#FFD166;transition:border-color .18s ease-out}',
@@ -143,7 +145,13 @@
         if(!node || node.closest('#daepa-a11y-panel,#daepa-caption')) return;
         labelControls(node);
         var hit = node.closest && node.closest(selectors);
-        if(hit && hit.textContent.trim()) say(hit.textContent, /완료|확인|오류|실패|듣는 중|선택|카드/.test(hit.textContent));
+        if(hit && hit.textContent.trim()){
+          /* v228: 같은 글이 화면 말풍선(.lg-bubble, #bubble)에 이미 보이면 큰 자막으로 한 번 더 덮지 않는다. 말풍선이 숨겨진(음성만) 때만 자막이 대신 보인다. */
+          var visBub = hit.closest && hit.closest('.lg-bubble,#bubble,#listen-state');
+          if(visBub){ var br=visBub.getBoundingClientRect(), bs=getComputedStyle(visBub);
+            if(br.width>1 && br.height>1 && bs.display!=='none' && bs.visibility!=='hidden' && parseFloat(bs.opacity)>0.05) return; }
+          say(hit.textContent, /완료|확인|오류|실패|듣는 중|선택|카드/.test(hit.textContent));
+        }
       });
     });
     observer.observe(document.body,{subtree:true,childList:true,characterData:true});
@@ -152,7 +160,7 @@
       if(!el || el.id==='daepa-a11y-btn') return;
       buzz(20);
       var label=el.getAttribute('aria-label') || el.textContent.replace(/\s+/g,' ').trim();
-      if(label && /카드|결제|이메일|질문|코드|음악|홈센터|바로가기/.test(label)) say(label, /카드|결제|이메일/.test(label));
+      if(label && /카드|결제|이메일|질문|코드/.test(label)) say(label, /카드|결제|이메일/.test(label));
     },true);
     window.addEventListener('luna-speaking-start',function(){ buzz(45); flashAlert(); });
     window.addEventListener('luna-speaking-end',function(){ buzz(25); });

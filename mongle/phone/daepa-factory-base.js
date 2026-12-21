@@ -25,7 +25,7 @@
   const badge = () => {
     ['ver-badge', 'ver'].forEach((id) => {
       const el = document.getElementById(id);
-      if (el && document.getElementById('pet')) el.textContent = 'v206';
+      if (el && document.getElementById('pet')) el.textContent = 'v' + (window.__DONGCHIMI_VERSION__ || 228);
     });
   };
   badge();

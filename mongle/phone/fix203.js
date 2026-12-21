@@ -12,7 +12,7 @@
     #guide-pill{visibility:visible}
   `;
   document.head.appendChild(style);
-  function badge(){ const b=document.getElementById('ver-badge'); if(b) b.textContent='v203'; const v=document.getElementById('ver'); if(v) v.textContent='v203'; }
+  function badge(){ const l='v'+(window.__DONGCHIMI_VERSION__||228); const b=document.getElementById('ver-badge'); if(b) b.textContent=l; const v=document.getElementById('ver'); if(v) v.textContent=l; }
   badge(); setInterval(badge, 1000);
   let voice=null;
   function pick(){ try{ const vs=speechSynthesis.getVoices()||[]; const ko=vs.filter(v=>/^ko/i.test(v.lang||'')); voice=ko.find(v=>/yuna|sora|seoyeon|female|여성/i.test(v.name))||ko[0]||voice; }catch(e){} return voice; }

@@ -15,7 +15,7 @@
     input,textarea,select{font-size:16px !important}
   `;
   document.head.appendChild(style);
-  const badge=()=>{['ver-badge','ver'].forEach(id=>{const b=document.getElementById(id);if(b)b.textContent='v204';});};
+  const badge=()=>{const l='v'+(window.__DONGCHIMI_VERSION__||228);['ver-badge','ver'].forEach(id=>{const b=document.getElementById(id);if(b)b.textContent=l;});};
   badge(); setInterval(badge,1000);
   function stopSound(){
     try{speechSynthesis.cancel();}catch(e){}

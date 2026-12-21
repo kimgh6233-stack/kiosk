@@ -18,7 +18,7 @@
       el.style.cssText = 'position:fixed;top:calc(env(safe-area-inset-top,0px) + 6px);right:8px;z-index:2147483000;font:700 11px system-ui;color:#fff;background:rgba(0,0,0,.45);border-radius:999px;padding:2px 7px;pointer-events:none';
       document.body.appendChild(el);
     }
-    el.textContent = 'v210';
+    el.textContent = 'v' + (window.__DONGCHIMI_VERSION__ || 228);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ensureVersion); else ensureVersion();
 })();

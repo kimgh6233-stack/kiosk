@@ -75,10 +75,10 @@
       b.style.cssText = 'position:fixed;top:calc(env(safe-area-inset-top,0px) + 6px);right:8px;z-index:2147483000;font:700 11px system-ui;color:#fff;background:rgba(0,0,0,.45);border-radius:999px;padding:2px 7px;pointer-events:none';
       document.body.appendChild(b);
     }
-    if (b && b.textContent !== 'v212') b.textContent = 'v212';
+    if (b && b.textContent !== ('v' + (window.__DONGCHIMI_VERSION__ || 228))) b.textContent = 'v' + (window.__DONGCHIMI_VERSION__ || 228);
     for (const id of ['ver-badge', 'ver']) {
       const v = document.getElementById(id);
-      if (v && v.textContent !== 'v212') v.textContent = 'v212';
+      if (v && v.textContent !== ('v' + (window.__DONGCHIMI_VERSION__ || 228))) v.textContent = 'v' + (window.__DONGCHIMI_VERSION__ || 228);
     }
   }
 

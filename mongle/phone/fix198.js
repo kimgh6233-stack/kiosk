@@ -46,9 +46,9 @@
       b.style.cssText = 'position:fixed;top:8px;right:10px;z-index:9999;font-size:11px;opacity:.55;pointer-events:none';
       document.body.appendChild(b);
     }
-    b.textContent = 'v198';
+    b.textContent = 'v' + (window.__DONGCHIMI_VERSION__ || 228);
     const v = document.getElementById('ver');
-    if (v) v.textContent = 'v198';
+    if (v) v.textContent = 'v' + (window.__DONGCHIMI_VERSION__ || 228);
   }
 
   function limitNote() {

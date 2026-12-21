@@ -81,10 +81,10 @@
   // ---- 버전 표시: 정적 배지를 확인만 하고, 옛 배지 문구는 v213으로 맞춘다 ----
   function badge() {
     const b = document.getElementById('dc-version-badge');
-    if (b && b.textContent !== 'v213') b.textContent = 'v213';
+    if (b && b.textContent !== ('v' + (window.__DONGCHIMI_VERSION__ || 228))) b.textContent = 'v' + (window.__DONGCHIMI_VERSION__ || 228);
     for (const id of ['ver-badge', 'ver']) {
       const v = document.getElementById(id);
-      if (v && v.textContent !== 'v213') v.textContent = 'v213';
+      if (v && v.textContent !== ('v' + (window.__DONGCHIMI_VERSION__ || 228))) v.textContent = 'v' + (window.__DONGCHIMI_VERSION__ || 228);
     }
   }
 

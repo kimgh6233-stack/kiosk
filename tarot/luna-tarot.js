@@ -160,8 +160,8 @@
     '@keyframes lg-crouch{0%{transform:translateY(0) scale(1,1)}55%{transform:translateY(7px) scale(1.04,.9)}100%{transform:translateY(2px) scale(1.01,.97)}}',
     '#luna-guide.lg-rise .lg-pet{animation:lg-rise .4s ease-out}',
     '@keyframes lg-rise{0%{transform:translateY(6px) scale(1.03,.92)}60%{transform:translateY(-3px) scale(.98,1.03)}100%{transform:translateY(0) scale(1,1)}}',
-    '#luna-guide.lg-quad-mode .lg-bubble{bottom:124px}',
-    '#luna-guide.lg-quad-mode .lg-tail{bottom:119px}',
+    '#luna-guide.lg-quad-mode .lg-bubble{bottom:169px}',
+    '#luna-guide.lg-quad-mode .lg-tail{bottom:164px}',
     '#luna-guide .lg-pet{transform-origin:50% 94%}',
     '#luna-guide .lg-pet img{transition:opacity .16s ease-out}',
     '@keyframes lg-breathe{0%,100%{transform:translateY(0) scale(1,1)}50%{transform:translateY(-3px) scale(1.015,.985)}}',
@@ -211,13 +211,13 @@
     '#luna-guide.lg-sparkle .lg-spark::after{transform:rotate(90deg)}',
     '@keyframes lg-spark{0%{opacity:0;transform:scale(.4)}30%{opacity:1}100%{opacity:0;transform:scale(1.9)}}',
     /* 말풍선 */
-    '#luna-guide .lg-bubble{position:absolute;left:50%;bottom:120px;width:max-content;max-width:min(56vw,208px);padding:7px 10px;border:1px solid rgba(223,189,105,.55);border-radius:14px;background:rgba(18, 42, 34, .95);color:#f3e7cf;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-size:12px;line-height:1.5;letter-spacing:0;opacity:1;transform:translateX(calc(-50% + var(--lg-bub-dx,0px)));transition:opacity .25s ease-out,transform .25s ease-out;pointer-events:auto;cursor:pointer;text-align:left;white-space:normal;word-break:keep-all;box-shadow:0 14px 30px -18px #000}',
+    '#luna-guide .lg-bubble{position:absolute;left:50%;bottom:165px;width:max-content;max-width:min(56vw,208px);padding:7px 10px;border:1px solid rgba(223,189,105,.55);border-radius:14px;background:rgba(18, 42, 34, .95);color:#f3e7cf;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-size:12px;line-height:1.5;letter-spacing:0;opacity:1;transform:translateX(calc(-50% + var(--lg-bub-dx,0px)));transition:opacity .25s ease-out,transform .25s ease-out;pointer-events:auto;cursor:pointer;text-align:left;white-space:normal;word-break:keep-all;box-shadow:0 14px 30px -18px #000}',
     '#luna-guide.lg-say .lg-bubble{opacity:1;transform:translateX(calc(-50% + var(--lg-bub-dx,0px)))}',
-    '#luna-guide .lg-tail{position:absolute;z-index:2;left:50%;bottom:115px;width:10px;height:10px;background:rgba(18, 42, 34, .95);border-right:1px solid rgba(223,189,105,.55);border-bottom:1px solid rgba(223,189,105,.55);transform:translate(calc(-50% + var(--lg-bub-dx,0px)),0) rotate(45deg);pointer-events:none;opacity:1;visibility:visible;transition:opacity .2s ease-out,visibility 0s linear 0s}',
+    '#luna-guide .lg-tail{position:absolute;z-index:2;left:50%;bottom:160px;width:10px;height:10px;background:rgba(18, 42, 34, .95);border-right:1px solid rgba(223,189,105,.55);border-bottom:1px solid rgba(223,189,105,.55);transform:translate(calc(-50% + var(--lg-bub-dx,0px)),0) rotate(45deg);pointer-events:none;opacity:1;visibility:visible;transition:opacity .2s ease-out,visibility 0s linear 0s}',
     /* 말풍선이 숨겨질 때(스크롤 중 luna-quiet · 표시 숨김)는 꼬리도 함께 사라지게 해 머리 위에 마름모만 남지 않게 합니다. */
     '#luna-guide.luna-quiet .lg-tail,#luna-guide .lg-tail.lg-tail-off{opacity:0;visibility:hidden;transition:opacity .2s ease-out,visibility 0s linear .2s}',
     /* 루나 몸 중심 아래에 바짝 붙는 바로가기 알약 */
-    '#luna-guide .lg-pill{position:absolute;z-index:4;left:50%;bottom:1px;transform:translateX(calc(-50% + var(--lg-pill-shift,0px)));width:max-content;max-width:calc(100vw - 16px);padding:5px 11px;border:1px solid rgba(223,189,105,.55);border-radius:999px;background:rgba(18, 42, 34, .95);color:#f3e7cf;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-size:11.5px;line-height:1.35;letter-spacing:0;white-space:nowrap;pointer-events:auto;cursor:pointer;box-shadow:0 10px 24px -14px #000;-webkit-tap-highlight-color:transparent}',
+    '#luna-guide .lg-pill{position:absolute;z-index:4;left:50%;bottom:-5px;transform:translateX(calc(-50% + var(--lg-pill-shift,0px)));width:max-content;max-width:calc(100vw - 16px);padding:5px 11px;border:1px solid rgba(223,189,105,.55);border-radius:999px;background:rgba(18, 42, 34, .95);color:#f3e7cf;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-size:11.5px;line-height:1.35;letter-spacing:0;white-space:nowrap;pointer-events:auto;cursor:pointer;box-shadow:0 10px 24px -14px #000;-webkit-tap-highlight-color:transparent}',
     '#luna-guide .lg-pill:active{border-color:rgba(223,189,105,.85);color:#F2DEA9}',
     /* v20261220c: 연속 클릭 순서 대기열 배지 ("다음 예약 N건 · 전체 취소") */
     '#luna-guide .lg-q{position:absolute;z-index:6;left:50%;bottom:-26px;transform:translateX(calc(-50% + var(--lg-pill-shift,0px)));width:max-content;max-width:calc(100vw - 16px);padding:6px 12px;border:1px solid rgba(223,189,105,.85);border-radius:999px;background:#1E3B33;color:#FFE9B5;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-size:11.5px;font-weight:700;line-height:1.25;letter-spacing:0;white-space:nowrap;pointer-events:auto;cursor:pointer;box-shadow:0 8px 20px -10px #000;-webkit-tap-highlight-color:transparent}',
@@ -278,7 +278,7 @@
     '@keyframes lunaSpot{0%{box-shadow:0 0 0 0 rgba(223,189,105,.42)}100%{box-shadow:0 0 0 18px rgba(223,189,105,0)}}',
     '.lg-ripple{position:fixed;z-index:99989;width:18px;height:18px;margin:-9px 0 0 -9px;border:2px solid rgba(216,178,106,.95);border-radius:50%;pointer-events:none;animation:lg-ripple .5s ease-out forwards}',
     '@keyframes lg-ripple{from{transform:scale(.4);opacity:1}to{transform:scale(2.6);opacity:0}}',
-    '@media(max-width:759px){#luna-guide{right:4px;bottom:calc(54px + env(safe-area-inset-bottom));width:168px;height:168px}#luna-guide .lg-pet{left:50%;margin-left:-48px;right:auto;bottom:0;width:96px;height:100%}#luna-guide .lg-pet img{left:50%;right:auto;margin-left:-68px;width:136px;max-width:none;height:133px}#luna-guide .lg-bubble{bottom:113px;max-width:min(54vw,196px)}#luna-guide .lg-tail{bottom:108px}#luna-guide .lg-gait{width:107px;height:107px;margin-left:-53.5px;bottom:41.7px}#luna-guide.lg-quad-mode .lg-bubble{bottom:118px}#luna-guide.lg-quad-mode .lg-tail{bottom:113px}}',
+    '@media(max-width:759px){#luna-guide{right:4px;bottom:calc(86px + env(safe-area-inset-bottom));width:168px;height:168px}#luna-guide .lg-pet{left:50%;margin-left:-48px;right:auto;bottom:0;width:96px;height:100%}#luna-guide .lg-pet img{left:50%;right:auto;margin-left:-68px;width:136px;max-width:none;height:133px}#luna-guide .lg-bubble{bottom:158px;max-width:min(54vw,196px)}#luna-guide .lg-tail{bottom:153px}#luna-guide .lg-gait{width:107px;height:107px;margin-left:-53.5px;bottom:41.7px}#luna-guide.lg-quad-mode .lg-bubble{bottom:163px}#luna-guide.lg-quad-mode .lg-tail{bottom:158px}}',
     /* 루나가 커진 만큼 모바일 하단 스크롤 문구가 캐릭터 뒤로 숨지 않게 오른쪽 여백 확보 */
     '@media(max-width:480px){.hero-foot{padding:0 214px 0 12px}}',
     /* 생활 리듬 (2026-12-18): 쓰담 하트 · 밥 주기 · 앉아서 쉬기 · 오늘의 한마디 */
@@ -302,6 +302,18 @@
     '#luna-guide .lg-bowl{position:absolute;z-index:4;left:50%;bottom:30px;font-size:22px;line-height:1;opacity:0;pointer-events:none;transform:translateX(-50%);text-shadow:0 2px 3px rgba(0,0,0,.45)}',
     '#luna-guide.lg-eat .lg-bowl{animation:lg-bowl 3.6s cubic-bezier(.3,.7,.4,1) forwards}',
     '@keyframes lg-bowl{0%{opacity:0;transform:translate(-50%,12px) scale(.55)}14%{opacity:1;transform:translate(-50%,0) scale(1.08)}28%{transform:translate(-50%,-1px) scale(1)}56%{opacity:1;transform:translate(-50%,0) scale(.74)}80%{opacity:.8;transform:translate(-50%,-1px) scale(.42)}100%{opacity:0;transform:translate(-50%,-8px) scale(.16)}}',
+    /* 2026-12-22: 알약을 누르면 큰 홈센터 패널 대신 이 작은 입력 카드만 열린다. */
+    '#luna-ask{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:99993;display:none;align-items:center;gap:8px;max-width:420px;margin:0 auto;padding:8px;border:1px solid rgba(223,189,105,.55);border-radius:18px;background:rgba(18,42,34,.97);box-shadow:0 14px 34px -14px #000;font-family:Pretendard,-apple-system,"Apple SD Gothic Neo",sans-serif}',
+    '#luna-ask.open{display:flex}',
+    '#luna-ask input{flex:1;min-width:0;height:46px;padding:0 14px;border:1px solid rgba(245,226,180,.4);border-radius:14px;background:rgba(5,20,20,.62);color:#F8F1E3;font:inherit;font-size:15px;outline:none}',
+    '#luna-ask input::placeholder{color:#93A099}',
+    '#luna-ask input:focus{border-color:rgba(223,189,105,.85)}',
+    '#luna-ask button{flex:none;height:46px;padding:0 14px;border:0;border-radius:14px;font:700 14px/1 Pretendard,-apple-system,"Apple SD Gothic Neo",sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent}',
+    '#luna-ask .lg-ask-send{background:linear-gradient(168deg,#F5E2B4,#C89248);color:#17322E;font-weight:800}',
+    '#luna-ask .lg-ask-x{background:rgba(255,255,255,.08);color:#F0ECE1;padding:0 12px}',
+    'body.luna-ask-open #luna-guide .lg-bubble,body.luna-ask-open #luna-guide .lg-tail{opacity:0!important;visibility:hidden!important}',
+    'body.luna-kb #luna-ask{bottom:calc(var(--lg-kb,0px) + 12px)!important}',
+    '@media(max-width:759px){#luna-ask{gap:6px;padding:6px}#luna-ask input{height:44px;font-size:15px}#luna-ask button{height:44px;padding:0 11px}body.luna-ask-nobar #luna-ask{left:calc(130px + env(safe-area-inset-left))}}',
     '@media(prefers-reduced-motion:reduce){#luna-sheet{transition:none}.luna-spot{animation:none}}'
   ].join('\n');
 
@@ -1345,6 +1357,44 @@
     '<p class="lg-foot">저는 대파 AI 루나예요 🌙<button type="button" data-act="hide">루나 잠시 숨기기</button></p>';
   document.body.appendChild(sheet);
 
+  /* 2026-12-22: 알약(바로가기)을 누르면 여는 작은 입력 카드. 큰 홈센터 패널(#luna-sheet)은 그대로 둔다. */
+  var askCard = document.createElement('form');
+  askCard.id = 'luna-ask'; askCard.setAttribute('autocomplete', 'off'); askCard.setAttribute('aria-label', '루나에게 타로 질문');
+  askCard.innerHTML =
+    '<input id="luna-ask-input" type="text" inputmode="text" enterkeyhint="send" autocomplete="off" placeholder="루나에게 묻기" aria-label="루나에게 타로 질문">' +
+    '<button type="submit" class="lg-ask-send">보내기</button>' +
+    '<button type="button" class="lg-ask-x" aria-label="입력 카드 닫기">✕</button>';
+  document.body.appendChild(askCard);
+  var askInput = askCard.querySelector('#luna-ask-input');
+  var askOpen = false;
+  function openAsk() {
+    if (sheetOpen) closeSheet();
+    askOpen = true; askCard.classList.add('open'); document.body.classList.add('luna-ask-open');
+    var bh = 0;
+    try {
+      var bar = document.querySelector('.bar');
+      if (bar) { var brc = bar.getBoundingClientRect(); if (brc.height > 0 && brc.bottom > window.innerHeight - 160 && brc.top < window.innerHeight) bh = Math.round(brc.height); }
+    } catch (e) {}
+    askCard.style.bottom = 'calc(env(safe-area-inset-bottom, 0px) + ' + (bh ? bh + 8 : 12) + 'px)';
+    document.body.classList.toggle('luna-ask-nobar', !bh);
+    try { askInput.focus({ preventScroll: true }); } catch (e) { askInput.focus(); }
+  }
+  function closeAsk() {
+    if (!askOpen) return;
+    askOpen = false; askCard.classList.remove('open'); document.body.classList.remove('luna-ask-open','luna-ask-nobar');
+    askInput.blur();
+  }
+  askCard.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var v = askInput.value.trim();
+    if (!v) { askInput.focus(); return; }
+    askInput.value = '';
+    closeAsk();
+    ask(v);
+  });
+  askCard.querySelector('.lg-ask-x').addEventListener('click', function () { closeAsk(); });
+  if (window.visualViewport) { window.visualViewport.addEventListener('resize', syncViewport); }
+
   var answerEl = sheet.querySelector('#lg-answer');
   var stateEl = sheet.querySelector('#lg-state');
   var inputEl = sheet.querySelector('#lg-input');
@@ -1381,6 +1431,7 @@
   function state(t) { stateEl.textContent = t || ''; }
 
   function openSheet() {
+    if (askOpen) closeAsk();
     sheetOpen = true;
     stopActiveMotion();
     document.body.classList.add('luna-open');
@@ -1854,7 +1905,7 @@
   /* 두 번째 터치의 click 을 막으면 두 번 터치 듣기가 동작하지 않으므로 막지 않습니다.
      확대 방지는 touch-action:manipulation 과 viewport 설정이 맡습니다. */
   var petTapN = 0, petTapTimer = null;
-  pill.addEventListener('click', function () { if (sheetOpen) closeSheet(); else openSheet(); });
+  pill.addEventListener('click', function () { if (sheetOpen) closeSheet(); if (askOpen) closeAsk(); else openAsk(); });
   bubble.addEventListener('click', function () { if (sheetOpen) closeSheet(); else openSheet(); });
   var longPressTimer = null, longPressSuppress = false;
   petBtn.addEventListener('pointerdown', function (e) {
@@ -2034,7 +2085,7 @@
 
   document.addEventListener('click', function (e) {
     if (bypass || busy || reduceMotion || sheetOpen || payHidden) return;
-    if (root.contains(e.target) || sheet.contains(e.target) || pill.contains(e.target)) return;
+    if (root.contains(e.target) || sheet.contains(e.target) || pill.contains(e.target) || askCard.contains(e.target)) return;
     if (e.target.closest && e.target.closest('input,textarea,label,form,button,a,[role="button"],.pick,[data-luna="off"]')) return;
     if (typeof e.clientX !== 'number' || (e.clientX === 0 && e.clientY === 0)) return;
     goTap(e.clientX, e.clientY);
@@ -2042,7 +2093,7 @@
 
   /* 한 번 누르면 안내 패널, 두 번 누르면 바로 듣습니다 (위 petBtn 핸들). */
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && sheetOpen) closeSheet();
+    if (e.key === 'Escape') { if (sheetOpen) closeSheet(); if (askOpen) closeAsk(); }
   });
 
   /* ───────────────────────── 연속 클릭 순서 대기열 (2026-12-20 v13) ─────────────────────────
@@ -2136,7 +2187,7 @@
   /* 사이트의 버튼·카드를 누르면 루나가 순서대로 콕 눌러 줍니다 (안내 패널 안은 그대로 동작) */
   document.addEventListener('click', function (e) {
     if (bypass || reduceMotion || sheetOpen || payHidden) return;
-    if (root.contains(e.target) || sheet.contains(e.target) || pill.contains(e.target)) return;
+    if (root.contains(e.target) || sheet.contains(e.target) || pill.contains(e.target) || askCard.contains(e.target)) return;
     if (e.target.closest && e.target.closest('input,textarea,label,form,[data-luna="off"]')) return;
     var el = e.target.closest && e.target.closest('button, a, [role="button"], .pick');
     if (!el) return;

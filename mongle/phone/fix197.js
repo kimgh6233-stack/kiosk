@@ -40,9 +40,9 @@
       b.style.cssText = 'position:fixed;top:8px;right:10px;z-index:9999;font-size:11px;opacity:.55;pointer-events:none';
       document.body.appendChild(b);
     }
-    b.textContent = 'v197';
+    b.textContent = 'v' + (window.__DONGCHIMI_VERSION__ || 228);
     const v = document.getElementById('ver');
-    if (v) v.textContent = 'v197';
+    if (v) v.textContent = 'v' + (window.__DONGCHIMI_VERSION__ || 228);
   }
 
   function folderOpen() {
@@ -71,7 +71,7 @@
     bubble.style.translate = '';
     const b = bubble.getBoundingClientRect();
     const obstacles = [
-      $('#guide-pill'), $('#ask'), $('#quick-actions'),
+      $('#guide-pill'), $('#ask'), $('#quick-actions'), $('#daepa-a11y-btn'), $('#daepa-caption'),
       ...$$('[data-quick-search], .dock, #dock, .side-dock, .layout-cell.dock-cell, [aria-label="검색"]')
     ].filter(visible);
     let dy = 0;

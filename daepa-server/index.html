@@ -305,12 +305,13 @@
   .daepa.bubble-left .bubble:after{left:auto;right:-6px;border-left:6px solid #fff;border-right:0}
   /* 안내 알약·입력창은 몸 중심 아래 바짝, 몸과 같은 앵커로 같은 속도로 움직인다.
      흐름(flow)에 두면 열릴 때 레이아웃이 밀려 알약이 떨어져 보인다 */
-  .daepa .pill{display:none;position:absolute;left:50%;top:calc(100% + 6px);transform:translateX(-50%);
+  .daepa .pill{display:none;position:absolute;left:50%;top:calc(100% - 2px);transform:translateX(-50%);
     border:1px solid #4a4460;background:rgba(28,32,27,.94);
     color:#e8ece4;font-size:10.5px;font-weight:700;border-radius:999px;padding:4px 8px;white-space:nowrap}
   .daepa .pill.show{display:block}
+  .daepa .pill.pill-away{display:none!important} /* 2026-12-22: 알약이 본문·카드 글자·이름 표시를 가리면 잠시 숨김 */
   .daepa .pill:hover{border-color:var(--green);color:var(--green)}
-  .daepa .ask{display:none;position:absolute;left:50%;top:calc(100% + 6px);transform:translateX(-50%);
+  .daepa .ask{display:none;position:absolute;left:50%;top:calc(100% - 2px);transform:translateX(-50%);
     background:rgba(28,32,27,.97);border:1px solid #4a4460;
     border-radius:12px;padding:8px;width:188px;box-shadow:0 10px 26px rgba(0,0,0,.4)}
   .daepa .ask.open{display:block}
@@ -1126,10 +1127,57 @@ function chooseWorkActivity(snap,memory,restNeed){
   }).sort(function(x,y){return y.score-x.score;});
   return scored[0].a;
 }
+/* 2026-12-22: 유결이가 본문·카드 글자·이름 표시를 가리지 않게 글자가 있는 자리를 피해 자리를 고른다. */
+function daepaTextBoxes(){
+  var sel='h1, h2, h3, p, li, td, th, .kpi, .kpi *, .rule, .rule *, .chief *, .panel, .panel *, .topbar *, .tbl-wrap, label, button, a, footer *';
+  var out=[], list=document.querySelectorAll(sel);
+  for(var i=0;i<list.length;i++){
+    var el=list[i];
+    if(el.closest && el.closest('.daepa')) continue;
+    var r=el.getBoundingClientRect();
+    if(r.width<6||r.height<6) continue;
+    if(r.bottom<0||r.top>innerHeight||r.right<0||r.left>innerWidth) continue;
+    out.push({left:r.left,top:r.top,right:r.right,bottom:r.bottom});
+  }
+  return out;
+}
+function daepaCoverScore(x,y,w,h,boxes){
+  var rc={left:x,right:x+w,top:y,bottom:y+h}, sum=0;
+  for(var i=0;i<boxes.length;i++){
+    var b=boxes[i];
+    var ix=Math.min(rc.right,b.right)-Math.max(rc.left,b.left);
+    var iy=Math.min(rc.bottom,b.bottom)-Math.max(rc.top,b.top);
+    if(ix>0&&iy>0) sum+=ix*iy;
+  }
+  return sum;
+}
+function daepaClearSpot(x,y,w,h){
+  var boxes=daepaTextBoxes();
+  var vw=innerWidth, vh=innerHeight;
+  var sx=Math.max(4,Math.min(x, vw-w-4)), sy=Math.max(70,Math.min(y, vh-h-46));
+  var s0=daepaCoverScore(sx,sy,w,h,boxes);
+  if(s0<=80) return {x:sx,y:sy};
+  var best={x:sx,y:sy,score:s0+1e9};
+  var cands=[];
+  for(var d=50; d<=Math.max(vw,vh,400); d+=70){
+    cands.push([sx-d,sy],[sx+d,sy],[sx,sy-d],[sx,sy+d],[sx-d,sy-d],[sx+d,sy-d],[sx-d,sy+d],[sx+d,sy+d]);
+  }
+  /* 가장자리 여백(본문 바깥)과 화면 맨 아래·맨 위를 우선 후보로 둔다 */
+  cands.push([6,sy],[vw-w-6,sy],[6,vh-h-46],[vw-w-6,vh-h-46],[vw-w-6,86],[6,86],[sx,vh-h-46],[sx,86]);
+  for(var i=0;i<cands.length;i++){
+    var cx=Math.max(4,Math.min(cands[i][0], vw-w-4));
+    var cy=Math.max(70,Math.min(cands[i][1], vh-h-46));
+    var cov=daepaCoverScore(cx,cy,w,h,boxes);
+    var val=cov + Math.hypot(cx-sx,cy-sy)*0.8;
+    if(val<best.score) best={x:cx,y:cy,score:val};
+  }
+  return {x:best.x,y:best.y};
+}
 function DaepaAI(cfg,i){
   this.cfg=cfg; this.name=cfg.name; this.i=i;
   this.w=cfg.size*scale; this.h=this.w*1.32; this.bodyH=cfg.size*1.22*scale;
   this.x=Math.max(20,(innerWidth-this.w)/2); this.y=innerHeight-this.h-90;
+  try { var _sp0=daepaClearSpot(this.x,this.y,this.w,this.h+30); this.x=_sp0.x; this.y=_sp0.y; } catch(e) {}
   this.tx=this.x; this.ty=this.y; this.vx=0; this.vy=0; this.phase=Math.random()*6.28;
   this.state="rest"; this.expr="bright"; this.until=Date.now()+600+i*700;
   this.heading=4; this.targetHeading=4; this.nextTurnAt=0; this.dir="front";
@@ -1349,6 +1397,7 @@ DaepaAI.prototype.think=function(){
   if(x===undefined){x=innerWidth*0.60+(Math.random()*60-30); /* 순찰 쉼터는 한쪽으로 고정해 화면을 가로질러 왕복하지 않는다 */
     y=innerHeight-this.h-90-Math.random()*40;}
   x+=(Math.random()*36-18); y+=(Math.random()*20-10); /* 매번 똑같은 자리에 서지 않게 아주 조금만 */
+  try { var _sp=daepaClearSpot(x,y,this.w,this.h+30); x=_sp.x; y=_sp.y; } catch(e) {}
   var prevDest=this.brain.lastDest;
   if(Math.hypot(x-this.x,y-this.y)<MOTION.minTravelPx||
      (prevDest&&Math.hypot(x-prevDest.x,y-prevDest.y)<150)){
@@ -1672,6 +1721,20 @@ DaepaAI.prototype.step=function(now,t){
   this.x=Math.max(4,Math.min(this.x,innerWidth-this.w-4));
   this.y=Math.max(70,Math.min(this.y,innerHeight-this.h-46));
   /* 몸·알약·말풍선이 한 앵커로 같은 속도로 움직인다 */
+  /* 2026-12-22: 알약이 본문·카드 글자·이름 표시를 가리면 잠시 숨긴다(비키면 다시 보인다) */
+  if(!this._pillAt || now-this._pillAt>200){
+    this._pillAt=now;
+    try{
+      var pw=this.pill.offsetWidth, ph=this.pill.offsetHeight;
+      if(pw>0) this._pillW=pw; if(ph>0) this._pillH=ph;
+      var w0=this._pillW||147, h0=this._pillH||26;
+      var _pr={left:this.x+this.w/2-w0/2, right:this.x+this.w/2+w0/2, top:this.y+this.h-2, bottom:this.y+this.h-2+h0};
+      var _cov=false, _bx=daepaTextBoxes();
+      for(var _i=0;_i<_bx.length;_i++){ var _b=_bx[_i];
+        if(_pr.right>_b.left && _pr.left<_b.right && _pr.bottom>_b.top && _pr.top<_b.bottom){ _cov=true; break; } }
+      this.pill.classList.toggle("pill-away", _cov);
+    }catch(e){}
+  }
   this.el.style.transform="translate3d("+this.x.toFixed(1)+"px,"+this.y.toFixed(1)+"px,0)";
   this.body.style.transform="translateY("+(-lift).toFixed(1)+"px) rotate("+(roll+this.lagDeg).toFixed(2)+"deg) scale("+sx+","+sy+")";
   var sh=Math.max(0.5,1-lift/80);
