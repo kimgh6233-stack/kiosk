@@ -122,17 +122,11 @@
     ".ai{position:fixed;left:0;top:0;z-index:2147483000;touch-action:manipulation;user-select:none;-webkit-user-select:none;" +
     "-webkit-tap-highlight-color:transparent;cursor:pointer;will-change:transform;overflow:visible}" +
     ".ai.inbox{position:absolute}" +
-    ".fig{position:relative;width:100%;height:100%;transform-origin:50% 100%;will-change:transform;isolation:isolate}" +
-    // v20261221: 3D 클레이·피규어 쉐이딩 — 광택·림라이트·아래쪽 입체 그늘을 같은 그림 실루엣에만 얹는다(가벼운 CSS 레이어)
-    ".fig::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:2;" +
-    "-webkit-mask-image:var(--d3-spr,linear-gradient(transparent,transparent));mask-image:var(--d3-spr,linear-gradient(transparent,transparent));" +
-    "-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:50% 100%;mask-position:50% 100%;-webkit-mask-size:contain;mask-size:contain;" +
-    "background:radial-gradient(ellipse 46% 30% at 33% 19%,rgba(255,255,255,.95) 0%,rgba(255,255,255,.5) 34%,rgba(255,255,255,0) 72%)," +
-    "linear-gradient(180deg,rgba(255,255,255,.42) 0%,rgba(255,255,255,.1) 20%,rgba(255,255,255,0) 40%,rgba(8,14,22,0) 62%,rgba(8,14,22,.42) 100%);" +
-    "mix-blend-mode:soft-light;opacity:.95}" +
-    ".shadow{position:absolute;left:22%;right:22%;bottom:-5px;height:13px;border-radius:50%;background:radial-gradient(ellipse at 50% 42%,rgba(12,22,17,.46) 0%,rgba(12,22,17,.30) 36%,rgba(12,22,17,.10) 64%,rgba(12,22,17,0) 100%);transform-origin:50% 50%;will-change:transform}" +
-    "img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 100%;pointer-events:none;-webkit-user-drag:none;opacity:1;" +
-    "filter:contrast(1.06) saturate(1.12) brightness(1.02) drop-shadow(0 1.5px 0 rgba(255,255,255,.32)) drop-shadow(0 5px 3px rgba(8,16,12,.26)) drop-shadow(0 12px 14px rgba(8,16,12,.20))}" +
+    ".fig{position:relative;width:100%;height:100%;transform-origin:50% 100%;will-change:transform;backface-visibility:hidden;-webkit-backface-visibility:hidden}" +
+    // v20261221b: 아이폰 60fps 경량화 — 매 프레임 다시 계산되는 다중 drop-shadow·실루엣 마스크 블렌드 레이어(.fig::after)를 걷어내고,
+    // 바닥 타원 그림자(.shadow) 한 겹 + GPU 합성 translate3d 레이어만 씁니다. 3D 입체 느낌은 그림자 그라디언트로 유지.
+    ".shadow{position:absolute;left:22%;right:22%;bottom:-5px;height:13px;border-radius:50%;background:radial-gradient(ellipse at 50% 42%,rgba(12,22,17,.46) 0%,rgba(12,22,17,.30) 36%,rgba(12,22,17,.10) 64%,rgba(12,22,17,0) 100%);transform-origin:50% 50%;will-change:transform;pointer-events:none}" +
+    "img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 100%;pointer-events:none;-webkit-user-drag:none;opacity:1;backface-visibility:hidden;-webkit-backface-visibility:hidden}" +
     ".bubble{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translate(-50%,4px);opacity:0;pointer-events:none;" +
     "background:#FFFDF8;color:#22302A;font:600 13px/1.45 -apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;" +
     "padding:7px 12px;border-radius:14px;white-space:nowrap;max-width:68vw;overflow:hidden;text-overflow:ellipsis;" +
@@ -153,8 +147,8 @@
     // 쓰담 이펙트: 분홍 하트·황금 반짝이가 피어오르고, 몸 옆에 분홍 물결이 퍼진다
     ".fx{position:absolute;inset:0;pointer-events:none;overflow:visible}" +
     ".fx b{position:absolute;bottom:42%;font-size:18px;line-height:1;opacity:0;will-change:transform,opacity;" +
-    "filter:drop-shadow(0 2px 5px rgba(214,86,126,.4));animation:fxUp 1.4s cubic-bezier(.2,.7,.3,1) forwards}" +
-    ".fx b.s{font-size:15px;filter:drop-shadow(0 0 5px rgba(240,200,90,.85))}" +
+    "text-shadow:0 1px 3px rgba(214,86,126,.35);animation:fxUp 1.4s cubic-bezier(.2,.7,.3,1) forwards}" +
+    ".fx b.s{font-size:15px;text-shadow:0 0 4px rgba(240,200,90,.75)}" +
     "@keyframes fxUp{0%{opacity:0;transform:translate(-50%,4px) scale(.35) rotate(-12deg)}" +
     "16%{opacity:1;transform:translate(-50%,-8px) scale(1.18) rotate(6deg)}" +
     "52%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--dx,0px)),-64px) scale(.92) rotate(var(--rot,12deg))}}" +
@@ -180,7 +174,7 @@
     "@keyframes zzUp{0%{opacity:0;transform:translate(0,7px) scale(.75)}24%{opacity:.92}68%{opacity:.7}100%{opacity:0;transform:translate(11px,-22px) scale(1.2)}}" +
     // 밥 먹기: 앞에 놓인 밥그릇이 점점 작아지며 사라진다
     ".bowl{position:absolute;left:50%;bottom:4%;font-size:27px;line-height:1;opacity:0;pointer-events:none;transform:translateX(-50%);" +
-    "filter:drop-shadow(0 3px 6px rgba(30,45,38,.22))}" +
+    "text-shadow:0 2px 3px rgba(30,45,38,.22)}" +
     ".ai.eating .bowl{animation:bowlEat 3.6s cubic-bezier(.3,.7,.4,1) forwards}" +
     "@keyframes bowlEat{0%{opacity:0;transform:translate(-50%,12px) scale(.55)}" +
     "14%{opacity:1;transform:translate(-50%,0) scale(1.08)}28%{transform:translate(-50%,-1px) scale(1)}" +
@@ -283,7 +277,7 @@
     (this.box || document.body).appendChild(host);
     this.host = host; host.__daepa = this; this.ai = ai; this.fig = fig; this.img = img; this.tail = tail; this.bubble = bubble; this.shadowEl = shadow;
     this.fx = fx; this.mealBtn = meal; this.zzEl = zz; this.bowlEl = bowl;
-    this._born = now(); this._acts = []; this._resting = false; this._mealOn = false;
+    this._born = now(); this._acts = []; this._resting = false; this._firstAuto = true; this._mealOn = false;
     this._tapTimer = 0; this._lastTap = 0; this._str = null; this._strokeAt = 0;
     meal.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
     meal.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); self.feed(); });
@@ -301,7 +295,7 @@
     this.s = {
       x: opt.x != null ? opt.x : vw - this.W - 24, y: opt.y != null ? opt.y : vh - this.H - 40,
       tx: null, ty: null, state: "rest", facing: "front", face: null, flip: false,
-      until: now() + 1500, last: now(), idleDone: false, phase: 0, dist: 0,
+      until: now() + 1000, last: now(), idleDone: false, phase: 0, dist: 0,   // v20261221b: 첫 자율 이동/방향 전환을 1초 뒤에 시작(6초 관찰에도 살아 움직임이 보이게)
       vx: 0, vy: 0, want: "front", turnAt: 0, hold: 0,
       lastInteract: now()
     };
@@ -397,8 +391,7 @@
   Daepa.prototype.paint = function (src, tf) {
     this.img.src = src;
     this.img.style.transform = tf || "";
-    // v20261221: 3D 광택·그늘 레이어(.fig::after)가 같은 그림 실루엣을 쓰도록 주소를 맞춘다
-    try { this.fig.style.setProperty("--d3-spr", 'url("' + String(src).replace(/"/g, "%22") + '")'); } catch (e1) {}
+    // v20261221b: 실루엣 마스크 레이어를 없앴으므로 그림 주소를 따로 넘기지 않습니다(필터·마스크 재계산 없음)
     if (this.ai.classList.contains("wag") && this.tail.getAttribute("src") !== src) this.tail.src = src;
   };
 
@@ -1273,7 +1266,7 @@
       if (!s.useW && d < 2.5) {
         s.x = s.tx; s.y = s.ty; s.vx = s.vy = 0;
         if (this._amp > 0.12 && !reduced) this._landAt = t;   // 뛰거나 걷다 멈추면 착지하며 살짝 눌렀다 편다
-        s.state = "rest"; s.tx = null; s.want = "front"; s.until = t + 2500 + Math.random() * 4000;
+        s.state = "rest"; s.tx = null; s.want = "front"; s.until = t + 1800 + Math.random() * 2200;
         if (s.then) { var fn = s.then; s.then = null; fn(); }
       } else {
         s.x += s.vx * dt; s.y += s.vy * dt;
@@ -1373,7 +1366,7 @@
         tilt += hv * 3.0 * A;
         lift *= 1.15;
       }
-    } else if (!reduced) { squash = 1 + Math.sin(t / 900) * 0.01; } // 숨쉬기
+    } else if (!reduced) { squash = 1 + Math.sin(t / 520) * 0.022; } // 숨쉬기(v20261221b: 더 또렷하고 빠르게 — 가만히 서 있어도 바로 보임)
 
     // 방향을 돌 때: 납작하게 찌그러뜨리지 않고, 몸을 살짝 들었다(step lift) 내려놓으며 도는 쪽으로 기운다
     var turnRot = 0, turnLift = 0, turnSq = 0;
@@ -1400,12 +1393,17 @@
     }
     var sqF = Math.max(0.86, Math.min(1.10, squash - turnSq - landSq));
     var air = Math.max(0, lift + turnLift), rot = tilt + turnRot;
-    this.fig.style.transform = "translateY(" + (-air).toFixed(1) + "px) rotate(" + rot.toFixed(2) + "deg) scale(" + (2 - sqF).toFixed(4) + "," + sqF.toFixed(4) + ")";
+    // v20261221b: 제자리에서도 귀·꼬리가 살랑이는 느낌의 미세한 좌우 기울임(약 7초 주기) + 아주 작은 들숨
+    if (s.state === "rest" && !this._gateOn && !reduced) {
+      rot += Math.sin(t / 1150) * 1.5;
+      air += (Math.sin(t / 520) + 1) * 0.6;
+    }
+    this.fig.style.transform = "translate3d(0," + (-air).toFixed(1) + "px,0) rotate(" + rot.toFixed(2) + "deg) scale(" + (2 - sqF).toFixed(4) + "," + sqF.toFixed(4) + ")";
     // 그림자는 몸이 뜬 만큼 제자리(땅)에 남아 작아지고 옅어진다
     var shS = Math.max(0.6, 1 - air / 55);
-    this.shadowEl.style.transform = "translateY(" + air.toFixed(1) + "px) rotate(" + (-rot).toFixed(2) + "deg) scale(" + shS.toFixed(3) + ")";
+    this.shadowEl.style.transform = "translate3d(0," + air.toFixed(1) + "px,0) rotate(" + (-rot).toFixed(2) + "deg) scale(" + shS.toFixed(3) + ")";
     this.shadowEl.style.opacity = Math.max(0.5, 1 - air / 70).toFixed(2);
-    this.ai.style.transform = "translate(" + s.x.toFixed(1) + "px," + s.y.toFixed(1) + "px)";
+    this.ai.style.transform = "translate3d(" + s.x.toFixed(1) + "px," + s.y.toFixed(1) + "px,0)";
     this.fitBubble();
     this.render();
 
@@ -1422,6 +1420,9 @@
   Daepa.prototype.autonomy = function (vw, vh) {
     var s = this.s, r = Math.random(), self = this;
     if (reduced) { s.until = now() + 8000; return; }
+    var first = this._firstAuto; this._firstAuto = false;
+    /* v20261221b: 페이지에 들어온 뒤 첫 자율 동작은 '이동'이나 '두리번(방향 전환)'으로 바로 보여 준다 */
+    if (first) r = Math.random() < 0.55 ? 0.1 : 0.6;
     if (r < 0.5) {
       var reach = Math.max(120, Math.min(vw, vh) * 0.45), ang = Math.random() * Math.PI * 2, dist = reach * (0.4 + Math.random() * 0.6);
       var x = Math.max(8, Math.min(vw - this.W - 8, s.x + Math.cos(ang) * dist));
@@ -1431,9 +1432,9 @@
       // 두리번: 한쪽을 보고 → 반대쪽 → 다시 앞 (도는 방향은 turn()이 방향 고리 순서대로 정한다)
       var side = Math.random() < 0.5 ? ["front_left", "left"] : ["front_right", "right"];
       var other = side[0] === "front_left" ? "front_right" : "front_left";
-      s.want = side[Math.random() < 0.6 ? 0 : 1]; s.until = now() + 2600;
-      setTimeout(function () { if (self.s.state === "rest") { self.s.want = other; } }, 1000);
-      setTimeout(function () { if (self.s.state === "rest") { self.s.want = "front"; } }, 1900);
+      s.want = side[Math.random() < 0.6 ? 0 : 1]; s.until = now() + (first ? 1500 : 2200);
+      setTimeout(function () { if (self.s.state === "rest") { self.s.want = other; } }, first ? 650 : 900);
+      setTimeout(function () { if (self.s.state === "rest") { self.s.want = "front"; } }, first ? 1250 : 1700);
     } else { s.face = Math.random() < 0.5 ? "think" : "idle"; s.until = now() + 2600;
       setTimeout(function () { if (self.s.state === "rest") self.s.face = null; }, 2400);
     }

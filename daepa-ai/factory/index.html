@@ -24,8 +24,9 @@
   .list{margin-top:24px}
   .row{display:grid;grid-template-columns:96px 1fr auto;gap:24px;align-items:center;padding:22px 0;border-top:1px solid var(--line)}
   .row:last-child{border-bottom:1px solid var(--line)}
+  /* v20261221b: 다중 drop-shadow 필터 제거 — 바닥 타원 그림자 한 겹만(아이폰 스크롤 렉 방지) */
   .thumb{width:96px;height:104px;object-fit:contain;object-position:50% 100%;
-    filter:contrast(1.06) saturate(1.12) drop-shadow(0 5px 4px rgba(10,20,15,.28)) drop-shadow(0 1px 0 rgba(255,255,255,.5));transition:transform .18s ease-out}
+    background:radial-gradient(ellipse 36% 6% at 50% 94%,rgba(10,20,15,.26) 0%,rgba(10,20,15,.09) 55%,rgba(10,20,15,0) 100%) no-repeat;transition:transform .18s ease-out}
   .row:hover .thumb{transform:translateY(-2px) scale(1.03)}
   .name{font-size:19px;font-weight:800;letter-spacing:-.01em}
   .name .id{font-family:var(--mono);font-size:12.5px;font-weight:600;color:var(--muted);margin-left:8px;letter-spacing:0}
@@ -50,8 +51,7 @@
     transition:background-color .18s ease-out,transform .15s ease-out}
   .card:hover{background-color:#EFE9DC}
   .card:active{transform:scale(.98)}
-  .card img{width:104px;height:104px;object-fit:contain;transform:scale(1.16);transform-origin:50% 50%;
-    filter:contrast(1.06) saturate(1.12) drop-shadow(0 5px 4px rgba(10,20,15,.30)) drop-shadow(0 1px 0 rgba(255,255,255,.5))}
+  .card img{width:104px;height:104px;object-fit:contain;transform:scale(1.16);transform-origin:50% 50%}
   @media (max-width:760px){.grid{gap:22px 6px}.card{flex-basis:calc((100% - 12px) / 3)}.card img{width:84px;height:84px}.card b{font-size:13.5px}}
   .card b{display:block;margin-top:6px;font-size:14.5px;font-weight:800}
   .card>span{display:block;margin-top:2px;font-size:12.5px;color:var(--muted)}
@@ -130,7 +130,7 @@
 </div>
 <div class="toast" id="toast"></div>
 
-<script src="daepa.js?v=20261221a-3d-brain"></script>
+<script src="daepa.js?v=20261221b-lite3d"></script>
 <script>
 (function(){
   var base=new URL(".",location.href).href;

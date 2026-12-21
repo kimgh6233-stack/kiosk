@@ -19,7 +19,7 @@ body{margin:0;color:var(--cream);font-family:var(--f-sans);line-height:1.72;back
 @keyframes drift-d{0%{transform:translate3d(0,0,0)}50%{transform:translate3d(-5vmax,-6vmax,0)}100%{transform:translate3d(4vmax,-3vmax,0)}}
 @keyframes drift-e{0%{transform:translate3d(0,0,0)}50%{transform:translate3d(-7vmax,-4vmax,0)}100%{transform:translate3d(3vmax,-7vmax,0)}}
 main{position:relative;z-index:1}
-main{max-width:860px;margin:0 auto;padding:0 clamp(18px,5vw,48px) 150px}
+main{max-width:860px;margin:0 auto;padding:0 clamp(18px,5vw,48px) 250px}
 .hero{text-align:center;padding:64px 0 8px}
 .hero .brand{letter-spacing:.38em;font-size:11px;color:rgba(245,226,180,.82);margin:0 0 18px;text-transform:uppercase}
 .hero h1{font-family:var(--f-serif);font-weight:500;font-size:clamp(30px,7.5vw,54px);line-height:1.32;margin:0 0 16px}
@@ -165,9 +165,9 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
 <div class="out" id="out"></div>
 <p class="note"><b>보내기 전에 질문, 고른 카드, 이메일 주소를 마지막으로 확인해 주세요.</b> “이메일 받기”를 누르면 1회용 코드번호가 사용 처리되고, 질문·카드·이메일을 바꿀 수 없어요. 이메일 주소를 잘못 적으면 다시 보내 드릴 수 없으니, [이메일 내용 미리보기]로 내용을 먼저 확인해 주세요.</p>
 <div style="display:flex;gap:10px;flex-wrap:wrap;position:relative;z-index:2">
-<button id="paidTest" style="flex:1;min-width:180px;padding:15px;border-radius:999px;border:1px solid var(--line);background:rgba(247,240,226,.12);color:var(--cream);font-weight:800">이메일 받기</button>
-<button id="mailDraft" style="flex:1;min-width:180px;padding:15px;border-radius:999px;border:1px solid var(--line);background:rgba(247,240,226,.12);color:var(--cream);font-weight:800">이메일 내용 미리보기</button>
+<button id="mailDraft" style="flex:1;width:100%;min-width:180px;padding:15px;border-radius:999px;border:1px solid var(--line);background:rgba(247,240,226,.12);color:var(--cream);font-weight:800">이메일 내용 미리보기</button>
 </div>
+<p class="note" style="margin-top:8px">발송은 화면 맨 아래 고정된 <b>이메일 받기</b> 버튼 한 곳에서만 눌러요.</p>
 <div class="out" id="mailOut" style="margin-top:14px">질문·카드·이메일·코드번호를 넣고 “이메일 받기”를 누르면, 입력한 이메일로 리딩이 자동 발송돼요.</div>
 <p class="note">※ 재미로 보는 타로예요. 의료·법률·투자 조언이 아니에요.</p>
 </section>
@@ -192,8 +192,8 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
 </section>
 </main>
 <div class="bar"><div class="inner">
-<button class="copy" id="copy">질문·카드·이메일을 넣어 주세요</button>
-<p class="hint">누르면 다음 단계로 가요.</p>
+<button class="copy" id="paidTest" type="button">질문·카드·이메일을 넣어 주세요</button>
+<p class="hint">누르면 이메일로 리딩을 보내 드려요.</p>
 </div></div>
 <script>
 var NAMES={1:'하얀 늑대',2:'붉은 판다',3:'하얀 백조',4:'황금 올빼미',5:'은여우',6:'황금 사슴',7:'검은 표범',8:'하얀 토끼',9:'플라밍고',10:'공작'};
@@ -203,7 +203,7 @@ function codeOk(v){v=String(v||'').trim();return /^[0-9A-Za-z]{6}$/.test(v);}
 var TAROT_MAIL_API='https://script.google.com/macros/s/AKfycbzasZUPPu4zO3pWZ_trL76j9YXDoXGw530GGRYUOZUyMeDoRLdFdoVMlC_OZi8k0fWa/exec';
 function tarotApi(payload){return fetch(TAROT_MAIL_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)}).then(function(r){return r.json();});}
 var codeMeta=null, lastVerifiedCode='';
-var grid=document.getElementById('grid'),statusEl=document.getElementById('status'),out=document.getElementById('out'),copy=document.getElementById('copy'),q=document.getElementById('q'),email=document.getElementById('email'),code=document.getElementById('code'),paidTest=document.getElementById('paidTest'),mailDraft=document.getElementById('mailDraft'),mailOut=document.getElementById('mailOut'),reveal=document.getElementById('reveal'),revealSec=document.getElementById('revealSec');
+var grid=document.getElementById('grid'),statusEl=document.getElementById('status'),out=document.getElementById('out'),q=document.getElementById('q'),email=document.getElementById('email'),code=document.getElementById('code'),paidTest=document.getElementById('paidTest'),mailDraft=document.getElementById('mailDraft'),mailOut=document.getElementById('mailOut'),reveal=document.getElementById('reveal'),revealSec=document.getElementById('revealSec'),copy=document.getElementById('paidTest');
 for(var i=1;i<=10;i++)(function(i){
   var b=document.createElement('button');b.className='card';b.type='button';b.dataset.n=i;
   b.setAttribute('aria-pressed','false');b.setAttribute('aria-label',i+'번 카드 뒷면');
@@ -255,9 +255,8 @@ function render(){
   out.textContent=ready?
     '안녕하세요. '+need+'장 리딩 신청합니다.\n질문: '+question+'\n고른 카드: '+picked.map(function(n){return n+'번 '+NAMES[n];}).join(', ')+'\n잘 부탁드립니다.':
     '장수·질문·카드 '+need+'장·이메일 주소·코드번호(크몽 메시지로 받은 1회용 코드번호 6자리)를 모두 넣으면 이메일로 리딩을 받아 볼 수 있어요.'
-  copy.disabled=locked;paidTest.disabled=locked;
-  copy.textContent=locked?'이메일 받기 완료 · 변경할 수 없어요':(ready?'이메일 받기':'질문·카드·이메일을 넣어 주세요');
-  paidTest.textContent=locked?'이메일 받기 완료':'이메일 받기';
+  copy.disabled=locked||sending;
+  copy.textContent=locked?'이메일 받기 완료 · 변경할 수 없어요':(sending?'보내는 중…':(ready?'이메일 받기':'질문·카드·이메일을 넣어 주세요'));
 }
 function missingStep(){
   if(!q.value.trim())return q;
@@ -267,12 +266,7 @@ function missingStep(){
   if(!codeOk(code.value))return code;
   return null;
 }
-copy.onclick=function(){
-  var miss=missingStep();
-  if(miss){miss.scrollIntoView({behavior:'smooth',block:'center'});if(miss.focus)setTimeout(function(){miss.focus();},450);
-    statusEl.textContent='아직 넣을 것이 남았어요. 여기를 채워 주세요.';return;}
-  paidTest.click();
-};
+/* 2026-12-21: 하단 고정 바 버튼(paidTest) 하나가 발송 버튼입니다. 페이지 안 중복 버튼은 없앴고, paidTest.onclick 이 한 번에 처리합니다. */
 var SHORT={
 1:'혼자 방향을 정하고 조용히 버티는 힘을 보여 줍니다.',2:'서두르지 않고 자기 속도로 적응하는 힘을 보여 줍니다.',
 3:'차분함을 지키며 흔들리지 않으려는 마음을 보여 줍니다.',4:'정보를 모아 방향을 찾는 지혜를 보여 줍니다.',
@@ -464,15 +458,14 @@ function lockAfterSend(){
   try{sessionStorage.setItem('tarot-reading-locked','1');}catch(e){}
   [q,email,code].forEach(function(el){el.readOnly=true;el.disabled=true;el.setAttribute('aria-readonly','true');});
   document.querySelectorAll('.card,.plan').forEach(function(el){el.disabled=true;el.setAttribute('aria-disabled','true');el.style.opacity=el.classList.contains('card')&&picked.indexOf(+el.dataset.n)<0?'.45':'1';});
-  copy.disabled=true;paidTest.disabled=true;
+  copy.disabled=true;
   copy.textContent='이메일 받기 완료 · 변경할 수 없어요';
-  paidTest.textContent='이메일 받기 완료';
   statusEl.textContent='이메일을 보냈어요. 질문·카드·이메일은 바꿀 수 없어요. 새 리딩은 새 코드번호가 필요해요.';
 }
 function escHtml_(t){return String(t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 function mailPhotosHtml_(){return picked.map(function(n,idx){return '<figure style="margin:0;text-align:center;flex:1;min-width:86px">'+'<img src="'+pickImg(n)+'" alt="'+escHtml_(NAMES[n])+'" style="width:100%;max-width:150px;height:auto;object-fit:contain;border-radius:12px;display:block;margin:0 auto">'+'<figcaption style="margin-top:8px;font-size:13px;word-break:keep-all;overflow-wrap:break-word">'+(idx+1)+'번째 · '+n+'번 '+escHtml_(NAMES[n])+'</figcaption></figure>';}).join('');}
 var sending=false;
-var SEND_ERR={invalid_code:'코드번호를 찾을 수 없어요. 크몽 메시지로 받은 6자리 코드번호를 다시 확인해 주세요.',code_used:'이미 사용한 코드번호예요. 1회용 코드번호라 한 번만 쓸 수 있어요. 새 리딩은 새 코드번호가 필요해요.',invalid_email:'이메일 주소를 다시 확인해 주세요.',question_required:'질문을 적어 주세요.',question_too_long:'질문이 너무 길어요. 500자 이하로 적어 주세요.',busy:'지금 요청이 몰리고 있어요. 잠시 후 다시 눌러 주세요.',send_failed:'이메일 발송에 실패했어요. 잠시 후 다시 시도해 주세요.'};
+var SEND_ERR={invalid_code:'코드번호를 찾을 수 없어요. 크몽 메시지로 받은 6자리 코드번호를 다시 확인해 주세요.',code_used:'이미 사용한 코드번호예요. 1회용 코드번호라 한 번만 쓸 수 있어요. 새 리딩은 새 코드번호가 필요해요.',invalid_email:'이메일 주소를 다시 확인해 주세요.',invalid_cards:'카드 장수를 다시 확인해 주세요. 코드번호 장수만큼 카드를 골라 주세요.',question_required:'질문을 적어 주세요.',question_too_long:'질문이 너무 길어요. 500자 이하로 적어 주세요.',busy:'지금 요청이 몰리고 있어요. 잠시 후 다시 눌러 주세요.',send_failed:'이메일 발송에 실패했어요. 잠시 후 다시 시도해 주세요.'};
 function sendErrText(res){
   if(res&&res.error==='plan_mismatch'&&res.plan)return '이 코드번호는 '+res.plan+'장 리딩용이에요. 장수를 '+res.plan+'장으로 맞춰 주세요.';
   return SEND_ERR[res&&res.error]||'잠시 후 다시 시도해 주세요.';
@@ -480,36 +473,57 @@ function sendErrText(res){
 paidTest.onclick=function(){
   if(locked||sending)return;
   var miss=missingStep();
-  if(miss){miss.scrollIntoView({behavior:'smooth',block:'center'});if(miss.focus)setTimeout(function(){miss.focus();},450);return;}
+  if(miss){miss.scrollIntoView({behavior:'smooth',block:'center'});if(miss.focus)setTimeout(function(){miss.focus();},450);statusEl.textContent='아직 넣을 것이 남았어요. 여기를 채워 주세요.';return;}
   var question=q.value.trim(),mail=email.value.trim();
   sending=true; paidTest.disabled=true; paidTest.textContent='보내는 중…';
   mailOut.innerHTML='<b>코드번호를 확인하고 이메일을 보내는 중이에요…</b> 잠시만 기다려 주세요.';
-  tarotApi({action:'send',code:code.value.trim(),email:mail,question:question,cards:picked.slice(),reading:buildReading(question)}).then(function(res){
+  mailOut.scrollIntoView({behavior:'smooth',block:'center'});
+  tarotApi({action:'send',code:code.value.trim(),email:mail,question:question,cards:picked.slice()}).then(function(res){
     sending=false;
     if(res&&res.ok&&res.sent){
       var toEmail=(res&&res.email)?res.email:mail;
-      mailBody=res.reading||buildReading(question);
+      mailBody=res.reading||'';
       lockAfterSend();
       mailOut.innerHTML='<b>✅ 이메일을 보냈어요!</b><br>받는 사람: '+escHtml_(toEmail)+(mail?'':' <span class="note">(입력란이 비어 있어 기본 주소로 보냈어요)</span>')+'<br>제목: kingcarrot타로 '+need+'장 리딩이 도착했어요<div style="display:flex;gap:12px;flex-wrap:wrap;margin:16px 0">'+mailPhotosHtml_()+'</div><pre style="white-space:pre-wrap;font:inherit;margin:0">'+escHtml_(mailBody)+'</pre><p class="note">메일이 보이지 않으면 스팸함도 확인해 주세요.'+(res.reuse?'':' 리딩에 쓰인 코드번호는 사용 처리됐어요.')+'</p>';
       statusEl.textContent='✅ '+toEmail+' 로 리딩 이메일을 보냈어요. 질문·카드·이메일은 이제 바꿀 수 없고, 새 리딩은 '+(res.reuse?'새 리딩 시작에서 다시 받을 수 있어요.':'새 코드번호가 필요해요.');
       var da=document.getElementById('doneActions');if(da)da.hidden=false;
       mailOut.scrollIntoView({behavior:'smooth',block:'center'});
     } else {
-      mailOut.innerHTML='<b>⚠️ '+escHtml_(sendErrText(res))+'</b>';
-      paidTest.disabled=false; paidTest.textContent='이메일 받기';
+      mailOut.innerHTML='<b>⚠️ '+escHtml_(sendErrText(res))+'</b><p class="note">코드번호는 아직 사용되지 않았어요. 내용을 확인하고 다시 눌러 주세요.</p>';
+      render();
     }
   }).catch(function(){
-    sending=false; paidTest.disabled=false; paidTest.textContent='이메일 받기';
-    mailOut.innerHTML='<b>⚠️ 인터넷 연결을 확인하고 다시 눌러 주세요.</b>';
+    sending=false; render();
+    mailOut.innerHTML='<b>⚠️ 인터넷 연결을 확인하고 다시 눌러 주세요.</b><p class="note">응답이 오지 않으면 메일이 이미 보내졌을 수도 있어요. 잠시 후 받은편지함·스팸함을 먼저 확인해 주세요.</p>';
   });
 };
+/* 2026-12-21: [이메일 내용 미리보기]는 서버 action:'preview'로 실제 Gemini 1:1 맞춤 리딩을 받아 보여 줍니다.
+   이메일 발송 없음 · 코드번호 사용 처리 없음(미사용 코드일 때만 미리보기 가능). */
+var previewing=false;
 mailDraft.onclick=function(){
-  if(locked)return;
+  if(locked||previewing)return;
   var miss=missingStep();
   if(miss){miss.scrollIntoView({behavior:'smooth',block:'center'});if(miss.focus)setTimeout(function(){miss.focus();},450);return;}
-  var reading=buildReading(q.value.trim());
-  mailOut.innerHTML='<b>[이메일 미리보기 · '+PRICE[need]+' · 리딩 '+TARGET_LINES[need]+'줄]</b><br>받는 사람: '+escHtml_(email.value.trim())+'<br>제목: kingcarrot타로 '+need+'장 리딩이 도착했어요<div style="display:flex;gap:12px;flex-wrap:wrap;margin:16px 0">'+mailPhotosHtml_()+'</div><pre style="white-space:pre-wrap;font:inherit;margin:0">'+escHtml_(reading)+'</pre><p class="note">아직 보내지 않았어요. “이메일 받기”를 누르면 이 내용이 이메일로 자동 발송돼요.</p>';
+  var question=q.value.trim(),mail=email.value.trim(),cards=picked.slice();
+  previewing=true; mailDraft.disabled=true; mailDraft.textContent='미리보기 읽는 중…';
+  mailOut.innerHTML='<b>루나가 카드 '+need+'장을 읽는 중이에요...</b><br><span class="note">이메일은 보내지 않고, 실제 발송과 같은 Gemini 맞춤 리딩만 먼저 보여 드려요. 코드번호는 사용되지 않아요.</span>';
   mailOut.scrollIntoView({behavior:'smooth',block:'center'});
+  var ctl=('AbortController' in window)?new AbortController():null;
+  var tid=ctl?setTimeout(function(){try{ctl.abort();}catch(e){}},55000):0;
+  fetch(TAROT_MAIL_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'preview',code:code.value.trim(),email:mail,question:question,cards:cards}),signal:ctl?ctl.signal:undefined}).then(function(r){return r.json();}).then(function(res){
+    clearTimeout(tid); previewing=false; mailDraft.disabled=false; mailDraft.textContent='이메일 내용 미리보기';
+    if(res&&res.ok&&res.preview){
+      var reading=res.reading||'';
+      mailBody=reading;
+      mailOut.innerHTML='<b>[이메일 미리보기 · '+PRICE[need]+' · 리딩 '+TARGET_LINES[need]+'줄'+(res.readingSource==='gemini'?' · AI 맞춤 리딩':'')+']</b><br>받는 사람: '+escHtml_(mail)+'<br>제목: kingcarrot타로 '+need+'장 리딩이 도착했어요<div style="display:flex;gap:12px;flex-wrap:wrap;margin:16px 0">'+mailPhotosHtml_()+'</div><pre style="white-space:pre-wrap;font:inherit;margin:0">'+escHtml_(reading)+'</pre><p class="note">아직 보내지 않았어요. 코드번호는 그대로 남아 있어요. “이메일 받기”를 누르면 이 내용이 이메일로 자동 발송돼요.</p>'+(res.readingSource==='gemini'?'':'<p class="note"><b>지금은 미리보기 서버가 잠시 바쁘거나 연결이 원활하지 않아 기본 리딩으로 표시했어요.</b> 실제 발송 때는 Gemini가 질문에 맞춘 리딩을 다시 만들어 보내요.</p>');
+      mailOut.scrollIntoView({behavior:'smooth',block:'center'});
+    } else {
+      mailOut.innerHTML='<b>⚠️ '+escHtml_(sendErrText(res))+'</b><p class="note">미리보기만 실패했어요. 코드번호는 사용되지 않았어요.</p>';
+    }
+  }).catch(function(){
+    clearTimeout(tid); previewing=false; mailDraft.disabled=false; mailDraft.textContent='이메일 내용 미리보기';
+    mailOut.innerHTML='<b>⚠️ 미리보기를 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.</b><p class="note">미리보기만 실패했어요. 코드번호는 사용되지 않았어요.</p>';
+  });
 };
 /* ── 완료 후 동선: 새 질문으로 다시 보기 · 결과 카드 PNG 저장 · 공유(링크 복사) · 크몽 1:1 리딩 ── */
 (function(){
@@ -715,151 +729,102 @@ mailDraft.onclick=function(){
 render();
 </script>
 <script>window.__lunaLoading=true;</script>
-<script src="luna-tarot.js?v=20261221a-3d-brain" defer onload="window.__lunaLoading=false" onerror="window.__lunaLoading=false;window.__lunaLoadFailed=true"></script>
+<script src="luna-tarot.js?v=20261221b-perf-safe" defer onload="window.__lunaLoading=false" onerror="window.__lunaLoading=false;window.__lunaLoadFailed=true"></script>
 <script>
-/* 이 화면에서만: 루나가 카드·글자·입력 칸을 가리지 않게 아래쪽 가장자리에 상주하고,
-   가릴 것이 있으면 버튼 바 뒤로 물러납니다(peek → tuck).
-   카드 클릭은 luna-tarot.js의 순서 대기열(걷지 않고 그 자리 콕 0.26초)이 처리하며,
-   여기서는 카드가 콕 눌린 반짝임만 더합니다. */
+/* 이 화면에서만: 루나가 카드·글자·입력 칸을 가리지 않게 화면 오른쪽 아래 '안전 구역'(버튼 바 바로 위)에만 머뭅니다.
+   2026-12-21 수정: 본문·입력칸·버튼과 조금이라도 겹치거나 입력 중이면 아래로 물러나 화면에서 숨고(tuck),
+   좌우로 건너가거나 본문 위를 걷는 이동은 하지 않습니다. 페이지 맨 아래에는 루나가 설 빈 자리를 남겨 둡니다. */
 (function(){
-  window.__lunaNoWalk = false;   /* 루나가 자율로 이동하고, 카드를 고르면 첫 카드 쪽으로 가서 엽니다. 카드는 자리에서 열립니다. */
+  window.__lunaNoWalk = true;   /* 루나는 이 화면에서 걷지 않고 가장자리 안전 구역에만 머뭅니다 */
   function root(){return document.getElementById('luna-guide');}
   function barEl(){return document.querySelector('.bar');}
 
   var style=document.createElement('style');
   style.textContent =
     '#luna-guide,#luna-guide *{touch-action:none!important;-webkit-user-drag:none;user-select:none}' +
-    '#luna-guide{cursor:grab;scale:.72;transform:none!important;transform-origin:bottom right;z-index:30!important;right:10px!important;bottom:calc(6px + env(safe-area-inset-bottom))!important;transition:translate .26s ease-out,opacity .18s ease-out}' +
-    '#luna-guide[data-dock="peek"],#luna-guide[data-dock="tuck"]{z-index:30!important}' +
-    '#luna-guide[data-dock="peek"] .lg-bubble,#luna-guide[data-dock="tuck"] .lg-bubble{opacity:0!important}' +
-    '#luna-guide[data-dock="tuck"]{transition:translate .18s ease-in}' +
+    '#luna-guide{cursor:grab;scale:.72;transform:none!important;transform-origin:bottom right;z-index:30!important;right:10px!important;bottom:calc(6px + env(safe-area-inset-bottom))!important;opacity:1;transition:opacity .16s ease-out!important}' +
+    '#luna-guide[data-dock="tuck"]{opacity:0!important;pointer-events:none!important}' +
+    '#luna-guide[data-dock="tuck"] .lg-pet{pointer-events:none!important}' +
+    '#luna-guide[data-dock="tuck"] .lg-bubble,#luna-guide[data-dock="tuck"] .lg-tail{opacity:0!important;visibility:hidden!important}' +
     '#luna-guide .lg-pill,#luna-guide .lg-meal{display:none!important}' +
-    '#luna-guide.luna-mini{scale:.52!important}' +
-    '#luna-guide.luna-mini .lg-bubble,#luna-guide.luna-input .lg-bubble,#luna-guide.luna-input .lg-tail{opacity:0!important;visibility:hidden!important}' +
-    '#luna-sheet{max-height:46dvh!important;width:min(92vw,420px)!important;overflow-y:auto!important}' +
-    '#luna-sheet .lg-close,#luna-sheet [data-close]{min-width:44px!important;min-height:44px!important;font-size:20px!important}' +
     '#luna-guide .lg-bubble{max-width:118px!important;font-size:11px!important;bottom:calc(100% + 6px)!important;pointer-events:none!important;transition:opacity .2s ease-out!important}' +
     '#luna-guide.luna-quiet .lg-bubble{opacity:0!important}' +
     '#luna-guide .lg-q{position:absolute!important;left:50%!important;top:-26px!important;bottom:auto!important;transform:translateX(-50%)!important;z-index:40!important}' +
-    '#luna-guide[data-dock="peek"] .lg-tail,#luna-guide[data-dock="tuck"] .lg-tail{opacity:0!important;visibility:hidden!important}' +
-    '@media(prefers-reduced-motion:reduce){#luna-guide{transition:none}}';
+    '#luna-guide[data-dock="tuck"] .lg-tail{opacity:0!important;visibility:hidden!important}' +
+    '@media(prefers-reduced-motion:reduce){#luna-guide{transition:none!important}}';
   document.head.appendChild(style);
 
-  /* 카드 선택: 카드는 자리에서 열리고, 루나는 그 카드 옆으로 이동해 열어 줍니다 */
-  var moveX=0, moveY=0, movingUntil=0, wanderX=0;
+  /* 카드 선택: 카드는 제자리에서 열리고(반짝임만), 루나는 이동하지 않습니다 — 글자 위를 지나가지 않음 */
   window.__lunaGoToCard=function(card){
     if(!card)return;
     card.classList.remove('luna-pulse'); void card.offsetWidth; card.classList.add('luna-pulse');
     clearTimeout(card._lunaPulseT); card._lunaPulseT=setTimeout(function(){card.classList.remove('luna-pulse');},700);
-    var r=root(); if(!r)return;
-    var pet=r.querySelector('.lg-pet img')||r.querySelector('.lg-pet');
-    if(!pet)return;
-    var pr=pet.getBoundingClientRect(), cr=card.getBoundingClientRect();
-    if(!pr.width||!cr.width)return;
-    /* 카드 오른쪽 옆에 서되, 화면 밖이면 왼쪽 옆으로 */
-    var targetLeft=cr.right+6;
-    if(targetLeft+pr.width>innerWidth-6)targetLeft=cr.left-pr.width-6;
-    if(targetLeft<6)targetLeft=6;
-    var dx=targetLeft-pr.left;
-    var dy=(cr.bottom-pr.height)-pr.top;
-    var bar=barEl(), barTop=bar?bar.getBoundingClientRect().top:innerHeight;
-    if(pr.bottom+dy>barTop-4)dy=(barTop-4)-pr.bottom;
-    if(pr.top+dy<6)dy=6-pr.top;
-    movingUntil=Date.now()+1500;
-    r.classList.add('luna-quiet');
-    r.style.setProperty('transition','translate .52s ease-out,opacity .18s ease-out','important');
-    moveX+=dx; moveY+=dy; apply();
-    clearTimeout(r._lunaReturnT);
-    r._lunaReturnT=setTimeout(function(){
-      r.style.setProperty('transition','translate .9s ease-in-out,opacity .18s ease-out','important');
-      moveX=wanderX; moveY=0; apply();
-      setTimeout(function(){r.classList.remove('luna-quiet');},950);
-    },1050);
   };
 
-  /* ── 가림 방지 안전 상주 ──
-     open = 버튼 바 위에 서서 말풍선까지 (글자·카드·입력·결과 글을 하나도 가리지 않을 때만)
-     peek = 버튼 바 뒤로 내려가 머리만 살짝 (그 머리도 아무것도 가리지 않을 때)
-     tuck = 완전히 뒤로 숨어 물러남 (텍스트를 읽는 구간) */
-  var dock='', shift=0, up=0, offX=0, offY=0, sideX=0, manualUntil=0, lastDockAt=0, suppressClickUntil=0;
+  /* ── 가장자리 안전 구역 상주 ──
+     open = 버튼 바 바로 위 오른쪽 모서리에 서서 말풍선까지 (그 자리가 비어 있을 때만)
+     tuck = 그 자리에 본문 글자·입력칸·버튼이 걸치거나 입력 중이면 opacity 0으로 물러남(글자를 하나도 가리지 않음) */
+  var dock='', shift=0, lastShift=0, offX=0, offY=0, manualUntil=0, lastDockAt=0, suppressClickUntil=0;
   var PROT='main h1,main h2,main h3,main p,main label,main input,main textarea,main button,main a,main .card,main .plan,main .out,main figure,main .reveal,main .code-entry,main .done-actions';
 
   function apply(){
     var r=root(); if(!r) return;
     r.dataset.dock=dock;
-    r.style.setProperty('translate', (sideX+offX+moveX)+'px '+(shift+offY+moveY)+'px', 'important');
+    r.style.setProperty('translate', (offX)+'px '+(shift+offY)+'px', 'important');
   }
-  function shiftFor(d){ return -up; } /* 루나는 버튼 바 뒤로 숨지 않고 항상 바 위에 보입니다 */
   function inter(a,b,pad){
     if(!a||!b) return false; pad=pad||0;
     return a.left+pad<b.right && a.right-pad>b.left && a.top+pad<b.bottom && a.bottom-pad>b.top;
   }
-  function measureRects(){
+  function petRect(){
     var r=root(); if(!r) return null;
-    var pet=r.querySelector('.lg-pet img')||r.querySelector('.lg-pet');
-    var bub=r.querySelector('.lg-bubble');
-    return { pet: pet?pet.getBoundingClientRect():null, bub: bub?bub.getBoundingClientRect():null };
+    var img=r.querySelector('.lg-pet img')||r.querySelector('.lg-pet');
+    if(!img) return null;
+    if(img.classList && img.className && String(img.className).indexOf('lg-pet')>=0 && img.tagName!=='IMG'){
+      var b0=img.getBoundingClientRect(); if(!b0.width||!b0.height) return null;
+      return {left:b0.left-2,right:b0.right+2,top:b0.top,bottom:b0.bottom};
+    }
+    var q=img.getBoundingClientRect();
+    if(!q.width||!q.height) return null;
+    /* 투명 여백을 덜어낸 실제 몸통 범위(그림이 144px 중 몸은 가운데 약 70%) */
+    return {left:q.left+q.width*0.16,right:q.right-q.width*0.16,top:q.top+q.height*0.05,bottom:q.bottom-2};
+  }
+  function isTyping(){
+    var ae=document.activeElement;
+    return !!(ae&&(ae.tagName==='INPUT'||ae.tagName==='TEXTAREA'||ae.isContentEditable));
   }
   function updateDock(force){
     var r=root(); if(!r) return;
     var bar=barEl(), barR=bar?bar.getBoundingClientRect():{top:innerHeight,height:0};
     var nup=Math.round((barR.height||0)+10);
-    if(!shift && !dock) shift=nup? -nup : 0;
+    shift=-nup;
     var now=Date.now();
-    if(now<movingUntil) return;                                  /* 카드 쪽으로 이동 중에는 되돌리지 않음 */
     if(manualUntil && now<manualUntil) return;                 /* 사용자가 끌어 놓은 자리는 잠시 존중 */
     if(manualUntil && now>=manualUntil){ manualUntil=0; offX=0; offY=0; }
-    if(!force && now-lastDockAt<200) return;
+    if(!force && now-lastDockAt<180) return;
     lastDockAt=now;
-    up=nup;
-    var base=measureRects(); if(!base||!base.pet) return;
-    var curShift=shift;
-    var list=[], nodes=document.querySelectorAll(PROT);
-    for(var i=0;i<nodes.length;i++){
-      var el=nodes[i];
-      if(r.contains(el)) continue;
-      if(el.closest && el.closest('[hidden]')) continue;
-      var st=getComputedStyle(el);
-      if(st.display==='none'||st.visibility==='hidden'||parseFloat(st.opacity)===0) continue;
-      var q=el.getBoundingClientRect();
-      if(q.width<4||q.height<4) continue;
-      if(q.bottom<-40||q.top>innerHeight+40) continue;
-      list.push(q);
-    }
-    function shifted(q,d){ if(!q) return null; var delta=shiftFor(d)-curShift; return {left:q.left,right:q.right,top:q.top+delta,bottom:q.bottom+delta}; }
-    function blocked(d,dx){
-      dx=dx||0;
-      var p=shifted(base.pet,d), b=shifted(base.bub,d);
-      if(p){p={left:p.left+dx,right:p.right+dx,top:p.top,bottom:p.bottom};}
-      if(b){b={left:b.left+dx,right:b.right+dx,top:b.top,bottom:b.bottom};}
-      for(var k=0;k<list.length;k++){
-        if(inter(p,list[k],6)) return true;
-        if(d==='open' && inter(b,list[k],4)) return true;
+    var typing=isTyping();
+    r.classList.toggle('luna-quiet',typing);
+    var hit=typing;
+    if(!hit){
+      var pr=petRect();
+      if(pr){
+        var nodes=document.querySelectorAll(PROT);
+        for(var i=0;i<nodes.length;i++){
+          var el=nodes[i];
+          if(r.contains(el)) continue;
+          if(el.closest && el.closest('[hidden]')) continue;
+          var st=getComputedStyle(el);
+          if(st.display==='none'||st.visibility==='hidden'||parseFloat(st.opacity)===0) continue;
+          var q=el.getBoundingClientRect();
+          if(q.width<4||q.height<4) continue;
+          if(q.bottom<-20||q.top>innerHeight+20) continue;
+          if(inter(pr,q,3)){ hit=true; break; }
+        }
       }
-      return false;
     }
-    function headBlocked(){
-      var p=shifted(base.pet,'peek'); if(!p) return false;
-      var head={left:p.left,right:p.right,top:p.top,bottom:Math.min(p.bottom,barR.top-2)};
-      if(head.bottom-head.top<6) return false;
-      for(var k=0;k<list.length;k++) if(inter(head,list[k],2)) return true;
-      return false;
-    }
-    var next='open'; /* 가려도 숨지 않음: 항상 보이고, 사용자가 잡고 비킬 수 있음 */
-    var ns=shiftFor(next);
-    /* 오른쪽 자리가 카드·입력·버튼을 가리면 왼쪽 아래로 비켜 서고, 그래도 가리면 오른쪽에 작게 상주 */
-    var petW=base.pet?base.pet.width:90;
-    var leftDx=-(innerWidth-petW-20);
-    var wantSide=0;
-    var ae=document.activeElement;
-    var typing=ae&&(ae.tagName==='INPUT'||ae.tagName==='TEXTAREA'||ae.isContentEditable);
-    r.classList.toggle('luna-input',!!typing);
-    if(typing)r.classList.add('luna-quiet');
-    if(blocked('open',-sideX) && !blocked('open',leftDx-sideX)) wantSide=leftDx;
-    /* 양쪽 다 가리면 작아져서 가장자리로 물러나고 말풍선은 숨깁니다 */
-    var bothBlocked=blocked('open',-sideX)&&blocked('open',leftDx-sideX);
-    r.classList.toggle('luna-mini',!!(bothBlocked||typing));
-    if(next!==dock || ns!==shift || wantSide!==sideX){ dock=next; shift=ns; sideX=wantSide; apply(); }
+    var next=hit?'tuck':'open';
+    if(next!==dock || shift!==lastShift){ dock=next; lastShift=shift; apply(); }
   }
 
   /* 끌어서 옮기기(15초 동안은 그 자리를 지킴) */
@@ -867,7 +832,7 @@ render();
   document.addEventListener('pointerdown',function(e){
     var r=root(); if(!r||!r.contains(e.target)) return;
     if(e.target.closest && e.target.closest('.lg-bubble,.lg-q,.lg-meal')) return;
-    moveX=wanderX; moveY=0; movingUntil=0;
+    if(r.dataset.dock==='tuck') return;
     drag={id:e.pointerId,sx:e.clientX,sy:e.clientY,ox:offX,oy:offY,moved:false};
   },true);
   document.addEventListener('pointermove',function(e){
@@ -888,38 +853,44 @@ render();
     if(Date.now()<suppressClickUntil && e.target.closest && e.target.closest('#luna-guide')){ e.stopPropagation(); e.preventDefault(); }
   },true);
 
-  var dockTimer=null;
+  var dockTimer=null, scrollTimer=null;
   function scheduleDock(){
     if(dockTimer) return;
     dockTimer=setTimeout(function(){ dockTimer=null; updateDock(false); }, 140);
   }
   addEventListener('scroll',function(){
-    var lr=root(); if(lr){ lr.classList.add('luna-quiet'); clearTimeout(lr._quietTimer); lr._quietTimer=setTimeout(function(){lr.classList.remove('luna-quiet');},900); }
-    scheduleDock();
+    var lr=root(); if(lr){
+      lr.classList.add('luna-quiet');
+      /* 스크롤하는 동안에는 본문이 루나 자리로 지나가므로 바로 물러나 숨습니다 */
+      if(dock!=='tuck'){ dock='tuck'; apply(); }
+      clearTimeout(scrollTimer);
+      scrollTimer=setTimeout(function(){
+        var r2=root(); if(!r2) return;
+        if(!isTyping()) r2.classList.remove('luna-quiet');
+        updateDock(true);
+      },420);
+    }
   },{passive:true});
   addEventListener('resize',scheduleDock);
-  document.addEventListener('focusin',function(){var lr=root();if(lr){lr.classList.add('luna-quiet','luna-input');}scheduleDock();});
-  document.addEventListener('focusout',function(){setTimeout(function(){var lr=root();var ae=document.activeElement;if(lr&&!(ae&&(ae.tagName==='INPUT'||ae.tagName==='TEXTAREA'))){lr.classList.remove('luna-input');lr.classList.remove('luna-quiet');}scheduleDock();},120);});
-  setInterval(function(){ updateDock(false); },450);
-  var wanderDir=-1;
-  setInterval(function(){
-    var r=root(); if(!r||document.hidden)return;
-    var now=Date.now();
-    if(drag||now<movingUntil||(manualUntil&&now<manualUntil))return;
-    var ae=document.activeElement;
-    if(ae&&(ae.tagName==='TEXTAREA'||ae.tagName==='INPUT'))return;
-    var maxLeft=Math.min(120,Math.max(0,innerWidth-220)); /* 가장자리 구간에서만 오갑니다 */
-    wanderX+=wanderDir*(36+Math.random()*36);
-    if(wanderX<-maxLeft){wanderX=-maxLeft;wanderDir=1;}
-    if(wanderX>=0){wanderX=0;wanderDir=-1;}
-    movingUntil=now+1300;
-    r.classList.add('luna-quiet');
-    r.style.setProperty('transition','translate 1.15s ease-in-out,opacity .18s ease-out','important');
-    moveX=wanderX; moveY=0; apply();
-    setTimeout(function(){var rr=root();if(rr)rr.classList.remove('luna-quiet');},1200);
-  },4200);
+  document.addEventListener('focusin',function(){
+    var lr=root(); if(lr){ lr.classList.add('luna-quiet'); dock='tuck'; apply(); }
+  });
+  document.addEventListener('focusout',function(){
+    setTimeout(function(){ updateDock(true); },160);
+  });
+  setInterval(function(){ updateDock(false); },520);
   setTimeout(function(){ updateDock(true); },260);
   setTimeout(function(){ updateDock(true); },1200);
+  addEventListener('load',function(){ updateDock(true); });
+
+  /* luna-tarot.js 자율 산책·점프는 이 화면에서 멈춥니다(위치·모양은 이 스크립트가 안전 구역으로 관리) */
+  var pauseTries=0, pauseTimer=setInterval(function(){
+    if(window.LunaTarot && window.LunaTarot.pause){
+      try{ window.LunaTarot.pause(true); }catch(e){}
+      clearInterval(pauseTimer);
+    } else if(++pauseTries>40){ clearInterval(pauseTimer); }
+  },250);
+
   /* 수정·저장·전송 등으로 화면 내용이 바뀌면 다시 자리 계산 */
   try{ new MutationObserver(function(){ scheduleDock(); }).observe(document.querySelector('main'),{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','class']}); }catch(e){}
   setInterval(function(){var all=document.querySelectorAll('#luna-guide');for(var i=1;i<all.length;i++)all[i].remove();},900);
@@ -939,13 +910,16 @@ render();
       if(window.__lunaLoading) return;
       if(tries<3){ tries++; window.__lunaLoading=true; window.__lunaGuideLoaded=false;
         var s=document.createElement('script');
-        s.src='luna-tarot.js?v=20261221a-3d-brain-'+tries;
+        s.src='luna-tarot.js?v=20261221b-perf-safe-'+tries;
         s.onload=s.onerror=function(){ window.__lunaLoading=false; };
         document.body.appendChild(s);
       }
       return;
     }
     tries=0;
+    /* 2026-12-21: 이 화면의 안전 구역 스크립트(data-dock)가 위치·표시를 관리합니다.
+       여기서 다시 보정하면 글자를 가리거나(r자체 숨김 무시) 자리가 어긋나므로 건드리지 않습니다. */
+    if(r.dataset && r.dataset.dock) return;
     var rect=r.getBoundingClientRect();
     var cs=getComputedStyle(r);
     var hidden=cs.display==='none'||cs.visibility==='hidden'||parseFloat(cs.opacity)===0;

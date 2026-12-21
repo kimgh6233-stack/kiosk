@@ -145,7 +145,7 @@
     '#luna-guide{position:fixed;right:10px;bottom:56px;width:176px;height:176px;z-index:99990;pointer-events:none;transition:opacity .3s ease-out;will-change:transform;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}',
     '#luna-guide *{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}',
     '#luna-guide .lg-pet{pointer-events:auto;position:absolute;left:50%;margin-left:-58px;right:auto;bottom:0;width:116px;height:100%;padding:0;margin:0 0 0 -58px;border:0;background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent;border-radius:50%}',
-    '#luna-guide .lg-pet img{pointer-events:none;position:absolute;left:50%;bottom:0;margin-left:-72px;width:144px;max-width:none;height:141px;object-fit:contain;object-position:50% 100%;display:block;filter:drop-shadow(0 6px 14px rgba(0,0,0,.55));animation:lg-breathe 2.8s ease-in-out infinite;transform-origin:50% 92%}',
+    '#luna-guide .lg-pet img{pointer-events:none;position:absolute;left:50%;bottom:0;margin-left:-72px;width:144px;max-width:none;height:141px;object-fit:contain;object-position:50% 100%;display:block;animation:lg-breathe 2.8s ease-in-out infinite;transform-origin:50% 92%;transform:translateZ(0);backface-visibility:hidden;-webkit-backface-visibility:hidden}',
     '#luna-guide.lg-blink .lg-pet img{animation:lg-blink .18s ease-in-out}',
     '#luna-guide.lg-tap .lg-pet img{animation:lg-tap .32s ease-out}',
     /* 네 발 이동 프레임(아틀라스)과 발밑 그림자. 두 발 안내 그림과 겹쳐 전환합니다. */
@@ -153,11 +153,8 @@
     '#luna-guide.lg-quad-mode .lg-gait{opacity:1}',
     '#luna-guide.lg-quad-mode .lg-pet img{opacity:0!important}',
     '#luna-guide .lg-shadow{position:absolute;left:50%;bottom:14px;width:88px;height:15px;margin-left:-44px;border-radius:50%;background:radial-gradient(ellipse at 50% 45%,rgba(0,0,0,.62) 0%,rgba(0,0,0,.38) 38%,rgba(0,0,0,.12) 66%,rgba(0,0,0,0) 100%);opacity:.36;pointer-events:none;transform-origin:50% 50%}',
-    /* v20261221: 3D 클레이·피규어 쉐이딩 — 광택·림라이트·아래쪽 입체 그늘을 루나 그림 실루엣에만 얹는다(가벼운 CSS 레이어) */
-    '#luna-guide .lg-pet .lg-d3{position:absolute;left:var(--d3-l,0px);top:var(--d3-t,0px);width:var(--d3-w,100%);height:var(--d3-h,100%);pointer-events:none;z-index:2;transform:var(--d3-tf,none);transform-origin:50% 50%;-webkit-mask-image:var(--d3-spr,linear-gradient(transparent,transparent));mask-image:var(--d3-spr,linear-gradient(transparent,transparent));-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:50% 100%;mask-position:50% 100%;-webkit-mask-size:contain;mask-size:contain;background:radial-gradient(ellipse 46% 30% at 33% 19%,rgba(255,255,255,.95) 0%,rgba(255,255,255,.5) 34%,rgba(255,255,255,0) 72%),linear-gradient(180deg,rgba(255,255,255,.42) 0%,rgba(255,255,255,.1) 20%,rgba(255,255,255,0) 40%,rgba(8,14,22,0) 62%,rgba(8,14,22,.42) 100%);mix-blend-mode:soft-light;opacity:.95;transition:opacity .16s ease-out}',
-    '#luna-guide.lg-quad-mode .lg-pet .lg-d3{opacity:0!important}',
-    '#luna-guide .lg-pet img{filter:contrast(1.06) saturate(1.12) brightness(1.02) drop-shadow(0 1.5px 0 rgba(255,255,255,.3)) drop-shadow(0 4px 3px rgba(0,0,0,.42)) drop-shadow(0 10px 12px rgba(0,0,0,.34)) drop-shadow(0 0 12px rgba(240,212,155,.22))!important}',
-    '@media(max-width:759px){#luna-guide .lg-pet .lg-d3{left:var(--d3-l,0px);top:var(--d3-t,0px);width:var(--d3-w,100%);height:var(--d3-h,100%)}}',
+    /* v20261221b: 아이폰 60fps 경량화 — 매 프레임 재계산되는 다중 drop-shadow·실루엣 마스크 블렌드 레이어를 걷어내고,
+       바닥 타원 그림자(.lg-shadow) 한 겹 + GPU 합성 레이어(transform)만 씁니다. */
     '#luna-guide.lg-crouch .lg-pet{animation:lg-crouch .36s ease-in-out}',
     '@keyframes lg-crouch{0%{transform:translateY(0) scale(1,1)}55%{transform:translateY(7px) scale(1.04,.9)}100%{transform:translateY(2px) scale(1.01,.97)}}',
     '#luna-guide.lg-rise .lg-pet{animation:lg-rise .4s ease-out}',
@@ -278,8 +275,8 @@
     '@media(max-width:480px){.hero-foot{padding:0 214px 0 12px}}',
     /* 생활 리듬 (2026-12-18): 쓰담 하트 · 밥 주기 · 앉아서 쉬기 · 오늘의 한마디 */
     '#luna-guide .lg-fx{position:absolute;inset:0;overflow:visible;pointer-events:none}',
-    '#luna-guide .lg-fx b{position:absolute;bottom:44%;font-size:16px;line-height:1;opacity:0;filter:drop-shadow(0 2px 5px rgba(255,120,160,.55));animation:lg-fx 1.35s cubic-bezier(.2,.7,.3,1) forwards}',
-    '#luna-guide .lg-fx b.s{font-size:13px;filter:drop-shadow(0 0 6px rgba(240,200,90,.9))}',
+    '#luna-guide .lg-fx b{position:absolute;bottom:44%;font-size:16px;line-height:1;opacity:0;text-shadow:0 1px 3px rgba(255,120,160,.45);animation:lg-fx 1.35s cubic-bezier(.2,.7,.3,1) forwards}',
+    '#luna-guide .lg-fx b.s{font-size:13px;text-shadow:0 0 4px rgba(240,200,90,.8)}',
     '@keyframes lg-fx{0%{opacity:0;transform:translate(-50%,4px) scale(.35) rotate(-12deg)}16%{opacity:1;transform:translate(-50%,-8px) scale(1.18) rotate(6deg)}52%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--dx,0px)),-64px) scale(.92) rotate(var(--rot,12deg))}}',
     '#luna-guide .lg-meal{position:absolute;z-index:5;left:auto;right:calc(100% + 2px);top:62px;display:none;padding:5px 10px;border:1px solid rgba(223,189,105,.62);border-radius:999px;background:rgba(18, 42, 34, .96);color:#F6E7C4;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-size:11.5px;line-height:1.2;letter-spacing:.01em;cursor:pointer;white-space:nowrap;pointer-events:auto;-webkit-tap-highlight-color:transparent;box-shadow:0 3px 12px rgba(0,0,0,.38)}',
     '#luna-guide.lg-meal-on .lg-meal{display:block;animation:lg-mealpop .34s ease-out}',
@@ -294,7 +291,7 @@
     '@keyframes lg-zz{0%{opacity:0;transform:translate(0,7px) scale(.75)}24%{opacity:.95}68%{opacity:.7}100%{opacity:0;transform:translate(11px,-22px) scale(1.2)}}',
     '#luna-guide.lg-eat .lg-pet img{animation:lg-eat .42s ease-in-out 7}',
     '@keyframes lg-eat{0%,100%{transform:translateY(0) scale(1,1)}35%{transform:translateY(3px) scale(1.06,.9)}70%{transform:translateY(-2px) scale(.97,1.04)}}',
-    '#luna-guide .lg-bowl{position:absolute;z-index:4;left:50%;bottom:30px;font-size:22px;line-height:1;opacity:0;pointer-events:none;transform:translateX(-50%);filter:drop-shadow(0 3px 8px rgba(0,0,0,.5))}',
+    '#luna-guide .lg-bowl{position:absolute;z-index:4;left:50%;bottom:30px;font-size:22px;line-height:1;opacity:0;pointer-events:none;transform:translateX(-50%);text-shadow:0 2px 3px rgba(0,0,0,.45)}',
     '#luna-guide.lg-eat .lg-bowl{animation:lg-bowl 3.6s cubic-bezier(.3,.7,.4,1) forwards}',
     '@keyframes lg-bowl{0%{opacity:0;transform:translate(-50%,12px) scale(.55)}14%{opacity:1;transform:translate(-50%,0) scale(1.08)}28%{transform:translate(-50%,-1px) scale(1)}56%{opacity:1;transform:translate(-50%,0) scale(.74)}80%{opacity:.8;transform:translate(-50%,-1px) scale(.42)}100%{opacity:0;transform:translate(-50%,-8px) scale(.16)}}',
     '@media(prefers-reduced-motion:reduce){#luna-sheet{transition:none}.luna-spot{animation:none}}'
@@ -319,7 +316,7 @@
     '<button type="button" class="lg-q" hidden aria-label="예약한 동작 전체 취소">다음 예약 0건 · 전체 취소</button>' +
     '<button type="button" class="lg-meal" aria-label="루나에게 밥 주기">🍚 밥 주기</button>' +
     '<span class="lg-paw" aria-hidden="true"><i></i><b>000001</b></span>' +
-    '<button type="button" class="lg-pet" aria-label="루나에게 물어보기"><span class="lg-shadow" aria-hidden="true"></span><span class="lg-gait" aria-hidden="true"></span><img alt="루나"><img alt="" aria-hidden="true" style="opacity:0"><span class="lg-d3" aria-hidden="true"></span></button>';
+    '<button type="button" class="lg-pet" aria-label="루나에게 물어보기"><span class="lg-shadow" aria-hidden="true"></span><span class="lg-gait" aria-hidden="true"></span><img alt="루나"><img alt="" aria-hidden="true" style="opacity:0"></button>';
   document.body.appendChild(root);
 
   setInterval(function () { fitBubble(); syncTail(); }, 900);
@@ -360,7 +357,6 @@
     if (window.__LUNA_LATE_FACES) {
       Object.keys(window.__LUNA_LATE_FACES).forEach(function (k) { FACES[k] = window.__LUNA_LATE_FACES[k]; });
     }
-    try { if (typeof petBtn !== 'undefined' && petBtn && typeof face === 'string' && FACES[face]) petBtn.style.setProperty('--d3-spr', 'url("' + String(FACES[face]).replace(/"/g, '%22') + '")'); } catch (e0) {}
     if (window.__LUNA_GAIT && !GAIT) {
       GAIT = window.__LUNA_GAIT;
       gaitEl.style.backgroundImage = 'url(' + GAIT + ')';
@@ -416,19 +412,6 @@
     show.style.opacity = '1';
     hide.style.opacity = '0';
     imgFront = !imgFront;
-    try {
-      if (petBtn) {
-        petBtn.style.setProperty('--d3-spr', 'url("' + String(FACES[name]).replace(/"/g, '%22') + '")');
-        var d3El = petBtn.querySelector('.lg-d3');
-        if (d3El && show.offsetWidth && show.offsetHeight) {
-          d3El.style.left = show.offsetLeft + 'px';
-          d3El.style.top = show.offsetTop + 'px';
-          d3El.style.width = show.offsetWidth + 'px';
-          d3El.style.height = show.offsetHeight + 'px';
-          d3El.style.transform = show.style.transform || 'none';
-        }
-      }
-    } catch (e1) {}
   }
   setFace('idle');
   Object.keys(FACES).forEach(function (k) { var p = new Image(); p.src = FACES[k]; });

@@ -1913,7 +1913,7 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
     if (voicePromise) return voicePromise;
     voicePromise = new Promise(function(resolve, reject){
       var s = document.createElement('script');
-      s.src = 'luna-voice-lines.js?v=20261221a-3d-brain';
+      s.src = 'luna-voice-lines.js?v=20261221b-perf-safe';
       s.onload = function(){ resolve(window.__LUNA_VOICE_LINES); };
       s.onerror = function(){ voicePromise = null; reject(new Error('luna voice load failed')); };
       document.body.appendChild(s);
@@ -1925,7 +1925,7 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
   window.__lunaLoading = true;
   function loadLunaAfterFirstPaint(){
     var s = document.createElement('script');
-    s.src = 'luna-tarot.js?v=20261221a-3d-brain';
+    s.src = 'luna-tarot.js?v=20261221b-perf-safe';
     s.onload = function(){
       window.__lunaLoading = false;
       var f = document.createElement('script');
@@ -2156,7 +2156,7 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
       if(window.__lunaLoading) return; /* LTE에서 받는 중이면 같은 파일을 또 받지 않습니다 */
       if(tries<3){ tries++; window.__lunaGuideLoaded=false; window.__lunaLoading=true;
         var s=document.createElement('script');
-        s.src='luna-tarot.js?v=20261221a-3d-brain';
+        s.src='luna-tarot.js?v=20261221b-perf-safe';
         s.onload=s.onerror=function(){ window.__lunaLoading=false; };
         document.body.appendChild(s);
       }
@@ -2195,9 +2195,11 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
 <style>
 #tarot-merged-pick{position:fixed;inset:0;z-index:99990;background:#07120f;display:none}
 #tarot-merged-pick.open{display:block}
-#tarot-merged-pick iframe{width:100%;height:100%;border:0;display:block}
-#tarot-merged-close{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:10px;z-index:99991;display:none;border:1px solid rgba(255,255,255,.35);background:rgba(7,18,15,.88);color:#fff;border-radius:999px;padding:10px 16px;font-weight:800;font-size:15px}
+/* 2026-12-21: 돌아가기 버튼을 불투명 상단 바 전체로 만들고, 그 아래에서 카드 고르기 화면(iframe)이 시작하게 해 본문을 절대 가리지 않습니다 */
+#tarot-merged-pick iframe{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 52px);width:100%;height:calc(100% - env(safe-area-inset-top,0px) - 52px);border:0;display:block;background:#07120f}
+#tarot-merged-close{position:fixed;top:0;left:0;right:0;width:100%;height:calc(env(safe-area-inset-top,0px) + 52px);z-index:99991;display:none;margin:0;border:0;border-bottom:1px solid rgba(245,226,180,.28);border-radius:0;background:#07120f;color:#F5E2B4;text-align:left;padding:env(safe-area-inset-top,0px) 16px 0;font-weight:800;font-size:15px;line-height:52px;letter-spacing:-.01em;box-shadow:0 2px 10px rgba(0,0,0,.45);-webkit-tap-highlight-color:transparent}
 #tarot-merged-close.open{display:block}
+#tarot-merged-close:active{background:#0E2A2C}
 body.tarot-pick-open{overflow:hidden}
 body.tarot-pick-open #luna-guide,body.tarot-pick-open #luna-sheet,body.tarot-pick-open #luna-ask{display:none!important}
 </style>
