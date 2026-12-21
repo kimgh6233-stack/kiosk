@@ -277,6 +277,19 @@ var CARD_WORD={1:'방향과 의지',2:'적응과 균형',3:'차분한 신뢰',4:
 var mailBody='';
 var PRICE={1:'5,000원',3:'8,000원',5:'12,000원'};
 var TARGET_LINES={1:10,3:15,5:25};
+/* 2026-12-21 실제 이메일 보고: 조언이 짧다는 지적. 가격별 조언 최소 문단·글자 수 기준.
+   1장 조언 6문단·600자 이상, 3장 8문단·800자 이상, 5장 14문단·1,400자 이상.
+   서버(Gemini) 요청에도 같은 기준을 함께 보내고, 기본 리딩도 이 기준을 채웁니다. */
+var ADVICE_MIN={1:{paras:6,chars:600},3:{paras:8,chars:800},5:{paras:14,chars:1400}};
+var TOTAL_MIN_CHARS={1:950,3:1400,5:2300};
+var ADVICE_EXTRA={
+lotto:['기대하는 마음 자체는 나쁘지 않으니, 생활 리듬을 해치지 않는 선에서 가볍게 즐기는 쪽이 이 카드 흐름과 잘 맞아요.','돈이 생기면 무엇을 바꾸고 싶은지 적어 두면, 지금 생활에서 먼저 챙길 것이 무엇인지도 함께 보이기 시작해요.','아쉬움이 남는 날에는 다음 추첨을 쫓기보다, 그날 하루를 잘 보내는 쪽으로 마음을 돌려 보세요.','주변에서 번호를 보장한다는 말에 돈을 쓰지 않는 것만으로도, 이 질문에서는 이미 돈을 지키는 선택을 한 거예요.','작은 금액이라도 정해 둔 기준 안에서 쓸 때, 재미와 생활이 서로를 해치지 않고 함께 갈 수 있어요.','운을 기다리는 시간에도 내가 움직여 만들 수 있는 작은 흐름을 하나 챙기면 마음이 훨씬 단단해져요.','정리하면 재미는 가볍게, 돈의 기준은 분명하게 두는 것이 이 질문에 맞는 조언이에요.'],
+wealth:['숫자로 확인되는 흐름이 생기면 막연한 불안이 줄고, 다음에 무엇을 늘리고 줄일지도 차분히 정할 수 있어요.','작은 수입이라도 꾸준히 들어오는 길이 생기면, 큰 기회 앞에서도 조급하지 않고 조건을 따져 볼 여유가 생겨요.','지출을 줄이는 일은 참는 것이 아니라, 내 돈이 정말 원하는 곳에 가도록 방향을 정하는 일에 가까워요.','기회를 잡을 준비는 거창한 계획보다, 비상금과 기준을 적어 두는 작은 습관에서 먼저 만들어져요.','현금 여유를 지키는 동안에도 수입의 씨앗 하나는 계속 키워 두세요. 기다림과 준비가 함께 가야 해요.','수익을 보장한다는 말보다, 내가 이해할 수 있는 구조인지를 먼저 확인하는 습관이 돈을 오래 지켜 줘요.','오늘 정한 작은 행동 하나가 다음 달에도 이어지면, 그 반복이 부에 가까워지는 가장 현실적인 길이 돼요.'],
+money:['기준을 적어 두면 흔들리는 날에도 감정이 아니라 처음 정한 이유로 판단할 수 있어 마음이 덜 지쳐요.','확인하는 시간을 정해 두면 하루 전체가 숫자에 끌려가지 않고, 생활 리듬도 함께 지킬 수 있어요.','손실을 메우려는 조급함이 올라올수록, 오늘은 결정하지 않는다는 규칙 하나가 큰 실수를 막아 줘요.','현금으로 기다리는 동안에는 다음 판단을 위한 기록과 기준을 쌓아 두세요. 그 준비가 기회를 알아보는 힘이 돼요.','생활비와 지켜야 할 돈을 분리해 두면, 시장이 흔들려도 내 일상이 함께 흔들리지 않아요.','급한 소식일수록 하루 두고 다시 보는 습관이, 비싼 결정을 피하게 해 주는 가장 단순한 방법이에요.','오늘은 큰 결정 대신 내 기준 한 가지를 확인하고, 그 기준에 맞는 행동만 골라 보세요.'],
+love:['그 사람 태도를 볼 때는 한 번의 다정함보다, 평소에도 같은 모습이 반복되는지를 차분히 확인해 보세요.','연락의 속도보다 대화가 편안하게 이어지는지가 중요해요. 편안함이 쌓이면 속마음도 자연스럽게 드러나요.','내 기준을 정해 두면 기다림이 길어져도 마음이 무너지지 않고, 관계의 방향을 스스로 판단할 수 있어요.','서운함을 짧고 부드럽게 전하는 연습이 쌓이면, 그 사람도 방어하지 않고 내 마음을 받아들이기 쉬워져요.','내 생활을 잘 챙기는 모습은 그 사람에게 여유로 닿고, 그 여유가 관계를 서두르지 않게 만들어 줘요.','애매한 신호에 의미를 크게 붙이기보다, 확인된 행동을 기준으로 마음을 정리하는 쪽이 훨씬 덜 지쳐요.','오늘은 답장을 기다리는 시간에 내가 좋아하는 일을 먼저 해 보세요. 그 여유가 다음 대화의 온도를 바꿔요.'],
+work:['조건을 적어 비교하면 막연한 불안이 줄고, 지금 자리에서 바꿀 것과 옮겨서 얻을 것이 분명해져요.','작은 결과 하나를 눈에 보이게 만들면, 다음 제안이나 기회가 왔을 때 내 준비를 설명하기도 쉬워져요.','지친 상태의 결정은 실제 조건보다 감정에 끌리기 쉬우니, 잠을 자고 난 뒤 다시 보는 규칙을 두세요.','내가 지킬 수 있는 속도를 정해 두면, 오래 가는 힘이 생기고 결국 원하는 자리에도 더 빨리 닿아요.','확인할 것을 날짜와 조건처럼 눈에 보이는 것부터 적으면, 애매한 기대에 마음이 흔들리지 않아요.','혼자 판단이 어려울 때는 믿을 수 있는 사람에게 조건만 놓고 객관적으로 봐 달라고 해 보세요.','오늘 작은 일 하나를 끝까지 마무리하면, 그 성취감이 다음 선택을 훨씬 가볍게 만들어 줘요.'],
+health:['쉬는 시간을 먼저 정해 두면 일정이 몸을 끌고 가는 것이 아니라, 내 컨디션이 하루의 속도를 정하게 돼요.','몸의 신호를 무시하지 않고 일찍 확인하는 습관이, 큰 불편을 막는 가장 현실적인 방법이에요.','잠과 식사 같은 기본이 흔들리면 마음도 쉽게 급해지니, 오늘은 기본 하나부터 바로잡아 보세요.','도움을 청하는 것은 약한 모습이 아니라, 회복에 필요한 시간을 지키는 현명한 선택이에요.','컨디션이 조금 나은 날에 중요한 일을 배치하면, 같은 일도 훨씬 덜 부담스럽게 해낼 수 있어요.','걱정이 커지는 밤에는 결정을 미루고 아침에 다시 보세요. 몸이 쉬면 판단도 함께 맑아져요.','오늘은 꼭 필요한 일 하나에만 힘을 쓰고, 나머지는 과감히 미루는 용기가 필요해요.'],
+general:['기준을 적어 두면 흔들리는 날에도 처음 정한 이유로 판단할 수 있어, 마음이 훨씬 덜 지쳐요.','확인된 사실과 반복되는 태도를 기준으로 보면, 애매한 신호 하나에 하루가 흔들리지 않아요.','작은 행동 하나를 끝까지 해내면, 막연했던 질문도 다음에 확인할 것이 보이는 형태로 바뀌어요.','내 생활과 마음에 맞는지를 먼저 살피는 습관이, 남의 말에 끌려가는 결정을 막아 줘요.','기회는 가까운 곳에서 오는 경우가 많으니, 연락과 제안을 미루지 말고 조건부터 확인해 보세요.','몸과 잠을 먼저 챙기면 판단이 맑아지고, 같은 상황도 훨씬 차분하게 읽을 수 있어요.','오늘은 작은 일 하나를 마무리해 보세요. 그 성취감이 다음 선택의 속도를 올려 줘요.']};
 var TOPIC_RULES=[
 ['lotto',/로또|복권|당첨\s*번호|1등\s*번호|당첨될|당첨\s*운|횡재|대박\s*번호/],
 ['wealth',/부자|부유|돈복|재물운|금전운|수입|지출|저축|연봉|월급|돈\s*모|돈이\s*모|돈\s*벌|돈벌|수익|자산|재산|경제적/],
@@ -444,8 +457,13 @@ function buildReading(question){
     reading.push(line);
   });
   reading.push('— 질문에 맞춘 조언 —');
-  var needAdvice=TARGET_LINES[need]-reading.length;
-  for(var i=0;i<needAdvice;i++)reading.push(topic.advice[i%topic.advice.length]);
+  var needAdvice=Math.max(TARGET_LINES[need]-reading.length,ADVICE_MIN[need].paras);
+  var extra=ADVICE_EXTRA[topicKey]||ADVICE_EXTRA.general;
+  var adviceChars=0;
+  for(var i=0;adviceChars<ADVICE_MIN[need].chars||i<needAdvice;i++){
+    var ap=topic.advice[i%topic.advice.length]+' '+extra[i%extra.length];
+    reading.push(ap);adviceChars+=ap.length;
+  }
   var lines=['안녕하세요. 남겨 주신 '+topic.label+'과 고르신 카드 '+need+'장을 하나의 흐름으로 이어서 읽어 드릴게요. ('+PRICE[need]+' · 리딩 '+TARGET_LINES[need]+'줄)','',
   '질문: '+question,
   '고른 카드: '+picked.map(function(n){return n+'번 '+NAMES[n];}).join(', '),''];
@@ -478,7 +496,7 @@ paidTest.onclick=function(){
   sending=true; paidTest.disabled=true; paidTest.textContent='보내는 중…';
   mailOut.innerHTML='<b>코드번호를 확인하고 이메일을 보내는 중이에요…</b> 잠시만 기다려 주세요.';
   mailOut.scrollIntoView({behavior:'smooth',block:'center'});
-  tarotApi({action:'send',code:code.value.trim(),email:mail,question:question,cards:picked.slice()}).then(function(res){
+  tarotApi({action:'send',code:code.value.trim(),email:mail,question:question,cards:picked.slice(),targetLines:TARGET_LINES[need],minAdviceParagraphs:ADVICE_MIN[need].paras,minAdviceChars:ADVICE_MIN[need].chars,minTotalChars:TOTAL_MIN_CHARS[need]}).then(function(res){
     sending=false;
     if(res&&res.ok&&res.sent){
       var toEmail=(res&&res.email)?res.email:mail;
@@ -510,7 +528,7 @@ mailDraft.onclick=function(){
   mailOut.scrollIntoView({behavior:'smooth',block:'center'});
   var ctl=('AbortController' in window)?new AbortController():null;
   var tid=ctl?setTimeout(function(){try{ctl.abort();}catch(e){}},55000):0;
-  fetch(TAROT_MAIL_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'preview',code:code.value.trim(),email:mail,question:question,cards:cards}),signal:ctl?ctl.signal:undefined}).then(function(r){return r.json();}).then(function(res){
+  fetch(TAROT_MAIL_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'preview',code:code.value.trim(),email:mail,question:question,cards:cards,targetLines:TARGET_LINES[need],minAdviceParagraphs:ADVICE_MIN[need].paras,minAdviceChars:ADVICE_MIN[need].chars,minTotalChars:TOTAL_MIN_CHARS[need]}),signal:ctl?ctl.signal:undefined}).then(function(r){return r.json();}).then(function(res){
     clearTimeout(tid); previewing=false; mailDraft.disabled=false; mailDraft.textContent='이메일 내용 미리보기';
     if(res&&res.ok&&res.preview){
       var reading=res.reading||'';
