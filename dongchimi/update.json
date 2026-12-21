@@ -1,7 +1,7 @@
 {
-  "versionCode": 142,
-  "versionName": "5.02",
-  "notes": "동치미 5.02: 무파 토끼 디자인을 루나 기준 큰 머리·작은 몸·망토로 통일 (8방향·표정)",
+  "versionCode": 143,
+  "versionName": "5.03",
+  "notes": "동치미 5.03: 무파 크기를 루나 크기에 맞춰 줄임 (카드 안 가리게, 알약 한 줄 유지)",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "dc29ff3d28a6ce8d400b2ae4a52b2f835842ba38019a61e57e38d0d20af3c4b1"
+  "sha256": "76136281cc4cffc7069bdc7573831d20ceebaddf3107b0788d4b5e0c39079c6b"
 }
