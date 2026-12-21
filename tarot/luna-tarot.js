@@ -302,18 +302,6 @@
     '#luna-guide .lg-bowl{position:absolute;z-index:4;left:50%;bottom:30px;font-size:22px;line-height:1;opacity:0;pointer-events:none;transform:translateX(-50%);text-shadow:0 2px 3px rgba(0,0,0,.45)}',
     '#luna-guide.lg-eat .lg-bowl{animation:lg-bowl 3.6s cubic-bezier(.3,.7,.4,1) forwards}',
     '@keyframes lg-bowl{0%{opacity:0;transform:translate(-50%,12px) scale(.55)}14%{opacity:1;transform:translate(-50%,0) scale(1.08)}28%{transform:translate(-50%,-1px) scale(1)}56%{opacity:1;transform:translate(-50%,0) scale(.74)}80%{opacity:.8;transform:translate(-50%,-1px) scale(.42)}100%{opacity:0;transform:translate(-50%,-8px) scale(.16)}}',
-    /* 2026-12-22: 알약을 누르면 큰 홈센터 패널 대신 이 작은 입력 카드만 열린다. */
-    '#luna-ask{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:99993;display:none;align-items:center;gap:8px;max-width:420px;margin:0 auto;padding:8px;border:1px solid rgba(223,189,105,.55);border-radius:18px;background:rgba(18,42,34,.97);box-shadow:0 14px 34px -14px #000;font-family:Pretendard,-apple-system,"Apple SD Gothic Neo",sans-serif}',
-    '#luna-ask.open{display:flex}',
-    '#luna-ask input{flex:1;min-width:0;height:46px;padding:0 14px;border:1px solid rgba(245,226,180,.4);border-radius:14px;background:rgba(5,20,20,.62);color:#F8F1E3;font:inherit;font-size:15px;outline:none}',
-    '#luna-ask input::placeholder{color:#93A099}',
-    '#luna-ask input:focus{border-color:rgba(223,189,105,.85)}',
-    '#luna-ask button{flex:none;height:46px;padding:0 14px;border:0;border-radius:14px;font:700 14px/1 Pretendard,-apple-system,"Apple SD Gothic Neo",sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent}',
-    '#luna-ask .lg-ask-send{background:linear-gradient(168deg,#F5E2B4,#C89248);color:#17322E;font-weight:800}',
-    '#luna-ask .lg-ask-x{background:rgba(255,255,255,.08);color:#F0ECE1;padding:0 12px}',
-    'body.luna-ask-open #luna-guide .lg-bubble,body.luna-ask-open #luna-guide .lg-tail{opacity:0!important;visibility:hidden!important}',
-    'body.luna-kb #luna-ask{bottom:calc(var(--lg-kb,0px) + 12px)!important}',
-    '@media(max-width:759px){#luna-ask{gap:6px;padding:6px}#luna-ask input{height:44px;padding:0 10px;font-size:14px}#luna-ask button{height:44px;padding:0 11px}body.luna-ask-nobar #luna-ask{left:calc(130px + env(safe-area-inset-left))}}',
     '@media(prefers-reduced-motion:reduce){#luna-sheet{transition:none}.luna-spot{animation:none}}'
   ].join('\n');
 
@@ -1357,44 +1345,6 @@
     '<p class="lg-foot">저는 대파 AI 루나예요 🌙<button type="button" data-act="hide">루나 잠시 숨기기</button></p>';
   document.body.appendChild(sheet);
 
-  /* 2026-12-22: 알약(바로가기)을 누르면 여는 작은 입력 카드. 큰 홈센터 패널(#luna-sheet)은 그대로 둔다. */
-  var askCard = document.createElement('form');
-  askCard.id = 'luna-ask'; askCard.setAttribute('autocomplete', 'off'); askCard.setAttribute('aria-label', '루나에게 타로 질문');
-  askCard.innerHTML =
-    '<input id="luna-ask-input" type="text" inputmode="text" enterkeyhint="send" autocomplete="off" placeholder="루나에게 묻기" aria-label="루나에게 타로 질문">' +
-    '<button type="submit" class="lg-ask-send">보내기</button>' +
-    '<button type="button" class="lg-ask-x" aria-label="입력 카드 닫기">✕</button>';
-  document.body.appendChild(askCard);
-  var askInput = askCard.querySelector('#luna-ask-input');
-  var askOpen = false;
-  function openAsk() {
-    if (sheetOpen) closeSheet();
-    askOpen = true; askCard.classList.add('open'); document.body.classList.add('luna-ask-open');
-    var bh = 0;
-    try {
-      var bar = document.querySelector('.bar');
-      if (bar) { var brc = bar.getBoundingClientRect(); if (brc.height > 0 && brc.bottom > window.innerHeight - 160 && brc.top < window.innerHeight) bh = Math.round(brc.height); }
-    } catch (e) {}
-    askCard.style.bottom = 'calc(env(safe-area-inset-bottom, 0px) + ' + (bh ? bh + 8 : 12) + 'px)';
-    document.body.classList.toggle('luna-ask-nobar', !bh);
-    try { askInput.focus({ preventScroll: true }); } catch (e) { askInput.focus(); }
-  }
-  function closeAsk() {
-    if (!askOpen) return;
-    askOpen = false; askCard.classList.remove('open'); document.body.classList.remove('luna-ask-open','luna-ask-nobar');
-    askInput.blur();
-  }
-  askCard.addEventListener('submit', function (e) {
-    e.preventDefault();
-    var v = askInput.value.trim();
-    if (!v) { askInput.focus(); return; }
-    askInput.value = '';
-    closeAsk();
-    ask(v);
-  });
-  askCard.querySelector('.lg-ask-x').addEventListener('click', function () { closeAsk(); });
-  if (window.visualViewport) { window.visualViewport.addEventListener('resize', syncViewport); }
-
   var answerEl = sheet.querySelector('#lg-answer');
   var stateEl = sheet.querySelector('#lg-state');
   var inputEl = sheet.querySelector('#lg-input');
@@ -1431,7 +1381,6 @@
   function state(t) { stateEl.textContent = t || ''; }
 
   function openSheet() {
-    if (askOpen) closeAsk();
     sheetOpen = true;
     stopActiveMotion();
     document.body.classList.add('luna-open');
@@ -1905,7 +1854,7 @@
   /* 두 번째 터치의 click 을 막으면 두 번 터치 듣기가 동작하지 않으므로 막지 않습니다.
      확대 방지는 touch-action:manipulation 과 viewport 설정이 맡습니다. */
   var petTapN = 0, petTapTimer = null;
-  pill.addEventListener('click', function () { if (sheetOpen) closeSheet(); if (askOpen) closeAsk(); else openAsk(); });
+  pill.addEventListener('click', function () { if (sheetOpen) closeSheet(); else openSheet(); });
   bubble.addEventListener('click', function () { if (sheetOpen) closeSheet(); else openSheet(); });
   var longPressTimer = null, longPressSuppress = false;
   petBtn.addEventListener('pointerdown', function (e) {
@@ -2085,7 +2034,7 @@
 
   document.addEventListener('click', function (e) {
     if (bypass || busy || reduceMotion || sheetOpen || payHidden) return;
-    if (root.contains(e.target) || sheet.contains(e.target) || pill.contains(e.target) || askCard.contains(e.target)) return;
+    if (root.contains(e.target) || sheet.contains(e.target) || pill.contains(e.target)) return;
     if (e.target.closest && e.target.closest('input,textarea,label,form,button,a,[role="button"],.pick,[data-luna="off"]')) return;
     if (typeof e.clientX !== 'number' || (e.clientX === 0 && e.clientY === 0)) return;
     goTap(e.clientX, e.clientY);
@@ -2093,7 +2042,7 @@
 
   /* 한 번 누르면 안내 패널, 두 번 누르면 바로 듣습니다 (위 petBtn 핸들). */
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') { if (sheetOpen) closeSheet(); if (askOpen) closeAsk(); }
+    if (e.key === 'Escape' && sheetOpen) closeSheet();
   });
 
   /* ───────────────────────── 연속 클릭 순서 대기열 (2026-12-20 v13) ─────────────────────────
@@ -2187,7 +2136,7 @@
   /* 사이트의 버튼·카드를 누르면 루나가 순서대로 콕 눌러 줍니다 (안내 패널 안은 그대로 동작) */
   document.addEventListener('click', function (e) {
     if (bypass || reduceMotion || sheetOpen || payHidden) return;
-    if (root.contains(e.target) || sheet.contains(e.target) || pill.contains(e.target) || askCard.contains(e.target)) return;
+    if (root.contains(e.target) || sheet.contains(e.target) || pill.contains(e.target)) return;
     if (e.target.closest && e.target.closest('input,textarea,label,form,[data-luna="off"]')) return;
     var el = e.target.closest && e.target.closest('button, a, [role="button"], .pick');
     if (!el) return;

@@ -38,7 +38,7 @@
     'html.daepa-high-contrast button,html.daepa-high-contrast input,html.daepa-high-contrast textarea,html.daepa-high-contrast .panel,html.daepa-high-contrast #luna-sheet{background:#111!important}',
     'html.daepa-high-contrast :focus-visible{outline:4px solid #FFD166!important;outline-offset:3px!important}',
     'html.daepa-reduce-motion *,html.daepa-reduce-motion *::before,html.daepa-reduce-motion *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}',
-    'body.luna-ask-open #daepa-caption,body.luna-open #daepa-caption{display:none!important}',
+    'body.luna-open #daepa-caption{display:none!important}',
     '.daepa-sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}'
   ].join('\n');
   document.head.appendChild(style);
