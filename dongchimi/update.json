@@ -1,7 +1,7 @@
 {
-  "versionCode": 144,
-  "versionName": "5.04",
-  "notes": "동치미 5.04: 교통 알람 시간을 각자 정하는 개인 설정으로 바꾸고, 말하기 방식에 말풍선과 음성 둘 다를 추가했어요",
+  "versionCode": 145,
+  "versionName": "5.05",
+  "notes": "동치미 5.05: 무파 두 번 터치 음성인식이 조용히 안 되던 문제를 고치고, 듣기 준비 중·듣는 중 표시를 보여 줘요",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "a3f230bd44e0d2874235d3646ea4afc086407cbdf2febd08ee21071a67f07ca6"
+  "sha256": "fd94e914f93564fba1f019b5f2802ee155693493970dbf7587f93cf5fd21bbe8"
 }
