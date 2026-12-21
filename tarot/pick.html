@@ -68,6 +68,8 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
 .card .face{display:block;position:absolute;inset:0;border-radius:14px;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;border:1px solid var(--line-soft);box-shadow:0 18px 34px -18px rgba(0,0,0,.8)}
 .card .face{background:#0B1B33}.card .face img{width:100%;height:100%;object-fit:contain;object-position:center;display:block}
 .card .front{transform:rotateY(-180deg);background:var(--teal-ink)}
+.card[data-n='5'] .front img,#reveal figure.silverfox img{filter:sepia(.55) hue-rotate(185deg) saturate(.55) brightness(1.06)}
+.card[data-n='5'] .front::after{content:'은여우';position:absolute;left:50%;bottom:21%;transform:translateX(-50%);background:#101a38;color:#f5f0e1;font-family:var(--f-serif);font-size:clamp(11px,2.2vw,19px);letter-spacing:.35em;padding:.15em .5em .15em .85em;border-radius:4px;pointer-events:none}
 .card .front .tile{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px;text-align:center}
 .card .front .tile .no{color:var(--gold);font-size:12px;letter-spacing:.2em}
 .card .front .tile .name{font-family:var(--f-serif);font-size:19px;line-height:1.4;color:#FFF8E9;word-break:keep-all;overflow-wrap:break-word}
@@ -199,7 +201,7 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
 </div></div>
 <script>
 var NAMES={1:'하얀 늑대',2:'붉은 판다',3:'하얀 백조',4:'황금 올빼미',5:'은여우',6:'황금 사슴',7:'검은 표범',8:'하얀 토끼',9:'플라밍고',10:'공작'};
-function pickImg(n){return 'cards/pick_'+('0'+n).slice(-2)+'.jpg';}
+function pickImg(n){return 'cards/pick_'+('0'+n).slice(-2)+'.jpg?v=20261221-silverfox';}
 var need=3, picked=[], locked=false, pendingFlip={}, lunaBusyUntil=0;
 function codeOk(v){v=String(v||'').trim();return /^[0-9A-Za-z]{6}$/.test(v);}
 var TAROT_MAIL_API='https://script.google.com/macros/s/AKfycbzasZUPPu4zO3pWZ_trL76j9YXDoXGw530GGRYUOZUyMeDoRLdFdoVMlC_OZi8k0fWa/exec';
@@ -254,7 +256,7 @@ function render(){
   revealSec.hidden=!picked.length;
   reveal.innerHTML=picked.map(function(n,idx){
     var front='<img src="'+pickImg(n)+'" alt="'+NAMES[n]+'" decoding="async">';
-    return '<figure>'+front+'<figcaption>'+(idx+1)+'번째 · <b>'+n+'번 '+NAMES[n]+'</b></figcaption></figure>';
+    return '<figure'+(n===5?' class="silverfox"':'')+'>'+front+'<figcaption>'+(idx+1)+'번째 · <b>'+n+'번 '+NAMES[n]+'</b></figcaption></figure>';
   }).join('');
   var question=q.value.trim(),mail=email.value.trim(),mailOptional=!!(codeMeta&&codeMeta.emailOptional),mailOk=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)||(mailOptional&&!mail),ready=question&&picked.length===need&&mailOk&&codeOk(code.value);
   out.textContent=ready?
