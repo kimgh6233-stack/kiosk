@@ -313,7 +313,7 @@
     '#luna-ask .lg-ask-x{background:rgba(255,255,255,.08);color:#F0ECE1;padding:0 12px}',
     'body.luna-ask-open #luna-guide .lg-bubble,body.luna-ask-open #luna-guide .lg-tail{opacity:0!important;visibility:hidden!important}',
     'body.luna-kb #luna-ask{bottom:calc(var(--lg-kb,0px) + 12px)!important}',
-    '@media(max-width:759px){#luna-ask{gap:6px;padding:6px}#luna-ask input{height:44px;font-size:15px}#luna-ask button{height:44px;padding:0 11px}body.luna-ask-nobar #luna-ask{left:calc(130px + env(safe-area-inset-left))}}',
+    '@media(max-width:759px){#luna-ask{gap:6px;padding:6px}#luna-ask input{height:44px;padding:0 10px;font-size:14px}#luna-ask button{height:44px;padding:0 11px}body.luna-ask-nobar #luna-ask{left:calc(130px + env(safe-area-inset-left))}}',
     '@media(prefers-reduced-motion:reduce){#luna-sheet{transition:none}.luna-spot{animation:none}}'
   ].join('\n');
 
