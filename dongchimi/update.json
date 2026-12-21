@@ -1,7 +1,7 @@
 {
-  "versionCode": 143,
-  "versionName": "5.03",
-  "notes": "동치미 5.03: 무파 크기를 루나 크기에 맞춰 줄임 (카드 안 가리게, 알약 한 줄 유지)",
+  "versionCode": 144,
+  "versionName": "5.04",
+  "notes": "동치미 5.04: 교통 알람 시간을 각자 정하는 개인 설정으로 바꾸고, 말하기 방식에 말풍선과 음성 둘 다를 추가했어요",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "76136281cc4cffc7069bdc7573831d20ceebaddf3107b0788d4b5e0c39079c6b"
+  "sha256": "a3f230bd44e0d2874235d3646ea4afc086407cbdf2febd08ee21071a67f07ca6"
 }
