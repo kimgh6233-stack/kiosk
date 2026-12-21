@@ -1011,6 +1011,7 @@
     var dist = Math.sqrt(dx * dx + dy * dy);
     if (mode === 'instant' || reduceMotion) {
       expectBusy = false;
+      if (phase === 'evade') { stopEvadeAnim(); phase = 'idle'; }   /* 스크롤 비켜나기 중이어도 순간 이동이 이깁니다 */
       stopActiveMotion(true);
       pos = { x: x, y: y };
       root.style.transitionDuration = '0ms';
@@ -1931,6 +1932,11 @@
         var iy = Math.min(r.bottom, bottom) - Math.max(r.top, top);
         if (isCtl) res.ctl += ix * iy; else res.text += ix * iy;
       }
+    }
+    /* 화면별 안전 구역 고리(2026-12-21 타로 카드 고르기): 카드 그리드·입력칸처럼
+       절대 가리면 안 되는 영역은 상자 전체를 버튼 가림과 같은 무게로 더합니다. */
+    if (typeof window.__lunaCoverHook === 'function') {
+      try { window.__lunaCoverHook(cx, feetY, ownEl, res); } catch (e) {}
     }
     return res;
   }
@@ -2959,6 +2965,7 @@
     evadeRaf = requestAnimationFrame(frame);
   }
   function startEvade() {
+    if (window.__lunaSafeGuard) return;   /* 카드 고르기 화면은 자체 안전 구역 가드가 즉시 비켜냅니다 */
     if (document.hidden || busy || sheetOpen || reduceMotion || payHidden) return;
     if (typeof recognizer !== 'undefined' && recognizer) return;  /* 듣는 중에는 자리 유지 */
     if (phase === 'evade') return;   /* 비켜나는 중에는 목적지를 바꾸지 않음 */

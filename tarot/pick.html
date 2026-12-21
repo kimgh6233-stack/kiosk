@@ -2,7 +2,7 @@
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<meta name="tarot-pick-build" content="20261221m-sheet-top">
+<meta name="tarot-pick-build" content="20261221n-safe-guard">
 <title>kingcarrot타로 · 카드 고르기</title>
 <meta name="description" content="질문 하나와 카드 뒷면을 신중하게 골라, 고른 카드를 확인하고 이메일로 리딩을 받아 보세요.">
 <style>
@@ -68,8 +68,6 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
 .card .face{display:block;position:absolute;inset:0;border-radius:14px;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;border:1px solid var(--line-soft);box-shadow:0 18px 34px -18px rgba(0,0,0,.8)}
 .card .face{background:#0B1B33}.card .face img{width:100%;height:100%;object-fit:contain;object-position:center;display:block}
 .card .front{transform:rotateY(-180deg);background:var(--teal-ink)}
-.card[data-n='5'] .front img,#reveal figure.silverfox img{filter:sepia(.55) hue-rotate(185deg) saturate(.55) brightness(1.06)}
-.card[data-n='5'] .front::after{content:'은여우';position:absolute;left:50%;bottom:21%;transform:translateX(-50%);background:#101a38;color:#f5f0e1;font-family:var(--f-serif);font-size:clamp(11px,2.2vw,19px);letter-spacing:.35em;padding:.15em .5em .15em .85em;border-radius:4px;pointer-events:none}
 .card .front .tile{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px;text-align:center}
 .card .front .tile .no{color:var(--gold);font-size:12px;letter-spacing:.2em}
 .card .front .tile .name{font-family:var(--f-serif);font-size:19px;line-height:1.4;color:#FFF8E9;word-break:keep-all;overflow-wrap:break-word}
@@ -201,7 +199,7 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
 </div></div>
 <script>
 var NAMES={1:'하얀 늑대',2:'붉은 판다',3:'하얀 백조',4:'황금 올빼미',5:'은여우',6:'황금 사슴',7:'검은 표범',8:'하얀 토끼',9:'플라밍고',10:'공작'};
-function pickImg(n){return 'cards/pick_'+('0'+n).slice(-2)+'.jpg?v=20261221-silverfox';}
+function pickImg(n){return 'cards/pick_'+('0'+n).slice(-2)+'.jpg?v=20261221-silverfox2';}
 var need=3, picked=[], locked=false, pendingFlip={}, lunaBusyUntil=0;
 function codeOk(v){v=String(v||'').trim();return /^[0-9A-Za-z]{6}$/.test(v);}
 var TAROT_MAIL_API='https://script.google.com/macros/s/AKfycbzasZUPPu4zO3pWZ_trL76j9YXDoXGw530GGRYUOZUyMeDoRLdFdoVMlC_OZi8k0fWa/exec';
@@ -256,7 +254,7 @@ function render(){
   revealSec.hidden=!picked.length;
   reveal.innerHTML=picked.map(function(n,idx){
     var front='<img src="'+pickImg(n)+'" alt="'+NAMES[n]+'" decoding="async">';
-    return '<figure'+(n===5?' class="silverfox"':'')+'>'+front+'<figcaption>'+(idx+1)+'번째 · <b>'+n+'번 '+NAMES[n]+'</b></figcaption></figure>';
+    return '<figure>'+front+'<figcaption>'+(idx+1)+'번째 · <b>'+n+'번 '+NAMES[n]+'</b></figcaption></figure>';
   }).join('');
   var question=q.value.trim(),mail=email.value.trim(),mailOptional=!!(codeMeta&&codeMeta.emailOptional),mailOk=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)||(mailOptional&&!mail),ready=question&&picked.length===need&&mailOk&&codeOk(code.value);
   out.textContent=ready?
@@ -264,6 +262,7 @@ function render(){
     '장수·질문·카드 '+need+'장·이메일 주소·코드번호(크몽 메시지로 받은 1회용 코드번호 6자리)를 모두 넣으면 이메일로 리딩을 받아 볼 수 있어요.'
   copy.disabled=locked||sending;
   copy.textContent=locked?'이메일 받기 완료 · 변경할 수 없어요':(sending?'보내는 중…':(ready?'이메일 받기':'질문·카드·이메일을 넣어 주세요'));
+  if(window.__lunaEnsureSafe)try{window.__lunaEnsureSafe(true);}catch(e){}
 }
 function missingStep(){
   if(!q.value.trim())return q;
@@ -782,7 +781,7 @@ mailDraft.onclick=function(){
 render();
 </script>
 <script>window.__lunaLoading=true;</script>
-<script src="luna-tarot.js?v=20261221m-sheet-top" defer onload="window.__lunaLoading=false" onerror="window.__lunaLoading=false;window.__lunaLoadFailed=true"></script>
+<script src="luna-tarot.js?v=20261221n-safe-guard" defer onload="window.__lunaLoading=false" onerror="window.__lunaLoading=false;window.__lunaLoadFailed=true"></script>
 <script>
 /* 카드 고르기 화면에서도 루나는 원래 크기로 화면을 돌아다닙니다.
    2026-12-21 12:44 사용자 실제 보고 수정: 오른쪽 아래 버튼 바 옆에 scale .42로
@@ -791,6 +790,7 @@ render();
    말풍선 가림 최소화만 보탭니다. 사라지거나 작아져 구석에 박히지 않습니다. */
 (function(){
   window.__lunaNoWalk = false;
+  window.__lunaSafeGuard = true;
   function root(){return document.getElementById('luna-guide');}
 
   var bar=document.querySelector('.bar');
@@ -804,35 +804,24 @@ render();
     '#luna-guide .lg-meal{display:none!important}' +
     '#luna-guide .lg-bubble{max-width:min(46vw,168px)!important;font-size:11.5px!important;pointer-events:none!important;transition:opacity .2s ease-out!important}' +
     '#luna-guide.luna-quiet .lg-bubble,#luna-guide.luna-quiet .lg-tail{opacity:0!important;visibility:hidden!important}' +
+    '#luna-guide.luna-away{opacity:0!important;visibility:hidden!important;pointer-events:none!important}' +
+    '#luna-guide.luna-tight .lg-bubble,#luna-guide.luna-tight .lg-tail,#luna-guide.luna-tight .lg-pill{opacity:0!important;visibility:hidden!important}' +
+    '#luna-guide .lg-bubble{display:-webkit-box!important;-webkit-box-orient:vertical!important;-webkit-line-clamp:2!important;overflow:hidden!important}' +
     '@media(prefers-reduced-motion:reduce){#luna-guide .lg-bubble{transition:none!important}}';
   document.head.appendChild(style);
 
-  /* 카드 선택: 루나가 그 카드 옆으로 걸어가 도착하면 반짝이며 카드가 열립니다.
-     걸어가는 데 걸릴 시간(ms)을 돌려줘 카드 뒤집기가 도착에 맞춰집니다. */
-  var lastGoCard=null,lastGoUntil=0,lastGoWait=520;
+  /* 카드 선택(2026-12-21 사용자 실제 보고 수정): 카드 옆으로 걸어가면 옆 카드를 가려서
+     이제 카드 곁으로 가지 않습니다. 루나는 안전 구역에 머문 채로 카드만 반짝이고
+     표정을 지어요. 카드 뒤집기는 520ms 뒤 그대로 진행됩니다. */
   window.__lunaGoToCard=function(card){
-    if(!card)return 520;
-    var now=Date.now();
-    if(card===lastGoCard&&now<lastGoUntil)return Math.max(520,lastGoUntil-now);
-    var LT=window.LunaTarot,r=root();
-    if(!LT||!LT.moveTo||!LT.debugState||!r)return 900;
-    if(LT.pause)try{LT.pause(false);}catch(e){}
-    var cr=card.getBoundingClientRect(),rr=r.getBoundingClientRect();
-    var pos=LT.debugState().pos;
-    /* 발끝(몸 중심 아래)이 카드 옆에 서도록: 화면 안쪽 옆자리를 고릅니다 */
-    var feetX=(cr.left+cr.width/2<innerWidth/2)?cr.right+54:cr.left-54;
-    feetX=Math.max(58,Math.min(innerWidth-58,feetX));
-    var feetY=Math.min(cr.bottom+8,innerHeight-(barH||0)-14);
-    var curFeetX=rr.left+rr.width/2,curFeetY=rr.bottom-24;
-    var tx=pos.x+(feetX-curFeetX),ty=pos.y+(feetY-curFeetY);
-    var wait=LT.moveTo(tx,ty,null,null,function(){
+    if(card){
       card.classList.remove('luna-pulse');void card.offsetWidth;card.classList.add('luna-pulse');
       clearTimeout(card._lunaPulseT);card._lunaPulseT=setTimeout(function(){card.classList.remove('luna-pulse');},700);
-      if(LT.setFace)try{LT.setFace('happy');}catch(e){}
-    })||900;
-    wait=Math.max(520,Math.min(2400,wait));
-    lastGoCard=card;lastGoWait=wait;lastGoUntil=now+wait;
-    return wait;
+    }
+    var LT=window.LunaTarot;
+    if(LT&&LT.setFace)try{LT.setFace('happy');}catch(e){}
+    doGuard(true);
+    return 520;
   };
 
   /* 끌어서 옮기기: 본체 좌표(pos)로 옮겨 자율 이동이 그 자리에서 이어집니다.
@@ -875,31 +864,199 @@ render();
     if(Date.now()<suppressUntil&&r&&r.contains(e.target)){e.stopPropagation();e.preventDefault();}
   },true);
 
-  /* 입력칸·버튼 위에 서서 가리면 크기 그대로 옆 빈자리로 비켜납니다 */
-  var avoidUntil=0;
-  function avoidControls(){
-    var now=Date.now(); if(now<avoidUntil||drag||now<lastGoUntil)return;
-    var r=root(),LT=window.LunaTarot; if(!r||!LT||!LT.moveTo||!LT.debugState)return;
-    var rr=r.getBoundingClientRect(); if(rr.width<10)return;
-    var els=document.querySelectorAll('#codeTop,#codeGo,#q,#email,#code,#paidTest,.plan');
-    for(var i=0;i<els.length;i++){
-      var e=els[i].getBoundingClientRect();
-      if(e.width<10||e.bottom<0||e.top>innerHeight)continue;
-      var overlap=rr.left<e.right-18&&rr.right>e.left+18&&rr.top<e.bottom-18&&rr.bottom>e.top+18;
-      if(!overlap)continue;
-      var pos=LT.debugState().pos;
-      var goLeft=(rr.left+rr.width/2)<innerWidth/2;
-      var targetFeetX=goLeft?Math.max(58,e.left-56):Math.min(innerWidth-58,e.right+56);
-      if(targetFeetX<58||targetFeetX>innerWidth-58)targetFeetX=goLeft?58:innerWidth-58;
-      var dx=targetFeetX-(rr.left+rr.width/2);
-      if(Math.abs(dx)<24)dx=goLeft?-72:72;
-      avoidUntil=now+1400;
-      LT.moveTo(pos.x+dx,pos.y,null,null,function(){avoidUntil=Date.now()+500;});
+  /* ── 안전 구역 가드(2026-12-21 사용자 실제 보고): 카드 그리드(1~10번 카드)·고른 카드 확인·
+     이메일/코드 입력칸·버튼 위를 루나 몸·말풍선·알약이 절대 가리지 않습니다.
+     · 겹치면 즉시 가장 가깝고 글자를 덜 가리는 빈 자리로 옮겨 앉습니다.
+     · 말풍선·알약까지 넣은 자리가 없으면 말풍선·알약만 잠깐 숨기고(luna-tight) 몸만 지킵니다.
+     · 몸조차 들어갈 자리가 없을 때만 잠깐 숨었다가(luna-away) 자리가 생기면 바로 돌아옵니다. ── */
+  var SAFE_SEL=['#grid','#revealSec','#email','#code','#q','#codeTop','#codeGo','#paidTest','#mailDraft','#savePick','#sharePick','#againPick','.code-entry','#doneActions','.bar'];
+  var SOFT_SEL='.plan';   /* 장수 고르기 버튼: 가리지 않는 자리를 우선하되, 자리가 없으면 보이게 둔다 */
+  var TEXT_SEL='main h1, main h2, main h3, main p, main label, main figcaption, main li, main .note, main .out, main .status, main .sub';
+  var forbidCache=[], textCache=[], softCache=[], forbidAt=0;
+  function rectsOf(sel){
+    var out=[], list=document.querySelectorAll(sel);
+    for(var i=0;i<list.length;i++){
+      var el=list[i];
+      if(el.closest&&el.closest('#luna-guide,#luna-ask,#luna-sheet'))continue;
+      if(el.closest&&el.closest('[hidden]'))continue;
+      var r=el.getBoundingClientRect();
+      if(r.width<4||r.height<4)continue;
+      if(r.bottom<0||r.top>innerHeight||r.right<0||r.left>innerWidth)continue;
+      out.push({left:r.left,top:r.top,right:r.right,bottom:r.bottom});
+    }
+    return out;
+  }
+  function forbidRects(){
+    var now=Date.now();
+    if(now-forbidAt<50)return forbidCache;
+    forbidAt=now;
+    forbidCache=rectsOf(SAFE_SEL.join(','));
+    textCache=rectsOf(TEXT_SEL);
+    softCache=rectsOf(SOFT_SEL);
+    return forbidCache;
+  }
+  function hitRects(rc,list,pad){
+    for(var i=0;i<list.length;i++){
+      var f=list[i];
+      if(rc.right>f.left-pad&&rc.left<f.right+pad&&rc.bottom>f.top-pad&&rc.top<f.bottom+pad)return true;
+    }
+    return false;
+  }
+  function textOverlap(rc){
+    var sum=0;
+    for(var i=0;i<textCache.length;i++){
+      var f=textCache[i];
+      var ix=Math.min(rc.right,f.right)-Math.max(rc.left,f.left);
+      var iy=Math.min(rc.bottom,f.bottom)-Math.max(rc.top,f.top);
+      if(ix>0&&iy>0)sum+=ix*iy;
+    }
+    return sum;
+  }
+  /* 루나 몸 전체(그림 + 말풍선 + 알약)와 몸통(그림)만의 상자 */
+  function lunaGeo(){
+    var r=root();if(!r)return null;
+    var rr=r.getBoundingClientRect();if(rr.width<10||rr.height<10)return null;
+    var cx=rr.left+rr.width/2,half=rr.width/2;
+    var top=1e9,bot=-1e9;
+    var img=r.querySelector('.lg-pet img');
+    var itop=1e9,ibot=-1e9,ihalf=rr.width/2;
+    if(img){var qi=img.getBoundingClientRect();if(qi.width>=2&&qi.height>=2){itop=qi.top;ibot=qi.bottom;ihalf=Math.abs(qi.left+qi.width/2-cx)+qi.width/2;}}
+    var cands=[r.querySelector('.lg-bubble'),r.querySelector('.lg-pill')];
+    for(var i=0;i<cands.length;i++){
+      var e=cands[i];if(!e)continue;
+      var q=e.getBoundingClientRect();
+      if(q.width<2||q.height<2)continue;
+      half=Math.max(half,Math.abs(q.left+q.width/2-cx)+q.width/2);
+      top=Math.min(top,q.top);bot=Math.max(bot,q.bottom);
+    }
+    if(itop<1e8){half=Math.max(half,ihalf);top=Math.min(top,itop);bot=Math.max(bot,ibot);}
+    if(top>bot){top=rr.top+10;bot=rr.bottom-2;}
+    if(itop>1e8){itop=top;ibot=bot;}
+    return {rr:rr,cx:cx,
+      half:half+3,top:top,bot:bot,relTop:top-rr.top,relBot:bot-rr.top,
+      petHalf:ihalf+3,petTop:itop,petBot:ibot,petRelTop:itop-rr.top,petRelBot:ibot-rr.top};
+  }
+  /* luna-tarot.js 본체의 coverAt 안에서 불리는 고리: 자율 산책·앉기·접근이
+     카드 그리드·입력칸을 처음부터 피하도록 상자 전체를 버튼 가림으로 셉니다. */
+  window.__lunaCoverHook=function(cx,feetY,ownEl,res){
+    var r=root();if(!r)return;
+    var H=r.getBoundingClientRect().height||168;
+    var g=window.__lunaGeoCache||null;
+    var half=g?g.half:(r.getBoundingClientRect().width/2+22);
+    var foot=feetY+24-H;                       /* 이 자리에 섰을 때 루나 상자의 top */
+    var rc={left:cx-half,right:cx+half,top:foot+(g?g.relTop:10),bottom:foot+(g?g.relBot:H-1)};
+    var fr=forbidRects();
+    for(var i=0;i<fr.length;i++){
+      var f=fr[i];
+      var ix=Math.min(rc.right,f.right)-Math.max(rc.left,f.left);
+      var iy=Math.min(rc.bottom,f.bottom)-Math.max(rc.top,f.top);
+      if(ix>0&&iy>0)res.ctl+=Math.max(600,ix*iy);
+    }
+  };
+  function pickSafeSpot(g,petOnly,preferBottom){
+    var W=g.rr.width,H=g.rr.height,vw=innerWidth,vh=innerHeight;
+    var Lmin=44,Lmax=Math.max(Lmin,vw-44-W),Tmin=58,Tmax=Math.max(Tmin,vh-34-H);
+    var cur={L:g.rr.left,T:g.rr.top};
+    var half=petOnly?g.petHalf:g.half, rT=petOnly?g.petRelTop:g.relTop, rB=petOnly?g.petRelBot:g.relBot;
+    function scan(step,keep){
+      var arr=[];
+      for(var T=Tmin;T<=Tmax+0.01;T+=step){
+        for(var L=Lmin;L<=Lmax+0.01;L+=step){
+          var cx=L+W/2;
+          var rc={left:cx-half,right:cx+half,top:T+rT,bottom:T+rB};
+          if(rc.left<2||rc.right>vw-2||rc.top<2||rc.bottom>vh-2)continue;
+          if(hitRects(rc,forbidCache,2))continue;
+          var score=Math.sqrt((L-cur.L)*(L-cur.L)+(T-cur.T)*(T-cur.T));
+          if(preferBottom)score+=(Tmax-T)*0.7;
+          arr.push({L:L,T:T,cx:cx,score:score});
+        }
+      }
+      arr.sort(function(a,b){return a.score-b.score;});
+      return arr.slice(0,keep);
+    }
+    forbidRects();
+    var top=scan(8,36);
+    if(!top.length)top=scan(4,36);
+    if(!top.length)top=scan(2,36);
+    if(!top.length)return null;
+    var best=null,bestScore=Infinity;
+    for(var i=0;i<top.length;i++){
+      var c=top[i];
+      var body={left:c.cx-52,right:c.cx+52,top:c.T+24,bottom:c.T+H-14};
+      var full={left:c.cx-g.half,right:c.cx+g.half,top:c.T+g.relTop,bottom:c.T+g.relBot};
+      var s=c.score+textOverlap(body)*0.035+textOverlap(full)*0.006;
+      for(var k=0;k<softCache.length;k++){
+        var f=softCache[k];
+        var ex=Math.min(full.right,f.right)-Math.max(full.left,f.left);
+        var ey=Math.min(full.bottom,f.bottom)-Math.max(full.top,f.top);
+        if(ex>0&&ey>0)s+=ex*ey*0.05;
+      }
+      if(s<bestScore){bestScore=s;best=c;}
+    }
+    return best;
+  }
+  var tight=false,safeAway=false,scrollT=0,settleTimer=null,tickN=0;
+  function geoCacheFor(g,petOnly){
+    window.__lunaGeoCache=petOnly?{half:g.petHalf,relTop:g.petRelTop,relBot:g.petRelBot}
+                                 :{half:g.half,relTop:g.relTop,relBot:g.relBot};
+  }
+  function setTight(v){
+    if(tight===v)return;
+    tight=v;var r=root();if(r)r.classList.toggle('luna-tight',v);
+  }
+  function moveToSpot(g,spot,petOnly){
+    var LT=window.LunaTarot;
+    var pos=LT.debugState().pos;
+    var dx=spot.L-g.rr.left,dy=spot.T-g.rr.top;
+    if(Math.abs(dx)>=0.5||Math.abs(dy)>=0.5)LT.moveTo(pos.x+dx,pos.y+dy,null,'instant');
+    if(LT.debugState&&LT.debugState().posture==='quad'&&LT.setFace){try{LT.setFace('idle');}catch(e){}}
+    setTight(petOnly);
+    geoCacheFor(g,petOnly);
+    quiet(900);
+  }
+  function doGuard(force){
+    var r=root(),LT=window.LunaTarot;
+    if(!r||document.hidden)return;
+    var g=lunaGeo();if(!g)return;
+    forbidRects();
+    var curFull={left:g.cx-g.half,right:g.cx+g.half,top:g.top,bottom:g.bot};
+    var curPet={left:g.cx-g.petHalf,right:g.cx+g.petHalf,top:g.petTop,bottom:g.petBot};
+    if(!hitRects(curFull,forbidCache,1)){
+      if(safeAway){safeAway=false;r.classList.remove('luna-away');}
+      if(tight)setTight(false);
+      geoCacheFor(g,false);
       return;
     }
+    if(drag){geoCacheFor(g,tight);return;}
+    if(!LT||!LT.moveTo||!LT.debugState){geoCacheFor(g,tight);return;}
+    /* 몸통(그림)만은 지금 자리가 안전하면: 말풍선·알약만 잠깐 숨기고 머문다 */
+    if(!hitRects(curPet,forbidCache,1)){
+      if(safeAway){safeAway=false;r.classList.remove('luna-away');}
+      if(!tight)setTight(true);
+      geoCacheFor(g,true);
+      if(force){   /* 자리가 넉넉해졌으면 가까운 곳(220px 안)에서 말풍선·알약까지 켜고 다시 앉는다 */
+        var sf=pickSafeSpot(g,false,true);
+        if(sf&&Math.sqrt((sf.L-g.rr.left)*(sf.L-g.rr.left)+(sf.T-g.rr.top)*(sf.T-g.rr.top))<220)moveToSpot(g,sf,false);
+      }
+      return;
+    }
+    var spot=pickSafeSpot(g,false,true);
+    if(spot){moveToSpot(g,spot,false);return;}
+    spot=pickSafeSpot(g,true,true);
+    if(spot){moveToSpot(g,spot,true);return;}
+    if(!safeAway){safeAway=true;r.classList.add('luna-away');}
+    geoCacheFor(g,true);
   }
-  setInterval(avoidControls,650);
-  document.addEventListener('focusin',function(){setTimeout(avoidControls,80);});
+  window.__lunaEnsureSafe=doGuard;
+  setInterval(function(){tickN++;doGuard(tickN%5===0);},180);
+  addEventListener('scroll',function(){
+    var now=Date.now();
+    if(now-scrollT>=40){scrollT=now;doGuard(false);}
+    clearTimeout(settleTimer);
+    settleTimer=setTimeout(function(){doGuard(true);},280);
+  },{passive:true});
+  addEventListener('resize',function(){setTimeout(function(){doGuard(true);},80);});
+  document.addEventListener('focusin',function(){setTimeout(function(){doGuard(false);},60);});
 
   /* 스크롤·입력 중에는 말풍선만 잠깐 숨기고 몸은 그대로 돌아다닙니다 */
   var quietTimer=null;
@@ -945,12 +1102,13 @@ render();
       if(window.__lunaLoading) return;
       if(tries<3){ tries++; window.__lunaLoading=true; window.__lunaGuideLoaded=false;
         var s=document.createElement('script');
-        s.src='luna-tarot.js?v=20261221m-sheet-top-'+tries;
+        s.src='luna-tarot.js?v=20261221n-safe-guard-'+tries;
         s.onload=s.onerror=function(){ window.__lunaLoading=false; };
         document.body.appendChild(s);
       }
       return;
     }
+    if(r.classList.contains('luna-away')) return;   /* 안전 구역에 자리가 없어 잠깐 비켜 있는 중 */
     tries=0;
     var rect=r.getBoundingClientRect();
     var cs=getComputedStyle(r);
