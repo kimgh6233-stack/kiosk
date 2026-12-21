@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta name="tarot-pick-build" content="20261221f-qflow">
 <title>kingcarrot타로 · 카드 고르기</title>
 <meta name="description" content="질문 하나와 카드 뒷면을 신중하게 골라, 고른 카드를 확인하고 이메일로 리딩을 받아 보세요.">
 <style>
@@ -672,9 +674,14 @@ mailDraft.onclick=function(){
     var qEl=document.getElementById('q');
     if(qEl&&!qEl.value.trim()){
       var sec=qEl.closest('section');
-      qEl.scrollIntoView({behavior:'smooth',block:'center'});
+      function goQ(){
+        var y=qEl.getBoundingClientRect().top+window.pageYOffset-Math.round(innerHeight*0.28);
+        window.scrollTo(0,Math.max(0,y));
+      }
+      goQ();
       if(sec){ sec.classList.add('pick-target'); setTimeout(function(){sec.classList.remove('pick-target');},2400); }
-      setTimeout(function(){try{qEl.focus({preventScroll:true});}catch(e){qEl.focus();}},450);
+      setTimeout(goQ,120); setTimeout(goQ,420);
+      setTimeout(function(){try{qEl.focus({preventScroll:true});}catch(e){} goQ();},520);
       return;
     }
     jumpToCards();
@@ -742,6 +749,7 @@ mailDraft.onclick=function(){
     go.addEventListener('click',function(){
       var v=top.value.trim().replace(/[^0-9A-Za-z]/g,''); top.value=v; code.value=v; render();
       if(!codeOk(v)){ msg.textContent='코드번호 6자리를 다시 확인해 주세요. 크몽 메시지로 받은 1회용 코드번호예요.'; box.classList.remove('is-ok'); top.focus(); return; }
+      if(codeMeta&&v===lastVerifiedCode){ jumpToNext(); return; }
       msg.textContent='코드번호를 확인하는 중이에요…'; box.classList.remove('is-ok');
       verifyAndGo(v,false);
     });
