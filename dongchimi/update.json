@@ -1,7 +1,7 @@
 {
-  "versionCode": 141,
-  "versionName": "5.01",
-  "notes": "동치미 5.01: 바로가기·텍스트로 말하기 알약 한 줄 표시 수정",
+  "versionCode": 142,
+  "versionName": "5.02",
+  "notes": "동치미 5.02: 무파 토끼 디자인을 루나 기준 큰 머리·작은 몸·망토로 통일 (8방향·표정)",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "521daffd314aafb03b7ec0fd2ba60544adefb8834e2cf28d8215ff695850d4fb"
+  "sha256": "dc29ff3d28a6ce8d400b2ae4a52b2f835842ba38019a61e57e38d0d20af3c4b1"
 }
