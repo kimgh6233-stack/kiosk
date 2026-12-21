@@ -112,10 +112,9 @@
     refund: '환불은 크몽 규정을 따라요. 리딩을 시작하기 전이면 크몽 주문 내역에서 취소할 수 있어요. 그리고 이건 재미로 보는 타로예요. 의료·법률·투자 조언이 아니니까 중요한 결정은 스스로, 전문가와 함께하세요.',
     series: '아침 7시 오늘의 행운타로, 밤 10시 연애·인연 타로가 인스타 @tonight.animaltarot에 올라가고, 유튜브 kingcarrot타로에서 다시 볼 수 있어요.',
     cards: '동물 카드 10종이에요. 하얀 늑대부터 공작까지, 고른 번호의 동물 카드로 그날의 마음을 읽어 드려요.',
-    me: '안녕하세요. 저는 대파 AI 루나예요 🌙 이 타로 웹사이트에서 안내를 맡고 있어요. 금액, 결제 수단, 카드 고르는 법을 물어봐 주세요!',
     paidDone: '결제 완료하셨다면 크몽 메시지로 받은 코드번호를 넣어 주세요. 코드번호는 한 번만 쓸 수 있어요. 그다음 질문을 적고, 카드를 고른 뒤, 이메일 주소를 정확히 확인하고 이메일 받기를 눌러 주세요. 이메일 받기를 누른 뒤에는 질문·카드·이메일 주소를 바꿀 수 없어요.',
     notify: '크몽 1:1 리딩은 지금 신청할 수 있어요. 인스타 @tonight.animaltarot을 팔로우해 두시면 새 리딩과 소식을 피드·스토리로 먼저 알려드려요.',
-    away: '저는 대파 AI 루나예요 🌙 금액, 결제 수단, 카드 고르는 법을 물어봐 주세요!',
+    away: '금액, 결제 수단, 카드 고르는 법을 물어봐 주세요!',
     sole: '네, 왼쪽 발바닥이에요.'
   };
 
@@ -132,7 +131,6 @@
     { id: 'refund',  re: /(환불|취소|주의|법적|조언|책임|믿어|정확|재미|위험|투자|의료)/,                        text: SAY.refund,  face: 'sad',   scroll: '.disclaimer', spot: '.disclaimer' },
     { id: 'series',  re: /(인스타|유튜브|시리즈|몇시|업로드|구독|채널|릴스|쇼츠|방송)/,                          text: SAY.series,  face: 'happy', scroll: '#series', spot: '.rows' },
     { id: 'cards',   re: /(카드종류|무슨카드|동물|덱|10종|어떤카드|카드가뭐)/,                                   text: SAY.cards,   face: 'think', scroll: '#sanctuary', spot: '#drawStage' },
-    { id: 'me',      re: /(누구|안녕|이름|루나|고양이)/,                                                        text: SAY.me,      face: 'happy', scroll: null, spot: null }
   ];
 
   function norm(t) {
@@ -1133,7 +1131,7 @@
     if (t === SAY.refund) return LUNA_VOICE_LINES.refund;
     if (t === SAY.series) return LUNA_VOICE_LINES.series;
     if (t === SAY.cards) return LUNA_VOICE_LINES.cards;
-    if (t === SAY.me || t === SAY.away) return LUNA_VOICE_LINES.me;
+    if (t === SAY.away) return LUNA_VOICE_LINES.me;
     if (t === SAY.paidDone) return '';
     if (t === SAY.notify) return '';
     return '';
