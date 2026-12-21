@@ -1,0 +1,149 @@
+/* 루나 자동 안내 흐름 (2026-12-21 사용자 확정 시나리오)
+   먼저 말 걸기 → 두 번 터치 음성 → 공감 → 1장 구매 안내 → 크몽 결제 뒤
+   인증번호 창 → 장수 확인 → 질문창 → 왼손 5초 카드 뽑기 → 카드 감탄 →
+   이메일 안내 → 미리보기 → 같이 읽기(3초 꾹 누르면 안 읽기).
+   한계: 결제·코드 발급은 크몽/서버가 하며 루나가 대신 결제하지 않는다.
+   임의 문장 음성은 기기 기본 목소리 금지 규칙 때문에 말풍선으로 천천히 읽는다.
+   제작 목소리가 있는 고정 문장은 기존 speak 경로를 탄다. */
+(function(){
+'use strict';
+if(window.__lunaAutoflowLoaded)return; window.__lunaAutoflowLoaded=true;
+var NAMES={1:'하얀 늑대',2:'붉은 판다',3:'하얀 백조',4:'황금 올빼미',5:'은여우',6:'황금 사슴',7:'검은 표범',8:'하얀 토끼',9:'플라밍고',10:'공작'};
+var timers=[], reading=false, readCancelled=false, greeted=false;
+function later(fn,ms){var t=setTimeout(fn,ms);timers.push(t);return t;}
+function say(text,ms){ if(window.__lunaSay) window.__lunaSay(text,ms||7000); }
+function seq(list,gap){ list.forEach(function(t,i){ later(function(){say(t,6500);}, i*(gap||4200)); }); }
+function isPick(){ return !!document.getElementById('codeEntry'); }
+function scrollToEl(el){ if(el) el.scrollIntoView({behavior:'smooth',block:'center'}); }
+
+/* 1) 먼저 말 걸기 (첫 페이지, 한 번만, 말풍선으로) */
+function greet(){
+  if(greeted||isPick())return;
+  try{ if(sessionStorage.getItem('luna-greeted'))return; sessionStorage.setItem('luna-greeted','1'); }catch(e){}
+  greeted=true;
+  seq([
+    '안녕하세요? 어떤 고민이 있어서 들어오셨을까요?',
+    '저에게 말씀하실 거면 저를 두 번 터치하고 음성을 허용해 주세요. 얘기를 들어드릴게요.'
+  ],4600);
+}
+var waitLuna=setInterval(function(){
+  if(document.getElementById('luna-guide')&&window.__lunaSay){ clearInterval(waitLuna); later(greet,1800); }
+},600);
+setTimeout(function(){clearInterval(waitLuna);},30000);
+
+/* 2) 손님 말 처리: 고민 공감·구매 안내 / 결제 완료 → 인증번호 창 */
+window.__lunaAutoflowHandle=function(raw){
+  var t=String(raw||'').trim(); if(!t)return false;
+  var planMatch=t.match(/([135])\s*장/);
+  if(/(구매했|결제했|샀어|구매 완료|결제 완료)/.test(t)){
+    var plan=planMatch?planMatch[1]:'';
+    say('아 네! '+(plan?plan+'장 구매하셨군요. ':'')+'그럼 여기에 인증번호를 넣어 주세요. 제가 기다릴게요.',7000);
+    later(function(){
+      var code=document.getElementById('codeEntry');
+      if(code){ scrollToEl(code); var inp=document.getElementById('codeTop'); if(inp)later(function(){try{inp.focus({preventScroll:true});}catch(e){}},700); }
+      else{
+        var btn=document.getElementById('alreadyPaidBtn')||document.querySelector('a[href*="entry=code"]');
+        if(btn){ scrollToEl(btn); btn.classList.add('luna-paid-spot'); later(function(){btn.classList.remove('luna-paid-spot');},6000); }
+      }
+    },900);
+    return true;
+  }
+  if(/(고민|결혼|연애|헤어|이별|짝사랑|돈|직장|이직|취업|시험|가족|친구|불안|힘들|우울|기분|속상|걱정)/.test(t)&&t.length>=4){
+    var topic=/결혼/.test(t)?'결혼 고민':/연애|헤어|이별|짝사랑/.test(t)?'연애 고민':/돈/.test(t)?'돈 고민':/직장|이직|취업/.test(t)?'일 고민':'고민';
+    seq([
+      '아, '+topic+'이 있으시군요. 마음이 많이 쓰이셨겠어요. 괜찮아요, 천천히 같이 봐요.',
+      '그럼 같이 타로카드로 고민에 대해 알아볼까요? 부담 없이 1장만 구매하셔도 돼요.',
+      '크몽에서 결제하시고 메시지가 오면, 안내에 따라 저에게 다시 오셔서 “결제했어”라고 하시면 인증번호 넣는 창으로 안내해 드릴게요. 다녀오세요!'
+    ],4600);
+    later(function(){
+      var cta=document.querySelector('.kmong-cta')||document.querySelector('a[href*="kmong.com"]');
+      if(cta){ scrollToEl(cta); cta.classList.add('luna-paid-spot'); later(function(){cta.classList.remove('luna-paid-spot');},7000); }
+    },9800);
+    return true;
+  }
+  return false;
+};
+
+/* 3) 카드 고르기 페이지 단계 안내 */
+if(isPick()){
+  var lastCodeMsg='', announcedCards={}, emailWarned=false, previewAsked=false;
+  var codeMsg=document.getElementById('codeMsg');
+  if(codeMsg){
+    new MutationObserver(function(){
+      var m=codeMsg.textContent||'';
+      if(m===lastCodeMsg)return; lastCodeMsg=m;
+      var pm=m.match(/([135])장 리딩/);
+      if(/확인 완료/.test(m)){
+        seq([
+          '네! 인증번호 확인했어요! '+(pm?pm[1]+'장 구매하셨네요!':''),
+          '그럼 질문창으로 안내할게요. 고민의 질문을 짧고 간단하게 넣어 주실래요?'
+        ],4200);
+      }else if(/이미 사용한|찾을 수 없어요|쓸 수 없어요/.test(m)){
+        say('인증번호를 다시 확인해 주세요. 크몽 메시지로 받은 번호 그대로 넣어 주세요.',6500);
+      }
+    }).observe(codeMsg,{childList:true,characterData:true,subtree:true});
+  }
+  var q=document.getElementById('q');
+  if(q){
+    q.addEventListener('change',function(){
+      if(!q.value.trim())return;
+      say('좋아요. 이제 카드 뽑기로 안내할게요. 신중하게 고민하시고 왼손을 카드 위에 5초 정도 올린 뒤, 하나씩 천천히 뽑아 보세요!',8000);
+      later(function(){scrollToEl(document.getElementById('grid'));},1000);
+    });
+  }
+  var grid=document.getElementById('grid');
+  if(grid){
+    new MutationObserver(function(){
+      var flipped=grid.querySelectorAll('.card.flipped');
+      flipped.forEach(function(c){
+        var n=+c.dataset.n;
+        if(announcedCards[n])return; announcedCards[n]=true;
+        later(function(){ say('우와! '+NAMES[n]+' 카드네요! 카드가 나왔어요.',5500); },700);
+      });
+      var needEl=document.querySelector('.plan[aria-pressed="true"]');
+      var need=needEl?+needEl.dataset.n:0;
+      if(need&&flipped.length>=need&&!emailWarned){
+        emailWarned=true;
+        later(function(){
+          seq([
+            '카드를 다 뽑으셨어요! 이제 이메일 넣는 곳으로 안내할게요.',
+            '이메일 틀리지 않게 넣어 주세요! 실수하면 리딩을 이메일로 못 받으세요.'
+          ],4400);
+          later(function(){scrollToEl(document.getElementById('email'));},1200);
+        },2600);
+      }
+    }).observe(grid,{attributes:true,subtree:true,attributeFilter:['class']});
+  }
+  /* 4) 미리보기 → 같이 읽기 제안, 3초 꾹 누르면 안 읽기 */
+  var mailOut=document.getElementById('mailOut');
+  function startReading(text){
+    if(readCancelled||reading)return; reading=true;
+    var lines=String(text).split(/\n+/).map(function(s){return s.trim();}).filter(function(s){return s.length>3;}).slice(0,40);
+    say('그럼 제가 천천히 같이 읽어 드릴게요.',4500);
+    lines.forEach(function(line,i){
+      later(function(){ if(!readCancelled) say(line.slice(0,180),9000); }, 3200+i*5200);
+    });
+    later(function(){ reading=false; if(!readCancelled)say('여기까지예요. 이메일 받기를 누르면 이 리딩이 이메일로 가요.',6500); },3200+lines.length*5200);
+  }
+  if(mailOut){
+    new MutationObserver(function(){
+      var txt=mailOut.innerText||'';
+      if(previewAsked||!/미리보기/.test(txt)||txt.length<200)return;
+      previewAsked=true; readCancelled=false;
+      say('리딩 미리보기가 나왔어요! 제가 같이 읽어 드릴까요? 싫으시면 저를 3초 동안 꾹 눌러 주세요.',8000);
+      later(function(){ if(!readCancelled) startReading(txt); },9000);
+    }).observe(mailOut,{childList:true,subtree:true});
+  }
+  /* 루나 3초 꾹 누르기 = 읽기 취소 (기존 4초 홈센터보다 먼저) */
+  var pressTimer=null;
+  document.addEventListener('pointerdown',function(e){
+    if(!e.target.closest||!e.target.closest('#luna-guide .lg-pet'))return;
+    pressTimer=setTimeout(function(){
+      if(reading||previewAsked){ readCancelled=true; reading=false; say('네, 읽지 않을게요. 편하게 직접 보세요.',5000); }
+    },3000);
+  },true);
+  ['pointerup','pointercancel','pointerleave'].forEach(function(ev){
+    document.addEventListener(ev,function(){clearTimeout(pressTimer);},true);
+  });
+}
+})();

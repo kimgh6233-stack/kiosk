@@ -1400,6 +1400,7 @@
     answerEl.hidden = false;
   }
 
+  window.__lunaSay=function(text,ms){ say(text,ms||7000,true); speak(text); };
   function respond(text, scrollSel, spotSel, faceName) {
     showAnswer(text, scrollSel, spotSel);
     setFace(faceName || 'think');
@@ -1473,6 +1474,8 @@
   }
   function ask(text) {
     var rawText = String(text || '').trim();
+    /* 루나 자동 안내 흐름(luna-autoflow.js)이 맡는 말은 그쪽이 처리한다 */
+    try{ if(window.__lunaAutoflowHandle && window.__lunaAutoflowHandle(rawText)) return 'autoflow'; }catch(e){}
     var stripped = rawText.replace(/^(루나야|루나아|루나)[,!\s]*/, '').trim();
     /* 이름만 부르면 바로 듣기 시작 */
     if (!stripped && /루나/.test(rawText)) {
