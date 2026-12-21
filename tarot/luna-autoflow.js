@@ -1,7 +1,7 @@
 /* 루나 자동 안내 흐름 (2026-12-21 사용자 확정 시나리오)
    먼저 말 걸기 → 두 번 터치 음성 → 공감 → 1장 구매 안내 → 크몽 결제 뒤
    인증번호 창 → 장수 확인 → 질문창 → 왼손 5초 카드 뽑기 → 카드 감탄 →
-   이메일 안내 → 미리보기 → 같이 읽기(3초 꾹 누르면 안 읽기).
+   이메일 안내 → 미리보기 → 같이 읽기(3초 꾹 누르면 안 읽기) → 6분 뒤 감사인사.
    한계: 결제·코드 발급은 크몽/서버가 하며 루나가 대신 결제하지 않는다.
    임의 문장 음성은 기기 기본 목소리 금지 규칙 때문에 말풍선으로 천천히 읽는다.
    제작 목소리가 있는 고정 문장은 기존 speak 경로를 탄다. */
@@ -15,6 +15,27 @@ function say(text,ms){ if(window.__lunaSay) window.__lunaSay(text,ms||7000); }
 function seq(list,gap){ list.forEach(function(t,i){ later(function(){say(t,6500);}, i*(gap||4200)); }); }
 function isPick(){ return !!document.getElementById('codeEntry'); }
 function scrollToEl(el){ if(el) el.scrollIntoView({behavior:'smooth',block:'center'}); }
+/* 5) 리딩 뒤 6분 감사인사: 페이지가 바뀌어도 세션에 마감 시각을 남겨 한 번만 말한다. */
+var thanksTimer=null;
+function scheduleThanks(){
+  var deadline=Date.now()+6*60*1000;
+  try{
+    var old=+sessionStorage.getItem('luna-thanks-at')||0;
+    if(old>Date.now()) deadline=old; else sessionStorage.setItem('luna-thanks-at',String(deadline));
+    if(sessionStorage.getItem('luna-thanks-done'))return;
+  }catch(e){}
+  clearTimeout(thanksTimer);
+  thanksTimer=setTimeout(function(){
+    if(document.hidden){ scheduleThanksRetry(); return; }
+    try{sessionStorage.setItem('luna-thanks-done','1');sessionStorage.removeItem('luna-thanks-at');}catch(e){}
+    say('고마워요! 다음에 또 놀러 와요~',8000);
+  },Math.max(0,deadline-Date.now()));
+}
+function scheduleThanksRetry(){ clearTimeout(thanksTimer); thanksTimer=setTimeout(scheduleThanks,30000); }
+try{
+  var savedThanks=+sessionStorage.getItem('luna-thanks-at')||0;
+  if(savedThanks&&!sessionStorage.getItem('luna-thanks-done')) scheduleThanks();
+}catch(e){}
 
 /* 1) 첫 터치 인사 뒤 먼저 말 걸기 (첫 페이지, 한 번만, 말풍선으로) */
 function greet(){
@@ -47,7 +68,7 @@ window.__lunaAutoflowHandle=function(raw){
   var planMatch=t.match(/([135])\s*장/);
   if(/(구매했|결제했|샀어|구매 완료|결제 완료)/.test(t)){
     var plan=planMatch?planMatch[1]:'';
-    say('아 네! '+(plan?plan+'장 구매하셨군요. ':'')+'그럼 여기에 인증번호를 넣어 주세요. 제가 기다릴게요.',7000);
+    say('아 네! '+(plan?plan+'장 구매하셨군요. ':'')+'결제했어요 페이지로 안내할게요. 여기에 인증번호를 넣어 주세요. 제가 기다릴게요.',7500);
     later(function(){
       var code=document.getElementById('codeEntry');
       if(code){ scrollToEl(code); var inp=document.getElementById('codeTop'); if(inp)later(function(){try{inp.focus({preventScroll:true});}catch(e){}},700); }
@@ -93,6 +114,10 @@ if(isPick()){
       }
     }).observe(codeMsg,{childList:true,characterData:true,subtree:true});
   }
+  [['codeTop','인증번호를 크몽 메시지로 받은 그대로 넣어 주세요.'],['code','인증번호를 크몽 메시지로 받은 그대로 넣어 주세요.'],['q','고민의 질문을 짧고 간단하게 넣어 주세요. 한 번에 한 가지만 적어 주시면 더 잘 읽어 드릴게요.'],['email','이메일 틀리지 않게 넣어 주세요! 실수하면 리딩을 이메일로 못 받으세요.']].forEach(function(pair){
+    var el=document.getElementById(pair[0]); if(!el||el.__lunaFlowFocus)return; el.__lunaFlowFocus=true;
+    el.addEventListener('focus',function(){ say(pair[1],6500); });
+  });
   var q=document.getElementById('q');
   if(q){
     q.addEventListener('change',function(){
@@ -138,8 +163,9 @@ if(isPick()){
   if(mailOut){
     new MutationObserver(function(){
       var txt=mailOut.innerText||'';
+      if(/이메일을 보냈어요/.test(txt)) scheduleThanks();
       if(previewAsked||!/미리보기/.test(txt)||txt.length<200)return;
-      previewAsked=true; readCancelled=false;
+      previewAsked=true; readCancelled=false; scheduleThanks();
       say('리딩 미리보기가 나왔어요! 제가 같이 읽어 드릴까요? 싫으시면 저를 3초 동안 꾹 눌러 주세요.',8000);
       later(function(){ if(!readCancelled) startReading(txt); },9000);
     }).observe(mailOut,{childList:true,subtree:true});
