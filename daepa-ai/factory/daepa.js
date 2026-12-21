@@ -287,8 +287,20 @@
     this.cache = {};
     this.ver = "?v=" + String((reg && reg.updated) || "");
     Object.keys(def.sprites).forEach(function (k) {
-      var im = new Image(); im.src = BASE + def.dir + def.sprites[k] + self.ver; self.cache[k] = im.src;
-      if (im.decode) try { im.decode().catch(function () {}); } catch (e1) {}   // 미리 풀어 둬 그림을 바꿀 때 빈 프레임이 보이지 않게
+      var url = BASE + def.dir + def.sprites[k] + self.ver;
+      var im = new Image(); im.src = url; self.cache[k] = im.src;
+      if (im.decode) try { im.decode().catch(function () {}); } catch (e1) {}
+      // 무파 톤 새 그림은 .webp.b64.txt 로 함께 배포된다. 있으면 그쪽을 우선 쓰고, 없으면 기존 .webp 그대로.
+      try {
+        fetch(BASE + def.dir + def.sprites[k] + ".b64.txt" + self.ver).then(function (r) {
+          if (!r.ok) throw new Error("no b64"); return r.text();
+        }).then(function (t) {
+          var data = "data:image/webp;base64," + t.trim();
+          var im2 = new Image();
+          im2.onload = function () { self.cache[k] = data; if (self.s && self.render) self.render(); };
+          im2.src = data;
+        }).catch(function () {});
+      } catch (e2) {}
     });
 
     var vw = this.vw(), vh = this.vh();
