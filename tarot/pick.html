@@ -2,7 +2,7 @@
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<meta name="tarot-pick-build" content="20261221s-walk-home">
+<meta name="tarot-pick-build" content="20261221t-walk-home">
 <title>kingcarrot타로 · 카드 고르기</title>
 <meta name="description" content="질문 하나와 카드 뒷면을 신중하게 골라, 고른 카드를 확인하고 이메일로 리딩을 받아 보세요.">
 <style>
@@ -111,6 +111,7 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
 @keyframes lunaCardPulse{0%{box-shadow:0 0 0 0 rgba(245,226,180,.8)}100%{box-shadow:0 0 0 14px rgba(245,226,180,0)}}
 </style></head><body><div class="bg" aria-hidden="true"><i class="blob b-teal"></i><i class="blob b-rose"></i><i class="blob b-amber"></i></div><style>
 .bgm-btn{display:inline-flex;align-items:center;gap:7px;flex:none;position:fixed;right:10px;top:calc(10px + env(safe-area-inset-top));z-index:60;margin:0;height:34px;padding:0 13px 0 11px;border-radius:999px;border:1px solid rgba(245,226,180,.32);background:rgba(8,26,27,.34);color:rgba(247,240,226,.86);font:inherit;font-size:11.5px;letter-spacing:.06em;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:border-color .2s ease-out,background .2s ease-out,color .2s ease-out,transform .15s ease-out;text-shadow:0 1px 8px rgba(6,24,24,.5)}
+.bgm-btn[hidden]{display:none!important}
 .bgm-btn:hover{border-color:rgba(245,226,180,.6);color:#fff}
 .bgm-btn:active{transform:scale(.96)}
 .bgm-btn:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
@@ -994,7 +995,7 @@ mailDraft.onclick=function(){
 render();
 </script>
 <script>window.__lunaLoading=true;</script>
-<script src="luna-tarot.js?v=20261221s-walk-home" defer onload="window.__lunaLoading=false" onerror="window.__lunaLoading=false;window.__lunaLoadFailed=true"></script>
+<script src="luna-tarot.js?v=20261221t-walk-home" defer onload="window.__lunaLoading=false" onerror="window.__lunaLoading=false;window.__lunaLoadFailed=true"></script>
 <script>
 /* 카드 고르기 화면에서도 루나는 원래 크기로 화면을 돌아다닙니다.
    2026-12-21 12:44 사용자 실제 보고 수정: 오른쪽 아래 버튼 바 옆에 scale .42로
@@ -1329,7 +1330,7 @@ render();
       if(window.__lunaLoading) return;
       if(tries<3){ tries++; window.__lunaLoading=true; window.__lunaGuideLoaded=false;
         var s=document.createElement('script');
-        s.src='luna-tarot.js?v=20261221s-walk-home-'+tries;
+        s.src='luna-tarot.js?v=20261221t-walk-home-'+tries;
         s.onload=s.onerror=function(){ window.__lunaLoading=false; };
         document.body.appendChild(s);
       }
