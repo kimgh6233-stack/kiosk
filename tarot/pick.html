@@ -118,9 +118,9 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
   <label for="codeTop">🎟️ 이미 결제하셨어요? 크몽 메시지로 받은 코드번호 넣기</label>
   <div class="code-row">
     <input id="codeTop" inputmode="text" autocomplete="one-time-code" placeholder="코드번호 6자리 (예: 123456)" maxlength="12">
-    <button type="button" id="codeGo">코드 넣고 카드 고르기</button>
+    <button type="button" id="codeGo">코드 확인하고 질문 적기</button>
   </div>
-  <p class="code-msg" id="codeMsg">이미 크몽에서 결제하셨다면 코드번호를 넣고 바로 카드를 골라 주세요. 크몽으로 다시 가지 않아도 돼요.</p>
+  <p class="code-msg" id="codeMsg">이미 크몽에서 결제하셨다면 코드번호를 확인한 뒤 질문을 적고 카드를 골라 주세요. 크몽으로 다시 가지 않아도 돼요.</p>
 </div>
 </header>
 
@@ -215,6 +215,7 @@ for(var i=1;i<=10;i++)(function(i){
     if(locked)return;
     var at=picked.indexOf(i);
     if(at>=0){picked.splice(at,1);if(pendingFlip[i])lunaBusyUntil=0;delete pendingFlip[i];}
+    else if(!q.value.trim()){statusEl.textContent='먼저 질문 하나를 적어 주세요. 질문을 적은 뒤 카드를 골라 주세요.';q.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(function(){try{q.focus({preventScroll:true});}catch(e){q.focus();}},450);return;}
     else if(picked.length<need){
       picked.push(i);
       var fi=b.querySelector('.face.front img[data-front]');
@@ -237,9 +238,11 @@ for(var i=1;i<=10;i++)(function(i){
   grid.appendChild(b);
 })(i);
 document.querySelectorAll('.plan').forEach(function(b){b.onclick=function(){
-  if(locked)return;
+  if(locked||b.disabled)return;
+  if(codeMeta&&codeMeta.plan&&+b.dataset.n!==codeMeta.plan)return;
   need=+b.dataset.n;picked.length=0;pendingFlip={};lunaBusyUntil=0;
   document.querySelectorAll('.plan').forEach(function(x){x.setAttribute('aria-pressed',x===b?'true':'false');});
+  if(codeMeta&&codeMeta.anyPlan){codeMeta.plan=need;document.querySelectorAll('.plan').forEach(function(x){x.disabled=x!==b;x.style.opacity=x===b?'1':'.38';x.setAttribute('aria-disabled',x===b?'false':'true');});}
   render();
 };});
 q.addEventListener('input',function(){if(!locked)render();});email.addEventListener('input',function(){if(!locked)render();});code.addEventListener('input',function(){if(!locked)render();});
@@ -651,7 +654,7 @@ mailDraft.onclick=function(){
     }).catch(function(){ save.disabled=false; note('이미지를 만들지 못했어요. 다시 한 번 눌러 주세요.'); });
   };
 })();
-(function(){var plan=new URLSearchParams(location.search).get('plan');if(['1','3','5'].indexOf(plan)>=0){var chosen=document.querySelector('.plan[data-n="'+plan+'"]');chosen.click();document.querySelectorAll('.plan').forEach(function(b){b.disabled=b!==chosen;b.style.opacity=b===chosen?'1':'.38';b.setAttribute('aria-disabled',b===chosen?'false':'true');});var note=document.createElement('p');note.className='note';var free=new URLSearchParams(location.search).get('free');var qq=new URLSearchParams(location.search);var viaCode=!!(qq.get('code')||qq.get('entry')==='code');note.textContent=viaCode?('결제하신 '+plan+'장 리딩으로 고정됐어요. 코드번호를 넣었으니 바로 카드를 골라 주세요. 다른 장수는 고를 수 없어요.'):('첫 페이지에서 고른 '+plan+'장으로 고정됐어요. 크몽 결제 후 크몽 메시지로 받은 코드번호를 넣으면 바로 카드를 고를 수 있어요. 다른 장수는 바꿀 수 없어요.');document.getElementById('plans').after(note);}})();
+(function(){var plan=new URLSearchParams(location.search).get('plan');if(['1','3','5'].indexOf(plan)>=0){var chosen=document.querySelector('.plan[data-n="'+plan+'"]');chosen.click();document.querySelectorAll('.plan').forEach(function(b){b.disabled=b!==chosen;b.style.opacity=b===chosen?'1':'.38';b.setAttribute('aria-disabled',b===chosen?'false':'true');});var note=document.createElement('p');note.className='note';var free=new URLSearchParams(location.search).get('free');var qq=new URLSearchParams(location.search);var viaCode=!!(qq.get('code')||qq.get('entry')==='code');note.textContent=viaCode?('결제하신 '+plan+'장 리딩으로 고정됐어요. 코드번호를 넣었으니 질문을 먼저 적고 카드를 골라 주세요. 다른 장수는 고를 수 없어요.'):('첫 페이지에서 고른 '+plan+'장으로 고정됐어요. 크몽 결제 후 크몽 메시지로 받은 코드번호를 넣으면 질문을 적고 카드를 고를 수 있어요. 다른 장수는 바꿀 수 없어요.');document.getElementById('plans').after(note);}})();
 /* ── 코드번호 입구: ?code=ABC123 자동 입력 · ?entry=code 바로 입력 모드 · ?plan=1|3|5 ── */
 (function(){
   var qs=new URLSearchParams(location.search);
@@ -665,6 +668,20 @@ mailDraft.onclick=function(){
     window.scrollTo({top:grid.getBoundingClientRect().top+window.pageYOffset-24,behavior:qs.get('code')?'auto':'smooth'});
     if(sec){ sec.classList.add('pick-target'); setTimeout(function(){sec.classList.remove('pick-target');},2400); }
   }
+  function jumpToNext(){
+    var qEl=document.getElementById('q');
+    if(qEl&&!qEl.value.trim()){
+      var sec=qEl.closest('section');
+      qEl.scrollIntoView({behavior:'smooth',block:'center'});
+      if(sec){ sec.classList.add('pick-target'); setTimeout(function(){sec.classList.remove('pick-target');},2400); }
+      setTimeout(function(){try{qEl.focus({preventScroll:true});}catch(e){qEl.focus();}},450);
+      return;
+    }
+    jumpToCards();
+  }
+  function lockPlan(n){
+    document.querySelectorAll('.plan').forEach(function(x){var on=+x.dataset.n===n;x.disabled=!on;x.style.opacity=on?'1':'.38';x.setAttribute('aria-disabled',on?'false':'true');x.setAttribute('aria-pressed',on?'true':'false');});
+  }
   function verifyAndGo(v,silent){
     lastVerifiedCode=v;
     tarotApi({action:'verify',code:v}).then(function(r){
@@ -672,9 +689,9 @@ mailDraft.onclick=function(){
         codeMeta={anyPlan:!!r.anyPlan,emailOptional:!!r.emailOptional,plan:r.plan||0};
         if(r.anyPlan){
           box.classList.add('is-ok'); box.classList.remove('is-hot');
-          msg.textContent='✅ 코드번호 확인 완료! 원하는 장수(1·3·5장)를 고르고, 그 장수만큼 카드를 골라 주세요.';
+          msg.textContent='✅ 코드번호 확인 완료! 원하는 장수(1·3·5장)를 고른 뒤 질문을 적고, 그 장수만큼 카드를 골라 주세요.';
           if(!locked)render();
-          if(!silent) jumpToCards();
+          if(!silent) jumpToNext();
           return;
         }
         var pb=document.querySelector('.plan[data-n="'+r.plan+'"]');
@@ -686,9 +703,10 @@ mailDraft.onclick=function(){
         }
         if(pb&&need!==r.plan) pb.click();
         box.classList.add('is-ok'); box.classList.remove('is-hot');
-        msg.textContent='✅ 코드번호 확인 완료! '+r.plan+'장 리딩 코드예요. 이제 아래에서 카드를 '+r.plan+'장 골라 주세요.';
+        lockPlan(r.plan);
+        msg.textContent='✅ 코드번호 확인 완료! '+r.plan+'장 리딩 코드예요. 이제 질문을 먼저 적고, 그다음 카드를 '+r.plan+'장 골라 주세요.';
         if(!locked)render();
-        if(!silent) jumpToCards();
+        if(!silent) jumpToNext();
       } else if(r&&r.used){
         codeMeta=null;
         box.classList.remove('is-ok');
@@ -704,8 +722,8 @@ mailDraft.onclick=function(){
       }
     }).catch(function(){
       box.classList.add('is-ok'); box.classList.remove('is-hot');
-      msg.textContent='코드번호가 입력됐어요. 이제 아래에서 장수만큼 카드를 골라 주세요.';
-      if(!silent) jumpToCards();
+      msg.textContent='코드번호가 입력됐어요. 이제 질문을 먼저 적고, 그다음 장수만큼 카드를 골라 주세요.';
+      if(!silent) jumpToNext();
     });
   }
   if(top){
@@ -731,16 +749,16 @@ mailDraft.onclick=function(){
   if(urlCode){
     code.value=urlCode; if(top) top.value=urlCode;
     if(box) box.classList.add('is-ok');
-    if(msg) msg.textContent='크몽에서 받은 코드번호 '+urlCode+' 가 자동으로 입력됐어요. 바로 카드를 골라 주세요.';
-    if(heroMeta) heroMeta.textContent='결제 확인 · 코드번호 입력 완료 — 바로 카드 고르기로 이동했어요';
-    if(heroNote) heroNote.innerHTML='<b>결제 확인됐어요.</b> 크몽 메시지로 받은 코드번호 <b>'+urlCode+'</b>가 채워졌어요. 아래에서 장수만큼 카드를 고르면 돼요.';
+    if(msg) msg.textContent='크몽에서 받은 코드번호가 자동으로 입력됐어요. 질문을 먼저 적어 주세요.';
+    if(heroMeta) heroMeta.textContent='결제 확인 · 코드번호 입력 완료 — 질문 적기로 이동했어요';
+    if(heroNote) heroNote.innerHTML='<b>결제 확인됐어요.</b> 코드번호가 채워졌어요. 질문을 먼저 적고, 그다음 장수만큼 카드를 골라 주세요.';
     verifyAndGo(urlCode,true);
-    setTimeout(jumpToCards,260);
+    setTimeout(jumpToNext,260);
   } else if(entryCode){
     if(heroMeta) heroMeta.textContent='이미 결제하셨다면 · 크몽 메시지로 받은 코드번호를 넣어 주세요';
-    if(heroNote) heroNote.innerHTML='<b>크몽으로 다시 가지 않아도 돼요.</b> 아래 <b>코드번호</b>를 넣으면 바로 카드 고르기로 안내해 드려요. 코드번호는 크몽 메시지로 보내 드리는 1회용 6자리 번호예요.';
+    if(heroNote) heroNote.innerHTML='<b>크몽으로 다시 가지 않아도 돼요.</b> 아래 <b>코드번호</b>를 넣으면 질문 적기로 안내해 드려요. 코드번호는 크몽 메시지로 보내 드리는 1회용 6자리 번호예요.';
     if(box) box.classList.add('is-hot');
-    if(msg) msg.textContent='크몽 메시지로 받은 코드번호를 넣고 [코드 넣고 카드 고르기]를 눌러 주세요.';
+    if(msg) msg.textContent='크몽 메시지로 받은 코드번호를 넣고 [코드 확인하고 질문 적기]를 눌러 주세요.';
     setTimeout(function(){ if(top){ try{ top.focus({preventScroll:true}); }catch(e){ top.focus(); } } },350);
   }
 })();
@@ -839,6 +857,32 @@ render();
     var r=root();
     if(Date.now()<suppressUntil&&r&&r.contains(e.target)){e.stopPropagation();e.preventDefault();}
   },true);
+
+  /* 입력칸·버튼 위에 서서 가리면 크기 그대로 옆 빈자리로 비켜납니다 */
+  var avoidUntil=0;
+  function avoidControls(){
+    var now=Date.now(); if(now<avoidUntil||drag||now<lastGoUntil)return;
+    var r=root(),LT=window.LunaTarot; if(!r||!LT||!LT.moveTo||!LT.debugState)return;
+    var rr=r.getBoundingClientRect(); if(rr.width<10)return;
+    var els=document.querySelectorAll('#codeTop,#codeGo,#q,#email,#code,#paidTest,.plan');
+    for(var i=0;i<els.length;i++){
+      var e=els[i].getBoundingClientRect();
+      if(e.width<10||e.bottom<0||e.top>innerHeight)continue;
+      var overlap=rr.left<e.right-18&&rr.right>e.left+18&&rr.top<e.bottom-18&&rr.bottom>e.top+18;
+      if(!overlap)continue;
+      var pos=LT.debugState().pos;
+      var goLeft=(rr.left+rr.width/2)<innerWidth/2;
+      var targetFeetX=goLeft?Math.max(58,e.left-56):Math.min(innerWidth-58,e.right+56);
+      if(targetFeetX<58||targetFeetX>innerWidth-58)targetFeetX=goLeft?58:innerWidth-58;
+      var dx=targetFeetX-(rr.left+rr.width/2);
+      if(Math.abs(dx)<24)dx=goLeft?-72:72;
+      avoidUntil=now+1400;
+      LT.moveTo(pos.x+dx,pos.y,null,null,function(){avoidUntil=Date.now()+500;});
+      return;
+    }
+  }
+  setInterval(avoidControls,650);
+  document.addEventListener('focusin',function(){setTimeout(avoidControls,80);});
 
   /* 스크롤·입력 중에는 말풍선만 잠깐 숨기고 몸은 그대로 돌아다닙니다 */
   var quietTimer=null;
