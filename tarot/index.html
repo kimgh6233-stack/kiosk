@@ -5,7 +5,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="tarot-build" content="20261221z3-audit">
+<meta name="tarot-build" content="20261221aa-listen-duck">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#05080F">
 <meta name="description" content="동물 타로 · 가입 없이 무료 3장 뽑기 체험. 매일 아침 7시 행운, 밤 10시 그 사람의 속마음. 1:1 리딩은 크몽에서 신청할 수 있어요.">
@@ -893,8 +893,10 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
     if (audio) { try { audio.pause(); audio.removeAttribute("src"); audio.remove(); } catch (e) {} }
     if (parentBgm) {
       try {
-        window.addEventListener("luna-speaking-start", function(){ try { parentBgm.duck(true); } catch (e) {} });
-        window.addEventListener("luna-speaking-end", function(){ try { parentBgm.duck(false); } catch (e) {} });
+        window.addEventListener("luna-speaking-start", function(){ try { parentBgm.duck(true, "speaking"); } catch (e) {} });
+        window.addEventListener("luna-speaking-end", function(){ try { parentBgm.duck(false, "speaking"); } catch (e) {} });
+        window.addEventListener("luna-listening-start", function(){ try { parentBgm.duck(true, "listening"); } catch (e) {} });
+        window.addEventListener("luna-listening-end", function(){ try { parentBgm.duck(false, "listening"); } catch (e) {} });
         var askParent = function(){
           try {
             if (parentBgm.wantsOn && parentBgm.wantsOn() && parentBgm.isPlaying && !parentBgm.isPlaying() && parentBgm.play) parentBgm.play();
@@ -1102,15 +1104,24 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
   window.addEventListener("pageshow", returnPage);
   window.addEventListener("beforeunload", function(){ leavePage(true); });
   document.addEventListener("tarot-bgm-stop", function(){ stopMusic(false); });
-  window.addEventListener("luna-speaking-start", function(){ ducked = true; setGain(DUCK, 80); });
-  window.addEventListener("luna-speaking-end", function(){ ducked = false; setGain(VOL, 400); });
+  /* 루나가 말할 때와 고민을 들을 때 모두 BGM을 낮춥니다.
+     말하기가 끝나도 듣는 중이면 낮춘 상태를 유지합니다. */
+  var duckReasons = {};
+  function refreshDuck(){
+    ducked = !!(duckReasons.speaking || duckReasons.listening || duckReasons.manual);
+    setGain(ducked ? DUCK : VOL, ducked ? 80 : 400);
+  }
+  window.addEventListener("luna-speaking-start", function(){ duckReasons.speaking = true; refreshDuck(); });
+  window.addEventListener("luna-speaking-end", function(){ duckReasons.speaking = false; refreshDuck(); });
+  window.addEventListener("luna-listening-start", function(){ duckReasons.listening = true; refreshDuck(); });
+  window.addEventListener("luna-listening-end", function(){ duckReasons.listening = false; refreshDuck(); });
   window.__tarotBgm = {
     isPlaying: isPlaying,
     wantsOn: function(){ return wantOn; },
     play: function(){ wantOn = true; pageActive = !document.hidden; tryPlay(); },
     stop: function(){ wantOn = false; stopMusic(false); },
     toggle: function(){ if (isPlaying()) { wantOn = false; stopMusic(false); } else { wantOn = true; pageActive = !document.hidden; tryPlay(); } },
-    duck: function(on){ ducked = !!on; setGain(ducked ? DUCK : VOL, ducked ? 80 : 400); }
+    duck: function(on, reason){ duckReasons[reason || "manual"] = !!on; refreshDuck(); }
   };
 })();
 </script>
@@ -2028,11 +2039,11 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
   window.__lunaLoading = true;
   function loadLunaAfterFirstPaint(){
     var s = document.createElement('script');
-    s.src = 'luna-tarot.js?v=20261221w-luna-autoflow';
+    s.src = 'luna-tarot.js?v=20261221aa-listen-duck';
     s.onload = function(){
       window.__lunaLoading = false;
       var f = document.createElement('script');
-      f.src = 'luna-voice-fix2.js?v=20261221z-voice-duck';
+      f.src = 'luna-voice-fix2.js?v=20261221aa-listen-duck';
       document.body.appendChild(f);
     };
     s.onerror = function(){ window.__lunaLoading = false; window.__lunaLoadFailed = true; };
@@ -2274,7 +2285,7 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
       if(window.__lunaLoading) return; /* LTE에서 받는 중이면 같은 파일을 또 받지 않습니다 */
       if(tries<3){ tries++; window.__lunaGuideLoaded=false; window.__lunaLoading=true;
         var s=document.createElement('script');
-        s.src='luna-tarot.js?v=20261221w-luna-autoflow';
+        s.src='luna-tarot.js?v=20261221aa-listen-duck';
         s.onload=s.onerror=function(){ window.__lunaLoading=false; };
         document.body.appendChild(s);
       }
@@ -2360,7 +2371,7 @@ body.tarot-pick-open #luna-guide,body.tarot-pick-open #luna-sheet,body.tarot-pic
     var sep=href.indexOf('?')>=0?'&':'?';
     var hash=''; var hi=href.indexOf('#');
     if(hi>=0){hash=href.slice(hi);href=href.slice(0,hi);}
-    frame.src=href+sep+'v=20261221z3-audit'+hash;
+    frame.src=href+sep+'v=20261221aa-listen-duck'+hash;
     wrap.classList.add('open');wrap.setAttribute('aria-hidden','false');
     closeBtn.classList.add('open');
     if(mergedBgm){mergedBgm.classList.add('open');syncMergedBgm();}

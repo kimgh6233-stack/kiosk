@@ -2,7 +2,7 @@
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<meta name="tarot-pick-build" content="20261221z3-audit">
+<meta name="tarot-pick-build" content="20261221aa-listen-duck">
 <title>kingcarrot타로 · 카드 고르기</title>
 <meta name="description" content="질문 하나와 카드 뒷면을 신중하게 골라, 고른 카드를 확인하고 이메일로 리딩을 받아 보세요.">
 <style>
@@ -161,8 +161,10 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
     if (audio) { try { audio.pause(); audio.removeAttribute("src"); audio.remove(); } catch (e) {} }
     if (parentBgm) {
       try {
-        window.addEventListener("luna-speaking-start", function(){ try { parentBgm.duck(true); } catch (e) {} });
-        window.addEventListener("luna-speaking-end", function(){ try { parentBgm.duck(false); } catch (e) {} });
+        window.addEventListener("luna-speaking-start", function(){ try { parentBgm.duck(true, "speaking"); } catch (e) {} });
+        window.addEventListener("luna-speaking-end", function(){ try { parentBgm.duck(false, "speaking"); } catch (e) {} });
+        window.addEventListener("luna-listening-start", function(){ try { parentBgm.duck(true, "listening"); } catch (e) {} });
+        window.addEventListener("luna-listening-end", function(){ try { parentBgm.duck(false, "listening"); } catch (e) {} });
         var askParent = function(){
           try {
             if (parentBgm.wantsOn && parentBgm.wantsOn() && parentBgm.isPlaying && !parentBgm.isPlaying() && parentBgm.play) parentBgm.play();
@@ -370,15 +372,24 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
   window.addEventListener("pageshow", returnPage);
   window.addEventListener("beforeunload", function(){ leavePage(true); });
   document.addEventListener("tarot-bgm-stop", function(){ stopMusic(false); });
-  window.addEventListener("luna-speaking-start", function(){ ducked = true; setGain(DUCK, 80); });
-  window.addEventListener("luna-speaking-end", function(){ ducked = false; setGain(VOL, 400); });
+  /* 루나가 말할 때와 고민을 들을 때 모두 BGM을 낮춥니다.
+     말하기가 끝나도 듣는 중이면 낮춘 상태를 유지합니다. */
+  var duckReasons = {};
+  function refreshDuck(){
+    ducked = !!(duckReasons.speaking || duckReasons.listening || duckReasons.manual);
+    setGain(ducked ? DUCK : VOL, ducked ? 80 : 400);
+  }
+  window.addEventListener("luna-speaking-start", function(){ duckReasons.speaking = true; refreshDuck(); });
+  window.addEventListener("luna-speaking-end", function(){ duckReasons.speaking = false; refreshDuck(); });
+  window.addEventListener("luna-listening-start", function(){ duckReasons.listening = true; refreshDuck(); });
+  window.addEventListener("luna-listening-end", function(){ duckReasons.listening = false; refreshDuck(); });
   window.__tarotBgm = {
     isPlaying: isPlaying,
     wantsOn: function(){ return wantOn; },
     play: function(){ wantOn = true; pageActive = !document.hidden; tryPlay(); },
     stop: function(){ wantOn = false; stopMusic(false); },
     toggle: function(){ if (isPlaying()) { wantOn = false; stopMusic(false); } else { wantOn = true; pageActive = !document.hidden; tryPlay(); } },
-    duck: function(on){ ducked = !!on; setGain(ducked ? DUCK : VOL, ducked ? 80 : 400); }
+    duck: function(on, reason){ duckReasons[reason || "manual"] = !!on; refreshDuck(); }
   };
 })();
 </script>
@@ -1123,7 +1134,7 @@ mailDraft.onclick=function(){
 render();
 </script>
 <script>window.__lunaLoading=true;</script>
-<script src="luna-tarot.js?v=20261221w-luna-autoflow" defer onload="window.__lunaLoading=false" onerror="window.__lunaLoading=false;window.__lunaLoadFailed=true"></script>
+<script src="luna-tarot.js?v=20261221aa-listen-duck" defer onload="window.__lunaLoading=false" onerror="window.__lunaLoading=false;window.__lunaLoadFailed=true"></script>
 <script>
 /* 카드 고르기 화면에서도 루나는 원래 크기로 화면을 돌아다닙니다.
    2026-12-21 12:44 사용자 실제 보고 수정: 오른쪽 아래 버튼 바 옆에 scale .42로
@@ -1458,7 +1469,7 @@ render();
       if(window.__lunaLoading) return;
       if(tries<3){ tries++; window.__lunaLoading=true; window.__lunaGuideLoaded=false;
         var s=document.createElement('script');
-        s.src='luna-tarot.js?v=20261221w-luna-autoflow-'+tries;
+        s.src='luna-tarot.js?v=20261221aa-listen-duck-'+tries;
         s.onload=s.onerror=function(){ window.__lunaLoading=false; };
         document.body.appendChild(s);
       }

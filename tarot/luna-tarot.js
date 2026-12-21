@@ -1190,6 +1190,15 @@
     clearTimeout(speakDuckTimer);
     try { window.dispatchEvent(new CustomEvent('luna-speaking-end')); } catch (e) {}
   }
+  var listenDuckOn = false;
+  function listenDuckStart() {
+    if (listenDuckOn) return; listenDuckOn = true;
+    try { window.dispatchEvent(new CustomEvent('luna-listening-start')); } catch (e) {}
+  }
+  function listenDuckEnd() {
+    if (!listenDuckOn) return; listenDuckOn = false;
+    try { window.dispatchEvent(new CustomEvent('luna-listening-end')); } catch (e) {}
+  }
   function lunaLineFor(text) {
     var t = String(text || '').trim();
     if (/^네!\s*말씀하세요/.test(t)) return LUNA_VOICE_LINES.speak;
@@ -1217,7 +1226,13 @@
     function finish() { if (!done) { done = true; duckEnd(); if (onDone) onDone(); } }
     if (!soundOn) { finish(); return false; }
     var src = lunaLineFor(text);
-    if (!src) { finish(); return false; } /* 제작 대사 없는 문장은 말풍선만 */
+    if (!src) {
+      /* 제작 대사 없는 안내도 말풍선을 읽는 동안 BGM을 낮춥니다. */
+      duckStart();
+      clearTimeout(speakDuckTimer);
+      speakDuckTimer = setTimeout(finish, onDone ? 1200 : Math.min(3500, Math.max(1200, String(text).length * 90)));
+      return false;
+    }
     if (src.indexOf('voice:') === 0) {
       var key = src.slice(6);
       var ready = window.__LUNA_VOICE_LINES && window.__LUNA_VOICE_LINES[key];
@@ -1483,7 +1498,7 @@
       var started = false;
       var begin = function () { if (!started) { started = true; startListening(true); } };
       speak('네! 말씀하세요', begin);
-      setTimeout(begin, 1500);
+      setTimeout(begin, 2800); /* 안내 음성이 끝나기 전에 마이크를 열지 않는다 */
       return 'name-call';
     }
     if (stripped.length <= 24 && /(말풍선만|음성만|둘\s*다로|말풍선\s*과?\s*음성\s*둘\s*다)/.test(stripped) &&
@@ -1585,9 +1600,12 @@
       }
     } catch (e) {}
   }
+  var listenSilenceTimer = null;
   function stopListening() {
-    listenRetry = 2;   /* 떠나면 다시 듣지 않는다 */
+    listenRetry = 3;   /* 떠나면 다시 듣지 않는다 */
     clearTimeout(micWatch);
+    clearTimeout(listenSilenceTimer);
+    listenDuckEnd();
     if (recognizer) { try { recognizer.abort(); } catch (e) {} recognizer = null; }
     if (typeof micBtn !== 'undefined' && micBtn) micBtn.classList.remove('on');
     listenStandalone = false;
@@ -1646,6 +1664,8 @@
   var listenHeard = '';
   function startListening(standalone) {
     listenStandalone = !!standalone;
+    listenDuckStart(); /* 고민을 듣는 동안 BGM을 낮춰 음성인식이 묻히지 않게 한다 */
+    stopSpeak(); /* 루나 안내 음성이 마이크에 다시 들어가지 않게 한다 */
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     micBtn.classList.add('on');
     setFace('listen');
@@ -1659,6 +1679,7 @@
         openSheet();
       }
       micFail('여기서는 음성 인식이 막혀 있어요. 아래 칸에 글로 물어봐 주세요.');
+      listenDuckEnd();
       setTimeout(function () { inputEl.focus(); }, 200);
       return;
     }
@@ -1671,34 +1692,45 @@
       recognizer = rec;
       rec.lang = 'ko-KR';
       rec.interimResults = true;
-      rec.continuous = false;
+      rec.continuous = true; /* 고민을 말하다 잠깐 멈춰도 바로 끊지 않는다 */
       rec.maxAlternatives = 3;
       rec.onstart = function () {
         micGranted = true;
         state('듣고 있어요… 편하게 물어보세요.');
       };
+      function finishHeard() {
+        if (answered || !listenHeard) return;
+        answered = true;
+        listenRetry = 0;
+        clearTimeout(listenSilenceTimer);
+        clearTimeout(micWatch);
+        state('"' + listenHeard + '"');
+        ask(listenHeard); /* 답 음성이 시작되면 speaking duck이 이어받는다 */
+        listenDuckEnd();
+        micBtn.classList.remove('on');
+        listenStandalone = false;
+        try { rec.stop(); } catch (e) {}
+      }
       rec.onresult = function (ev) {
         var t = '';
         for (var i = 0; i < ev.results.length; i++) {
-          var best = '';
+          var best = '', bestScore = -1;
           for (var j = 0; j < ev.results[i].length; j++) {
             var cand = ev.results[i][j].transcript || '';
-            if (cand.length > best.length) best = cand;
+            var conf = (typeof ev.results[i][j].confidence === 'number') ? ev.results[i][j].confidence : 0;
+            var score = conf * 100 + Math.min(cand.length, 40) / 100;
+            if (score > bestScore) { bestScore = score; best = cand; }
           }
           t += best;
         }
-        t = t.replace(/^\s*(네[! ]*)?(말씀하세요|듣고 있어요)[.! ]+/, '').trim();
-        if (!t) return;   /* 자기 인사만 들렸으면 끊지 않고 계속 듣는다 */
+        t = t.replace(/^\s*(네[! ]*)?(말씀하세요|듣고 있어요|편하게 물어보세요)[.! ]+/, '')
+             .replace(/^\s*(안녕하세요[.! ]*)?(킹캐롯타로에 어서오세요|kingcarrot타로에 어서오세요)[.! ]*/i, '')
+             .trim();
+        if (!t) return;
         listenHeard = t;
         state('"' + t + '"');
-        if (listenStandalone) say(t, 5000, true);
-        var last = ev.results[ev.results.length - 1];
-        if (last && last.isFinal && !answered) {
-          answered = true;
-          listenRetry = 0;
-          ask(t);
-          try { rec.stop(); } catch (e) {}
-        }
+        clearTimeout(listenSilenceTimer);
+        listenSilenceTimer = setTimeout(finishHeard, 1200);
       };
       rec.onerror = function (ev) { failed = (ev && ev.error) || 'error'; };
       rec.onend = function () {
@@ -1706,15 +1738,13 @@
         clearTimeout(micWatch);
         if (answered) { micBtn.classList.remove('on'); listenStandalone = false; return; }
         if (listenHeard) {
-          answered = true; listenRetry = 0;
-          state('"' + listenHeard + '"');
-          ask(listenHeard);
-          micBtn.classList.remove('on'); listenStandalone = false;
+          clearTimeout(listenSilenceTimer);
+          listenSilenceTimer = setTimeout(finishHeard, 500);
           return;
         }
-        if (document.hidden) { micBtn.classList.remove('on'); listenStandalone = false; return; }
-        /* 소리 없이 끝나면 포기하지 않고 바로 다시 듣는다 */
-        if (listenRetry < 2 && failed !== 'not-allowed' && failed !== 'service-not-allowed') {
+        if (document.hidden) { micBtn.classList.remove('on'); listenStandalone = false; listenDuckEnd(); return; }
+        /* 소리 없이 끝나면 포기하지 않고 바로 다시 듣는다 (BGM은 낮춘 채 유지) */
+        if (listenRetry < 3 && failed !== 'not-allowed' && failed !== 'service-not-allowed') {
           listenRetry += 1;
           setTimeout(function () { if (!document.hidden) startListening(listenStandalone); }, 250);
           return;
@@ -1729,21 +1759,25 @@
         micFail(failed === 'not-allowed' || failed === 'service-not-allowed'
           ? '마이크가 막혀 있어요. 브라우저에서 마이크를 허용해 주세요.'
           : '잘 못 들었어요. 아래 칸에 글로 물어봐 주세요.');
+        listenDuckEnd();
       };
       rec.start();
       clearTimeout(micWatch);
       micWatch = setTimeout(function () {
-        if (recognizer === rec) { try { rec.stop(); } catch (e) {} }
-      }, 12000);
+        if (recognizer !== rec) return;
+        if (listenHeard) finishHeard();
+        else { try { rec.stop(); } catch (e) {} }
+      }, 20000);
     } catch (err) {
       recognizer = null;
-      if (listenRetry < 2) {
+      if (listenRetry < 3) {
         listenRetry += 1;
         setTimeout(function () { if (!document.hidden) startListening(listenStandalone); }, 300);
         return;
       }
       listenRetry = 0;
       micFail('음성 인식을 시작하지 못했어요. 아래 칸에 글로 물어봐 주세요.');
+      listenDuckEnd();
     }
   }
 
@@ -1786,7 +1820,7 @@
     petTapN++;
     if (petTapN === 1) {
       clearTimeout(petTapTimer);
-      petTapTimer = setTimeout(function () { petTapN = 0; openSheet(); }, 300);
+      petTapTimer = setTimeout(function () { petTapN = 0; openSheet(); }, 450);
       return;
     }
     clearTimeout(petTapTimer);
@@ -1808,7 +1842,7 @@
       startListening(true);
     }
     speak('네! 말씀하세요', beginListen); /* 제작 목소리가 끝나면 바로 듣는다 */
-    setTimeout(beginListen, 1500); /* 소리가 막혀도 듣기는 바로 연다 */
+    setTimeout(beginListen, 2800); /* 안내 음성이 끝나기 전에 마이크를 열지 않는다 */
   });
   dim.addEventListener('click', closeSheet);
   /* 모달이 열려 있을 때 바깥(배경) 페이지가 스크롤로 끌려 움직이지 않게 막습니다. */

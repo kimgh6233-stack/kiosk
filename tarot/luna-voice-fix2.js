@@ -2,6 +2,8 @@
 // 실제 아이폰 확인 전 완료가 아니다.
 (() => {
   if (window.__lunaVoiceFix2) return; window.__lunaVoiceFix2 = true;
+  /* 루나 본체가 두 번 터치 듣기를 맡는다. 여기서 또 듣기를 열면 인식기가 겹쳐 실패한다. */
+  if (document.getElementById('luna-guide')) return;
   let voice = null;
   function pick() {
     try {
