@@ -145,14 +145,14 @@
     '#luna-guide{position:fixed;right:10px;bottom:56px;width:176px;height:176px;z-index:99990;pointer-events:none;transition:opacity .3s ease-out;will-change:transform;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}',
     '#luna-guide *{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}',
     '#luna-guide .lg-pet{pointer-events:auto;position:absolute;left:50%;margin-left:-58px;right:auto;bottom:0;width:116px;height:100%;padding:0;margin:0 0 0 -58px;border:0;background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent;border-radius:50%}',
-    '#luna-guide .lg-pet img{pointer-events:none;position:absolute;left:50%;bottom:0;margin-left:-72px;width:144px;max-width:none;height:141px;object-fit:contain;object-position:50% 100%;display:block;animation:lg-breathe 2.8s ease-in-out infinite;transform-origin:50% 92%;transform:translateZ(0);backface-visibility:hidden;-webkit-backface-visibility:hidden}',
+    '#luna-guide .lg-pet img{pointer-events:none;position:absolute;left:50%;bottom:24px;margin-left:-72px;width:144px;max-width:none;height:141px;object-fit:contain;object-position:50% 100%;display:block;animation:lg-breathe 2.8s ease-in-out infinite;transform-origin:50% 92%;transform:translateZ(0);backface-visibility:hidden;-webkit-backface-visibility:hidden}',
     '#luna-guide.lg-blink .lg-pet img{animation:lg-blink .18s ease-in-out}',
     '#luna-guide.lg-tap .lg-pet img{animation:lg-tap .32s ease-out}',
     /* 네 발 이동 프레임(아틀라스)과 발밑 그림자. 두 발 안내 그림과 겹쳐 전환합니다. */
-    '#luna-guide .lg-gait{position:absolute;left:50%;bottom:17px;margin-left:-62px;width:124px;height:124px;background-repeat:no-repeat;background-size:800% 800%;opacity:0;transition:opacity .18s ease-out;pointer-events:none;transform-origin:50% 92%;will-change:transform,background-position}',
+    '#luna-guide .lg-gait{position:absolute;left:50%;bottom:41px;margin-left:-62px;width:124px;height:124px;background-repeat:no-repeat;background-size:800% 800%;opacity:0;transition:opacity .18s ease-out;pointer-events:none;transform-origin:50% 92%;will-change:transform,background-position}',
     '#luna-guide.lg-quad-mode .lg-gait{opacity:1}',
     '#luna-guide.lg-quad-mode .lg-pet img{opacity:0!important}',
-    '#luna-guide .lg-shadow{position:absolute;left:50%;bottom:14px;width:88px;height:15px;margin-left:-44px;border-radius:50%;background:radial-gradient(ellipse at 50% 45%,rgba(0,0,0,.62) 0%,rgba(0,0,0,.38) 38%,rgba(0,0,0,.12) 66%,rgba(0,0,0,0) 100%);opacity:.36;pointer-events:none;transform-origin:50% 50%}',
+    '#luna-guide .lg-shadow{position:absolute;left:50%;bottom:38px;width:88px;height:15px;margin-left:-44px;border-radius:50%;background:radial-gradient(ellipse at 50% 45%,rgba(0,0,0,.62) 0%,rgba(0,0,0,.38) 38%,rgba(0,0,0,.12) 66%,rgba(0,0,0,0) 100%);opacity:.36;pointer-events:none;transform-origin:50% 50%}',
     /* v20261221b: 아이폰 60fps 경량화 — 매 프레임 재계산되는 다중 drop-shadow·실루엣 마스크 블렌드 레이어를 걷어내고,
        바닥 타원 그림자(.lg-shadow) 한 겹 + GPU 합성 레이어(transform)만 씁니다. */
     '#luna-guide.lg-crouch .lg-pet{animation:lg-crouch .36s ease-in-out}',
@@ -172,7 +172,7 @@
     '#luna-guide.lg-tilt .lg-pet img{animation:lg-tilt 2.4s ease-in-out infinite}',
     '@keyframes lg-tilt{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}}',
     '#luna-guide.lg-sleep .lg-pet img{animation:lg-sleep 4.2s ease-in-out infinite}',
-    '@keyframes lg-sleep{0%,100%{transform:translateY(0) scale(1,1)}50%{transform:translateY(4px) scale(1.02,.96)}}',
+    '@keyframes lg-sleep{0%,100%{transform:translateY(0) scale(1,1)}50%{transform:translateY(2px) scale(1,1)}}',
     '#luna-guide.lg-sleep .lg-pet::after{content:"💤";position:absolute;right:2px;top:-4px;font-size:15px;line-height:1;animation:lg-z 3s ease-in-out infinite;pointer-events:none}',
     '@keyframes lg-z{0%{opacity:0;transform:translate(0,4px)}40%{opacity:.95}100%{opacity:0;transform:translate(7px,-16px)}}',
     '#luna-guide.lg-bump .lg-pet img{animation:lg-bump .52s ease-out}',
@@ -270,7 +270,7 @@
     '@keyframes lunaSpot{0%{box-shadow:0 0 0 0 rgba(223,189,105,.42)}100%{box-shadow:0 0 0 18px rgba(223,189,105,0)}}',
     '.lg-ripple{position:fixed;z-index:99989;width:18px;height:18px;margin:-9px 0 0 -9px;border:2px solid rgba(216,178,106,.95);border-radius:50%;pointer-events:none;animation:lg-ripple .5s ease-out forwards}',
     '@keyframes lg-ripple{from{transform:scale(.4);opacity:1}to{transform:scale(2.6);opacity:0}}',
-    '@media(max-width:759px){#luna-guide{right:4px;bottom:calc(54px + env(safe-area-inset-bottom));width:168px;height:168px}#luna-guide .lg-pet{left:50%;margin-left:-48px;right:auto;bottom:0;width:96px;height:100%}#luna-guide .lg-pet img{left:50%;right:auto;margin-left:-68px;width:136px;max-width:none;height:133px}#luna-guide .lg-bubble{bottom:113px;max-width:min(54vw,196px)}#luna-guide .lg-tail{bottom:108px}#luna-guide .lg-gait{width:118px;height:118px;margin-left:-59px;bottom:17px}#luna-guide.lg-quad-mode .lg-bubble{bottom:118px}#luna-guide.lg-quad-mode .lg-tail{bottom:113px}}',
+    '@media(max-width:759px){#luna-guide{right:4px;bottom:calc(54px + env(safe-area-inset-bottom));width:168px;height:168px}#luna-guide .lg-pet{left:50%;margin-left:-48px;right:auto;bottom:0;width:96px;height:100%}#luna-guide .lg-pet img{left:50%;right:auto;margin-left:-68px;width:136px;max-width:none;height:133px}#luna-guide .lg-bubble{bottom:113px;max-width:min(54vw,196px)}#luna-guide .lg-tail{bottom:108px}#luna-guide .lg-gait{width:118px;height:118px;margin-left:-59px;bottom:41px}#luna-guide.lg-quad-mode .lg-bubble{bottom:118px}#luna-guide.lg-quad-mode .lg-tail{bottom:113px}}',
     /* 루나가 커진 만큼 모바일 하단 스크롤 문구가 캐릭터 뒤로 숨지 않게 오른쪽 여백 확보 */
     '@media(max-width:480px){.hero-foot{padding:0 214px 0 12px}}',
     /* 생활 리듬 (2026-12-18): 쓰담 하트 · 밥 주기 · 앉아서 쉬기 · 오늘의 한마디 */
@@ -285,7 +285,7 @@
     '#luna-guide .lg-zz i{display:block;font-style:normal;font:700 10px/1 Pretendard,-apple-system,sans-serif;color:#F2DEA9;letter-spacing:.04em;text-shadow:0 1px 6px rgba(18,42,34,.9);opacity:0}',
     '#luna-guide .lg-zz i:nth-child(2){font-size:13px;margin:-3px 0 0 12px;color:#FFEFC4}',
     '#luna-guide.lg-rest .lg-pet img{animation:lg-restbreath 4.4s ease-in-out infinite}',
-    '@keyframes lg-restbreath{0%,100%{transform:translateY(7px) scale(1.06,.88)}50%{transform:translateY(5px) scale(1.03,.91)}}',
+    '@keyframes lg-restbreath{0%,100%{transform:translateY(2px) scale(1,1)}50%{transform:translateY(0) scale(1,1)}}',
     '#luna-guide.lg-rest .lg-zz i{animation:lg-zz 2.9s ease-in-out infinite}',
     '#luna-guide.lg-rest .lg-zz i:nth-child(2){animation-delay:.95s}',
     '@keyframes lg-zz{0%{opacity:0;transform:translate(0,7px) scale(.75)}24%{opacity:.95}68%{opacity:.7}100%{opacity:0;transform:translate(11px,-22px) scale(1.2)}}',
@@ -504,6 +504,8 @@
       return;
     }
     clearTimeout(sayQueueTimer); sayQueued = null;
+    root.classList.remove('lg-sleep');
+    if (typeof resting !== 'undefined' && resting && text.indexOf('쉬었다') < 0 && typeof wakeUp === 'function') wakeUp(false, true);
     bubble.textContent = text;
     fitBubble();
     root.classList.add('lg-say');
@@ -2472,6 +2474,7 @@
     clearTimeout(idleTimer);
     clearTimeout(pawTimer);
     root.classList.remove('lg-sleep');
+    if (typeof resting !== 'undefined' && resting && typeof wakeUp === 'function') wakeUp(false, true);
     root.classList.remove('lg-paw-show');
     idleTimer = setTimeout(function () {
       if (document.hidden || busy || sheetOpen || reduceMotion || isMoving()) return;
@@ -2760,7 +2763,8 @@
   }
 
   /* 조작 횟수 세기: 짧은 사이에 계속 부리면 쉬어야 한다 */
-  document.addEventListener('pointerdown', function () {
+  document.addEventListener('pointerdown', function (e) {
+    if (!e.target.closest || !e.target.closest('#luna-guide')) return;
     actTimes.push(Date.now());
     if (actTimes.length > 200) actTimes.shift();
   }, { passive: true });
@@ -2777,7 +2781,7 @@
     if (!resting && now > restQuietUntil) {
       var cut = now - 180000;
       actTimes = actTimes.filter(function (t) { return t > cut; });
-      if (actTimes.length >= 12 && !busy && !sheetOpen && !isMoving()) startRest();
+      if (actTimes.length >= 12 && now - actTimes[actTimes.length - 1] >= 15000 && !busy && !sheetOpen && !isMoving()) startRest();
     }
   }, 5000);
 

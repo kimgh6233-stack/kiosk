@@ -1913,7 +1913,7 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
     if (voicePromise) return voicePromise;
     voicePromise = new Promise(function(resolve, reject){
       var s = document.createElement('script');
-      s.src = 'luna-voice-lines.js?v=20261221c-edge-walk';
+      s.src = 'luna-voice-lines.js?v=20261221e-size';
       s.onload = function(){ resolve(window.__LUNA_VOICE_LINES); };
       s.onerror = function(){ voicePromise = null; reject(new Error('luna voice load failed')); };
       document.body.appendChild(s);
@@ -1925,7 +1925,7 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
   window.__lunaLoading = true;
   function loadLunaAfterFirstPaint(){
     var s = document.createElement('script');
-    s.src = 'luna-tarot.js?v=20261221d-roam';
+    s.src = 'luna-tarot.js?v=20261221e-size';
     s.onload = function(){
       window.__lunaLoading = false;
       var f = document.createElement('script');
@@ -2156,7 +2156,7 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
       if(window.__lunaLoading) return; /* LTE에서 받는 중이면 같은 파일을 또 받지 않습니다 */
       if(tries<3){ tries++; window.__lunaGuideLoaded=false; window.__lunaLoading=true;
         var s=document.createElement('script');
-        s.src='luna-tarot.js?v=20261221d-roam';
+        s.src='luna-tarot.js?v=20261221e-size';
         s.onload=s.onerror=function(){ window.__lunaLoading=false; };
         document.body.appendChild(s);
       }
@@ -2243,7 +2243,7 @@ body.tarot-pick-open #luna-guide,body.tarot-pick-open #luna-sheet,body.tarot-pic
 #luna-sheet{max-height:38dvh!important;width:min(88vw,360px)!important;padding:14px 16px calc(14px + env(safe-area-inset-bottom))!important;border-radius:18px 18px 0 0!important}
 #luna-sheet .lg-item{padding:10px 12px!important;font-size:14px!important;line-height:1.35!important}
 #luna-sheet .lg-close,#luna-sheet [data-close]{position:sticky!important;top:0!important;float:right!important;z-index:2!important;background:rgba(245,226,180,.16)!important;border-radius:999px!important}
-body.luna-open #luna-guide{scale:.72!important;transform-origin:bottom right!important}
+body.luna-open #luna-guide{scale:1!important}
 #luna-guide .lg-bubble{max-width:104px!important}
 .luna-paid-spot{outline:3px solid #F0D49B!important;outline-offset:4px!important;transition:outline-color .2s ease-out!important}
 </style>
@@ -2310,9 +2310,9 @@ body.luna-open #luna-guide{scale:.72!important;transform-origin:bottom right!imp
 })();
 </script>
 
-<script defer src="polish-20261220.js?v=20261221d-roam"></script>
-<script defer src="daepa-factory-base.js?v=20261220g"></script>
-<script defer src="monday-ready.js?v=20261221d-roam"></script>
+<script defer src="polish-20261220.js?v=20261221e-size"></script>
+<script defer src="daepa-factory-base.js?v=20261221e-size"></script>
+<script defer src="monday-ready.js?v=20261221e-size"></script>
 
 <!-- 첫 화면 튕김·아래 내용 안 보임 수정 (2026-12-20) -->
 <style>

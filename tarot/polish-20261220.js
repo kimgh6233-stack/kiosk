@@ -7,7 +7,7 @@
     #luna-guide .lg-bubble{max-width:min(210px,calc(100vw - 28px)) !important;max-height:30vh !important;overflow:auto !important;word-break:keep-all !important;pointer-events:none !important}
     #luna-sheet,#luna-ask{max-height:42vh !important;overflow:auto !important;box-sizing:border-box !important}
     #luna-guide img{object-fit:contain !important;aspect-ratio:1/1 !important}
-    body.luna-typing #luna-guide{scale:.72 !important;transform-origin:bottom right !important}
+    body.luna-typing #luna-guide{scale:1 !important}
     body.luna-typing #luna-guide .lg-bubble{display:none !important}
     input,textarea,select{font-size:16px !important}
   `;

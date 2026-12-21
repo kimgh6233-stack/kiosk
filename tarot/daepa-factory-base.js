@@ -7,8 +7,9 @@
 
   const style = document.createElement('style');
   style.textContent = `
-    #pet,#luna-guide .lg-pet{aspect-ratio:1/1 !important;overflow:visible !important}
-    #pet img,#pet svg,#pet canvas,#luna-guide .lg-pet img{
+    #pet{aspect-ratio:1/1 !important;overflow:visible !important}
+    #luna-guide .lg-pet{overflow:visible !important}
+    #pet img,#pet svg,#pet canvas{
       width:100% !important;height:100% !important;max-width:none !important;max-height:none !important;
       object-fit:contain !important;object-position:50% 100% !important;
       transform-origin:50% 100% !important;image-rendering:auto !important;
