@@ -18,7 +18,9 @@
     try{document.dispatchEvent(new CustomEvent('tarot-bgm-stop'));}catch(e){}
   }
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSound();});
-  addEventListener('pagehide',stopSound); addEventListener('blur',stopSound);
+  addEventListener('pagehide',stopSound);
+  /* 카드 고르기 iframe으로 포커스가 옮겨갈 때의 blur는 이탈이 아니므로 음악을 끊지 않습니다. */
+  addEventListener('blur',function(){setTimeout(function(){var ae=document.activeElement;if(document.body.classList.contains('tarot-pick-open')||(ae&&ae.tagName==='IFRAME'))return;stopSound();},0);});
   document.addEventListener('focusin',e=>{if(e.target.matches&&e.target.matches('input,textarea,select'))document.body.classList.add('luna-typing');});
   document.addEventListener('focusout',()=>setTimeout(()=>{if(!document.activeElement||!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))document.body.classList.remove('luna-typing');},80));
   function clamp(){

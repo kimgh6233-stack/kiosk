@@ -146,10 +146,12 @@
     '#luna-guide .lg-pet img{pointer-events:none;position:absolute;left:50%;bottom:24px;margin-left:-72px;width:144px;max-width:none;height:141px;object-fit:contain;object-position:50% 100%;display:block;animation:lg-breathe 2.8s ease-in-out infinite;transform-origin:50% 92%;transform:translateZ(0);backface-visibility:hidden;-webkit-backface-visibility:hidden}',
     '#luna-guide.lg-blink .lg-pet img{animation:lg-blink .18s ease-in-out}',
     '#luna-guide.lg-tap .lg-pet img{animation:lg-tap .32s ease-out}',
-    /* 네 발 이동 프레임(아틀라스)과 발밑 그림자. 두 발 안내 그림과 겹쳐 전환합니다. */
-    '#luna-guide .lg-gait{position:absolute;left:50%;bottom:41px;margin-left:-62px;width:124px;height:124px;background-repeat:no-repeat;background-size:800% 800%;opacity:0;transition:opacity .18s ease-out;pointer-events:none;transform-origin:50% 92%;will-change:transform,background-position}',
-    '#luna-guide.lg-quad-mode .lg-gait{opacity:1}',
-    '#luna-guide.lg-quad-mode .lg-pet img{opacity:0!important}',
+    /* 네 발 이동 프레임(아틀라스)과 발밑 그림자. 두 발 안내 그림과 같은 키·같은 발높이로 맞춰
+       걷기 시작할 때 몸이 작아지거나 떠 보이지 않게 합니다(아틀라스 한 칸 152px 중 캐릭터 세로 119px·아래 여백 8px 기준).
+       들어갈 때는 두 발 그림을 즉시 감추고 네 발만 페이드 인, 나올 때는 네 발을 즉시 감춰 두 그림이 겹치지 않게 합니다. */
+    '#luna-guide .lg-gait{position:absolute;left:50%;bottom:26px;margin-left:-77.5px;width:155px;height:155px;background-repeat:no-repeat;background-size:800% 800%;opacity:0;transition:none;pointer-events:none;transform-origin:50% 92%;will-change:transform,background-position}',
+    '#luna-guide.lg-quad-mode .lg-gait{opacity:1;transition:opacity .14s ease-out}',
+    '#luna-guide.lg-quad-mode .lg-pet img{opacity:0!important;transition:none!important}',
     '#luna-guide .lg-shadow{position:absolute;left:50%;bottom:38px;width:88px;height:15px;margin-left:-44px;border-radius:50%;background:radial-gradient(ellipse at 50% 45%,rgba(0,0,0,.62) 0%,rgba(0,0,0,.38) 38%,rgba(0,0,0,.12) 66%,rgba(0,0,0,0) 100%);opacity:.36;pointer-events:none;transform-origin:50% 50%}',
     /* v20261221b: 아이폰 60fps 경량화 — 매 프레임 재계산되는 다중 drop-shadow·실루엣 마스크 블렌드 레이어를 걷어내고,
        바닥 타원 그림자(.lg-shadow) 한 겹 + GPU 합성 레이어(transform)만 씁니다. */
@@ -157,8 +159,6 @@
     '@keyframes lg-crouch{0%{transform:translateY(0) scale(1,1)}55%{transform:translateY(7px) scale(1.04,.9)}100%{transform:translateY(2px) scale(1.01,.97)}}',
     '#luna-guide.lg-rise .lg-pet{animation:lg-rise .4s ease-out}',
     '@keyframes lg-rise{0%{transform:translateY(6px) scale(1.03,.92)}60%{transform:translateY(-3px) scale(.98,1.03)}100%{transform:translateY(0) scale(1,1)}}',
-    '#luna-guide.lg-quad-mode .lg-bubble{bottom:124px}',
-    '#luna-guide.lg-quad-mode .lg-tail{bottom:119px}',
     '#luna-guide .lg-pet{transform-origin:50% 94%}',
     '#luna-guide .lg-pet img{transition:opacity .16s ease-out}',
     '@keyframes lg-breathe{0%,100%{transform:translateY(0) scale(1,1)}50%{transform:translateY(-3px) scale(1.015,.985)}}',
@@ -275,7 +275,7 @@
     '@keyframes lunaSpot{0%{box-shadow:0 0 0 0 rgba(223,189,105,.42)}100%{box-shadow:0 0 0 18px rgba(223,189,105,0)}}',
     '.lg-ripple{position:fixed;z-index:99989;width:18px;height:18px;margin:-9px 0 0 -9px;border:2px solid rgba(216,178,106,.95);border-radius:50%;pointer-events:none;animation:lg-ripple .5s ease-out forwards}',
     '@keyframes lg-ripple{from{transform:scale(.4);opacity:1}to{transform:scale(2.6);opacity:0}}',
-    '@media(max-width:759px){#luna-guide{right:4px;bottom:calc(54px + env(safe-area-inset-bottom));width:168px;height:168px}#luna-guide .lg-pet{left:50%;margin-left:-48px;right:auto;bottom:0;width:96px;height:100%}#luna-guide .lg-pet img{left:50%;right:auto;margin-left:-68px;width:136px;max-width:none;height:133px}#luna-guide .lg-bubble{bottom:113px;max-width:min(54vw,196px)}#luna-guide .lg-tail{bottom:108px}#luna-guide .lg-gait{width:118px;height:118px;margin-left:-59px;bottom:41px}#luna-guide.lg-quad-mode .lg-bubble{bottom:118px}#luna-guide.lg-quad-mode .lg-tail{bottom:113px}}',
+    '@media(max-width:759px){#luna-guide{right:4px;bottom:calc(54px + env(safe-area-inset-bottom));width:168px;height:168px}#luna-guide .lg-pet{left:50%;margin-left:-48px;right:auto;bottom:0;width:96px;height:100%}#luna-guide .lg-pet img{left:50%;right:auto;margin-left:-68px;width:136px;max-width:none;height:133px}#luna-guide .lg-bubble{bottom:113px;max-width:min(54vw,196px)}#luna-guide .lg-tail{bottom:108px}#luna-guide .lg-gait{width:146px;height:146px;margin-left:-73px;bottom:26px}}',
     /* 루나가 커진 만큼 모바일 하단 스크롤 문구가 캐릭터 뒤로 숨지 않게 오른쪽 여백 확보 */
     '@media(max-width:480px){.hero-foot{padding:0 214px 0 12px}}',
     /* 생활 리듬 (2026-12-18): 쓰담 하트 · 밥 주기 · 앉아서 쉬기 · 오늘의 한마디 */
@@ -603,15 +603,15 @@
   var PACES = {
     walk:  { id: 'walk',  label: '천천히 걷기', from: 0,   under: 150,
              speedFrom: 66,  speedTo: 98,  accelFrom: 170, accelTo: 250,
-             stride: 44,  bob: 2.2, roll: 1.4, squash: 0.022, leanMax: 2.2,
+             stride: 44,  bob: 3.2, roll: 1.8, squash: 0.028, leanMax: 2.2,
              turnMs: 85, creepMs: 90, runRows: false },
     brisk: { id: 'brisk', label: '빠른 걸음',   from: 150, under: 340,
              speedFrom: 106, speedTo: 178, accelFrom: 290, accelTo: 420,
-             stride: 58,  bob: 3.8, roll: 2.1, squash: 0.036, leanMax: 2.9,
+             stride: 58,  bob: 4.4, roll: 2.4, squash: 0.036, leanMax: 2.9,
              turnMs: 75, creepMs: 80, runRows: false },
     run:   { id: 'run',   label: '뛰어가기',    from: 340, under: 720,
              speedFrom: 190, speedTo: 282, accelFrom: 450, accelTo: 560,
-             stride: 88,  bob: 6.4, roll: 3.0, squash: 0.052, leanMax: 3.8,
+             stride: 88,  bob: 7.0, roll: 3.0, squash: 0.052, leanMax: 3.8,
              turnMs: 65, creepMs: 70, runRows: true }
   };
   function paceForDist(dist, mode, boost) {
@@ -771,11 +771,18 @@
     shadowEl.style.transform = 'scale(' + sh.toFixed(3) + ',1)';
     shadowEl.style.opacity = Math.max(0.12, 0.36 + bobY * 0.014 - airLift * 0.004).toFixed(3);
   }
-  function gaitPoseFromPhase() {
+  function gaitAmp() {
+    /* 출발·도착에서 속도가 낮으면 걸음 탄성도 함께 작아져 뚝 끊기지 않고 자연스럽게 이어집니다. */
+    var sp = Math.sqrt(vel.x * vel.x + vel.y * vel.y);
+    if (!gaitPace || !gaitPace.maxSpeed) return 1;
+    return Math.max(0.55, Math.min(1, sp / (gaitPace.maxSpeed * 0.72)));
+  }
+  function gaitPoseFromPhase(k) {
+    var a = k == null ? 1 : Math.max(0, Math.min(1.15, k));
     var p = gaitPhase * Math.PI * 2;
-    bobY = -gaitPace.bob * Math.pow(Math.sin(p), 2); /* 발 닿을 때 낮고, 지나갈 때 높게 */
-    rollDeg = gaitPace.roll * Math.sin(p);           /* 몸 좌우 흔들림 */
-    squashY = 1 - gaitPace.squash * Math.cos(2 * p); /* 착지 눌림 */
+    bobY = -gaitPace.bob * a * Math.pow(Math.sin(p), 2); /* 발 닿을 때 낮고, 지나갈 때 높게 */
+    rollDeg = gaitPace.roll * a * Math.sin(p);           /* 몸 좌우 흔들림 */
+    squashY = 1 - gaitPace.squash * a * Math.cos(2 * p); /* 착지 눌림 */
     gaitFrame = Math.floor(gaitPhase * 4) % 4;
   }
   function setPosture(p) {
@@ -932,7 +939,7 @@
         if (brakeHeading !== heading) turnStepToward(brakeHeading, 45);
       }
       gaitPhase += (sp * dt) / gaitPace.stride;
-      gaitPoseFromPhase(); renderGait(); applyFramePos();
+      gaitPoseFromPhase(gaitAmp()); renderGait(); applyFramePos();
       if (nsp <= 1) {
         vel.x = 0; vel.y = 0; phase = 'idle';
         var next = brakeNext; brakeNext = null;
@@ -952,7 +959,7 @@
     var moved = Math.sqrt(Math.pow(pos.x - beforeX, 2) + Math.pow(pos.y - beforeY, 2));
     /* 다리는 이동한 거리만큼만 움직입니다. 한 프레임 = 천천히 11px, 빠른 걸음 14.5px, 뛰기 22px라 발이 땅에서 덜 미끄러집니다. */
     gaitPhase += moved / gaitPace.stride;
-    gaitPoseFromPhase();
+    gaitPoseFromPhase(gaitAmp());
     /* 목적지 방향과 몸 방향을 계속 맞춥니다. 처음 방향만 보고 가다가
        옆·뒤로 걷는 것처럼 보이는 일을 막습니다. */
     if (remain > 28 && !turnTimer) {
@@ -3134,7 +3141,7 @@
   /* ── 빠른 스크롤 비켜나기 (v12) ──
      빠른 스크롤이 시작되면 그 즉시 글자·버튼을 가장 적게 가리는 가장자리로 폴짝 비켜나고,
      스크롤이 멈춘 뒤에야 원래 자리로 자연스럽게 돌아옵니다. */
-  var evadeHome = null, evadeTouchSeq = 0, evadeRaf = 0, evadeSeq = 0;
+  var evadeHome = null, evadeTouchSeq = 0, evadeRaf = 0, evadeSeq = 0, evadeRiseTimer = 0;
   var lastScrollAt = 0, lastScrollY2 = window.scrollY || 0, lastScrollT = 0, scrollEma = 0;
   var lastEvadeCheckAt = 0, returnTimer = null;
   function stopEvadeAnim() {
@@ -3179,6 +3186,15 @@
         phase = 'idle';
         dwellUntil = Date.now() + 1500;   /* 스크롤 중에는 자율 산책으로 다시 가리지 않음 */
         if (posture === 'quad') { bobY = 0; rollDeg = 0; squashY = 0.985; renderGait(); }
+        /* 비켜나기가 끝나면 두 발로 일어서 천천히 앞을 봅니다. 네 발 자세로 굳어 있지 않게. */
+        clearTimeout(evadeRiseTimer);
+        evadeRiseTimer = setTimeout(function () {
+          if (my !== evadeSeq || phase !== 'idle' || posture !== 'quad' || isMoving() || document.hidden) return;
+          ensureBiped(function () {
+            if (phase === 'rise') phase = 'idle';
+            if (my === evadeSeq && phase === 'idle' && heading !== 0) turnStepToward(0, 90);
+          });
+        }, 240);
       }
       evadeRaf = requestAnimationFrame(frame);
     });

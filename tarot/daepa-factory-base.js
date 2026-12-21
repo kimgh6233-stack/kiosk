@@ -14,15 +14,18 @@
       object-fit:contain !important;object-position:50% 100% !important;
       transform-origin:50% 100% !important;image-rendering:auto !important;
     }
-    #pet.daepa-moving img,#luna-guide.daepa-moving .lg-pet img{animation:daepa-cat-step 190ms ease-in-out infinite alternate !important}
+    /* #pet(옛 제작소 미리보기)만 두 발 그림 위에 작은 발걸임을 얹습니다.
+       루나(#luna-guide)는 luna-tarot.js가 실제 이동 거리로 네 발 걷기 아틀라스를 넘기므로
+       여기서 애니메이션을 덮어쓰면 점프·탭·웅크리기 동작이 끊깁니다. */
+    #pet.daepa-moving img{animation:daepa-cat-step 190ms ease-in-out infinite alternate !important}
     @keyframes daepa-cat-step{from{translate:0 0}to{translate:0 -2px}}
     @media (prefers-reduced-motion:reduce){
-      #pet.daepa-moving img,#luna-guide.daepa-moving .lg-pet img{animation:none !important}
+      #pet.daepa-moving img{animation:none !important}
     }
   `;
   document.head.appendChild(style);
 
-  const root = () => document.getElementById('pet') || document.getElementById('luna-guide');
+  const root = () => document.getElementById('pet');
   const badge = () => {
     ['ver-badge', 'ver'].forEach((id) => {
       const el = document.getElementById(id);
@@ -48,7 +51,7 @@
     if (next !== el.style.transform) el.style.transform = next;
   }
   function normalizeDesign() {
-    document.querySelectorAll('#pet,#flip,#hop,#pet img,#luna-guide .lg-pet,#luna-guide .lg-pet img')
+    document.querySelectorAll('#pet,#flip,#hop,#pet img')
       .forEach(normalizeTransform);
   }
   normalizeDesign();

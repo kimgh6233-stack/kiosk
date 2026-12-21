@@ -2,7 +2,7 @@
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<meta name="tarot-pick-build" content="20261221q-pick-bgm">
+<meta name="tarot-pick-build" content="20261221s-walk-home">
 <title>kingcarrot타로 · 카드 고르기</title>
 <meta name="description" content="질문 하나와 카드 뒷면을 신중하게 골라, 고른 카드를 확인하고 이메일로 리딩을 받아 보세요.">
 <style>
@@ -137,9 +137,24 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
      - 첫 페이지 안에서 iframe으로 열리면 부모 BGM이 이어서 재생하므로 여기서는 재생하지 않음(이중 재생 방지). */
   var btn = document.getElementById("bgmBtn");
   var audio = document.getElementById("bgmAudio");
-  var framed = false;
-  try { framed = window.top !== window.self; } catch (e) { framed = true; }
-  if (framed) { if (btn) btn.hidden = true; return; }
+  var framed = false, parentBgm = null;
+  try {
+    framed = window.top !== window.self;
+    if (framed && window.parent && window.parent.__tarotBgm && window.parent.__tarotBgm.isPlaying && window.parent.__tarotBgm.isPlaying()) parentBgm = window.parent.__tarotBgm;
+  } catch (e) { framed = true; parentBgm = null; }
+  /* 첫 페이지 안에서 iframe으로 열렸고 부모 BGM이 이미 재생 중이면 부모 음악을 그대로 이어 듣습니다.
+     (여기서 또 재생하면 소리가 겹칩니다. 버튼도 부모 상단의 음악 버튼 하나만 씁니다.) */
+  if (parentBgm) {
+    if (btn) btn.hidden = true;
+    try {
+      document.addEventListener("luna-speaking-start", function(){ try { parentBgm.duck(true); } catch (e) {} });
+      document.addEventListener("luna-speaking-end", function(){ try { parentBgm.duck(false); } catch (e) {} });
+    } catch (e) {}
+    return;
+  }
+  /* 부모 BGM이 아직 재생 전이거나 직접 연 페이지면 이 페이지의 재생기가 첫 터치에 재생합니다.
+     이때 부모 상단 음악 버튼은 숨겨 버튼·상태가 둘로 갈리지 않게 합니다. */
+  if (framed) { try { if (window.parent && window.parent.__tarotPickBgmMode) window.parent.__tarotPickBgmMode('own'); } catch (e) {} }
   if (!btn || !audio) { if (btn) btn.hidden = true; return; }
   var VOL = 0.4, DUCK = 0.28, ducked = false, fadeTimer = null, started = false;
   var wantOn = true;   /* 사용자가 음악을 원하는 상태: 처음엔 켜짐(첫 터치에 재생), 버튼으로 끄면 false */
@@ -979,7 +994,7 @@ mailDraft.onclick=function(){
 render();
 </script>
 <script>window.__lunaLoading=true;</script>
-<script src="luna-tarot.js?v=20261221q-homecenter" defer onload="window.__lunaLoading=false" onerror="window.__lunaLoading=false;window.__lunaLoadFailed=true"></script>
+<script src="luna-tarot.js?v=20261221s-walk-home" defer onload="window.__lunaLoading=false" onerror="window.__lunaLoading=false;window.__lunaLoadFailed=true"></script>
 <script>
 /* 카드 고르기 화면에서도 루나는 원래 크기로 화면을 돌아다닙니다.
    2026-12-21 12:44 사용자 실제 보고 수정: 오른쪽 아래 버튼 바 옆에 scale .42로
@@ -1314,7 +1329,7 @@ render();
       if(window.__lunaLoading) return;
       if(tries<3){ tries++; window.__lunaLoading=true; window.__lunaGuideLoaded=false;
         var s=document.createElement('script');
-        s.src='luna-tarot.js?v=20261221q-homecenter-'+tries;
+        s.src='luna-tarot.js?v=20261221s-walk-home-'+tries;
         s.onload=s.onerror=function(){ window.__lunaLoading=false; };
         document.body.appendChild(s);
       }

@@ -1299,7 +1299,7 @@
     if (this._amp < 0.025) this._amp = 0;
     var A = this._amp, dist = s.dist || 0, g = this.def.gait || "walk";
     var sK = Math.max(0.72, Math.min(1.4, this.H / 210));       // 몸 크기 비율 (기준 210px)
-    var lift = 0, tilt = 0, squash = 1, th, sgn;
+    var lift = 0, tilt = 0, squash = 1, th, sgn, skewX = 0;
 
     if (s.state === "sit") {
       // 앉아서 쉬기: 몸을 낮게 웅크리고(scaleY) 아주 천천히 숨쉰다
@@ -1310,55 +1310,59 @@
       lift = Math.abs(ch) * 5; squash = 1 + ch * 0.07; tilt = Math.sin(t / 260) * 3;
     } else if (!reduced && (s.state === "move" || A > 0)) {
       if (g === "hop") {
-        // 깡충: 발을 박차며 살짝 웅크림 → 공중에 둥실(그림자 작아짐) → 착지하며 다시 웅크림
-        var hStride = Math.max(44, Math.min(110, this.H * 0.42)), hopH = Math.max(10, Math.min(28, this.H * 0.085));
+        // 깡충: 박차기 전 웅크림 → 공중에 둥실(그림자 작아짐) → 착지하며 다시 웅크림 (토끼·원숭이)
+        var hStride = Math.max(46, Math.min(120, this.H * 0.46)), hopH = Math.max(13, Math.min(32, this.H * 0.12));
         var hp = ((dist / hStride) % 1 + 1) % 1;
-        var cr = hp < 0.12 ? Math.sin(Math.PI * hp / 0.12) : 0;
-        var ha = (hp >= 0.12 && hp <= 0.88) ? (hp - 0.12) / 0.76 : -1;
+        var cr = hp < 0.14 ? Math.sin(Math.PI * hp / 0.14) : 0;
+        var ha = (hp >= 0.14 && hp <= 0.86) ? (hp - 0.14) / 0.72 : -1;
         var hAir = ha >= 0 ? Math.sin(Math.PI * ha) : 0;
+        var hLand = hp > 0.86 ? Math.sin(Math.PI * (hp - 0.86) / 0.14) : 0;
         lift = hopH * Math.pow(hAir, 0.85) * A;
-        squash = 1 - 0.055 * cr * A + (ha >= 0 ? 0.030 * Math.sin(Math.PI * ha) * (1 - ha) * 2 * A : 0);
-        tilt = Math.sin(hp * Math.PI * 2) * 1.5 * A;
+        squash = 1 - 0.07 * cr * A + (ha >= 0 ? 0.055 * Math.sin(Math.PI * ha) * (1 - ha * 0.9) * A : 0) - 0.055 * hLand * A;
+        tilt = Math.sin(hp * Math.PI * 2) * 2.2 * A;
       } else if (g === "waddle") {
-        // 뒤뚱뒤뚱: 무거운 몸을 좌우로 크게 실어 나른다
-        var wStride = Math.max(48, Math.min(150, this.H * 0.56));
+        // 뒤뚱뒤뚱: 무거운 몸을 좌우로 크게 실어 나른다 (곰·소·돼지·수달)
+        var wStride = Math.max(56, Math.min(160, this.H * 0.62));
         th = (dist / wStride) * Math.PI * 2; sgn = Math.sin(th);
-        lift = Math.max(1.6, Math.min(4.2, this.H * 0.014)) * sgn * sgn * A;
-        tilt = 4.6 * sgn * A;
-        squash = 1 - 0.022 * Math.cos(th) * Math.cos(th) * A;
+        lift = Math.max(3.0, Math.min(8.0, this.H * 0.030)) * sgn * sgn * A;
+        tilt = 7.4 * sgn * A;
+        squash = 1 - 0.030 * Math.cos(th) * Math.cos(th) * A;
       } else if (g === "scurry") {
-        // 종종: 짧고 빠른 발놀림
-        var cStride = Math.max(26, Math.min(60, this.H * 0.30));
+        // 종종: 짧고 빠른 발놀림 (쥐)
+        var cStride = Math.max(24, Math.min(52, this.H * 0.24));
         th = (dist / cStride) * Math.PI * 2; sgn = Math.sin(th);
-        lift = Math.max(1.2, Math.min(3, this.H * 0.011)) * sgn * sgn * A;
-        tilt = 1.5 * sgn * A;
-        squash = 1 - 0.02 * Math.cos(th) * Math.cos(th) * A;
+        lift = Math.max(2.4, Math.min(5.5, this.H * 0.022)) * sgn * sgn * A;
+        tilt = 2.0 * sgn * A;
+        squash = 1 - 0.026 * Math.cos(th) * Math.cos(th) * A;
       } else if (g === "slither") {
-        // 꿈틀꿈틀: 몸을 좌우로 밀며 기어간다
-        var lStride = Math.max(60, Math.min(140, this.H * 0.62));
+        // 꿈틀꿈틀: 앞뒤 몸을 번갈아 휘는 S자 물결 (뱀)
+        var lStride = Math.max(56, Math.min(140, this.H * 0.58));
         th = (dist / lStride) * Math.PI * 2;
-        tilt = Math.sin(th) * 5.2 * A;
-        squash = 1 + Math.sin(th * 2) * 0.018 * A;
+        tilt = Math.sin(th) * 5.0 * A;
+        skewX = Math.cos(th) * 6.5 * A;
+        squash = 1 + Math.sin(th * 2) * 0.022 * A;
       } else if (g === "flap") {
-        // 파닥파닥: 날개 박자에 맞춰 둥실
-        var fStride = Math.max(34, Math.min(90, this.H * 0.36));
-        var fq = ((dist / fStride) % 1 + 1) % 1, flH = Math.max(5, Math.min(11, this.H * 0.042));
-        lift = (flH * 0.4 + Math.sin(fq * Math.PI) * flH) * A;
-        tilt = Math.sin(fq * Math.PI * 2) * 2.2 * A;
+        // 파닥파닥: 날개 박자에 맞춰 둥실 (닭·부엉이·독수리·참새)
+        var fStride = Math.max(28, Math.min(72, this.H * 0.30));
+        var fq = ((dist / fStride) % 1 + 1) % 1, flH = Math.max(7, Math.min(16, this.H * 0.06));
+        lift = (flH * 0.35 + Math.sin(fq * Math.PI) * flH) * A;
+        tilt = Math.sin(fq * Math.PI * 2) * 2.8 * A;
+        squash = 1 - 0.03 * Math.cos(fq * Math.PI * 2) * A;
       } else if (g === "swim") {
-        // 둥실둥실: 물결처럼 천천히 오르내린다
+        // 둥실둥실: 물결처럼 천천히 오르내린다 (고래·돌고래)
         var mStride = Math.max(52, Math.min(130, this.H * 0.55));
         th = (dist / mStride) * Math.PI * 2;
-        lift = (4 + Math.sin(th) * 4) * sK * A;
-        tilt = Math.sin(th) * 3 * A;
+        lift = (5 + Math.sin(th) * 5) * sK * A;
+        tilt = Math.sin(th) * 4.2 * A;
+        squash = 1 + Math.sin(th * 2) * 0.02 * A;
       } else {
-        // 사뿐사뿐(걷기): 좌우 발걸음에 맞춰 오르내리고 무게중심을 좌우로 싣는다 (딛는 순간 살짝 눌림)
-        var bStride = Math.max(46, Math.min(150, this.H * 0.52));
+        // 사뿐사뿐(걷기): 좌우 발걸음에 맞춰 오르내리고 무게중심을 좌우로 싣는다 (고양이·호랑이·개·말·양·사슴·늑대)
+        var bStride = Math.max(46, Math.min(150, this.H * 0.50));
         th = (dist / bStride) * Math.PI * 2; sgn = Math.sin(th);
-        var bounce = Math.max(2.4, Math.min(6.5, this.H * 0.024));
+        var bounce = Math.max(3.6, Math.min(9, this.H * 0.034));
         lift = bounce * (sgn * sgn) * A;
-        tilt = 2.4 * sgn * A;
-        squash = 1 - 0.022 * Math.cos(th) * Math.cos(th) * A;
+        tilt = 3.4 * sgn * A;
+        squash = 1 - 0.028 * Math.cos(th) * Math.cos(th) * A;
       }
       // 정면 그림만 있는 캐릭터: 좌우로 갈 땐 가는 쪽으로 살짝 기울이며 걷는다 (과하게 뒤집거나 찌그러지지 않게)
       if (this.frontOnly && g !== "flap" && g !== "swim" && g !== "slither") {
@@ -1398,7 +1402,7 @@
       rot += Math.sin(t / 1150) * 1.5;
       air += (Math.sin(t / 520) + 1) * 0.6;
     }
-    this.fig.style.transform = "translate3d(0," + (-air).toFixed(1) + "px,0) rotate(" + rot.toFixed(2) + "deg) scale(" + (2 - sqF).toFixed(4) + "," + sqF.toFixed(4) + ")";
+    this.fig.style.transform = "translate3d(0," + (-air).toFixed(1) + "px,0) rotate(" + rot.toFixed(2) + "deg)" + (Math.abs(skewX) > 0.01 ? " skewX(" + skewX.toFixed(2) + "deg)" : "") + " scale(" + (2 - sqF).toFixed(4) + "," + sqF.toFixed(4) + ")";
     // 그림자는 몸이 뜬 만큼 제자리(땅)에 남아 작아지고 옅어진다
     var shS = Math.max(0.6, 1 - air / 55);
     this.shadowEl.style.transform = "translate3d(0," + air.toFixed(1) + "px,0) rotate(" + (-rot).toFixed(2) + "deg) scale(" + shS.toFixed(3) + ")";

@@ -20,12 +20,23 @@
     try { document.dispatchEvent(new CustomEvent('tarot-bgm-stop')); } catch (e) {}
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden) stopSound(); });
-  addEventListener('pagehide', stopSound); addEventListener('blur', stopSound);
+  addEventListener('pagehide', stopSound);
+  /* 카드 고르기(두 번째 페이지) iframe을 누르면 부모 창 blur가 떠요.
+     그때는 음악을 끊지 않고 첫 페이지의 음악을 그대로 이어서 들려 줍니다. */
+  function leftForReal() {
+    if (document.body.classList.contains('tarot-pick-open')) return false;
+    const ae = document.activeElement;
+    if (ae && ae.tagName === 'IFRAME') return false;
+    return true;
+  }
+  addEventListener('blur', () => { setTimeout(() => { if (leftForReal()) stopSound(); }, 0); });
   new MutationObserver(() => {
-    if (document.body.classList.contains('tarot-pick-open')) stopSound();
+    /* 카드 고르기 iframe이 열려도 BGM은 이어서 재생하고, 루나 목소리만 정리합니다. */
+    if (document.body.classList.contains('tarot-pick-open')) { try { speechSynthesis.cancel(); } catch (e) {} }
   }).observe(document.body, {attributes:true, attributeFilter:['class']});
   document.addEventListener('click', e => {
-    const a = e.target.closest && e.target.closest('a[href*="pick.html"],a[href*="kmong.com"]');
+    /* 크몽 등 바깥으로 나가는 링크만 음악을 멈춥니다(카드 고르기는 같은 페이지 안 iframe). */
+    const a = e.target.closest && e.target.closest('a[href*="kmong.com"]');
     if (a) stopSound();
   }, true);
   function clampLuna() {

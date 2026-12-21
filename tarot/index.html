@@ -5,7 +5,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<meta name="tarot-build" content="2026-12-21p-walk-fix">
+<meta name="tarot-build" content="2026-12-21s-walk-home">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#05080F">
 <meta name="description" content="동물 타로 · 가입 없이 무료 3장 뽑기 체험. 매일 아침 7시 행운, 밤 10시 그 사람의 속마음. 1:1 리딩은 크몽에서 신청할 수 있어요.">
@@ -1048,6 +1048,16 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
      pagehide·beforeunload·visibilitychange가 같은 정지를 이미 맡습니다. */
   window.addEventListener("luna-speaking-start", function(){ ducked = true; if (wantOn && pageActive && (!audio.paused || !audio2.paused)) fadeTo(DUCK); });
   window.addEventListener("luna-speaking-end", function(){ ducked = false; if (wantOn && pageActive && (!audio.paused || !audio2.paused)) fadeTo(VOL); });
+  /* 2026-12-21: 카드 고르기(두 번째 페이지) iframe이 같은 음악을 이어받거나 자기 재생기를 쓸지
+     물어볼 수 있게 재생기 상태를 그대로 내어 줍니다(같은 출처 전용). */
+  window.__tarotBgm = {
+    isPlaying: isPlaying,
+    wantsOn: function(){ return wantOn; },
+    play: function(){ wantOn = true; pageActive = !document.hidden; tryPlay(); },
+    stop: function(){ wantOn = false; stopMusic(false); },
+    toggle: function(){ if (isPlaying()) { wantOn = false; stopMusic(false); } else { wantOn = true; pageActive = !document.hidden; tryPlay(); } },
+    duck: function(on){ ducked = !!on; if (wantOn && pageActive && (!audio.paused || !audio2.paused)) fadeTo(targetVol()); }
+  };
 })();
 </script>
 
@@ -1964,7 +1974,7 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
   window.__lunaLoading = true;
   function loadLunaAfterFirstPaint(){
     var s = document.createElement('script');
-    s.src = 'luna-tarot.js?v=20261221q-homecenter';
+    s.src = 'luna-tarot.js?v=20261221s-walk-home';
     s.onload = function(){
       window.__lunaLoading = false;
       var f = document.createElement('script');
@@ -2210,7 +2220,7 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
       if(window.__lunaLoading) return; /* LTE에서 받는 중이면 같은 파일을 또 받지 않습니다 */
       if(tries<3){ tries++; window.__lunaGuideLoaded=false; window.__lunaLoading=true;
         var s=document.createElement('script');
-        s.src='luna-tarot.js?v=20261221q-homecenter';
+        s.src='luna-tarot.js?v=20261221s-walk-home';
         s.onload=s.onerror=function(){ window.__lunaLoading=false; };
         document.body.appendChild(s);
       }
@@ -2273,11 +2283,18 @@ body.tarot-pick-open #luna-guide,body.tarot-pick-open #luna-sheet,body.tarot-pic
   var frame=document.getElementById('tarot-merged-frame');
   var closeBtn=document.getElementById('tarot-merged-close');
   var mergedBgm=document.getElementById('tarot-merged-bgm');
+  var mergedBgmOwn=false;   /* iframe이 자기 재생기로 음악을 낼 때는 부모 버튼을 숨깁니다(버튼·상태 이중 방지) */
   function syncMergedBgm(){
     var b=document.getElementById('bgmBtn');
     var on=!!(b&&b.getAttribute('aria-pressed')==='true');
-    if(mergedBgm){mergedBgm.textContent=on?'음악 끄기':'음악 켜기';mergedBgm.setAttribute('aria-pressed',on?'true':'false');mergedBgm.setAttribute('aria-label',on?'배경 음악 끄기':'배경 음악 켜기');}
+    if(mergedBgm){
+      mergedBgm.textContent=on?'음악 끄기':'음악 켜기';
+      mergedBgm.setAttribute('aria-pressed',on?'true':'false');
+      mergedBgm.setAttribute('aria-label',on?'배경 음악 끄기':'배경 음악 켜기');
+      mergedBgm.style.display=mergedBgmOwn?'none':'';
+    }
   }
+  window.__tarotPickBgmMode=function(mode){ mergedBgmOwn=(mode==='own'); syncMergedBgm(); };
   if(mergedBgm){
     mergedBgm.addEventListener('click',function(e){
       e.stopPropagation();
@@ -2292,7 +2309,7 @@ body.tarot-pick-open #luna-guide,body.tarot-pick-open #luna-sheet,body.tarot-pic
     var sep=href.indexOf('?')>=0?'&':'?';
     var hash=''; var hi=href.indexOf('#');
     if(hi>=0){hash=href.slice(hi);href=href.slice(0,hi);}
-    frame.src=href+sep+'v=20261221q-pick-bgm'+hash;
+    frame.src=href+sep+'v=20261221s-walk-home'+hash;
     wrap.classList.add('open');wrap.setAttribute('aria-hidden','false');
     closeBtn.classList.add('open');
     if(mergedBgm){mergedBgm.classList.add('open');syncMergedBgm();}
@@ -2303,6 +2320,7 @@ body.tarot-pick-open #luna-guide,body.tarot-pick-open #luna-sheet,body.tarot-pic
     wrap.classList.remove('open');wrap.setAttribute('aria-hidden','true');
     closeBtn.classList.remove('open');
     if(mergedBgm)mergedBgm.classList.remove('open');
+    mergedBgmOwn=false;
     document.body.classList.remove('tarot-pick-open');
     frame.removeAttribute('src');
   }
@@ -2401,9 +2419,9 @@ body.luna-open #luna-guide{scale:1!important}
 })();
 </script>
 
-<script defer src="polish-20261220.js?v=20261221p-bgm-sync"></script>
-<script defer src="daepa-factory-base.js?v=20261221e-size"></script>
-<script defer src="monday-ready.js?v=20261221p-bgm-sync"></script>
+<script defer src="polish-20261220.js?v=20261221r-bgm-pick"></script>
+<script defer src="daepa-factory-base.js?v=20261221r-luna-fix"></script>
+<script defer src="monday-ready.js?v=20261221r-bgm-pick"></script>
 
 <!-- 첫 화면 튕김·아래 내용 안 보임 수정 (2026-12-20) -->
 <style>
