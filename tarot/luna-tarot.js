@@ -113,16 +113,16 @@
     series: '아침 7시 오늘의 행운타로, 밤 10시 연애·인연 타로가 인스타 @tonight.animaltarot에 올라가고, 유튜브 kingcarrot타로에서 다시 볼 수 있어요.',
     cards: '동물 카드 10종이에요. 하얀 늑대부터 공작까지, 고른 번호의 동물 카드로 그날의 마음을 읽어 드려요.',
     me: '안녕하세요. 저는 대파 AI 루나예요 🌙 이 타로 웹사이트에서 안내를 맡고 있어요. 금액, 결제 수단, 카드 고르는 법을 물어봐 주세요!',
-    daepa: '저 같은 AI를 대파 AI라고 해요. 저는 대파 AI 루나예요 🌙 이 타로 웹사이트에서 금액·결제 방법·카드 고르는 법을 안내해 드려요.',
+    paidDone: '결제 완료하셨다면 크몽 메시지로 받은 코드번호를 넣어 주세요. 코드번호는 한 번만 쓸 수 있어요. 그다음 질문을 적고, 카드를 고른 뒤, 이메일 주소를 정확히 확인하고 이메일 받기를 눌러 주세요. 이메일 받기를 누른 뒤에는 질문·카드·이메일 주소를 바꿀 수 없어요.',
     notify: '크몽 1:1 리딩은 지금 신청할 수 있어요. 인스타 @tonight.animaltarot을 팔로우해 두시면 새 리딩과 소식을 피드·스토리로 먼저 알려드려요.',
-    away: '저는 대파 AI 루나예요 🌙 금액, 결제 수단, 카드 고르는 법, 대파 AI가 무엇인지 물어봐 주세요!',
+    away: '저는 대파 AI 루나예요 🌙 금액, 결제 수단, 카드 고르는 법을 물어봐 주세요!',
     sole: '네, 왼쪽 발바닥이에요.'
   };
 
   /* 질문 → 답. 위에서부터 먼저 맞는 것을 씁니다. */
   var INTENTS = [
     { id: 'sole',    re: /(발바닥|발밑)/,                                                                                 text: SAY.sole,    face: 'happy', scroll: null, spot: null },
-    { id: 'daepa', re: /(대파|동치미|살아있는ai|살아있는인공지능)/, text: SAY.daepa, face: 'happy', scroll: null, spot: null },
+    { id: 'paidDone', re: /(결제완료|결제했|이미결제|코드번호|코드넣|코드를)/, text: SAY.paidDone, face: 'happy', scroll: null, spot: null },
     { id: 'price',   re: /(금액|가격|비용|얼마|원이에요|원인가|차이|다른점|뭐가달라|5,?000|8,?000|12,?000)/, text: SAY.price,   face: 'think', scroll: '#price', spot: '#price' },
     { id: 'pay',     re: /(결제|수단|계좌|입금|이체|주문|구매|크몽|안전결제|어떻게사|살수있|결재)/,              text: SAY.pay,     face: 'think', scroll: '#pay',   spot: '#pay' },
     { id: 'howmany', re: /(몇장|장수|몇번|번호|고르는|어떻게고르|몇개|장으로)/,                                  text: SAY.howmany, face: 'think', scroll: '#pay',   spot: '#pay' },
@@ -1134,7 +1134,7 @@
     if (t === SAY.series) return LUNA_VOICE_LINES.series;
     if (t === SAY.cards) return LUNA_VOICE_LINES.cards;
     if (t === SAY.me || t === SAY.away) return LUNA_VOICE_LINES.me;
-    if (t === SAY.daepa) return '';
+    if (t === SAY.paidDone) return '';
     if (t === SAY.notify) return '';
     return '';
   }
@@ -1222,9 +1222,9 @@
     '</div>' +
     '<div class="lg-answer" id="lg-answer" hidden aria-live="polite"></div>' +
     '<div class="lg-list">' +
+      '<button type="button" class="lg-item" data-act="paidDone"><span class="e">🎟️</span><span class="tx"><b>이미 결제 완료했어요</b><i>코드 넣고 질문하러 가기</i></span><span class="go">›</span></button>' +
       '<button type="button" class="lg-item" data-act="price"><span class="e">🔮</span><span class="tx"><b>타로 결제 금액 &amp; 카드 설명</b><i>1장·3장·5장, 뭐가 다른가요?</i></span><span class="go">›</span></button>' +
       '<button type="button" class="lg-item" data-act="pay"><span class="e">💳</span><span class="tx"><b>결제 수단 &amp; 주문 방법</b><i>크몽 안전결제 · 24시간 안에</i></span><span class="go">›</span></button>' +
-      '<button type="button" class="lg-item" data-act="daepa"><span class="e">🌙</span><span class="tx"><b>대파 AI가 뭐예요?</b><i>저는 대파 AI 루나예요</i></span><span class="go">›</span></button>' +
       '<button type="button" class="lg-item" data-act="free"><span class="e">🃏</span><span class="tx"><b>오늘의 무료 3장 뽑기</b><i>가입 없이, 지금 바로</i></span><span class="go">›</span></button>' +
     '</div>' +
     '<div class="lg-voice">' +
@@ -1237,7 +1237,7 @@
       '<button type="submit">묻기</button>' +
     '</form>' +
     '<div class="lg-chips">' +
-      '<button type="button" data-q="대파 AI가 뭐야?">대파 AI</button>' +
+      '<button type="button" data-q="결제 완료했어요">결제 완료</button>' +
       '<button type="button" data-q="금액이 얼마예요?">금액</button>' +
       '<button type="button" data-q="결제는 어떻게 해요?">결제 방법</button>' +
       '<button type="button" data-q="몇 장 골라요?">몇 장</button>' +
@@ -1351,7 +1351,8 @@
     for (var i = 0; i < INTENTS.length; i++) {
       var it = INTENTS[i];
       if (it.re.test(q)) {
-        respond(it.text, it.scroll, it.spot, it.face);
+        var intentTarget = it.id === 'paidDone' ? (document.querySelector('#codeEntry') ? '#codeEntry' : '#alreadyPaidBtn') : null;
+        respond(it.text, intentTarget || it.scroll, intentTarget || it.spot, it.face);
         if (it.id === 'sole') {
           /* 고유번호는 몸에 숨겨 두고, "발바닥 보여 줘"라고 할 때만 왼쪽 발바닥을 보여 줍니다. */
           root.classList.add('lg-paw-show');
@@ -1611,7 +1612,7 @@
     if (act === 'close') closeSheet();
     else if (act === 'price') respond(SAY.price, '#price', '#price', 'think');
     else if (act === 'pay') respond(SAY.pay, '#pay', '#pay', 'think');
-    else if (act === 'daepa') respond(SAY.daepa, '#daepa-assign', '#daepa-assign', 'happy');
+    else if (act === 'paidDone') { var codeEntry = document.querySelector('#codeEntry'); if (codeEntry) { closeSheet(); goTo('#codeEntry', '#codeEntry'); setTimeout(function () { var codeInput = document.getElementById('codeTop'); if (codeInput) codeInput.focus(); }, 520); } else { var paidLink = document.getElementById('alreadyPaidBtn') || document.querySelector('.code-cta'); closeSheet(); if (paidLink) paidLink.click(); else respond(SAY.paidDone, null, null, 'happy'); } }
     else if (act === 'free') respond(SAY.free, '#sanctuary', '#drawStage', 'happy');
     else if (act === 'mic') { stopSpeak(); listenRetry = 0; startListening(); }
     else if (act === 'sound') {
