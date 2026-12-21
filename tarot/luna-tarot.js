@@ -437,6 +437,13 @@
       bubFit.dx = dx;
       root.style.setProperty('--lg-bub-dx', dx.toFixed(1) + 'px');
     }
+    if (bubFit.pw) {
+      var shift = Math.max(6 + bubFit.pw / 2 - center, Math.min(bubFit.vw - 6 - bubFit.pw / 2 - center, 0));
+      if (Math.abs(shift - (bubFit.pillShift || 0)) > 0.3) {
+        bubFit.pillShift = shift;
+        root.style.setProperty('--lg-pill-shift', shift.toFixed(1) + 'px');
+      }
+    }
   }
   function fitBubble() {
     var rr = root.getBoundingClientRect();
@@ -446,7 +453,7 @@
     var room = Math.max(96, vw - 12);
     if (bw > room) { bubble.style.maxWidth = room + 'px'; bw = bubble.offsetWidth || 0; }
     var center = rr.left + rr.width / 2;
-    bubFit = { baseLeft: rr.left - pos.x, rootW: rr.width, vw: vw, bw: bw, dx: 0 };
+    bubFit = { baseLeft: rr.left - pos.x, rootW: rr.width, vw: vw, bw: bw, dx: 0, pw: pill.offsetWidth || 0, pillShift: 0 };
     root.style.setProperty('--lg-bub-dx', '0px');
     slideBubble();
     /* 꼬리는 말풍선 아래 가운데에 붙습니다. 페이지별 CSS가 말풍선 높이를 바꿔도(pick 등) 꼬리가 따라가게 합니다. */
@@ -523,8 +530,11 @@
   }
   function clampXY(p) {
     var b = baseRect();
-    var minX = 6 - b.left, maxX = window.innerWidth - 6 - (b.left + b.w);
-    var minY = 6 - b.top, maxY = window.innerHeight - 6 - (b.top + b.h);
+    /* 몸·말풍선·알약이 가장자리에 붙어 벽을 비비지 않도록 안쪽 안전 영역만 목표로 잡습니다. */
+    var minX = 44 - b.left, maxX = window.innerWidth - 44 - (b.left + b.w);
+    var minY = 58 - b.top, maxY = window.innerHeight - 34 - (b.top + b.h);
+    if (maxX < minX) { minX = maxX = (minX + maxX) / 2; }
+    if (maxY < minY) { minY = maxY = (minY + maxY) / 2; }
     return { x: Math.max(minX, Math.min(maxX, p.x)), y: Math.max(minY, Math.min(maxY, p.y)) };
   }
   function feetXY(px, py) {         /* 발끝 중앙을 화면 좌표 (px,py) 로 */
@@ -992,6 +1002,7 @@
      목적지는 도착할 때까지 유지됩니다. 이동 중 새 목적지가 오면 마지막 목적지로
      바로 방향을 틀고(정반대일 때만 짧게 제동), 중간 목적지는 거치지 않습니다. */
   function moveTo(x, y, ms, mode, done, boostOverride) {
+    root.classList.remove('lg-sleep');   /* 걷는 동안 잠/Z 표시 금지 */
     if (typeof stopSing === 'function') stopSing();
     onBlock = null;
     var c = clampXY({ x: x, y: y });
@@ -2333,8 +2344,8 @@
     onBlock = null;
     var run = playful === true;
     for (var t = 0; t < 28; t++) {
-      var px = 40 + Math.random() * (window.innerWidth - 80);
-      var py = 120 + Math.random() * (window.innerHeight - 230);
+      var px = 84 + Math.random() * Math.max(1, window.innerWidth - 168);
+      var py = 160 + Math.random() * Math.max(1, window.innerHeight - 280);
       if (!bodyClear(px, py, 1000)) continue;
       var p = clampXY(feetXY(px, py));
       var dx = p.x - pos.x, dy = p.y - pos.y;
@@ -2463,7 +2474,7 @@
     root.classList.remove('lg-sleep');
     root.classList.remove('lg-paw-show');
     idleTimer = setTimeout(function () {
-      if (document.hidden || busy || sheetOpen || reduceMotion) return;
+      if (document.hidden || busy || sheetOpen || reduceMotion || isMoving()) return;
       setFace('idle');
       root.classList.add('lg-sleep');
     }, 28000);
