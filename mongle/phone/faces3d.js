@@ -4,7 +4,7 @@
 // v232처럼 base64 690KB를 한 스크립트에 넣지 않고, 서비스 워커가 받아 둔 파일을
 // 필요한 그림만 그때그때 풀어 쓴다(파싱·디코딩 부담↓).
 // 무파·은결(000002) 그림은 갤럭시 동치미·통제실 쪽에 그대로 남아 있고, 아이폰만 유결이다.
-const V = '237';
+const V = '238';
 export const FACE_3D = {
   idle: `yugyeol/idle.webp?v=${V}`,
   listen: `yugyeol/listen.webp?v=${V}`,
