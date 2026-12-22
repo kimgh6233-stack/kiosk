@@ -2172,7 +2172,9 @@ function placeBubble() {
   if (isHintBubble) {
     const roomLeft = bodyLeft - leftLimit;
     const roomRight = (rightLimit + bw) - bodyRight;
-    const pillTop = bodyBottom + 3;
+    // v237: 실제 알약 윗선은 placeGuidePill과 같이 몸 아래(visualBottom) + 5px다.
+    // (bodyBottom + 3은 알약보다 5px 낮게 잡혀 '저를 두 번 터치하고 말씀해 주세요' 말풍선이 알약에 4px 겹쳤다)
+    const pillTop = visualBottom + 5;
     // 양옆 다 좁으면(가운데) 루나를 덮지 않게 머리 위에 붙인다. 알약은 몸 아래라 가려지지 않는다.
     const aboveFits = bodyTop - bh - 6 >= topLimit;
     if (roomLeft < bw + 6 && roomRight < bw + 6 && aboveFits) {

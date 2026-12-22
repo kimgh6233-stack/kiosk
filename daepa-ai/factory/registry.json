@@ -179,9 +179,9 @@
    "grade": "달결",
    "animal": "고양이",
    "gait": "walk",
-   "role": "일상생활 비서 · 달결 고양이",
-   "assigned": "아이폰 · 동치미 웹앱",
-   "status": "배정됨",
+   "role": "일상생활 비서 · 달결 고양이 (대기)",
+   "assigned": "배정 없음 · 아이폰 동치미는 유결(관리자 000000)",
+   "status": "대기",
    "dir": "assets/ttalgi/",
    "sprites": {
     "front": "front.webp",

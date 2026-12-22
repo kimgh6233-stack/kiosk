@@ -26,7 +26,8 @@
   const DANGER=/금융|은행|증권|카드사|결제|송금|이체|전화|통화|전화 걸|mPOP|삼성증권/i;
   const COUNT=/\d+\s*초\s*(뒤|후)|카운트다운|눌러 열|열게요/;
   function guard(){
-    document.querySelectorAll('body *').forEach(el=>{
+    // v237: body 전체(수백 개)를 700ms마다·모든 변경마다 훑지 않고, 카운트다운 글자가 뜨는 말풍선 안만 본다.
+    document.querySelectorAll('#bubble, #bubble *').forEach(el=>{
       if(el.children.length>3) return;
       const t=(el.textContent||'').trim();
       if(t.length>10 && t.length<220 && DANGER.test(t) && COUNT.test(t)){
@@ -43,14 +44,10 @@
     // v229: 캐릭터가 화면 밖으로 나갔다고 #pet에 left/top !important를 넣던 보정 제거.
     // #pet은 position:relative라 그 오프셋이 그대로 남아, 폴더를 닫아도 캐릭터가 화면 밖에 머물렀다.
     // 캐릭터 자리는 app.js의 transform과 fix229의 복귀 보정 하나만 쓴다.
-    // 말풍선이 알약을 가리면 위로
-    const bub=document.getElementById('bubble');
-    if(bub && pill && bub.offsetParent!==null){
-      const br=bub.getBoundingClientRect(), pr=pill.getBoundingClientRect();
-      if(br.width&&pr.width&&br.bottom>pr.top&&br.top<pr.bottom&&br.right>pr.left&&br.left<pr.right){
-        bub.style.setProperty('transform','translateY(-'+Math.ceil(br.bottom-pr.top+8)+'px)','important');
-      }
-    }
+    // v237: 말풍선이 알약을 가리면 transform !important로 덮어쓰던 보정을 뺐다.
+    // #bubble 자리는 transform: translate3d(var(--bx), var(--by))로 잡으므로 transform을 덮어쓰면
+    // x 이동이 사라져 말풍선이 화면 왼쪽 위로 튄다(상단 안내 문구와 겹침).
+    // 자리 보정은 app.js placeBubble(알약 위로 올림)과 fix234 dodge(아이콘 비킴)가 맡는다.
   }
   setInterval(guard,700); guard();
   new MutationObserver(()=>{clearTimeout(window.__g204);window.__g204=setTimeout(guard,120);}).observe(document.body,{childList:true,subtree:true,characterData:true});
