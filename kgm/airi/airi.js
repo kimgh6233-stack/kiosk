@@ -57,7 +57,7 @@ const css=`
 @keyframes airiS{25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}
 @keyframes airiL{50%{transform:rotate(-4deg)}}
 @keyframes airiJ{35%{transform:translateY(-7px) scale(.98,1.03)}}
-#airiP{pointer-events:none;position:fixed;z-index:25;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));width:min(330px,calc(100vw - 24px));background:var(--card,#fff);color:var(--fg,#0f1a14);border:1px solid var(--line,#e1e8e4);border-radius:20px;padding:14px;box-shadow:0 10px 30px rgba(6,78,59,.14);opacity:0;transform:translateY(6px);visibility:hidden;transition:opacity .18s ease-out,transform .18s ease-out,visibility 0s linear .18s}
+#airiP{pointer-events:none;position:fixed;z-index:25;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));width:min(300px,calc(100vw - 24px));background:var(--card,#fff);color:var(--fg,#0f1a14);border:1px solid var(--line,#e1e8e4);border-radius:18px;padding:12px;box-shadow:0 10px 30px rgba(6,78,59,.14);opacity:0;transform:translateY(6px);visibility:hidden;transition:opacity .18s ease-out,transform .18s ease-out,visibility 0s linear .18s}
 #airiP.on{pointer-events:auto;opacity:1;transform:none;visibility:visible;transition:opacity .18s ease-out,transform .18s ease-out,visibility 0s}
 #airiP .h{display:flex;align-items:center;gap:8px}
 #airiP .h b{font-size:15px}#airiP .h small{color:var(--mut,#5b6b62);font-size:12px}
@@ -109,7 +109,7 @@ const G=el(`<div id="airiG" role="dialog" aria-label="아이리 안내창"><div 
 document.body.append(me,pill,T,P,G,paw);
 let bt=0,pt2=0,pillHold=0,folded=false,away=false;
 const narrow=()=>matchMedia("(max-width:520px)").matches;
-function pillOn(ms){pill.classList.add("on");clearTimeout(pt2);if(ms)pillHold=performance.now()+ms;if(narrow()&&ms)pt2=setTimeout(()=>{if(!P.classList.contains("on")&&!folded)pill.classList.remove("on")},ms)}
+function pillOn(ms){pill.classList.add("on");clearTimeout(pt2);if(ms)pillHold=Infinity}
 function pillOff(){if(narrow()&&!folded&&performance.now()>=pillHold)pill.classList.remove("on")}
 const BLK="#big,input,select,textarea,button,h1,h2,h3,h4,summary,p,li,td,th,.nm,.px,.basis,.src,.hd,.note,.sm,.crow,.scc,.cash,.bk,.bar";
 let blkEls=[],blkAt=0;
@@ -195,15 +195,27 @@ function close_(keep){stopListen();clearTimeout(S.ask);P.classList.remove("on");
 pill.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const k=b.dataset.p;
  if(k==="go"){if(G.classList.contains("on"))closeGuide();else{P.classList.remove("on");G.classList.add("on");bubble("어디로 안내할까요?",3500);pillOn(9000)}return}
  if(k==="talk"){stopListen();textCard("글자로 입력해 주세요.");return}
- if(k==="fold"){folded=!folded;pill.classList.toggle("fold",folded);b.textContent=folded?"아이리 펴기":"접기";me.style.visibility="visible";if(folded){closeGuide();close_(true);hush();paw.classList.remove("on");pill.classList.add("on")}else{if(narrow())pillOn(6000)}}});
+ if(k==="fold"){folded=!folded;pill.classList.toggle("fold",folded);b.textContent=folded?"아이리 펴기":"접기";me.style.visibility="visible";if(folded){pillHold=0;closeGuide();close_(true);hush();paw.classList.remove("on");pill.classList.add("on")}else{if(narrow())pillOn(6000)}}});
 addEventListener("focusin",e=>{const t=e.target;if(t&&t.matches&&t.matches("input,textarea,select")&&!P.contains(t))document.documentElement.classList.add("airi-typing")});
 addEventListener("focusout",()=>document.documentElement.classList.remove("airi-typing"));
 function ask(q){clearTimeout(S.ask);pillHold=0;pillOff();const r=answer(q);say(r.v);if(r.paw)showPaw();
  feel(r.e||(r.v==="again"?"sorry":""),2600);talkUntil=performance.now()+(r.e?0:1800);
  if(r.go){const t=document.getElementById(r.go);if(t){close_();t.scrollIntoView({behavior:calm?"auto":"smooth"})}}
  bubble(r.t,Math.min(20000,6000+r.t.length*70))}
-let tap=0;
-me.addEventListener("click",e=>{const n=performance.now();if(e.detail===0||n-tap<600){tap=0;open_()}else{tap=n;comeOut()}});
+let tap=0,drag=null,draggedAt=0;
+me.addEventListener("pointerdown",e=>{drag={x:e.clientX,y:e.clientY,sx:S.x,sy:S.y,moved:false};try{me.setPointerCapture(e.pointerId)}catch(x){}});
+me.addEventListener("pointermove",e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+ if(!drag.moved&&Math.hypot(dx,dy)<8)return;drag.moved=true;wake();stopListen();
+ const b=box();S.x=S.tx=Math.max(b.x0,Math.min(b.x1,drag.sx+dx));S.y=S.ty=Math.max(b.y0,Math.min(b.y1,drag.sy+dy));
+ S.stay=true;mode("walk");face(dx<-4?"left":dx>4?"right":"front")});
+me.addEventListener("pointerup",()=>{if(drag&&drag.moved){draggedAt=performance.now();mode("idle");face("front");S.next=performance.now()+4000;pillOn(6000)}drag=null});
+me.addEventListener("pointercancel",()=>{drag=null});
+let lastScrollY=scrollY,lastScrollT=performance.now();
+addEventListener("scroll",()=>{const now=performance.now(),dy=scrollY-lastScrollY,dt=Math.max(1,now-lastScrollT);
+ lastScrollY=scrollY;lastScrollT=now;wake();
+ if(Math.abs(dy)/dt>1.2&&S.mode!=="listen"&&!drag){const b=box();S.stay=false;
+  S.tx=(S.x+b.w/2<b.W/2)?b.x0:b.x1;S.ty=Math.max(b.y0,Math.min(b.y1,S.y));mode("walk")}},{passive:true});
+me.addEventListener("click",e=>{const n=performance.now();if(n-draggedAt<350)return;if(e.detail===0||n-tap<600){tap=0;open_()}else{tap=n;comeOut()}});
 G.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const k=b.dataset.g;
  if(k==="x"){closeGuide();return}
  const label={home:"홈",board:"시장 한눈에",chart:"차트",team:"팀별 시황",risk:"위험 보기"}[k];if(label)goSection(k,label)});
@@ -229,9 +241,8 @@ function tick(now){const dt=Math.min(50,now-pt)/1000;pt=now;const b=box(),idleFo
     if(S.mode==="down"){mode("smile")}else{mode("idle");if(S.stay)feel("happy",1100);S.next=now+1800+Math.random()*4000}}
    else{S.x+=dx/d*v;S.y+=dy/d*v;face(DIRS[(Math.round(Math.atan2(dy,dx)/(Math.PI/4))+8)%8])}}
  }
- if(folded){S.x=b.x1;S.y=b.y1;if(S.mode!=="idle")mode("idle")}
  if(!folded&&S.mode!=="listen"&&now-(S.av||0)>400){S.av=now;away=false;document.documentElement.classList.remove("airi-away");me.style.opacity="1";me.style.visibility="visible";
-  if(S.mode==="idle"||S.mode==="sniff"){const B=blockers(),W2=b.w,H2=b.h+PILL,cur=hits(S.x,S.y,W2,H2,B);
+  if(!S.stay&&(S.mode==="idle"||S.mode==="sniff")){const B=blockers(),W2=b.w,H2=b.h+PILL,cur=hits(S.x,S.y,W2,H2,B);
    if(cur){let best=null;for(let gx=0;gx<=6;gx++)for(let gy=0;gy<=8;gy++){const x=b.x0+(b.x1-b.x0)*gx/6,y=b.y0+(b.y1-b.y0)*gy/8,n=hits(x,y,W2,H2,B),d=Math.hypot(x-S.x,y-S.y);if(!best||n<best.n||(n===best.n&&d<best.d))best={x,y,n,d}}
     if(best&&best.n<cur){S.tx=best.x;S.ty=best.y;mode("walk")}else pillOff()}}}
  if(S.mode==="smile")S.y=b.y1;
@@ -241,9 +252,7 @@ function tick(now){const dt=Math.min(50,now-pt)/1000;pt=now;const b=box(),idleFo
  const cx=S.x+b.w*(CX[dir]||.5),pw=pill.offsetWidth,px=Math.max(4,Math.min(b.W-pw-4,cx-pw/2));
  pill.style.transform="translate3d("+px.toFixed(1)+"px,"+(S.y+b.h*.975).toFixed(1)+"px,0)";
  let lo=4,hiY=b.bot-4;
- if(P.classList.contains("on")){const ph=P.offsetHeight,up=S.y>12+ph+6||(S.y>b.bot/2);
-  P.style.top=up?"calc(12px + env(safe-area-inset-top,0px))":"auto";P.style.bottom=up?"auto":(innerHeight-b.bot+8)+"px";
-  if(up)lo=P.offsetTop+ph+6;else hiY=b.bot-8-ph-6}
+ if(P.classList.contains("on")||G.classList.contains("on")){const el=P.classList.contains("on")?P:G;hiY=Math.min(hiY,el.getBoundingClientRect().top-6)}
  if(T.classList.contains("on")){const R=b.W-(S.x+b.w)-6,L=S.x-6,right=R>=L,bw=Math.min(168,Math.max(104,right?R:L));
   T.style.width=bw+"px";T.style.maxHeight=Math.max(46,Math.min(118,hiY-lo))+"px";
   const bx=Math.max(4,Math.min(b.W-bw-4,right?S.x+b.w-4:S.x-bw+4)),by=Math.max(lo,Math.min(S.y+2,hiY-T.offsetHeight));
