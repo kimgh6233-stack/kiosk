@@ -1,0 +1,17 @@
+{
+  "name": "KGM 투자 · 아이리 차트",
+  "short_name": "KGM 투자",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f2f5f3",
+  "theme_color": "#047857",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
