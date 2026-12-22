@@ -8,11 +8,11 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="동치미">
   <meta name="theme-color" content="#000000">
-  <meta name="description" content="동치미 앱 안 화면을 함께 다니는 캐릭터 무파가 앱을 열어 주고, 폴더와 아이콘을 옮겨 주는 살아 있는 AI 펫">
+  <meta name="description" content="동치미 앱 안 화면을 함께 다니는 캐릭터 유결이 앱을 열어 주고, 폴더와 아이콘을 옮겨 주는 살아 있는 AI 펫">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="동치미">
   <meta property="og:title" content="동치미">
-  <meta property="og:description" content="동치미 앱 안 화면을 함께 다니는 캐릭터 무파가 앱을 열어 주고, 폴더와 아이콘을 옮겨 주는 살아 있는 AI 펫">
+  <meta property="og:description" content="동치미 앱 안 화면을 함께 다니는 캐릭터 유결이 앱을 열어 주고, 폴더와 아이콘을 옮겨 주는 살아 있는 AI 펫">
   <meta property="og:url" content="https://kimgh6233-stack.github.io/kiosk/mongle/phone/">
   <meta property="og:image" content="https://kimgh6233-stack.github.io/kiosk/mongle/phone/icon-512.png">
   <meta property="og:image:secure_url" content="https://kimgh6233-stack.github.io/kiosk/mongle/phone/icon-512.png">
@@ -36,8 +36,10 @@
       background: #D9775B; color: #fff; font-weight: 800; font-size: 14px; text-align: center; letter-spacing: -.01em; vertical-align: 1px; }
     #bubble.counting #bubble-actions button.primary { background: #C7502F !important; }
   </style>
-  <meta name="claude:search" content="휴대폰 화면을 돌아다니는 캐릭터가 있는 동치미 앱. 앱 이름을 말하거나 입력하면 무파가 그 아이콘 자리로 가서 앱을 열어 주고, 표정이 여섯 가지로 바뀐다. 은결 토끼 무파가 청록 망토를 입었다. 데스크 펫, 음성 비서와 비슷한 장난감.">
-  <link rel="stylesheet" href="app.css?v=236">
+  <meta name="claude:search" content="휴대폰 화면을 돌아다니는 캐릭터가 있는 동치미 앱. 앱 이름을 말하거나 입력하면 유결이 그 아이콘 자리로 가서 앱을 열어 주고, 표정이 여섯 가지로 바뀐다. 유결 등급 토끼가 작은 금왕관과 별빛 남색 망토를 입었다. 데스크 펫, 음성 비서와 비슷한 장난감.">
+  <link rel="stylesheet" href="app.css?v=237">
+  <script src="fix237guard.js?v=237"></script>
+  <!-- v237: 쉬는 동안 rAF 30fps·숨김 타이머 건너뛰기 + 유결(8방향·표정) 외부 webp -->
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -45,7 +47,7 @@
     // 옛 캐시·서비스 워커가 옛 화면을 주면 새 코드가 안 뜬다.
     // app.js보다 먼저 최신 버전을 확인해 다르면 캐시를 비우고 강제로 새로 받는다(세 번까지).
     (function () {
-      window.__DONGCHIMI_VERSION__ = 236;
+      window.__DONGCHIMI_VERSION__ = 237;
       var CURRENT = window.__DONGCHIMI_VERSION__; // v216: 클라우드 검토 수정, 버전은 이 한 곳에서만 읽는다
       // app.js가 이 약속을 보고, 새 버전으로 갈아타는 중이면 옛 코드가 마이크를 켜지 않게 기다린다.
       window.__dongchimiUpdateChecking = true;   // 확인이 끝날 때까지 마이크를 켜지 않는다(주황 점 방지)
@@ -61,7 +63,7 @@
         var ctrl = ('AbortController' in window) ? new AbortController() : null;
         var abortTimer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) { /* 무시 */ } }, 8000)
           : setTimeout(function () { window.__dongchimiUpdateResolve(false); }, 8000);   // 끊을 수 없는 옛 화면은 8초 뒤 확인을 포기한다
-        // v236: 이름표 기본 화면 표시·겹침 이동, 알약 검색·독 가림 방지, 폴더 렉 완화(fix236). v235: 이름표 상시 표시·빠른 칩 잘림 수정(fix235). v234: 이름표·말풍선·입력 카드·렉 묶음(fix234). v233: 옛 주소(kingcarrot v229)에 갇히지 않게 고정 링크 버전도 대조한다.
+        // v237: 대파 AI를 유결로 교체, 렉 최적화(쉬는 동안 rAF 30fps·루나 네 발 그림 제거·#hop::after 마스크 제거·중복 타이머 정리). v236: 이름표 기본 화면 표시·겹침 이동, 알약 검색·독 가림 방지, 폴더 렉 완화(fix236). v235: 이름표 상시 표시·빠른 칩 잘림 수정(fix235). v234: 이름표·말풍선·입력 카드·렉 묶음(fix234). v233: 옛 주소(kingcarrot v229)에 갇히지 않게 고정 링크 버전도 대조한다.
         // 고정 링크가 더 새 버전이고 지금 주소가 고정 링크가 아니면 고정 링크로 자동 갈아탄다.
         var FIXED = 'https://kimgh6233-stack.github.io/kiosk/mongle/phone/';
         if (location.href.indexOf(FIXED) !== 0) {
@@ -99,7 +101,7 @@
   <style>
     /* v126: 빠른 기능 5개가 화면 안에 다 들어가게 한다. 옆으로 밀어 보기가 아니라
        도움말까지 한눈에 보이고, 오른쪽 끝에서 잘린 것처럼 보이지 않는다. */
-    /* v127: 빠른 기능은 계속 켜 두지 않는다. 무파 아래 '텍스트로 말하기' 알약을 누를 때만 나온다. */
+    /* v127: 빠른 기능은 계속 켜 두지 않는다. 유결 아래 '텍스트로 말하기' 알약을 누를 때만 나온다. */
     /* v128: '5분 타이머' 글자가 버튼 틀 밖으로 튀어나오지 않게 타이머 칸을 넓히고, 글자는 칸 안에 가둔다. */
     /* v131: 장보기 대신 검색. 검색을 누르면 자판이 올라오고 입력한 것을 검색해 도와준다. */
     #quick-actions{position:fixed;left:10px;right:10px;bottom:calc(132px + env(safe-area-inset-bottom));z-index:40;display:none;grid-template-columns:.82fr .82fr 1.5fr .82fr 1fr;gap:5px;padding:4px 0;overflow:hidden}
@@ -149,7 +151,7 @@
     .library-expanded-icon.library-ours-tile{font-size:24px;border-radius:14px}
 
   
-    /* v167: 무파·알약·말풍선 잔상·겹침 방지. 매 프레임 위치가 바뀌는 요소에
+    /* v167: 유결·알약·말풍선 잔상·겹침 방지. 매 프레임 위치가 바뀌는 요소에
        전환·will-change·원근을 걸면 아이폰에서 옛 모습이 겹쳐 보인다. */
     #pet{perspective:none !important;will-change:auto !important;transition:none !important}
     #flip,#hop{will-change:auto !important;transition:none !important;backface-visibility:visible !important}
@@ -205,14 +207,10 @@
     })();
   </script>
   <style id="dc-3d-20261221">
-    /* v222: 대파AI 3D 클레이·피규어 쉐이딩 — 광택·림라이트·아래쪽 입체 그늘을 몸 실루엣에만 얹는다(가벼운 CSS 레이어) */
-    #hop::after{content:"";position:absolute;left:var(--d3-l,3px);top:var(--d3-t,2px);width:var(--d3-w,calc(100% - 6px));height:var(--d3-h,calc(100% - 2px));pointer-events:none;z-index:2;
-      transform:var(--d3-tf,none);transform-origin:50% 50%;
-      -webkit-mask-image:var(--d3-spr,linear-gradient(transparent,transparent));mask-image:var(--d3-spr,linear-gradient(transparent,transparent));
-      -webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:0 0;mask-position:0 0;-webkit-mask-size:100% 100%;mask-size:100% 100%;
-      background:radial-gradient(ellipse 46% 30% at 33% 19%,rgba(255,255,255,.95) 0%,rgba(255,255,255,.5) 34%,rgba(255,255,255,0) 72%),linear-gradient(180deg,rgba(255,255,255,.42) 0%,rgba(255,255,255,.1) 20%,rgba(255,255,255,0) 40%,rgba(8,14,22,0) 62%,rgba(8,14,22,.42) 100%);
-      mix-blend-mode:soft-light;opacity:.95}
-    #hop img.mongle-img{filter:contrast(1.06) saturate(1.12) brightness(1.02) drop-shadow(0 1.5px 0 rgba(255,255,255,.3)) drop-shadow(0 4px 3px rgba(8,16,12,.34)) drop-shadow(0 10px 12px rgba(8,16,12,.24))}
+    /* v237: #hop::after(스프라이트 마스크 + soft-light 블렌드) 레이어를 뺐다.
+       매 프레임 움직이는 몸 위에 마스크·블렌드 합성 레이어가 겹쳐 아이폰 GPU를 먹었다.
+       유결 그림 자체가 3D 클레이 음영이라 겹쳐 그리지 않아도 입체감이 남는다. */
+    #hop img.mongle-img{filter:contrast(1.04) saturate(1.08)}
     #pet .shadow{background:radial-gradient(ellipse at 50% 42%,rgba(0,0,0,.52) 0%,rgba(0,0,0,.32) 36%,rgba(0,0,0,.10) 64%,rgba(0,0,0,0) 100%) !important}
   </style>
 </head>
@@ -240,10 +238,10 @@
     <button type="button" data-default-app="동치미"><span class="ic"><img src="icon-180.png" alt="" width="58" height="58" style="border-radius:15px"></span>동치미</button>
   </div>
   <header class="top">
-    <span class="name">동치미 <small id="pet-name-label" class="pet-name-label">무파 · 은결</small></span>
+    <span class="name">동치미 <small id="pet-name-label" class="pet-name-label">유결</small></span>
   </header>
 
-  <div id="listen-state" role="status">마이크 꺼져 있어요 · 무파를 두 번 누르면 들어요</div>
+  <div id="listen-state" role="status">마이크 꺼져 있어요 · 유결을 두 번 누르면 들어요</div>
   <main id="stage">
     <div id="device-frame" aria-label="기기 화면 테스트" hidden></div>
     <section id="folder-overlay" aria-label="폴더" hidden>
@@ -266,8 +264,8 @@
       <span class="shadow"></span>
       <span id="flip"><span id="hop"></span></span>
     </button>
-    <div id="dc-version-badge" aria-hidden="true">v236</div>
-    <div id="dc-nameplate" aria-hidden="true">무파 · 은결</div>
+    <div id="dc-version-badge" aria-hidden="true">v237</div>
+    <div id="dc-nameplate" aria-hidden="true">유결</div>
     <button id="guide-pill" type="button" aria-label="바로가기, 텍스트로 말하기. 자판 입력과 빠른 기능 보기" aria-controls="quick-actions" aria-expanded="false"><span class="pill-dot" aria-hidden="true"></span>바로가기, 텍스트로 말하기</button>
   </main>
 
@@ -290,22 +288,22 @@
 
   <section id="onboarding" aria-label="처음 안내" hidden>
     <div class="onboarding-card" role="dialog" aria-modal="true" aria-labelledby="onboarding-title">
-      <h2 id="onboarding-title">무파를 두 번 눌러 보세요</h2>
-      <p>두 번 누르면 무파가 듣기 시작해요. 앱 이름을 말하거나, 아래 알약으로 글자를 써서 말할 수 있어요.</p>
+      <h2 id="onboarding-title">유결을 두 번 눌러 보세요</h2>
+      <p>두 번 누르면 유결이 듣기 시작해요. 앱 이름을 말하거나, 아래 알약으로 글자를 써서 말할 수 있어요.</p>
       <details id="onboarding-guide"><summary>사용법 다시 보기</summary>
       <ol class="guide-steps">
         <li><b>홈 화면 영상 찍기</b><span>아이폰 오른쪽 위에서 아래로 쓸어 제어센터를 열고, 동그라미 화면 기록 버튼을 눌러 녹화를 시작해요. 홈 화면으로 나가 폴더를 하나씩 천천히 열었다 닫고, 다시 제어센터를 열어 화면 기록 버튼을 눌러 멈춰요. 찍은 영상은 사진 앱에 저장돼요.</span></li>
         <li><b>찍은 영상 고르기</b><span>설정 맨 위 “바탕화면 영상 고르기”를 누르고, 사진 앱에서 방금 찍은 홈 화면 영상을 골라요.</span></li>
         <li><b>읽는 동안 기다리기</b><span>“폴더와 앱 이름을 읽는 중이에요”가 보이면 끝날 때까지 기다려 주세요. 중간에 닫지 마세요.</span></li>
         <li><b>확인한 내용 기억하기</b><span>읽은 폴더와 앱 이름이 맞는지 보고, “확인한 내용 기억하기”를 눌러요. 틀린 이름은 고쳐서 눌러도 돼요.</span></li>
-        <li><b>텍스트로 말하기</b><span>무파 아래 “바로가기, 텍스트로 말하기”를 누르면 설정창이 아니라 작은 입력 카드가 떠요. 거기에 써서 말하면 돼요.</span></li>
+        <li><b>텍스트로 말하기</b><span>유결 아래 “바로가기, 텍스트로 말하기”를 누르면 설정창이 아니라 작은 입력 카드가 떠요. 거기에 써서 말하면 돼요.</span></li>
         <li><b>사진 넣기</b><span>홈 화면 캡처를 고르면 앱 자리를 맞춰요.</span></li>
         <li><b>영상 넣기</b><span>폴더를 여는 영상을 고르면 폴더 속 순서까지 맞춰요.</span></li>
-        <li><b>무파 부르기</b><span>“무파야, 카카오톡 열어줘”처럼 말해 보세요.</span></li>
-        <li><b>아이콘 누르기</b><span>무파가 빠르게 가서 앱을 열어 줘요.</span></li>
+        <li><b>유결 부르기</b><span>“유결아, 카카오톡 열어줘”처럼 말해 보세요.</span></li>
+        <li><b>아이콘 누르기</b><span>유결이 빠르게 가서 앱을 열어 줘요.</span></li>
         <li><b>꾹 눌러 옮기기</b><span>폴더와 아이콘을 끌어 새 자리에 놓을 수 있어요.</span></li>
-        <li><b>두 번 눌러 듣기</b><span>무파를 두 번 누르면 그 자리에서 듣기 시작해요.</span></li>
-        <li><b>4초 꾹 눌러 홈센터</b><span>무파를 4초 이상 꾹 누르거나, 바로가기 메뉴에서 홈센터를 누르면 말하기 방식, 이름 부르면 듣기, 사진, 영상, 기억 지우기를 찾을 수 있어요.</span></li>
+        <li><b>두 번 눌러 듣기</b><span>유결을 두 번 누르면 그 자리에서 듣기 시작해요.</span></li>
+        <li><b>4초 꾹 눌러 홈센터</b><span>유결을 4초 이상 꾹 누르거나, 바로가기 메뉴에서 홈센터를 누르면 말하기 방식, 이름 부르면 듣기, 사진, 영상, 기억 지우기를 찾을 수 있어요.</span></li>
       </ol>
       <p class="hint">사진과 영상은 이 기기 안에서만 처리하고 밖으로 보내지 않아요. 마이크는 말로 부를 때 필요하며, 음성 인식은 기기나 브라우저 제공자의 서버로 전송될 수 있어요. 허용하지 않아도 아이콘을 눌러 쓸 수 있어요.</p>
       </details>
@@ -313,7 +311,7 @@
         <button id="onboarding-photo" type="button" class="primary">홈 화면 사진 고르기</button>
         <button id="onboarding-video" type="button">바탕화면 영상 고르기</button>
       </div>
-      <button id="onboarding-skip" type="button" class="text-btn">무파 만나기</button>
+      <button id="onboarding-skip" type="button" class="text-btn">유결 만나기</button>
     </div>
   </section>
   <section id="download-sheet" aria-label="동치미 다운로드" hidden>
@@ -345,7 +343,7 @@
         <li><b>찍은 영상 고르기:</b> 아래 “바탕화면 영상 고르기”를 누르고 사진 앱에서 방금 찍은 영상을 골라요.</li>
         <li><b>읽는 동안 기다리기:</b> “폴더와 앱 이름을 읽는 중이에요”가 끝나면 읽은 내용이 아래 칸에 나와요.</li>
         <li><b>확인한 내용 기억하기:</b> 폴더와 앱 이름이 맞는지 보고 “확인한 내용 기억하기”를 눌러요.</li>
-        <li><b>무파 부르기:</b> 무파를 두 번 누르면 그 자리에서 듣기 시작해요. 홈센터에서 이름 부르면 듣기를 켜면 이름만 불러도 들어요. 무파를 4초 꾹 누르거나 바로가기에서 홈센터를 누르면 홈센터가 열려요.</li>
+        <li><b>유결 부르기:</b> 유결을 두 번 누르면 그 자리에서 듣기 시작해요. 홈센터에서 이름 부르면 듣기를 켜면 이름만 불러도 들어요. 유결을 4초 꾹 누르거나 바로가기에서 홈센터를 누르면 홈센터가 열려요.</li>
         <li><b>텍스트로 말하기:</b> “바로가기, 텍스트로 말하기”를 누르면 설정창이 아니라 작은 입력 카드가 떠요.</li>
       </ol>
       <p class="field-label">바탕화면 영상 가져오기</p>
@@ -383,7 +381,7 @@
       <p class="hint">홈 화면 캡처를 고르면 그 화면이 바탕이 돼요. 폴더와 아이콘은 꾹 눌러 끌어 옮길 수 있어요.</p>
 
       <p class="field-label section-gap">삼성 화면처럼 보기 (테스트)</p>
-      <p class="hint">삼성 기기처럼 보이는 틀 안에서 무파를 확인해요. 틀 안 아이콘은 테스트용이에요.</p>
+      <p class="hint">삼성 기기처럼 보이는 틀 안에서 유결을 확인해요. 틀 안 아이콘은 테스트용이에요.</p>
       <div class="row" role="group" aria-label="기기 화면 고르기">
         <button type="button" data-device-frame="galaxy-phone">삼성 폰</button>
         <button type="button" data-device-frame="galaxy-pad">삼성 패드</button>
@@ -393,9 +391,9 @@
       </div>
 
       <p class="field-label">내 캐릭터</p>
-      <p class="hint">동치미는 앱 이름이에요. 캐릭터 이름 기본값은 무파예요. "무파야"나 "무파아"라고 부르면 대답해요. "몽글아"와 "동치미야", "동치아"도 계속 알아들어요.</p>
+      <p class="hint">동치미는 앱 이름이에요. 캐릭터 이름 기본값은 유결이에요. "유결아"라고 부르면 대답해요. "몽글아"와 "동치미야", "동치아"도 계속 알아들어요.</p>
       <div class="row">
-        <input id="pet-name" class="text-field grow" type="text" maxlength="12" placeholder="캐릭터 이름 (기본: 무파)" autocomplete="off">
+        <input id="pet-name" class="text-field grow" type="text" maxlength="12" placeholder="캐릭터 이름 (기본: 유결)" autocomplete="off">
         <button id="save-pet-name" type="button" class="primary">이름 저장</button>
       </div>
       <span id="pet-name-state" class="hint"></span>
@@ -441,32 +439,32 @@
 
       <label class="switch"><input id="voice" type="checkbox"> 캐릭터 목소리로 대답</label>
       <label class="switch"><input id="wake" type="checkbox"> 이름 부르면 대답 (이름 호출, 기본 꺼짐)</label>
-      <p class="hint">기본은 꺼짐이에요. 앱을 열 때마다 꺼진 상태로 시작하고, 여기서 직접 켠 경우에만 이름 호출을 들어요. 앱을 나가거나 다른 앱으로 가면 마이크가 바로 꺼지고, 돌아와도 저절로 다시 켜지지 않아요. 다시 쓰려면 여기서 다시 켜거나 무파를 두 번 눌러 주세요. 켠 동안에는 위쪽 마이크 표시(주황 점)가 켜져 있어요. 끄면 두 번 눌러 듣기만 돼요.</p>
+      <p class="hint">기본은 꺼짐이에요. 앱을 열 때마다 꺼진 상태로 시작하고, 여기서 직접 켠 경우에만 이름 호출을 들어요. 앱을 나가거나 다른 앱으로 가면 마이크가 바로 꺼지고, 돌아와도 저절로 다시 켜지지 않아요. 다시 쓰려면 여기서 다시 켜거나 유결을 두 번 눌러 주세요. 켠 동안에는 위쪽 마이크 표시(주황 점)가 켜져 있어요. 끄면 두 번 눌러 듣기만 돼요.</p>
       <div class="row">
         <button id="mic-off" type="button">마이크 완전히 끄기</button>
         <span id="mic-off-state" class="hint">주황 점이 켜져 있으면 눌러 주세요. 이름 호출도 함께 꺼져요.</span>
       </div>
       <div class="row">
         <button id="diag-run" type="button">음성 점검</button>
-        <span class="hint">마이크·말 알아듣기·무파 목소리를 하나씩 확인해요</span>
+        <span class="hint">마이크·말 알아듣기·유결 목소리를 하나씩 확인해요</span>
       </div>
       <ul id="diag" class="hint diag"></ul>
 
-      <p id="siri" class="field-label section-gap">"시리야, 무파야"로 부르기</p>
+      <p id="siri" class="field-label section-gap">"시리야, 유결아"로 부르기</p>
       <p class="hint">지금 웹앱에서는 단축어를 한 번 직접 만들어야 해요. 판매용 아이폰 앱에서는 시리 연결을 앱 안에 넣어, 사용자가 단축어를 만들지 않아도 바로 부를 수 있게 준비하고 있어요. 갤럭시 앱도 음성 연결을 앱 안에 넣는 방향이에요.</p>
       <ol class="hint steps">
         <li>단축어 앱 → + → 동작 <b>텍스트 받아쓰기</b> 추가</li>
         <li>동작 <b>URL 인코딩</b> 추가 (받아쓴 텍스트가 들어가요)</li>
         <li>동작 <b>텍스트</b> 추가 → 아래 '주소 복사'로 복사한 주소 붙여 넣고, 바로 뒤에 'URL 인코딩된 텍스트' 넣기</li>
         <li>동작 <b>URL 열기</b> 추가</li>
-        <li>단축어 이름을 <b>무파야</b>로 저장</li>
+        <li>단축어 이름을 <b>유결아</b>로 저장</li>
       </ol>
       <div class="row">
         <button id="siri-copy" type="button">주소 복사</button>
         <span id="siri-state" class="hint"></span>
       </div>
-      <p class="hint">이제 앱 밖에서 "시리야, 무파야"라고 부르면 시리가 듣고, 이어서 "카카오톡 열어줘"라고 말하면 동치미가 열리고 무파가 카카오톡을 열어 줘요. 홈 화면 무파의 마이크가 안 될 때도 시리는 잘 알아들어요.</p>
-      <p class="hint">한 번에 열고 싶으면 단축어를 하나 더 만들어 이름을 <b>무파 카톡</b>으로 저장하고, 동작은 <b>URL 열기</b> 하나만 넣어 아래 주소로 연결하세요. 그러면 "시리야, 무파 카톡"이라고만 해도 동치미가 열리고 무파가 카카오톡을 열어 줘요.</p>
+      <p class="hint">이제 앱 밖에서 "시리야, 유결아"라고 부르면 시리가 듣고, 이어서 "카카오톡 열어줘"라고 말하면 동치미가 열리고 유결이 카카오톡을 열어 줘요. 홈 화면 유결의 마이크가 안 될 때도 시리는 잘 알아들어요.</p>
+      <p class="hint">한 번에 열고 싶으면 단축어를 하나 더 만들어 이름을 <b>유결 카톡</b>으로 저장하고, 동작은 <b>URL 열기</b> 하나만 넣어 아래 주소로 연결하세요. 그러면 "시리야, 유결 카톡"이라고만 해도 동치미가 열리고 유결이 카카오톡을 열어 줘요.</p>
       <div class="row">
         <button id="siri-kakao-copy" type="button">카카오톡 바로 열기 주소 복사</button>
         <span id="siri-kakao-state" class="hint"></span>
@@ -477,8 +475,8 @@
 
 
       <p class="field-label section-gap">아이폰에서 되는 것과 안 되는 것</p>
-      <p class="hint">아이폰에서는 무파가 원래 바탕화면 위에 떠다닐 수 없어요. 애플이 보안 때문에 막고 있어요. 대신 동치미 안에서 홈 화면처럼 쓰고, 아이콘을 누르면 무파가 가서 앱을 열어 줘요. 시리로 부르는 연결과 위젯에서 무파를 보는 방향은 진짜 아이폰 앱에서 준비해요.</p>
-      <p class="hint">사진으로 만든 바탕화면에서는 폴더 이름이 한 번만 보이게 맞췄어요. 시계와 빨간 알림 숫자는 사진 찍힌 순간의 모습이라, 새로 생겨도 자동으로 바뀌지 않아요. 갤럭시에서는 진짜 바탕화면 위에 무파가 떠다녀서 시계와 알림 숫자가 그대로 살아서 보여요.</p>
+      <p class="hint">아이폰에서는 유결이 원래 바탕화면 위에 떠다닐 수 없어요. 애플이 보안 때문에 막고 있어요. 대신 동치미 안에서 홈 화면처럼 쓰고, 아이콘을 누르면 유결이 가서 앱을 열어 줘요. 시리로 부르는 연결과 위젯에서 유결을 보는 방향은 진짜 아이폰 앱에서 준비해요.</p>
+      <p class="hint">사진으로 만든 바탕화면에서는 폴더 이름이 한 번만 보이게 맞췄어요. 시계와 빨간 알림 숫자는 사진 찍힌 순간의 모습이라, 새로 생겨도 자동으로 바뀌지 않아요. 갤럭시에서는 진짜 바탕화면 위에 유결이 떠다녀서 시계와 알림 숫자가 그대로 살아서 보여요.</p>
       <p class="field-label section-gap">개인정보와 권한</p>
       <p class="hint">홈 화면 사진과 영상, 앱 자리, 습관 기억, 생년월일은 이 기기 안에만 저장해요. 사진과 영상은 밖으로 보내지 않아요. 마이크 권한은 말로 부르고 명령할 때 필요하며, 허용하지 않아도 아이콘을 눌러 쓸 수 있어요. 음성 인식은 기기나 브라우저 제공자의 서버로 전송될 수 있어요. 자유 대화 서버 중계는 준비 중이라 대화 내용을 서버로 보내지 않아요.</p>
       <div class="row">
@@ -488,7 +486,7 @@
       <p class="hint">지우면 홈 화면 사진, 앱 자리, 폴더 순서, 습관과 대화 기억, 생년월일이 모두 사라져요. 이 동작은 되돌릴 수 없어요.</p>
 
       <p id="mem" class="field-label section-gap">캐릭터 기억</p>
-      <p class="hint">"점심은 김밥 기억해줘"처럼 말하면 여기에 쌓여요. 필요 없으면 지울 수 있어요. 무파가 "뭐 기억해?", "아까 뭐라고 했어?", "그거 다시 해줘"도 알아들어요.</p>
+      <p class="hint">"점심은 김밥 기억해줘"처럼 말하면 여기에 쌓여요. 필요 없으면 지울 수 있어요. 유결이 "뭐 기억해?", "아까 뭐라고 했어?", "그거 다시 해줘"도 알아들어요.</p>
       <ul id="mem-list" class="mem-list"></ul>
       <div class="row">
         <button id="mem-clear" type="button">기억 모두 지우기</button>
@@ -499,35 +497,35 @@
   </section>
 
   <script defer src="bg-video-data.js?v=164"></script>
-  <script type="module" src="app.js?v=236"></script>
-  <script src="fix193.js?v=236"></script>
-  <script src="fix194.js?v=236"></script>
-  <script src="fix195.js?v=236"></script>
-  <script src="fix196.js?v=236"></script>
-  <script src="fix197.js?v=236"></script>
-  <script src="fix198.js?v=236"></script>
-  <script src="fix199.js?v=236"></script>
-  <script src="fix200.js?v=236"></script>
-  <script src="fix201.js?v=236"></script>
-  <script src="fix202.js?v=236"></script>
-  <script src="fix203.js?v=236"></script>
-  <script src="fix204.js?v=236"></script>
-  <script src="fix205.js?v=236"></script>
-  <script src="daepa-factory-base.js?v=236"></script>
-  <script src="fix207.js?v=236"></script>
-  <script src="fix210.js?v=236"></script>
-  <script src="fix215.js?v=236"></script>
-  <script src="fix216.js?v=236"></script>
-  <script src="fix227.js?v=236"></script>
-  <script src="fix219.js?v=236"></script>
-  <script src="fix220.js?v=236"></script>
-  <script src="fix224.js?v=236"></script>
-  <script src="fix225.js?v=236"></script>
-<script src="fix229.js?v=236"></script>
-<script src="fix232.js?v=236"></script>
-<script src="fix234.js?v=236"></script>
-<script src="fix235.js?v=236"></script>
-<script src="fix236.js?v=236"></script>
-<script defer src="daepa-accessibility.js?v=236"></script>
+  <script type="module" src="app.js?v=237"></script>
+  <script src="fix193.js?v=237"></script>
+  <script src="fix194.js?v=237"></script>
+  <script src="fix195.js?v=237"></script>
+  <script src="fix196.js?v=237"></script>
+  <script src="fix197.js?v=237"></script>
+  <script src="fix198.js?v=237"></script>
+  <script src="fix199.js?v=237"></script>
+  <script src="fix200.js?v=237"></script>
+  <script src="fix201.js?v=237"></script>
+  <script src="fix202.js?v=237"></script>
+  <script src="fix203.js?v=237"></script>
+  <script src="fix204.js?v=237"></script>
+  <script src="fix205.js?v=237"></script>
+  <script src="daepa-factory-base.js?v=237"></script>
+  <script src="fix207.js?v=237"></script>
+  <script src="fix210.js?v=237"></script>
+  <script src="fix215.js?v=237"></script>
+  <script src="fix216.js?v=237"></script>
+  <script src="fix227.js?v=237"></script>
+  <script src="fix219.js?v=237"></script>
+  <script src="fix220.js?v=237"></script>
+  <script src="fix224.js?v=237"></script>
+  <script src="fix225.js?v=237"></script>
+<script src="fix229.js?v=237"></script>
+<script src="fix234.js?v=237"></script>
+<script src="fix235.js?v=237"></script>
+<script src="fix236.js?v=237"></script>
+<script src="fix237.js?v=237"></script>
+<script defer src="daepa-accessibility.js?v=237"></script>
 </body>
 </html>

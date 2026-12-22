@@ -17,6 +17,6 @@
   document.head.appendChild(s);
   let plate=document.getElementById('dc-nameplate');
   if(!plate){plate=document.createElement('div');plate.id='dc-nameplate';document.body.appendChild(plate);}
-  const sync=()=>{const l=document.getElementById('pet-name-label');const t=(l&&l.textContent.trim())||'무파 · 은결';if(plate.textContent!==t)plate.textContent=t;};
+  const sync=()=>{const l=document.getElementById('pet-name-label');const t=(l&&l.textContent.trim())||'유결';if(plate.textContent!==t)plate.textContent=t;};
   sync(); setInterval(sync,1000);
 })();

@@ -57,7 +57,8 @@
   new MutationObserver(() => {
     clearTimeout(window.__daepaDesignTimer);
     window.__daepaDesignTimer = setTimeout(normalizeDesign, 120);
-  }).observe(designRoot, { subtree: true, attributes: true, attributeFilter: ['style', 'class', 'src'] });
+  // v237: 'style'을 빼서 매 프레임 바뀌는 몸 transform마다 normalizeDesign이 돌지 않게 한다(그림·class가 바뀔 때만).
+  }).observe(designRoot, { subtree: true, attributes: true, attributeFilter: ['class', 'src'] });
 
   // 이동 방향을 8방향으로 기록한다. 그림 자체는 찌그러뜨리지 않고,
   // 루나(고양이)는 사뿐한 작은 발걸음만 더한다.

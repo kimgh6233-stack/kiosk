@@ -79,7 +79,7 @@
       bubble.style.translate = (dx || dy) ? `${dx}px ${dy}px` : '';
     }
   }
-  setInterval(tidy, 350);
+  // v237: 같은 tidy가 fix197(200ms)·fix198(250ms)·fix201(500ms)에도 있어 350ms 인터벌은 끈다(중복).
   document.addEventListener('click', () => setTimeout(tidy, 80), true);
   tidy();
 })();

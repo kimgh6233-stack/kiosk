@@ -231,7 +231,9 @@
     if (cancelBtn) cancelBtn.click();
     setTimeout(() => openApp(app), 60);
   }
+  // v237: body 전체를 감시하면 화면의 모든 변경(매 프레임 몸 style 포함)마다 setTimeout(0)이 쌓여 렉을 냈다.
+  // handleCountdown이 읽는 말풍선(#bubble) 안만 감시한다.
   new MutationObserver(() => setTimeout(handleCountdown, 0))
-    .observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
+    .observe(document.getElementById('bubble') || document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
   setInterval(handleCountdown, 350);
 })();

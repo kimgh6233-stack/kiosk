@@ -1,7 +1,7 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
 import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, parseDailyChat, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, nearbyTransitUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=155';
-import { FACE_3D } from './faces3d.js?v=155';
-import { QUAD_FRAMES } from './quad.js?v=164';
+import { FACE_3D } from './faces3d.js?v=237';
+import { QUAD_FRAMES } from './quad.js?v=237';
 
 // 공통 대파 AI 모델: 루나와 은리는 같은 움직임·표정·자율 행동을 쓰고,
 // 대표 캐릭터는 루나(은결 고양이)·고유번호 000001이다.
@@ -436,17 +436,24 @@ const store = {
   // 캐릭터 이름 기본값은 은리다. 동치미는 앱 이름이다.
   get petName() {
     let saved = null; try { saved = localStorage.getItem('dongchimi.petName'); } catch { saved = null; }
-    // v124: 대표 캐릭터를 루나로 교체. 옛 기본 이름(은리·딸기 등)만 루나로 바꾸고,
-    // 사용자가 직접 지은 다른 이름은 유지한다.
+    // v237: 아이폰 동치미 대파 AI 기본 캐릭터를 유결(유결 등급 토끼)로 바꾼다.
+    // 옛 기본 이름(루나·무파·은리·딸기 등)만 유결로 바꾸고, 사용자가 직접 지은 다른 이름은 유지한다.
+    if (!safeGet('dongchimi.yugyeolV237')) {
+      safeSet('dongchimi.yugyeolV237', '1');
+      if (!saved || ['몽글이','호랑이','딸기','은리','루나','무파'].includes(saved)) {
+        safeSet('dongchimi.petName', '유결');
+        return '유결';
+      }
+    }
     if (!safeGet('dongchimi.lunaV124')) {
       safeSet('dongchimi.lunaV124', '1');
       if (!saved || ['몽글이','호랑이','딸기','은리'].includes(saved)) {
-        safeSet('dongchimi.petName', '루나');
-        return '루나';
+        safeSet('dongchimi.petName', '유결');
+        return '유결';
       }
     }
     const name = typeof saved === 'string' ? saved.trim().slice(0, 12) : '';
-    return name || '루나';
+    return name || '유결';
   },
   set petName(v) { v ? safeSet('dongchimi.petName', v) : safeRemove('dongchimi.petName'); },
   // 생년월일은 이 기기 안에만 저장한다. 밖으로 보내지 않는다.
@@ -493,7 +500,8 @@ const petName = () => store.petName;
 const petCall = () => callName(petName());
 function applyPetName() {
   const label = $('#pet-name-label');
-  if (label) label.textContent = petName() + ' · 은결';
+  // v237: 유결은 이름과 등급이 같아 '유결 · 유결'로 겹쳐 쓰지 않고 '유결'로만 표시한다.
+  if (label) label.textContent = petName() === '유결' ? '유결' : petName() + ' · 은결';
   input.placeholder = `${petName()}에게 말하기`;
   pet.setAttribute('aria-label', `${petName()} 부르기`);
   document.title = '동치미';

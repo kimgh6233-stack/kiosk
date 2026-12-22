@@ -91,8 +91,9 @@
     bubble.classList.remove('counting', 'show');
     setTimeout(() => guideFinance(text.replace(/^\d+\s*초\s*(뒤에|후에)?\s*/, '')), 80);
   }
+  // v237: body 전체 감시 → 말풍선(#bubble) 안만(매 프레임 style 변경마다 setTimeout(0)이 쌓이던 것 제거).
   new MutationObserver(() => setTimeout(guardFinanceCountdown, 0))
-    .observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
+    .observe(document.getElementById('bubble') || document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
   setInterval(guardFinanceCountdown, 300);
   // 금융 앱 아이콘·링크 누르기 차단(넓은 선택자)
   document.addEventListener('click', (e) => {

@@ -44,7 +44,7 @@
   plate.setAttribute('aria-hidden', 'true');
   const syncPlate = () => {
     const label = document.getElementById('pet-name-label');
-    const text = (label && label.textContent.trim()) || '무파 · 은결';
+    const text = (label && label.textContent.trim()) || '유결';
     if (plate.textContent !== text) plate.textContent = text;
   };
   syncPlate();
@@ -54,11 +54,14 @@
     new MutationObserver(syncPlate).observe(labelEl, { childList: true, characterData: true, subtree: true });
   }
 
-  // 듣기 상태 문구의 옛 이름(루나)을 무파로 통일
+  // v237: 듣기 상태 문구의 옛 이름(루나)을 유결로 통일(무파 → 유결)
   const listen = document.getElementById('listen-state');
   const fixListen = () => {
     if (listen && listen.textContent.includes('루나를')) {
-      listen.textContent = listen.textContent.replaceAll('루나를', '무파를');
+      listen.textContent = listen.textContent.replaceAll('루나를', '유결을');
+    }
+    if (listen && listen.textContent.includes('무파')) {
+      listen.textContent = listen.textContent.replaceAll('무파를', '유결을').replaceAll('무파가', '유결이').replaceAll('무파', '유결');
     }
   };
   fixListen();
