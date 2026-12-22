@@ -167,6 +167,7 @@ input[type=range]{accent-color:var(--act)}
 <li><b>용어</b>: Order Block(OB)은 큰 움직임이 시작되기 직전의 마지막 반대 방향 봉 구간이고, Liquidity(유동성)는 직전 고점·저점 부근처럼 주문이 몰려 있을 수 있는 가격대예요.</li>
 <li><b>근사 방법</b>: 이 페이지 데이터는 종가뿐이라 시가·고가·저가(OHLC)는 확인 안 됨이에요. OB는 직전 종가보다 내린 봉 뒤 3봉 안에 평소 변동폭(중간값)의 2.5배 이상 오른 경우 그 봉의 움직임 구간을 하단 후보로, 올랐던 봉 뒤 같은 폭 하락이면 상단 후보로 잡았어요. 유동성은 최근 종가 중 양옆 2봉(년봉은 1봉)보다 높거나 낮은 점을 스윙 고점·저점으로 보고, 현재 종가 위·아래에서 가장 가까운 값을 후보로 했어요.</li>
 <li><b>한계</b>: 확정 신호가 아니고 앞으로 그 가격대에서 반응한다는 근거도 확인 안 됨이에요. 거래량·호가·체결 정보는 확인 안 됨이고, 일·주·월·년 단위를 바꾸면 후보도 달라져요.</li></ul></details></div>
+<div class="card" id="btc20"><h3 style="font-size:16px;margin:0 0 4px">₿ 2020년 12월 비트코인 모양 시나리오 (예측·보장 아님)</h3><div class="sm" style="line-height:1.65">적용 자산: 비트코인 · S&amp;P500 · 나스닥100 · 아이온큐 · 리게티 컴퓨팅 · 포엣 테크놀로지스 · TQQQ · SOXL. 계산: 2020-11-30 종가 $19,625.84를 100으로 두고 2020-12-31 종가 $29,001.72까지의 일별 종가 비율을 그대로 옮겼어요. 29,001.72 ÷ 19,625.84 − 1 = +47.8%예요. 중간에는 2020-12-11 $18,058.90까지 내려간 구간도 포함돼요. 31일이 지난 뒤에는 새 가정을 넣지 않고 마지막 비율을 유지해요. 레버리지 상품의 일별 재조정·복리 효과는 이 단순 모양에 반영되지 않아 실제 움직임은 「확인 안 됨」이에요.<br>출처: Corgano Bitcoin Price, BTC-USD 일별 종가(00:00 UTC, Yahoo Finance), 2026-12-22 확인. <a href="https://bitcoinprice.corgano.com/bitcoin-price-history/2020/december" target="_blank" rel="noopener">원문 보기</a><br><b>반대 이유 3가지</b>: ① 과거 한 달 모양이 반복된다는 근거는 없어요. ② 지수·양자·IT 종목은 비트코인과 사업·금리 민감도가 달라 같은 비율로 움직이지 않을 수 있어요. ③ 레버리지 상품은 출렁임이 길어지면 기초자산과 크게 벌어질 수 있어요.<br>목표가나 매수·매도 권유가 아니에요. 현금으로 기다리는 것도 선택지예요.</div></div>
 <div class="card" id="scn"><h3 style="font-size:16px;margin:0 0 4px">🧭 시나리오 (참고용 · 예측 아님)</h3><div class="sm mut">위 후보 구간을 기준으로 정리한 관찰 조건이에요. 확률은 근거가 없어 쓰지 않았어요.</div><div id="scnl"></div></div>
 <div class="card nw"><h3>📰 뉴스 정리 (참고)</h3><span class="bias" id="bias"></span><p id="news"></p><style>.myv{display:none;margin-top:10px;padding:9px 11px;border-radius:10px;background:rgba(124,58,237,.09);border-left:4px solid #7c3aed}.myv b{color:#7c3aed;font-size:13.5px}.myv p{font-size:13.5px;line-height:1.6;margin:3px 0 0}.myv p.cm{color:var(--mut);font-size:12.5px}.myv small{display:block;color:var(--mut);margin-top:4px;font-size:12px}</style><div class="myv" id="myv"></div></div>
 
@@ -373,6 +374,9 @@ function series(k,f){if(k!=="avg")return rs(P[k],f);
  A.filter(a=>!RATEX.has(a.k)).forEach(a=>{const r=rs(P[a.k],f);for(let i=1;i<r.length;i++){if(r[i][0]-r[i-1][0]>g.gap)continue;const kk=bkey(r[i][0],f);sum.set(kk,(sum.get(kk)||0)+Math.log(r[i][1]/r[i-1][1]));cnt.set(kk,(cnt.get(kk)||0)+1)}});
  const ks=[...sum.keys()].sort((a,b)=>a-b);if(!ks.length)return[];const o=[[ks[0]-(f==="D"?DAY:f==="W"?7*DAY:f==="M"?30*DAY:YR),100]];let v=100;ks.forEach(t=>{v*=Math.exp(sum.get(t)/cnt.get(t));o.push([t,v])});return o}
 function biasOf(k){if(k!=="avg")return(allAssets().find(a=>a.k===k)||{}).b||0;const xs=A.filter(a=>!RATEX.has(a.k));return xs.reduce((s,a)=>s+a.b,0)/xs.length}
+const BTC20=[19625.84,18803,19201.09,19445.4,18699.77,19154.23,19345.12,19191.63,18321.14,18553.92,18264.99,18058.9,18803.66,19142.38,19246.64,19417.08,21310.6,22805.16,23137.96,23869.83,23477.29,22803.08,23783.03,23241.35,23735.95,24664.79,26437.04,26272.29,27084.81,27362.44,28840.95,29001.72];
+const BTC20K=new Set(["btc","spx","ndx","ionq","rgti","poet","tqqq","soxl"]);
+function btc20Log(t){const d=Math.max(0,Math.min(31,t*365.25)),i=Math.floor(d),j=Math.min(31,i+1),w=d-i;return Math.log((BTC20[i]*(1-w)+BTC20[j]*w)/BTC20[0])}
 function model(s,f,k){const g=TF[f];if(s.length<3)return null;const L=s[s.length-1];let fp=s.filter(p=>p[0]>=L[0]-g.fit);if(fp.length<3)fp=s.slice(-3);
  const X=fp.map(p=>(p[0]-L[0])/YR),Y=fp.map(p=>Math.log(p[1])),n=X.length,mx=X.reduce((a,b)=>a+b)/n,my=Y.reduce((a,b)=>a+b)/n;let sxy=0,sxx=0;X.forEach((x,i)=>{sxy+=(x-mx)*(Y[i]-my);sxx+=(x-mx)**2});
  const a=sxx>0?sxy/sxx:0,c=my-a*mx;
@@ -382,9 +386,9 @@ function model(s,f,k){const g=TF[f];if(s.length<3)return null;const L=s[s.length
  const c20=s.slice(-20).map(p=>p[1]),cm=c20.reduce((x,y)=>x+y,0)/c20.length,cmd=c20.reduce((x,y)=>x+Math.abs(y-cm),0)/c20.length,cci=cmd>0?(c20[c20.length-1]-cm)/(0.015*cmd):0,cb=(cci<=-70&&cci>=-90)?Math.min(0.08,0.125*sig):0;
  const b=biasOf(k)/100+tb+cb,tr=[],fc=[],lo=[],hi=[];
  tr.push([fp[0][0],Math.exp(a*X[0]+c)]);const N=48;
- const fyr=g.fit/YR;for(let i=0;i<=N;i++){const t=hzMs(f)*i/N/YR,T=L[0]+t*YR,tc=Math.min(t,fyr);tr.push([T,Math.exp(a*tc+c)]);const d=Math.max(-0.223,Math.min(0.223,0.5*a*tc))+b*Math.min(t,0.25)/0.25;fc.push([T,L[1]*Math.exp(d)]);const w=1.5*sig*Math.sqrt(t);lo.push([T,L[1]*Math.exp(d-w)]);hi.push([T,L[1]*Math.exp(d+w)])}
+ const fyr=g.fit/YR;for(let i=0;i<=N;i++){const t=hzMs(f)*i/N/YR,T=L[0]+t*YR,tc=Math.min(t,fyr);tr.push([T,Math.exp(a*tc+c)]);const d=BTC20K.has(k)?btc20Log(t):Math.max(-0.223,Math.min(0.223,0.5*a*tc))+b*Math.min(t,0.25)/0.25;fc.push([T,L[1]*Math.exp(d)]);const w=1.5*sig*Math.sqrt(t);lo.push([T,L[1]*Math.exp(d-w)]);hi.push([T,L[1]*Math.exp(d+w)])}
  const fy2=g.fit/YR,BAR={D:DAY,W:7*DAY,M:YR/12,Y:YR}[f],HH=hzMs(f),pn=Math.max(8,Math.min(360,Math.round(HH/BAR)));
- const dc=t=>Math.max(-0.223,Math.min(0.223,0.5*a*Math.min(t,fy2)))+b*Math.min(t,0.25)/0.25;
+ const dc=t=>BTC20K.has(k)?btc20Log(t):Math.max(-0.223,Math.min(0.223,0.5*a*Math.min(t,fy2)))+b*Math.min(t,0.25)/0.25;
  let sd=0;for(const ch of String(k)+f+L[0])sd=(sd*31+ch.charCodeAt(0))>>>0;const rnd=()=>{sd=(sd+0x6D2B79F5)>>>0;let x=sd;x=Math.imul(x^x>>>15,x|1);x^=x+Math.imul(x^x>>>7,x|61);return((x^x>>>14)>>>0)/4294967296};
  const gs=()=>{let u=0;while(!u)u=rnd();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*rnd())};
  const pdt=HH/pn/YR,Wn=[0];const evm=i=>{const t0=L[0]+HH*(i-1)/pn,t1=L[0]+HH*i/pn;let mm=1;(typeof EV!=="undefined"?EV:[]).forEach(e=>{const te=Date.parse(e[0]+"T12:00:00Z");if(te>t0&&te<=t1&&(!e[2]||e[2].includes(k)))mm=Math.max(mm,e[3]||2)});return f==="M"||f==="Y"?1+(mm-1)*.3:mm};
