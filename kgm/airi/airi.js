@@ -29,6 +29,7 @@ function answer(q){q=String(q||"").trim();
   return{t:"계좌와 인증에 관한 내용은 저에게 들어오지 않아요. 저는 시세, 뉴스, 메뉴 안내만 해요.",v:"yes",e:"sorry"};
  if(/살까|팔까|살래|팔래|사라|사자|사\s*\?|팔\s*\?|사야|팔아|사도|사면|팔면|매수|매도|손절|익절|물타|추천|목표\s*(가|주가|가격)|예상\s*(가|주가|가격)|얼마까지|얼마\s*갈|어디까지|오를|내릴|떨어질|들어갈|들어가(도|면|야)|뺄까|뺄래|비중|늘릴|줄일|갈아탈|저점|고점|타이밍|buy|sell|target/i.test(q))
   return{t:"사고파는 결정이나 목표가는 말하지 않아요. 시세와 뉴스를 판단 재료로 보여 드릴 수는 있어요. "+CASH,v:"yes",e:"sorry"};
+ if(/(배당|분배|배당락|지급일)/.test(q)&&/(비트|btc|bitu|분배)/i.test(q))return{t:"비트코인 자체는 배당이 없어요.\nBITU 분배는 배당락일·기준일 2026-12-23, 지급일 2026-12-30이에요(ProShares 공식 일정, 2026-12-22 확인).\n12월 23일 분배 금액은 「확인 안 됨」이에요. 매수·매도 권유가 아니에요. "+CASH,v:"yes"};
  if(/현금|기다/.test(q))return{t:CASH,v:"yes"};
  for(const [n,id,re] of MENU)if(re.test(q)){return{t:"‘"+n+"’ 화면으로 안내할게요.",v:"yes",go:id}}
  const M=market();
@@ -64,7 +65,7 @@ const css=`
 #airiP .h button{border:0;background:none;color:var(--mut,#5b6b62);min-width:36px;min-height:36px;font-size:13px}
 #airiP .h button:first-of-type{margin-left:auto}
 #airiP .h+#airiC{margin-top:8px}
-#airiT{pointer-events:none;position:fixed;left:0;top:0;z-index:19;box-sizing:border-box;background:var(--card,#fff);color:var(--fg,#0f1a14);border:1px solid var(--line,#e1e8e4);border-radius:14px;padding:7px 9px;font-size:11.5px;line-height:1.55;white-space:pre-line;max-height:118px;overflow-y:auto;overscroll-behavior:contain;word-break:keep-all;overflow-wrap:anywhere;box-shadow:0 4px 14px rgba(6,78,59,.12);opacity:0;visibility:hidden;transition:opacity .18s ease-out,visibility .18s}
+#airiT{pointer-events:none;position:fixed;left:0;top:0;z-index:19;box-sizing:border-box;background:var(--card,#fff);color:var(--fg,#0f1a14);border:1px solid var(--line,#e1e8e4);border-radius:14px;padding:7px 9px;font-size:11.5px;line-height:1.55;white-space:pre-line;max-height:168px;overflow-y:auto;overscroll-behavior:contain;word-break:keep-all;overflow-wrap:anywhere;box-shadow:0 4px 14px rgba(6,78,59,.12);opacity:0;visibility:hidden;transition:opacity .18s ease-out,visibility .18s}
 #airiT.on{opacity:1;visibility:visible}
 #airiC{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
 #airiC button{border:0;background:var(--soft,#eaf3ee);color:var(--fg,#0f1a14);border-radius:99px;padding:7px 11px;font-size:12.5px;transition:transform .16s ease-out}
@@ -253,8 +254,8 @@ function tick(now){const dt=Math.min(50,now-pt)/1000;pt=now;const b=box(),idleFo
  pill.style.transform="translate3d("+px.toFixed(1)+"px,"+(S.y+b.h*.975).toFixed(1)+"px,0)";
  let lo=4,hiY=b.bot-4;
  if(P.classList.contains("on")||G.classList.contains("on")){const el=P.classList.contains("on")?P:G;hiY=Math.min(hiY,el.getBoundingClientRect().top-6)}
- if(T.classList.contains("on")){const R=b.W-(S.x+b.w)-6,L=S.x-6,right=R>=L,bw=Math.min(168,Math.max(104,right?R:L));
-  T.style.width=bw+"px";T.style.maxHeight=Math.max(46,Math.min(118,hiY-lo))+"px";
+ if(T.classList.contains("on")){const R=b.W-(S.x+b.w)-6,L=S.x-6,right=R>=L,bw=Math.min(240,Math.max(104,right?R:L));
+  T.style.width=bw+"px";T.style.maxHeight=Math.max(46,Math.min(190,hiY-lo))+"px";
   const bx=Math.max(4,Math.min(b.W-bw-4,right?S.x+b.w-4:S.x-bw+4)),by=Math.max(lo,Math.min(S.y+2,hiY-T.offsetHeight));
   T.style.transform="translate3d("+bx.toFixed(1)+"px,"+by.toFixed(1)+"px,0)"}
  if(paw.classList.contains("on")){const ph=73,L=S.x+b.w+70<=b.W?S.x+b.w+2:S.x-68;paw.style.left=L+"px";paw.style.top=Math.min(S.y+b.h-ph,b.bot-ph-6)+"px"}
