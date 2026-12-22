@@ -1,7 +1,7 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
 import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, parseDailyChat, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, nearbyTransitUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=155';
-import { FACE_3D } from './faces3d.js?v=238';
-import { QUAD_FRAMES } from './quad.js?v=238';
+import { FACE_3D } from './faces3d.js?v=239';
+import { QUAD_FRAMES } from './quad.js?v=239';
 
 // 공통 대파 AI 모델: 루나와 은리는 같은 움직임·표정·자율 행동을 쓰고,
 // 대표 캐릭터는 루나(은결 고양이)·고유번호 000001이다.
@@ -2251,11 +2251,17 @@ function placeBubble() {
   if (bubble.style.getPropertyValue('--tail-x') !== tailX) bubble.style.setProperty('--tail-x', tailX);
   if (bubble.style.getPropertyValue('--tail-y') !== tailY) bubble.style.setProperty('--tail-y', tailY);
 }
+let petStarted = false;   // v239: startPet이 자리를 잡았는지. 그 전 setDeviceFrame의 클램프가 걷기를 켜지 않게 한다
 function startPet() {
   const a = wanderBand(area(), petProtectedRects());   // v142: 처음부터 폴더 아래 빈자리에서 시작한다
-  st.x = clamp((a.minX + a.maxX) / 2, a.minX, Math.max(a.minX, a.maxX));
+  // v239: 앱을 켜면 유결이 화면 가로 정중앙에서 시작한다. 실제 몸 상자(#pet 104×120) 기준으로 맞춘다.
+  // (app.js의 W=65·72로 계산한 예전 자리는 몸 중심이 화면 가운데보다 19.5px 오른쪽이었다)
+  const petBoxW = (pet && pet.getBoundingClientRect && pet.getBoundingClientRect().width) || W;
+  st.x = clamp((innerWidth - petBoxW) / 2, a.minX, Math.max(a.minX, a.maxX));
   st.y = clamp(a.minY + (a.maxY - a.minY) * 0.45, a.minY, Math.max(a.minY, a.maxY));   // 아래쪽 독 앞에서 시작하지 않는다
-  st.until = performance.now() + 1500;
+  st.until = performance.now() + 3200;   // v239: 켜자마자 잠시 정중앙에 서서 인사한다(바로 걷지 않음)
+  stayAtPlace(3200);
+  petStarted = true;
   if (!tickStarted) { tickStarted = true; last = performance.now(); requestAnimationFrame(tick); }
 }
 document.addEventListener('visibilitychange', () => {
@@ -8017,10 +8023,15 @@ function setDeviceFrame(mode, { announce = true } = {}) {
   disturbBlocks({ descend: false });
   renderDeviceFrame();
   applyScreenMode();
-  const a = area();
-  st.tx = clamp(st.x, a.minX, a.maxX); st.ty = clamp(st.y, a.minY, a.maxY);
-  if (Math.hypot(st.tx - st.x, st.ty - st.y) > 6) { st.mode = 'walk'; pet.classList.add('walking'); }
-  else { st.mode = 'rest'; st.until = performance.now() + 900; }
+  // v239: 앱을 켤 때(startPet 전)에는 여기서 걷기를 켜지 않는다.
+  // 예전에는 이 클램프가 (0,0)→왼쪽 끝(minX)을 목표로 st.mode='walk'를 켜서,
+  // 켜자마자 유결이 화면 왼쪽 끝으로 걸어갔다(사용자 제보 "또 이런다 왼쪽으로 가잖아 키면").
+  if (petStarted) {
+    const a = area();
+    st.tx = clamp(st.x, a.minX, a.maxX); st.ty = clamp(st.y, a.minY, a.maxY);
+    if (Math.hypot(st.tx - st.x, st.ty - st.y) > 6) { st.mode = 'walk'; pet.classList.add('walking'); }
+    else { st.mode = 'rest'; st.until = performance.now() + 900; }
+  }
   const state = $('#device-frame-state');
   if (state) state.textContent = deviceMode ? `${DEVICE_FRAMES[deviceMode].label} 화면으로 보는 중` : '';
   document.querySelectorAll('[data-device-frame]').forEach((b) => {

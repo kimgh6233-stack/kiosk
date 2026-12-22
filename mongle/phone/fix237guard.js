@@ -23,6 +23,7 @@
   const pending = new Map();
   let seq = 0;
   let lastRun = -1000;
+  let allowedT = -1;   // v239: 이 프레임 시각에서는 30fps 문을 이미 통과했다(같은 프레임의 다른 rAF 고리도 함께 돌린다)
   let lastPointer = -10000;
   for (const t of ['pointerdown', 'pointermove', 'touchstart', 'touchmove']) {
     addEventListener(t, (e) => { if (e.isTrusted) lastPointer = performance.now(); }, { capture: true, passive: true });
@@ -46,8 +47,13 @@
     const st = { raf: 0, dead: false };
     const step = (t) => {
       if (st.dead) return;
-      if (t - lastRun < 26) { st.raf = oRAF(step); return; }   // 이번 프레임은 건너뛰고 다음 프레임에
-      lastRun = t;
+      // v239: 예전에는 한 프레임에서 문을 통과한 첫 rAF 고리 하나만 돌고 나머지는 계속 밀렸다.
+      // (쉬는 동안 fix229·fix238 고리가 먼저 등록돼 있어 app.js의 tick이 영영 못 돌아 유결이 멈췄다.)
+      // 이제는 프레임 시각(t)마다 문을 한 번만 열어, 같은 프레임의 모든 고리가 함께 30fps로 돈다.
+      if (t !== allowedT) {
+        if (t - lastRun < 26) { st.raf = oRAF(step); return; }   // 이번 프레임은 건너뛰고 다음 프레임에
+        lastRun = t; allowedT = t;
+      }
       pending.delete(id);
       fn.call(window, t);
     };
