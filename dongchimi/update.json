@@ -1,7 +1,7 @@
 {
-  "versionCode": 152,
-  "versionName": "5.12",
-  "notes": "동치미 5.12: 홈센터에 접근성 설정을 넣었어요. 큰 글씨·자막 크게·고대비·진동 알림·움직임 줄이기를 켜고 끌 수 있고, 자막 크게를 켜면 음성만 방식이어도 말풍선 자막이 크고 오래 떠요. 교통·업데이트 중요 알림은 진동과 화면 표시를 함께 내요. 마지막 설치 화면에서 설치를 한 번 눌러 주세요.",
+  "versionCode": 153,
+  "versionName": "5.13",
+  "notes": "동치미 5.13: 대파 AI 그림을 무파처럼 3D 입체 8방향으로 바꿨어요. 마지막 설치 화면에서 설치를 한 번 눌러 주세요.",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "cdfdd20f542498d9e36237c4038a55a609e7ef338be5214485aa37699551c8dd"
+  "sha256": "88e2bc04cac97507c8f1a381ebce5c9fcc4f5f5944eab60bec90ba17f6d44a42"
 }
