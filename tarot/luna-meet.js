@@ -10,6 +10,7 @@
   'use strict';
   if(window.__lunaMeetLoaded)return;
   window.__lunaMeetLoaded=true;
+  if(window.__lunaDock)return;   /* 2026-12-22: 타로 웹 도크 모드에서는 카드 옆으로 걸어가지 않습니다 */
 
   var DEFAULT_BUBBLE='저를 두 번 터치하고 말씀해 주세요';
   var SCRIPTS=[
