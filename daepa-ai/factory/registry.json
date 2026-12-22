@@ -14,32 +14,32 @@
    "label": "서버 관리자",
    "color": "#F6C98A",
    "ink": "#3A2A12",
-   "probability": 1e-11
+   "probability": null
   },
   "은결": {
    "color": "#BFEFFF",
    "ink": "#123040",
-   "probability": 0.0001
+   "probability": null
   },
   "달결": {
    "color": "#EDE6D6",
    "ink": "#3A3326",
-   "probability": 0.001
+   "probability": null
   },
   "햇결": {
    "color": "#D9A93F",
    "ink": "#2E2208",
-   "probability": 3.5
+   "probability": null
   },
   "별결": {
    "color": "#C9CDD2",
    "ink": "#22262B",
-   "probability": 16
+   "probability": null
   },
   "흙결": {
    "color": "#B5703A",
    "ink": "#FFF6EC",
-   "probability": 80.4989
+   "probability": null
   }
  },
  "ai": [
@@ -180,7 +180,7 @@
    "animal": "고양이",
    "gait": "walk",
    "role": "일상생활 비서 · 달결 고양이 (대기)",
-   "assigned": "배정 없음 · 아이폰 동치미는 유결(관리자 000000)",
+   "assigned": "배정 없음 · 아이폰 동치미는 유결(관리자 (비공개))",
    "status": "대기",
    "dir": "assets/ttalgi/",
    "sprites": {
@@ -1367,8 +1367,8 @@
  "sizeStandard": "512×512 캔버스, 캐릭터 높이 440px, 발끝 y=476 (2026-12-17 사용자 검수표 기준)",
  "pending": "견본 19종은 검수표 화면에서 잘라 낸 정면 1장(저해상도 임시)이다. 512 원본과 8방향이 오면 교체한다. 8방향 12종은 구름이 8방향 원본(512×512 기준으로 맞춤).",
  "dispatch": {
-  "rule": "등급은 누구나 확률표대로 무작위. 구독해도 무작위이며, 흙결이 아닌 등급을 받을 확률만 높아진다.",
-  "subscriberOdds": "미정 (대표님·뮤즈가 정함)",
+  "rule": "등급은 누구나 무작위이며, 배정 확률은 비공개로 관리한다.",
+  "subscriberOdds": "비공개",
   "flow": "피클·뮤즈가 링크 주소 전달 → 클라우드가 생성·숨은 번호 새김 → 파견. 구독 계정 전달 시 재배정·재생성·재파견."
  }
 }
