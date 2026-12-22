@@ -96,8 +96,20 @@
     return cs.display !== 'none' && cs.visibility !== 'hidden';
   }
 
+  // v230: 매 프레임 전체 측정이 렉 원인이었다. 하단 한계·안내 화면 표시는
+  // 상태가 바뀔 때만 다시 재고, 캐릭터 좌표가 안 바뀐 프레임은 건너뛴다.
+  let cachedLimit = 0, cachedLimitAt = 0, cachedGuide = false, cachedGuideAt = 0;
+  let lastPetKey = '', lastBodyClass = '';
+  function guideVisible() {
+    const now = performance.now();
+    if (now - cachedGuideAt < 500) return cachedGuide;
+    cachedGuideAt = now;
+    cachedGuide = visibleEl('#onboarding') || visibleEl('#download-sheet');
+    return cachedGuide;
+  }
+
   // 폴더를 닫은 뒤 남는 '숨김'·'오프셋' 흔적을 지운다(캐릭터 소실의 원인).
-  function healPet() {
+  function healPet(full) {
     if (!pet) return;
     // 옛 보정 스크립트(fix198·fix200·fix201·fix207)가 position:relative인 #pet에 남긴 left/top 제거
     if (pet.style.left) pet.style.removeProperty('left');
@@ -107,8 +119,8 @@
     if (pet.style.visibility === 'hidden' && !hasAny(HIDE_PET_CLASSES) && !html.classList.contains('dc198-away')) {
       pet.style.visibility = '';
     }
-    // 숨김/잔상용 사각형이 남아 있으면 지운다
-    document.querySelectorAll('.block-hit').forEach((n) => n.remove());
+    // 숨김/잔상용 사각형이 남아 있으면 지운다(전체 문서 탐색이라 상태 변경 때만)
+    if (full) document.querySelectorAll('.block-hit').forEach((n) => n.remove());
   }
 
   let mode = '';     // '' | 'hidden' | 'shown' | 'input'
@@ -121,6 +133,8 @@
   }
 
   function bottomLimit() {
+    const now = performance.now();
+    if (cachedLimit && now - cachedLimitAt < 500) return cachedLimit;
     let top = innerHeight - 6;
     for (const sel of ['#daepa-a11y-btn', '#daepa-caption']) {
       const el = $(sel);
@@ -130,7 +144,8 @@
       const r = el.getBoundingClientRect();
       if (r.width > 1 && r.height > 1 && r.top < top) top = r.top;
     }
-    return top - 4;
+    cachedLimit = top - 4; cachedLimitAt = now;
+    return cachedLimit;
   }
 
   function hidePill() {
@@ -153,7 +168,7 @@
       }
       return;
     }
-    if (hasAny(HIDE_PILL_CLASSES) || visibleEl('#onboarding') || visibleEl('#download-sheet')) { hidePill(); return; }
+    if (hasAny(HIDE_PILL_CLASSES) || guideVisible()) { hidePill(); return; }
     const csPet = getComputedStyle(pet);
     const pr = pet.getBoundingClientRect();
     if (csPet.visibility === 'hidden' || csPet.display === 'none' || pr.width < 2 || pr.height < 2) { hidePill(); return; }
@@ -189,20 +204,33 @@
   }
 
   function frame() {
-    try { healPet(); placePill(); } catch (e) { /* 한 프레임 실패해도 다음 프레임에 다시 */ }
+    try {
+      const petKey = pet ? (pet.style.transform + '|' + pet.style.translate) : '';
+      const bodyClass = body.className;
+      if (petKey !== lastPetKey || bodyClass !== lastBodyClass) {
+        lastPetKey = petKey; lastBodyClass = bodyClass;
+        healPet(false); placePill();
+      }
+    } catch (e) { /* 한 프레임 실패해도 다음 프레임에 다시 */ }
     requestAnimationFrame(frame);
   }
+  // 상태가 안 바뀌어도 숨김 흔적·하단 한계는 1초에 한 번만 다시 확인한다.
+  setInterval(() => {
+    if (document.hidden) return;
+    cachedLimit = 0; cachedGuideAt = 0; lastKey = '';
+    try { healPet(true); placePill(); } catch (e) {}
+  }, 1000);
   requestAnimationFrame(frame);
 
-  addEventListener('resize', () => { pillW = 0; pillH = 0; lastKey = ''; });
+  addEventListener('resize', () => { pillW = 0; pillH = 0; lastKey = ''; cachedLimit = 0; lastPetKey = ''; });
   addEventListener('orientationchange', () => { pillW = 0; pillH = 0; lastKey = ''; });
   document.addEventListener('visibilitychange', () => { lastKey = ''; pillW = 0; });
 
   // 폴더가 닫히는 순간 바로 캐릭터를 되돌린다(다음 rAF까지 기다리지 않는다)
   if (window.MutationObserver) {
-    new MutationObserver(() => { try { healPet(); } catch (e) {} })
+    new MutationObserver(() => { cachedLimit = 0; cachedGuideAt = 0; lastPetKey = ''; try { healPet(true); } catch (e) {} })
       .observe(body, { attributes: true, attributeFilter: ['class'] });
     const ov = $('#folder-overlay');
-    if (ov) new MutationObserver(() => { try { healPet(); } catch (e) {} }).observe(ov, { attributes: true, attributeFilter: ['hidden'] });
+    if (ov) new MutationObserver(() => { lastPetKey = ''; try { healPet(true); } catch (e) {} }).observe(ov, { attributes: true, attributeFilter: ['hidden'] });
   }
 })();

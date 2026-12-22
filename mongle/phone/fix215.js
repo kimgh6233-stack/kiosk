@@ -210,6 +210,21 @@
   function placePill() {
     rafPending = false;
     if (document.hidden) return;
+    // v230: fix229가 알약 자리를 맡는 동안에는 같은 계산을 또 하지 않는다.
+    // 말풍선이 알약을 가리는 경우만 가볍게 비킨다.
+    if (document.documentElement.classList.contains('dc229-pill-own') &&
+        !pillHiddenNow() &&
+        !INPUT_CLASSES.some((c) => document.body.classList.contains(c))) {
+      const pillEl = $('#guide-pill');
+      const x = pillEl ? parseFloat(pillEl.style.getPropertyValue('--dc229-x')) : NaN;
+      const y = pillEl ? parseFloat(pillEl.style.getPropertyValue('--dc229-y')) : NaN;
+      if (isFinite(x) && isFinite(y)) {
+        pillW = pillW || pillEl.offsetWidth || 168;
+        pillH = pillH || pillEl.offsetHeight || 28;
+        dodgeBubble(x, y);
+      }
+      return;
+    }
     if (INPUT_CLASSES.some((c) => document.body.classList.contains(c))) return; // 입력 중 알약은 fix216 담당
     const guideEl = document.getElementById('onboarding');
     const sheetEl = document.getElementById('download-sheet');
@@ -530,14 +545,16 @@
     const sign = n < 0 ? -1 : 1;
     return String(sign * Math.max(0.96, Math.min(1.04, Math.abs(n))));
   };
+  let lastHopTransform = '';
   function smoothHopTransform() {
     const hop = $('#hop');
-    if (!hop || !hop.style.transform) return;
+    if (!hop || !hop.style.transform || hop.style.transform === lastHopTransform) return;
     const next = hop.style.transform
       .replace(/scale\(\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*\)/g,
         (all, x, y) => `scale(${clampScale(x)}, ${clampScale(y)})`)
       .replace(/skewX\(\s*-?[\d.]+deg\s*\)/g, 'skewX(0deg)');
     if (next !== hop.style.transform) hop.style.transform = next;
+    lastHopTransform = hop.style.transform;
   }
   const hopEl = $('#hop');
   if (hopEl) new MutationObserver(smoothHopTransform)

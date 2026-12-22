@@ -126,6 +126,16 @@
       return;
     }
 
+    // v230: 평소 알약 자리는 fix229가 맡는다. 입력·안내·숨김 상태가 아니면
+    // 매 프레임 측정하지 않고 바로 돌아가 렉을 줄인다.
+    const hardHiddenPre = body.classList.contains('folder-open') ||
+      body.classList.contains('folder-opening') ||
+      body.classList.contains('settings-open') ||
+      body.classList.contains('sensitive-folder');
+    if (!inputOpen && !isGuide && !hardHiddenPre) {
+      if (petDy) { pet.style.translate = ''; petDy = 0; }
+      return;
+    }
     const hardHidden = body.classList.contains('folder-open') ||
       body.classList.contains('folder-opening') ||
       body.classList.contains('settings-open') ||
@@ -194,7 +204,8 @@
   new MutationObserver(schedule).observe(document.body, {
     attributes: true, attributeFilter: ['class'],
   });
-  for (const el of [onboarding, downloadSheet, $('#pet'), $('#quick-actions'), $('#ask')]) {
+  // v230: #pet style은 이동마다 바뀌어 프레임마다 재계산을 불렀다. 감시에서 뺀다.
+  for (const el of [onboarding, downloadSheet, $('#quick-actions'), $('#ask')]) {
     if (el) new MutationObserver(schedule).observe(el, {
       attributes: true, attributeFilter: ['hidden', 'class', 'style'],
     });

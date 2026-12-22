@@ -51,10 +51,13 @@
       .forEach(normalizeTransform);
   }
   normalizeDesign();
+  // v230: 문서 전체 감시는 모든 이동·말풍선 변경마다 불려 렉을 키웠다.
+  // 캐릭터 요소 안쪽만 감시한다.
+  const designRoot = root() || document.documentElement;
   new MutationObserver(() => {
     clearTimeout(window.__daepaDesignTimer);
-    window.__daepaDesignTimer = setTimeout(normalizeDesign, 60);
-  }).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['style', 'class', 'src'] });
+    window.__daepaDesignTimer = setTimeout(normalizeDesign, 120);
+  }).observe(designRoot, { subtree: true, attributes: true, attributeFilter: ['style', 'class', 'src'] });
 
   // 이동 방향을 8방향으로 기록한다. 그림 자체는 찌그러뜨리지 않고,
   // 루나(고양이)는 사뿐한 작은 발걸음만 더한다.
@@ -80,7 +83,7 @@
       }
     }
     lastCenter = center;
-  }, 120);
+  }, 250);
 
   // 제작소 기본 목소리: 같은 한국어 목소리 하나, 같은 높낮이·속도.
   // 타로와 아이폰 동치미가 같은 주소 계열이라 고른 목소리를 함께 기억한다.
