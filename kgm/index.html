@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
-<title>KGM 투자 · 아이리 차트</title>
+<title>KGM 투자 아티팩트</title>
 <style>
 /* VOICE work: a personal money notebook, calm and exact
    IDEA a pocket brokerage app, but KGW's own green passbook look (not the blue PB page)
@@ -132,9 +132,9 @@ input[type=range]{accent-color:var(--act)}
 <style>.acct,#holdcard,#wkend,#pb{display:none!important} .snap{background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:12px;font-size:13px} html,body{overflow-x:clip!important;max-width:100%;overscroll-behavior-x:none}body{touch-action:pan-y;position:relative}.chips{touch-action:pan-x pan-y}img,canvas,table{max-width:100%}</style>
 </head>
 <body>
-<header class="bar" id="home"><div class="logo">KGW</div><h1>KGM 투자 아티팩트<small>사파리 홈 화면용</small></h1><span class="tag">PB 상담 페이지 아님</span></header><div class="snap"><b>정적 스냅샷</b> · 데이터 기준 2026-12-22 08:50 KST (브리핑 기준, 시장 종가는 2026-12-21 미국 마감) · 클라우드 없이 사파리에서 여는 버전이라 자동 갱신되지 않아요. 최신 수치는 증권사 앱에서 다시 확인해 주세요. 매수·매도 권유가 아니며, 현금으로 기다리는 것도 선택지예요.<br>홈 화면 추가: 사파리 공유 버튼 → 홈 화면에 추가</div>
+<header class="bar" id="home"><div class="logo">KGW</div><h1>KGM 투자 아티팩트<small>내 개인 페이지</small></h1><span class="tag">PB 상담 페이지 아님</span></header><div class="snap"><b>브리핑 기준</b> · 데이터 기준 2026-12-22 08:50 KST (브리핑 기준, 시장 종가는 2026-12-21 미국 마감) · 평일 08:50·12:00·22:00 브리핑 시간에 맞춰 갱신돼요. 최신 수치는 증권사 앱에서 다시 확인해 주세요. 매수·매도 권유가 아니며, 현금으로 기다리는 것도 선택지예요.<br>홈 화면 추가: 사파리 공유 버튼 → 홈 화면에 추가</div>
 
-<div class="acct"><div class="top"><span id="today"></span><span><span id="lastd"></span></span></div><h2></h2><div class="sub" id="asub"></div><div class="kpi"><div><span></span><b id="k1"></b><em id="k1w"></em></div><div><span></span><b id="k2"></b><em id="k2w"></em></div><div><span></span><b id="k3"></b><em id="k3w"></em></div><div><span></span><b></b><em></em></div></div></div><div class="jump"><button data-j="chart"><svg viewBox="0 0 24 24"><path d="M3 20h18M5 16l4-5 4 3 6-8"/></svg></button><button data-j="risk"><svg viewBox="0 0 24 24"><path d="M12 3 2 20h20L12 3zM12 10v4M12 17.5v.5"/></svg></button></div>
+<div class="acct"><div class="top"><span id="today"></span><span><span id="lastd"></span></span></div><h2></h2><div class="sub" id="asub"></div><div class="kpi"><div><span></span><b id="k1"></b><em id="k1w"></em></div><div><span></span><b id="k2"></b><em id="k2w"></em></div><div><span></span><b id="k3"></b><em id="k3w"></em></div><div><span></span><b></b><em></em></div></div></div><div class="jump"><button data-j="chart"><svg viewBox="0 0 24 24"><path d="M3 20h18M5 16l4-5 4 3 6-8"/></svg>차트</button><button data-j="risk"><svg viewBox="0 0 24 24"><path d="M12 3 2 20h20L12 3zM12 10v4M12 17.5v.5"/></svg>위험 보기</button></div>
 
 <div class="card" id="board">
  <div class="qh"><h3>🌐 시장 한눈에</h3><button data-j="chart">차트 보기 ›</button></div>
@@ -623,7 +623,7 @@ try{
 }catch(e){console.error(e)}
 
 </script>
-<script src="airi/airi.js?v=3" defer></script>
+<script src="airi/airi.js?v=4" defer></script>
 <script>if("serviceWorker" in navigator){addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))}</script></body>
 </html>
 
