@@ -596,7 +596,7 @@ function goal(){const P0=+$("g0").value||0,T=+$("gt").value||0,M=+$("gm").value,
 $("g0").value=Math.round(HOLD.reduce((s,h)=>s+h[3],0)/FX);$("gt").value=Math.round(3e7/FX);$("gm").value=Math.round(1e6/FX/10)*10;
 ["rpair","rstart"].forEach(i=>$(i).onchange=risk);["g0","gt","gm","gr"].forEach(i=>$(i).oninput=goal);
 
-function extras(){hold();risk();pbInit();pb();goal()}
+function extras(){[hold,risk,pbInit,pb,goal].forEach(f=>{try{f()}catch(e){}})}
 addEventListener("resize",()=>{build();extras()});syncHz();ups();build();extras();
 /* ===== KGW 홈 화면 (계좌 카드 · 시장 한눈에 · 아래 탭) ===== */
 try{
@@ -623,7 +623,7 @@ try{
 }catch(e){console.error(e)}
 
 </script>
-<script src="airi/airi.js?v=4" defer></script>
+<script src="airi/airi.js?v=5" defer></script>
 <script>if("serviceWorker" in navigator){addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))}</script></body>
 </html>
 

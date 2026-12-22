@@ -57,14 +57,14 @@ const css=`
 @keyframes airiS{25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}
 @keyframes airiL{50%{transform:rotate(-4deg)}}
 @keyframes airiJ{35%{transform:translateY(-7px) scale(.98,1.03)}}
-#airiP{position:fixed;z-index:25;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));width:min(330px,calc(100vw - 24px));background:var(--card,#fff);color:var(--fg,#0f1a14);border:1px solid var(--line,#e1e8e4);border-radius:20px;padding:14px;box-shadow:0 10px 30px rgba(6,78,59,.14);opacity:0;transform:translateY(6px);visibility:hidden;transition:opacity .18s ease-out,transform .18s ease-out,visibility 0s linear .18s}
-#airiP.on{opacity:1;transform:none;visibility:visible;transition:opacity .18s ease-out,transform .18s ease-out,visibility 0s}
+#airiP{pointer-events:none;position:fixed;z-index:25;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));width:min(330px,calc(100vw - 24px));background:var(--card,#fff);color:var(--fg,#0f1a14);border:1px solid var(--line,#e1e8e4);border-radius:20px;padding:14px;box-shadow:0 10px 30px rgba(6,78,59,.14);opacity:0;transform:translateY(6px);visibility:hidden;transition:opacity .18s ease-out,transform .18s ease-out,visibility 0s linear .18s}
+#airiP.on{pointer-events:auto;opacity:1;transform:none;visibility:visible;transition:opacity .18s ease-out,transform .18s ease-out,visibility 0s}
 #airiP .h{display:flex;align-items:center;gap:8px}
 #airiP .h b{font-size:15px}#airiP .h small{color:var(--mut,#5b6b62);font-size:12px}
 #airiP .h button{border:0;background:none;color:var(--mut,#5b6b62);min-width:36px;min-height:36px;font-size:13px}
 #airiP .h button:first-of-type{margin-left:auto}
 #airiP .h+#airiC{margin-top:8px}
-#airiT{position:fixed;left:0;top:0;z-index:19;box-sizing:border-box;background:var(--card,#fff);color:var(--fg,#0f1a14);border:1px solid var(--line,#e1e8e4);border-radius:14px;padding:7px 9px;font-size:11.5px;line-height:1.55;white-space:pre-line;max-height:118px;overflow-y:auto;overscroll-behavior:contain;word-break:keep-all;overflow-wrap:anywhere;box-shadow:0 4px 14px rgba(6,78,59,.12);opacity:0;visibility:hidden;transition:opacity .18s ease-out,visibility .18s}
+#airiT{pointer-events:none;position:fixed;left:0;top:0;z-index:19;box-sizing:border-box;background:var(--card,#fff);color:var(--fg,#0f1a14);border:1px solid var(--line,#e1e8e4);border-radius:14px;padding:7px 9px;font-size:11.5px;line-height:1.55;white-space:pre-line;max-height:118px;overflow-y:auto;overscroll-behavior:contain;word-break:keep-all;overflow-wrap:anywhere;box-shadow:0 4px 14px rgba(6,78,59,.12);opacity:0;visibility:hidden;transition:opacity .18s ease-out,visibility .18s}
 #airiT.on{opacity:1;visibility:visible}
 #airiC{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
 #airiC button{border:0;background:var(--soft,#eaf3ee);color:var(--fg,#0f1a14);border-radius:99px;padding:7px 11px;font-size:12.5px;transition:transform .16s ease-out}
@@ -76,18 +76,28 @@ const css=`
 #airiPaw.on{opacity:1;visibility:visible;transform:none}
 #airi.run .b{animation:airiW .26s ease-in-out infinite}
 #airi.down .b{animation:airiW .34s ease-in-out infinite}
-#airiPill{position:fixed;left:0;top:0;z-index:19;display:flex;gap:4px;white-space:nowrap;opacity:0;visibility:hidden;transition:opacity .18s ease-out,visibility .18s}
+#airiPill{pointer-events:none;position:fixed;left:0;top:0;z-index:19;display:flex;gap:4px;white-space:nowrap;opacity:0;visibility:hidden;transition:opacity .18s ease-out,visibility .18s}
 #airiPill.on{opacity:1;visibility:visible}
-#airiPill button{border:1px solid var(--line,#e1e8e4);background:var(--card,#fff);color:var(--fg,#0f1a14);border-radius:99px;height:26px;padding:0 10px;font-size:11.5px;line-height:24px;box-shadow:0 3px 10px rgba(6,78,59,.12);transition:transform .16s ease-out}
+#airiPill button{pointer-events:auto;border:1px solid var(--line,#e1e8e4);background:var(--card,#fff);color:var(--fg,#0f1a14);border-radius:99px;height:26px;padding:0 10px;font-size:11.5px;line-height:24px;box-shadow:0 3px 10px rgba(6,78,59,.12);transition:transform .16s ease-out}
 #airiPill button:active{transform:scale(.96)}
 #airiPill button[data-p=fold]{color:var(--mut,#5b6b62);padding:0 8px}
 #airiPill.fold button:not([data-p=fold]){display:none}
 #airi{opacity:1!important;visibility:visible!important}.airi-typing #airiPill,.airi-typing #airiT,.airi-typing #airiPaw,.airi-away #airiPill,.airi-away #airiT,.airi-away #airiPaw{opacity:0!important;pointer-events:none!important}
+
+#airiG{pointer-events:none;position:fixed;z-index:25;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));width:min(300px,calc(100vw - 24px));box-sizing:border-box;background:var(--card,#fff);color:var(--fg,#0f1a14);border:1px solid var(--line,#e1e8e4);border-radius:20px;padding:14px;box-shadow:0 10px 30px rgba(6,78,59,.14);opacity:0;transform:translateY(6px);visibility:hidden;transition:opacity .18s ease-out,transform .18s ease-out,visibility 0s linear .18s}
+#airiG.on{pointer-events:auto;opacity:1;transform:none;visibility:visible;transition:opacity .18s ease-out,transform .18s ease-out,visibility 0s}
+#airiG .h{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+#airiG .h b{font-size:15px}#airiG .h small{color:var(--mut,#5b6b62);font-size:12px}
+#airiG .h button{margin-left:auto;border:0;background:none;color:var(--mut,#5b6b62);min-width:36px;min-height:36px;font-size:13px}
+#airiG .g{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#airiG .g button{border:0;background:var(--soft,#eaf3ee);color:var(--fg,#0f1a14);border-radius:12px;padding:11px 8px;font-size:13px;min-height:44px;transition:transform .16s ease-out}
+#airiG .g button:active{transform:scale(.97)}
+nav.tabs{z-index:26}
 @media(max-width:520px){#airi{width:48px;height:60px}#airiPaw{width:52px}#airiPill button{height:24px;line-height:22px;padding:0 8px;font-size:10.5px}}
 `;
 const el=(h)=>{const d=document.createElement("div");d.innerHTML=h.trim();return d.firstChild};
 document.head.appendChild(el("<style>"+css+"</style>"));
-const me=el('<button id="airi" type="button" aria-label="아이리 (두 번 누르면 음성 듣기)"><span class="b" style="display:block"><img alt=""></span></button>');
+const me=el('<button id="airi" type="button" aria-label="아이리 (한 번 누르면 나오고, 두 번 누르면 음성 듣기)"><span class="b" style="display:block"><img alt=""></span></button>');
 const img=me.querySelector("img");
 const P=el(`<div id="airiP" role="dialog" aria-label="아이리 화면 안내"><div class="h"><b>아이리</b><small>화면 안내</small><button type="button" data-a="mute"></button><button type="button" data-a="x">닫기</button></div>
 <div id="airiC"><button type="button">메뉴 안내</button><button type="button">비트코인 시세</button><button type="button">나스닥 뉴스</button><button type="button">차트</button></div>
@@ -95,11 +105,12 @@ const P=el(`<div id="airiP" role="dialog" aria-label="아이리 화면 안내"><
 const paw=el(`<svg id="airiPaw" viewBox="0 0 120 132" role="img" aria-label="왼쪽 발바닥"><defs><linearGradient id="airiSv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f6f8"/><stop offset=".5" stop-color="#aeb6bf"/><stop offset="1" stop-color="#e6e9ed"/></linearGradient></defs><path d="M60 8C103 8 115 45 109 82 104 115 85 127 60 127S16 115 11 82C5 45 17 8 60 8Z" fill="#a39a93" stroke="#80766f" stroke-width="2"/><g fill="#eba99f"><circle cx="32" cy="39" r="12"/><circle cx="60" cy="29" r="12"/><circle cx="88" cy="39" r="12"/><ellipse cx="60" cy="87" rx="42" ry="31"/></g><text x="60" y="94" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="19" font-weight="700" letter-spacing="1" fill="url(#airiSv)" stroke="#59616b" stroke-width=".7">000004</text></svg>`);
 const pill=el('<div id="airiPill" role="group" aria-label="아이리 바로가기"><button type="button" data-p="go">바로가기</button><button type="button" data-p="talk">텍스트로 말하기</button><button type="button" data-p="fold" aria-label="아이리 접기">접기</button></div>');
 const T=el('<div id="airiT" role="status" aria-live="polite"></div>');
-document.body.append(me,pill,T,P,paw);
-let bt=0,pt2=0,folded=false,away=false;
+const G=el(`<div id="airiG" role="dialog" aria-label="아이리 안내창"><div class="h"><b>안내창</b><small>어디로 안내할까요?</small><button type="button" data-g="x">닫기</button></div><div class="g"><button type="button" data-g="home">홈</button><button type="button" data-g="board">시장 한눈에</button><button type="button" data-g="chart">차트</button><button type="button" data-g="team">팀별 시황</button><button type="button" data-g="risk">위험 보기</button></div></div>`);
+document.body.append(me,pill,T,P,G,paw);
+let bt=0,pt2=0,pillHold=0,folded=false,away=false;
 const narrow=()=>matchMedia("(max-width:520px)").matches;
-function pillOn(ms){pill.classList.add("on");clearTimeout(pt2);if(narrow()&&ms)pt2=setTimeout(()=>{if(!P.classList.contains("on")&&!folded)pill.classList.remove("on")},ms)}
-function pillOff(){if(narrow()&&!folded)pill.classList.remove("on")}
+function pillOn(ms){pill.classList.add("on");clearTimeout(pt2);if(ms)pillHold=performance.now()+ms;if(narrow()&&ms)pt2=setTimeout(()=>{if(!P.classList.contains("on")&&!folded)pill.classList.remove("on")},ms)}
+function pillOff(){if(narrow()&&!folded&&performance.now()>=pillHold)pill.classList.remove("on")}
 const BLK="#big,input,select,textarea,button,h1,h2,h3,h4,summary,p,li,td,th,.nm,.px,.basis,.src,.hd,.note,.sm,.crow,.scc,.cash,.bk,.bar";
 let blkEls=[],blkAt=0;
 function blockers(){const n=performance.now();if(n-blkAt>1500){blkAt=n;blkEls=[...document.querySelectorAll(BLK)].filter(x=>!x.closest("#airi,#airiP,#airiPill,#airiT,#airiOps .note,.tabs,#airiF"))}
@@ -148,7 +159,7 @@ function goTo(cx,cy){const b=box();S.stay=true;
  S.tx=Math.max(b.x0,Math.min(b.x1,cx-b.w/2));S.ty=Math.max(b.y0,Math.min(b.y1,cy-b.h*.9));
  paw.classList.remove("on");mode(Math.hypot(S.tx-S.x,S.ty-S.y)>200&&!calm?"run":"walk")}
 let down=null;
-const SKIP="a,button,input,select,textarea,label,summary,canvas,[role=button],[contenteditable],#airiP,#airiT";
+const SKIP="a,button,input,select,textarea,label,summary,canvas,[role=button],[contenteditable],#airiP,#airiT,#airiG";
 addEventListener("pointerdown",e=>{down=e.isPrimary&&!(e.target.closest&&e.target.closest(SKIP))?{x:e.clientX,y:e.clientY,t:Date.now(),s:scrollY}:null},true);
 addEventListener("pointercancel",()=>down=null,true);
 addEventListener("pointerup",e=>{const d=down;down=null;if(!d)return;
@@ -159,37 +170,50 @@ addEventListener("pointerup",e=>{const d=down;down=null;if(!d)return;
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null;
 const FALL="이 환경에서는 음성 듣기를 쓸 수 없어요. ‘텍스트로 말하기’를 누르거나 아래 입력란에 글자로 입력해 주세요.";
 function stopListen(){if(rec){try{rec.onstart=rec.onresult=rec.onerror=rec.onend=null;rec.abort()}catch(e){}rec=null}}
+function textCard(msg){closeGuide();mode("listen");face("front");P.classList.add("on");bubble(msg,9000);setTimeout(()=>inp.focus(),80)}
 function startListen(){stopListen();au.pause();
- if(!SR){bubble(FALL);return}
+ if(!SR){textCard(FALL);return}
  let got=false;
  try{rec=new SR();rec.lang="ko-KR";rec.interimResults=false;rec.maxAlternatives=1;rec.continuous=false;
   rec.onstart=()=>bubble("듣고 있어요. 말씀해 주세요.");
   rec.onresult=e=>{got=true;const t=e.results[0][0].transcript;ask(t)};
-  rec.onerror=e=>{got=true;const d=e.error==="not-allowed"||e.error==="service-not-allowed";bubble(d?"마이크 사용이 허용되지 않았어요. 글자로 입력해 주세요.":e.error==="no-speech"?"말소리가 들리지 않았어요. 다시 두 번 누르거나 글자로 입력해 주세요.":"음성 듣기를 시작하지 못했어요. 글자로 입력해 주세요.",8000)};
+  rec.onerror=e=>{got=true;const d=e.error==="not-allowed"||e.error==="service-not-allowed";(d?textCard("마이크 사용이 허용되지 않았어요. 글자로 입력해 주세요."):bubble(e.error==="no-speech"?"말소리가 들리지 않았어요. 다시 두 번 누르거나 글자로 입력해 주세요.":"음성 듣기를 시작하지 못했어요. 글자로 입력해 주세요.",8000))};
   rec.onend=()=>{rec=null;if(!got)bubble("듣기가 끝났어요. 다시 두 번 누르거나 글자로 입력해 주세요.",6000)};
-  rec.start()}catch(e){rec=null;bubble(FALL)}}
-function open_(){wake();mode("listen");face("front");P.classList.add("on");feel("happy",900);startListen();
-}
+  rec.start()}catch(e){rec=null;textCard(FALL)}}
+function open_(){wake();closeGuide();P.classList.remove("on");mode("listen");face("front");feel("happy",900);say("yes");bubble("네, 듣고 있어요. 말씀해 주세요.",6000);setTimeout(()=>{if(S.mode==="listen")startListen()},750)}
+function closeGuide(){G.classList.remove("on")}
+function goSection(id,label){closeGuide();if(id==="home")scrollTo({top:0,behavior:calm?"auto":"smooth"});else{const t=document.getElementById(id);if(t)t.scrollIntoView({behavior:calm?"auto":"smooth"})}
+ bubble(label+" 화면으로 안내했어요.",3500);pillOn(6000)}
+function comeOut(){wake();stopListen();closeGuide();P.classList.remove("on");
+ if(folded){folded=false;pill.classList.remove("fold");const fb=pill.querySelector("[data-p=fold]");if(fb)fb.textContent="접기"}
+ me.style.opacity="1";me.style.visibility="visible";face("front");feel("happy",1100);
+ const b=box(),B=blockers();let best=null;
+ for(let gx=0;gx<=6;gx++)for(let gy=0;gy<=8;gy++){const x=b.x0+(b.x1-b.x0)*gx/6,y=b.roam+(b.y1-b.roam)*gy/8,n=hits(x,y,b.w,b.h+PILL,B),d=Math.hypot(x-S.x,y-S.y);if(!best||n<best.n||(n===best.n&&d<best.d))best={x,y,n,d}}
+ mode("sniff");if(best){S.tx=best.x;S.ty=best.y;S.stay=true;const d=Math.hypot(S.tx-S.x,S.ty-S.y);setTimeout(()=>{if(S.mode==="sniff")mode(d>200&&!calm?"run":"walk")},650)}
+ pillOn(9000);bubble("저 여기 있어요. 바로가기를 누르면 안내창이 열려요.",5500)}
 function close_(keep){stopListen();clearTimeout(S.ask);P.classList.remove("on");inp.value="";hush();if(keep!==true)pillOff();inp.blur();mode("idle");S.next=performance.now()+1500}
 pill.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const k=b.dataset.p;
- if(k==="go"){const t=document.getElementById("chart");if(t){t.scrollIntoView({behavior:calm?"auto":"smooth"});bubble("차트로 안내했어요.",3000)}return}
- if(k==="talk"){stopListen();mode("listen");face("front");P.classList.add("on");bubble("글자로 입력해 주세요.");inp.focus();setTimeout(()=>inp.focus(),60);return}
- if(k==="fold"){folded=!folded;pill.classList.toggle("fold",folded);b.textContent=folded?"아이리 펴기":"접기";me.style.visibility="visible";if(folded){close_(true);hush();paw.classList.remove("on");pill.classList.add("on")}else{if(narrow())pillOn(6000)}}});
+ if(k==="go"){if(G.classList.contains("on"))closeGuide();else{P.classList.remove("on");G.classList.add("on");bubble("어디로 안내할까요?",3500);pillOn(9000)}return}
+ if(k==="talk"){stopListen();textCard("글자로 입력해 주세요.");return}
+ if(k==="fold"){folded=!folded;pill.classList.toggle("fold",folded);b.textContent=folded?"아이리 펴기":"접기";me.style.visibility="visible";if(folded){closeGuide();close_(true);hush();paw.classList.remove("on");pill.classList.add("on")}else{if(narrow())pillOn(6000)}}});
 addEventListener("focusin",e=>{const t=e.target;if(t&&t.matches&&t.matches("input,textarea,select")&&!P.contains(t))document.documentElement.classList.add("airi-typing")});
 addEventListener("focusout",()=>document.documentElement.classList.remove("airi-typing"));
-function ask(q){clearTimeout(S.ask);pillOff();const r=answer(q);say(r.v);if(r.paw)showPaw();
+function ask(q){clearTimeout(S.ask);pillHold=0;pillOff();const r=answer(q);say(r.v);if(r.paw)showPaw();
  feel(r.e||(r.v==="again"?"sorry":""),2600);talkUntil=performance.now()+(r.e?0:1800);
  if(r.go){const t=document.getElementById(r.go);if(t){close_();t.scrollIntoView({behavior:calm?"auto":"smooth"})}}
  bubble(r.t,Math.min(20000,6000+r.t.length*70))}
 let tap=0;
-me.addEventListener("click",e=>{const n=performance.now();if(e.detail===0||n-tap<420){tap=0;open_()}else{tap=n;pillOn(6000);if(S.mode!=="listen"){mode("sniff");face("front");S.next=n+2300;S.tx=S.x;S.ty=S.y}}});
+me.addEventListener("click",e=>{const n=performance.now();if(e.detail===0||n-tap<600){tap=0;open_()}else{tap=n;comeOut()}});
+G.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const k=b.dataset.g;
+ if(k==="x"){closeGuide();return}
+ const label={home:"홈",board:"시장 한눈에",chart:"차트",team:"팀별 시황",risk:"위험 보기"}[k];if(label)goSection(k,label)});
 P.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
  if(b.dataset.a==="x")return close_();
  if(b.dataset.a==="mute"){mute=!mute;if(mute)au.pause();label();try{localStorage.setItem("airi_mute",mute?"1":"0")}catch(x){}return}
  if(b.parentElement.id==="airiC")ask(b.textContent)});
 P.querySelector("form").addEventListener("submit",e=>{e.preventDefault();ask(inp.value);inp.value=""});
 inp.addEventListener("input",()=>clearTimeout(S.ask));
-addEventListener("keydown",e=>{if(e.key==="Escape"&&P.classList.contains("on"))close_()});
+addEventListener("keydown",e=>{if(e.key==="Escape"){if(G.classList.contains("on"))closeGuide();else if(P.classList.contains("on"))close_()}});
 let pt=performance.now();
 function tick(now){const dt=Math.min(50,now-pt)/1000;pt=now;const b=box(),idleFor=Date.now()-S.last;
  if(S.mode==="listen"&&idleFor>=60000)close_();
@@ -220,7 +244,7 @@ function tick(now){const dt=Math.min(50,now-pt)/1000;pt=now;const b=box(),idleFo
  if(P.classList.contains("on")){const ph=P.offsetHeight,up=S.y>12+ph+6||(S.y>b.bot/2);
   P.style.top=up?"calc(12px + env(safe-area-inset-top,0px))":"auto";P.style.bottom=up?"auto":(innerHeight-b.bot+8)+"px";
   if(up)lo=P.offsetTop+ph+6;else hiY=b.bot-8-ph-6}
- if(T.classList.contains("on")){const R=b.W-(S.x+b.w)-6,L=S.x-6,right=R>=L,bw=Math.min(190,Math.max(104,right?R:L));
+ if(T.classList.contains("on")){const R=b.W-(S.x+b.w)-6,L=S.x-6,right=R>=L,bw=Math.min(168,Math.max(104,right?R:L));
   T.style.width=bw+"px";T.style.maxHeight=Math.max(46,Math.min(118,hiY-lo))+"px";
   const bx=Math.max(4,Math.min(b.W-bw-4,right?S.x+b.w-4:S.x-bw+4)),by=Math.max(lo,Math.min(S.y+2,hiY-T.offsetHeight));
   T.style.transform="translate3d("+bx.toFixed(1)+"px,"+by.toFixed(1)+"px,0)"}
