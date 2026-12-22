@@ -317,6 +317,13 @@
     '#luna-guide.lg-dock .lg-pet{transform:none!important}',
     '#luna-guide.lg-dock .lg-pet img{transition:none!important}',
     '#luna-guide.lg-dock .lg-gait{transition:none!important}',
+    /* 도크에서는 기본 말풍선을 띄우지 않고, 루나가 실제로 말할 때(lg-say)만 머리 위에 붙여 보여 줍니다. */
+    '#luna-guide.lg-dock .lg-bubble{opacity:0!important;visibility:hidden!important;pointer-events:none!important}',
+    '#luna-guide.lg-dock .lg-tail{opacity:0!important;visibility:hidden!important}',
+    '#luna-guide.lg-dock.lg-say .lg-bubble{opacity:1!important;visibility:visible!important;pointer-events:auto!important}',
+    '#luna-guide.lg-dock.lg-say .lg-tail{opacity:1!important;visibility:visible!important}',
+    /* 도크 크기: 휴대폰 390px 폭에서도 본문을 덜 가리도록 조금만 줄여(136→118px) 비율은 그대로 둡니다. */
+    '@media(max-width:759px){#luna-guide.lg-dock{width:150px!important;height:152px!important}#luna-guide.lg-dock .lg-pet img{width:118px!important;height:115px!important;margin-left:-59px!important;bottom:20px!important}#luna-guide.lg-dock .lg-shadow{bottom:33px!important;width:78px!important;margin-left:-39px!important}#luna-guide.lg-dock .lg-bubble{bottom:140px}#luna-guide.lg-dock .lg-tail{bottom:135px}}',
     '#luna-guide.lg-dock.lg-dock-hide,body.luna-open #luna-guide.lg-dock,body.tarot-pick-open #luna-guide.lg-dock{opacity:0!important;visibility:hidden!important}',
     '#luna-guide.lg-dock.lg-dock-hide *,#luna-guide.lg-dock.lg-dock-hide .lg-bubble,#luna-guide.lg-dock.lg-dock-hide .lg-pill,#luna-guide.lg-dock.lg-dock-hide .lg-tail,body.luna-open #luna-guide.lg-dock *,body.tarot-pick-open #luna-guide.lg-dock *{pointer-events:none!important}'
   ].join('\n');
@@ -3641,6 +3648,7 @@
     if (qBadge) { try { qBadge.remove(); } catch (e) {} qBadge = null; }   /* '다음 예약 N건' 알약은 타로 웹에서 쓰지 않습니다 */
     try { stopActiveMotion(true); } catch (e) {}
     if (typeof setPosture === 'function') setPosture('biped');
+    try { bubble.textContent = '저를 두 번 터치하고 말씀해 주세요'; root.classList.remove('lg-say'); syncTail(); } catch (e) {}   /* 첫 화면에서는 말풍선 없이 몸·알약만 */
     var dockLastScroll = 0, dockTimer = null, dockHidden = false, dockBottom = -1;
     function dockBarBottom() {
       var vh = window.innerHeight, h = 14;
