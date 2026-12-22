@@ -82,7 +82,7 @@ const css=`
 #airiPill button:active{transform:scale(.96)}
 #airiPill button[data-p=fold]{color:var(--mut,#5b6b62);padding:0 8px}
 #airiPill.fold button:not([data-p=fold]){display:none}
-.airi-typing #airi,.airi-typing #airiPill,.airi-typing #airiT,.airi-typing #airiPaw,.airi-away #airi,.airi-away #airiPill,.airi-away #airiT,.airi-away #airiPaw{opacity:0!important;pointer-events:none!important}
+#airi{opacity:1!important;visibility:visible!important}.airi-typing #airiPill,.airi-typing #airiT,.airi-typing #airiPaw,.airi-away #airiPill,.airi-away #airiT,.airi-away #airiPaw{opacity:0!important;pointer-events:none!important}
 @media(max-width:520px){#airi{width:48px;height:60px}#airiPaw{width:52px}#airiPill button{height:24px;line-height:22px;padding:0 8px;font-size:10.5px}}
 `;
 const el=(h)=>{const d=document.createElement("div");d.innerHTML=h.trim();return d.firstChild};
@@ -139,7 +139,7 @@ const PILL=30;
 function box(){const w=me.offsetWidth,h=me.offsetHeight,W=document.documentElement.clientWidth,vv=window.visualViewport;
  let top=vv?vv.offsetTop:0,bot=vv?vv.offsetTop+vv.height:innerHeight;bot=Math.min(bot,innerHeight);
  if(tabs){const r=tabs.getBoundingClientRect();if(r.height)bot=Math.min(bot,r.top)}
- const y1=bot-h-PILL-6;return{w,h,W,bot,x0:4,x1:W-w-4,y0:Math.min(top+56,y1),y1,roam:Math.max(top+56,y1-130)}}
+ const y1=bot-h-PILL-8;return{w,h,W,bot,x0:8,x1:Math.max(8,W-w-8),y0:Math.min(top+64,y1),y1,roam:Math.max(top+64,y1-130)}}
 function mode(m){S.mode=m;me.className=m}
 {const b=box();S.x=S.tx=b.x1-8;S.y=S.ty=b.y1}
 face("front");mode("idle");if(!narrow())pill.classList.add("on");
@@ -174,7 +174,7 @@ function close_(keep){stopListen();clearTimeout(S.ask);P.classList.remove("on");
 pill.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const k=b.dataset.p;
  if(k==="go"){const t=document.getElementById("chart");if(t){t.scrollIntoView({behavior:calm?"auto":"smooth"});bubble("차트로 안내했어요.",3000)}return}
  if(k==="talk"){stopListen();mode("listen");face("front");P.classList.add("on");bubble("글자로 입력해 주세요.");inp.focus();setTimeout(()=>inp.focus(),60);return}
- if(k==="fold"){folded=!folded;pill.classList.toggle("fold",folded);b.textContent=folded?"아이리 펴기":"접기";me.style.visibility=folded?"hidden":"visible";if(folded){close_(true);hush();paw.classList.remove("on");pill.classList.add("on")}else{if(narrow())pillOn(6000)}}});
+ if(k==="fold"){folded=!folded;pill.classList.toggle("fold",folded);b.textContent=folded?"아이리 펴기":"접기";me.style.visibility="visible";if(folded){close_(true);hush();paw.classList.remove("on");pill.classList.add("on")}else{if(narrow())pillOn(6000)}}});
 addEventListener("focusin",e=>{const t=e.target;if(t&&t.matches&&t.matches("input,textarea,select")&&!P.contains(t))document.documentElement.classList.add("airi-typing")});
 addEventListener("focusout",()=>document.documentElement.classList.remove("airi-typing"));
 function ask(q){clearTimeout(S.ask);pillOff();const r=answer(q);say(r.v);if(r.paw)showPaw();
@@ -206,11 +206,10 @@ function tick(now){const dt=Math.min(50,now-pt)/1000;pt=now;const b=box(),idleFo
    else{S.x+=dx/d*v;S.y+=dy/d*v;face(DIRS[(Math.round(Math.atan2(dy,dx)/(Math.PI/4))+8)%8])}}
  }
  if(folded){S.x=b.x1;S.y=b.y1;if(S.mode!=="idle")mode("idle")}
- if(!folded&&S.mode!=="listen"&&now-(S.av||0)>150){S.av=now;const B=blockers(),W2=b.w,H2=b.h+PILL,cur=away?1:hits(S.x,S.y,W2,H2,B);
-  if(cur){let best=null;for(let gx=0;gx<=6;gx++)for(let gy=0;gy<=8;gy++){const x=b.x0+(b.x1-b.x0)*gx/6,y=b.y0+(b.y1-b.y0)*gy/8,n=hits(x,y,W2,H2,B),d=Math.hypot(x-S.x,y-S.y);if(!best||n<best.n||(n===best.n&&d<best.d))best={x,y,n,d}}
-   if(best&&best.n===0){if(away){if(now-(S.awayAt||0)>450){away=false;document.documentElement.classList.remove("airi-away");S.x=S.tx=best.x;S.y=S.ty=best.y;if(!narrow())pill.classList.add("on");mode("idle");S.next=now+2500}}
-    else{away=true;S.awayAt=now;document.documentElement.classList.add("airi-away");pill.classList.remove("on");hush()}}
-   else if(!away){away=true;S.awayAt=now;document.documentElement.classList.add("airi-away");pill.classList.remove("on");hush()}}}
+ if(!folded&&S.mode!=="listen"&&now-(S.av||0)>400){S.av=now;away=false;document.documentElement.classList.remove("airi-away");me.style.opacity="1";me.style.visibility="visible";
+  if(S.mode==="idle"||S.mode==="sniff"){const B=blockers(),W2=b.w,H2=b.h+PILL,cur=hits(S.x,S.y,W2,H2,B);
+   if(cur){let best=null;for(let gx=0;gx<=6;gx++)for(let gy=0;gy<=8;gy++){const x=b.x0+(b.x1-b.x0)*gx/6,y=b.y0+(b.y1-b.y0)*gy/8,n=hits(x,y,W2,H2,B),d=Math.hypot(x-S.x,y-S.y);if(!best||n<best.n||(n===best.n&&d<best.d))best={x,y,n,d}}
+    if(best&&best.n<cur){S.tx=best.x;S.ty=best.y;mode("walk")}else pillOff()}}}
  if(S.mode==="smile")S.y=b.y1;
  S.x=Math.max(b.x0,Math.min(b.x1,S.x));S.y=Math.max(b.y0,Math.min(b.y1,S.y));
  me.style.transform="translate3d("+S.x.toFixed(1)+"px,"+S.y.toFixed(1)+"px,0)";
@@ -236,7 +235,7 @@ function checks(){const o=[],ov=(r1,r2)=>r1.left<r2.right&&r1.right>r2.left&&r1.
  o.push(["음성","녹음 파일 한 세트만 사용 · 마이크는 두 번 누를 때만 켜짐("+(SR?"이 브라우저에서 지원":"이 브라우저에서 지원 안 됨")+") · 한 목소리인지는 확인 안 됨(직접 들어 봐야 해요)"]);
  const me_r=me.getBoundingClientRect(),pr=pill.getBoundingClientRect();let hit=0;
  if(!folded&&!away)document.querySelectorAll("#big,main input,select,.seg button,.chips button,.q,.mini").forEach(x=>{if(x.closest("#airiP,#airiOps"))return;const r=x.getBoundingClientRect();if(r.width&&r.height&&r.bottom>0&&r.top<innerHeight&&(ov(me_r,r)||(pill.classList.contains("on")&&ov(pr,r))))hit++});
- o.push(["화면 가림",(folded||away)?(away?"겹칠 자리가 없어 잠시 숨음":"접힘"):hit?"지금 "+hit+"곳과 겹쳐요 · 접기를 누르거나 스크롤하면 비켜요":"지금 겹침 없음"]);
+ o.push(["화면 가림",(folded||away)?(away?"말풍선·알약만 접힘":"접힘"):hit?"지금 "+hit+"곳과 겹쳐요 · 접기를 누르거나 스크롤하면 비켜요":"지금 겹침 없음"]);
  o.push(["훈련 적용","확인 안 됨 · 구름이 훈련 기록이 필요해요"]);return o}
 function opsPaint(){const ul=document.getElementById("airiOpsL"),d=document.getElementById("airiOps");if(!ul||!d||!d.open)return;ul.innerHTML="";checks().forEach(([a,b])=>{const li=document.createElement("li"),x=document.createElement("span"),y=document.createElement("span");x.textContent=a;y.textContent=b;li.append(x,y);ul.appendChild(li)})}
 setInterval(opsPaint,1500);document.addEventListener("toggle",e=>{if(e.target&&e.target.id==="airiOps")opsPaint()},true);
