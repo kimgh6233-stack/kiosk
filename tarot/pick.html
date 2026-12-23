@@ -1065,7 +1065,10 @@ mailDraft.onclick=function(){
     box.classList.add('is-err');
     var r=box.getBoundingClientRect();
     var barEl=document.querySelector('.bar');
-    var bottomLimit=(barEl?barEl.getBoundingClientRect().top:innerHeight)-10;
+    var limit=(barEl?barEl.getBoundingClientRect().top:innerHeight);
+    var aEl=document.getElementById('daepa-a11y-btn');
+    if(aEl){ var ar=aEl.getBoundingClientRect(); if(ar.height>0 && ar.top<limit) limit=ar.top; }
+    var bottomLimit=limit-10;
     if(r.top<8 || r.bottom>bottomLimit){
       var delta=r.bottom>bottomLimit?(r.bottom-bottomLimit):(r.top-8);
       window.scrollTo(0,Math.max(0,window.pageYOffset+delta));
