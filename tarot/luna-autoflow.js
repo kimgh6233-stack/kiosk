@@ -68,12 +68,12 @@ setTimeout(function(){clearInterval(waitLuna);},120000);
 window.__lunaAutoflowHandle=function(raw){
   var t=String(raw||'').trim(); if(!t)return false;
   if(/(안\s*할래|하기\s*싫|부담|돈\s*없|무료만|공짜만|결제\s*안|그냥\s*구경|강요하지)/.test(t)){
-    say('네, 전혀 강요하지 않을게요. 편하게 구경만 하셔도 되고, 원하시면 가입 없이 무료 3장 뽑기만 해 보세요.',7500);
+    say('네, 전혀 강요하지 않을게요. 편하게 구경만 하셔도 되고, 원하시면 가입 없이 무료 타로 뽑기만 해 보세요. 세 장 중 한 장을 고르면 돼요.',7500);
     later(function(){scrollToEl(document.getElementById('sanctuary'));},900);
     return true;
   }
   if(/(공짜로\s*봐|무료로\s*봐|무료\s*리딩|공짜\s*리딩)/.test(t)){
-    say('무료로는 오늘의 3장 뽑기를 해 드릴 수 있어요. 질문에 맞춘 1:1 리딩은 크몽 결제가 필요하지만, 부담되시면 무료 3장만 하셔도 돼요.',8000);
+    say('무료로는 오늘의 타로 뽑기(세 장 중 한 장 선택)를 해 드릴 수 있어요. 질문에 맞춘 1:1 리딩은 크몽 결제가 필요하지만, 부담되시면 무료 타로만 보셔도 돼요.',8000);
     later(function(){scrollToEl(document.getElementById('sanctuary'));},900);
     return true;
   }

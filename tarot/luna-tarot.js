@@ -110,12 +110,12 @@
   /* ───────────────────────── 안내 문구 ───────────────────────── */
   var SAY = {
     price: '1장 5,000원은 질문 하나를 카드 한 장으로 짧게 봐 드려요. 3장 8,000원은 지금 흐름과 조언까지, 5장 12,000원은 속마음과 앞으로의 흐름까지 깊게 봐 드려요. 고민이 하나면 1장, 갈래가 여럿이면 3장이나 5장이 좋아요.',
-    pay: '결제는 크몽 안전결제로만 받아요. 아래 1:1 리딩의 크몽에서 신청하기 버튼을 누르면 크몽 페이지로 이동해요. 크몽에서 장수를 고르고 결제한 뒤 크몽 메시지로 받은 1회용 코드번호를 넣고, 질문·카드·이메일을 적은 뒤 이메일 받기를 누르면 리딩이 이메일로 도착해요. 계좌 이체로 따로 받지는 않아요.',
+    pay: '결제는 크몽 안전결제로만 받아요. 아래 1:1 리딩의 크몽에서 신청하기 버튼을 누르면 크몽 페이지로 이동해요. 크몽에서 장수를 고르고 결제한 뒤(크몽에서는 3장 DELUXE가 기본 선택이고, 1장·5장은 STANDARD·PREMIUM 탭에서 바꿔요) 크몽 메시지로 받은 1회용 코드번호를 넣고, 질문·카드·이메일을 적은 뒤 이메일 받기를 누르면 리딩이 이메일로 도착해요. 계좌 이체로 따로 받지는 않아요.',
     howmany: '1~10번 중에 마음이 가는 번호를 골라 주세요. 결제한 장수만큼 그 카드를 봐 드려요. 1장이면 한 번, 3장이면 세 번 고르시면 돼요.',
     free: '지금은 무료예요. 눈을 감고 마음에 떠오르는 걸 하나 정한 다음, 세 장 중 끌리는 카드를 눌러 보세요. 가입도 결제도 필요 없어요.',
-    when: '번호를 보내 주시면 24시간 안에 크몽 메시지로 도착해요. 보통은 그보다 훨씬 빨라요.',
+    when: '질문과 카드를 고르고 이메일 받기를 누르면 입력한 이메일로 리딩이 자동 발송돼요. 보통 24시간 안에 도착해요.',
     refund: '환불은 크몽 규정을 따라요. 리딩을 시작하기 전이면 크몽 주문 내역에서 취소할 수 있어요. 그리고 이건 재미로 보는 타로예요. 의료·법률·투자 조언이 아니니까 중요한 결정은 스스로, 전문가와 함께하세요.',
-    series: '아침 7시 오늘의 행운타로, 밤 10시 연애·인연 타로가 인스타 @tonight.animaltarot에 올라가고, 유튜브 kingcarrot타로에서 다시 볼 수 있어요.',
+    series: '아침 9시 오늘의 행운타로, 밤 10시 연애·인연 타로가 인스타 @tonight.animaltarot에 올라가고, 유튜브 kingcarrot타로에서 다시 볼 수 있어요.',
     cards: '동물 카드 10종이에요. 하얀 늑대부터 공작까지, 고른 번호의 동물 카드로 그날의 마음을 읽어 드려요.',
     paidDone: '결제 완료하셨다면 크몽 메시지로 받은 코드번호를 넣어 주세요. 코드번호는 한 번만 쓸 수 있어요. 그다음 질문을 적고, 카드를 고른 뒤, 이메일 주소를 정확히 확인하고 이메일 받기를 눌러 주세요. 이메일 받기를 누른 뒤에는 질문·카드·이메일 주소를 바꿀 수 없어요.',
     notify: '크몽 1:1 리딩은 지금 신청할 수 있어요. 인스타 @tonight.animaltarot을 팔로우해 두시면 새 리딩과 소식을 피드·스토리로 먼저 알려드려요.',
@@ -1334,7 +1334,7 @@
     '</div>' +
     '<div class="lg-answer" id="lg-answer" hidden aria-live="polite"></div>' +
     '<div class="lg-list">' +
-      '<button type="button" class="lg-item" data-act="free"><span class="e">🃏</span><span class="tx"><b>오늘의 무료 3장 뽑기</b><i>가입 없이, 지금 바로</i></span><span class="go">›</span></button>' +
+      '<button type="button" class="lg-item" data-act="free"><span class="e">🃏</span><span class="tx"><b>오늘의 무료 타로 뽑기</b><i>가입 없이, 지금 바로</i></span><span class="go">›</span></button>' +
       '<button type="button" class="lg-item" data-act="price"><span class="e">🔮</span><span class="tx"><b>타로 결제 금액 &amp; 카드 설명</b><i>1장·3장·5장, 뭐가 다른가요?</i></span><span class="go">›</span></button>' +
       '<button type="button" class="lg-item" data-act="pay"><span class="e">💳</span><span class="tx"><b>결제 수단 &amp; 주문 방법</b><i>크몽 안전결제 · 24시간 안에</i></span><span class="go">›</span></button>' +
       '<button type="button" class="lg-item" data-act="paidDone"><span class="e">🎟️</span><span class="tx"><b>이미 결제 완료했어요</b><i>코드 넣고 질문하러 가기</i></span><span class="go">›</span></button>' +
@@ -1492,17 +1492,17 @@
     function out(text, face, scroll, spot) { return { text: text, face: face || 'think', scroll: scroll || null, spot: spot || null }; }
 
     if (/(안할래|하기싫|부담돼|부담되|돈이없|무료만|공짜만|결제안|그냥구경|강요하지)/.test(q)) {
-      return out('네, 전혀 강요하지 않을게요. 편하게 구경만 하셔도 되고, 원하시면 가입 없이 무료 3장 뽑기만 해 보세요.', 'happy', '#sanctuary', '#drawStage');
+      return out('네, 전혀 강요하지 않을게요. 편하게 구경만 하셔도 되고, 원하시면 가입 없이 무료 타로 뽑기만 해 보세요. 세 장 중 한 장을 고르면 돼요.', 'happy', '#sanctuary', '#drawStage');
     }
     if (/(공짜로봐|무료로봐|무료리딩|공짜리딩)/.test(q)) {
-      return out('무료로는 오늘의 3장 뽑기를 해 드릴 수 있어요. 질문에 맞춘 1:1 리딩은 크몽 결제가 필요하지만, 부담되시면 무료 3장만 하셔도 돼요.', 'happy', '#sanctuary', '#drawStage');
+      return out('무료로는 오늘의 타로 뽑기(세 장 중 한 장 선택)를 해 드릴 수 있어요. 질문에 맞춘 1:1 리딩은 크몽 결제가 필요하지만, 부담되시면 무료 타로만 보셔도 돼요.', 'happy', '#sanctuary', '#drawStage');
     }
     if (/^(안녕|안녕하세요|하이|헬로|반가워|왔어)/.test(q)) {
       return out('안녕하세요? 어떤 고민이 있어서 들어오셨을까요? 편하게 한마디만 말씀해 주세요. 얘기를 들어드릴게요.', 'happy');
     }
     if (/(고마워|감사해|감사합니다|고맙)/.test(q)) return out('저도 고마워요. 마음이 조금 가벼워지셨으면 좋겠어요.', 'happy');
     if (/(잘가|안녕히|다음에봐|또올게|바이)/.test(q)) return out('네, 조심히 가세요. 다음에 또 놀러 와요~', 'happy');
-    if (/(누구야|너는누구|이름이뭐|루나가뭐)/.test(q)) return out('저는 kingcarrot타로에서 안내하는 대파 AI 루나예요. 고민을 들어드리고, 무료 3장과 1:1 리딩 길을 안내해요.', 'happy');
+    if (/(누구야|너는누구|이름이뭐|루나가뭐)/.test(q)) return out('저는 kingcarrot타로에서 안내하는 대파 AI 루나예요. 고민을 들어드리고, 무료 타로 뽑기와 1:1 리딩 길을 안내해요.', 'happy');
     if (/(기분어때|잘지내|뭐해|뭐하고있)/.test(q)) return out('저는 손님 이야기를 들을 준비를 하고 있어요. 오늘 마음은 어떠세요?', 'happy');
     if (/(귀여워|예뻐|착해|좋아해|사랑해)/.test(q)) return out('헤헤, 고마워요. 저도 손님이 편하게 이야기하실 수 있게 옆에 있을게요.', 'happy');
     if (/(놀아줘|장난|춤춰|노래해|재미있게)/.test(q)) return out('좋아요. 카드 한 장을 마음속으로 골라 보세요. 저는 옆에서 신나게 응원할게요!', 'happy', '#sanctuary', '#drawStage');
@@ -1535,18 +1535,18 @@
       return out('그건 제가 단정해서 조언하면 안 되는 일이에요. 의료·법률·투자는 전문가와 확인해 주세요. 마음이 불안한 부분은 제가 천천히 들어드릴게요.', 'sad');
     }
     if (topic) {
-      return out(lunaFreeEmpathy(topic) + ' 같이 타로카드로 알아볼까요? 깊게 보시려면 3장이나 5장을 추천해 드려요. 그래도 가격이 부담되시면 1장만 하셔도 되고, 무료 3장만 보셔도 돼요.', 'sad', '#sanctuary', '#drawStage');
+      return out(lunaFreeEmpathy(topic) + ' 같이 타로카드로 알아볼까요? 깊게 보시려면 3장이나 5장을 추천해 드려요. 그래도 가격이 부담되시면 1장만 하셔도 되고, 무료 타로만 보셔도 돼요.', 'sad', '#sanctuary', '#drawStage');
     }
     if (/(그래서|그럼어떡|어떻게해|더말해|계속말해|조언해)/.test(q) && lunaFreeLastTopic) {
-      return out(lunaFreeEmpathy(lunaFreeLastTopic) + ' 지금 할 수 있는 가장 작은 선택 하나만 정해 보세요. 원하시면 무료 3장으로 지금 흐름부터 가볍게 봐도 돼요.', 'think', '#sanctuary', '#drawStage');
+      return out(lunaFreeEmpathy(lunaFreeLastTopic) + ' 지금 할 수 있는 가장 작은 선택 하나만 정해 보세요. 원하시면 무료 타로로 지금 흐름부터 가볍게 봐도 돼요.', 'think', '#sanctuary', '#drawStage');
     }
     if (/(모르겠|글쎄|그냥|심심해|할말이없)/.test(q)) {
-      return out('괜찮아요. 말하기 어려우면 무료 3장부터 가볍게 뽑아 보세요. 카드가 먼저 말을 걸어 줄 거예요.', 'happy', '#sanctuary', '#drawStage');
+      return out('괜찮아요. 말하기 어려우면 무료 타로부터 가볍게 뽑아 보세요. 카드가 먼저 말을 걸어 줄 거예요.', 'happy', '#sanctuary', '#drawStage');
     }
     var prompts = [
       '조금만 더 말씀해 주실래요? 연애, 돈, 일, 가족 중 어떤 고민에 가까운가요?',
       '제가 정확히 이해했는지 확인하고 싶어요. 지금 가장 마음에 걸리는 한 가지만 말씀해 주세요.',
-      '괜찮아요. 고민을 말씀하셔도 되고, 무료 3장 뽑기부터 하셔도 돼요.'
+      '괜찮아요. 고민을 말씀하셔도 되고, 무료 타로 뽑기부터 하셔도 돼요.'
     ];
     return out(prompts[(lunaFreeTurns - 1) % prompts.length], 'listen');
   }
