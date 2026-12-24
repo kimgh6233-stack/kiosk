@@ -3443,14 +3443,14 @@ html.kpCanvas body #kiosk{
    다음 곡을 버퍼링하며 끊겨서, ffmpeg로 3곡을 4초 크로스페이드로 이어 붙인
    **한 파일(src: bgm/lobby_bgm.mp3, 8분 35초)** 을 <audio loop> 하나로 재생한다.
    · 곡 전환 타이머·두 번째 오디오 play() 없음 → 곡 경계 끊김 원천 제거
-   · 평상시 볼륨 0.003(2026-12-15) / 안내 음성이 나오는 동안 0.0002 (평소의 약 7%, 끄지 않고 속삭이듯)
+   · 평상시 볼륨 0.00321(2026-12-24, 0.003에서 +7%) / 안내 음성이 나오는 동안 0.000214 (평소의 약 7%, 끄지 않고 속삭이듯)
    · iOS는 <audio>.volume이 무시될 수 있어 AudioContext + GainNode로 제어하고,
      못 쓰는 브라우저에서만 <audio>.volume 으로 대체한다(무음 사고 방지)
    · 첫 터치(pointerdown/touchstart/click)에서 ctx.resume()를 동기로 호출 — iOS 자동재생 정책
    · 켜기/끄기: 상단 오른쪽 날짜/시간을 1.5초 안에 세 번 터치, 선택은 localStorage에 기억 */
 var BGM=(function(){
  var SRC='./bgm/lobby_bgm.mp3';
- var LV_ON=0.003,LV_DUCK=0.0002,IN_S=0.25,OUT_S=0.6,RESTORE_MS=300;   /* 2026-12-15: 평상시 0.3%(0.003) · 안내 중 0.02%(0.0002) — 패드 볼륨 100% 기준 */
+ var LV_ON=0.00321,LV_DUCK=0.000214,IN_S=0.25,OUT_S=0.6,RESTORE_MS=300;   /* 2026-12-24: 평상시 0.321%(0.00321) · 안내 중 0.0214%(0.000214) — 12-15 값(0.003·0.0002)에서 각 +7% — 패드 볼륨 100% 기준 */
  var on=true,started=false,duckN=0,blocked=0,btn=null;
  var el=null,gn=null,ac=null,mg=null,ok=false,acFail=0,why='init';
  var trc=0,trt=1,mv=LV_ON,mtv=LV_ON,tick=0;
