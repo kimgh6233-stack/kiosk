@@ -3443,7 +3443,7 @@ html.kpCanvas body #kiosk{
    다음 곡을 버퍼링하며 끊겨서, ffmpeg로 3곡을 4초 크로스페이드로 이어 붙인
    **한 파일(src: bgm/lobby_bgm.mp3, 8분 35초)** 을 <audio loop> 하나로 재생한다.
    · 곡 전환 타이머·두 번째 오디오 play() 없음 → 곡 경계 끊김 원천 제거
-   · 평상시 볼륨 0.00321(2026-12-24, 0.003에서 +7%) / 안내 음성이 나오는 동안 0.000214 (평소의 약 7%, 끄지 않고 속삭이듯)
+   · 평상시 볼륨 0.009(2026-12-24, 0.9%) / 안내 음성이 나오는 동안 0.0006 (평소의 약 7%, 끄지 않고 속삭이듯)
    · iOS는 <audio>.volume이 무시될 수 있어 AudioContext + GainNode로 제어하고,
      못 쓰는 브라우저에서만 <audio>.volume 으로 대체한다(무음 사고 방지)
    · 첫 터치(pointerdown/touchstart/click)에서 ctx.resume()를 동기로 호출 — iOS 자동재생 정책
