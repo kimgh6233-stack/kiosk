@@ -2,7 +2,7 @@
    목적: 크롬이 '앱 설치 / 홈 화면에 추가' 배너를 띄우게 하는 최소 조건(fetch 핸들러) 충족.
    원칙: 항상 네트워크 우선(network-first). 이 키오스크는 자주 고치므로 구버전 캐시에
         갇히면 안 된다. 네트워크가 실패했을 때만 캐시로, 그것도 없으면 짧은 오프라인 응답. */
-const VER = '20261224-daepa2';
+const VER = '20261224-daepa3';
 const CACHE = 'kiosk-daepa-' + VER;
 
 self.addEventListener('install', (e) => {

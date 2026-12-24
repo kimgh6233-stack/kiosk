@@ -3782,7 +3782,8 @@ html body .hero #micBtn #bellTip{
 }
 </style>
 <style id="buildWatchCss">#kioskVer{position:fixed;left:6px;bottom:4px;font:600 11px/1 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;color:rgba(11,42,91,.28);pointer-events:none;z-index:3}</style>
-<!-- ══ 대파AI 은결(루나) · 제자리 안내 가이드 v2 (2026-12-24 복제본 전용)
+<!-- ══ 대파AI 은결(루나) · 제자리 안내 가이드 v3 (2026-12-24 복제본 전용)
+     · v3: 루나 주변 원형 빛(halo) 완전 제거 · 말풍선 글씨 확대(가상 캔버스 24/21/19px, 최소 19px)
      · 첫 화면(#idle) 왼쪽 파란 패널의 '오른쪽 빈 기둥'에 제자리 고정 — 돌아다니지 않음
      · 안내(결과) 화면(#result)에서도 빈 공간에 그대로 나타나 함께 봐 드림
      · 말풍선은 항상 루나 머리 '바로 위'에 놓고 꼬리가 머리를 가리킴
@@ -3793,39 +3794,37 @@ html body .hero #micBtn #bellTip{
 #lunaGuide,#lunaBubble{zoom:1!important}
 #result{position:relative}
 #lunaGuide{position:absolute;z-index:8;pointer-events:none}
-#lunaGuide .lg-halo{position:absolute;left:50%;bottom:-4%;width:165%;aspect-ratio:1/1;transform:translateX(-50%);border-radius:50%;background:radial-gradient(circle at 50% 58%,rgba(255,226,156,.55) 0%,rgba(255,226,156,.22) 32%,rgba(132,182,255,.20) 56%,rgba(132,182,255,0) 72%);animation:lgHalo 4.4s ease-in-out infinite;pointer-events:none}
-#lunaGuide .lg-shadow{position:absolute;left:50%;bottom:-1.5%;width:64%;height:11%;transform:translateX(-50%);border-radius:50%;background:radial-gradient(ellipse at center,rgba(4,12,48,.6) 0%,rgba(4,12,48,0) 70%);pointer-events:none}
+#lunaGuide .lg-shadow{position:absolute;left:50%;bottom:-1.2%;width:56%;height:8%;transform:translateX(-50%);border-radius:50%;background:radial-gradient(ellipse at center,rgba(4,12,48,.38) 0%,rgba(4,12,48,0) 70%);pointer-events:none}
 #lunaGuide .lg-breath{position:absolute;inset:0;transform-origin:50% 100%;animation:lgBreath 3.6s ease-in-out infinite;will-change:transform}
 #lunaGuide .lg-actor{position:absolute;inset:0;transform-origin:50% 100%}
 #lunaGuide .lg-actor.nod{animation:lgNod .74s cubic-bezier(.3,1.35,.5,1)}
-#lunaGuide .lg-face{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .85s ease;pointer-events:none;filter:drop-shadow(0 5px 9px rgba(3,12,48,.35))}
+#lunaGuide .lg-face{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .85s ease;pointer-events:none}
 #lunaGuide .lg-face.on{opacity:1}
-#lunaGuide .lg-spark{position:absolute;color:#ffe8a8;font-size:12px;line-height:1;text-shadow:0 0 8px rgba(255,220,130,.95);animation:lgTwinkle 3.2s ease-in-out infinite;pointer-events:none}
-#lunaGuide .lg-spark.s2{font-size:9px;animation-delay:1.5s}
+#lunaGuide .lg-spark{position:absolute;color:#e0a91e;font-size:13px;line-height:1;animation:lgTwinkle 3.2s ease-in-out infinite;pointer-events:none}
+#lunaGuide .lg-spark.s2{font-size:10px;animation-delay:1.5s}
 #lunaTap{position:absolute;left:15%;right:15%;top:5%;bottom:-1%;pointer-events:auto;background:none;border:0;padding:0;border-radius:44%;cursor:pointer;-webkit-tap-highlight-color:transparent}
 #lunaTap:active{background:rgba(255,255,255,.07)}
 @keyframes lgBreath{0%,100%{transform:scale(1,1)}50%{transform:scale(.993,1.022)}}
-@keyframes lgHalo{0%,100%{opacity:.6;transform:translateX(-50%) scale(.96)}50%{opacity:.95;transform:translateX(-50%) scale(1.05)}}
 @keyframes lgNod{0%{transform:translateY(0) rotate(0)}20%{transform:translateY(4%) rotate(-3.2deg) scale(1.03)}50%{transform:translateY(-3.5%) rotate(2.6deg) scale(1.025)}76%{transform:translateY(1.5%) rotate(-1deg)}100%{transform:translateY(0) rotate(0)}}
 @keyframes lgTwinkle{0%,100%{opacity:.2;transform:scale(.8) rotate(0)}50%{opacity:1;transform:scale(1.18) rotate(20deg)}}
-#lunaBubble{position:absolute;z-index:9;box-sizing:border-box;width:max-content;max-width:330px;padding:8px 13px 9px;border-radius:17px;background:linear-gradient(180deg,#ffffff 0%,#eef5ff 100%);border:1.5px solid #a9c4f7;box-shadow:0 10px 24px rgba(3,14,54,.38),0 0 0 3px rgba(255,255,255,.10);color:#0c2f8a;font:700 14px/1.36 Pretendard,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;letter-spacing:-.01em;text-align:left;word-break:keep-all;pointer-events:none;opacity:0;visibility:hidden;transform:translateY(7px) scale(.94);transform-origin:50% 100%;transition:opacity .26s ease,transform .3s cubic-bezier(.2,1.3,.4,1),visibility 0s linear .3s}
+#lunaBubble{position:absolute;z-index:9;box-sizing:border-box;width:max-content;max-width:520px;padding:12px 19px 13px;border-radius:22px;background:linear-gradient(180deg,#ffffff 0%,#eef5ff 100%);border:2px solid #a9c4f7;box-shadow:0 10px 24px rgba(3,14,54,.30);color:#0c2f8a;font:800 24px/1.34 Pretendard,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;letter-spacing:-.01em;text-align:left;word-break:keep-all;pointer-events:none;opacity:0;visibility:hidden;transform:translateY(7px) scale(.94);transform-origin:50% 100%;transition:opacity .26s ease,transform .3s cubic-bezier(.2,1.3,.4,1),visibility 0s linear .3s}
 #lunaBubble.on{opacity:1;visibility:visible;transform:translateY(0) scale(1);transition:opacity .22s ease,transform .28s cubic-bezier(.2,1.3,.4,1),visibility 0s}
-#lunaBubble .lb-who{display:block;font:800 10.5px/1.2 Pretendard,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:#147a62;letter-spacing:.02em;margin-bottom:2px}
+#lunaBubble .lb-who{display:block;font:800 15px/1.2 Pretendard,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:#147a62;letter-spacing:.02em;margin-bottom:3px}
 #lunaBubble .lb-txt{display:block}
-#lunaBubble.compact{font-size:13px;line-height:1.32;padding:6px 11px 7px}
-#lunaBubble.compact .lb-who{font-size:10px;margin-bottom:1px}
-#lunaBubble.tiny{font-size:12px;line-height:1.28;padding:5px 9px 6px}
+#lunaBubble.compact{font-size:21px;line-height:1.33;padding:10px 16px 11px}
+#lunaBubble.compact .lb-who{font-size:14px;margin-bottom:2px}
+#lunaBubble.tiny{font-size:19px;line-height:1.3;padding:7px 13px 8px}
 #lunaBubble.tiny .lb-who{display:none}
-#lunaBubble::after{content:"";position:absolute;right:var(--tail,30px);bottom:-8px;width:14px;height:14px;background:#eef5ff;border-right:1.5px solid #a9c4f7;border-bottom:1.5px solid #a9c4f7;border-radius:0 0 5px 0;transform:rotate(45deg)}
+#lunaBubble::after{content:"";position:absolute;right:var(--tail,30px);bottom:-9px;width:16px;height:16px;background:#eef5ff;border-right:2px solid #a9c4f7;border-bottom:2px solid #a9c4f7;border-radius:0 0 5px 0;transform:rotate(45deg)}
 /* 휴대폰 세로처럼 결과 화면에 빈 공간이 정말 없는 경우에만 쓰는 '별도 작은 도우미 슬롯' */
-#lunaDock{display:none;position:relative;height:150px;margin:2px 0 6px;border-radius:18px;overflow:hidden;background:radial-gradient(110% 60% at 80% 0%,rgba(255,255,255,.16) 0%,rgba(255,255,255,0) 60%),linear-gradient(165deg,#1660d0 0%,#0d4aae 50%,#0a3479 100%);border:1.5px solid rgba(210,180,120,.9);box-shadow:0 10px 24px rgba(6,26,66,.2)}
+#lunaDock{display:none;position:relative;height:196px;margin:2px 0 6px;border-radius:18px;overflow:hidden;background:linear-gradient(165deg,#1660d0 0%,#0d4aae 50%,#0a3479 100%);border:1.5px solid rgba(210,180,120,.9);box-shadow:0 10px 24px rgba(6,26,66,.2)}
 #lunaDock.on{display:block}
 #result:has(>#lunaDock.on){grid-template-rows:auto auto minmax(0,1fr) auto}
 #result:has(>#lunaDock.on)>.r-top{grid-row:1}
 #result:has(>#lunaDock.on)>#lunaDock{grid-row:2}
 #result:has(>#lunaDock.on)>.r-body{grid-row:3}
 #result:has(>#lunaDock.on)>.r-foot{grid-row:4}
-@media (prefers-reduced-motion:reduce){#lunaGuide .lg-breath,#lunaGuide .lg-halo,#lunaGuide .lg-spark,#lunaGuide .lg-actor.nod{animation:none!important}#lunaGuide .lg-face{transition:none!important}}
+@media (prefers-reduced-motion:reduce){#lunaGuide .lg-breath,#lunaGuide .lg-spark,#lunaGuide .lg-actor.nod{animation:none!important}#lunaGuide .lg-face{transition:none!important}}
 </style>
 <script id="lunaGuideJs">
 (function(){
@@ -3836,7 +3835,7 @@ var ASSETS='./assets/luna/', FACES=['idle','listen','happy','think','surprised']
 
 /* ── DOM: 제자리 루나 + 말풍선 ── */
 var box=document.createElement('div'); box.id='lunaGuide';
-box.innerHTML='<div class="lg-halo"></div><div class="lg-shadow"></div>'+
+box.innerHTML='<div class="lg-shadow"></div>'+
  '<div class="lg-breath"><div class="lg-actor">'+
  FACES.map(function(f){return '<img class="lg-face" data-face="'+f+'" src="'+ASSETS+f+'.webp" alt="" draggable="false">'}).join('')+
  '</div></div><span class="lg-spark s1">&#10022;</span><span class="lg-spark s2">&#10023;</span>'+
@@ -3853,9 +3852,9 @@ var faces=[].slice.call(box.querySelectorAll('.lg-face')), actor=box.querySelect
    스프라이트(고양이 귀 5종) 알파 경계 비율: 가로 0.709, 세로 0.8593, 아래 기준선 0.9277
    그림(아트) 박스 기준으로 충돌을 검사한다. */
 var ART_W=0.709, ART_H=0.8593, ART_BASE=0.9277, ART_HALF=0.3545;
-var MAXWS=[330,300,270,240,210,185,160,140,120,105,90,78,66,56,48];
+var MAXWS=[520,480,440,400,360,330,300,270,240,210,185,160,140,120,105,90,78,66,56,48];
 var CLS=['normal','compact','tiny'];
-var GAP=8, MARGIN=4, PAD=6;
+var GAP=8, MARGIN=3, PAD=6;
 var REF_IDLE='주차 등록은 여기를 눌러 주세요! 로비매니저님이 도와드려요.';
 var REF_RESULT='‘삼성증권 앱이 안 돼요’ 안내예요. 제가 옆에서 같이 볼게요!';
 
@@ -4010,6 +4009,7 @@ function solveFor(hostEl,refText,opts){
         var bub=tryBubble(cx,at-GAP,bm,free,X0,X1,Y0);
         if(!bub) continue;
         var score=S*1000 - bub.h*10 + bub.w*0.5 - (bub.cls==='compact'?20:bub.cls==='tiny'?40:0)
+          - (bub.w<220?12000:0)
           + (micCx!=null?(cx-micCx)*0.05:0) + (by-byMin)*0.02
           + (hostEl===resultSec?(cx*0.04+by*0.03):0);
         if(prev&&prev.S===S&&Math.abs(prev.cx-cx)<=3&&Math.abs(prev.baseY-by)<=3) score+=800;
@@ -4019,9 +4019,10 @@ function solveFor(hostEl,refText,opts){
     }
     return best;
   }
-  /* 첫 화면: 오른쪽 빈 기둥(벨 버튼 밖)을 먼저 찾는다. 어떤 크기라도 오른쪽이 되면 왼쪽은 보지 않음 */
+  /* 첫 화면: 오른쪽 빈 기둥(벨 버튼 밖)을 먼저 찾는다. 단, 세로 휴대폰의 좁은 기둥에 갇혀 말풍선이
+     한 글자씩 세로로 쌓이는 경우(폭 220px 미만)는 오른쪽 우선을 적용하지 않는다 */
   if(micCx!=null){
-    for(var i=0;i<sizes.length;i++){ var r=scan(sizes[i],true); if(r) return r; }
+    for(var i=0;i<sizes.length;i++){ var r=scan(sizes[i],true); if(r&&r.bw>=220) return r; }
   }
   for(var j=0;j<sizes.length;j++){ var a=scan(sizes[j],false); if(a) return a; }
   return null;
@@ -4071,16 +4072,13 @@ function placeBubble(text){
       if(res){ applyBubble(pl,mw,CLS[c],m.w,m.h,res.left,res.top); return; }
     }
   }
-  /* 그래도 안 들어가면 글자만 살짝 더 줄여서라도 머리 위에 */
+  /* 그래도 안 들어가면 최소 글씨(tiny 19px) 그대로 머리 위에 (그 이하로 줄이지 않음) */
   bubble.classList.add('tiny');
   var mw2=Math.min(pl.maxW,GEO.X1-GEO.X0);
   bubble.style.maxWidth=mw2+'px';
-  for(var f=11.5;f>=9.5;f-=1){
-    bubble.style.fontSize=f+'px';
-    var w=bubble.offsetWidth,h=bubble.offsetHeight;
-    var r2=fitBubbleRect(pl,w,h);
-    if(r2){ applyBubble(pl,mw2,'tiny',w,h,r2.left,r2.top); return; }
-  }
+  var w2=bubble.offsetWidth,h2=bubble.offsetHeight;
+  var r2=fitBubbleRect(pl,w2,h2);
+  if(r2){ applyBubble(pl,mw2,'tiny',w2,h2,r2.left,r2.top); return; }
   bubble.style.fontSize='';
   var m3=(bm[pl.maxW]&&bm[pl.maxW]['tiny'])||{w:Math.min(200,GEO.X1-GEO.X0),h:40};
   var w3=Math.min(m3.w,GEO.X1-GEO.X0), left3=Math.max(GEO.X0,Math.min(pl.cx-w3/2,GEO.X1-w3));
@@ -4104,6 +4102,7 @@ function say(text,face,ms){
   bubble.classList.add('on');
   if(face) setFace(face);
   placeBubble(text);
+  if(!GEO.place){ bubble.classList.remove('on'); return; }   /* 자리를 못 찾았으면 말풍선을 띄우지 않음 */
   lockUntil=Date.now()+ms+500;
   clearTimeout(hideT); hideT=setTimeout(function(){bubble.classList.remove('on')},ms);
 }
@@ -4159,9 +4158,9 @@ function resultSay(){
 }
 
 function mkSizes(mx,mn,st){ var a=[]; for(var s=Math.floor(mx);s>=mn;s-=st) a.push(s); return a; }
-function idleSizes(h){ return mkSizes(Math.min(190,h.clientWidth*0.5,h.clientHeight*0.5),56,4); }
+function idleSizes(h){ return mkSizes(Math.min(190,h.clientWidth*0.5,h.clientHeight*0.5),32,4); }
 function resultSizes(h){ return mkSizes(Math.min(175,h.clientWidth*0.3,h.clientHeight*0.45),38,4); }
-function dockSizes(h){ return mkSizes(Math.min(110,h.clientWidth*0.5,h.clientHeight*0.78),52,4); }
+function dockSizes(h){ return mkSizes(Math.min(118,h.clientWidth*0.5,h.clientHeight*0.62),52,4); }
 
 /* ── 메인 배치: 여러 번 불려도 같은 자리(이동 0px) ── */
 function layout(){
@@ -4174,7 +4173,8 @@ function layout(){
       if(host!==hero||box.parentNode!==hero){ host=hero; hero.appendChild(box); hero.appendChild(bubble); }
       box.style.visibility='';
       var pl=solveFor(hero,REF_IDLE,{sizes:idleSizes(hero)});
-      if(pl){ applyPlace(pl); GEO.host=hero; placeBubble(txtEl.textContent||''); }
+      if(pl){ box.style.visibility=''; applyPlace(pl); GEO.host=hero; placeBubble(txtEl.textContent||''); }
+      else { GEO.place=null; box.style.visibility='hidden'; bubble.classList.remove('on'); }
     }else{
       var pl2=null, now=Date.now();
       if(now-lastOverlayFail>320){
@@ -4299,7 +4299,7 @@ window.__lunaGuide={layout:layout,schedule:scheduleLayout,react:react,geo:functi
    · 안내 음성 중 / 관리자·호출판·입력창이 열려 있을 때 / 1분 안에 터치가 있었을 때는 하지 않는다
    · 새로 고침은 10분에 1번까지만(반복 방지) */
 (function(){
-  var BUILD=window.__kioskBuild||"20261224-daepa2",boot=null,lastCheck=Date.now(),lastTouch=Date.now();
+  var BUILD=window.__kioskBuild||"20261224-daepa3",boot=null,lastCheck=Date.now(),lastTouch=Date.now();
   window.__kioskBuild=BUILD;
   function tag(){try{var d=document.getElementById('kioskVer');if(!d){d=document.createElement('div');d.id='kioskVer';document.body.appendChild(d)}d.textContent=BUILD}catch(e){}}
   function idleOk(){
