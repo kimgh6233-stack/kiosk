@@ -1,0 +1,180 @@
+<!-- ══ 대파AI 은결(루나) · 제자리 안내 가이드 (2026-12-24 복제본 전용 추가) ══
+     · 화면 빈 공간(왼쪽 파란 패널의 마이크 오른쪽 여백)에 제자리 고정 — 돌아다니지 않음
+     · 살아있는 연출: 숨쉬기 + 표정 크로스페이드(미소↔경청↔생각↔반가움) + 후광·반짝임 2개
+     · 톡 터치/주요 버튼을 누르면 제자리에서 끄덕 + 짧은 말풍선 안내 -->
+<style id="lunaGuideCss">
+#lunaGuide,#lunaBubble{zoom:1!important}
+#lunaGuide{position:absolute;z-index:6;pointer-events:none}
+#lunaGuide .lg-halo{position:absolute;left:50%;bottom:-4%;width:165%;aspect-ratio:1/1;transform:translateX(-50%);border-radius:50%;background:radial-gradient(circle at 50% 58%,rgba(255,226,156,.55) 0%,rgba(255,226,156,.22) 32%,rgba(132,182,255,.20) 56%,rgba(132,182,255,0) 72%);animation:lgHalo 4.4s ease-in-out infinite;pointer-events:none}
+#lunaGuide .lg-shadow{position:absolute;left:50%;bottom:-1.5%;width:64%;height:11%;transform:translateX(-50%);border-radius:50%;background:radial-gradient(ellipse at center,rgba(4,12,48,.6) 0%,rgba(4,12,48,0) 70%);pointer-events:none}
+#lunaGuide .lg-breath{position:absolute;inset:0;transform-origin:50% 100%;animation:lgBreath 3.6s ease-in-out infinite;will-change:transform}
+#lunaGuide .lg-actor{position:absolute;inset:0;transform-origin:50% 100%}
+#lunaGuide .lg-actor.nod{animation:lgNod .74s cubic-bezier(.3,1.35,.5,1)}
+#lunaGuide .lg-face{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .85s ease;pointer-events:none;filter:drop-shadow(0 5px 9px rgba(3,12,48,.35))}
+#lunaGuide .lg-face.on{opacity:1}
+#lunaGuide .lg-spark{position:absolute;color:#ffe8a8;font-size:12px;line-height:1;text-shadow:0 0 8px rgba(255,220,130,.95);animation:lgTwinkle 3.2s ease-in-out infinite;pointer-events:none}
+#lunaGuide .lg-spark.s2{font-size:9px;animation-delay:1.5s}
+#lunaTap{position:absolute;left:15%;right:15%;top:5%;bottom:-1%;pointer-events:auto;background:none;border:0;padding:0;border-radius:44%;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#lunaTap:active{background:rgba(255,255,255,.07)}
+@keyframes lgBreath{0%,100%{transform:scale(1,1)}50%{transform:scale(.993,1.022)}}
+@keyframes lgHalo{0%,100%{opacity:.6;transform:translateX(-50%) scale(.96)}50%{opacity:.95;transform:translateX(-50%) scale(1.05)}}
+@keyframes lgNod{0%{transform:translateY(0) rotate(0)}20%{transform:translateY(4%) rotate(-3.2deg) scale(1.03)}50%{transform:translateY(-3.5%) rotate(2.6deg) scale(1.025)}76%{transform:translateY(1.5%) rotate(-1deg)}100%{transform:translateY(0) rotate(0)}}
+@keyframes lgTwinkle{0%,100%{opacity:.2;transform:scale(.8) rotate(0)}50%{opacity:1;transform:scale(1.18) rotate(20deg)}}
+#lunaBubble{position:absolute;z-index:7;box-sizing:border-box;width:max-content;max-width:330px;padding:8px 13px 9px;border-radius:17px;background:linear-gradient(180deg,#ffffff 0%,#eef5ff 100%);border:1.5px solid #a9c4f7;box-shadow:0 10px 24px rgba(3,14,54,.38),0 0 0 3px rgba(255,255,255,.10);color:#0c2f8a;font:700 14px/1.36 Pretendard,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;letter-spacing:-.01em;text-align:left;word-break:keep-all;pointer-events:none;opacity:0;visibility:hidden;transform:translateY(7px) scale(.94);transform-origin:88% 100%;transition:opacity .26s ease,transform .3s cubic-bezier(.2,1.3,.4,1),visibility 0s linear .3s}
+#lunaBubble.on{opacity:1;visibility:visible;transform:translateY(0) scale(1);transition:opacity .22s ease,transform .28s cubic-bezier(.2,1.3,.4,1),visibility 0s}
+#lunaBubble .lb-who{display:block;font:800 10.5px/1.2 Pretendard,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:#147a62;letter-spacing:.02em;margin-bottom:2px}
+#lunaBubble .lb-txt{display:block}
+#lunaBubble.compact{font-size:13px;line-height:1.32;padding:6px 11px 7px}
+#lunaBubble.compact .lb-who{font-size:10px;margin-bottom:1px}
+#lunaBubble.tiny{font-size:12px;line-height:1.28;padding:5px 9px 6px}
+#lunaBubble.tiny .lb-who{display:none}
+#lunaBubble::after{content:"";position:absolute;right:var(--tail,30px);bottom:-8px;width:14px;height:14px;background:#eef5ff;border-right:1.5px solid #a9c4f7;border-bottom:1.5px solid #a9c4f7;border-radius:0 0 5px 0;transform:rotate(45deg)}
+@media (prefers-reduced-motion:reduce){#lunaGuide .lg-breath,#lunaGuide .lg-halo,#lunaGuide .lg-spark,#lunaGuide .lg-actor.nod{animation:none!important}#lunaGuide .lg-face{transition:none!important}}
+</style>
+<script id="lunaGuideJs">
+(function(){
+'use strict';
+var hero=document.querySelector('#idle .hero'); if(!hero) return;
+var ASSETS='./assets/luna/', FACES=['idle','listen','happy','think','surprised'];
+
+/* ── DOM: 제자리 루나 + 말풍선 ── */
+var box=document.createElement('div'); box.id='lunaGuide';
+box.innerHTML='<div class="lg-halo"></div><div class="lg-shadow"></div>'+
+ '<div class="lg-breath"><div class="lg-actor">'+
+ FACES.map(function(f){return '<img class="lg-face" data-face="'+f+'" src="'+ASSETS+f+'.webp" alt="" draggable="false">'}).join('')+
+ '</div></div><span class="lg-spark s1">&#10022;</span><span class="lg-spark s2">&#10023;</span>'+
+ '<button id="lunaTap" type="button" aria-label="대파AI 은결 루나에게 도움말 듣기"></button>';
+hero.appendChild(box);
+var bubble=document.createElement('div'); bubble.id='lunaBubble'; bubble.setAttribute('role','status'); bubble.setAttribute('aria-live','polite');
+bubble.innerHTML='<span class="lb-who">대파AI 은결 · 루나</span><span class="lb-txt"></span>';
+hero.appendChild(bubble);
+var faces=[].slice.call(box.querySelectorAll('.lg-face')), actor=box.querySelector('.lg-actor'),
+    spark1=box.querySelector('.lg-spark.s1'), spark2=box.querySelector('.lg-spark.s2'), tap=box.querySelector('#lunaTap');
+
+/* ── 배치: 마이크 오른쪽 빈 공간에 제자리 고정 (레이아웃이 변할 때만 다시 계산) ── */
+var GEO={bandBot:0,bandH:0,bandR:0,bandL:0,hb:null,centerX:0,S:0,L:0,T:0,col:false,artTop:0};
+function rect(el){var b=el.getBoundingClientRect();return{l:b.left,t:b.top,r:b.right,b:b.bottom,w:b.width,h:b.height}}
+function layout(){
+  var hb=rect(hero); if(hb.w<60||hb.h<60) return;
+  var mic=hero.querySelector('#micBtn'), hl=hero.querySelector('#headline'), tip=hero.querySelector('#bellTip'), lbl=hero.querySelector('#micLbl');
+  var mr=mic?rect(mic):null, hr2=hl?rect(hl):null, tr=tip?rect(tip):null, lr=lbl?rect(lbl):null;
+  var x0=Math.max(mr?mr.r:hb.l, tr?tr.r:hb.l, hb.l+10)+8;
+  var x1=hb.r-8;
+  var y0=(hr2?hr2.b:hb.t)+6;
+  var y1=Math.min((lr?lr.t:hb.b)-6, hb.b-8);
+  var safeW=Math.max(36,x1-x0), safeH=Math.max(60,y1-y0);
+  /* 스프라이트 실제 그림 비율: 가로 0.715, 세로 0.86, 아래 기준선 0.9277 */
+  var S=Math.round(Math.max(64,Math.min(safeW/0.715, safeH/0.86)));
+  var L=Math.round((x0+x1)/2-S/2), T=Math.round(y1-0.9277*S);
+  if(GEO.L!==L||GEO.T!==T||GEO.S!==S){
+    GEO.S=S; GEO.L=L; GEO.T=T;
+    box.style.left=(L-hb.l)+'px'; box.style.top=(T-hb.t)+'px'; box.style.width=S+'px'; box.style.height=S+'px';
+    spark1.style.left=(S*0.04)+'px'; spark1.style.top=(S*0.12)+'px';
+    spark2.style.left=(S*0.86)+'px'; spark2.style.top=(S*0.46)+'px';
+  }
+  /* 말풍선 자리: 기본은 제목과 마이크 사이 빈 띠.
+     폰처럼 그 띠 안에 '클릭하세요' 배지(bellTip)가 들어 있으면, 루나 머리 위 세로 여백에 세워 놓는다. */
+  var bandTop=(hr2?hr2.b:hb.t)+4, bandBot=(mr?mr.t:hb.b)-4;
+  GEO.hb=hb; GEO.centerX=(x0+x1)/2; GEO.artTop=T+0.0684*S;
+  var col=!!(tr && tr.b>bandTop && tr.t<bandBot && tr.l<(hb.r-14-20));
+  GEO.col=col;
+  if(!col){
+    GEO.bandBot=bandBot; GEO.bandH=Math.max(40,bandBot-bandTop); GEO.bandR=hb.r-14; GEO.bandL=hb.l+14;
+    bubble.style.maxWidth=Math.max(170,Math.min(330,GEO.bandR-GEO.bandL))+'px';
+    bubble.style.right=(hb.r-GEO.bandR)+'px';
+  } else {
+    var colR=hb.r-8, colL=Math.max(hb.l+10,x0-6);
+    GEO.bandR=colR; GEO.bandL=colL; GEO.bandBot=GEO.artTop-8; GEO.bandH=Math.max(60,(GEO.artTop-8)-bandTop);
+    bubble.style.maxWidth=Math.max(110,Math.min(150,colR-colL))+'px';
+    bubble.style.right=(hb.r-colR)+'px';
+  }
+  bubble.style.bottom=(hb.b-GEO.bandBot)+'px'; bubble.style.top='auto';
+  fitBubble();
+}
+function fitBubble(){
+  if(!GEO.bandH) return;
+  bubble.classList.toggle('col',!!GEO.col);
+  bubble.classList.remove('compact','tiny');
+  if(GEO.col||bubble.offsetHeight>GEO.bandH) bubble.classList.add('compact');
+  if(bubble.offsetHeight>GEO.bandH) bubble.classList.add('tiny');
+  /* 꼬리 위치: 루나 머리 위를 가리키게 */
+  var bw=bubble.offsetWidth||220;
+  var tr=Math.round(GEO.bandR-GEO.centerX-7); tr=Math.max(14,Math.min(bw-26,tr));
+  bubble.style.setProperty('--tail',tr+'px');
+}
+var lastRO=0;
+function ro(){var n=Date.now(); if(n-lastRO<180) return; lastRO=n; layout();}
+addEventListener('resize',function(){requestAnimationFrame(layout)});
+addEventListener('orientationchange',function(){setTimeout(layout,260)});
+if(window.ResizeObserver){try{new ResizeObserver(ro).observe(hero)}catch(e){}}
+
+/* ── 표정 크로스페이드 + 숨쉬기 + 끄덕 ── */
+var curFace='', lockUntil=0, step=0, hideT=0, nodT=0, tapIdx=0;
+var SEQ=['idle','listen','happy','idle','think','listen','happy','think'];
+function setFace(name){
+  if(curFace===name) return; curFace=name;
+  faces.forEach(function(el){el.classList.toggle('on',el.dataset.face===name)});
+}
+function nod(){
+  actor.classList.remove('nod'); void actor.offsetWidth; actor.classList.add('nod');
+  clearTimeout(nodT); nodT=setTimeout(function(){actor.classList.remove('nod')},780);
+}
+function say(text,face,ms){
+  ms=ms||3400;
+  bubble.querySelector('.lb-txt').textContent=text;
+  fitBubble();
+  bubble.classList.add('on');
+  if(face) setFace(face);
+  lockUntil=Date.now()+ms+500;
+  clearTimeout(hideT); hideT=setTimeout(function(){bubble.classList.remove('on')},ms);
+}
+function react(face,text,ms){
+  nod(); if(face) setFace(face);
+  if(text) say(text,face,ms); else lockUntil=Date.now()+(ms||1500);
+}
+setFace('idle');
+setInterval(function(){ if(Date.now()<lockUntil||document.hidden) return; step=(step+1)%SEQ.length; setFace(SEQ[step]); },3000);
+document.addEventListener('visibilitychange',function(){ if(!document.hidden){ layout(); setTimeout(layout,300); } });
+
+/* ── 톡 터치: 루나가 제자리에서 반갑게 끄덕 + 짧은 안내 ── */
+var TAPS=[
+ ['happy','네, 부르셨어요! 궁금하신 업무를 눌러 주세요.'],
+ ['happy','도움이 필요하시면 언제든 저를 눌러 주세요.'],
+ ['listen','주차 등록은 로비매니저님이 도와드려요!'],
+ ['listen','창구 업무는 번호표를 뽑고 기다려 주시면 돼요.'],
+ ['happy','mPOP 앱 사용법도 화면에서 바로 알려 드려요!'],
+ ['listen','화장실·카페·다른 은행은 기타 문의에 있어요.']
+];
+tap.addEventListener('click',function(e){ e.preventDefault(); e.stopPropagation(); var t=TAPS[tapIdx++%TAPS.length]; react(t[0],t[1],3600); });
+
+/* ── 키오스크 주요 버튼 연동 (분류 타일·뒤로/처음으로·글씨 크게) ── */
+document.addEventListener('click',function(e){
+  var t=e.target&&e.target.closest?e.target.closest('#tiles .tile'):null; if(!t) return;
+  var cat=t.getAttribute('data-cat');
+  if(cat){
+    var k=+cat;
+    if(k===1) react('happy','mPOP 앱 사용법, 여기서 바로 알려 드릴게요!',3400);
+    else if(k===2) react('listen','창구 업무는 번호표를 뽑고 기다려 주세요. 먼저 확인해 보세요!',3800);
+    else if(k===3) react('happy','주차 등록은 여기를 눌러 주세요! 로비매니저님이 도와드려요.',3800);
+    else if(k===4) react('listen','화장실·카페·다른 은행도 여기서 찾아보세요!',3400);
+    return;
+  }
+  var b=t.querySelector('b'), nm=b?b.textContent.trim():'';
+  if(/주차/.test(nm)) react('happy','주차 등록은 로비매니저님이 직접 도와드려요!',3000);
+  else if(/PB|상담/.test(nm)) react('happy','PB 상담은 로비매니저님께 말씀해 주세요!',3000);
+  else if(/운영시간/.test(nm)) react('listen','운영시간은 여기서 바로 확인하실 수 있어요!',3000);
+  else react('listen','',1600);
+},true);
+var rHome=document.getElementById('rHome');
+if(rHome) rHome.addEventListener('click',function(){ setTimeout(function(){ react('happy','어서 오세요! 궁금하신 업무를 눌러 주세요.',3400); },180); });
+var bigBtn=document.getElementById('bigBtn');
+if(bigBtn) bigBtn.addEventListener('click',function(){ setTimeout(function(){ react('happy','글씨가 더 커졌어요. 편하게 보세요!',3000); },160); });
+
+/* ── 첫 인사 + 배치 마무리(폰트 로드 뒤 한 번 더) ── */
+layout();
+setTimeout(layout,500); setTimeout(layout,1600);
+try{ if(document.fonts&&document.fonts.ready) document.fonts.ready.then(function(){ layout(); }); }catch(e){}
+setTimeout(function(){ if(!document.hidden) react('happy','안녕하세요! 궁금하신 업무를 눌러 주세요.',4000); },1000);
+window.__lunaGuide={layout:layout,react:react,geo:function(){return GEO},box:box,bubble:bubble,say:say};
+})();
+</script>
