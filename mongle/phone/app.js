@@ -8463,7 +8463,8 @@ document.addEventListener('pointerdown', (e) => {
     }
     return;
   }
-  if (e.target.closest('#settings, #ask, .top, #bubble-actions, #folder-overlay, #page-overlay, #onboarding, #guide-pill')) return;
+  // v241: #quick-actions(홈센터·설정·교통·날씨·검색 등 빠른 기능 줄)도 홈 아이콘 터치로 가로채지 않는다.
+  if (e.target.closest('#settings, #ask, #quick-actions, .top, #bubble-actions, #folder-overlay, #page-overlay, #onboarding, #guide-pill')) return;
   // 입력창 밖을 누르면 입력창과 키보드를 닫는다 (은리 두 번 누르기는 따로 처리)
   if (!e.target.closest('#pet') && (document.body.classList.contains('typing') || document.body.classList.contains('show-ask'))) closeKeyboard();
   // 기기 틀 안: 아이콘을 누르면 은리가 가서 톡 누르는 모습만 보여 준다(실제 앱은 열지 않음).
