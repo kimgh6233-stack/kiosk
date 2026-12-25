@@ -1,7 +1,7 @@
 {
-  "versionCode": 155,
-  "versionName": "5.15",
-  "notes": "동치미 5.15: 머리 위 이름표가 몸을 따라붙고, 하단 독·검색 띠를 피해 다녀요. 마지막 설치 화면에서 설치를 한 번 눌러 주세요.",
+  "versionCode": 156,
+  "versionName": "5.16",
+  "notes": "동치미 5.16: 말풍선·텍스트 입력 카드가 열려도 바로가기 알약이 숨지 않고 겹치지 않게 비켜서 보여요. 마지막 설치 화면에서 설치를 한 번 눌러 주세요.",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "c5e86982af98e6b8537adb40fbbc49f825c9de3cd7c979072498c7de0993b33b"
+  "sha256": "f94fce34375711f831c116f6d706eb60843358e58a3733f17f8f77e23958f01f"
 }
