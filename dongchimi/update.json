@@ -1,7 +1,7 @@
 {
-  "versionCode": 154,
-  "versionName": "5.14",
-  "notes": "동치미 5.14: 입력 카드를 작게 줄이고 홈센터(설정) 표기를 분명하게 했어요. 마지막 설치 화면에서 설치를 한 번 눌러 주세요.",
+  "versionCode": 155,
+  "versionName": "5.15",
+  "notes": "동치미 5.15: 머리 위 이름표가 몸을 따라붙고, 하단 독·검색 띠를 피해 다녀요. 마지막 설치 화면에서 설치를 한 번 눌러 주세요.",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "e1e83fc16eeb5f32c8da50597de3faf8cbe0449d83d9ec086c8cd438c45fd131"
+  "sha256": "c5e86982af98e6b8537adb40fbbc49f825c9de3cd7c979072498c7de0993b33b"
 }
