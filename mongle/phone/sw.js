@@ -1,3 +1,4 @@
+// v242: 홈센터 닫기 버튼 가림 수정(제목 줄 sticky·배지 숨김·닫기 48px, fix242). 캐시 목록에 242 추가.
 // v241: 홈센터·설정 버튼 안 열림 수정(키보드 올라온 상태에서 pointerdown으로 바로 열기·설정창 z-index 130·뒤따르는 click 삼킴, fix241). 캐시 목록에 241 추가.
 // v239: 유결 문워크(sideLeft 거울) 수정·알약 정중앙 고정·시작 정중앙·머리 위 말풍선 정중앙(fix239·app.js). 캐시 목록에 239 추가.
 // v238: 실기기 제보 알약·말풍선·접근성 버튼·이름표 겹침 수정(fix238). 캐시 목록에 238 추가.
@@ -26,15 +27,15 @@
 // 동치미 오프라인 껍데기: 새 파일이 있으면 먼저 받고, 인터넷이 없을 때만 저장된 화면을 쓴다.
 // v164: 루나는 네 발로 걷고 뛰며 발이 교차하고, 도착하면 두 발로 서서 안내한다. v162: 사진·시계 아이콘 깨짐·겹침을 고치고 터치 이동을 빠르게 했다. v161: 설정에서 바탕화면 영상 가져오기를 맨 위로 올렸다. v160: 공개 화면에서는 실제 앱 로고·이름을 가리고, 개인폰 홈 화면에서 직접 넣은 배경에서만 앱·이름이 보인다. v159: 실제 앱 로고·이름·글자 타일 없이 우리 타일만 보인다. v158: 앱 보관함을 다시 만들되 다른 회사 앱 로고와 이름은 보여 주지 않는다. v157: 아래 독 폴더 속 다른 회사 앱 로고를 우리 그림으로 바꾸고 사진 속 독 폴더 그림도 지웠다. v155: 폴더 열러 가는 속도를 거리별로 빠르게 했다. v154: 기본 폴더·아이콘과 다운로드 받는 창을 넣었다. 링크 미리보기 이미지는 512px 분홍 토끼 후드 동치미 캐릭터다. v152: 앱 안 배경 영상(bg-video-data.js)을 껍데기에 넣었다. 홈 화면 아이콘은 실제 동치미 캐릭터 PNG 파일(icon-180.png·icon-512.png)을 쓴다.
 // 없는 파일 주소를 서비스 워커가 만들어 주면 아이폰이 홈 화면 추가 때 가져가지 못해 남색 '동' 글자로 떨어진다.
-const CACHE = 'dongchimi-v241';
+const CACHE = 'dongchimi-v242';
 // v165: 실제로 불러오는 버전 주소만 미리 받는다. 안 쓰는 버전의 큰 그림 파일을 또 받으면 시작이 늦어진다.
-const SHELL = ['./', './index.html', './app.css?v=241', './app.js?v=241', './fix193.js?v=241', './fix194.js?v=241', './fix195.js?v=241', './fix196.js?v=241', './fix197.js?v=241', './fix198.js?v=241', './fix199.js?v=241', './fix200.js?v=241', './fix201.js?v=241', './fix202.js?v=241', './fix203.js?v=241', './fix204.js?v=241', './fix205.js?v=241', './daepa-factory-base.js?v=241', './fix207.js?v=241', './fix210.js?v=241', './fix215.js?v=241', './fix216.js?v=241', './fix227.js?v=241', './fix219.js?v=241', './fix220.js?v=241', './fix224.js?v=241', './fix225.js?v=241', './fix229.js?v=241', './fix235.js?v=241', './fix236.js?v=241', './fix237.js?v=241', './fix238.js?v=241', './fix239.js?v=241', './fix240.js?v=241', './fix241.js?v=241', './daepa-accessibility.js?v=241', './commands.js?v=155', './icons.js?v=97', './scan.js?v=162', './manifest.webmanifest?v=164', './icon-180.png', './icon-512.png', './faces3d.js?v=241', './bg-video-data.js?v=164', './quad.js?v=241', './yugyeol/front.webp?v=241', './yugyeol/front_left.webp?v=241', './yugyeol/left.webp?v=241', './yugyeol/back_left.webp?v=241', './yugyeol/back.webp?v=241', './yugyeol/back_right.webp?v=241', './yugyeol/right.webp?v=241', './yugyeol/front_right.webp?v=241', './yugyeol/idle.webp?v=241', './yugyeol/happy.webp?v=241', './yugyeol/listen.webp?v=241', './yugyeol/think.webp?v=241', './yugyeol/sad.webp?v=241', './yugyeol/surprised.webp?v=241', './yugyeol/sleepy.webp?v=241', './yugyeol/yawn.webp?v=241'];
+const SHELL = ['./', './index.html', './app.css?v=242', './app.js?v=242', './fix193.js?v=242', './fix194.js?v=242', './fix195.js?v=242', './fix196.js?v=242', './fix197.js?v=242', './fix198.js?v=242', './fix199.js?v=242', './fix200.js?v=242', './fix201.js?v=242', './fix202.js?v=242', './fix203.js?v=242', './fix204.js?v=242', './fix205.js?v=242', './daepa-factory-base.js?v=242', './fix207.js?v=242', './fix210.js?v=242', './fix215.js?v=242', './fix216.js?v=242', './fix227.js?v=242', './fix219.js?v=242', './fix220.js?v=242', './fix224.js?v=242', './fix225.js?v=242', './fix229.js?v=242', './fix235.js?v=242', './fix236.js?v=242', './fix237.js?v=242', './fix238.js?v=242', './fix239.js?v=242', './fix240.js?v=242', './fix241.js?v=242', './fix242.js?v=242', './daepa-accessibility.js?v=242', './commands.js?v=155', './icons.js?v=97', './scan.js?v=162', './manifest.webmanifest?v=164', './icon-180.png', './icon-512.png', './faces3d.js?v=242', './bg-video-data.js?v=164', './quad.js?v=242', './yugyeol/front.webp?v=242', './yugyeol/front_left.webp?v=242', './yugyeol/left.webp?v=242', './yugyeol/back_left.webp?v=242', './yugyeol/back.webp?v=242', './yugyeol/back_right.webp?v=242', './yugyeol/right.webp?v=242', './yugyeol/front_right.webp?v=242', './yugyeol/idle.webp?v=242', './yugyeol/happy.webp?v=242', './yugyeol/listen.webp?v=242', './yugyeol/think.webp?v=242', './yugyeol/sad.webp?v=242', './yugyeol/surprised.webp?v=242', './yugyeol/sleepy.webp?v=242', './yugyeol/yawn.webp?v=242'];
 
 self.addEventListener('install', (event) => {
   // 설치 때 HTTP 캐시에 남은 옛 index/app.js를 새 캐시에 넣지 않게 reload로 받는다.
   // v181: 핵심 파일(index·app.js·app.css)을 못 받으면 새 워커를 켜지 않는다.
   // 반쯤 받은 캐시로 옛 캐시를 지우면 오프라인에서 옛 화면도 새 화면도 못 연다.
-  const critical = ['./index.html', './app.css?v=241', './app.js?v=241'];
+  const critical = ['./index.html', './app.css?v=242', './app.js?v=242'];
   event.waitUntil(caches.open(CACHE).then(async (cache) => {
     await Promise.all(critical.map((path) => cache.add(new Request(path, { cache: 'reload' }))));
     await Promise.allSettled(SHELL.filter((path) => !critical.includes(path)).map((path) => cache.add(new Request(path, { cache: 'reload' }))));
@@ -57,7 +58,7 @@ self.addEventListener('fetch', (event) => {
   // 매번 네트워크로 다시 받지 않고 저장된 것을 바로 쓴다. 예전에는 열 때마다
   // 큰 파일을 전부 다시 받아 시작과 움직임이 끊겼다. 문서는 아래에서 항상 새로 확인한다.
   const ver = url.searchParams.get('v');
-  if (!isDoc && url.origin === self.location.origin && ['241', '240', '239', '238', '237', '236', '235', '233', '232', '231', '230', '229', '228', '227', '226', '225', '224', '223', '222', '221', '220', '219', '218', '217', '216', '215', '214', '213', '212', '211', '210', '209', '208', '207', '206', '205', '204', '203', '202', '200', '201', '200', '199', '198','197', '196', '195', '194', '193', '192', '191', '190', '189', '188', '187', '186', '185', '184', '182', '181', '167', '165', '164', '162', '161', '160', '159', '158', '157', '156', '155', '152', '150', '97'].includes(ver)
+  if (!isDoc && url.origin === self.location.origin && ['242', '241', '240', '239', '238', '237', '236', '235', '233', '232', '231', '230', '229', '228', '227', '226', '225', '224', '223', '222', '221', '220', '219', '218', '217', '216', '215', '214', '213', '212', '211', '210', '209', '208', '207', '206', '205', '204', '203', '202', '200', '201', '200', '199', '198','197', '196', '195', '194', '193', '192', '191', '190', '189', '188', '187', '186', '185', '184', '182', '181', '167', '165', '164', '162', '161', '160', '159', '158', '157', '156', '155', '152', '150', '97'].includes(ver)
       && !url.searchParams.has('t') && !url.searchParams.has('check')) {
     event.respondWith(caches.match(event.request).then((hit) => hit || fetch(event.request).then((response) => {
       if (response && response.ok) {
