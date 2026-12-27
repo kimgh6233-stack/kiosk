@@ -1,7 +1,7 @@
 {
-  "versionCode": 157,
-  "versionName": "5.17",
-  "notes": "동치미 5.17: 키보드가 늦게 올라와도 텍스트 카드와 알약이 겹치지 않게 다시 맞추고, 말풍선 첫 화면 겹침을 줄였어요. 마지막 설치 화면에서 설치를 한 번 눌러 주세요.",
+  "versionCode": 158,
+  "versionName": "5.18",
+  "notes": "동치미 5.18: 화면 읽기 전용 1단계를 넣었어요. 버튼 이름만 읽어 말풍선으로 알려 주고, 버튼은 누르지 않아요. 마지막 설치 화면에서 설치를 한 번 눌러 주세요.",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "a96a6990494c0e088f9cf7cf75c8822bca62d14075115d5efb194e8113fa0cea"
+  "sha256": "ef5c6ceca2ea75e84dcf5b19eae8cc2ce9831f2dc54906e07bf00596d12ddecc"
 }
