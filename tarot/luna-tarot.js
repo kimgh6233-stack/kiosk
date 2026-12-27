@@ -326,8 +326,14 @@
     /* 2026-12-27 모바일 도크 컴팩트(128x132, 몸 104px) + 말풍선은 알약 자리 아래쪽 1줄(말할 때만 알약 대신) — 카드·안내문구·버튼과 겹침 0 */
     '@media(max-width:759px){#luna-guide.lg-dock{width:128px!important;height:132px!important;right:6px!important}#luna-guide.lg-dock .lg-pet img{width:104px!important;height:102px!important;margin-left:-52px!important;bottom:30px!important}#luna-guide.lg-dock .lg-shadow{bottom:36px!important;width:70px!important;margin-left:-35px!important}#luna-guide.lg-dock .lg-gait{width:94px!important;height:94px!important;margin-left:-47px!important;bottom:34px!important}#luna-guide.lg-dock .lg-bubble{left:auto!important;right:-2px!important;bottom:-4px!important;transform:none!important;max-width:calc(100vw - 24px)!important;font-size:11px!important;line-height:1.3!important;padding:5px 10px!important;border-radius:999px!important;white-space:nowrap!important;display:block!important;overflow:hidden!important;text-overflow:ellipsis!important}#luna-guide.lg-dock .lg-tail{display:none!important}}',
     '#luna-guide.lg-dock.lg-say .lg-pill{opacity:0!important;visibility:hidden!important;pointer-events:none!important}',
-    '#luna-guide.lg-dock.lg-dock-away{opacity:0!important;visibility:hidden!important}',
-    '#luna-guide.lg-dock.lg-dock-away *{pointer-events:none!important}',
+    /* 2026-12-28 luna-fix4 (IMG_1719): 스크롤 중간에 글이나 카드·패널과 겹치는 구간에서는 사라지지 않고
+       우하단 56~64px 미니 루나(lg-dock-mini)로 상주합니다. 말풍선·알약은 접히고 몸만 남습니다. */
+    '#luna-guide.lg-dock.lg-dock-mini{width:72px!important;height:76px!important;right:10px!important;opacity:1!important;visibility:visible!important}',
+    '#luna-guide.lg-dock.lg-dock-mini .lg-pet{left:50%!important;width:72px!important;height:100%!important;margin-left:-36px!important;bottom:0!important}',
+    '#luna-guide.lg-dock.lg-dock-mini .lg-pet img{left:50%!important;width:76px!important;height:76px!important;margin-left:-38px!important;bottom:0!important}',
+    '#luna-guide.lg-dock.lg-dock-mini .lg-gait{width:56px!important;height:56px!important;margin-left:-28px!important;bottom:4px!important}',
+    '#luna-guide.lg-dock.lg-dock-mini .lg-shadow{width:40px!important;height:9px!important;margin-left:-20px!important;bottom:1px!important}',
+    '#luna-guide.lg-dock.lg-dock-mini .lg-bubble,#luna-guide.lg-dock.lg-dock-mini .lg-tail,#luna-guide.lg-dock.lg-dock-mini .lg-pill,#luna-guide.lg-dock.lg-dock-mini .lg-zz,#luna-guide.lg-dock.lg-dock-mini .lg-meal,#luna-guide.lg-dock.lg-dock-mini .lg-paw{opacity:0!important;visibility:hidden!important;pointer-events:none!important}',
     /* 첫 화면 안내 문구(hero-foot)를 왼쪽 열에 모아 두어 오른쪽 아래 루나 자리를 비웁니다 */
     '@media(max-width:759px){html body .hero-foot{padding:0 140px 0 12px!important}}',
     '#luna-guide.lg-dock.lg-dock-hide,body.luna-open #luna-guide.lg-dock,body.tarot-pick-open #luna-guide.lg-dock{opacity:0!important;visibility:hidden!important}',
@@ -417,7 +423,7 @@
     if (latePromise) return latePromise;
     latePromise = new Promise(function (resolve) {
       var s = document.createElement('script');
-      s.src = 'luna-assets-late.js?v=20261227luna-fix3';
+      s.src = 'luna-assets-late.js?v=20261228luna-fix4';
       s.onload = function () { window.__applyLunaLateAssets(); resolve(); };
       s.onerror = function () { latePromise = null; resolve(); };
       document.body.appendChild(s);
@@ -3650,14 +3656,16 @@
   }
   setInterval(settleClear, 900);
 
-  /* ── 2026-12-22 루나 도크 제어: 타로 웹에서는 오른쪽 아래 안전 구역에 고정하고,
-     입력창 포커스 · 키보드 · 스크롤 · 화면 숨김 중에는 통째로 숨깁니다. ── */
+  /* ── 2026-12-22 루나 도크 제어: 타로 웹에서는 오른쪽 아래 안전 구역에 고정합니다.
+     2026-12-28 luna-fix4 (IMG_1719): 스크롤 중간에 글·카드·패널과 겹치면 숨기는 대신
+     우하단 56~64px 미니 루나(lg-dock-mini)로 남습니다. 빈 공간이 있는 첫 화면은 기존 도크 그대로이고,
+     대화 패널이 열린 body.luna-open 이나 픽 화면이 덮인 body.tarot-pick-open 에서만 숨깁니다. ── */
   function initLunaDock() {
     if (qBadge) { try { qBadge.remove(); } catch (e) {} qBadge = null; }   /* '다음 예약 N건' 알약은 타로 웹에서 쓰지 않습니다 */
     try { stopActiveMotion(true); } catch (e) {}
     if (typeof setPosture === 'function') setPosture('biped');
     try { bubble.textContent = '저를 두 번 터치하고 말씀해 주세요'; root.classList.remove('lg-say'); syncTail(); } catch (e) {}   /* 첫 화면에서는 말풍선 없이 몸·알약만 */
-    var dockLastScroll = 0, dockTimer = null, dockHidden = false, dockSet = -1;
+    var dockLastScroll = 0, dockTimer = null, dockFastTimer = null, dockSet = -1, dockMini = false, dockBase = 14, dockKeepFullUntil = 0, dockMiniTapPending = false, dockMiniOpenTimer = null;
     function dockBarBottom() {
       var vh = window.innerHeight, h = 14;
       var bars = document.querySelectorAll('.bar, .bottom-bar');
@@ -3668,8 +3676,11 @@
       }
       return h;
     }
-    /* ── 2026-12-27 도크 겹침 가드: 루나 몸·말풍선·알약이 카드·입력칸·버튼·글자 위를 절대 덮지 않습니다.
-       겹치면 도크를 빈 띠까지 올리고, 빈 띠가 없으면 잠깐 숨깁니다(lg-dock-away).
+    /* ── 2026-12-27 도크 겹침 가드 → 2026-12-28 luna-fix4: 루나 몸·말풍선·알약이 카드·입력칸·버튼·글자 위를
+       덮지 않게 두되, 겹치는 구간에서도 숨기지 않고 미니 상주(lg-dock-mini)로 바꿉니다.
+       · 빈 자리 있음 → 기존 도크(128x132 · 알약 '바로가기, 텍스트로 말하기') 그대로
+       · 겹침 → 우하단 미니(72x76 · 말풍선·알약 접힘) 상주, 절대 사라지지 않음
+       · 탭 → 즉시 원래 크기 + 말풍선/패널, 끌기 → 이동
        사용자가 끌어서 옮긴 뒤에는(window.__lunaDockMoved) 가드가 손대지 않습니다. ── */
     function dockIsLuna(el) { return !!(el && el.closest && el.closest('#luna-guide,#luna-sheet,#luna-ask,#luna-dim,#daepa-a11y-panel')); }
     function dockForbidden() {
@@ -3711,39 +3722,61 @@
       return parts;
     }
     function dockSetBottom(v) { if (v !== dockSet) { dockSet = v; root.style.setProperty('--lg-dock-bottom', v + 'px'); root.style.setProperty('bottom', 'calc(' + v + 'px + env(safe-area-inset-bottom,0px))', 'important'); } }   /* 2026-12-27: inline bottom 까지 함께 적어 다른 스크립트의 inline !important 가 올림을 막지 못하게 함 */
+    function dockSetMini(on) {
+      if (on === dockMini) return;
+      dockMini = on;
+      root.classList.toggle('lg-dock-mini', on);
+    }
     function dockGuard(base) {
+      dockBase = base;
       if (window.__lunaDockMoved) return;
+      if (Date.now() < dockKeepFullUntil) { dockSetMini(false); dockSetBottom(base); return; }
+      if (dockMini) { root.classList.remove('lg-dock-mini'); dockMini = false; }   /* 전체 크기로 겹침을 재기만 하고 같은 틱에서 되돌립니다(화면에는 그려지지 않음) */
       dockSetBottom(base);
-      var list = dockForbidden(), parts = dockParts(0), i, k, bad = false;
+      var list = dockForbidden(), parts = dockParts(0), i, bad = false;
       for (i = 0; i < parts.length; i++) if (dockHit(parts[i], list)) { bad = true; break; }
-      if (!bad) { if (root.classList.contains('lg-dock-away')) root.classList.remove('lg-dock-away'); return; }
-      var lift = 0;
-      for (var d = 16; d <= 440; d += 16) {
-        var p2 = dockParts(-d), ok = true;
-        for (k = 0; k < p2.length; k++) { if (p2[k].t < 8 || dockHit(p2[k], list)) { ok = false; break; } }
-        if (ok) { lift = d; break; }
+      if (!bad) return;   /* 빈 자리 있음 → 기존 도크 그대로 */
+      /* 겹치면 컴팩트 미니 상주 모드: 우하단 끝에 작게 남습니다(절대 숨기지 않음). 픽 화면처럼 하단 버튼 바가 있으면 그 위에 둡니다. */
+      dockSetMini(true);
+      dockSetBottom(Math.max(16, base));
+    }
+    function dockExpandMini() {
+      if (!dockMini) return;
+      dockSetMini(false);
+      dockKeepFullUntil = Date.now() + 2600;
+      if (window.__lunaDockMoved) {
+        /* 직접 끌어 옮긴 자리면 그 자리에서 크기만 되돌립니다 */
+        var rr0 = root.getBoundingClientRect();
+        var w = window.innerWidth <= 759 ? 128 : 176, h = window.innerWidth <= 759 ? 132 : 176;
+        var nl = Math.max(4, Math.min(window.innerWidth - 4 - w, rr0.left));
+        var nt = Math.max(4, Math.min(window.innerHeight - 4 - h, rr0.top));
+        root.style.setProperty('left', nl + 'px', 'important');
+        root.style.setProperty('top', nt + 'px', 'important');
+      } else {
+        dockSetBottom(dockBase);
       }
-      if (lift) { if (root.classList.contains('lg-dock-away')) root.classList.remove('lg-dock-away'); dockSetBottom(base + lift); return; }
-      dockSetBottom(base);
-      if (!root.classList.contains('lg-dock-away')) root.classList.add('lg-dock-away');
+      try { say('저를 두 번 터치하고 말씀해 주세요', 2300, true); } catch (e) {}
     }
     function dockRefresh() {
-      var b = dockBarBottom();
-      var ae = document.activeElement;
-      var typing = !!(ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT' || ae.isContentEditable));
-      var vv = window.visualViewport;
-      var kb = !!(vv && (window.innerHeight - vv.height - (vv.offsetTop || 0)) > 90);
-      var scrolling = Date.now() - dockLastScroll < 320;
-      var hide = typing || kb || scrolling || document.hidden;
-      if (hide !== dockHidden) { dockHidden = hide; root.classList.toggle('lg-dock-hide', hide); }
-      if (!hide) dockGuard(b);
-      return hide;
+      dockGuard(dockBarBottom());
     }
+    /* 미니 루나를 탭하면 즉시 원래 크기 + 말풍선을 띄우고, 한 번 탭이면 대화 패널을 엽니다(두 번 탭이면 듣기). */
+    petBtn.addEventListener('pointerdown', function () { dockMiniTapPending = dockMini; }, true);
+    petBtn.addEventListener('click', function () {
+      if (!dockMiniTapPending) return;
+      dockMiniTapPending = false;
+      dockExpandMini();
+      clearTimeout(dockMiniOpenTimer);
+      dockMiniOpenTimer = setTimeout(function () {
+        if (sheetOpen || /듣고 있어요|말씀하세요/.test(bubble.textContent || '')) return;
+        openSheet();
+      }, 560);
+    }, false);
     window.addEventListener('scroll', function () {
       dockLastScroll = Date.now();
-      dockRefresh();
+      if (!dockFastTimer) dockFastTimer = setTimeout(function () { dockFastTimer = null; dockRefresh(); }, 160);
       clearTimeout(dockTimer);
-      dockTimer = setTimeout(dockRefresh, 360);
+      dockTimer = setTimeout(dockRefresh, 380);
     }, { passive: true });
     document.addEventListener('focusin', function () { setTimeout(dockRefresh, 40); }, true);
     document.addEventListener('focusout', function () { setTimeout(dockRefresh, 140); }, true);
