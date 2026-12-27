@@ -2052,7 +2052,7 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
   window.__lunaDock = true;   /* 2026-12-22: 타로 웹 루나는 오른쪽 아래 도크에 고정 */
   function loadLunaAfterFirstPaint(){
     var s = document.createElement('script');
-    s.src = 'luna-tarot.js?v=20261227luna-fix2';
+    s.src = 'luna-tarot.js?v=20261227luna-fix3';
     s.onload = function(){
       window.__lunaLoading = false;
       var f = document.createElement('script');
@@ -2138,10 +2138,12 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
       localStorage.setItem('dongchimi-upload-ad-last', String(Date.now()));
       bubble.textContent = text;
       root.classList.add('lg-say');
+      if (window.__lunaDockRefresh) { try { window.__lunaDockRefresh(); } catch (e) {} }
       setTimeout(function () {
         if (bubble.textContent === text) {
           bubble.textContent = '저를 두 번 터치하고 말씀해 주세요';
           root.classList.remove('lg-say');
+          if (window.__lunaDockRefresh) { try { window.__lunaDockRefresh(); } catch (e) {} }
         }
       }, 8000);
     } catch (e) { /* 광고는 실패해도 페이지를 막지 않는다 */ }
@@ -2313,13 +2315,17 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
       if(window.__lunaLoading) return; /* LTE에서 받는 중이면 같은 파일을 또 받지 않습니다 */
       if(tries<3){ tries++; window.__lunaGuideLoaded=false; window.__lunaLoading=true;
         var s=document.createElement('script');
-        s.src='luna-tarot.js?v=20261227luna-fix2';
+        s.src='luna-tarot.js?v=20261227luna-fix3';
         s.onload=s.onerror=function(){ window.__lunaLoading=false; };
         document.body.appendChild(s);
       }
       return;
     }
     tries=0;
+    /* 2026-12-27: 도크(lg-dock)의 위치·숨김은 luna-tarot.js 도크 가드가 맡습니다.
+       스크롤 중 숨김(lg-dock-hide)·겹침 숨김(lg-dock-away)을 '사라짐'으로 오해하고 inline !important 로
+       되살리면 도크 올림(--lg-dock-bottom)과 말풍선 겹침 가드가 무력화됩니다(IMG_1716). 그래서 도크는 손대지 않습니다. */
+    if(r.classList.contains('lg-dock')) return;
     var rect=r.getBoundingClientRect();
     var cs=getComputedStyle(r);
     var hidden=cs.display==='none'||cs.visibility==='hidden'||parseFloat(cs.opacity)===0;
@@ -2402,7 +2408,7 @@ body.tarot-pick-open #daepa-a11y-btn,body.tarot-pick-open #daepa-a11y-panel,body
     var sep=href.indexOf('?')>=0?'&':'?';
     var hash=''; var hi=href.indexOf('#');
     if(hi>=0){hash=href.slice(hi);href=href.slice(0,hi);}
-    frame.src=href+sep+'v=20261227luna-fix2'+hash;
+    frame.src=href+sep+'v=20261227luna-fix3'+hash;
     wrap.classList.add('open');wrap.setAttribute('aria-hidden','false');
     closeBtn.classList.add('open');
     if(mergedBgm){mergedBgm.classList.add('open');syncMergedBgm();}
