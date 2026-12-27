@@ -25,6 +25,8 @@
   document.addEventListener('focusout',()=>setTimeout(()=>{if(!document.activeElement||!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))document.body.classList.remove('luna-typing');},80));
   function clamp(){
     const root=document.getElementById('luna-guide'); if(!root) return;
+    /* 2026-12-27: 도크(타로 웹 고정 위치)와 사용자가 끌어 옮긴 자리는 clamp 가 건드리지 않습니다 */
+    if(root.classList.contains('lg-dock')||window.__lunaDockMoved) return;
     const r=root.getBoundingClientRect();
     if(r.width&&(r.right<8||r.left>innerWidth-8||r.bottom<8||r.top>innerHeight-8)){
       root.style.setProperty('right','10px','important');root.style.setProperty('left','auto','important');
