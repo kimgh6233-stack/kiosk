@@ -1,7 +1,7 @@
 {
-  "versionCode": 158,
-  "versionName": "5.18",
-  "notes": "동치미 5.18: 화면 읽기 전용 1단계를 넣었어요. 버튼 이름만 읽어 말풍선으로 알려 주고, 버튼은 누르지 않아요. 마지막 설치 화면에서 설치를 한 번 눌러 주세요.",
+  "versionCode": 159,
+  "versionName": "5.19",
+  "notes": "화면 읽기 전용 안전 보완: 읽기만 하고 버튼은 누르지 않습니다. 읽은 내용은 기기 밖으로 보내지 않습니다.",
   "apkBase64Url": "https://kimgh6233-stack.github.io/kiosk/dongchimi/dongchimi-galaxy.apk.b64.txt",
-  "sha256": "ef5c6ceca2ea75e84dcf5b19eae8cc2ce9831f2dc54906e07bf00596d12ddecc"
+  "sha256": "6a8346c2555ea1c50722027688def415b644a636c3b360844f4fd0106c80ea08"
 }

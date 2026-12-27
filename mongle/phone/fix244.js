@@ -262,10 +262,16 @@
       playMusic(p);
     }
   }
+  let lastListenText = '';
   const heardObserver = new MutationObserver(() => {
     const st = $('#listen-state');
-    const m = st && (st.textContent || '').match(/[“"](.+?)[”"]/);
-    if (m) actHeard(m[1]);
+    const curText = st ? (st.textContent || '') : '';
+    // v246: 말풍선만 바뀐 경우 옛 들린 말을 다시 실행하지 않는다.
+    if (curText !== lastListenText) {
+      lastListenText = curText;
+      const m = curText.match(/[“"](.+?)[”"]/);
+      if (m) actHeard(m[1]);
+    }
     // 노래를 이미 틀었는데 본체가 생각·검색 카드를 띄우면 재생 안내로 되돌린다.
     if (musicActedAt && Date.now() - musicActedAt < 9000) {
       const bt = $('#bubble-text');
@@ -278,5 +284,5 @@
   if (listenEl) heardObserver.observe(listenEl, { childList: true, characterData: true, subtree: true });
   if (bubbleEl) heardObserver.observe(bubbleEl, { childList: true, characterData: true, subtree: true });
 
-  window.__fix244 = { parse, playMusic, stopMusic, answerName, version: 245 };
+  window.__fix244 = { parse, playMusic, stopMusic, answerName, version: 246 };
 })();

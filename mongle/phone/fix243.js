@@ -17,7 +17,7 @@
     if (g.maxDisp > 84) return 'drag';
     if (g.duration <= 380 && g.maxDisp < 14) return 'tap';
     if (g.path >= 24) return 'stroke';
-    return 'hold';
+    return 'tap'; // v246: 가만히 누른 보통 터치가 무반응(hold)이던 구간을 찌르기로
   }
   window.__fix243Classify = classify;
 
@@ -50,10 +50,9 @@
     if (r.right > innerWidth - 8) dx = (innerWidth - 8) - r.right;
     if (r.top < 8) dy = 8 - r.top;
     if (r.bottom > innerHeight - 8) dy = (innerHeight - 8) - r.bottom;
-    if (dx || dy) {
-      const cur = b.style.transform || '';
-      b.style.transform = cur + ` translate(${Math.round(dx)}px,${Math.round(dy)}px)`;
-    }
+    // v246: 이전 clamp 이동을 지우고 하나만 적용한다(누적 append가 말풍선 튐 원인).
+    const baseT = (b.style.transform || '').replace(/\s*translate\(-?\d+px,-?\d+px\)\s*$/, '');
+    b.style.transform = (dx || dy) ? baseT + ` translate(${Math.round(dx)}px,${Math.round(dy)}px)` : baseT;
   }
   setInterval(clampBubble, 600);
 
@@ -215,7 +214,8 @@
       showBubble(POKE[(pokeN - 1) % POKE.length], 1800); // 찌르기 반응만, 밥 주기 메뉴 없음
     }, 520);
   }
-  for (const [type, fn] of [['pointerdown', onDown], ['pointermove', onMove], ['pointerup', onUp], ['pointercancel', onUp]]) {
+  const onCancel = (e) => { if (cur && e.pointerId === cur.id) { clearTimeout(cur.longTimer); cur = null; } };
+  for (const [type, fn] of [['pointerdown', onDown], ['pointermove', onMove], ['pointerup', onUp], ['pointercancel', onCancel]]) {
     document.addEventListener(type, fn, { capture: true, passive: false });
   }
   document.addEventListener('click', (e) => {
