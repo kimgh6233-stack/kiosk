@@ -322,22 +322,24 @@
     '#luna-guide.lg-dock .lg-tail{opacity:0!important;visibility:hidden!important}',
     '#luna-guide.lg-dock.lg-say .lg-bubble{opacity:1!important;visibility:visible!important;pointer-events:auto!important}',
     '#luna-guide.lg-dock.lg-say .lg-tail{opacity:1!important;visibility:visible!important}',
-    /* 2026-12-28 luna-fix5: 말풍선과 알약을 루나 발밑이 아니라 머리 위/바로 옆에 띄웁니다(발밑 겹침 0).
-       평소에는 알약이 루나 왼쪽 옆에, 루나가 말할 때(lg-say)는 알약이 숨고 말풍선이 머리 위에 뜹니다. */
+    /* 2026-12-28 luna-fix5 → luna-fix6: 말풍선과 알약을 루나 발밑이 아니라 머리 위/바로 옆에 띄웁니다(발밑 겹침 0).
+       luna-fix6: 루나가 말할 때(lg-say)에도 알약은 절대 숨기지 않고 그대로 보입니다. 말풍선은 1줄 컴팩트(패딩·글자·줄간격 축소)로 카드 가림을 줄입니다. */
     '#luna-guide.lg-dock .lg-pill{left:auto!important;right:calc(100% + 10px)!important;bottom:64px!important;transform:none!important}',   /* luna-fix5: 알약은 루나 바로 옆(왼쪽) 몸통 높이에 — 발밑(-5px) 아님 */
-    '#luna-guide.lg-dock .lg-bubble{left:auto!important;right:0!important;bottom:182px!important;transform:none!important;width:max-content!important;max-width:min(calc(100vw - 24px),260px)!important;font-size:12px!important;line-height:1.5!important;padding:7px 10px!important;border-radius:14px!important;white-space:normal!important;text-align:left!important}',
+    '#luna-guide.lg-dock .lg-bubble{left:auto!important;right:0!important;bottom:182px!important;transform:none!important;width:max-content!important;max-width:min(calc(100vw - 24px),320px)!important;font-size:12px!important;line-height:1.4!important;padding:6px 11px!important;border-radius:13px!important;white-space:normal!important;text-align:left!important}',
     /* 도크 크기: 휴대폰 390px 폭에서도 본문을 덜 가리도록 조금만 줄여(136→118px) 비율은 그대로 둡니다. */
     /* 2026-12-28 luna-fix5: 모바일 도크 컴팩트(128x132, 몸 104px) + 말풍선·알약 모두 루나 머리 위(발밑/아래로 내려가지 않음, 겹침 0) */
-    '@media(max-width:759px){#luna-guide.lg-dock{width:128px!important;height:132px!important;right:6px!important}#luna-guide.lg-dock .lg-pet img{width:104px!important;height:102px!important;margin-left:-52px!important;bottom:30px!important}#luna-guide.lg-dock .lg-shadow{bottom:36px!important;width:70px!important;margin-left:-35px!important}#luna-guide.lg-dock .lg-gait{width:94px!important;height:94px!important;margin-left:-47px!important;bottom:34px!important}#luna-guide.lg-dock .lg-bubble{left:auto!important;right:0!important;bottom:142px!important;transform:none!important;width:max-content!important;max-width:min(calc(100vw - 24px),230px)!important;font-size:11.5px!important;line-height:1.45!important;padding:7px 10px!important;border-radius:14px!important;white-space:normal!important;display:block!important;overflow-y:auto!important;text-overflow:clip!important;text-align:left!important}#luna-guide.lg-dock .lg-pill{right:calc(100% + 6px)!important;bottom:52px!important}}',
-    '#luna-guide.lg-dock.lg-say .lg-pill{opacity:0!important;visibility:hidden!important;pointer-events:none!important}',
-    /* 2026-12-28 luna-fix4 (IMG_1719): 스크롤 중간에 글이나 카드·패널과 겹치는 구간에서는 사라지지 않고
-       우하단 56~64px 미니 루나(lg-dock-mini)로 상주합니다. 말풍선·알약은 접히고 몸만 남습니다. */
+    '@media(max-width:759px){#luna-guide.lg-dock{width:128px!important;height:132px!important;right:6px!important}#luna-guide.lg-dock .lg-pet img{width:104px!important;height:102px!important;margin-left:-52px!important;bottom:30px!important}#luna-guide.lg-dock .lg-shadow{bottom:36px!important;width:70px!important;margin-left:-35px!important}#luna-guide.lg-dock .lg-gait{width:94px!important;height:94px!important;margin-left:-47px!important;bottom:34px!important}#luna-guide.lg-dock .lg-bubble{left:auto!important;right:0!important;bottom:142px!important;transform:none!important;width:max-content!important;max-width:min(calc(100vw - 24px),322px)!important;font-size:11px!important;line-height:1.35!important;padding:5px 10px!important;border-radius:12px!important;white-space:normal!important;display:block!important;overflow-y:auto!important;text-overflow:clip!important;text-align:left!important}#luna-guide.lg-dock .lg-pill{right:calc(100% + 6px)!important;bottom:52px!important}}',
+    /* 2026-12-28 luna-fix6: 말하는 중(lg-say)에 알약을 숨기던 규칙(luna-fix5)을 없앴습니다 — 알약은 어느 상태에서도 항상 보입니다. */
+    /* 2026-12-28 luna-fix4 (IMG_1719) → luna-fix6: 스크롤 중간에 글이나 카드·패널과 겹치는 구간에서는 사라지지 않고
+       우하단 56~64px 미니 루나(lg-dock-mini)로 상주합니다. 말풍선만 접히고, 컴팩트 '바로가기' 알약은 미니 옆에도 항상 남습니다. */
     '#luna-guide.lg-dock.lg-dock-mini{width:72px!important;height:76px!important;right:10px!important;opacity:1!important;visibility:visible!important}',
     '#luna-guide.lg-dock.lg-dock-mini .lg-pet{left:50%!important;width:72px!important;height:100%!important;margin-left:-36px!important;bottom:0!important}',
     '#luna-guide.lg-dock.lg-dock-mini .lg-pet img{left:50%!important;width:76px!important;height:76px!important;margin-left:-38px!important;bottom:0!important}',
     '#luna-guide.lg-dock.lg-dock-mini .lg-gait{width:56px!important;height:56px!important;margin-left:-28px!important;bottom:4px!important}',
     '#luna-guide.lg-dock.lg-dock-mini .lg-shadow{width:40px!important;height:9px!important;margin-left:-20px!important;bottom:1px!important}',
-    '#luna-guide.lg-dock.lg-dock-mini .lg-bubble,#luna-guide.lg-dock.lg-dock-mini .lg-tail,#luna-guide.lg-dock.lg-dock-mini .lg-pill,#luna-guide.lg-dock.lg-dock-mini .lg-zz,#luna-guide.lg-dock.lg-dock-mini .lg-meal,#luna-guide.lg-dock.lg-dock-mini .lg-paw{opacity:0!important;visibility:hidden!important;pointer-events:none!important}',
+    '#luna-guide.lg-dock.lg-dock-mini .lg-bubble,#luna-guide.lg-dock.lg-dock-mini .lg-tail,#luna-guide.lg-dock.lg-dock-mini .lg-zz,#luna-guide.lg-dock.lg-dock-mini .lg-meal,#luna-guide.lg-dock.lg-dock-mini .lg-paw{opacity:0!important;visibility:hidden!important;pointer-events:none!important}',
+    /* 2026-12-28 luna-fix6: 미니 루나 옆에도 작고 컴팩트한 '바로가기' 알약을 항상 같이 보여 줍니다(스크롤 전 구간 알약 0건 없음). */
+    '#luna-guide.lg-dock.lg-dock-mini .lg-pill{left:auto!important;right:calc(100% + 4px)!important;bottom:22px!important;padding:4px 9px!important;font-size:11px!important;line-height:1.25!important;border-radius:999px!important}',
     /* 첫 화면 안내 문구(hero-foot)를 왼쪽 열에 모아 두어 오른쪽 아래 루나 자리를 비웁니다 */
     '@media(max-width:759px){html body .hero-foot{padding:0 140px 0 12px!important}}',
     '#luna-guide.lg-dock.lg-dock-hide,body.luna-open #luna-guide.lg-dock,body.tarot-pick-open #luna-guide.lg-dock{opacity:0!important;visibility:hidden!important}',
@@ -427,7 +429,7 @@
     if (latePromise) return latePromise;
     latePromise = new Promise(function (resolve) {
       var s = document.createElement('script');
-      s.src = 'luna-assets-late.js?v=20261228luna-fix5';
+      s.src = 'luna-assets-late.js?v=20261228luna-fix6';
       s.onload = function () { window.__applyLunaLateAssets(); resolve(); };
       s.onerror = function () { latePromise = null; resolve(); };
       document.body.appendChild(s);
@@ -3683,7 +3685,7 @@
     /* ── 2026-12-27 도크 겹침 가드 → 2026-12-28 luna-fix4: 루나 몸·말풍선·알약이 카드·입력칸·버튼·글자 위를
        덮지 않게 두되, 겹치는 구간에서도 숨기지 않고 미니 상주(lg-dock-mini)로 바꿉니다.
        · 빈 자리 있음 → 기존 도크(128x132 · 알약 '바로가기, 텍스트로 말하기') 그대로
-       · 겹침 → 우하단 미니(72x76 · 말풍선·알약 접힘) 상주, 절대 사라지지 않음
+       · 겹침 → 우하단 미니(72x76 · 말풍선 접힘 · 컴팩트 '바로가기' 알약 유지) 상주, 절대 사라지지 않음
        · 탭 → 즉시 원래 크기 + 말풍선/패널, 끌기 → 이동
        사용자가 끌어서 옮긴 뒤에는(window.__lunaDockMoved) 가드가 손대지 않습니다. ── */
     function dockIsLuna(el) { return !!(el && el.closest && el.closest('#luna-guide,#luna-sheet,#luna-ask,#luna-dim,#daepa-a11y-panel')); }
@@ -3716,8 +3718,8 @@
     function dockParts(dy) {
       var parts = [], rr = root.getBoundingClientRect();
       parts.push({ l: rr.left, r: rr.right, t: rr.top + dy, b: rr.bottom + dy });
-      /* 2026-12-28 luna-fix5: 루나가 말할 때 머리 위에 잠깐 뜨는 말풍선(lg-say)은 겹침 가드에서 뺍니다.
-         말풍선을 가드에 넣으면 풀사이즈 도크에서 말하는 순간 미니로 접혀 말풍선이 사라집니다. 알약은 평소처럼 가드합니다. */
+      /* 2026-12-28 luna-fix6: 루나가 말할 때(lg-say) 머리 위에 잠깐 뜨는 말풍선은 겹침 가드에서 뺍니다.
+         같은 순간에도 알약은 항상 보이도록 남겨 두고(숨김 0건), 가드 판정은 평소(전체 도크) 기준 그대로 둡니다. */
       if (!root.classList.contains('lg-say')) {
         var pl = pill.getBoundingClientRect();
         if (pl.width > 2 && pl.height > 2) parts.push({ l: pl.left, r: pl.right, t: pl.top + dy, b: pl.bottom + dy });
@@ -3726,15 +3728,21 @@
     }
     function dockSetBottom(v) { if (v !== dockSet) { dockSet = v; root.style.setProperty('--lg-dock-bottom', v + 'px'); root.style.setProperty('bottom', 'calc(' + v + 'px + env(safe-area-inset-bottom,0px))', 'important'); } }   /* 2026-12-27: inline bottom 까지 함께 적어 다른 스크립트의 inline !important 가 올림을 막지 못하게 함 */
     function dockSetMini(on) {
-      if (on === dockMini) return;
-      dockMini = on;
-      root.classList.toggle('lg-dock-mini', on);
+      if (on !== dockMini) {
+        dockMini = on;
+        root.classList.toggle('lg-dock-mini', on);
+      }
+      /* 2026-12-28 luna-fix6: 미니 도크에서는 알약 문구를 짧은 '바로가기'로 줄여 미니 루나 옆에 항상 띄웁니다(aria-label은 그대로). */
+      try {
+        var want = on ? '바로가기' : '바로가기, 텍스트로 말하기';
+        if (pill && pill.textContent !== want) pill.textContent = want;
+      } catch (e) {}
     }
     function dockGuard(base) {
       dockBase = base;
       if (window.__lunaDockMoved) return;
       if (Date.now() < dockKeepFullUntil) { dockSetMini(false); dockSetBottom(base); return; }
-      if (dockMini) { root.classList.remove('lg-dock-mini'); dockMini = false; }   /* 전체 크기로 겹침을 재기만 하고 같은 틱에서 되돌립니다(화면에는 그려지지 않음) */
+      if (dockMini) dockSetMini(false);   /* 전체 크기로 겹침을 재기만 하고 같은 틱에서 되돌립니다(화면에는 그려지지 않음) — 알약 문구도 함께 전체 문구로 */
       dockSetBottom(base);
       var list = dockForbidden(), parts = dockParts(0), i, bad = false;
       for (i = 0; i < parts.length; i++) if (dockHit(parts[i], list)) { bad = true; break; }
