@@ -1,3 +1,4 @@
+// v245: 영상 검토 반영(음성으로 들은 이름·노래를 바로 가로채 즉시 대답·재생, 렉 완화, 이름표 겹침 수정).
 // v244: 이름 부르면 "네!" 대답+듣기 준비, 노래 틀어 주기(합법 재생 경로만).
 // 마이크 기본 꺼짐 유지: 이름 호출은 홈센터에서 켠 동안에만 듣는다.
 // 노래는 유튜브 임베드(확인된 재생 목록) 또는 유튜브 검색으로만 연다.
@@ -67,6 +68,12 @@
     #dc244-player iframe{width:100%;height:170px;border:0;border-radius:10px;background:#000}
     #dc244-player .dc244-note{font-size:12px;opacity:.85;margin-top:7px}
     #listen-state.dc244-listening{outline:2px solid #ffb020 !important;font-weight:800 !important}
+    /* v245 렉 완화·겹침 수정: 무거운 흐림 효과 제거, 이름표는 상단 바 아래로 */
+    #bubble,#listen-state,#dc-nameplate,#guide-pill{backdrop-filter:none !important;-webkit-backdrop-filter:none !important}
+    #dc-nameplate{top:calc(env(safe-area-inset-top) + 56px) !important}
+    #listen-state{top:calc(env(safe-area-inset-top) + 8px) !important}
+    #pet{will-change:transform}
+    body.dc245-playing #bubble{box-shadow:none !important}
   `;
   document.head.appendChild(style);
 
@@ -234,5 +241,42 @@
     else if (p.kind === 'music') playMusic(p);
   }, true);
 
-  window.__fix244 = { parse, version: 244 };
+  // v245: 음성 명령은 입력 폼을 거치지 않으므로, 들은 말이 표시되는 즉시 가로챈다.
+  // 이름만 들리면 앱 본체가 끝나기를 기다리지 않고 바로 "네!" 대답하고,
+  // 노래 요청은 생각·검색 카드를 거치지 않고 바로 재생 경로로 간다.
+  let lastHeardKey = '', lastHeardAt = 0, musicActedAt = 0;
+  function actHeard(raw) {
+    const text = clean(raw).replace(/^[“"]|[”"]$/g, '');
+    if (!text || text.length > 60) return;
+    const p = parse(text, customName());
+    if (p.kind === 'other') return;
+    const key = p.kind + ':' + text;
+    if (key === lastHeardKey && Date.now() - lastHeardAt < 5000) return;
+    lastHeardKey = key; lastHeardAt = Date.now();
+    if (p.kind === 'name') answerName();
+    else if (p.kind === 'home') askHomeSong();
+    else if (p.kind === 'stop') stopMusic(true);
+    else if (p.kind === 'music') {
+      musicActedAt = Date.now();
+      document.body.classList.add('dc245-playing');
+      playMusic(p);
+    }
+  }
+  const heardObserver = new MutationObserver(() => {
+    const st = $('#listen-state');
+    const m = st && (st.textContent || '').match(/[“"](.+?)[”"]/);
+    if (m) actHeard(m[1]);
+    // 노래를 이미 틀었는데 본체가 생각·검색 카드를 띄우면 재생 안내로 되돌린다.
+    if (musicActedAt && Date.now() - musicActedAt < 9000) {
+      const bt = $('#bubble-text');
+      if (bt && /잠깐 생각|검색 결과|찾아볼게요/.test(bt.textContent || '')) {
+        bt.textContent = '노래 틀어 드렸어요. 멈추려면 멈추기 버튼을 눌러 주세요.';
+      }
+    }
+  });
+  const listenEl = $('#listen-state'), bubbleEl = $('#bubble-text');
+  if (listenEl) heardObserver.observe(listenEl, { childList: true, characterData: true, subtree: true });
+  if (bubbleEl) heardObserver.observe(bubbleEl, { childList: true, characterData: true, subtree: true });
+
+  window.__fix244 = { parse, playMusic, stopMusic, answerName, version: 245 };
 })();
