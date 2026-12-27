@@ -3683,7 +3683,7 @@
         var cs = getComputedStyle(p); if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) continue;
         add(p.getBoundingClientRect());
       }
-      var ints = document.querySelectorAll('button, a, input, textarea, select, label, .pick, .hcard, .btn');
+      var ints = document.querySelectorAll('button, a, input, textarea, select, label, .pick, .hcard, .btn, [data-luna-block], .panel');   /* 2026-12-27: 타로 카드·READING 패널 같은 핵심 블록([data-luna-block])도 몸·말풍선이 덮지 않게 가드 대상에 포함 */
       for (var i = 0; i < ints.length; i++) {
         var e = ints[i]; if (dockIsLuna(e)) continue;
         var st = getComputedStyle(e); if (st.display === 'none' || st.visibility === 'hidden' || parseFloat(st.opacity) === 0) continue;
