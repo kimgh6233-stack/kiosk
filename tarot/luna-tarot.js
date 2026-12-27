@@ -323,7 +323,7 @@
     '#luna-guide.lg-dock.lg-say .lg-bubble{opacity:1!important;visibility:visible!important;pointer-events:auto!important}',
     '#luna-guide.lg-dock.lg-say .lg-tail{opacity:1!important;visibility:visible!important}',
     /* 도크 크기: 휴대폰 390px 폭에서도 본문을 덜 가리도록 조금만 줄여(136→118px) 비율은 그대로 둡니다. */
-    '@media(max-width:759px){#luna-guide.lg-dock{width:150px!important;height:152px!important}#luna-guide.lg-dock .lg-pet img{width:118px!important;height:115px!important;margin-left:-59px!important;bottom:20px!important}#luna-guide.lg-dock .lg-shadow{bottom:33px!important;width:78px!important;margin-left:-39px!important}#luna-guide.lg-dock .lg-bubble{bottom:140px}#luna-guide.lg-dock .lg-tail{bottom:135px}}',
+    '@media(max-width:759px){#luna-guide.lg-dock{width:150px!important;height:152px!important}#luna-guide.lg-dock .lg-pet img{width:118px!important;height:115px!important;margin-left:-59px!important;bottom:20px!important}#luna-guide.lg-dock .lg-shadow{bottom:33px!important;width:78px!important;margin-left:-39px!important}#luna-guide.lg-dock .lg-bubble{bottom:140px;max-width:min(44vw,168px)!important;font-size:11px!important;padding:6px 8px!important}#luna-guide.lg-dock .lg-tail{bottom:135px}}',
     '#luna-guide.lg-dock.lg-dock-hide,body.luna-open #luna-guide.lg-dock,body.tarot-pick-open #luna-guide.lg-dock{opacity:0!important;visibility:hidden!important}',
     '#luna-guide.lg-dock.lg-dock-hide *,#luna-guide.lg-dock.lg-dock-hide .lg-bubble,#luna-guide.lg-dock.lg-dock-hide .lg-pill,#luna-guide.lg-dock.lg-dock-hide .lg-tail,body.luna-open #luna-guide.lg-dock *,body.tarot-pick-open #luna-guide.lg-dock *{pointer-events:none!important}'
   ].join('\n');
@@ -339,7 +339,7 @@
   root.innerHTML =
     '<button type="button" class="lg-bubble" aria-label="루나 안내 열기">저를 두 번 터치하고 말씀해 주세요</button>' +
     '<span class="lg-tail" aria-hidden="true"></span>' +
-    '<button type="button" class="lg-pill" aria-label="루나 바로가기 안내 열기">• 바로가기 · 무엇을 도와드릴까요?</button>' +
+    '<button type="button" class="lg-pill" aria-label="루나 바로가기 안내 열기">바로가기, 텍스트로 말하기</button>' +
     '<span class="lg-spark" aria-hidden="true"></span>' +
     '<span class="lg-fx" aria-hidden="true"></span>' +
     '<span class="lg-zz" aria-hidden="true"><i>z</i><i>Z</i></span>' +
