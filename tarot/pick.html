@@ -189,11 +189,11 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
   }
   window.__tarotBgmSingle = true;
 
-  /* 2026-12-22: 음량이 너무 작아(-33 LUFS) 거의 들리지 않던 것을 올립니다. 파일은 -20 LUFS 기준 → VOL 0.55 = -25 LUFS */
+  /* 2026-12-22: 음량이 너무 작아(-33 LUFS) 거의 들리지 않던 것을 올립니다. 파일은 -16.0 LUFS 기준 → VOL 0.55 = 약 -21.2 LUFS (말할 때 DUCK 0.11 = 약 -35 LUFS) */
   var VOL = 0.55, DUCK = 0.11, ducked = false, started = false;
   var wantOn = true, pageActive = !document.hidden, playSeq = 0, envTimer = null;
-  var probe = document.createElement("audio");
-  var SRC = (probe.canPlayType && probe.canPlayType('audio/ogg; codecs="opus"') ? "bgm/kingcarrot-tarot-bgm.ogg" : "bgm/kingcarrot-tarot-bgm.mp3") + "?v=20261217-loop2";
+  /* 2026-12-28 bgm1: 인스타 릴스 BGM(downloads/tarot_bgm.mp3)을 76BPM 비트에 맞춰 4박자 크로스페이드 루프로 가공(-16.0 LUFS · 112kbps · 44.1kHz 스테레오) */
+  var SRC = "bgm/tarot-bgm-20261228.mp3?v=20261228bgm1";
   audio.loop = true;
   audio.preload = "none";
   audio.volume = 0;
@@ -1168,7 +1168,7 @@ mailDraft.onclick=function(){
 render();
 </script>
 <script>window.__lunaLoading=true;window.__lunaDock=true;</script>
-<script src="luna-tarot.js?v=20261228luna-fix4" defer onload="window.__lunaLoading=false" onerror="window.__lunaLoading=false;window.__lunaLoadFailed=true"></script>
+<script src="luna-tarot.js?v=20261228luna-fix5" defer onload="window.__lunaLoading=false" onerror="window.__lunaLoading=false;window.__lunaLoadFailed=true"></script>
 <script>
 /* 카드 고르기 화면에서도 루나는 원래 크기로 화면을 돌아다닙니다.
    2026-12-21 12:44 사용자 실제 보고 수정: 오른쪽 아래 버튼 바 옆에 scale .42로
@@ -1531,7 +1531,7 @@ render();
       if(window.__lunaLoading) return;
       if(tries<3){ tries++; window.__lunaLoading=true; window.__lunaGuideLoaded=false;
         var s=document.createElement('script');
-        s.src='luna-tarot.js?v=20261228luna-fix4-'+tries;
+        s.src='luna-tarot.js?v=20261228luna-fix5-'+tries;
         s.onload=s.onerror=function(){ window.__lunaLoading=false; };
         document.body.appendChild(s);
       }

@@ -322,9 +322,13 @@
     '#luna-guide.lg-dock .lg-tail{opacity:0!important;visibility:hidden!important}',
     '#luna-guide.lg-dock.lg-say .lg-bubble{opacity:1!important;visibility:visible!important;pointer-events:auto!important}',
     '#luna-guide.lg-dock.lg-say .lg-tail{opacity:1!important;visibility:visible!important}',
+    /* 2026-12-28 luna-fix5: 말풍선과 알약을 루나 발밑이 아니라 머리 위/바로 옆에 띄웁니다(발밑 겹침 0).
+       평소에는 알약이 루나 왼쪽 옆에, 루나가 말할 때(lg-say)는 알약이 숨고 말풍선이 머리 위에 뜹니다. */
+    '#luna-guide.lg-dock .lg-pill{left:auto!important;right:calc(100% + 10px)!important;bottom:64px!important;transform:none!important}',   /* luna-fix5: 알약은 루나 바로 옆(왼쪽) 몸통 높이에 — 발밑(-5px) 아님 */
+    '#luna-guide.lg-dock .lg-bubble{left:auto!important;right:0!important;bottom:182px!important;transform:none!important;width:max-content!important;max-width:min(calc(100vw - 24px),260px)!important;font-size:12px!important;line-height:1.5!important;padding:7px 10px!important;border-radius:14px!important;white-space:normal!important;text-align:left!important}',
     /* 도크 크기: 휴대폰 390px 폭에서도 본문을 덜 가리도록 조금만 줄여(136→118px) 비율은 그대로 둡니다. */
-    /* 2026-12-27 모바일 도크 컴팩트(128x132, 몸 104px) + 말풍선은 알약 자리 아래쪽 1줄(말할 때만 알약 대신) — 카드·안내문구·버튼과 겹침 0 */
-    '@media(max-width:759px){#luna-guide.lg-dock{width:128px!important;height:132px!important;right:6px!important}#luna-guide.lg-dock .lg-pet img{width:104px!important;height:102px!important;margin-left:-52px!important;bottom:30px!important}#luna-guide.lg-dock .lg-shadow{bottom:36px!important;width:70px!important;margin-left:-35px!important}#luna-guide.lg-dock .lg-gait{width:94px!important;height:94px!important;margin-left:-47px!important;bottom:34px!important}#luna-guide.lg-dock .lg-bubble{left:auto!important;right:-2px!important;bottom:-4px!important;transform:none!important;max-width:calc(100vw - 24px)!important;font-size:11px!important;line-height:1.3!important;padding:5px 10px!important;border-radius:999px!important;white-space:nowrap!important;display:block!important;overflow:hidden!important;text-overflow:ellipsis!important}#luna-guide.lg-dock .lg-tail{display:none!important}}',
+    /* 2026-12-28 luna-fix5: 모바일 도크 컴팩트(128x132, 몸 104px) + 말풍선·알약 모두 루나 머리 위(발밑/아래로 내려가지 않음, 겹침 0) */
+    '@media(max-width:759px){#luna-guide.lg-dock{width:128px!important;height:132px!important;right:6px!important}#luna-guide.lg-dock .lg-pet img{width:104px!important;height:102px!important;margin-left:-52px!important;bottom:30px!important}#luna-guide.lg-dock .lg-shadow{bottom:36px!important;width:70px!important;margin-left:-35px!important}#luna-guide.lg-dock .lg-gait{width:94px!important;height:94px!important;margin-left:-47px!important;bottom:34px!important}#luna-guide.lg-dock .lg-bubble{left:auto!important;right:0!important;bottom:142px!important;transform:none!important;width:max-content!important;max-width:min(calc(100vw - 24px),230px)!important;font-size:11.5px!important;line-height:1.45!important;padding:7px 10px!important;border-radius:14px!important;white-space:normal!important;display:block!important;overflow-y:auto!important;text-overflow:clip!important;text-align:left!important}#luna-guide.lg-dock .lg-pill{right:calc(100% + 6px)!important;bottom:52px!important}}',
     '#luna-guide.lg-dock.lg-say .lg-pill{opacity:0!important;visibility:hidden!important;pointer-events:none!important}',
     /* 2026-12-28 luna-fix4 (IMG_1719): 스크롤 중간에 글이나 카드·패널과 겹치는 구간에서는 사라지지 않고
        우하단 56~64px 미니 루나(lg-dock-mini)로 상주합니다. 말풍선·알약은 접히고 몸만 남습니다. */
@@ -423,7 +427,7 @@
     if (latePromise) return latePromise;
     latePromise = new Promise(function (resolve) {
       var s = document.createElement('script');
-      s.src = 'luna-assets-late.js?v=20261228luna-fix4';
+      s.src = 'luna-assets-late.js?v=20261228luna-fix5';
       s.onload = function () { window.__applyLunaLateAssets(); resolve(); };
       s.onerror = function () { latePromise = null; resolve(); };
       document.body.appendChild(s);
@@ -3712,10 +3716,9 @@
     function dockParts(dy) {
       var parts = [], rr = root.getBoundingClientRect();
       parts.push({ l: rr.left, r: rr.right, t: rr.top + dy, b: rr.bottom + dy });
-      if (root.classList.contains('lg-say')) {
-        var bb = bubble.getBoundingClientRect();
-        if (bb.width > 2 && bb.height > 2) parts.push({ l: bb.left, r: bb.right, t: bb.top + dy, b: bb.bottom + dy });
-      } else {
+      /* 2026-12-28 luna-fix5: 루나가 말할 때 머리 위에 잠깐 뜨는 말풍선(lg-say)은 겹침 가드에서 뺍니다.
+         말풍선을 가드에 넣으면 풀사이즈 도크에서 말하는 순간 미니로 접혀 말풍선이 사라집니다. 알약은 평소처럼 가드합니다. */
+      if (!root.classList.contains('lg-say')) {
         var pl = pill.getBoundingClientRect();
         if (pl.width > 2 && pl.height > 2) parts.push({ l: pl.left, r: pl.right, t: pl.top + dy, b: pl.bottom + dy });
       }
