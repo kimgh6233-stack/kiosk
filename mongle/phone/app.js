@@ -506,7 +506,8 @@ function applyPetName() {
   if (label) label.textContent = petName() === '유결' ? '유결' : petName() + ' · 은결';
   input.placeholder = `${petName()}에게 말하기`;
   pet.setAttribute('aria-label', `${petName()} 부르기`);
-  document.title = '동치미';
+  // v248: 앱 전환 화면에서 동치미를 쉽게 구분하도록 제목에 캐릭터 이름을 붙인다(예: '동치미 · 유결 홈 안내').
+  document.title = petName() === '유결' ? '동치미 · 유결 홈 안내' : `동치미 · ${petName()} 홈 안내`;
   setWakeState();
 }
 
