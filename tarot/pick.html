@@ -21,7 +21,7 @@ body{margin:0;color:var(--cream);font-family:var(--f-sans);line-height:1.72;back
 @keyframes drift-d{0%{transform:translate3d(0,0,0)}50%{transform:translate3d(-5vmax,-6vmax,0)}100%{transform:translate3d(4vmax,-3vmax,0)}}
 @keyframes drift-e{0%{transform:translate3d(0,0,0)}50%{transform:translate3d(-7vmax,-4vmax,0)}100%{transform:translate3d(3vmax,-7vmax,0)}}
 main{position:relative;z-index:1}
-main{max-width:860px;margin:0 auto;padding:0 clamp(18px,5vw,48px) 250px}
+main{max-width:860px;margin:0 auto;padding:0 clamp(18px,5vw,48px) calc(250px + env(safe-area-inset-bottom,0px))}
 .hero{text-align:center;padding:64px 0 8px}
 .hero .brand{letter-spacing:.38em;font-size:11px;color:rgba(245,226,180,.82);margin:0 0 18px;text-transform:uppercase}
 .hero h1{font-family:var(--f-serif);font-weight:500;font-size:clamp(30px,7.5vw,54px);line-height:1.32;margin:0 0 16px}
@@ -61,18 +61,22 @@ button{font:inherit;cursor:pointer}
 .plan .price{font-family:var(--f-serif);font-size:24px;color:var(--gold-2);display:block;margin:6px 0}
 .plan .desc{font-size:13px;color:rgba(247,240,226,.78);line-height:1.6;display:block}
 .plan[aria-pressed="true"]{border-color:var(--gold);background:rgba(247,240,226,.12)}
-.plan .badge{position:absolute;top:-10px;right:12px;background:var(--gold);color:#17322E;font-size:11px;font-weight:800;padding:3px 10px;border-radius:999px}
+/* 2026-12-29: '가장 많이 골라요' 배지를 카드 밖(top:-10px)에서 카드 안 전용 자리로 옮깁니다 — 이웃 카드·안내 문구와 겹침 0. */
+.plan .badge{position:static;display:inline-block;margin:0 0 6px;background:var(--gold);color:#17322E;font-size:11px;font-weight:800;padding:3px 10px;border-radius:999px}
 textarea{position:relative;z-index:2;width:100%;min-height:104px;border-radius:18px;border:1px solid var(--line);background:rgba(5,20,20,.55);color:var(--cream);padding:16px;font:inherit;line-height:1.6;resize:vertical}
 textarea::placeholder{color:rgba(247,240,226,.45)}
 textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
 .note{position:relative;z-index:2;color:rgba(247,240,226,.66);font-size:13px;line-height:1.65}
-.grid{position:relative;z-index:2;display:grid;grid-template-columns:repeat(5,1fr);gap:12px;perspective:1200px}
-.card{position:relative;border:0;border-radius:14px;padding:0;background:none;aspect-ratio:2/3;perspective:900px}
-.card .flip{display:block;position:absolute;inset:0;transform-style:preserve-3d;-webkit-transform-style:preserve-3d;transform-origin:center;transition:transform .65s cubic-bezier(.2,.7,.25,1);will-change:transform}
-.card.flipped .flip{transform:rotateY(-180deg)}
-.card .face{display:block;position:absolute;inset:0;border-radius:14px;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;border:1px solid var(--line-soft);box-shadow:0 18px 34px -18px rgba(0,0,0,.8)}
+.grid{position:relative;z-index:2;display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.card{position:relative;border:0;border-radius:14px;padding:0;background:none;aspect-ratio:2/3}
+/* 2026-12-29: 3D rotateY 대신 2D scaleX 교차(앞/뒷면) — iOS Safari·인스타 인앱 WebKit에서 얇은 선으로 접히던 문제 수정 */
+.card .flip{display:block;position:absolute;inset:0;transform-origin:center;transition:none;will-change:auto}
+.card .face{display:block;position:absolute;inset:0;border-radius:14px;overflow:hidden;-webkit-backface-visibility:visible;backface-visibility:visible;border:1px solid var(--line-soft);box-shadow:0 18px 34px -18px rgba(0,0,0,.8);transform-origin:50% 50%;-webkit-transform-origin:50% 50%;will-change:transform,opacity;transition:transform .34s cubic-bezier(.45,0,.55,1) .34s,opacity 0s linear .34s;-webkit-transition:transform .34s cubic-bezier(.45,0,.55,1) .34s,opacity 0s linear .34s}
 .card .face{background:#0B1B33}.card .face img{width:100%;height:100%;object-fit:contain;object-position:center;display:block}
-.card .front{transform:rotateY(-180deg);background:var(--teal-ink)}
+.card .back{transform:scaleX(1);-webkit-transform:scaleX(1);opacity:1;transition:transform .34s cubic-bezier(.45,0,.55,1) .34s,opacity 0s linear .34s;-webkit-transition:transform .34s cubic-bezier(.45,0,.55,1) .34s,opacity 0s linear .34s}
+.card .front{transform:scaleX(0);-webkit-transform:scaleX(0);opacity:0;background:var(--teal-ink);transition:transform .34s cubic-bezier(.45,0,.55,1) 0s,opacity 0s linear .34s;-webkit-transition:transform .34s cubic-bezier(.45,0,.55,1) 0s,opacity 0s linear .34s}
+.card.flipped .back{transform:scaleX(0);-webkit-transform:scaleX(0);opacity:0;transition:transform .34s cubic-bezier(.45,0,.55,1) 0s,opacity 0s linear .34s;-webkit-transition:transform .34s cubic-bezier(.45,0,.55,1) 0s,opacity 0s linear .34s}
+.card.flipped .front{transform:scaleX(1);-webkit-transform:scaleX(1);opacity:1;transition:transform .34s cubic-bezier(.45,0,.55,1) .34s,opacity 0s linear .34s;-webkit-transition:transform .34s cubic-bezier(.45,0,.55,1) .34s,opacity 0s linear .34s}
 .card .front .tile{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px;text-align:center}
 .card .front .tile .no{color:var(--gold);font-size:12px;letter-spacing:.2em}
 .card .front .tile .name{font-family:var(--f-serif);font-size:19px;line-height:1.4;color:#FFF8E9;word-break:keep-all;overflow-wrap:break-word}
@@ -100,7 +104,11 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
 .reveal figcaption{padding:12px 8px;font-size:14px;line-height:1.5;word-break:keep-all;overflow-wrap:break-word}
 .reveal figcaption b{color:var(--gold-2)}
 .out{white-space:pre-wrap;background:rgba(5,20,20,.55);border:1px solid var(--line-soft);border-radius:18px;padding:18px;line-height:1.7;min-height:110px}
-.bar{position:fixed;left:0;right:0;bottom:0;z-index:5;background:rgba(5,16,16,.92);border-top:1px solid var(--line-soft);padding:12px 18px calc(12px + env(safe-area-inset-bottom))}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:5;background:#071414;border-top:1px solid rgba(245,226,180,.22);padding:0 18px calc(12px + env(safe-area-inset-bottom))}
+/* 2026-12-29: 하단 바에 '도구 줄'(접근성 버튼·미니 루나·바로가기 알약 전용)을 두어 이 셋이 본문 위에 뜨지 않게 합니다. */
+.bar .bar-tools{height:54px;border-bottom:1px solid rgba(245,226,180,.10);box-sizing:border-box}
+.bar .inner{padding-top:12px}
+@media(max-width:759px){main{padding-bottom:calc(210px + env(safe-area-inset-bottom,0px))}}
 .bar .inner{max-width:860px;margin:0 auto;display:flex;gap:10px;align-items:center}
 .copy{flex:1;padding:16px;border:1px solid rgba(255,255,255,.42);border-radius:999px;background:linear-gradient(168deg,#F5E2B4,#C89248);color:#17322E;font-weight:800;font-size:16px;transition:opacity .2s ease-out}
 .copy:disabled{opacity:.4;cursor:not-allowed}
@@ -489,7 +497,7 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
 </div>
 </section>
 </main>
-<div class="bar"><div class="inner">
+<div class="bar"><div class="bar-tools" aria-hidden="true"></div><div class="inner">
 <button class="copy" id="paidTest" type="button">질문·카드·이메일을 넣어 주세요</button>
 <p class="hint">누르면 이메일로 리딩을 보내 드려요.</p>
 </div></div>
@@ -1168,7 +1176,7 @@ mailDraft.onclick=function(){
 render();
 </script>
 <script>window.__lunaLoading=true;window.__lunaDock=true;</script>
-<script src="luna-tarot.js?v=20261228luna-fix6" defer onload="window.__lunaLoading=false" onerror="window.__lunaLoading=false;window.__lunaLoadFailed=true"></script>
+<script src="luna-tarot.js?v=20261229luna-fix7" defer onload="window.__lunaLoading=false" onerror="window.__lunaLoading=false;window.__lunaLoadFailed=true"></script>
 <script>
 /* 카드 고르기 화면에서도 루나는 원래 크기로 화면을 돌아다닙니다.
    2026-12-21 12:44 사용자 실제 보고 수정: 오른쪽 아래 버튼 바 옆에 scale .42로
@@ -1185,8 +1193,8 @@ render();
   var style=document.createElement('style');
   style.textContent =
     '#luna-guide{scale:1!important;opacity:1!important;visibility:visible!important;cursor:grab}' +
-    (barH?'#luna-guide{bottom:'+(barH+4)+'px!important}':'') +
-    (barH?'#daepa-a11y-btn{bottom:'+(barH+10)+'px!important}':'#daepa-a11y-btn{bottom:calc(96px + env(safe-area-inset-bottom,0px))!important}') +
+    (barH?'#luna-guide{bottom:'+(barH-56)+'px!important}':'') +
+    (barH?'#daepa-a11y-btn{bottom:'+(barH-50)+'px!important}':'#daepa-a11y-btn{bottom:calc(96px + env(safe-area-inset-bottom,0px))!important}') +
     '#luna-guide .lg-pet{touch-action:none!important;-webkit-user-drag:none;user-select:none}' +
     '#luna-guide:active{cursor:grabbing}' +
     '#luna-guide .lg-meal{display:none!important}' +
@@ -1531,7 +1539,7 @@ render();
       if(window.__lunaLoading) return;
       if(tries<3){ tries++; window.__lunaLoading=true; window.__lunaGuideLoaded=false;
         var s=document.createElement('script');
-        s.src='luna-tarot.js?v=20261228luna-fix6-'+tries;
+        s.src='luna-tarot.js?v=20261229luna-fix7-'+tries;
         s.onload=s.onerror=function(){ window.__lunaLoading=false; };
         document.body.appendChild(s);
       }

@@ -346,18 +346,22 @@ img{display:block;max-width:100%}
   display:flex;flex-direction:column;align-items:center;gap:10px;
   transition:transform .5s cubic-bezier(.22,.78,.24,1);
 }
-.pick-card{display:block;width:100%;aspect-ratio:2/3;perspective:1100px}
+/* 2026-12-29: 카드 뒤집기를 3D rotateY 대신 2D scaleX 교차(앞/뒷면)로 바꿉니다.
+   iOS Safari·인스타 인앱 WebKit에서 preserve-3d + backface-visibility 중첩이 풀려
+   카드가 얇은 선처럼 접히거나 옆면만 남던 문제를 없앱니다. */
+.pick-card{display:block;width:100%;aspect-ratio:2/3}
 .pick:hover{transform:translateY(-6px)}
-.tilt{display:block;width:100%;height:100%;transform-style:preserve-3d;-webkit-transform-style:preserve-3d}
+.tilt{display:block;width:100%;height:100%}
 .card3d{
   display:block;position:relative;width:100%;height:100%;
-  transform-style:preserve-3d;-webkit-transform-style:preserve-3d;
-  transition:transform 1.05s cubic-bezier(.22,.78,.24,1);
 }
 .face{
   position:absolute;inset:0;border-radius:8px;overflow:hidden;
-  backface-visibility:hidden;-webkit-backface-visibility:hidden;
+  -webkit-backface-visibility:visible;backface-visibility:visible;
+  transform-origin:50% 50%;-webkit-transform-origin:50% 50%;will-change:transform,opacity;
   box-shadow:0 26px 44px -22px rgba(4,22,22,.95),0 0 0 1px rgba(245,226,180,.44);
+  transition:transform .34s cubic-bezier(.45,0,.55,1) .34s,opacity 0s linear .34s;
+  -webkit-transition:transform .34s cubic-bezier(.45,0,.55,1) .34s,opacity 0s linear .34s;
 }
 .face img{width:100%;height:100%;object-fit:cover}
 .face::after{
@@ -365,7 +369,10 @@ img{display:block;max-width:100%}
   background:linear-gradient(128deg,rgba(255,255,255,.22),rgba(255,255,255,0) 36%,rgba(255,255,255,0) 64%,rgba(245,226,180,.18));
   mix-blend-mode:screen;
 }
-.face.front{transform:rotateY(180deg)}
+.face.back{transform:scaleX(1);-webkit-transform:scaleX(1);opacity:1;transition:transform .34s cubic-bezier(.45,0,.55,1) .34s,opacity 0s linear .34s;-webkit-transition:transform .34s cubic-bezier(.45,0,.55,1) .34s,opacity 0s linear .34s}
+.face.front{transform:scaleX(0);-webkit-transform:scaleX(0);opacity:0;transition:transform .34s cubic-bezier(.45,0,.55,1) 0s,opacity 0s linear .34s;-webkit-transition:transform .34s cubic-bezier(.45,0,.55,1) 0s,opacity 0s linear .34s}
+.pick.is-picked .face.back{transform:scaleX(0);-webkit-transform:scaleX(0);opacity:0;transition:transform .34s cubic-bezier(.45,0,.55,1) 0s,opacity 0s linear .34s;-webkit-transition:transform .34s cubic-bezier(.45,0,.55,1) 0s,opacity 0s linear .34s}
+.pick.is-picked .face.front{transform:scaleX(1);-webkit-transform:scaleX(1);opacity:1;transition:transform .34s cubic-bezier(.45,0,.55,1) .34s,opacity 0s linear .34s;-webkit-transition:transform .34s cubic-bezier(.45,0,.55,1) .34s,opacity 0s linear .34s}
 .pick-num{
   display:grid;place-items:center;width:28px;height:28px;border-radius:50%;
   border:1px solid rgba(245,226,180,.5);font-size:12.5px;color:var(--gold-2);
@@ -374,8 +381,7 @@ img{display:block;max-width:100%}
 }
 .pick:hover .pick-num{border-color:var(--gold-2);box-shadow:0 0 16px -4px rgba(245,226,180,.7)}
 .pick.is-picked .pick-num{background:linear-gradient(180deg,#F7E7BE,#CFA662);color:#1B332F;border-color:transparent;font-weight:700}
-.pick.is-picked .card3d{transform:rotateY(180deg)}
-.pick.is-dim .face{opacity:.72}
+.pick.is-dim .pick-card{opacity:.72}
 
 /* 길게 눌러 뽑기 (hold to charge): 누르는 동안 카드가 은은하게 빛나고 게이지가 차오른다 */
 .pick{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
@@ -533,9 +539,10 @@ img{display:block;max-width:100%}
   background:linear-gradient(165deg,rgba(245,226,180,.22),rgba(20,64,60,.3));
   box-shadow:0 26px 50px -34px rgba(4,22,22,.9),inset 0 1px 0 rgba(255,255,255,.3);
 }
-.prod.rec::after{
-  content:"가장 많이 골라요";position:absolute;top:-10px;left:16px;
-  padding:4px 10px;border-radius:999px;font-size:9.5px;letter-spacing:.1em;
+/* 2026-12-29: '가장 많이 골라요' 배지를 카드 밖(top:-10px)에서 카드 안 맨 위 전용 자리로 옮깁니다 — 위 카드·안내 문구와 겹치지 않게. */
+.prod.rec::before{
+  content:"가장 많이 골라요";display:inline-flex;align-self:flex-start;margin:0 0 10px;
+  padding:4px 10px;border-radius:999px;font-size:9.5px;letter-spacing:.1em;line-height:1.5;
   background:linear-gradient(180deg,#F9ECCC,#D6AE68);color:#22322A;font-weight:700;
 }
 .prod .p-kicker{margin:0;font-size:9.5px;letter-spacing:.26em;color:rgba(245,226,180,.75);font-weight:600}
@@ -706,10 +713,15 @@ img{display:block;max-width:100%}
   filter:drop-shadow(0 6px 14px rgba(0,0,0,.5)) drop-shadow(0 0 12px rgba(240,212,155,.28))!important;
 }
 #luna-sheet{
+  background-color:#0F241D!important;
   background:linear-gradient(180deg, #17342A 0%, #0F241D 64%, #0B1B15 100%)!important;
   border-color:rgba(245,226,180,.45)!important;
   box-shadow:0 -24px 60px -30px rgba(4,22,22,.8),inset 0 1px 0 rgba(255,255,255,.18)!important;
+  isolation:isolate;
 }
+/* 2026-12-29: 바로가기 메뉴가 열릴 때 뒤 본문 글자가 비쳐 이중으로 보이지 않게 뒤를 더 어둡게 덮습니다. */
+#luna-dim{background:rgba(3,5,9,.58)!important}
+body.luna-open #luna-dim{-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
 @media(min-width:760px){#luna-sheet{border-color:rgba(245,226,180,.45)!important;border-radius:16px;box-shadow:0 24px 60px -30px rgba(4,22,22,.85),inset 0 1px 0 rgba(255,255,255,.18)!important}}
 #luna-sheet .lg-k{color:rgba(245,226,180,.8)!important}
 #luna-sheet .lg-t{color:#FFF8E9!important}
@@ -806,6 +818,25 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
 .media-tip b{color:var(--gold-2);font-weight:700}
 @media(max-width:430px){.media-tip{font-size:12px;padding:9px 9px 9px 13px;gap:8px}}
 @media (prefers-reduced-motion:reduce){.media-tip{transition:none}}
+
+/* ───────── 2026-12-29 (21:32 9건): 모바일 하단 도크 띠 ─────────
+   미니 루나·'바로가기' 알약·접근성 버튼이 글자·버튼·가격 카드 위에 떠서 가리지 않도록,
+   모바일 화면 맨 아래 56px+safe 는 이 셋만 쓰는 자리입니다. 본문은 이 띠 위에서만 보입니다. */
+#kc-dockrail{display:none}
+@media(max-width:759px){
+  #kc-dockrail{display:block;position:fixed;left:0;right:0;bottom:0;height:calc(56px + env(safe-area-inset-bottom,0px));z-index:99985;pointer-events:none;
+    background:linear-gradient(180deg,#0A1F1F 0%,#071818 46%,#061212 100%);
+    border-top:1px solid rgba(245,226,180,.22);box-shadow:0 -10px 26px -18px rgba(0,0,0,.9)}
+  #daepa-a11y-btn{left:calc(10px + env(safe-area-inset-left,0px))!important;bottom:calc(6px + env(safe-area-inset-bottom,0px))!important;top:auto!important}
+  .toast{bottom:calc(68px + env(safe-area-inset-bottom,0px))!important}
+  .media-tip{bottom:calc(66px + env(safe-area-inset-bottom,0px))!important}
+  .hero{padding-top:calc(92px + env(safe-area-inset-top,0px))}
+  .sec{scroll-margin-top:calc(66px + env(safe-area-inset-top,0px))}
+}
+@media(max-width:480px){
+  .hero{padding-bottom:calc(130px + env(safe-area-inset-bottom,0px))}
+  .hero-foot{bottom:calc(66px + env(safe-area-inset-bottom,0px))}
+}
 
 </style>
 </head>
@@ -1493,6 +1524,7 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
 </footer>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div id="kc-dockrail" aria-hidden="true"></div>
 
 <script>
 (function(){
@@ -2052,7 +2084,7 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
   window.__lunaDock = true;   /* 2026-12-22: 타로 웹 루나는 오른쪽 아래 도크에 고정 */
   function loadLunaAfterFirstPaint(){
     var s = document.createElement('script');
-    s.src = 'luna-tarot.js?v=20261228luna-fix6';
+    s.src = 'luna-tarot.js?v=20261229luna-fix7';
     s.onload = function(){
       window.__lunaLoading = false;
       var f = document.createElement('script');
@@ -2315,7 +2347,7 @@ body.force-visible [data-reveal]{opacity:1!important;transform:none!important}
       if(window.__lunaLoading) return; /* LTE에서 받는 중이면 같은 파일을 또 받지 않습니다 */
       if(tries<3){ tries++; window.__lunaGuideLoaded=false; window.__lunaLoading=true;
         var s=document.createElement('script');
-        s.src='luna-tarot.js?v=20261228luna-fix6';
+        s.src='luna-tarot.js?v=20261229luna-fix7';
         s.onload=s.onerror=function(){ window.__lunaLoading=false; };
         document.body.appendChild(s);
       }
@@ -2408,7 +2440,7 @@ body.tarot-pick-open #daepa-a11y-btn,body.tarot-pick-open #daepa-a11y-panel,body
     var sep=href.indexOf('?')>=0?'&':'?';
     var hash=''; var hi=href.indexOf('#');
     if(hi>=0){hash=href.slice(hi);href=href.slice(0,hi);}
-    frame.src=href+sep+'v=20261228luna-fix6'+hash;
+    frame.src=href+sep+'v=20261229luna-fix7'+hash;
     wrap.classList.add('open');wrap.setAttribute('aria-hidden','false');
     closeBtn.classList.add('open');
     if(mergedBgm){mergedBgm.classList.add('open');syncMergedBgm();}
@@ -2552,6 +2584,16 @@ body:not(.tarot-pick-open){overflow-y:auto!important}
  setTimeout(fix,300);setTimeout(fix,1200);
 })();
 </script>
+<style>
+/* 2026-12-29 (21:32 9건 #9): 모바일 첫 안내 문구가 인앱 상단 바·알림 배너에 바로 가리지 않게 위 여백을 늘리고,
+   하단 도크 띠(56px+safe) 위에서 첫 화면 안내(SCROLL 줄)가 끝나게 아래 여백을 확보합니다. */
+@media(max-width:759px){
+  .hero{padding-top:calc(96px + env(safe-area-inset-top,0px))!important;padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))!important}
+  .sec{scroll-margin-top:calc(72px + env(safe-area-inset-top,0px))!important}
+  /* 루나·알약이 하단 도크 띠 안으로 들어가므로 첫 화면 안내 줄도 화면 가운데 전체 폭을 씁니다. */
+  html body .hero-foot{padding:0 12px!important}
+}
+</style>
 <script defer src="luna-meet.js?v=20261221v-meet-dialogue"></script>
 <script defer src="luna-greet.js?v=20261221y-luna-greet"></script>
 <script defer src="luna-autoflow.js?v=20261222ask-sheet"></script>

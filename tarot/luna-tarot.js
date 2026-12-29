@@ -340,6 +340,10 @@
     '#luna-guide.lg-dock.lg-dock-mini .lg-bubble,#luna-guide.lg-dock.lg-dock-mini .lg-tail,#luna-guide.lg-dock.lg-dock-mini .lg-zz,#luna-guide.lg-dock.lg-dock-mini .lg-meal,#luna-guide.lg-dock.lg-dock-mini .lg-paw{opacity:0!important;visibility:hidden!important;pointer-events:none!important}',
     /* 2026-12-28 luna-fix6: 미니 루나 옆에도 작고 컴팩트한 '바로가기' 알약을 항상 같이 보여 줍니다(스크롤 전 구간 알약 0건 없음). */
     '#luna-guide.lg-dock.lg-dock-mini .lg-pill{left:auto!important;right:calc(100% + 4px)!important;bottom:22px!important;padding:4px 9px!important;font-size:11px!important;line-height:1.25!important;border-radius:999px!important}',
+    /* 2026-12-29 (21:32 9건): 모바일 미니 루나는 하단 도크 띠(56px) 안에 들어가는 54x54로 줄이고,
+       '바로가기' 알약도 띠 안에 나란히 둡니다. 터치한 곳으로 이동할 때(lg-follow)는 left/top 으로 부드럽게 미끄러집니다. */
+    '@media(max-width:759px){#luna-guide.lg-dock.lg-dock-mini{width:54px!important;height:54px!important;right:10px!important}#luna-guide.lg-dock.lg-dock-mini .lg-pet{width:54px!important;height:100%!important;margin-left:-27px!important}#luna-guide.lg-dock.lg-dock-mini .lg-pet img{width:56px!important;height:56px!important;margin-left:-28px!important;bottom:0!important}#luna-guide.lg-dock.lg-dock-mini .lg-gait{width:42px!important;height:42px!important;margin-left:-21px!important;bottom:3px!important}#luna-guide.lg-dock.lg-dock-mini .lg-shadow{width:32px!important;height:7px!important;margin-left:-16px!important;bottom:1px!important}#luna-guide.lg-dock.lg-dock-mini .lg-pill{right:calc(100% + 5px)!important;bottom:16px!important;padding:4px 9px!important;font-size:11px!important}}',
+    '#luna-guide.lg-dock.lg-follow{transition:left .42s cubic-bezier(.22,.78,.24,1),top .42s cubic-bezier(.22,.78,.24,1),opacity .2s ease-out!important;-webkit-transition:left .42s cubic-bezier(.22,.78,.24,1),top .42s cubic-bezier(.22,.78,.24,1),opacity .2s ease-out!important}',
     /* 첫 화면 안내 문구(hero-foot)를 왼쪽 열에 모아 두어 오른쪽 아래 루나 자리를 비웁니다 */
     '@media(max-width:759px){html body .hero-foot{padding:0 140px 0 12px!important}}',
     '#luna-guide.lg-dock.lg-dock-hide,body.luna-open #luna-guide.lg-dock,body.tarot-pick-open #luna-guide.lg-dock{opacity:0!important;visibility:hidden!important}',
@@ -3672,6 +3676,17 @@
     if (typeof setPosture === 'function') setPosture('biped');
     try { bubble.textContent = '저를 두 번 터치하고 말씀해 주세요'; root.classList.remove('lg-say'); syncTail(); } catch (e) {}   /* 첫 화면에서는 말풍선 없이 몸·알약만 */
     var dockLastScroll = 0, dockTimer = null, dockFastTimer = null, dockSet = -1, dockMini = false, dockBase = 14, dockKeepFullUntil = 0, dockMiniTapPending = false, dockMiniOpenTimer = null;
+    var followUntil = 0, followTimer = null, followHomeTimer = null, followGraceUntil = 0, followTapDown = null, followLastXY = null, followLastEl = null;
+    /* 2026-12-29 (21:32 9건): 모바일 화면 맨 아래에는 접근성 버튼·미니 루나·'바로가기' 알약만 들어가는 도크 띠(#kc-dockrail)가 있습니다.
+       띠가 있으면 미니 루나는 띠 안(2px), 전체 루나는 띠 위(8px)에 섭니다. */
+    function dockRailH() {
+      var rail = document.getElementById('kc-dockrail');
+      if (!rail) return 0;
+      var cs = getComputedStyle(rail);
+      if (cs.display === 'none' || cs.visibility === 'hidden') return 0;
+      var r = rail.getBoundingClientRect();
+      return (r.width > 4 && r.height > 4) ? Math.round(r.height) : 0;
+    }
     function dockBarBottom() {
       var vh = window.innerHeight, h = 14;
       var bars = document.querySelectorAll('.bar, .bottom-bar');
@@ -3682,11 +3697,24 @@
       }
       return h;
     }
-    /* ── 2026-12-27 도크 겹침 가드 → 2026-12-28 luna-fix4: 루나 몸·말풍선·알약이 카드·입력칸·버튼·글자 위를
-       덮지 않게 두되, 겹치는 구간에서도 숨기지 않고 미니 상주(lg-dock-mini)로 바꿉니다.
+    function dockBarToolsBottom() {
+      var tools = document.querySelector('.bar .bar-tools');
+      if (!tools) return 0;
+      var r = tools.getBoundingClientRect();
+      if (r.width < 4 || r.height < 10) return 0;
+      return Math.round(window.innerHeight - r.bottom) + 2;
+    }
+    function dockBottomPx(mini) {
+      var railH = dockRailH();
+      if (railH > 0) return mini ? 2 : 8;
+      if (mini) { var tb = dockBarToolsBottom(); if (tb > 0) return tb; return Math.max(16, dockBase); }
+      return dockBase;
+    }
+    /* ── 2026-12-27 도크 겹침 가드 → 2026-12-28 luna-fix4 → 2026-12-29:
+       루나 몸·말풍선·알약이 카드·입력칸·버튼·글자 위를 덮지 않게 두되, 겹치는 구간에서도 숨기지 않고 미니 상주(lg-dock-mini)로 바꿉니다.
        · 빈 자리 있음 → 기존 도크(128x132 · 알약 '바로가기, 텍스트로 말하기') 그대로
-       · 겹침 → 우하단 미니(72x76 · 말풍선 접힘 · 컴팩트 '바로가기' 알약 유지) 상주, 절대 사라지지 않음
-       · 탭 → 즉시 원래 크기 + 말풍선/패널, 끌기 → 이동
+       · 겹침 → 미니(모바일 54x54 · 말풍선 접힘 · 컴팩트 '바로가기' 알약 유지) 상주. 띠가 있으면 띠 안에 들어가 본문을 전혀 가리지 않습니다.
+       · 탭 → 즉시 원래 크기 + 말풍선/패널, 끌기 → 이동, 화면 터치 → 그 지점 근처로 이동(lg-follow)
        사용자가 끌어서 옮긴 뒤에는(window.__lunaDockMoved) 가드가 손대지 않습니다. ── */
     function dockIsLuna(el) { return !!(el && el.closest && el.closest('#luna-guide,#luna-sheet,#luna-ask,#luna-dim,#daepa-a11y-panel')); }
     function dockForbidden() {
@@ -3741,15 +3769,16 @@
     function dockGuard(base) {
       dockBase = base;
       if (window.__lunaDockMoved) return;
-      if (Date.now() < dockKeepFullUntil) { dockSetMini(false); dockSetBottom(base); return; }
+      if (Date.now() < followUntil || Date.now() < followGraceUntil) return;   /* 터치 따라가기·복귀 이동 중에는 가드가 끌어오지 않습니다 */
+      if (Date.now() < dockKeepFullUntil) { dockSetMini(false); dockSetBottom(dockBottomPx(false)); return; }
       if (dockMini) dockSetMini(false);   /* 전체 크기로 겹침을 재기만 하고 같은 틱에서 되돌립니다(화면에는 그려지지 않음) — 알약 문구도 함께 전체 문구로 */
-      dockSetBottom(base);
+      dockSetBottom(dockBottomPx(false));
       var list = dockForbidden(), parts = dockParts(0), i, bad = false;
       for (i = 0; i < parts.length; i++) if (dockHit(parts[i], list)) { bad = true; break; }
       if (!bad) return;   /* 빈 자리 있음 → 기존 도크 그대로 */
       /* 겹치면 컴팩트 미니 상주 모드: 우하단 끝에 작게 남습니다(절대 숨기지 않음). 픽 화면처럼 하단 버튼 바가 있으면 그 위에 둡니다. */
       dockSetMini(true);
-      dockSetBottom(Math.max(16, base));
+      dockSetBottom(dockBottomPx(true));
     }
     function dockExpandMini() {
       if (!dockMini) return;
@@ -3764,9 +3793,168 @@
         root.style.setProperty('left', nl + 'px', 'important');
         root.style.setProperty('top', nt + 'px', 'important');
       } else {
-        dockSetBottom(dockBase);
+        dockSetBottom(dockBottomPx(false));
       }
       try { say('저를 두 번 터치하고 말씀해 주세요', 2300, true); } catch (e) {}
+    }
+    /* ── 2026-12-29 (21:32 9건 #2): 카드·화면을 터치하면 루나가 그 지점 근처(글자·버튼을 가리지 않는 자리)로
+       부드럽게 이동해 반응합니다. 4.5초 동안 새 터치가 없거나 스크롤이 시작되면 원래 도크 자리로 돌아옵니다. ── */
+    function followAvoidRects() {
+      var out = [], vh = window.innerHeight;
+      try {
+        var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null), n;
+        while ((n = w.nextNode())) {
+          if (!n.nodeValue || !n.nodeValue.trim()) continue;
+          var p = n.parentElement; if (!p || dockIsLuna(p)) continue;
+          var tg = p.tagName; if (tg === 'SCRIPT' || tg === 'STYLE' || tg === 'NOSCRIPT' || tg === 'OPTION') continue;
+          var cs = getComputedStyle(p); if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) continue;
+          var rg = document.createRange(); rg.selectNodeContents(n);
+          var rects = rg.getClientRects();
+          for (var k = 0; k < rects.length; k++) { var q = rects[k]; if (q.width > 4 && q.height > 4 && q.bottom > 0 && q.top < vh) out.push({ left: q.left - 2, top: q.top - 1, right: q.right + 2, bottom: q.bottom + 1 }); }
+        }
+      } catch (e) {}
+      var ints = document.querySelectorAll('button, a, input, textarea, select, label, .pick, .plan, .p-buy, .kmong-cta, .code-cta');
+      for (var i = 0; i < ints.length; i++) {
+        var e = ints[i]; if (dockIsLuna(e)) continue;
+        var st = getComputedStyle(e); if (st.display === 'none' || st.visibility === 'hidden' || parseFloat(st.opacity) === 0) continue;
+        var r = e.getBoundingClientRect(); if (r.width > 4 && r.height > 4 && r.bottom > 0 && r.top < vh) out.push({ left: r.left - 5, top: r.top - 5, right: r.right + 5, bottom: r.bottom + 5 });
+      }
+      return out;
+    }
+    function followOverlap(L, T, w, h, list) {
+      var box = { left: L, top: T, right: L + w, bottom: T + h }, area = 0;
+      for (var i = 0; i < list.length; i++) {
+        var f = list[i];
+        var ix = Math.min(box.right, f.right) - Math.max(box.left, f.left);
+        var iy = Math.min(box.bottom, f.bottom) - Math.max(box.top, f.top);
+        if (ix > 0 && iy > 0) area += ix * iy;
+      }
+      return area;
+    }
+    function followNavBottom() {
+      var nav = document.querySelector('header.nav, .nav');
+      var b = nav ? nav.getBoundingClientRect().bottom : 0;
+      return Math.max(8, Math.round(b) + 6);
+    }
+    function moveFollow(cx, cy, soft, avoidEl) {
+      if (sheetOpen || document.body.classList.contains('tarot-pick-open') || document.body.classList.contains('luna-open')) return;
+      var r = root.getBoundingClientRect();
+      var w = r.width, h = r.height;
+      if (w < 10 || h < 10) return;
+      var vw = window.innerWidth, vh = window.innerHeight;
+      var railH = dockRailH();
+      var bottomReserve = railH > 0 ? railH + 6 : Math.max(8, dockBase - 6);
+      var bottomLimit = vh - bottomReserve - h;
+      var topLimit = followNavBottom();
+      if (bottomLimit < topLimit) bottomLimit = topLimit;
+      var list = followAvoidRects();
+      /* 알약은 루나 몸 왼쪽에 붙어 함께 움직이므로, 몸+알약을 합친 상자로 겹침을 셉니다. */
+      var pOff = null;
+      try { var pr = pill.getBoundingClientRect(); if (pr.width > 6 && pr.height > 6) pOff = { dx: Math.round(pr.left - r.left), dy: Math.round(pr.top - r.top), w: Math.round(pr.width), h: Math.round(pr.height) }; } catch (e) {}
+      if (avoidEl && avoidEl.getBoundingClientRect) {
+        try { var ar = avoidEl.getBoundingClientRect(); if (ar.width > 6 && ar.height > 6 && ar.width * ar.height < vw * vh * 0.45) list.push({ left: ar.left - 4, top: ar.top - 4, right: ar.right + 4, bottom: ar.bottom + 4 }); } catch (e) {}
+      }
+      var best = null, bestScore = Infinity, done = false;
+      for (var dy = -192; dy <= 192 && !done; dy += 16) {
+        for (var dx = -192; dx <= 192; dx += 16) {
+          var d = Math.sqrt(dx * dx + dy * dy);
+          if (d > 192) continue;
+          var L = Math.round(cx - w / 2 + dx), T = Math.round(cy - h / 2 + dy);
+          if (L < 4) L = 4; if (L > vw - w - 4) L = vw - w - 4;
+          if (T < topLimit) T = topLimit; if (T > bottomLimit) T = bottomLimit;
+          if (d < 6) continue;
+          if (cx > L - 10 && cx < L + w + 10 && cy > T - 10 && cy < T + h + 10) continue;   /* 터치 지점은 덮지 않습니다 */
+          var ov = followOverlap(L, T, w, h, list);
+          if (pOff) ov += followOverlap(L + pOff.dx, T + pOff.dy, pOff.w, pOff.h, list);
+          var score = ov * 14 + d;
+          if (score < bestScore) { bestScore = score; best = { L: L, T: T, ov: ov, d: d }; }
+          if (ov === 0 && d <= 56) { done = true; break; }
+        }
+      }
+      if (!best) return;
+      followUntil = Date.now() + 4500; followLastXY = { x: cx, y: cy };
+      clearTimeout(followTimer);
+      followTimer = setTimeout(function () { endFollow(false); }, 4500);
+      root.classList.add('lg-follow');
+      root.style.setProperty('left', best.L + 'px', 'important');
+      root.style.setProperty('top', best.T + 'px', 'important');
+      root.style.setProperty('right', 'auto', 'important');
+      root.style.setProperty('bottom', 'auto', 'important');
+      if (!soft) {
+        try { ripple(cx, cy); } catch (e) {}
+        root.classList.remove('lg-tap'); void root.offsetWidth; root.classList.add('lg-tap');
+        try { setFace('happy'); } catch (e) {}
+        setTimeout(function () { if (!sheetOpen && Date.now() < followUntil - 2500) { try { setFace('idle'); } catch (e) {} } }, 1700);
+      }
+    }
+    function endFollow(instant) {
+      if (!followUntil) return;
+      followUntil = 0; clearTimeout(followTimer); followTimer = null; followLastXY = null;
+      if (instant) {
+        followGraceUntil = 0;
+        root.classList.remove('lg-follow');
+        root.style.removeProperty('left'); root.style.removeProperty('top');
+        root.style.removeProperty('right'); root.style.removeProperty('bottom');
+        dockSet = -1;
+        dockRefresh();
+        return;
+      }
+      var r = root.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight;
+      var homeRight = dockMini ? (vw <= 759 ? 10 : 10) : 8;
+      var homeBottom = dockBottomPx(dockMini);
+      followGraceUntil = Date.now() + 480;
+      root.classList.add('lg-follow');
+      root.style.setProperty('left', Math.round(vw - homeRight - r.width) + 'px', 'important');
+      root.style.setProperty('top', Math.round(vh - homeBottom - r.height) + 'px', 'important');
+      root.style.setProperty('right', 'auto', 'important');
+      root.style.setProperty('bottom', 'auto', 'important');
+      clearTimeout(followHomeTimer);
+      followHomeTimer = setTimeout(function () {
+        followHomeTimer = null; followGraceUntil = 0;
+        root.classList.remove('lg-follow');
+        root.style.removeProperty('left'); root.style.removeProperty('top');
+        root.style.removeProperty('right'); root.style.removeProperty('bottom');
+        dockSet = -1;
+        dockRefresh();
+      }, 470);
+    }
+    function followIgnored(t) {
+      if (!t || !t.closest) return true;
+      if (t.closest('#luna-guide,#luna-sheet,#luna-ask,#luna-dim,#daepa-a11y-btn,#daepa-a11y-panel,#daepa-a11y-backdrop,#nav,.bgm-btn,input,textarea,select,option,.bar')) return true;
+      if (document.body.classList.contains('luna-open') || document.body.classList.contains('tarot-pick-open')) return true;
+      return false;
+    }
+    document.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (followIgnored(e.target)) { followTapDown = null; return; }
+      followTapDown = { x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId };
+    }, { passive: true, capture: true });
+    document.addEventListener('pointerup', function (e) {
+      var d = followTapDown; followTapDown = null;
+      if (!d || d.id !== e.pointerId) return;
+      if (Date.now() - d.t > 550) return;
+      if (Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 14) return;
+      if (e.clientX < 0 || e.clientX > window.innerWidth || e.clientY < 0 || e.clientY > window.innerHeight) return;
+      if (followIgnored(e.target)) return;
+      var tapEl = e.target && e.target.closest ? e.target.closest('.pick, button, a, .prod, .plan, .row, .sns-card') : null;
+      followLastEl = tapEl;
+      moveFollow(e.clientX, e.clientY, false, tapEl);
+      /* 카드가 뒤집히며 패널이 바뀐 뒤 한 번 더 자리를 다듬습니다(글자·버튼 위로 가지 않게) */
+      setTimeout(function () { if (followUntil > Date.now() && followLastXY) moveFollow(followLastXY.x, followLastXY.y, true, followLastEl); }, 380);
+    }, { passive: true, capture: true });
+    document.addEventListener('pointercancel', function () { followTapDown = null; }, { passive: true, capture: true });
+    if (!window.PointerEvent) {
+      document.addEventListener('touchstart', function (e) {
+        var t = e.changedTouches && e.changedTouches[0];
+        if (!t || followIgnored(e.target)) { followTapDown = null; return; }
+        followTapDown = { x: t.clientX, y: t.clientY, t: Date.now(), id: t.identifier };
+      }, { passive: true, capture: true });
+      document.addEventListener('touchend', function (e) {
+        var t = e.changedTouches && e.changedTouches[0], d = followTapDown; followTapDown = null;
+        if (!t || !d || d.id !== t.identifier) return;
+        if (Date.now() - d.t > 550 || Math.abs(t.clientX - d.x) + Math.abs(t.clientY - d.y) > 14) return;
+        moveFollow(t.clientX, t.clientY, false);
+      }, { passive: true, capture: true });
     }
     function dockRefresh() {
       dockGuard(dockBarBottom());
@@ -3785,6 +3973,7 @@
     }, false);
     window.addEventListener('scroll', function () {
       dockLastScroll = Date.now();
+      if (followUntil) endFollow(true);   /* 스크롤을 시작하면 루나는 바로 제자리로 */
       if (!dockFastTimer) dockFastTimer = setTimeout(function () { dockFastTimer = null; dockRefresh(); }, 160);
       clearTimeout(dockTimer);
       dockTimer = setTimeout(dockRefresh, 380);
@@ -3798,6 +3987,7 @@
     window.addEventListener('resize', function () { setTimeout(dockRefresh, 80); });
     setInterval(dockRefresh, 350);
     window.__lunaDockRefresh = dockRefresh;   /* 2026-12-27: 말풍선 say() 가 뜨고 질 때 즉시 가드 확인 */
+    window.__lunaDockFollow = moveFollow;
     dockRefresh();
   }
   if (DOCK) initLunaDock();
