@@ -57,6 +57,7 @@
   setInterval(() => {
     const bubble = $('#bubble');
     if (!bubble || !bubble.classList.contains('show') || document.hidden) return;
+    if (window.__fix248 && document.body.classList.contains('screen-mode')) return;   // v248: 말풍선 자리는 fix248 한 곳이 맡는다
     const b = bubble.getBoundingClientRect();
     let lift = 0;
     for (const sel of ['#guide-pill', '#ask', '#quick-actions']) {

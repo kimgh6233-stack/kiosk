@@ -159,6 +159,11 @@
 
   function placePill() {
     if (!pet || !pill) return;
+    // v248: screen-mode 홈에서는 fix248 한 곳만 알약 자리를 정한다. 여기는 손을 떼고 우리 표시를 끈다.
+    if (window.__fix248 && window.__fix248.ownsPill && window.__fix248.ownsPill()) {
+      if (mode !== 'ours') { mode = 'ours'; lastKey = ''; setOwn(false); pill.classList.remove('dc229-pill-hidden', 'dc229-pill-shown'); }
+      return;
+    }
     // 입력 카드가 열린 동안은 v216(fix216)이 입력칸 위 알약 자리를 맡는다. 여기서는 손을 뗀다.
     if (hasAny(INPUT_CLASSES) && !hasAny(['folder-open', 'folder-opening', 'sensitive-folder', 'settings-open'])) {
       if (mode !== 'input') {

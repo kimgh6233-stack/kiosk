@@ -25,6 +25,11 @@
   let lastX = 0, lastY = 0;
   const clampPill = () => {
     if (!pill || document.hidden) return;
+    // v248: screen-mode 홈에서는 fix248이 알약 자리를 맡는다 — 여기서 translate를 더하지 않는다
+    if (window.__fix248 && window.__fix248.ownsPill && window.__fix248.ownsPill()) {
+      if (lastX || lastY) { pill.style.translate = ''; lastX = 0; lastY = 0; }
+      return;
+    }
     const b = document.body.classList;
     if (b.contains('folder-open') || b.contains('settings-open') ||
         b.contains('typing') || b.contains('show-ask') || b.contains('keyboard-open')) {

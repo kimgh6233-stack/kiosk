@@ -954,7 +954,8 @@ export function planTravel(dx, dy, { urgent = false } = {}) {
   const ady = Math.abs(Number.isFinite(dy) ? dy : 0);
   const dist = Math.hypot(adx, ady);
   if (dist < 10) return { mode: 'stay', ground: 'none', jump: false, fly: false, dist };
-  const fly = dist > 420 || (urgent && dist > 200);
+  // v248: 급한 일(urgent)이라도 화면 안에서는 날아가지 않는다(순간이동처럼 보였다). 아주 먼 거리만 날아간다.
+  const fly = dist > 720;
   if (fly) return { mode: 'fly', ground: 'none', jump: false, fly: true, dist };
   // 세로로 멀리 갈 때도 점프(날기)로 가지 않는다. 거리 전체로 걷기·뛰기를 정해야
   // 위로 갈 때 뒷모습으로 느리게 걷거나, 세로 이동만 날아가 버리지 않는다.

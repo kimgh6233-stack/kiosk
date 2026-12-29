@@ -92,6 +92,7 @@
     dedupeText(text);
     const isCountdown = /\d+\s*초\s*뒤/.test(text.textContent || '') && /눌러|열게요|열어요/.test(text.textContent || '');
     bubble.classList.toggle('dc198-countdown', isCountdown);
+    if (window.__fix248 && document.body.classList.contains('screen-mode')) return;   // v248: 카운트다운 카드 자리는 fix248 고정 시트가 맡는다
     if (!isCountdown || !bubble.classList.contains('show') || !visible(bubble)) return;
     // 카운트다운 말풍선이 아이콘을 가리면 아이콘 위쪽으로 비킨다.
     bubble.style.translate = '';

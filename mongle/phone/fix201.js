@@ -128,7 +128,8 @@
 
     // 말풍선이 알약·입력·독을 가리면 위로 비킨다.
     const bubble = $('#bubble');
-    if (bubble && bubble.classList.contains('show') && visible(bubble) && !isTyping) {
+    if (bubble && bubble.classList.contains('show') && visible(bubble) && !isTyping
+        && !(window.__fix248 && document.body.classList.contains('screen-mode'))) {   // v248: 화면 모드 말풍선 자리는 fix248이 맡는다
       bubble.style.translate = '';
       const b = bubble.getBoundingClientRect();
       let dy = 0;

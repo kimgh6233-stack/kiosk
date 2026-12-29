@@ -44,6 +44,7 @@
   function setState(text) { const st = $('#listen-state'); if (st) st.textContent = text; }
   function clampBubble() {
     const b = $('#bubble'); if (!b || !b.classList.contains('show')) return;
+    if (window.__fix248 && document.body.classList.contains('screen-mode')) return;   // v248: 말풍선 자리는 fix248이 맡는다(인라인 transform 덮어쓰기 금지)
     const r = b.getBoundingClientRect();
     let dx = 0, dy = 0;
     if (r.left < 8) dx = 8 - r.left;

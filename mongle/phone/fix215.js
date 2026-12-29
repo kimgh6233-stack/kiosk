@@ -210,6 +210,8 @@
   function placePill() {
     rafPending = false;
     if (document.hidden) return;
+    // v248: screen-mode 홈에서는 fix248 한 곳만 알약 자리를 정한다(여기서는 손을 뗀다)
+    if (window.__fix248 && window.__fix248.ownsPill && window.__fix248.ownsPill()) return;
     // v230: fix229가 알약 자리를 맡는 동안에는 같은 계산을 또 하지 않는다.
     // 말풍선이 알약을 가리는 경우만 가볍게 비킨다.
     if (document.documentElement.classList.contains('dc229-pill-own') &&

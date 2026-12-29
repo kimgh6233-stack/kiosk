@@ -66,6 +66,13 @@
   // app.js 위치 계산(transform)은 건드리지 않고 CSS translate만 더한다. 700ms 간격이라 렉 부담이 작다.
   const bubble = document.getElementById('bubble');
   const dodge = () => {
+    // v248: screen-mode에서는 말풍선 자리를 fix248이 맡으므로 translate 보정을 하지 않는다
+    if (window.__fix248 && document.body.classList.contains('screen-mode')) {
+      if (bubble && (bubble.style.getPropertyValue('--dc-dodge-x') || bubble.style.getPropertyValue('--dc-dodge-y'))) {
+        bubble.style.setProperty('--dc-dodge-x', '0px'); bubble.style.setProperty('--dc-dodge-y', '0px');
+      }
+      return;
+    }
     if (!bubble || !bubble.classList.contains('show')) {
       bubble && bubble.style.setProperty('--dc-dodge-x', '0px');
       bubble && bubble.style.setProperty('--dc-dodge-y', '0px');

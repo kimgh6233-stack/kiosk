@@ -1,7 +1,7 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, parseDailyChat, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, nearbyTransitUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=155';
-import { FACE_3D } from './faces3d.js?v=247';
-import { QUAD_FRAMES } from './quad.js?v=247';
+import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, parseDailyChat, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, nearbyTransitUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=248';
+import { FACE_3D } from './faces3d.js?v=248';
+import { QUAD_FRAMES } from './quad.js?v=248';
 
 // 공통 대파 AI 모델: 루나와 은리는 같은 움직임·표정·자율 행동을 쓰고,
 // 대표 캐릭터는 루나(은결 고양이)·고유번호 000001이다.
@@ -92,6 +92,8 @@ const guidePill = $('#guide-pill');
 let guidePillW = 0;
 function placeGuidePill(sb) {
   if (!guidePill) return;
+  // v248: screen-mode 홈에서는 fix248 한 곳만 알약 자리를 정한다(여러 스크립트가 서로 덮어쓰지 않게).
+  if (window.__fix248 && window.__fix248.ownsPill && window.__fix248.ownsPill()) return;
   // v175: 폴더가 열리면 알약은 자리 계산도 하지 않고 숨긴다(CSS와 이중으로 막아 옛 화면에서도 겹치지 않게).
   // v181: 폴더로 가는 중(folder-opening)에도 숨겨 도착 전 겹침을 막는다.
   if (document.body.classList.contains('folder-open') || document.body.classList.contains('folder-opening') || document.body.classList.contains('sensitive-folder') || document.body.classList.contains('bubble-open')) { guidePill.style.visibility = 'hidden'; return; } // v186: 말풍선이 떠 있으면 알약 숨김(겹침 방지)
@@ -556,7 +558,7 @@ const GAIT_PACES = [
 const paceForDistance = (d) => isFastUser() ? (d <= 140 ? 0 : d <= 320 ? 1 : 2) : (d <= 200 ? 0 : d <= 450 ? 1 : 2); // 가까우면 걷고, 조금 멀면 빠르게 걷고, 많이 멀면 뛴다 // 빠른 사용자는 더 일찍 빠른 걸음·뛰기
 // v155: 폴더·아이콘을 열러 직접 가는 이동은 산책보다 빠르게 한다.
 // 가까우면 걷고(120px 이하), 조금 멀면 빠른 걸음(260px 이하), 너무 멀면 뛴다.
-const directedPace = (d) => d <= 90 ? 0 : d <= 200 ? 1 : 2;   // v162: 터치·폴더로 직접 갈 때는 더 일찍 빠른 걸음·뛰기로 바꾼다
+const directedPace = (d) => d <= 110 ? 0 : d <= 240 ? 1 : 2;   // v248: 직접 이동도 거리에 맞게 걷기→빠른 걸음→뛰기로 나눈다(순간이동 억제)
 function nextTurnIndex(from, to) {
   const d = viewTurnDiff(from, to);
   return d === 0 ? from : (from + Math.sign(d) + 8) % 8;
@@ -1662,10 +1664,11 @@ function tickFrame(now) {
       const spec = GAIT_PACES[Math.max(g.pace, Math.min(2, st.pace || 0))];
       const fast = isFastUser();
       const paceIdx = spec === GAIT_PACES[2] ? 2 : spec === GAIT_PACES[1] ? 1 : 0;
-      // v162: 터치한 곳·폴더로 직접 가는 이동은 보폭을 더 키우고 박자를 더 줄인다.
-      // 걷기 약 119px/s, 빠른 걸음 약 229px/s, 뛰기 약 420px/s. 산책 속도는 그대로다.
-      const stride = spec.stride * (st.groundTrip ? [1.30, 1.40, 1.50][paceIdx] : fast ? [1.07, 1.10, 1.16][paceIdx] : 1);
-      const hopDur = spec.hopDur * (st.groundTrip ? [0.70, 0.66, 0.60][paceIdx] : fast ? [0.93, 0.90, 0.80][paceIdx] : 1);
+      // v162: 터치한 곳·폴더로 직접 가는 이동은 보폭을 더 키우고 박자를 줄인다.
+      // v248: 실제 속도가 420px/s까지 올라 순간이동처럼 보였다. 걷기 약 86px/s, 빠른 걸음 약 151px/s, 뛰기 약 235px/s로 낮쳐
+      //       세 단계가 눈으로 구분되고 방향 전환도 따라갈 수 있게 한다.
+      const stride = spec.stride * (st.groundTrip ? [1.10, 1.15, 1.20][paceIdx] : fast ? [1.07, 1.10, 1.16][paceIdx] : 1);
+      const hopDur = spec.hopDur * (st.groundTrip ? [0.82, 0.82, 0.86][paceIdx] : fast ? [0.93, 0.90, 0.80][paceIdx] : 1);
       if (!g.hopT0) {
         const dx = g.tx - st.x, dy = g.ty - st.y, d = Math.hypot(dx, dy);
         if (d < 2.5) {
@@ -1800,9 +1803,9 @@ function tickFrame(now) {
   if (currentView.startsWith('back')) {
     if (!backViewSince) backViewSince = now;
     else if (now - backViewSince > 1400 && !st.jump && !st.groundTrip && st.mode !== 'walk' && st.mode !== 'block') requestView('front');
-    else if (now - backViewSince > 1200 && st.mode === 'walk' && !st.jump) {
-      // 위로 오래 걸을 때는 한 단계 빠르게 바꿔 뒷모습 구간을 짧게 끝낸다.
-      st.pace = Math.min(2, (st.pace || 0) + 1); st.run = st.pace === 2;
+    else if (now - backViewSince > 1200 && st.mode === 'walk' && !st.jump && !st.groundTrip && (st.pace || 0) === 0) {
+      // 위로 오래 걸을 때는 한 단계 빠르게 바꿔 뒷모습 구간을 짧게 끝낸다(직접 이동은 목적지까지 일정 속도로).
+      st.pace = 1; st.run = false;
     }
   } else backViewSince = 0;
   // 가만히 있을 때도 숨 쉬듯 부드럽게 움직이고, 가끔 눈을 깜빡인다
@@ -2106,6 +2109,9 @@ function setBubbleSpotClass(kind) {
   bubble.classList.toggle('edge-right', kind === 'edge-right');
 }
 function placeBubble() {
+  // v248: screen-mode 홈에서는 fix248이 말풍선 자리를 맡는다(폴더 칸·위젯·검색 띠를 실측으로 피하고,
+  // 버튼 있는 카드는 화면 아래 고정 시트로 띄운다). 아니면 아래 기존 계산 그대로.
+  if (window.__fix248 && typeof window.__fix248.placeBubble === 'function' && window.__fix248.placeBubble()) return;
   const r = stageRect();
   // v130: 안내 말풍선은 캐시된 옛 너비로 재지 않는다. 실제 너비로 재야 오른쪽 끝에서 잘리지 않는다.
   const isHintBubble = bubble.classList.contains('hint');
@@ -3091,7 +3097,12 @@ function countdownGate(label, { ms = 2400 } = {}) {
       const chip = document.createElement('span');
       chip.className = 'count-chip'; chip.textContent = `${steps[i]}초`;
       bubbleText.appendChild(chip);
-      bubbleText.appendChild(document.createTextNode(` 뒤에 ${label}\n지금 취소를 누르면 멈춰요`));
+      bubbleText.appendChild(document.createTextNode(` 뒤에 ${label}\n지금 취소를 누르면 멈춰요\n`));
+      // v248: 앱으로 넘어가면 웹 캐릭터는 잠시 안 보이는 것이 iOS 웹앱 한계다. 숨기지 않고 1줄로 미리 알린다.
+      const note = document.createElement('span');
+      note.className = 'count-note';
+      note.textContent = '앱으로 이동하면 잠시 안 보여요 · 돌아오면 다시 나타나요';
+      bubbleText.appendChild(note);
     };
     st.busy = true;
     setFace('listen', Math.max(ms, 900));
@@ -3467,6 +3478,8 @@ function go(url, fallback = '', label = '') {
 }
 function goNow(url, fallback = '') {
   suspendMic();   // 다른 앱으로 나가기 전에 인식기·스트림을 먼저 끈다(주황 점이 남지 않게)
+  // v248: 앱으로 이동하기 직전 1줄 안내 — 아이폰 웹앱은 다른 앱으로 넘어가면 캐릭터가 잠시 안 보인다.
+  showToast('앱으로 이동하면 잠시 안 보여요 · 돌아오면 다시 나타나요', 6000);
   try { sessionStorage.setItem('mongle.pos', JSON.stringify({ x: st.x, y: st.y, t: Date.now() })); } catch { /* 저장 실패 무시 */ }
   leftAt = Date.now();
   let left = document.hidden;
@@ -3491,6 +3504,7 @@ function tryOpen(url) {
 }
 function tryOpenNow(url) {
   suspendMic();   // 앱이 열리기 전에 마이크를 끈다. 타이머로는 되살리지 않는다(위 go 설명 참고)
+  showToast('앱으로 이동하면 잠시 안 보여요 · 돌아오면 다시 나타나요', 6000);   // v248: 이동 직전 1줄 안내
   return new Promise((resolve) => {
     let left = false;
     const onVis = () => { if (document.hidden) left = true; };
@@ -5230,7 +5244,7 @@ function walkToGround(x, y, run = false, direct = false) {
     const finish = () => { if (!finished) { finished = true; done(); } };
     st.groundTrip = { seq, done: finish, direct: !!direct };
     const dist = Math.hypot(tx - st.x, ty - st.y);
-    const paceSpeed = [119, 229, 420][directedPace(dist)];   // v162: 직접 이동 실제 속도와 맞춘다
+    const paceSpeed = [86, 151, 235][directedPace(dist)];   // v248: 걷기·빠른 걸음·뛰기 실제 속도(위 gait 상수와 맞춤)
     setTimeout(() => { if (st.groundTrip && st.groundTrip.seq === seq) st.groundTrip = null; finish(); },
       Math.round(dist / paceSpeed * 1000) + 6000);
   });
@@ -5471,7 +5485,7 @@ async function fastOpenIcon(ic, tapPt = null) {
   st.busy = true;
   pet.classList.remove('walking');
   hideBubble();
-  const pt = tapPt || { x: ic.x * innerWidth, y: ic.y * shotH() }, r = ic.r || 34;
+  const pt = tapPt || { x: ic.x * innerWidth, y: ic.y * shotH() }, r = (tapPt && tapPt.r) || ic.r || 34;
   if (isSensitiveName(ic.name)) { disarmWake(); stopAllMic(); }   // 금융 앱을 직접 눌러 열 때도 듣기를 멈추고 무장까지 해제한다
   // v191: 아이콘으로 가서 누르기 전에 3→2→1 카운트다운. [지금 취소]를 누르면 멈춘다.
   if (!(await countdownGate(`${ic.name} 아이콘을 눌러 열게요`))) return;
@@ -6609,6 +6623,9 @@ function closeFolder() {
   if (wasOpen) tryPendingDirectListen();
   if (wasOpen) { clearTimeout(hintTimer); hintTimer = setTimeout(showHintBubble, 600); }   // v181: 폴더를 닫으면 안내 말풍선이 돌아온다
   showRing(null);
+  // v248: 폴더를 닫으면 패널 안에서 누른 자리의 아이콘 테두리 표시(.icon-pulse)·물결을 지운다.
+  //       남겨 두면 닫힌 패널 자리에 빈 빨간 박스만 떠 있다(실아이폰 v247 영상).
+  document.querySelectorAll('.icon-pulse, .tap-ripple').forEach((n) => n.remove());
   if (!pending && !picking && !learning) st.busy = false;
   if (wasOpen && folderReturn) {
     const back = folderReturn;
@@ -6665,7 +6682,16 @@ async function tapFolderItem(folder, item, btn) {
   const ic = saveFolderItem(folder, item, item.name);
   folderReturn = null;
   closeFolder();
-  fastOpenIcon(ic, pt);
+  // v248: 폴더가 닫히면 방금 누른 폴더 칸 좌표는 사라진다. 그 좌표로 가면 아이콘 없는 빈 자리에
+  //       빨간 박스만 남는다(실아이폰 v247 영상). 홈 화면에 보이는 그 폴더 아이콘 자리를 가리키고 그쪽으로 간다.
+  let homePt = null;
+  try {
+    const cellEl = folder.key ? document.querySelector(`#folder-thumbs .layout-cell[data-key="${folder.key}"]`) : null;
+    const cr = cellEl ? cellEl.getBoundingClientRect() : null;
+    if (cr && cr.width > 4) homePt = { x: cr.left + cr.width / 2, y: cr.top + cr.height * 0.42, r: 40 };
+  } catch { /* 폴더 칸을 못 찾으면 아래 center로 */ }
+  if (!homePt && folder.center) homePt = { x: folder.center.x, y: folder.center.y, r: 40 };
+  fastOpenIcon(ic, homePt);
 }
 function placePetBelowFolder() {
   const panel = folderOverlay.querySelector('.folder-panel');
@@ -8216,8 +8242,9 @@ function josa(word, withFinal, noFinal) {
 const ring = document.createElement('div');
 ring.className = 'focus-ring';
 document.body.appendChild(ring);
-let ringSizeCache = 0;
+let ringSizeCache = 0, ringTimer = 0;
 function showRing(pt, r = 32) {
+  clearTimeout(ringTimer);
   if (!pt) { ring.classList.remove('show'); return; }
   const s = Math.round(2 * r + 12);
   if (s !== ringSizeCache) {   // v181: 끌 때 크기·여백을 매번 쓰면 레이아웃이 다시 계산된다
@@ -8229,7 +8256,16 @@ function showRing(pt, r = 32) {
   }
   ring.style.transform = `translate3d(${Math.round(pt.x)}px, ${Math.round(pt.y)}px, 0)`; // v178: left/top 전환이 끌기를 뒤늦게 따라가 렉처럼 보였다
   ring.classList.add('show');
+  // v248: 표시를 지우는 타이머가 빠진 경로나 앱 전환에서 빈 빨간 박스가 남지 않게 9.5초 안전 타이머
+  ringTimer = setTimeout(() => { if (!picking) ring.classList.remove('show'); }, 9500);
 }
+// v248: 다른 앱으로 가거나 돌아올 때 화면 표시(빨간 박스·물결·아이콘 테두리)를 남기지 않는다
+function clearScreenMarks() {
+  showRing(null);
+  document.querySelectorAll('.icon-pulse, .tap-ripple, .block-hit').forEach((n) => n.remove());
+}
+document.addEventListener('visibilitychange', clearScreenMarks);
+addEventListener('pagehide', clearScreenMarks);
 
 function saveIcon(icons, name, pt, r = 34) {
   const key = normName(name);

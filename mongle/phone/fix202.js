@@ -59,6 +59,7 @@
 
   // 안내 창이 아이콘과 겹치면 아이콘 위쪽 빈자리로 비킨다.
   function dodgeIcons(bubble) {
+    if (window.__fix248 && document.body.classList.contains('screen-mode')) return;   // v248: 화면 모드 말풍선 자리는 fix248이 맡는다
     bubble.style.translate = '';
     if (!visible(bubble)) return;
     const b = bubble.getBoundingClientRect();

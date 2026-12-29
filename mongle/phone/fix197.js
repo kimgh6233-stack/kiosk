@@ -66,7 +66,7 @@
     document.documentElement.classList.toggle('dc197-folder-open', open);
     if (open) return;
 
-    const bubble = $('#bubble');
+    const bubble = (window.__fix248 && document.body.classList.contains('screen-mode')) ? null : $('#bubble');   // v248: 화면 모드 말풍선 자리는 fix248이 맡는다
     if (!bubble || !bubble.classList.contains('show') || !visible(bubble)) return;
     bubble.style.translate = '';
     const b = bubble.getBoundingClientRect();
