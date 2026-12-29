@@ -105,10 +105,10 @@ textarea:focus{outline:2px solid var(--gold);outline-offset:2px}
 .reveal figcaption b{color:var(--gold-2)}
 .out{white-space:pre-wrap;background:rgba(5,20,20,.55);border:1px solid var(--line-soft);border-radius:18px;padding:18px;line-height:1.7;min-height:110px}
 .bar{position:fixed;left:0;right:0;bottom:0;z-index:5;background:#071414;border-top:1px solid rgba(245,226,180,.22);padding:0 18px calc(12px + env(safe-area-inset-bottom))}
-/* 2026-12-29: 하단 바에 '도구 줄'(접근성 버튼·미니 루나·바로가기 알약 전용)을 두어 이 셋이 본문 위에 뜨지 않게 합니다. */
-.bar .bar-tools{height:54px;border-bottom:1px solid rgba(245,226,180,.10);box-sizing:border-box}
+/* 2026-12-29: 하단 바에 '도구 줄'(접근성 버튼·미니 루나·바로가기 알약 전용)을 두어 이 셋이 본문 위에 뜨지 않게 합니다.
+   2026-12-30 luna-fix8: 도구 줄은 모바일 뷰포트에서만 씁니다 — @media 밖에 두면 PC 에서도 빈 54px 띠가 생겼습니다. */
 .bar .inner{padding-top:12px}
-@media(max-width:759px){main{padding-bottom:calc(210px + env(safe-area-inset-bottom,0px))}}
+@media(max-width:759px){main{padding-bottom:calc(210px + env(safe-area-inset-bottom,0px))}.bar .bar-tools{height:54px;border-bottom:1px solid rgba(245,226,180,.10);box-sizing:border-box}}
 .bar .inner{max-width:860px;margin:0 auto;display:flex;gap:10px;align-items:center}
 .copy{flex:1;padding:16px;border:1px solid rgba(255,255,255,.42);border-radius:999px;background:linear-gradient(168deg,#F5E2B4,#C89248);color:#17322E;font-weight:800;font-size:16px;transition:opacity .2s ease-out}
 .copy:disabled{opacity:.4;cursor:not-allowed}
@@ -1176,7 +1176,7 @@ mailDraft.onclick=function(){
 render();
 </script>
 <script>window.__lunaLoading=true;window.__lunaDock=true;</script>
-<script src="luna-tarot.js?v=20261229luna-fix7" defer onload="window.__lunaLoading=false" onerror="window.__lunaLoading=false;window.__lunaLoadFailed=true"></script>
+<script src="luna-tarot.js?v=20261230luna-fix8" defer onload="window.__lunaLoading=false" onerror="window.__lunaLoading=false;window.__lunaLoadFailed=true"></script>
 <script>
 /* 카드 고르기 화면에서도 루나는 원래 크기로 화면을 돌아다닙니다.
    2026-12-21 12:44 사용자 실제 보고 수정: 오른쪽 아래 버튼 바 옆에 scale .42로
@@ -1539,7 +1539,7 @@ render();
       if(window.__lunaLoading) return;
       if(tries<3){ tries++; window.__lunaLoading=true; window.__lunaGuideLoaded=false;
         var s=document.createElement('script');
-        s.src='luna-tarot.js?v=20261229luna-fix7-'+tries;
+        s.src='luna-tarot.js?v=20261230luna-fix8-'+tries;
         s.onload=s.onerror=function(){ window.__lunaLoading=false; };
         document.body.appendChild(s);
       }

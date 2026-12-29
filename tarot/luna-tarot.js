@@ -3676,7 +3676,7 @@
     if (typeof setPosture === 'function') setPosture('biped');
     try { bubble.textContent = '저를 두 번 터치하고 말씀해 주세요'; root.classList.remove('lg-say'); syncTail(); } catch (e) {}   /* 첫 화면에서는 말풍선 없이 몸·알약만 */
     var dockLastScroll = 0, dockTimer = null, dockFastTimer = null, dockSet = -1, dockMini = false, dockBase = 14, dockKeepFullUntil = 0, dockMiniTapPending = false, dockMiniOpenTimer = null;
-    var followUntil = 0, followTimer = null, followHomeTimer = null, followGraceUntil = 0, followTapDown = null, followLastXY = null, followLastEl = null;
+    var followUntil = 0, followTimer = null, followHomeTimer = null, followGraceUntil = 0, followTapDown = null, followLastXY = null, followLastEl = null, followMovedXY = null;
     /* 2026-12-29 (21:32 9건): 모바일 화면 맨 아래에는 접근성 버튼·미니 루나·'바로가기' 알약만 들어가는 도크 띠(#kc-dockrail)가 있습니다.
        띠가 있으면 미니 루나는 띠 안(2px), 전체 루나는 띠 위(8px)에 섭니다. */
     function dockRailH() {
@@ -3704,9 +3704,25 @@
       if (r.width < 4 || r.height < 10) return 0;
       return Math.round(window.innerHeight - r.bottom) + 2;
     }
+    /* 2026-12-30 luna-fix8: 도크 띠(#kc-dockrail) 높이만큼 루나를 띠 위로 올립니다(이전에는 8px만 돌려주어 전체 루나가 띠 위 48px 겹쳤음).
+       dockSetBottom 이 bottom:calc(v + env(safe-area-inset-bottom)) 로 적으므로, 띠 높이에서 safe-area 몫을 뺀 값 + 8 을 돌려줍니다. */
+    var safeProbeEl = null;
+    function safeBottomPx() {
+      try {
+        if (!safeProbeEl) {
+          safeProbeEl = document.createElement('div');
+          safeProbeEl.style.cssText = 'position:fixed;left:0;bottom:0;width:0;height:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none';
+          document.body.appendChild(safeProbeEl);
+        }
+        return Math.round(safeProbeEl.getBoundingClientRect().height) || 0;
+      } catch (e) { return 0; }
+    }
     function dockBottomPx(mini) {
       var railH = dockRailH();
-      if (railH > 0) return mini ? 2 : 8;
+      if (railH > 0) {
+        if (mini) return 2;
+        return Math.max(0, railH - safeBottomPx()) + 8;
+      }
       if (mini) { var tb = dockBarToolsBottom(); if (tb > 0) return tb; return Math.max(16, dockBase); }
       return dockBase;
     }
@@ -3839,6 +3855,8 @@
     function moveFollow(cx, cy, soft, avoidEl) {
       if (sheetOpen || document.body.classList.contains('tarot-pick-open') || document.body.classList.contains('luna-open')) return;
       var r = root.getBoundingClientRect();
+      /* 2026-12-30 luna-fix8: 따라가기를 시작할 때, 사용자가 끌어 옮긴 자리(__lunaDockMoved)면 그 좌표를 기억해 endFollow 때 그리로 복귀합니다. */
+      if (!followUntil) followMovedXY = window.__lunaDockMoved ? { left: Math.round(r.left), top: Math.round(r.top) } : null;
       var w = r.width, h = r.height;
       if (w < 10 || h < 10) return;
       var vw = window.innerWidth, vh = window.innerHeight;
@@ -3890,9 +3908,18 @@
     function endFollow(instant) {
       if (!followUntil) return;
       followUntil = 0; clearTimeout(followTimer); followTimer = null; followLastXY = null;
+      /* 2026-12-30 luna-fix8: 사용자가 끌어 옮긴 자리(window.__lunaDockMoved)면 기본 홈 자리가 아니라 그 좌표로 돌아갑니다. */
+      var backMoved = !!(window.__lunaDockMoved && followMovedXY);
+      function restoreMoved() {
+        root.style.setProperty('left', followMovedXY.left + 'px', 'important');
+        root.style.setProperty('top', followMovedXY.top + 'px', 'important');
+        root.style.setProperty('right', 'auto', 'important');
+        root.style.setProperty('bottom', 'auto', 'important');
+      }
       if (instant) {
         followGraceUntil = 0;
         root.classList.remove('lg-follow');
+        if (backMoved) { restoreMoved(); return; }
         root.style.removeProperty('left'); root.style.removeProperty('top');
         root.style.removeProperty('right'); root.style.removeProperty('bottom');
         dockSet = -1;
@@ -3901,17 +3928,18 @@
       }
       var r = root.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight;
       var homeRight = dockMini ? (vw <= 759 ? 10 : 10) : 8;
-      var homeBottom = dockBottomPx(dockMini);
+      var homeBottom = dockBottomPx(dockMini) + safeBottomPx();   /* 2026-12-30 luna-fix8(iOS): 복귀 top 에 safe-area 몫을 더해 홈 인디케이터 뒤로 내려갔다 튀던 것 제거 */
       followGraceUntil = Date.now() + 480;
       root.classList.add('lg-follow');
-      root.style.setProperty('left', Math.round(vw - homeRight - r.width) + 'px', 'important');
-      root.style.setProperty('top', Math.round(vh - homeBottom - r.height) + 'px', 'important');
+      root.style.setProperty('left', Math.round(backMoved ? followMovedXY.left : vw - homeRight - r.width) + 'px', 'important');
+      root.style.setProperty('top', Math.round(backMoved ? followMovedXY.top : vh - homeBottom - r.height) + 'px', 'important');
       root.style.setProperty('right', 'auto', 'important');
       root.style.setProperty('bottom', 'auto', 'important');
       clearTimeout(followHomeTimer);
       followHomeTimer = setTimeout(function () {
         followHomeTimer = null; followGraceUntil = 0;
         root.classList.remove('lg-follow');
+        if (backMoved) { restoreMoved(); return; }
         root.style.removeProperty('left'); root.style.removeProperty('top');
         root.style.removeProperty('right'); root.style.removeProperty('bottom');
         dockSet = -1;
@@ -3926,6 +3954,11 @@
     }
     document.addEventListener('pointerdown', function (e) {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (followUntil && e.target && e.target.closest && e.target.closest('#luna-guide')) {
+        /* 2026-12-30 luna-fix8: 따라가기 중에 루나를 직접 잡으면(끌기·탭) 예약된 4.5초 복귀를 해제해 지금 자리(끌어 둔 자리)를 지킵니다 */
+        followUntil = 0; clearTimeout(followTimer); followTimer = null; followLastXY = null; followGraceUntil = 0;
+        root.classList.remove('lg-follow');
+      }
       if (followIgnored(e.target)) { followTapDown = null; return; }
       followTapDown = { x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId };
     }, { passive: true, capture: true });
