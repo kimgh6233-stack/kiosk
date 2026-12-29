@@ -183,7 +183,7 @@
       if (document.hidden || realFolderOpen() || realOverlayOpen() || listeningNow()) return;
       const state = ($('#listen-state') || {}).textContent || '';
       if (/새 버전 확인 중/.test(state)) {
-        showGuide('새 버전 확인이 끝나면 바로 들을게요. 잠시 뒤 루나를 두 번 눌러 주세요.');
+        showGuide('새 버전 확인이 끝나면 바로 들을게요. 잠시 뒤 유결을 두 번 눌러 주세요.');
         return;
       }
       fallbackListen();

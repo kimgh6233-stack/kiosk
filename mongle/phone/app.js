@@ -1,7 +1,7 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
 import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, parseDailyChat, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, nearbyTransitUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=155';
-import { FACE_3D } from './faces3d.js?v=239';
-import { QUAD_FRAMES } from './quad.js?v=239';
+import { FACE_3D } from './faces3d.js?v=246';
+import { QUAD_FRAMES } from './quad.js?v=246';
 
 // 공통 대파 AI 모델: 루나와 은리는 같은 움직임·표정·자율 행동을 쓰고,
 // 대표 캐릭터는 루나(은결 고양이)·고유번호 000001이다.
@@ -909,7 +909,7 @@ function producedLineFor(text) {
   if (/발바닥/.test(t)) return LUNA_VOICE_LINES.sole;
   if (/여기 있어요/.test(t)) return LUNA_VOICE_LINES.here;
   if (/^알겠어요[.!]?$/.test(t) || /^네, 알겠어요/.test(t)) return LUNA_VOICE_LINES.ok;
-  if (/안녕.*루나|안녕하세요, 루나|안녕.*은리|안녕하세요, 은리|반가워요|좋은 아침|좋은 저녁/.test(t)) return LUNA_VOICE_LINES.greeting;
+  if (/안녕.*루나|안녕하세요, 루나|안녕.*유결|안녕하세요, 유결|안녕.*은리|안녕하세요, 은리|반가워요|좋은 아침|좋은 저녁/.test(t)) return LUNA_VOICE_LINES.greeting;
   if (/무엇을 검색할까요|검색해 드릴까요|찾아볼게요/.test(t)) return LUNA_VOICE_LINES.search;
   if (/몇 분 뒤에 알려 드릴까요|타이머를 맞췄어요|알려 드릴게요/.test(t) && /타이머|분 뒤/.test(t)) return LUNA_VOICE_LINES.timer;
   // v192: 음성 되묻기 질문(방면·방향·동네·메뉴·목적지·선택지)
@@ -1245,13 +1245,13 @@ const CHATTER = [
   ['너무 멀리 가지는 않을게요.', 'idle'], ['여기에서 기다리고 있을게요.', 'idle'],
   ['잎이 살랑거리는 느낌이에요.', 'happy'], ['가끔은 멈춰 서도 괜찮아요.', 'idle'],
   ['불러 주시면 바로 갈게요.', 'listen'], ['오늘은 천천히 걸어 볼게요.', 'idle'],
-  ['저 아이콘은 동그랗네요.', 'think'], ['쉬었다가 다시 움직일게요, 몽글.', 'happy'],
+  ['저 아이콘은 동그랗네요.', 'think'], ['쉬었다가 다시 움직일게요, 유결.', 'happy'],
 ];
 const TOUCH = [
   ['네, 여기 있어요.', 'happy'], ['깜짝 놀랐어요.', 'surprised'], ['살살 눌러 주세요.', 'idle'],
   ['또 눌러 주셨네요.', 'happy'], ['간지러워요, 조금만요.', 'happy'], ['부르셨어요?', 'listen'],
   ['볼이 눌렸어요.', 'surprised'], ['여러 번 누르면 어지러워요.', 'surprised'],
-  ['잠깐만 쉬게 해 주세요.', 'sad'], ['네, 듣고 있어요, 몽글.', 'listen'],
+  ['잠깐만 쉬게 해 주세요.', 'sad'], ['네, 듣고 있어요, 유결.', 'listen'],
 ];
 const OPEN_LINES = ['열어 드릴게요.', '이쪽으로 갈게요.', '찾았어요, 여기예요.', '이 앱이 맞지요?', '문을 열어 드릴게요.'];
 const pickOne = (a) => a[Math.floor(Math.random() * a.length)];
@@ -2372,7 +2372,7 @@ function suspendMic() {
   stopAllMic({ suspend: true });
   hideBubble();   // 카카오톡 등으로 나갈 때 보낼 문장·확인 말풍선을 남기지 않는다
   st.busy = false;
-  setListenState('마이크 꺼져 있어요 · 루나를 두 번 누르면 들어요');
+  setListenState('마이크 꺼져 있어요 · 유결을 두 번 누르면 들어요');
 }
 function resumeMic() {
   if (window.__dongchimiUpdatePending) return;   // 새 버전으로 갈아타는 중에는 옛 코드가 다시 듣지 않는다
@@ -2545,8 +2545,8 @@ function scheduleWake(ms = 250) {
 // 듣고 있는지, 막혔는지 화면 위쪽에 분명히 보여 준다
 function setWakeState() {
   if (listening || cmdMode) return;
-  if (!Rec) { setListenState('이 화면에서는 바로 듣기가 안 돼요 · 루나를 두 번 눌러 주세요'); return; }
-  if (!wakeArmed) { setListenState('마이크 꺼져 있어요 · 루나를 두 번 누르면 들어요'); return; }
+  if (!Rec) { setListenState('이 화면에서는 바로 듣기가 안 돼요 · 유결을 두 번 눌러 주세요'); return; }
+  if (!wakeArmed) { setListenState('마이크 꺼져 있어요 · 유결을 두 번 누르면 들어요'); return; }
   if (wakeBlocked || wakeDeaf) { setListenState('마이크가 막혔어요 · 화면을 한 번 눌러 주세요'); return; }
   if (wakeRec) setListenState(`계속 듣고 있어요 · "${petCall()}" 하고 불러 주세요`, true);
 }
@@ -2688,7 +2688,7 @@ function deafHelp() {
   setListenState('마이크가 막혔어요 · 화면을 한 번 눌러 주세요');
   if (!micHintDue()) return;   // 같은 안내는 1분에 한 번만 크게
 
-  say(`이 폰의 홈 화면 루나는 마이크로 말을 받지 못하고 있어요.\n화면을 한 번 누르면 다시 듣기를 시도해요.\n· 시리로 부르기: "시리야, ${petCall()}" (설정에 만드는 법)\n· 아래 버튼으로 키보드 마이크 말하기`, {
+  say(`이 폰의 홈 화면 유결은 마이크로 말을 받지 못하고 있어요.\n화면을 한 번 누르면 다시 듣기를 시도해요.\n· 시리로 부르기: "시리야, ${petCall()}" (설정에 만드는 법)\n· 아래 버튼으로 키보드 마이크 말하기`, {
     ms: 9000, speak: false,
     actions: [
       { label: '키보드로 말하기', primary: true, run: () => useKeyboardMic() },
@@ -2854,7 +2854,7 @@ function voiceFallback(blocked, code = '') {
   st.busy = false;
   if (!micForeground()) return;   // 숨은 상태에서는 안내 말풍선도, 재시작 예약도 하지 않는다
   voiceFails += 1;   // 듣기·이름 호출 어느 길로 실패해도 같은 기준으로 센다
-  setListenState(blocked ? '마이크가 막혔어요 · 루나를 두 번 눌러 주세요' : (wakeArmed ? '잘 못 들었어요 · 계속 듣고 있어요' : '잘 못 들었어요 · 루나를 두 번 누르면 다시 들어요'), !blocked && wakeArmed);
+  setListenState(blocked ? '마이크가 막혔어요 · 유결을 두 번 눌러 주세요' : (wakeArmed ? '잘 못 들었어요 · 계속 듣고 있어요' : '잘 못 들었어요 · 유결을 두 번 누르면 다시 들어요'), !blocked && wakeArmed);
   if (!blocked) scheduleWake(250);   // 못 들어도 멈추지 않고 다시 듣는다
   setFace('sad', 1800);
   // 못 들었을 때: 주변 소리 안내 (API 키 안내는 반복하지 않음)
@@ -3233,7 +3233,7 @@ async function handle(text, opts = {}) {
   if (/음성인식|음성\s*인식|마이크/.test(text) && /(안\s*되|안됨|안\s*돼|못\s*들|안\s*들|실패|이상)/.test(text)) {
     st.busy = false;
     setFace('think', 1800);
-    say('음성이 잘 안 들렸어요. 조용한 곳에서 루나를 두 번 눌러 다시 말해 주세요.\n안 되면 아래 알약을 눌러 글로 말해 주세요.', {
+    say('음성이 잘 안 들렸어요. 조용한 곳에서 유결을 두 번 눌러 다시 말해 주세요.\n안 되면 아래 알약을 눌러 글로 말해 주세요.', {
       ms: 7000, speak: false,
       actions: [
         { label: '다시 듣기', primary: true, run: () => listen() },
@@ -3524,7 +3524,7 @@ function noUrlHelp(name, { again = false } = {}) {
   // 여는 방법은 처음 한 번만 길게 안내하고, 다음부터는 짧게만 말한다
   say(again
     ? `${josa(name, '은', '는')} 아직 바로 여는 방법이 없어요.\n단축어를 만들면 다음부터 바로 열 수 있어요.`
-    : `${josa(name, '은', '는')} 루나가 바로 열 수 없는 앱이에요.\n실제 홈 화면에서 아이콘을 눌러 주시거나, 단축어를 하나 만들면 아이콘을 눌렀을 때 바로 열 수 있어요.`, {
+    : `${josa(name, '은', '는')} 유결이 바로 열 수 없는 앱이에요.\n실제 홈 화면에서 아이콘을 눌러 주시거나, 단축어를 하나 만들면 아이콘을 눌렀을 때 바로 열 수 있어요.`, {
     speak: false,
     actions: [
       { label: '단축어 만들기 안내', primary: true, run: () => shortcutHelp(name) },
@@ -4172,33 +4172,33 @@ function run(cmd, reply) {
       if (!featureEnabled(DAEPA_SURFACE, 'companion') || document.hidden || sensitiveFolderOpen()) { done(); break; }
       const fun = {
         quote: ['오늘 하루도 천천히, 그래도 앞으로 가요.', '작은 걸음이 모이면 큰 길이 돼요.', '쉬어 가는 것도 앞으로 가는 거예요.', '지금 할 수 있는 만큼이면 충분해요.'],
-        joke: ['루나가 달을 보면요? 달빛이 반짝여요. 죄송해요, 제가 봐도 썰렁해요.', '동치미가 웃으면요? 국물이 출렁여요.', '고양이가 제일 좋아하는 음료는요? 따뜻한 우유예요.'],
-        chosung: ['초성 퀴즈예요. ㄷㅊㅁ는 뭘까요? 정답은 동치미예요!', '초성 퀴즈예요. ㄹㄴ는 뭘까요? 정답은 루나예요!', '초성 퀴즈예요. ㅂㅅ는 뭘까요? 정답은 버스예요!'],
-        quiz: ['퀴즈예요. 달빛을 좋아하는 검은 고양이는 누구일까요? 저, 루나예요.', '퀴즈예요. 금빛 초승달과 청록 망토를 입은 친구는 누구일까요? 저, 루나예요!', '퀴즈예요. 버스 5627을 타면 어느 역으로 갈까요? 구로디지털단지역이에요.'],
+        joke: ['유결이 달을 보면요? 달빛이 반짝여요. 죄송해요, 제가 봐도 썰렁해요.', '동치미가 웃으면요? 국물이 출렁여요.', '고양이가 제일 좋아하는 음료는요? 따뜻한 우유예요.'],
+        chosung: ['초성 퀴즈예요. ㄷㅊㅁ는 뭘까요? 정답은 동치미예요!', '초성 퀴즈예요. ㅇㄱ는 뭘까요? 정답은 유결이에요!', '초성 퀴즈예요. ㅂㅅ는 뭘까요? 정답은 버스예요!'],
+        quiz: ['퀴즈예요. 작은 금왕관과 별빛 남색 망토를 입은 토끼는 누구일까요? 저, 유결이에요.', '퀴즈예요. 대파 AI 총괄 관리자 토끼는 누구일까요? 저, 유결이에요!', '퀴즈예요. 버스 5627을 타면 어느 역으로 갈까요? 구로디지털단지역이에요.'],
         idiom: ['사자성어 퀴즈예요. "일석이조"는 무슨 뜻일까요? 한 가지 일로 두 가지 이익을 얻는다는 뜻이에요!', '사자성어 퀴즈예요. "유비무환"은 무슨 뜻일까요? 미리 준비해 두면 걱정이 없다는 뜻이에요!', '사자성어 퀴즈예요. "동고동락"은 무슨 뜻일까요? 괴로움도 즐거움도 함께한다는 뜻이에요!'],
         proverb: ['속담 퀴즈예요. "티끌 모아" 다음은 뭘까요? 태산이에요. 작은 것도 모이면 커져요!', '속담 퀴즈예요. "가는 말이 고와야" 다음은 뭘까요? 오는 말이 곱다예요!', '속담 퀴즈예요. "백지장도 맞들면" 다음은 뭘까요? 낫다예요. 같이 하면 가벼워요!'],
         riddle: ['수수께끼예요. 먹을수록 배가 부르지 않는 것은 뭘까요? 나이예요!', '수수께끼예요. 밤에만 눈을 뜨는 것은 뭘까요? 별이에요!', '수수께끼예요. 손이 없어도 문을 여는 것은 뭘까요? 바람이에요!'],
-        story: ['옛날에 작은 루나가 있었어요. 매일 한 걸음씩 걸어 큰 산을 넘었답니다. 오늘도 한 걸음이면 충분해요.', '동치미 마을에 국물이 출렁이는 밤이 있었어요. 루나는 무 조각 배를 타고 별을 세며 잠들었답니다.', '작은 고양이가 버스 정류장에서 친구를 기다렸어요. 버스가 오자 둘은 나란히 앉아 창밖을 구경했답니다.'],
-        song: ['랄랄라, 루나 루나, 오늘도 사뿐사뿐♪ 제가 만든 짧은 노래예요.', '동치미 국물 출렁출렁, 루나 망토 살랑살랑♪ 흥얼거려 봤어요.'],
-        wordchain: ['끝말잇기 해요! 제가 먼저 할게요. 루나! 다음은 기로 시작하는 말이에요. 두 번 눌러 말해 주세요.', '끝말잇기 해요! 동치미! 다음은 미로 시작하는 말이에요.'],
+        story: ['옛날에 작은 유결이 있었어요. 매일 한 걸음씩 걸어 큰 산을 넘었답니다. 오늘도 한 걸음이면 충분해요.', '동치미 마을에 국물이 출렁이는 밤이 있었어요. 유결이는 무 조각 배를 타고 별을 세며 잠들었답니다.', '작은 고양이가 버스 정류장에서 친구를 기다렸어요. 버스가 오자 둘은 나란히 앉아 창밖을 구경했답니다.'],
+        song: ['랄랄라, 유결 유결, 오늘도 사뿐사뿐♪ 제가 만든 짧은 노래예요.', '동치미 국물 출렁출렁, 유결 망토 살랑살랑♪ 흥얼거려 봤어요.'],
+        wordchain: ['끝말잇기 해요! 제가 먼저 할게요. 유결! 다음은 결로 시작하는 말이에요. 두 번 눌러 말해 주세요.', '끝말잇기 해요! 동치미! 다음은 미로 시작하는 말이에요.'],
         numbergame: ['숫자 맞히기 해요. 1부터 10까지 중 하나를 마음속으로 정했어요. 두 번 눌러 숫자를 말해 보세요. 정답은 7이었어요!', '숫자 맞히기 해요. 1부터 10까지 중 하나예요. 정답은 3이었어요!'],
-        poem: ['제가 지은 짧은 시예요.\n루나 망토 살랑살랑, 오늘도 폴짝 한 걸음.\n작은 걸음이 모이면 내일도 반짝반짝.', '제가 지은 짧은 시예요.\n동치미 국물 출렁이는 밤, 별 하나 세고 잠들어요.'],
+        poem: ['제가 지은 짧은 시예요.\n유결 망토 살랑살랑, 오늘도 폴짝 한 걸음.\n작은 걸음이 모이면 내일도 반짝반짝.', '제가 지은 짧은 시예요.\n동치미 국물 출렁이는 밤, 별 하나 세고 잠들어요.'],
         proverb_line: ['속담이에요. 티끌 모아 태산. 작은 것도 모이면 커져요!', '속담이에요. 가는 말이 고와야 오는 말이 곱다예요!'],
         idiom_line: ['사자성어예요. 유비무환. 미리 준비해 두면 걱정이 없다는 뜻이에요!', '사자성어예요. 동고동락. 괴로움도 즐거움도 함께한다는 뜻이에요!'],
         tongue: ['혀 꼬이는 말이에요. 간장 공장 공장장은 간 공장장이고, 된장 공장 공장장은 된 공장장이에요. 천천히 따라 해 보세요!', '발음 연습이에요. 내가 그린 기린 그림은 잘 그린 기린 그림이고, 네가 그린 기린 그림은 못 그린 기린 그림이에요!'],
         menu: ['오늘은 따뜻한 국밥 어때요? 든든하게 한 끼 챙겨 드세요.', '김밥 한 줄 어때요? 가볍고 맛있어요.', '비빔밥 어때요? 채소도 챙기고 배도 불러요.', '된장찌개에 밥 한 공기 어때요? 속이 편안해요.'],
-        color: ['오늘의 색은 루나 달빛 금색이에요. 재미로 골라 봤어요!', '오늘의 색은 동치미 국물처럼 맑은 하늘색이에요. 재미로 골라 봤어요!', '오늘의 색은 새싹 초록이에요. 재미로 골라 봤어요!'],
+        color: ['오늘의 색은 유결의 금빛 왕관 색이에요. 재미로 골라 봤어요!', '오늘의 색은 동치미 국물처럼 맑은 하늘색이에요. 재미로 골라 봤어요!', '오늘의 색은 새싹 초록이에요. 재미로 골라 봤어요!'],
         antonym: ['반대말 퀴즈예요. "크다"의 반대말은 뭘까요? 정답은 작다예요!', '반대말 퀴즈예요. "빠르다"의 반대말은 뭘까요? 정답은 느리다예요!', '반대말 퀴즈예요. "밝다"의 반대말은 뭘까요? 정답은 어둡다예요!'],
         animal: ['동물 소리 흉내예요. 멍멍! 강아지예요. 다음은 야옹, 고양이예요!', '동물 소리 흉내예요. 짹짹! 참새예요. 다음은 개굴개굴, 개구리예요!', '동물 소리 흉내예요. 음메! 소예요. 다음은 꿀꿀, 돼지예요!'],
         suggest: ['좋아요! 천천히, 무리하지 않는 만큼만 해요. 제가 옆에서 응원할게요.', '좋은 생각이에요. 잠깐 쉬어 가는 것도 좋아요.'],
         snack: ['간식은 귤 한 개 어때요? 상큼하고 가벼워요.', '따뜻한 차 한 잔에 작은 과자 어때요?', '바나나 하나 어때요? 든든하고 달아요.'],
-        lullaby: ['자장자장, 루나 망토 살랑살랑♪ 제가 만든 짧은 흥얼거림이에요. 천천히 쉬어 가요.', '동치미 국물 출렁이는 밤, 별 하나 세고 잠들어요♪ 제가 지은 자장가예요.'],
-        congrats_song: ['축하해요, 축하해요, 오늘도 반짝반짝♪ 제가 만든 짧은 축하 노래예요!', '짝짝짝 축하해요, 루나도 같이 춤춰요♪'],
+        lullaby: ['자장자장, 유결 망토 살랑살랑♪ 제가 만든 짧은 흥얼거림이에요. 천천히 쉬어 가요.', '동치미 국물 출렁이는 밤, 별 하나 세고 잠들어요♪ 제가 지은 자장가예요.'],
+        congrats_song: ['축하해요, 축하해요, 오늘도 반짝반짝♪ 제가 만든 짧은 축하 노래예요!', '짝짝짝 축하해요, 유결도 같이 춤춰요♪'],
         reflect: ['오늘 하루, 좋았던 순간 하나만 떠올려 봐요. 작은 일도 좋아요. 떠오르면 두 번 눌러 말해 주세요, 제가 들어 드릴게요.', '오늘 하루 수고 많으셨어요. 내일 하고 싶은 일 하나만 가볍게 생각해 봐요. 적어 두지는 않을게요.'],
         word: ['오늘의 단어는 "폴짝"이에요. 작은 걸음으로 가볍게 뛰는 모습이에요!', '오늘의 단어는 "살랑"이에요. 바람에 가볍게 흔들리는 느낌이에요.', '오늘의 단어는 "반짝"이에요. 오늘 하루도 반짝반짝 빛나길 바라요.'],
         sentence: ['오늘의 문장이에요. "천천히 가도, 멈추지 않으면 도착해요."', '오늘의 문장이에요. "쉬어 가는 것도 앞으로 가는 거예요."', '오늘의 문장이에요. "지금 할 수 있는 만큼이면 충분해요."'],
         question: ['오늘의 질문이에요. 오늘 가장 맛있었던 것은 뭐예요? 두 번 눌러 말해 주세요.', '오늘의 질문이에요. 요즘 가장 기다려지는 일은 뭐예요?', '오늘의 질문이에요. 오늘 고마웠던 사람은 누구예요?'],
-        colorquiz: ['색깔 퀴즈예요. 루나는 무슨 색일까요? 정답은 검은색이에요!', '색깔 퀴즈예요. 하늘은 무슨 색일까요? 정답은 파랑이에요!', '색깔 퀴즈예요. 바나나는 무슨 색일까요? 정답은 노랑이에요!'],
+        colorquiz: ['색깔 퀴즈예요. 유결의 망토는 무슨 색일까요? 정답은 남색이에요!', '색깔 퀴즈예요. 하늘은 무슨 색일까요? 정답은 파랑이에요!', '색깔 퀴즈예요. 바나나는 무슨 색일까요? 정답은 노랑이에요!'],
         fruitquiz: ['과일 퀴즈예요. 빨갛고 씨가 밖에 있는 과일은 뭘까요? 정답은 딸기예요!', '과일 퀴즈예요. 길쭉하고 노란 과일은 뭘까요? 정답은 바나나예요!', '과일 퀴즈예요. 초록 껍질에 빨간 속, 여름 과일은 뭘까요? 정답은 수박이에요!'],
         animalquiz: ['동물 퀴즈예요. 귀가 길고 깡충깡충 뛰는 동물은 뭘까요? 정답은 토끼예요!', '동물 퀴즈예요. 목이 아주 긴 동물은 뭘까요? 정답은 기린이에요!', '동물 퀴즈예요. 겨울잠을 자는 큰 동물은 뭘까요? 정답은 곰이에요!'],
         numberquiz: ['숫자 퀴즈예요. 3 더하기 4는 얼마일까요? 정답은 7이에요!', '숫자 퀴즈예요. 10에서 6을 빼면 얼마일까요? 정답은 4예요!', '숫자 퀴즈예요. 2 곱하기 5는 얼마일까요? 정답은 10이에요!'],
@@ -4387,7 +4387,7 @@ function run(cmd, reply) {
       break;
     default:
       setFace(cmd.face || 'happy', 2600);
-      say(reply || '루나예요', { ms: Math.max(3500, (reply || '').length * 160) });
+      say(reply || '유결이에요', { ms: Math.max(3500, (reply || '').length * 160) });
       done();
   }
 }
@@ -7243,7 +7243,7 @@ let petGreetedAt = 0;      // "네! 말씀하세요"를 소리 내어 말한 시
 // v164: 피클이 타로 웹 루나·제작소에 넣은 쓰담쓰담·밥 주기·피곤/휴식·오늘의 한마디를
 // 아이폰 동치미 루나에도 같은 방식으로 넣는다. 루나를 한 번 누르면 고를 수 있다.
 const CARE_LINES = [
-  '오늘도 한 걸음이면 충분해요. 루나가 옆에서 같이 걸을게요.',
+  '오늘도 한 걸음이면 충분해요. 유결이 옆에서 같이 걸을게요.',
   '작은 걸음이 모이면 내일도 반짝반짝해요.',
   '쉬어 가는 것도 앞으로 가는 거예요. 천천히 해요.',
   '오늘의 달빛은 조용히 응원하는 빛이에요.',
@@ -8747,7 +8747,7 @@ function tapToListen(x, y) {
   hideHintBubble();
   if (dist <= 28 && st.mode !== 'walk') arriveTap();
   else walkToGround(tx, ty, false, true).then(() => { if (seq === tapMoveSeq) arriveTap(); });   // v162: 터치한 곳으로 우회 없이 바로 간다   // 빠른 연속 터치는 마지막 위치만, 중간 목적지는 거치지 않는다
-  if (!wakeArmed) setListenState('마이크 꺼져 있어요 · 루나를 두 번 누르면 들어요');
+  if (!wakeArmed) setListenState('마이크 꺼져 있어요 · 유결을 두 번 누르면 들어요');
 }
 
 // 길게 누른 아이콘: 기억한 이름 보여 주고 고치기·지우기
@@ -8898,7 +8898,7 @@ $('#shot-file').addEventListener('change', async (e) => {
   const ok = await importShot(f).catch(() => false);
   applyScreenMode();
   if (!ok) { const msg = '사진을 저장하지 못했어요. 더 작은 캡처 사진으로 다시 골라 주세요.'; $('#shot-state').textContent = msg; showToast(msg); return; }
-  showToast('사진을 넣었어요. 루나가 앱 자리를 맞추고 있어요.');
+  showToast('사진을 넣었어요. 유결이 앱 자리를 맞추고 있어요.');
   startPicking({ auto: true });
 });
 $('#pick-icons').addEventListener('click', (e) => { if (!e.isTrusted) return; startPicking({ all: true }); });
@@ -8919,7 +8919,7 @@ $('#video-file').addEventListener('change', async (e) => {
   $('#video-state').textContent = '영상을 읽고 있어요. 잠시만 기다려 주세요.';
   try {
     const ok = await importHomeVideo(f);
-    if (ok) showToast('영상을 넣었어요. 루나가 폴더 순서를 맞추고 있어요.');
+    if (ok) showToast('영상을 넣었어요. 유결이 폴더 순서를 맞추고 있어요.');
     // 읽지 못해도 큰 실패 문구를 띄우지 않는다. 설정 안 안내만 남기고 기존 기억으로 계속 쓴다.
   }
   catch { $('#video-state').textContent = '영상을 읽지 못했어요. 기존 기억으로 계속 쓸게요. 폴더를 천천히 여는 짧은 영상이면 다시 골라 주세요.'; }
@@ -9104,7 +9104,7 @@ function renderPage() {
       if (!e.isTrusted) return;   // 합성 클릭은 손가락이 아니다
       if (Date.now() < suppressPageClickUntil) return;
       setFace('happy', 1800);
-      say('여기 있어요. 루나예요.', { ms: 2600 });
+      say('여기 있어요. 유결이에요.', { ms: 2600 });
     });
     const search = document.createElement('button');
     search.type = 'button';
@@ -9724,7 +9724,7 @@ repairKnownDockFolder();
 applyPetName();
 renderCharacter();
 document.body.classList.remove('show-ask', 'typing');
-setListenState('마이크 꺼져 있어요 · 루나를 두 번 누르면 들어요');   // 앱을 열 때는 마이크가 꺼진 상태로 시작한다
+setListenState('마이크 꺼져 있어요 · 유결을 두 번 누르면 들어요');   // 앱을 열 때는 마이크가 꺼진 상태로 시작한다
 let restored = false;
 try {
   const pos = JSON.parse(sessionStorage.getItem('mongle.pos') || 'null');
@@ -9952,7 +9952,7 @@ $('#diag-run').addEventListener('click', async (e) => {
   } catch (e) { l1.textContent = `① 마이크: 열 수 없음 ✗ (${e.name || e})`; }
   if (!diagAlive()) { stopMicTracks(); btn.disabled = false; diagRunning = false; return; }
   // ② 말을 글자로
-  const l2 = line("② 말 알아듣기: '안녕 루나야'라고 말해 주세요…");
+  const l2 = line("② 말 알아듣기: '안녕 유결아'라고 말해 주세요…");
   if (!Rec) { l2.textContent = '② 말 알아듣기: 이 화면에는 기능이 없어요 ✗'; }
   else {
     await new Promise((resolve) => {
@@ -9986,13 +9986,13 @@ $('#diag-run').addEventListener('click', async (e) => {
   }
   if (!diagAlive()) { stopMicTracks(); btn.disabled = false; diagRunning = false; return; }
   // ③ 몽글이 목소리
-  const l3 = line('③ 목소리: 몽글이가 말해요. 들리는지 들어 보세요…');
+  const l3 = line('③ 목소리: 유결이가 말해요. 들리는지 들어 보세요…');
   await new Promise((resolve) => {
     const seq = ++talkSeq;
     const a = playProducedLine(LUNA_VOICE_LINES.greeting, seq);
     const to = setTimeout(() => { clearInterval(bail); l3.textContent = '③ 목소리: 시작 안 됨 ✗ (무음 모드면 안 들려요)'; resolve(); }, 6000);
     const bail = setInterval(() => { if (!diagAlive()) { clearInterval(bail); clearTimeout(to); stopProducedVoice(); resolve(); } }, 200);
-    a.onended = () => { clearTimeout(to); clearInterval(bail); l3.textContent = '③ 목소리: 제작된 루나 목소리 말하기 끝남 — 소리가 안 들렸으면 무음 스위치·볼륨 확인'; resolve(); };
+    a.onended = () => { clearTimeout(to); clearInterval(bail); l3.textContent = '③ 목소리: 제작된 유결 목소리 말하기 끝남 — 소리가 안 들렸으면 무음 스위치·볼륨 확인'; resolve(); };
     a.onerror = () => { clearTimeout(to); clearInterval(bail); l3.textContent = '③ 목소리: 오류 ✗'; resolve(); };
   });
   line('이 목록을 캡처해서 보내 주시면 원인을 알 수 있어요.');
@@ -10075,6 +10075,9 @@ function showSole(ms = 3400) {
   return true;
 }
 window.__daepaShowSole = () => showSole();
+// v246 수정: fix244 answerName()의 이름 부름 응답 뒤 한 번 듣기. 합성 클릭(isTrusted=false)은 마이크 버튼이 거부하므로
+// 마이크 버튼과 같은 경로를 직접 부른다(게이트는 유지).
+window.__dongchimiListenOnce = () => { wakeBlocked = false; closeKeyboard(); listen(); };
 (function () {
   let lastTouchAt = Date.now(), lastYawnAt = 0;
   for (const t of ['pointerdown', 'touchstart', 'keydown']) {

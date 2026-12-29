@@ -84,16 +84,16 @@
           showBubble('마이크가 막혀 있어요. 아이폰 설정에서 Safari 마이크를 허용하거나, 입력 카드의 키보드 마이크로 말해 주세요.');
           openTextCard();
         } else if (err === 'no-speech' || err === 'aborted') {
-          if (!heard) setState('마이크 꺼져 있어요 · 루나를 두 번 누르면 들어요');
+          if (!heard) setState('마이크 꺼져 있어요 · 유결을 두 번 누르면 들어요');
         } else if (!heard) {
-          showBubble('잘 못 들었어요. 루나를 다시 두 번 눌러 말해 주세요.');
+          showBubble('잘 못 들었어요. 유결을 다시 두 번 눌러 말해 주세요.');
         }
       };
       rec.onend = () => {
         rec = null;
         const mic = $('#mic'); if (mic) mic.classList.remove('on');
         if (heard) submitHeard(heard);
-        else if (started) setState('마이크 꺼져 있어요 · 루나를 두 번 누르면 들어요');
+        else if (started) setState('마이크 꺼져 있어요 · 유결을 두 번 누르면 들어요');
       };
       setState('듣기 준비 중…');
       rec.start();

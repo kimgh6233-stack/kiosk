@@ -143,8 +143,12 @@
     setState('네! 듣고 있어요. 말씀해 주세요.', true);
     if (!wakeOn()) {
       // 이름 호출이 꺼져 있으면, 방금 부른 이 한 번만 듣기 준비를 연다.
-      const mic = $('#mic');
-      if (mic) setTimeout(() => { if (!document.hidden) mic.click(); }, 750);
+      // v246 수정: mic.click() 합성 클릭은 app.js 마이크 버튼의 isTrusted 가드에 막혀서,
+      //             app.js가 내준 한 번 듣기 입구(__dongchimiListenOnce)를 직접 부른다.
+      setTimeout(() => {
+        if (document.hidden) return;
+        if (typeof window.__dongchimiListenOnce === 'function') window.__dongchimiListenOnce();
+      }, 750);
     }
   }
 
