@@ -3682,7 +3682,7 @@
     var dockLastScroll = 0, dockTimer = null, dockFastTimer = null, dockSet = -1, dockMini = false, dockBase = 14, dockKeepFullUntil = 0, dockMiniTapPending = false, dockMiniOpenTimer = null;
     var followUntil = 0, followTimer = null, followHomeTimer = null, followGraceUntil = 0, followTapDown = null, followLastXY = null, followLastEl = null, followMovedXY = null;
     /* 2026-12-30 luna-fix9: 자율 산책·카드 곁 걷기 상태 */
-    var cardEl = null, cardUntil = 0, roamAt = false, roamTimer = null, roamArriveTimer = null, lastPetGrabAt = 0, lastUserTouchAt = 0, dockMoveUntil = 0;
+    var cardEl = null, cardUntil = 0, roamAt = false, roamTimer = null, roamArriveTimer = null, lastPetGrabAt = 0, lastUserTouchAt = 0, dockMoveUntil = 0, dockAutoAt = 0;
     /* 2026-12-29 (21:32 9건): 모바일 화면 맨 아래에는 접근성 버튼·미니 루나·'바로가기' 알약만 들어가는 도크 띠(#kc-dockrail)가 있습니다.
        띠가 있으면 미니 루나는 띠 안(2px), 전체 루나는 띠 위(8px)에 섭니다. */
     function dockRailH() {
@@ -4019,6 +4019,8 @@
       if (!cardEl || Date.now() >= cardUntil) return;
       if (document.hidden || cardBlocked()) return;
       if (Date.now() < dockMoveUntil) return;   /* 걷는 중에는 지나가는 자리와 글자 겹침을 따지지 않습니다 */
+      if (Date.now() - dockAutoAt < 900) return;   /* 아이폰에서 매 350ms DOM 측정이 부담되지 않게 0.9초에 한 번만 */
+      dockAutoAt = Date.now();
       var cr = cardEl.getBoundingClientRect();
       if (cr.width < 8 || cr.bottom < 8 || cr.top > window.innerHeight - 8) { endFollow(true); return; }   /* 카드가 화면 밖으로 사라지면 도크로 */
       var rr = root.getBoundingClientRect(), pr = pill.getBoundingClientRect();
