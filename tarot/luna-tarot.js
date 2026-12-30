@@ -344,6 +344,10 @@
        '바로가기' 알약도 띠 안에 나란히 둡니다. 터치한 곳으로 이동할 때(lg-follow)는 left/top 으로 부드럽게 미끄러집니다. */
     '@media(max-width:759px){#luna-guide.lg-dock.lg-dock-mini{width:54px!important;height:54px!important;right:10px!important}#luna-guide.lg-dock.lg-dock-mini .lg-pet{width:54px!important;height:100%!important;margin-left:-27px!important}#luna-guide.lg-dock.lg-dock-mini .lg-pet img{width:56px!important;height:56px!important;margin-left:-28px!important;bottom:0!important}#luna-guide.lg-dock.lg-dock-mini .lg-gait{width:42px!important;height:42px!important;margin-left:-21px!important;bottom:3px!important}#luna-guide.lg-dock.lg-dock-mini .lg-shadow{width:32px!important;height:7px!important;margin-left:-16px!important;bottom:1px!important}#luna-guide.lg-dock.lg-dock-mini .lg-pill{right:calc(100% + 5px)!important;bottom:16px!important;padding:4px 9px!important;font-size:11px!important}}',
     '#luna-guide.lg-dock.lg-follow{transition:left .42s cubic-bezier(.22,.78,.24,1),top .42s cubic-bezier(.22,.78,.24,1),opacity .2s ease-out!important;-webkit-transition:left .42s cubic-bezier(.22,.78,.24,1),top .42s cubic-bezier(.22,.78,.24,1),opacity .2s ease-out!important}',
+    /* 2026-12-30 luna-fix9: 도크 자율 산책·카드 곁으로 걷기 — 미끄러지는 동안 두 발 통통 걷는 자세 */
+    '#luna-guide.lg-dock.lg-roam-walk .lg-pet img{animation:lg-dockwalk .46s ease-in-out infinite}',
+    '@keyframes lg-dockwalk{0%,100%{transform:translateY(0) rotate(-2.5deg)}50%{transform:translateY(-4px) rotate(2.5deg)}}',
+    '@media(prefers-reduced-motion:reduce){#luna-guide.lg-dock.lg-roam-walk .lg-pet img{animation:none}}',
     /* 첫 화면 안내 문구(hero-foot)를 왼쪽 열에 모아 두어 오른쪽 아래 루나 자리를 비웁니다 */
     '@media(max-width:759px){html body .hero-foot{padding:0 140px 0 12px!important}}',
     '#luna-guide.lg-dock.lg-dock-hide,body.luna-open #luna-guide.lg-dock,body.tarot-pick-open #luna-guide.lg-dock{opacity:0!important;visibility:hidden!important}',
@@ -3677,6 +3681,8 @@
     try { bubble.textContent = '저를 두 번 터치하고 말씀해 주세요'; root.classList.remove('lg-say'); syncTail(); } catch (e) {}   /* 첫 화면에서는 말풍선 없이 몸·알약만 */
     var dockLastScroll = 0, dockTimer = null, dockFastTimer = null, dockSet = -1, dockMini = false, dockBase = 14, dockKeepFullUntil = 0, dockMiniTapPending = false, dockMiniOpenTimer = null;
     var followUntil = 0, followTimer = null, followHomeTimer = null, followGraceUntil = 0, followTapDown = null, followLastXY = null, followLastEl = null, followMovedXY = null;
+    /* 2026-12-30 luna-fix9: 자율 산책·카드 곁 걷기 상태 */
+    var cardEl = null, cardUntil = 0, roamAt = false, roamTimer = null, roamArriveTimer = null, lastPetGrabAt = 0, lastUserTouchAt = 0, dockMoveUntil = 0;
     /* 2026-12-29 (21:32 9건): 모바일 화면 맨 아래에는 접근성 버튼·미니 루나·'바로가기' 알약만 들어가는 도크 띠(#kc-dockrail)가 있습니다.
        띠가 있으면 미니 루나는 띠 안(2px), 전체 루나는 띠 위(8px)에 섭니다. */
     function dockRailH() {
@@ -3852,8 +3858,311 @@
       var b = nav ? nav.getBoundingClientRect().bottom : 0;
       return Math.max(8, Math.round(b) + 6);
     }
+    /* ── 2026-12-30 luna-fix9: 도크 자율 산책 + 카드 곁으로 걸어가 열어 주기 ──
+       · 자유 산책: 글자·버튼·카드·상단 네비·하단 도크 띠와 겹침 0인 빈 여백(섹션 사이 빈 곳, 좌/우 여백)에서만
+         8~14초마다 천천히 이동하고 도착하면 고개 갸웃·웃음·생각 표정을 짓습니다.
+         빈 자리가 없는 구간(이미 미니인 구간)에서는 하단 도크 띠 안 레일을 좌↔우로 천천히 산책합니다.
+         시트·메뉴·모달·접근성 패널이 열려 있거나 사용자가 루나를 만진 직후 20초, 화면 터치 직후 2.6초는 멈춥니다.
+       · 카드 열기: .pick/.card(타로 카드)를 탭하면 카드와 겹치지 않는 가장 가까운 안전 자리로
+         걷는 방향 표정(walk: left/right)으로 걸어가 반짝·happy 포즈로 곁에서 기다립니다.
+         안전 자리가 없으면 하단 도크 띠 레일에서 카드 쪽으로 이동합니다. 4.5초 강제 복귀 대신
+         12초까지 곁을 지키고, 다른 곳을 탭하거나 스크롤하면 바로 원래 도크 자리로 돌아옵니다. ── */
+    function dockChromeTop() {   /* 화면 맨 아래 불투명 고정 띠(도크 레일 또는 pick 하단 바)의 윗변 */
+      var railH = dockRailH();
+      if (railH > 0) return window.innerHeight - railH;
+      var barEl = document.querySelector('.bar, .bottom-bar');
+      if (barEl) { var br = barEl.getBoundingClientRect(); if (br.width > 4 && br.height > 4 && br.top > window.innerHeight * 0.5) return Math.round(br.top); }
+      return window.innerHeight;
+    }
+    function dockFixedAncestor(el) {
+      for (var e = el; e && e !== document.body; e = e.parentElement) {
+        try { if (getComputedStyle(e).position === 'fixed') return true; } catch (err) {}
+      }
+      return false;
+    }
+    function dockAvoidList() {   /* 글자·버튼·카드·패널 사각형. 하단 고정 띠 뒤로 숨은 본문은 빼고, 고정 버튼(접근성 등)은 남깁니다 */
+      var out = [], vw = window.innerWidth, vh = window.innerHeight, top = dockChromeTop();
+      var skip = '#luna-guide,#luna-sheet,#luna-ask,#luna-dim,#daepa-a11y-panel,#daepa-a11y-backdrop,header.nav,.nav,.bgm-btn,#kc-dockrail,.bar,.bottom-bar,#mediaTip,.toast';
+      function add(l, t, r, b, keep) {
+        if (r - l < 1 || b - t < 1) return;
+        if (t >= top && !keep) return;
+        if (b > top && !keep) b = top;
+        out.push({ left: l, top: t, right: r, bottom: b });
+      }
+      try {
+        var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null), n;
+        while ((n = w.nextNode())) {
+          if (!n.nodeValue || !n.nodeValue.trim()) continue;
+          var p = n.parentElement; if (!p || p.closest(skip)) continue;
+          var tg = p.tagName; if (tg === 'SCRIPT' || tg === 'STYLE' || tg === 'NOSCRIPT' || tg === 'OPTION') continue;
+          var cs = getComputedStyle(p); if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) continue;
+          var keepT = dockFixedAncestor(p);
+          var rg = document.createRange(); rg.selectNodeContents(n);
+          var rects = rg.getClientRects();
+          for (var k = 0; k < rects.length; k++) { var q = rects[k]; if (q.width > 4 && q.height > 4 && q.bottom > 0 && q.top < vh) add(q.left - 2, q.top - 1, q.right + 2, q.bottom + 1, keepT); }
+        }
+      } catch (e) {}
+      var ints = document.querySelectorAll('button, a, input, textarea, select, label, .pick, .card, .hcard, .plan, .p-buy, .kmong-cta, .code-cta, [data-luna-block], .panel, figure, img');
+      for (var i = 0; i < ints.length; i++) {
+        var e = ints[i]; if (e.closest(skip)) continue;
+        var st = getComputedStyle(e); if (st.display === 'none' || st.visibility === 'hidden' || parseFloat(st.opacity) === 0) continue;
+        var r = e.getBoundingClientRect(); if (r.width > 4 && r.height > 4 && r.bottom > 0 && r.top < vh) add(r.left - 4, r.top - 4, r.right + 4, r.bottom + 4, dockFixedAncestor(e));
+      }
+      return out;
+    }
+    function dockGeom(mini) {   /* 치수·알약 상대 위치를 잠깐 재기만 하고 같은 틱에서 되돌립니다 (알약 문구도 모드에 맞춰 재야 폭이 정확) */
+      var was = dockMini, wasTxt = pill.textContent;
+      var wantTxt = mini ? '바로가기' : '바로가기, 텍스트로 말하기';
+      if (was !== mini) root.classList.toggle('lg-dock-mini', mini);
+      if (pill.textContent !== wantTxt) pill.textContent = wantTxt;
+      var rr = root.getBoundingClientRect(), pr = pill.getBoundingClientRect();
+      var g = { mini: mini, w: Math.round(rr.width), h: Math.round(rr.height), pdx: Math.round(pr.left - rr.left), pdy: Math.round(pr.top - rr.top), pw: Math.round(pr.width), ph: Math.round(pr.height) };
+      if (was !== mini) root.classList.toggle('lg-dock-mini', was);
+      if (pill.textContent !== wasTxt) pill.textContent = wasTxt;
+      return g;
+    }
+    function dockBoxZero(L, T, g, list) {
+      if (L < 2 || T < 2 || L + g.w > window.innerWidth - 1 || T + g.h > window.innerHeight - 1) return false;   /* 레일 안 미니는 bottom 2px(842)까지 내려갑니다 */
+      if (g.pw > 4 && (L + g.pdx < 2 || L + g.pdx + g.pw > window.innerWidth - 2)) return false;
+      if (followOverlap(L, T, g.w, g.h, list) > 0) return false;
+      if (g.pw > 4 && followOverlap(L + g.pdx, T + g.pdy, g.pw, g.ph, list) > 0) return false;
+      return true;
+    }
+    function railLaneTop(g) { return window.innerHeight - (dockBottomPx(true) + safeBottomPx()) - g.h; }
+    function findFullSpotNear(cr, list) {   /* 카드 곁(겹침 0) 가장 가까운 풀사이즈 자리 */
+      var g = dockGeom(false);
+      var vw = window.innerWidth;
+      var topL = followNavBottom(), botMax = dockChromeTop() - 4 - g.h;
+      if (botMax < topL) return null;
+      var best = null, bestScore = Infinity;
+      for (var T = topL; T <= botMax + 0.01; T += 12) {
+        for (var L = 4; L <= vw - g.w - 4 + 0.01; L += 12) {
+          if (!dockBoxZero(L, T, g, list)) continue;
+          var cx = L + g.w / 2, cy = T + g.h / 2;
+          var dx = Math.max(0, cr.left - (L + g.w), L - cr.right);
+          var dy = Math.max(0, cr.top - (T + g.h), T - cr.bottom);
+          var cdx = cx - (cr.left + cr.width / 2), cdy = cy - (cr.top + cr.height / 2);
+          var sc = Math.sqrt(dx * dx + dy * dy) + Math.sqrt(cdx * cdx + cdy * cdy) * 0.04;
+          if (sc < bestScore) { bestScore = sc; best = { L: Math.round(L), T: Math.round(T), mini: false, g: g }; }
+        }
+      }
+      return best;
+    }
+    function pickRailSpot(list, targetCx) {   /* 하단 도크 띠 레일(또는 pick 도구 줄)에서 카드 쪽에 가장 가까운 미니 자리 */
+      var g = dockGeom(true);
+      var vw = window.innerWidth, T = railLaneTop(g);
+      if (T < 4) return null;
+      var minL = 4, maxL = vw - g.w - 4;
+      if (g.pw > 4) minL = Math.max(minL, 4 - g.pdx);
+      if (maxL < minL) return null;
+      var best = null, bestD = Infinity;
+      for (var L = minL; L <= maxL + 0.01; L += 4) {
+        if (!dockBoxZero(L, T, g, list)) continue;
+        var d = targetCx == null ? 0 : Math.abs(L + g.w / 2 - targetCx);
+        if (d < bestD) { bestD = d; best = { L: Math.round(L), T: Math.round(T), mini: true, g: g }; }
+      }
+      return best;
+    }
+    function placeDock(spot, soft) {
+      var r = root.getBoundingClientRect();
+      var dx = spot.L - r.left, dy = spot.T - r.top;
+      var dist = Math.sqrt(dx * dx + dy * dy);
+      var dur = Math.max(700, Math.min(2400, Math.round(dist * 11)));
+      if (spot.mini !== dockMini) dockSetMini(spot.mini);
+      if (!root.classList.contains('lg-follow')) {
+        /* 도크 홈에서는 left/top 이 auto 라 그대로 두면 '점프'합니다. 지금 자리를 먼저 left/top 으로 고정하고 한 번 그려
+           시작 자리를 만든 뒤 목적지로 천천히 미끄러집니다(걷기). */
+        root.classList.add('lg-follow', 'lg-roam');
+        root.style.setProperty('transition-duration', '0ms', 'important');
+        root.style.setProperty('left', Math.round(r.left) + 'px', 'important');
+        root.style.setProperty('top', Math.round(r.top) + 'px', 'important');
+        root.style.setProperty('right', 'auto', 'important');
+        root.style.setProperty('bottom', 'auto', 'important');
+        void root.offsetWidth;
+      } else {
+        root.classList.add('lg-roam');
+        root.style.removeProperty('transition-duration');
+        root.style.setProperty('left', Math.round(r.left) + 'px', 'important');
+        root.style.setProperty('top', Math.round(r.top) + 'px', 'important');
+        root.style.setProperty('right', 'auto', 'important');
+        root.style.setProperty('bottom', 'auto', 'important');
+        void root.offsetWidth;
+      }
+      root.style.setProperty('transition-duration', dur + 'ms', 'important');
+      root.style.setProperty('left', spot.L + 'px', 'important');
+      root.style.setProperty('top', spot.T + 'px', 'important');
+      if (Math.abs(dx) > 8) { try { setFace(dx < 0 ? 'left' : 'right'); } catch (e) {} }
+      root.classList.add('lg-roam-walk');
+      dockMoveUntil = Date.now() + dur + 60;
+      clearTimeout(roamArriveTimer);
+      roamArriveTimer = setTimeout(function () { root.classList.remove('lg-roam-walk'); }, (soft ? 120 : dur));
+      return { dx: dx, dy: dy, dist: dist, dur: dur };
+    }
+    function spotGap(spot, cr) {   /* 자리와 카드 사이 빈 정도(카드 곁 느낌) — x/y 떨어진 거리 합 */
+      var g = spot.g || { w: 0, h: 0 };
+      var dx = Math.max(0, cr.left - (spot.L + g.w), spot.L - cr.right);
+      var dy = Math.max(0, cr.top - (spot.T + g.h), spot.T - cr.bottom);
+      return Math.round(dx + dy);
+    }
+    function findCardSpot(cr, list) {
+      var full = findFullSpotNear(cr, list);
+      var rail = pickRailSpot(list, cr.left + cr.width / 2);
+      if (full && rail) return spotGap(rail, cr) < spotGap(full, cr) ? rail : full;
+      return full || rail;
+    }
+    function cardBlocked() {
+      if (sheetOpen || document.body.classList.contains('luna-open') || document.body.classList.contains('tarot-pick-open')) return true;
+      if (document.documentElement.classList.contains('daepa-a11y-panel-open')) return true;
+      return false;
+    }
+    function dockAutoTick() {   /* 카드 곁에 있는 동안 카드·패널 모양이 바뀌어 겹치게 되면 다시 안전 자리로 */
+      if (!cardEl || Date.now() >= cardUntil) return;
+      if (document.hidden || cardBlocked()) return;
+      if (Date.now() < dockMoveUntil) return;   /* 걷는 중에는 지나가는 자리와 글자 겹침을 따지지 않습니다 */
+      var cr = cardEl.getBoundingClientRect();
+      if (cr.width < 8 || cr.bottom < 8 || cr.top > window.innerHeight - 8) { endFollow(true); return; }   /* 카드가 화면 밖으로 사라지면 도크로 */
+      var rr = root.getBoundingClientRect(), pr = pill.getBoundingClientRect();
+      var list = dockAvoidList();
+      var ov = followOverlap(rr.left, rr.top, rr.width, rr.height, list);
+      if (pr.width > 4) ov += followOverlap(pr.left, pr.top, pr.width, pr.height, list);
+      if (ov > 0) {
+        var spot = findCardSpot(cr, list);
+        if (spot && (Math.abs(spot.L - rr.left) > 3 || Math.abs(spot.T - rr.top) > 3 || spot.mini !== dockMini)) placeDock(spot, true);
+      }
+    }
+    function goCard(card) {
+      if (!card || !card.getBoundingClientRect || cardBlocked()) return false;
+      var cr = card.getBoundingClientRect();
+      if (cr.width < 8 || cr.height < 8 || cr.bottom < 0 || cr.top > window.innerHeight) return false;
+      clearTimeout(followTimer); followTimer = null;
+      roamAt = false;
+      cardEl = card; cardUntil = Date.now() + 12000;
+      followUntil = cardUntil;
+      followLastXY = null; followLastEl = card;
+      if (!followMovedXY && window.__lunaDockMoved) { var rr0 = root.getBoundingClientRect(); followMovedXY = { left: Math.round(rr0.left), top: Math.round(rr0.top) }; }
+      var list = dockAvoidList();
+      var spot = findCardSpot(cr, list);
+      var dur = 0;
+      if (spot) { var mv = placeDock(spot, false); dur = mv.dur; }
+      else { try { setFace('happy'); } catch (e) {} }
+      followTimer = setTimeout(function () { if (cardEl === card) endFollow(false); }, 12000);
+      root.classList.remove('lg-tap', 'lg-sparkle'); void root.offsetWidth; root.classList.add('lg-tap', 'lg-sparkle');
+      setTimeout(function () { root.classList.remove('lg-sparkle'); }, 950);
+      try { ripple(cr.left + cr.width / 2, cr.top + cr.height / 2); } catch (e) {}
+      if (spot) {
+        /* 클릭 처리(카드 반짝·happy)가 같은 순간에 표정을 바꿔도 걸어가는 동안에는 방향 표정을 유지 */
+        setTimeout(function () { if (cardEl === card && Date.now() < dockMoveUntil && Math.abs(mv.dx) > 8) { try { setFace(mv.dx < 0 ? 'left' : 'right'); } catch (e) {} } }, 80);
+        setTimeout(function () { if (cardEl === card && Date.now() < cardUntil && !sheetOpen) { try { setFace('happy'); } catch (e) {} } }, dur + 70);
+      }
+      return true;
+    }
+    function roamPaused() {
+      if (document.hidden || reduceMotion) return true;
+      if (document.documentElement.classList.contains('daepa-reduce-motion')) return true;
+      if (cardBlocked()) return true;
+      var ask = document.getElementById('luna-ask');
+      if (ask) { var acs = getComputedStyle(ask), arr = ask.getBoundingClientRect(); if (acs.display !== 'none' && acs.visibility !== 'hidden' && parseFloat(acs.opacity) !== 0 && arr.width > 20 && arr.height > 20) return true; }
+      if (Date.now() < dockMoveUntil) return true;   /* 걷는 중 */
+      if (cardEl) return true;
+      if (Date.now() - lastPetGrabAt < 20000) return true;
+      if (Date.now() - lastUserTouchAt < 2600) return true;
+      if (followUntil && Date.now() < followUntil && !roamAt) return true;   /* 사용자 터치 따라가기 중 */
+      var ae = document.activeElement;
+      if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.isContentEditable)) return true;
+      return false;
+    }
+    function roamFaceOnly() {
+      if (root.classList.contains('lg-tilt')) return;
+      var r = Math.random();
+      try {
+        if (r < 0.18) { jump(620); return; }   /* 빈 자리가 없는 구간에서도 제자리 작은 점프로 살아 있음을 보입니다(글자 안 가림) */
+        if (r < 0.26) { motion(['manse', 'yawn', 'lick'][Math.floor(Math.random() * 3)]); return; }
+        if (r < 0.46) { setFace('think'); root.classList.add('lg-tilt'); setTimeout(function () { root.classList.remove('lg-tilt'); if (face === 'think') setFace('idle'); }, 2200); }
+        else if (r < 0.68) { setFace('happy'); setTimeout(function () { if (face === 'happy') setFace('idle'); }, 2200); }
+        else if (r < 0.86) { root.classList.remove('lg-blink'); void root.offsetWidth; root.classList.add('lg-blink'); setTimeout(function () { root.classList.remove('lg-blink'); }, 420); }
+        else if (r < 0.94) { setFace('idle'); root.classList.add('lg-sleep'); setTimeout(function () { root.classList.remove('lg-sleep'); }, 2600); }
+        else setFace('idle');
+      } catch (e) {}
+    }
+    function startRoamMove(spot) {
+      clearTimeout(followTimer);
+      cardEl = null; cardUntil = 0;
+      var rr0 = root.getBoundingClientRect();
+      if (!followMovedXY && window.__lunaDockMoved) followMovedXY = { left: Math.round(rr0.left), top: Math.round(rr0.top) };
+      roamAt = true;
+      followUntil = Date.now() + 22000;
+      followLastXY = null; followLastEl = null;
+      var mv = placeDock(spot, false);
+      clearTimeout(roamArriveTimer);
+      roamArriveTimer = setTimeout(function () {
+        root.classList.remove('lg-roam-walk');
+        if (cardEl || !roamAt || sheetOpen || document.hidden) return;
+        var r2 = Math.random();
+        try {
+          if (r2 < 0.3) { setFace('think'); root.classList.add('lg-tilt'); setTimeout(function () { root.classList.remove('lg-tilt'); if (face === 'think') setFace('idle'); }, 2200); }
+          else if (r2 < 0.62) { setFace('happy'); setTimeout(function () { if (face === 'happy') setFace('idle'); }, 2200); }
+          else setFace('idle');
+        } catch (e) {}
+      }, mv.dur + 100);
+      followTimer = setTimeout(function () { endFollow(false); }, 22000);
+    }
+    function roamStep() {
+      if (roamPaused()) return;
+      var list = dockAvoidList();
+      var rr = root.getBoundingClientRect();
+      if (rr.width < 10 || rr.height < 10) return;
+      var g = dockGeom(false);
+      var vw = window.innerWidth;
+      var curCx = rr.left + rr.width / 2, curCy = rr.top + rr.height / 2;
+      var cands = [];
+      if (!dockMini) {   /* 풀사이즈: 글자·버튼·카드와 겹침 0인 빈 여백만 */
+        var topL = followNavBottom(), botMax = dockChromeTop() - 4 - g.h;
+        if (botMax >= topL) {
+          for (var T = topL; T <= botMax + 0.01 && cands.length < 60; T += 16) {
+            for (var L = 4; L <= vw - g.w - 4 + 0.01; L += 16) {
+              var cx = L + g.w / 2, cy = T + g.h / 2;
+              var d = Math.sqrt((cx - curCx) * (cx - curCx) + (cy - curCy) * (cy - curCy));
+              if (d < 14 || d > 280) continue;   /* 14px: 빈 여백이 좀처럼 없는 첫 화면에서도 한두 발짝 산책 */
+              if (!dockBoxZero(L, T, g, list)) continue;
+              cands.push({ L: Math.round(L), T: Math.round(T), mini: false, d: d });
+              if (cands.length >= 60) break;
+            }
+          }
+        }
+      } else {   /* 미니: 하단 도크 띠 레일을 좌↔우로 */
+        var mg = dockGeom(true);
+        var laneT = railLaneTop(mg);
+        var minL = 4, maxL = vw - mg.w - 4;
+        if (mg.pw > 4) minL = Math.max(minL, 4 - mg.pdx);
+        if (laneT >= 4 && maxL >= minL) {
+          for (var RL = minL; RL <= maxL + 0.01; RL += 8) {
+            var rcx = RL + mg.w / 2;
+            var rd = Math.abs(rcx - curCx);
+            if (rd < 44 || rd > Math.max(140, Math.round(vw * 0.6))) continue;
+            if (!dockBoxZero(RL, laneT, mg, list)) continue;
+            cands.push({ L: Math.round(RL), T: Math.round(laneT), mini: true, d: rd });
+          }
+        }
+      }
+      if (!cands.length) {
+        if (roamAt) endFollow(false);   /* 갈 곳이 없으면 도크 자리로 여유롭게 */
+        else roamFaceOnly();
+        return;
+      }
+      cands.sort(function (a, b) { return a.d - b.d; });
+      startRoamMove(cands[Math.floor(Math.random() * Math.min(cands.length, 8))]);
+    }
+    function scheduleRoam() {
+      clearTimeout(roamTimer);
+      roamTimer = setTimeout(function () {
+        try { roamStep(); } catch (e) {}
+        scheduleRoam();
+      }, 8500 + Math.round(Math.random() * 5000));   /* 8.5~13.5초마다 */
+    }
     function moveFollow(cx, cy, soft, avoidEl) {
       if (sheetOpen || document.body.classList.contains('tarot-pick-open') || document.body.classList.contains('luna-open')) return;
+      roamAt = false; cardEl = null; cardUntil = 0;   /* 2026-12-30 luna-fix9: 터치 따라가기로 바꾸면 자율 산책·카드 곁 지키기는 끝 */
+      root.style.removeProperty('transition-duration'); root.classList.remove('lg-roam-walk', 'lg-roam');
       var r = root.getBoundingClientRect();
       /* 2026-12-30 luna-fix8: 따라가기를 시작할 때, 사용자가 끌어 옮긴 자리(__lunaDockMoved)면 그 좌표를 기억해 endFollow 때 그리로 복귀합니다. */
       if (!followUntil) followMovedXY = window.__lunaDockMoved ? { left: Math.round(r.left), top: Math.round(r.top) } : null;
@@ -3908,6 +4217,8 @@
     function endFollow(instant) {
       if (!followUntil) return;
       followUntil = 0; clearTimeout(followTimer); followTimer = null; followLastXY = null;
+      roamAt = false; cardEl = null; cardUntil = 0;   /* 2026-12-30 luna-fix9: 도크 복귀 전에 산책·카드 상태를 내립니다 */
+      root.style.removeProperty('transition-duration'); root.classList.remove('lg-roam-walk', 'lg-roam');
       /* 2026-12-30 luna-fix8: 사용자가 끌어 옮긴 자리(window.__lunaDockMoved)면 기본 홈 자리가 아니라 그 좌표로 돌아갑니다. */
       var backMoved = !!(window.__lunaDockMoved && followMovedXY);
       function restoreMoved() {
@@ -3954,10 +4265,14 @@
     }
     document.addEventListener('pointerdown', function (e) {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
+      lastUserTouchAt = Date.now();   /* 2026-12-30 luna-fix9: 화면을 만지는 중에는 자율 산책을 잠깐 멈춥니다 */
+      if (e.target && e.target.closest && e.target.closest('#luna-guide .lg-pet')) lastPetGrabAt = Date.now();   /* 루나를 잡은 직후 20초는 산책 정지 */
       if (followUntil && e.target && e.target.closest && e.target.closest('#luna-guide')) {
         /* 2026-12-30 luna-fix8: 따라가기 중에 루나를 직접 잡으면(끌기·탭) 예약된 4.5초 복귀를 해제해 지금 자리(끌어 둔 자리)를 지킵니다 */
         followUntil = 0; clearTimeout(followTimer); followTimer = null; followLastXY = null; followGraceUntil = 0;
-        root.classList.remove('lg-follow');
+        cardEl = null; cardUntil = 0; roamAt = false; clearTimeout(roamArriveTimer);
+        root.style.removeProperty('transition-duration');
+        root.classList.remove('lg-follow', 'lg-roam-walk', 'lg-roam');
       }
       if (followIgnored(e.target)) { followTapDown = null; return; }
       followTapDown = { x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId };
@@ -3965,12 +4280,14 @@
     document.addEventListener('pointerup', function (e) {
       var d = followTapDown; followTapDown = null;
       if (!d || d.id !== e.pointerId) return;
-      if (Date.now() - d.t > 550) return;
-      if (Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 14) return;
       if (e.clientX < 0 || e.clientX > window.innerWidth || e.clientY < 0 || e.clientY > window.innerHeight) return;
       if (followIgnored(e.target)) return;
-      var tapEl = e.target && e.target.closest ? e.target.closest('.pick, button, a, .prod, .plan, .row, .sns-card') : null;
+      var tapEl = e.target && e.target.closest ? e.target.closest('.pick, .card, button, a, .prod, .plan, .row, .sns-card') : null;
+      var isCard = !!(tapEl && tapEl.classList && (tapEl.classList.contains('pick') || tapEl.classList.contains('card')));
+      var dur = Date.now() - d.t, moved = Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y);
+      if (isCard ? (dur > 1500 || moved > 20) : (dur > 550 || moved > 14)) return;   /* 카드(꾹 눌러 뽑기 포함)는 1.5초까지 탭으로 봅니다 */
       followLastEl = tapEl;
+      if (isCard && goCard(tapEl)) return;   /* 2026-12-30 luna-fix9: 카드 곁으로 걸어가 열림을 지켜봅니다(12초·스크롤·다른 탭까지) */
       moveFollow(e.clientX, e.clientY, false, tapEl);
       /* 카드가 뒤집히며 패널이 바뀐 뒤 한 번 더 자리를 다듬습니다(글자·버튼 위로 가지 않게) */
       setTimeout(function () { if (followUntil > Date.now() && followLastXY) moveFollow(followLastXY.x, followLastXY.y, true, followLastEl); }, 380);
@@ -3979,6 +4296,8 @@
     if (!window.PointerEvent) {
       document.addEventListener('touchstart', function (e) {
         var t = e.changedTouches && e.changedTouches[0];
+        lastUserTouchAt = Date.now();
+        if (e.target && e.target.closest && e.target.closest('#luna-guide .lg-pet')) lastPetGrabAt = Date.now();
         if (!t || followIgnored(e.target)) { followTapDown = null; return; }
         followTapDown = { x: t.clientX, y: t.clientY, t: Date.now(), id: t.identifier };
       }, { passive: true, capture: true });
@@ -3986,6 +4305,8 @@
         var t = e.changedTouches && e.changedTouches[0], d = followTapDown; followTapDown = null;
         if (!t || !d || d.id !== t.identifier) return;
         if (Date.now() - d.t > 550 || Math.abs(t.clientX - d.x) + Math.abs(t.clientY - d.y) > 14) return;
+        var tapEl2 = e.target && e.target.closest ? e.target.closest('.pick, .card, button, a') : null;
+        if (tapEl2 && tapEl2.classList && (tapEl2.classList.contains('pick') || tapEl2.classList.contains('card')) && goCard(tapEl2)) return;
         moveFollow(t.clientX, t.clientY, false);
       }, { passive: true, capture: true });
     }
@@ -4018,10 +4339,15 @@
       window.visualViewport.addEventListener('scroll', dockRefresh);
     }
     window.addEventListener('resize', function () { setTimeout(dockRefresh, 80); });
-    setInterval(dockRefresh, 350);
+    setInterval(function () { dockRefresh(); dockAutoTick(); }, 350);
     window.__lunaDockRefresh = dockRefresh;   /* 2026-12-27: 말풍선 say() 가 뜨고 질 때 즉시 가드 확인 */
     window.__lunaDockFollow = moveFollow;
+    window.__lunaDockGoCard = goCard;        /* 2026-12-30 luna-fix9: 카드 곁으로 걸어가 열림을 지켜보기 */
+    window.__lunaDockRoam = roamStep;        /* 2026-12-30 luna-fix9: 자율 산책 한 걸음(검증용으로도 호출) */
+    window.__lunaDockState = function () { return { card: !!cardEl, cardUntil: cardUntil, followUntil: followUntil, roamAt: roamAt, roamTimer: !!roamTimer, dockMini: dockMini, lastPetGrabAt: lastPetGrabAt, moveUntil: dockMoveUntil }; };
+    window.__lunaDockRoamInfo = function () { var mg = dockGeom(true), fg = dockGeom(false), list = dockAvoidList(); return { paused: roamPaused(), laneMini: railLaneTop(mg), laneFull: railLaneTop(fg), mg: mg, fg: fg, chromeTop: dockChromeTop(), listN: list.length, spin: list.filter(function (r) { return r.top >= dockChromeTop() - 2; }).slice(0, 10) }; };
     dockRefresh();
+    scheduleRoam();   /* 2026-12-30 luna-fix9: 8~14초마다 빈 여백 자율 산책 시작 */
   }
   if (DOCK) initLunaDock();
 
