@@ -623,7 +623,8 @@ document.querySelectorAll('.plan').forEach(function(b){b.onclick=function(){
 q.addEventListener('input',function(){if(!locked)render();});email.addEventListener('input',function(){if(!locked)render();});code.addEventListener('input',function(){if(!locked)render();});
 function render(){
   document.querySelectorAll('.card').forEach(function(c){var idx=picked.indexOf(+c.dataset.n);c.setAttribute('aria-pressed',idx>=0?'true':'false');c.classList.toggle('flipped',idx>=0&&!pendingFlip[+c.dataset.n]);c.querySelector('.order').textContent=idx>=0?(idx+1)+'번째':'';c.setAttribute('aria-label',c.dataset.n+'번 카드 '+(idx>=0?NAMES[+c.dataset.n]+' 골랐어요':'뒷면'));});
-  statusEl.textContent=picked.length+' / '+need+'장 골랐어요'+(picked.length?' · 고른 순서: '+picked.join(', '):'');
+  statusEl.textContent=picked.length===0?'아직 고른 카드가 없어요 · 카드를 눌러 보세요':picked.length+' / '+need+'장 골랐어요'+(picked.length?' · 고른 순서: '+picked.join(', '):'');
+  statusEl.classList.toggle('is-complete',picked.length===need);
   revealSec.hidden=!picked.length;
   reveal.innerHTML=picked.map(function(n,idx){
     var front='<img src="'+pickImg(n)+'" alt="'+NAMES[n]+'" decoding="async">';
@@ -1567,4 +1568,131 @@ render();
 <script defer src="luna-meet.js?v=20261221v-meet-dialogue"></script>
 <script defer src="luna-autoflow.js?v=20261222ask-sheet"></script>
 <script defer src="daepa-accessibility.js?v=20261222flash-optin"></script>
+<style id="tarot-pick-uiux-fix10">
+/* ══════════════════════════════════════════════════════════════════════
+   luna-fix10 · pick.html UI·UX 퀄리티 업그레이드 (2026-12-30)
+   - index.html과 같은 숲그린·골드 헤어라인/타이포/여백(4·8 배수)/44px+ 터치 톤으로 통일.
+   - 2D scaleX 카드 뒤집기·54px 도구 줄·코드 검증·이메일 자동 발송·루나는 그대로.
+   ══════════════════════════════════════════════════════════════════════ */
+:root{--hair:rgba(245,226,180,.20);--hair-2:rgba(245,226,180,.11);--ease-out:cubic-bezier(.2,.8,.2,1);
+  --shadow-1:0 1px 0 rgba(255,255,255,.10) inset,0 2px 6px rgba(3,18,18,.28),0 18px 36px -24px rgba(3,18,18,.85);
+  --shadow-2:0 1px 0 rgba(255,255,255,.14) inset,0 8px 16px -10px rgba(3,18,18,.5),0 32px 60px -34px rgba(3,18,18,.92)}
+body{font-family:'Pretendard',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans CJK KR',sans-serif;font-size:16px;line-height:1.75;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+
+/* 히어로 */
+.hero{padding:76px 0 8px}
+.hero .brand{font-size:10.5px;letter-spacing:.32em;color:rgba(245,226,180,.76);margin-bottom:18px}
+.hero h1{font-size:clamp(30px,7.6vw,52px);line-height:1.26;letter-spacing:-.02em;margin-bottom:16px;text-shadow:0 12px 32px rgba(4,24,22,.42);font-weight:500}
+.hero h1 .gold{letter-spacing:-.01em}
+.hero p{font-size:14.5px;line-height:1.82;color:rgba(247,240,226,.82);word-break:keep-all}
+.hero .meta{font-size:12px;letter-spacing:.02em;color:rgba(245,226,180,.78);margin-top:16px}
+.hero #heroNote{max-width:560px;font-size:12.8px;line-height:1.8;color:rgba(247,240,226,.72);background:rgba(7,28,28,.32);border:1px solid var(--hair-2);border-radius:14px;padding:12px 14px;text-align:left;word-break:keep-all}
+.hero #heroNote b{color:var(--gold-2);font-weight:700}
+
+/* 코드번호 입력 카드 */
+.code-entry{margin-top:20px;padding:18px 16px 16px;border-radius:18px;border:1px solid var(--hair);background:linear-gradient(160deg,rgba(247,240,226,.10),rgba(12,46,44,.3));box-shadow:var(--shadow-2);text-align:left}
+.code-entry label{font-size:12.5px;line-height:1.5;letter-spacing:.01em;color:var(--gold-2);margin-bottom:10px}
+.code-row{gap:8px}
+.code-row input{min-height:48px;border-radius:12px;border-color:var(--hair);padding:12px 14px}
+.code-row input:focus{outline:none;border-color:rgba(245,226,180,.7);box-shadow:0 0 0 3px rgba(245,226,180,.16)}
+.code-row button{min-height:48px;border-radius:12px;padding:12px 18px;font-size:14px;transition:transform .15s var(--ease-out),filter .2s}
+.code-row button:hover{filter:brightness(1.04)}
+.code-row button:active{transform:scale(.97)}
+.code-msg{margin-top:10px;font-size:12px;line-height:1.7;color:rgba(247,240,226,.6)}
+.code-entry.is-ok{box-shadow:0 0 0 1px rgba(154,215,192,.35),var(--shadow-1)}
+.code-entry.is-err{box-shadow:0 0 0 1px rgba(255,170,150,.35),var(--shadow-1)}
+
+/* 섹션 머리 · 본문 */
+section{padding:clamp(48px,7vw,72px) 0 0}
+.sec-head{padding-bottom:18px;margin-bottom:24px;border-bottom-color:var(--hair-2);gap:8px 16px}
+.sec-head .idx{font-size:10.5px;letter-spacing:.3em;color:rgba(245,226,180,.66);margin-bottom:2px}
+.sec-head h2{font-size:clamp(26px,5.8vw,40px);line-height:1.16;letter-spacing:-.02em;text-shadow:0 2px 16px rgba(3,20,20,.4)}
+.sec-head .ko{font-size:12px;letter-spacing:.02em;color:rgba(247,240,226,.55)}
+.sub{font-size:14px;line-height:1.85;color:rgba(247,240,226,.78);word-break:keep-all;margin-bottom:20px}
+.note{font-size:12.8px;line-height:1.8;color:rgba(247,240,226,.62);word-break:keep-all}
+label[for="email"],label[for="code"]{font-size:13px;letter-spacing:.01em}
+
+/* 장수 고르기 — 선택 상태 피드백 */
+.plans{gap:12px}
+.plan{padding:20px 16px 18px;border-radius:16px;border:1px solid var(--hair-2);background:linear-gradient(160deg,rgba(247,240,226,.07),rgba(12,44,44,.32));box-shadow:var(--shadow-1);min-height:44px;transition:transform .15s var(--ease-out),border-color .2s var(--ease-out),background .2s var(--ease-out),box-shadow .2s var(--ease-out)}
+.plan:hover{transform:translateY(-2px);border-color:var(--hair)}
+.plan:active{transform:scale(.97)}
+.plan .n{font-size:19px;font-weight:600;color:#FFF8E9}
+.plan .price{font-size:25px;letter-spacing:-.01em;margin:6px 0 8px}
+.plan .desc{font-size:12.6px;line-height:1.65;color:rgba(247,240,226,.7);word-break:keep-all}
+.plan .badge{margin-bottom:8px;padding:4px 10px;font-size:10.5px}
+.plan[aria-pressed="true"]{border-color:rgba(245,226,180,.7);background:linear-gradient(160deg,rgba(245,226,180,.18),rgba(20,64,60,.34));box-shadow:0 1px 0 rgba(255,255,255,.2) inset,0 20px 40px -28px rgba(3,18,18,.9)}
+.plan[aria-pressed="true"]::after{content:"✓ 선택됨";position:absolute;top:14px;right:14px;padding:3px 9px;border-radius:999px;background:linear-gradient(180deg,#F9ECCC,#D6AE68);color:#1B332F;font-size:10.5px;font-weight:800;letter-spacing:.02em}
+.plan-default-note{border-color:var(--hair);border-left:3px solid var(--gold-2);background:rgba(245,226,180,.09)}
+.fee-note{font-size:11.8px;line-height:1.75;color:rgba(247,240,226,.56)}
+
+/* 입력칸 */
+textarea,#email,#code{border-color:var(--hair);border-radius:16px;background:rgba(5,20,20,.5);transition:border-color .2s var(--ease-out),box-shadow .2s var(--ease-out)}
+textarea{min-height:112px;padding:16px 16px;line-height:1.7}
+textarea::placeholder,#email::placeholder,#code::placeholder{color:rgba(247,240,226,.4)}
+textarea:focus,#email:focus,#code:focus{outline:none;border-color:rgba(245,226,180,.7);box-shadow:0 0 0 3px rgba(245,226,180,.16)}
+
+/* 카드 고르기 — 카드 톤 · 선택 피드백 · 빈 상태 1줄 */
+.status{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;margin:0 0 12px;border-radius:999px;border:1px solid var(--hair);background:rgba(8,30,30,.34);font-size:12.5px;font-weight:700;color:var(--gold-2);line-height:1.5}
+.status::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.85;flex:none}
+.status.is-complete{color:#BDEBDD;border-color:rgba(154,215,192,.5);background:rgba(154,215,192,.10)}
+.status:empty{display:none}
+.grid{gap:10px}
+.card{border-radius:12px;min-height:44px}
+.card .flip{transition:transform .15s var(--ease-out)}
+.card:not(.flipped):active .flip{transform:scale(.96)}
+.card .face{border-radius:12px;box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 18px 34px -20px rgba(0,0,0,.85),inset 0 0 0 1px rgba(11,27,51,.9),inset 0 0 22px rgba(226,194,133,.16)}
+.card.flipped{outline:2px solid rgba(245,226,180,.85);outline-offset:2px}
+.card.flipped .order{background:linear-gradient(180deg,#F9ECCC,#D6AE68);color:#1B332F}
+.card .num{background:rgba(8,26,28,.84);border-color:var(--hair-2)}
+.card:focus-visible{outline:2px solid var(--gold-2);outline-offset:4px}
+
+/* 고른 카드 확인 · 이메일 결과 */
+.reveal figure{border-radius:16px;border-color:var(--hair);background:linear-gradient(160deg,rgba(247,240,226,.08),rgba(12,44,44,.32));box-shadow:var(--shadow-1)}
+.reveal figcaption{padding:12px 10px;font-size:13px;line-height:1.55;color:rgba(247,240,226,.84)}
+.out{border-radius:16px;border-color:var(--hair);background:rgba(5,20,20,.5);padding:18px;line-height:1.8;font-size:14px;box-shadow:0 1px 0 rgba(255,255,255,.06) inset}
+#mailDraft{min-height:48px;border-radius:14px;border-color:var(--hair);background:rgba(247,240,226,.08);transition:transform .15s var(--ease-out),background .2s,border-color .2s}
+#mailDraft:hover{background:rgba(247,240,226,.14);border-color:rgba(245,226,180,.5)}
+#mailDraft:active{transform:scale(.97)}
+
+/* 완료 후 다음 행동 */
+.done-actions{border-radius:18px;border-color:var(--hair);background:linear-gradient(160deg,rgba(247,240,226,.08),rgba(12,44,44,.42));padding:20px 18px;box-shadow:var(--shadow-1)}
+.done-actions .da-k{font-size:14px;letter-spacing:.01em}
+.da-row{gap:8px}
+.da-btn{min-height:48px;padding:13px 14px;border-radius:14px;border-color:var(--hair);font-size:13.5px;transition:transform .15s var(--ease-out),background .2s,border-color .2s}
+.da-btn:hover{background:rgba(247,240,226,.16)}
+.da-btn:active{transform:scale(.97)}
+.da-btn.main,.da-btn.conv{min-height:52px}
+.da-conv-t{font-size:15.5px;line-height:1.45}
+.da-conv-d{font-size:12.8px;line-height:1.75;color:rgba(247,240,226,.72)}
+
+/* 하단 고정 바 — 54px 도구 줄 높이는 그대로, 버튼 톤만 정리 */
+.bar{background:linear-gradient(180deg,rgba(7,22,22,.96),#071414);border-top:1px solid var(--hair);box-shadow:0 -12px 30px -20px rgba(0,0,0,.9)}
+.copy{min-height:54px;border-radius:16px;font-size:15.5px;letter-spacing:.01em;border-color:rgba(255,246,220,.55);box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 10px 22px -14px rgba(6,30,30,.8);transition:transform .15s var(--ease-out),opacity .2s}
+.copy:active:not(:disabled){transform:scale(.97)}
+.bar .hint{font-size:12px;line-height:1.5;color:rgba(247,240,226,.58)}
+
+/* 상단 음악 버튼도 터치 44px 확보 */
+.bgm-btn{height:44px;top:calc(4px + env(safe-area-inset-top));border-color:var(--hair)}
+.bgm-btn::before{content:"";position:absolute;inset:-4px}
+
+/* 모바일 미세 조정 */
+@media(max-width:759px){
+  .hero{padding-top:72px}
+  .sec-head{grid-template-columns:1fr}
+  .sec-head .ko{justify-self:start;margin-top:2px}
+}
+@media(max-width:560px){
+  .card{border-radius:10px}
+  .card .face{border-radius:10px}
+  .plans{grid-template-columns:1fr}
+  .plan[aria-pressed="true"]::after{top:16px;right:14px}
+  .hero h1{font-size:clamp(28px,7.4vw,40px)}
+  .hero p{font-size:13.8px}
+}
+@media(prefers-reduced-motion:reduce){
+  .plan,.da-btn,.copy,#mailDraft,.code-row button{transition:none}
+}
+</style>
+
 </body></html>
