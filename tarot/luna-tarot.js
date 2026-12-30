@@ -3769,11 +3769,10 @@
       var parts = [], rr = root.getBoundingClientRect();
       parts.push({ l: rr.left, r: rr.right, t: rr.top + dy, b: rr.bottom + dy });
       /* 2026-12-28 luna-fix6: 루나가 말할 때(lg-say) 머리 위에 잠깐 뜨는 말풍선은 겹침 가드에서 뺍니다.
-         같은 순간에도 알약은 항상 보이도록 남겨 두고(숨김 0건), 가드 판정은 평소(전체 도크) 기준 그대로 둡니다. */
-      if (!root.classList.contains('lg-say')) {
-        var pl = pill.getBoundingClientRect();
-        if (pl.width > 2 && pl.height > 2) parts.push({ l: pl.left, r: pl.right, t: pl.top + dy, b: pl.bottom + dy });
-      }
+         같은 순간에도 알약은 항상 보이도록 남겨 두고(숨김 0건), 가드 판정은 평소(전체 도크) 기준 그대로 둡니다.
+         2026-12-30 실크 네이비: 말하는 중에도 알약이 버튼·글자 위에 겹치면 미니(레일)로 내려가도록 알약을 항상 판정에 포함합니다. */
+      var pl = pill.getBoundingClientRect();
+      if (pl.width > 2 && pl.height > 2) parts.push({ l: pl.left, r: pl.right, t: pl.top + dy, b: pl.bottom + dy });
       return parts;
     }
     function dockSetBottom(v) { if (v !== dockSet) { dockSet = v; root.style.setProperty('--lg-dock-bottom', v + 'px'); root.style.setProperty('bottom', 'calc(' + v + 'px + env(safe-area-inset-bottom,0px))', 'important'); } }   /* 2026-12-27: inline bottom 까지 함께 적어 다른 스크립트의 inline !important 가 올림을 막지 못하게 함 */
