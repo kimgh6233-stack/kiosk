@@ -121,7 +121,7 @@ let bt=0,pt2=0,pillHold=0,folded=false,away=false;
 const narrow=()=>matchMedia("(max-width:520px)").matches;
 function pillOn(ms){pill.classList.add("on");clearTimeout(pt2);if(ms)pillHold=Infinity}
 function pillOff(){if(narrow()&&!folded&&performance.now()>=pillHold)pill.classList.remove("on")}
-const BLK="#big,input,select,textarea,button,h1,h2,h3,h4,summary,p,li,td,th,.nm,.px,.basis,.src,.hd,.note,.sm,.crow,.scc,.cash,.bk,.bar";
+const BLK="#big,input,select,textarea,button,h1,h2,h3,h4,summary,p,li,td,th,.nm,.px,.basis,.src,.hd,.note,.sm,.crow,.scc,.cash,.bk,.bar,.q,.kpi2 .k,.gauge-card,.slidepill,.snap";
 let blkEls=[],blkAt=0;
 function blockers(){const n=performance.now();if(n-blkAt>1500){blkAt=n;blkEls=[...document.querySelectorAll(BLK)].filter(x=>!x.closest("#airi,#airiP,#airiPill,#airiT,#airiOps .note,.tabs,#airiF"))}
  return blkEls.map(x=>x.getBoundingClientRect()).filter(r=>r.width>4&&r.height>4&&r.bottom>0&&r.top<innerHeight)}
@@ -159,14 +159,18 @@ const calm=matchMedia("(prefers-reduced-motion: reduce)").matches;
 const PILL=30;
 function box(){const w=me.offsetWidth,h=me.offsetHeight,W=document.documentElement.clientWidth,vv=window.visualViewport;
  let top=vv?vv.offsetTop:0,bot=vv?vv.offsetTop+vv.height:innerHeight;bot=Math.min(bot,innerHeight);
- if(tabs){const r=tabs.getBoundingClientRect();if(r.height)bot=Math.min(bot,r.top)}
+ if(tabs){const r=tabs.getBoundingClientRect();if(r.height)bot=Math.min(bot,r.bottom-56)} /* 하단 도크(탭 위 예약 영역) 안에 앉음 */
  const y1=bot-h-PILL-8;return{w,h,W,bot,x0:8,x1:Math.max(8,W-w-8),y0:Math.min(top+64,y1),y1,roam:Math.max(top+64,y1-130)}}
 function mode(m){S.mode=m;me.className=m}
 {const b=box();S.x=S.tx=b.x1-8;S.y=S.ty=b.y1}
 face("front");mode("idle");if(!narrow())pill.classList.add("on");
 function wake(){S.last=Date.now();if(S.mode==="smile"||S.mode==="down"){paw.classList.remove("on");mode("idle");face("front");S.tx=S.x;S.ty=S.y;S.next=performance.now()+2500}}
 function goTo(cx,cy){const b=box();S.stay=true;
- S.tx=Math.max(b.x0,Math.min(b.x1,cx-b.w/2));S.ty=Math.max(b.y0,Math.min(b.y1,cy-b.h*.9));
+ /* 숫자·카드 겹침 0: 탭 지점 위가 아니라 옆·아래 안전 자리 중 겹침 없는 가장 가까운 곳 */
+ const B=blockers();let best=null;
+ for(let gx=0;gx<=10;gx++)for(let gy=0;gy<=12;gy++){const x=b.x0+(b.x1-b.x0)*gx/10,y=b.y0+(b.y1-b.y0)*gy/12;
+  if(hits(x,y,b.w,b.h+PILL,B))continue;const d=Math.hypot(x+b.w/2-cx,y+b.h-cy);if(!best||d<best.d)best={x,y,d}}
+ if(best){S.tx=best.x;S.ty=best.y}else{S.tx=b.x1;S.ty=b.y1}
  paw.classList.remove("on");mode(Math.hypot(S.tx-S.x,S.ty-S.y)>200&&!calm?"run":"walk")}
 let down=null;
 const SKIP="a,button,input,select,textarea,label,summary,canvas,[role=button],[contenteditable],#airiP,#airiT,#airiG";
@@ -199,7 +203,7 @@ function comeOut(){wake();stopListen();closeGuide();P.classList.remove("on");
  me.style.opacity="1";me.style.visibility="visible";face("front");feel("happy",1100);
  const b=box(),B=blockers();let best=null;
  for(let gx=0;gx<=6;gx++)for(let gy=0;gy<=8;gy++){const x=b.x0+(b.x1-b.x0)*gx/6,y=b.roam+(b.y1-b.roam)*gy/8,n=hits(x,y,b.w,b.h+PILL,B),d=Math.hypot(x-S.x,y-S.y);if(!best||n<best.n||(n===best.n&&d<best.d))best={x,y,n,d}}
- mode("sniff");if(best){S.tx=best.x;S.ty=best.y;S.stay=true;const d=Math.hypot(S.tx-S.x,S.ty-S.y);setTimeout(()=>{if(S.mode==="sniff")mode(d>200&&!calm?"run":"walk")},650)}
+ mode("sniff");if(best&&best.n===0){S.tx=best.x;S.ty=best.y;S.stay=true;const d=Math.hypot(S.tx-S.x,S.ty-S.y);setTimeout(()=>{if(S.mode==="sniff")mode(d>200&&!calm?"run":"walk")},650)}
  pillOn(9000);bubble("저 여기 있어요. 바로가기를 누르면 안내창이 열려요.",5500)}
 function close_(keep){stopListen();clearTimeout(S.ask);P.classList.remove("on");inp.value="";hush();if(keep!==true)pillOff();inp.blur();mode("idle");S.next=performance.now()+1500}
 pill.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const k=b.dataset.p;
@@ -224,7 +228,7 @@ let lastScrollY=scrollY,lastScrollT=performance.now();
 addEventListener("scroll",()=>{const now=performance.now(),dy=scrollY-lastScrollY,dt=Math.max(1,now-lastScrollT);
  lastScrollY=scrollY;lastScrollT=now;wake();
  if(Math.abs(dy)/dt>1.2&&S.mode!=="listen"&&!drag){const b=box();S.stay=false;
-  S.tx=(S.x+b.w/2<b.W/2)?b.x0:b.x1;S.ty=Math.max(b.y0,Math.min(b.y1,S.y));mode("walk")}},{passive:true});
+  S.tx=(S.x+b.w/2<b.W/2)?b.x0:b.x1;S.ty=b.y1;mode("walk")}},{passive:true});
 me.addEventListener("click",e=>{const n=performance.now();if(n-draggedAt<350)return;if(e.detail===0||n-tap<600){tap=0;open_()}else{tap=n;comeOut()}});
 G.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const k=b.dataset.g;
  if(k==="x"){closeGuide();return}
