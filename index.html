@@ -138,7 +138,7 @@ body.big #tiles{grid-template-rows:repeat(3,minmax(0,1fr))}body.big .tile b{font
       <div class="hero">
         <div id="voiceHint" class="typeBtn" style="position:absolute;top:14px;left:50%;transform:translateX(-50%);margin:0;border-style:dashed;white-space:nowrap;font-size:15px;min-height:0;padding:6px 16px">화면을 한 번 눌러 주시면 음성으로 안내해 드리겠습니다</div>
         <h1 id="headline">궁금하신 업무를 눌러 주세요</h1>
-        <button class="mic" id="micBtn" aria-label="안내 듣기"><svg viewBox="0 0 24 24" fill="none" stroke="#0b4fc4" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg><span id="bellTip" aria-hidden="true"><span class="bt">클릭하세요</span></span></button>
+        <button class="mic" id="micBtn" aria-label="안내 듣기"><svg viewBox="0 0 24 24" fill="none" stroke="#0b4fc4" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg><span id="bellTip" aria-hidden="true"><span class="bt">터치 하세요</span></span></button>
         <div class="miclbl" id="micLbl">눌러서 안내 듣기</div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;z-index:1"><button class="typeBtn" data-type>글자로 물어보기</button><button class="typeBtn" id="callBtn">로비매니저 도움 요청</button></div>
         <div class="ladder"><span class="on">① 화면 확인</span><i>→</i><span>② 로비매니저</span><i>→</i><span>③ 창구</span></div>
@@ -3808,7 +3808,7 @@ html body .hero #micBtn #bellTip{
    · 안내 음성 중 / 관리자·호출판·입력창이 열려 있을 때 / 1분 안에 터치가 있었을 때는 하지 않는다
    · 새로 고침은 10분에 1번까지만(반복 방지) */
 (function(){
-  var BUILD=window.__kioskBuild||"20261231-fade2",boot=null,lastCheck=Date.now(),lastTouch=Date.now();
+  var BUILD=window.__kioskBuild||"20261231-touch",boot=null,lastCheck=Date.now(),lastTouch=Date.now();
   window.__kioskBuild=BUILD;
   function tag(){try{var d=document.getElementById('kioskVer');if(!d){d=document.createElement('div');d.id='kioskVer';document.body.appendChild(d)}d.textContent=BUILD}catch(e){}}
   function idleOk(){
