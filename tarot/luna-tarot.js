@@ -246,6 +246,12 @@
     '#luna-sheet .lg-answer{margin:12px 0 0;padding:11px 12px;border:1px solid rgba(223,189,105,.28);border-left:2px solid #DFBD69;border-radius:3px;background:rgba(223,189,105,.06);font-family:Hahmlet,serif;font-size:13px;line-height:1.8;color:#E4DFD2;word-break:keep-all}',
     '#luna-sheet .lg-answer[hidden]{display:none}',
     '#luna-sheet .lg-go{display:inline-flex;align-items:center;gap:5px;margin:10px 0 0;padding:8px 12px;border:1px solid rgba(223,189,105,.45);border-radius:999px;background:rgba(223,189,105,.1);color:#F2DEA9;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-size:12px;line-height:1;font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent}',
+    /* 2026-12-31: 실시간 루나(대파AI Worker) 답변 아래에 붙는 화면 이동 버튼과 로딩·개인정보 안내 */
+    '#luna-sheet .lg-ans-go{display:inline-flex;align-items:center;gap:5px;margin:10px 0 0;padding:9px 13px;border:1px solid rgba(223,189,105,.5);border-radius:999px;background:rgba(223,189,105,.12);color:#F2DEA9;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-size:12px;line-height:1;font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent}',
+    '#luna-sheet .lg-ans-go:active{transform:scale(.97)}',
+    '#luna-sheet .lg-answer.lg-loading{color:#B9B2A2;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;font-size:12.5px;letter-spacing:.01em}',
+    '#luna-sheet .lg-pii{margin:-2px 2px 0;font-size:10.5px;line-height:1.45;color:#8E97A6;word-break:keep-all}',
+    '#luna-sheet .lg-form button[disabled]{opacity:.55;cursor:default}',
     /* 원터치 안내 */
     '#luna-sheet .lg-list{display:flex;flex-direction:column;gap:6px;margin:10px 0 0}',
     '#luna-sheet .lg-item{display:flex;align-items:center;gap:11px;width:100%;padding:8px 12px;border:1px solid rgba(223,189,105,.2);border-radius:4px;background:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,0));color:#EDE7D8;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:border-color .3s,background .3s}',
@@ -1327,9 +1333,25 @@
   }
 
   /* ───────────────────────── 이동 · 강조 ───────────────────────── */
+  function lunaViewForSel(sel) {
+    if (!sel) return null;
+    if (sel === '#sanctuary' || sel === '#drawStage' || sel === '#view-cards') return 'cards';
+    if (sel === '#price' || sel === '#pay' || sel === '#reading' || sel === '#view-reading' || sel === '#codeEntry' || sel === '#alreadyPaidBtn') return 'reading';
+    if (sel === '#series' || sel === '#view-series') return 'series';
+    return null;
+  }
   function goTo(scrollSel, spotSel) {
     var el = scrollSel ? document.querySelector(scrollSel) : null;
     if (!el) return;
+    /* 2026-12-31: 실크 네이비 뷰 전환 뒤에는 다른 뷰의 요소가 숨어 있어 스크롤이 안 됐다.
+       안내 자리가 다른 뷰에 있으면 그 뷰로 먼저 옮긴다(뒤로가기·popstate는 기존 라우터 그대로). */
+    var needView = lunaViewForSel(scrollSel);
+    if (needView && window.__tarotGo && window.__tarotView && window.__tarotView() !== needView) {
+      try { window.__tarotGo(needView); } catch (e) {}
+      programmaticScrollUntil = Date.now() + 1800;
+      setTimeout(function () { goTo(scrollSel, spotSel); }, 90);
+      return;
+    }
     var top = el.getBoundingClientRect().top + (window.pageYOffset || 0) - 96;
     programmaticScrollUntil = Date.now() + 1800;  /* 안내 스크롤에는 비켜나지 않습니다 */
     window.scrollTo({ top: Math.max(0, top), behavior: reduceMotion ? 'auto' : 'smooth' });
@@ -1370,10 +1392,11 @@
     '<form class="lg-form" id="lg-form" autocomplete="off" aria-label="루나에게 묻기">' +
       '<label class="lg-ask-label" for="lg-input">루나에게 묻기</label>' +
       '<div class="lg-ask-row">' +
-        '<input id="lg-input" type="text" inputmode="text" enterkeyhint="send" autocomplete="off" placeholder="예) 오늘 운세가 궁금해요" aria-label="루나에게 묻기">' +
+        '<input id="lg-input" type="text" inputmode="text" enterkeyhint="send" autocomplete="off" maxlength="500" placeholder="예) 오늘 운세가 궁금해요" aria-label="루나에게 묻기">' +
         '<button type="submit">보내기</button>' +
       '</div>' +
     '</form>' +
+    '<p class="lg-pii">이름·연락처·계좌·비밀번호 같은 개인 정보는 적지 마세요. (500자까지)</p>' +
     '<p class="lg-state" id="lg-state"></p>' +
     '<div class="lg-chips">' +
       '<button type="button" data-q="결제 완료했어요">결제 완료</button>' +
@@ -1617,6 +1640,132 @@
     }
     return null;
   }
+  /* ───────── 대파AI Worker(Gemini) 루나 실연동 (2026-12-31) ─────────
+     자유 질문만 POST https://daepa-ai-worker.daepaai.workers.dev/v1/chat (profile: "luna")로 보낸다.
+     보내는 것: 손님이 입력한 질문 1개(500자 제한) + { page, step, topic }(topic은 질문 칩 값만).
+     보내지 않는 것: 이름·연락처·이메일·코드번호·이메일 주소·선택한 카드. 키는 프론트에 없다.
+     실패(네트워크·429·503·504 등)하면 가짜 답을 지어내지 않고 정직한 안내만 보여 준다. */
+  var LUNA_WORKER_URL = 'https://daepa-ai-worker.daepaai.workers.dev/v1/chat';
+  var LUNA_WORKER_TIMEOUT = 25000;
+  var LUNA_WORKER_WAIT = '지금 루나가 잠시 숨을 고르고 있어요. 잠시 후 다시 물어봐 주세요.';
+  var LUNA_LIVE_ACTIONS = {
+    draw_card: { view: 'cards', sel: '#sanctuary', spot: '#drawStage', label: '오늘의 무료 타로 뽑으러 가기 ↓' },
+    open_price: { view: 'reading', sel: '#price', spot: '#price', label: '가격 안내 보러 가기 ↓' },
+    open_faq: { view: 'reading', sel: '#pay', spot: '#pay', label: '자주 묻는 안내 보러 가기 ↓' }
+  };
+  var lunaWorkerBusy = false, lunaWorkerSeq = 0, lunaWorkerAbort = null;
+  var lunaFaceTimer = null;
+
+  function lunaPageContext() {
+    var page = document.getElementById('codeEntry') ? 'pick' : 'tarot';
+    var step = '';
+    try { step = (window.__tarotView && window.__tarotView()) || document.body.getAttribute('data-view') || ''; } catch (e) {}
+    if (!step) step = page === 'pick' ? 'pick' : 'home';
+    var topic = '';
+    var sel = document.querySelector('.qchips .chip.is-sel');
+    if (sel) topic = sel.getAttribute('data-q') || '';
+    return { page: page, step: String(step).slice(0, 24), topic: String(topic).slice(0, 24) };
+  }
+
+  function lunaSetMood(mood) {
+    var m = (mood === 'happy' || mood === 'listen' || mood === 'idle' || mood === 'think') ? mood : 'think';
+    setFace(m);
+    if (FACES[m]) faceImg.src = FACES[m];
+    return m;
+  }
+
+  function lunaJumpAction(action) {
+    var m = LUNA_LIVE_ACTIONS[action];
+    if (!m) return;
+    goTo(m.sel, m.spot);
+    stayMode = true;
+  }
+
+  function lunaWorkerForm() { return sheet.querySelector('#lg-form'); }
+  function lunaWorkerSendBtn() { var f = lunaWorkerForm(); return f ? f.querySelector('button[type="submit"]') : null; }
+
+  function lunaShowLiveAnswer(text, action) {
+    answerEl.classList.remove('lg-loading');
+    answerEl.textContent = text;
+    var m = action && LUNA_LIVE_ACTIONS[action];
+    if (m) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'lg-ans-go'; b.setAttribute('data-lgact', action);
+      b.textContent = m.label;
+      answerEl.appendChild(b);
+    }
+    answerEl.hidden = false;
+  }
+
+  function lunaWorkerDone() {
+    lunaWorkerBusy = false;
+    var f = lunaWorkerForm(); if (f) f.removeAttribute('aria-busy');
+    var b = lunaWorkerSendBtn(); if (b) b.disabled = false;
+    lunaWorkerAbort = null;
+  }
+
+  function lunaWorkerFail() {
+    /* 정직 원칙: 실패하면 고정 답을 지어내지 않고 그대로 안내한다. */
+    answerEl.classList.remove('lg-loading');
+    answerEl.textContent = LUNA_WORKER_WAIT;
+    answerEl.hidden = false;
+    lunaSetMood('sad');
+    say(LUNA_WORKER_WAIT, 6000, true);
+    state('지금은 답을 받지 못했어요. 잠시 후 다시 물어봐 주세요.');
+    clearTimeout(lunaFaceTimer);
+    lunaFaceTimer = setTimeout(function () { if (!lunaWorkerBusy && face === 'sad') lunaSetMood('idle'); }, 4200);
+  }
+
+  function askLunaWorker(rawText) {
+    if (lunaWorkerBusy) { state('루나가 아직 답을 생각하고 있어요…'); return false; }
+    var msg = String(rawText || '').trim();
+    if (msg.length > 500) msg = msg.slice(0, 500);
+    if (!msg) return false;
+    if (typeof fetch !== 'function') { state(LUNA_WORKER_WAIT); return false; }
+    lunaWorkerBusy = true;
+    var seq = ++lunaWorkerSeq;
+    var f = lunaWorkerForm(); if (f) f.setAttribute('aria-busy', 'true');
+    var btn = lunaWorkerSendBtn(); if (btn) btn.disabled = true;
+    state('루나가 답을 생각하고 있어요…');
+    setFace('think');
+    if (FACES.think) faceImg.src = FACES.think;
+    answerEl.classList.add('lg-loading');
+    answerEl.textContent = '루나가 답을 생각하고 있어요…';
+    answerEl.hidden = false;
+    var ctrl = null, timer = null;
+    try {
+      ctrl = new AbortController(); lunaWorkerAbort = ctrl;
+      timer = setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, LUNA_WORKER_TIMEOUT);
+    } catch (e) {}
+    var body = JSON.stringify({ profile: 'luna', message: msg, pageContext: lunaPageContext(), lang: 'ko' });
+    fetch(LUNA_WORKER_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body, signal: ctrl ? ctrl.signal : undefined })
+      .then(function (r) { return r.json().catch(function () { return null; }).then(function (j) { return { ok: r.ok, status: r.status, json: j }; }); })
+      .then(function (res) {
+        if (seq !== lunaWorkerSeq) return;
+        var j = res && res.json;
+        if (res && res.ok && j && j.ok && typeof j.answer === 'string' && j.answer) {
+          var answer = j.answer.slice(0, 600);
+          lunaShowLiveAnswer(answer, j.action);
+          var mood = lunaSetMood(j.mood);
+          say(answer, answer.length > 70 ? 12000 : 7000, true);
+          speak(answer);
+          state('');
+          clearTimeout(lunaFaceTimer);
+          lunaFaceTimer = setTimeout(function () {
+            if (!lunaWorkerBusy && (face === mood || face === 'happy') && mood !== 'idle') lunaSetMood('idle');
+          }, 4200);
+        } else {
+          lunaWorkerFail();
+        }
+      })
+      .catch(function () {
+        if (seq !== lunaWorkerSeq) return;
+        lunaWorkerFail();
+      })
+      .then(function () { if (seq === lunaWorkerSeq) { clearTimeout(timer); lunaWorkerDone(); } });
+    return true;
+  }
+
   function ask(text) {
     var rawText = String(text || '').trim();
     if (/(죽고싶|자살|자해|사라지고싶|살기싫)/.test(norm(rawText))) {
@@ -1689,10 +1838,20 @@
         return it.id;
       }
     }
-    /* 규칙에 안 걸리는 자유 질문도 API 없이 이 화면 안에서만 답한다. */
-    var freeReply = lunaFreeReply(rawText, q);
-    respond(freeReply.text, freeReply.scroll, freeReply.spot, freeReply.face);
-    return 'free-local';
+    /* 기기 시계·날씨는 기기만 아는 사실이라 여기서 정직하게 답한다. */
+    if (/(오늘날짜|며칠이야|무슨요일|지금몇시|현재시간|몇시야)/.test(q)) {
+      var now = new Date();
+      var days = ['일요일','월요일','화요일','수요일','목요일','금요일','토요일'];
+      respond('지금 기기 시간으로 ' + (now.getMonth() + 1) + '월 ' + now.getDate() + '일 ' + days[now.getDay()] + ', ' + now.getHours() + '시 ' + now.getMinutes() + '분이에요.', null, null, 'happy');
+      return 'clock';
+    }
+    if (/(날씨|비가와|눈이와|추워|더워)/.test(q)) {
+      respond('날씨는 외부 정보를 불러오지 않아서 제가 정확히 알 수는 없어요. 나가시기 전에 날씨 앱을 한 번 확인해 주세요. 마음 날씨는 제가 같이 봐 드릴게요.', null, null, 'think');
+      return 'weather';
+    }
+    /* 나머지 자유 질문은 대파AI Worker(Gemini)의 루나가 답한다. 실패하면 가짜 답 없이 정직한 안내만 보여 준다. */
+    askLunaWorker(rawText);
+    return 'worker';
   }
   var recognizer = null;
   var micWatch = null;
@@ -1985,11 +2144,13 @@
   }, { passive: false });
 
   sheet.addEventListener('click', function (e) {
-    var t = e.target.closest ? e.target.closest('[data-act],[data-q],[data-go],[data-mode]') : null;
+    var t = e.target.closest ? e.target.closest('[data-act],[data-q],[data-go],[data-mode],[data-lgact]') : null;
     if (!t) return;
     var act = t.getAttribute('data-act');
     var q = t.getAttribute('data-q');
     var go = t.getAttribute('data-go');
+    var lgact = t.getAttribute('data-lgact');
+    if (lgact) { closeSheet(); stopSpeak(); lunaJumpAction(lgact); return; }
     if (go) {
       var parts = go.split('|');
       closeSheet();
@@ -2033,8 +2194,10 @@
 
   sheet.querySelector('#lg-form').addEventListener('submit', function (e) {
     e.preventDefault();
+    if (lunaWorkerBusy) { state('루나가 아직 답을 생각하고 있어요…'); return; }
     var v = inputEl.value.trim();
     if (!v) { inputEl.focus(); return; }
+    if (v.length > 500) v = v.slice(0, 500);
     state('"' + v + '"');
     inputEl.value = '';
     try { inputEl.blur(); } catch (err) {}

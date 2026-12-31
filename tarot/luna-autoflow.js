@@ -91,20 +91,8 @@ window.__lunaAutoflowHandle=function(raw){
     },900);
     return true;
   }
-  if(/(고민|결혼|남편|아내|연애|남자친구|여자친구|남친|여친|헤어|이별|짝사랑|돈|월급|빚|직장|회사|상사|이직|취업|시험|공부|가족|엄마|아빠|친구|불안|힘들|우울|외로|기분|속상|걱정|무서|답답|막막|잠이\s*안)/.test(t)&&t.length>=4){
-    var topic=/결혼|남편|아내/.test(t)?'결혼 고민':/연애|남자친구|여자친구|남친|여친|헤어|이별|짝사랑/.test(t)?'연애 고민':/돈|월급|빚/.test(t)?'돈 고민':/직장|회사|상사|이직|취업/.test(t)?'일 고민':/가족|엄마|아빠/.test(t)?'가족 고민':/시험|공부/.test(t)?'공부 고민':'고민';
-    seq([
-      '아, '+topic+'이 있으시군요. 마음이 많이 쓰이셨겠어요. 괜찮아요, 천천히 같이 봐요.',
-      '그럼 같이 타로카드로 고민에 대해 알아볼까요? 깊게 보시려면 3장이나 5장을 추천해 드려요.',
-      '그래도 가격이 부담되시면 1장만 하셔도 돼요. 편하게 고르세요.',
-      '크몽에서 결제하시고 메시지가 오면, 안내에 따라 저에게 다시 오셔서 “결제했어”라고 하시면 인증번호 넣는 창으로 안내해 드릴게요. 다녀오세요!'
-    ],4600);
-    later(function(){
-      var cta=document.querySelector('.kmong-cta')||document.querySelector('a[href*="kmong.com"]');
-      if(cta){ scrollToEl(cta); cta.classList.add('luna-paid-spot'); later(function(){cta.classList.remove('luna-paid-spot');},7000); }
-    },14400);
-    return true;
-  }
+  /* 2026-12-31: 고민·연애·돈·가족 같은 자유 질문은 고정 공감 시퀀스로 가로채지 않고
+     대파AI Worker(Gemini) 루나가 답한다. 결제·코드 안내 단계만 이 함수가 계속 맡는다. */
   return false;
 };
 
