@@ -335,6 +335,13 @@
     /* 도크 크기: 휴대폰 390px 폭에서도 본문을 덜 가리도록 조금만 줄여(136→118px) 비율은 그대로 둡니다. */
     /* 2026-12-28 luna-fix5: 모바일 도크 컴팩트(128x132, 몸 104px) + 말풍선·알약 모두 루나 머리 위(발밑/아래로 내려가지 않음, 겹침 0) */
     '@media(max-width:759px){#luna-guide.lg-dock{width:128px!important;height:132px!important;right:6px!important}#luna-guide.lg-dock .lg-pet img{width:104px!important;height:102px!important;margin-left:-52px!important;bottom:30px!important}#luna-guide.lg-dock .lg-shadow{bottom:36px!important;width:70px!important;margin-left:-35px!important}#luna-guide.lg-dock .lg-gait{width:94px!important;height:94px!important;margin-left:-47px!important;bottom:34px!important}#luna-guide.lg-dock .lg-bubble{left:auto!important;right:0!important;bottom:142px!important;transform:none!important;width:max-content!important;max-width:min(calc(100vw - 24px),322px)!important;font-size:11px!important;line-height:1.35!important;padding:5px 10px!important;border-radius:12px!important;white-space:normal!important;display:block!important;overflow-y:auto!important;text-overflow:clip!important;text-align:left!important}#luna-guide.lg-dock .lg-pill{right:calc(100% + 6px)!important;bottom:52px!important}}',
+    /* 2026-12-31 luna-autobubble: 홈 첫 화면 루나 머리 위 기본 안내 말풍선(lg-intro).
+       카드 아트(hero-art) 아래·루나 머리 위 20px 틈에 1줄 컴팩트(높이 ~19px)로 쏙 들어가 본문·카드를 가리지 않습니다.
+       lg-say 와 함께 켜져 도크 말풍선 표시 규칙을 그대로 타고, 손가락 탭 영역은 ::after 로 위아래를 넓혀 줍니다. */
+    '#luna-guide.lg-dock.lg-intro.lg-say .lg-bubble{pointer-events:auto!important;cursor:pointer!important}',
+    '#luna-guide.lg-dock.lg-intro .lg-bubble{white-space:nowrap!important;overflow:visible!important}',
+    '@media(max-width:759px){#luna-guide.lg-dock.lg-intro .lg-bubble{bottom:124px!important;line-height:1.2!important;padding:2px 10px!important;border-radius:11px!important;font-size:11px!important;max-width:calc(100vw - 24px)!important}}',
+    '#luna-guide.lg-dock.lg-intro .lg-bubble::after{content:"";position:absolute;left:-4px;right:-4px;top:-11px;bottom:-10px}',
     /* 2026-12-28 luna-fix6: 말하는 중(lg-say)에 알약을 숨기던 규칙(luna-fix5)을 없앴습니다 — 알약은 어느 상태에서도 항상 보입니다. */
     /* 2026-12-28 luna-fix4 (IMG_1719) → luna-fix6: 스크롤 중간에 글이나 카드·패널과 겹치는 구간에서는 사라지지 않고
        우하단 56~64px 미니 루나(lg-dock-mini)로 상주합니다. 말풍선만 접히고, 컴팩트 '바로가기' 알약은 미니 옆에도 항상 남습니다. */
@@ -591,6 +598,7 @@
     if (typeof resting !== 'undefined' && resting && text.indexOf('쉬었다') < 0 && typeof wakeUp === 'function') wakeUp(false, true);
     bubble.textContent = text;
     fitBubble();
+    root.classList.remove('lg-intro'); introOn = false;   /* 2026-12-31: 인사·답변 등 실제 안내 말이 뜨면 홈 기본 말풍선은 양보 */
     root.classList.add('lg-say');
     if (window.__lunaDockRefresh) { try { window.__lunaDockRefresh(); } catch (e) {} }   /* 2026-12-27: 말풍선이 뜨는 순간 도크 겹침 가드 즉시 확인 */
     document.body.classList.add('luna-talking');
@@ -604,7 +612,132 @@
       root.classList.remove('lg-say');
       if (window.__lunaDockRefresh) { try { window.__lunaDockRefresh(); } catch (e) {} }
       syncTail();
+      introKick();   /* 2026-12-31: 안내 말이 끝나면 홈 기본 말풍선 순환을 이어서 */
     }, dur);
+  }
+
+  /* ── 2026-12-31 luna-autobubble: 홈 첫 화면 루나 머리 위 기본 안내 말풍선 ──
+     처음 들어온 사람이 "누르면 설명·안내·이동해 주는 AI"임을 한눈에 알 수 있게
+     도크 홈 화면에서 0원 내장 멘트 4개를 차례로 보여 줍니다.
+     시트 열림·입력 중(luna-input)·미니 도크·스크롤 중(luna-quiet)·다른 말(say) 중에는
+     숨거나 양보하고, 다시 보여 줄 수 있게 되면 이어서 순환합니다. 말풍선을 누르면 AI 질문 시트가 열립니다. */
+  var INTRO_LINES = [
+    '저를 누르면 안내해 드려요!',
+    '오늘의 무료 3장 뽑아볼까요?',
+    '궁금한 건 뭐든 물어보세요',
+    '카드는 어떻게 보는지 알려드려요'
+  ];
+  var INTRO_DEFAULT = '저를 두 번 터치하고 말씀해 주세요';
+  var introIdx = 0, introOn = false, introNextAt = 0, introBlockedUntil = 0;
+  function introIsMine(t) { return INTRO_LINES.indexOf(String(t || '').trim()) >= 0; }
+  function introCanShow() {
+    if (!DOCK || sheetOpen) return false;
+    if (document.hidden) return false;
+    if (document.body.classList.contains('luna-open') || document.body.classList.contains('tarot-pick-open')) return false;
+    if (document.body.dataset.view !== 'home') return false;
+    if (root.classList.contains('lg-dock-mini') || root.classList.contains('lg-dock-hide')) return false;
+    if (root.classList.contains('luna-input') || root.classList.contains('luna-quiet')) return false;
+    if (root.classList.contains('lg-voice-only')) return false;
+    var ae = document.activeElement;
+    if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.isContentEditable)) return false;
+    return true;
+  }
+  function introHide() {
+    if (!introOn) return;
+    introOn = false;
+    root.classList.remove('lg-intro');
+    if (introIsMine(bubble.textContent)) {
+      bubble.textContent = INTRO_DEFAULT;
+      root.classList.remove('lg-say');
+      fitBubble();
+      if (window.__lunaDockRefresh) { try { window.__lunaDockRefresh(); } catch (e) {} }
+    }
+  }
+  function introShow() {
+    bubble.textContent = INTRO_LINES[introIdx % INTRO_LINES.length];
+    root.classList.add('lg-intro', 'lg-say');
+    fitBubble();
+    introNextAt = Date.now() + 4200;
+    if (window.__lunaDockRefresh) { try { window.__lunaDockRefresh(); } catch (e) {} }
+    /* 화면 높이가 짧아 머리 위 틈이 부족하면(글자·카드와 겹침 > 0) 말풍선만 숨기고 잠시 뒤 다시 맞춰 봅니다. */
+    if (introOverlapNow() > 0) {
+      root.classList.remove('lg-intro', 'lg-say');
+      introBlockedUntil = Date.now() + 1500;
+      introNextAt = introBlockedUntil;
+    }
+  }
+  function introOverlapNow() {   /* 홈 기본 말풍선이 글자·카드·버튼·패널과 실제로 겹치는지(패딩 없는 실제 상자, 0.5px 이상만) */
+    try {
+      var off = introBubbleOff(); if (!off) return 0;
+      var rr = root.getBoundingClientRect();
+      var L = rr.left + off.dx, T = rr.top + off.dy, R = L + off.w, B = T + off.h;
+      var vh = window.innerHeight;
+      var skip = '#luna-guide,#luna-sheet,#luna-ask,#luna-dim,#daepa-a11y-panel,#daepa-a11y-backdrop,header.nav,.nav,.bgm-btn,#kc-dockrail,.bar,.bottom-bar,#mediaTip,.toast';
+      var hit = function (l, t, r, b) { return (Math.min(R, r) - Math.max(L, l) > 0.5) && (Math.min(B, b) - Math.max(T, t) > 0.5); };
+      var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null), n;
+      while ((n = w.nextNode())) {
+        if (!n.nodeValue || !n.nodeValue.trim()) continue;
+        var p = n.parentElement; if (!p || p.closest(skip)) continue;
+        var tg = p.tagName; if (tg === 'SCRIPT' || tg === 'STYLE' || tg === 'NOSCRIPT' || tg === 'OPTION') continue;
+        var cs = getComputedStyle(p); if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) continue;
+        var rg = document.createRange(); rg.selectNodeContents(n);
+        var rects = rg.getClientRects();
+        for (var k = 0; k < rects.length; k++) { var q = rects[k]; if (q.width > 4 && q.height > 4 && q.bottom > 0 && q.top < vh && hit(q.left, q.top, q.right, q.bottom)) return 1; }
+      }
+      var ints = document.querySelectorAll('button, a, input, textarea, select, label, .pick, .card, .hcard, .plan, [data-luna-block], .panel, figure, img, .cta');
+      for (var i = 0; i < ints.length; i++) {
+        var e = ints[i]; if (e.closest(skip)) continue;
+        var st = getComputedStyle(e); if (st.display === 'none' || st.visibility === 'hidden' || parseFloat(st.opacity) === 0) continue;
+        var er = e.getBoundingClientRect(); if (er.width > 4 && er.height > 4 && er.bottom > 0 && er.top < vh && hit(er.left, er.top, er.right, er.bottom)) return 1;
+      }
+      return 0;
+    } catch (e) { return 0; }
+  }
+  function introSync() {
+    if (!DOCK) return;
+    var cur = bubble.textContent.trim();
+    var mine = introIsMine(cur);
+    if (root.classList.contains('lg-say') && !mine) {   /* 인사·답변·광고 등 다른 말이 떠 있는 중: 양보 */
+      if (introOn || root.classList.contains('lg-intro')) { introOn = false; root.classList.remove('lg-intro'); }
+      return;
+    }
+    if (!introCanShow()) { introHide(); return; }
+    var now = Date.now();
+    if (!introOn || !mine || !root.classList.contains('lg-say')) {
+      if (now < introBlockedUntil) return;
+      introOn = true;
+      introShow();
+      return;
+    }
+    if (now >= introNextAt) {
+      introIdx = (introIdx + 1) % INTRO_LINES.length;
+      introShow();
+    }
+  }
+  function introKick() { try { introSync(); } catch (e) {} }
+  function introBubbleOff() {   /* 자율 산책 자리 판정용: 지금 홈 말풍선 상자(도크 기준 상대 좌표) */
+    if (!introOn) return null;
+    if (!root.classList.contains('lg-dock') || root.classList.contains('lg-dock-mini')) return null;
+    if (!root.classList.contains('lg-say') || !introIsMine(bubble.textContent)) return null;
+    var rr = root.getBoundingClientRect(), br = bubble.getBoundingClientRect();
+    if (rr.width < 90 || br.width < 8 || br.height < 4) return null;
+    return { dx: br.left - rr.left, dy: br.top - rr.top, w: br.width, h: br.height };
+  }
+  window.__lunaIntro = { sync: introSync, state: function () { return { on: introOn, idx: introIdx, nextAt: introNextAt, lines: INTRO_LINES.slice() }; } };
+  if (DOCK) {
+    setInterval(function () { try { introSync(); } catch (e) {} }, 500);
+    if (window.addEventListener) window.addEventListener('resize', function () {
+      setTimeout(function () {
+        try {
+          if (introOn && root.classList.contains('lg-say') && introOverlapNow() > 0) {
+            root.classList.remove('lg-intro', 'lg-say');
+            introBlockedUntil = Date.now() + 1500; introNextAt = introBlockedUntil;
+          } else {
+            introBlockedUntil = 0; introKick();
+          }
+        } catch (e) {}
+      }, 160);
+    });
   }
 
   var walkTimer = null;
@@ -1461,6 +1594,7 @@
 
   function openSheet() {
     sheetOpen = true;
+    try { introHide(); } catch (e) {}   /* 2026-12-31: 시트가 열리면 홈 기본 말풍선은 숨김 */
     stopActiveMotion();
     document.body.classList.add('luna-open');
     setFace('listen');
@@ -1478,6 +1612,7 @@
     faceImg.src = FACES.idle;
     inputEl.blur();
     setTimeout(syncViewport, 60);
+    setTimeout(introKick, 80);   /* 2026-12-31: 시트를 닫으면 홈 기본 말풍선 순환 복귀 */
   }
 
   /* ───────────────────────── 답하기 ───────────────────────── */
@@ -2070,7 +2205,32 @@
      확대 방지는 touch-action:manipulation 과 viewport 설정이 맡습니다. */
   var petTapN = 0, petTapTimer = null;
   pill.addEventListener('click', function () { if (sheetOpen) closeSheet(); else openSheet(); });
-  bubble.addEventListener('click', function () { if (sheetOpen) closeSheet(); else openSheet(); });
+  /* 2026-12-31 luna-autobubble: 첫 터치 인사(say)가 누르는 순간 말풍선 모양을 바꿔 click 이 다른 곳(hero)으로
+     빗나가는 것을 막기 위해 말풍선은 pointerdown→pointerup 을 직접 눌림으로 받습니다.
+     같은 터치의 click 이 말풍선에 다시 도착하면(모양이 그대로일 때) 아래 click 핸들은 건너뜁니다. */
+  var bubTapDown = null, bubTapHandledAt = 0;
+  document.addEventListener('pointerdown', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('#luna-guide .lg-bubble') : null;
+    if (!b) return;
+    bubTapDown = { x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId };
+  }, true);
+  document.addEventListener('pointerup', function (e) {
+    var d = bubTapDown; bubTapDown = null;
+    if (!d || d.id !== e.pointerId) return;
+    if (Date.now() - d.t > 700 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12) return;
+    bubTapHandledAt = Date.now();
+    if (sheetOpen) closeSheet(); else openSheet();
+  }, true);
+  document.addEventListener('pointercancel', function (e) { if (bubTapDown && bubTapDown.id === e.pointerId) bubTapDown = null; }, true);
+  /* pointerup 으로 연 직후 따라오는 같은 터치의 click 이 방금 열린 딤(#luna-dim)이나 말풍선에 닿아 바로 닫히지 않게 한 번만 삼킵니다. */
+  document.addEventListener('click', function (e) {
+    if (Date.now() - bubTapHandledAt < 450) {
+      bubTapHandledAt = 0;
+      if (e && e.stopPropagation) e.stopPropagation();
+      if (e && e.preventDefault) e.preventDefault();
+    }
+  }, true);
+  bubble.addEventListener('click', function () { if (Date.now() - bubTapHandledAt < 600) return; if (sheetOpen) closeSheet(); else openSheet(); });
   var longPressTimer = null, longPressSuppress = false;
   petBtn.addEventListener('pointerdown', function (e) {
     clearTimeout(longPressTimer);
@@ -3841,7 +4001,7 @@
     if (qBadge) { try { qBadge.remove(); } catch (e) {} qBadge = null; }   /* '다음 예약 N건' 알약은 타로 웹에서 쓰지 않습니다 */
     try { stopActiveMotion(true); } catch (e) {}
     if (typeof setPosture === 'function') setPosture('biped');
-    try { bubble.textContent = '저를 두 번 터치하고 말씀해 주세요'; root.classList.remove('lg-say'); syncTail(); } catch (e) {}   /* 첫 화면에서는 말풍선 없이 몸·알약만 */
+    try { bubble.textContent = INTRO_DEFAULT; root.classList.remove('lg-say', 'lg-intro'); syncTail(); } catch (e) {}   /* 2026-12-31 luna-autobubble: 첫 화면부터 홈 기본 말풍선을 introKick 으로 띄웁니다 */
     var dockLastScroll = 0, dockTimer = null, dockFastTimer = null, dockSet = -1, dockMini = false, dockBase = 14, dockKeepFullUntil = 0, dockMiniTapPending = false, dockMiniOpenTimer = null;
     var followUntil = 0, followTimer = null, followHomeTimer = null, followGraceUntil = 0, followTapDown = null, followLastXY = null, followLastEl = null, followMovedXY = null;
     /* 2026-12-30 luna-fix9: 자율 산책·카드 곁 걷기 상태 */
@@ -4088,6 +4248,11 @@
       if (g.pw > 4 && (L + g.pdx < 2 || L + g.pdx + g.pw > window.innerWidth - 2)) return false;
       if (followOverlap(L, T, g.w, g.h, list) > 0) return false;
       if (g.pw > 4 && followOverlap(L + g.pdx, T + g.pdy, g.pw, g.ph, list) > 0) return false;
+      /* 2026-12-31 luna-autobubble: 홈 기본 말풍선도 글자·카드·버튼과 겹침 0인 자리만 고릅니다 */
+      if (!g.mini) {
+        var bb = introBubbleOff();
+        if (bb && followOverlap(L + bb.dx, T + bb.dy, bb.w, bb.h, list) > 0) return false;
+      }
       return true;
     }
     function railLaneTop(g) { return window.innerHeight - (dockBottomPx(true) + safeBottomPx()) - g.h; }
@@ -4505,6 +4670,7 @@
     window.addEventListener('resize', function () { setTimeout(dockRefresh, 80); });
     setInterval(function () { dockRefresh(); dockAutoTick(); }, 350);
     window.__lunaDockRefresh = dockRefresh;   /* 2026-12-27: 말풍선 say() 가 뜨고 질 때 즉시 가드 확인 */
+    window.__lunaDockAvoidList = dockAvoidList;   /* 2026-12-31 luna-autobubble: 홈 기본 말풍선 겹침 0 확인용 */
     window.__lunaDockFollow = moveFollow;
     window.__lunaDockGoCard = goCard;        /* 2026-12-30 luna-fix9: 카드 곁으로 걸어가 열림을 지켜보기 */
     window.__lunaDockRoam = roamStep;        /* 2026-12-30 luna-fix9: 자율 산책 한 걸음(검증용으로도 호출) */
@@ -4512,6 +4678,7 @@
     window.__lunaDockRoamInfo = function () { var mg = dockGeom(true), fg = dockGeom(false), list = dockAvoidList(); return { paused: roamPaused(), laneMini: railLaneTop(mg), laneFull: railLaneTop(fg), mg: mg, fg: fg, chromeTop: dockChromeTop(), listN: list.length, spin: list.filter(function (r) { return r.top >= dockChromeTop() - 2; }).slice(0, 10) }; };
     dockRefresh();
     scheduleRoam();   /* 2026-12-30 luna-fix9: 8~14초마다 빈 여백 자율 산책 시작 */
+    introKick();      /* 2026-12-31 luna-autobubble: 홈 진입 즉시 루나 머리 위 기본 안내 말풍선 노출 */
   }
   if (DOCK) initLunaDock();
 
