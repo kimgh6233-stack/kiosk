@@ -3297,7 +3297,7 @@ html.k7TouchHint #tiles:not(.cats) .tile .hot{opacity:1!important}
    배지 바탕은 그대로 불투명해서 카드 테두리·뒤 글씨가 비쳐 글자가 겹쳐 보이지 않는다.
    바탕: 나타남(3.5초) → 12.5초까지 그대로 → 12.5~12.8초에 걷힘
    글자: 나타남(3.5초) → 7초 그대로 → 10.5~12.5초에 2초 동안 사라짐
-   17.5초 반복(종 '클릭하세요'와 같은 박자) */
+   17.5초 반복(2026-12-31 fade2부터 종 '클릭하세요' 배지는 9.5초 주기로 바뀜 — 이 카드 배지는 17.5초 그대로 둠) */
 html.k7TouchHint #tiles.cats .tile.cat .k7Click{opacity:1;animation:k7TouchPill 17.5s linear infinite}
 html body #tiles.cats .tile.cat .k7Click>.bt{display:inline-block!important;font:inherit!important;color:inherit!important;
   letter-spacing:inherit!important;white-space:nowrap!important;opacity:1;animation:none}
@@ -3754,8 +3754,8 @@ html body .hero #micBtn #bellTip{
   font-family:inherit!important;font-size:15px!important;font-weight:800!important;
   letter-spacing:-.01em!important;line-height:1.2!important;white-space:nowrap!important;
   z-index:2!important;cursor:pointer;
-  /* 2026-12-31: 배지(바탕+글자)가 한 덩어리로 0.75초 천천히 사라지고 0.75초 천천히 다시 나타난다 — 17.5초 주기 유지 */
-  animation:bellTipFade 17.5s ease-in-out infinite;
+  /* 2026-12-31(fade2): 배지(바탕+글자)를 한 덩어리로 '< 이전·> 다음'과 똑같이 9.5초 주기로 — 8초 유지 → 0.75초 사라짐 → 0.75초 다시 나타남 */
+  animation:bellTipFade 9.5s ease-in-out infinite;
 }
 html body .hero #micBtn #bellTip>.bt,
 html body .hero button#micBtn #bellTip>.bt{
@@ -3763,16 +3763,13 @@ html body .hero button#micBtn #bellTip>.bt{
   letter-spacing:inherit!important;white-space:nowrap!important;
   opacity:1;animation:none;
 }
-/* 2026-12-31: '클릭하세요' 배지가 없어지고 다시 나타나는 구간을 1.5초로 (이전·다음 화살표와 같은 0.75초+0.75초, ease-in-out).
-   주기 17.5초는 그대로: 나타남 2.75~3.5초(0→1·0.75초) → 유지 3.5~10.5초(7초) → 사라짐 10.5~11.25초(1→0·0.75초) → 11.25~20.25초 숨김 → 다시 나타남
-   (17.5초 기준: 2.75초=15.7143% · 3.5초=20% · 10.5초=60% · 11.25초=64.2857% · 0.75초=4.2857%) */
+/* 2026-12-31(fade2): '클릭하세요' 배지도 이전·다음 화살표와 완전히 같은 9.5초 주기(ease-in-out)로 통일.
+   유지 0~8.0초(84.2105%) → 사라짐 8.0~8.75초(1→0·0.75초) → 다시 나타남 8.75~9.5초(0→1·0.75초)
+   (9.5초 기준: 8.0초=84.2105% · 8.75초=92.1053% · 0.75초=7.8947%) */
 @keyframes bellTipFade{
-  0%{opacity:0}
-  15.7143%{opacity:0}
-  20%{opacity:1}
-  60%{opacity:1}
-  64.2857%{opacity:0}
-  100%{opacity:0}
+  0%,84.2105%{opacity:1}
+  92.1053%{opacity:0}
+  100%{opacity:1}
 }
 @media (min-width:761px){
   html body .hero button#micBtn #bellTip,
@@ -3811,7 +3808,7 @@ html body .hero #micBtn #bellTip{
    · 안내 음성 중 / 관리자·호출판·입력창이 열려 있을 때 / 1분 안에 터치가 있었을 때는 하지 않는다
    · 새로 고침은 10분에 1번까지만(반복 방지) */
 (function(){
-  var BUILD=window.__kioskBuild||"20261231-fade",boot=null,lastCheck=Date.now(),lastTouch=Date.now();
+  var BUILD=window.__kioskBuild||"20261231-fade2",boot=null,lastCheck=Date.now(),lastTouch=Date.now();
   window.__kioskBuild=BUILD;
   function tag(){try{var d=document.getElementById('kioskVer');if(!d){d=document.createElement('div');d.id='kioskVer';document.body.appendChild(d)}d.textContent=BUILD}catch(e){}}
   function idleOk(){
@@ -3860,19 +3857,21 @@ html body .hero #micBtn #bellTip{
 #board,#about,#admin{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 </style>
 <style id="pgFade20261231">
-/* ── 2026-12-31 로비 키오스크 1안: '< 이전' · '> 다음' 화살표 내용(화살표+글자)이 4초마다 1.5초에 걸쳐 천천히 사라지고 다시 생긴다.
+/* ── 2026-12-31(fade2) 로비 키오스크 1안: '< 이전' · '> 다음' 화살표 내용(화살표+글자)이 8초 유지 → 0.75초 사라짐 → 0.75초 다시 나타남 = 9.5초 주기.
    · 버튼 상자(흰 카드 배경)와 클릭 영역은 그대로 → 사라진 순간에 눌러도 바로 페이지가 넘어간다
-   · 4s ease-in-out 반복: 0~62.5%(2.5초) 그대로 → 62.5~81.25%(0.75초) 1→0 → 81.25~100%(0.75초) 0→1
+   · 9.5s ease-in-out 반복: 0~84.2105%(8.0초) 그대로 → 84.2105~92.1053%(0.75초) 1→0 → 92.1053~100%(0.75초) 0→1
+   · '클릭하세요' 배지(bellTipFade)와 같은 주기·같은 키프레임 퍼센트
    · 누를 수 없는 쪽(:disabled)은 애니메이션 없음(원래 visibility:hidden으로 숨김) */
 @keyframes pgFadeBreath{
-  0%,62.5%{opacity:1}
-  81.25%{opacity:0}
+  0%,84.2105%{opacity:1}
+  92.1053%{opacity:0}
   100%{opacity:1}
 }
 html body .pager .arrow svg,html body .pager .arrow>span{animation:none}
-html body .pager .arrow:not(:disabled) svg,html body .pager .arrow:not(:disabled)>span{animation:pgFadeBreath 4s ease-in-out infinite}
+html body .pager .arrow:not(:disabled) svg,html body .pager .arrow:not(:disabled)>span{animation:pgFadeBreath 9.5s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){
   html body .pager .arrow svg,html body .pager .arrow>span{animation:none!important;opacity:1!important}
+  html body .hero #micBtn #bellTip,html body .hero button#micBtn #bellTip{animation:none!important;opacity:1!important}
 }
 </style>
 </body>
