@@ -3394,23 +3394,52 @@ html.kpCanvas body #kiosk{
   width:var(--kp-w)!important;height:720px!important;max-height:none!important;min-height:0!important;
   padding:0!important;margin:0!important;box-sizing:border-box;
   transform:scale(var(--kp-s));transform-origin:0 0}
+/* 2026-12-31 아이폰 가로 노치·홈 인디케이터: 헤더·본문 안쪽 여백에 safe-area + 좌우 여유(--kp-*).
+   헤더 흰 띠는 화면 끝까지 유지(패드와 같음)하고, 글자·카드만 안전 영역 안으로 들어온다. */
+html.kpCanvas body #kiosk>header{padding-left:calc(24px + var(--kp-pl,0px))!important;padding-right:calc(24px + var(--kp-pr,0px))!important;padding-top:calc(12px + var(--kp-pt,0px))!important}
+html.kpCanvas body #kiosk>#stage{padding:0 var(--kp-pr,0px) var(--kp-pb,0px) var(--kp-pl,0px)!important}
+@media (orientation:landscape) and (max-height:560px) and (max-width:760px){
+  html.kpCanvas body #kiosk>header{padding-left:calc(14px + var(--kp-pl,0px))!important;padding-right:calc(14px + var(--kp-pr,0px))!important;padding-top:calc(10px + var(--kp-pt,0px))!important}
+}
 </style>
 <script>
-/* 휴대폰 가로에서만 켜고, 패드·PC·세로에서는 v41 원본 100% 그대로 */
+/* 휴대폰 가로에서만 켜고, 패드·PC·세로에서는 v41 원본 100% 그대로
+   2026-12-31: 아이폰 13 Pro Max 가로(노치 좌우 47px·홈 인디케이터 21px)에서
+   왼쪽 글자가 노치에 가려 잘리던 문제 — 헤더·본문 안쪽 여백에 safe-area + 좌우 여유 12px을
+   넣는다. 실제 px을 scale(--kp-s)로 나눠 가상 캔버스 px(--kp-*)로 넣는다.
+   env()가 0인 패드·PC는 이 분기 자체를 안 타므로 기존과 100% 동일. */
 (function(){
-  var de=document.documentElement,raf=0;
+  var de=document.documentElement,raf=0,sp=null;
+  var SIDE_GAP=12; /* 노치 안전 영역 위에 더 주는 좌우 여유(실제 px). 15px부터 결과 화면 제목이 3줄→4줄로 바뀌어 12px로 둠 */
+  function safeArea(){
+    if(!sp||!sp.isConnected){
+      sp=document.createElement('div');sp.setAttribute('aria-hidden','true');
+      sp.style.cssText='position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+      (document.body||de).appendChild(sp);
+    }
+    var c=getComputedStyle(sp);
+    return {t:parseFloat(c.paddingTop)||0,r:parseFloat(c.paddingRight)||0,b:parseFloat(c.paddingBottom)||0,l:parseFloat(c.paddingLeft)||0};
+  }
   function calc(){
     var W=window.innerWidth||de.clientWidth,H=window.innerHeight||de.clientHeight;
     if(W>H&&H<=560){
-      var baseH=720,s=Math.min(W/1280,H/baseH);
+      var baseH=720,s=Math.min(W/1280,H/baseH),e=safeArea();
       de.style.setProperty('--kp-s',String(s));
       de.style.setProperty('--kp-w',(W/s)+'px');
+      de.style.setProperty('--kp-pl',((e.l+SIDE_GAP)/s)+'px');
+      de.style.setProperty('--kp-pr',((e.r+SIDE_GAP)/s)+'px');
+      de.style.setProperty('--kp-pt',(e.t/s)+'px');
+      de.style.setProperty('--kp-pb',(e.b/s)+'px');
       de.classList.add('kpCanvas');
       window.__kpCanvas=true;
     }else{
       de.classList.remove('kpCanvas');
       de.style.removeProperty('--kp-s');
       de.style.removeProperty('--kp-w');
+      de.style.removeProperty('--kp-pl');
+      de.style.removeProperty('--kp-pr');
+      de.style.removeProperty('--kp-pt');
+      de.style.removeProperty('--kp-pb');
       window.__kpCanvas=false;
     }
   }
@@ -3788,7 +3817,7 @@ html body .hero #micBtn #bellTip{
    · 안내 음성 중 / 관리자·호출판·입력창이 열려 있을 때 / 1분 안에 터치가 있었을 때는 하지 않는다
    · 새로 고침은 10분에 1번까지만(반복 방지) */
 (function(){
-  var BUILD=window.__kioskBuild||"20261215-a",boot=null,lastCheck=Date.now(),lastTouch=Date.now();
+  var BUILD=window.__kioskBuild||"20261231-safearea",boot=null,lastCheck=Date.now(),lastTouch=Date.now();
   window.__kioskBuild=BUILD;
   function tag(){try{var d=document.getElementById('kioskVer');if(!d){d=document.createElement('div');d.id='kioskVer';document.body.appendChild(d)}d.textContent=BUILD}catch(e){}}
   function idleOk(){
@@ -3818,5 +3847,23 @@ html body .hero #micBtn #bellTip{
   setInterval(check,60000);
 })();
 </script>
+<style id="safeAreaFix20261231">
+/* ── 2026-12-31 아이폰 가로 노치·홈 인디케이터: 화면에 fixed로 뜨는 것들에도 안전 여백 ──
+   · 본문·헤더는 kpCanvas가 헤더·#stage 안쪽 여백(--kp-pl/pr/pt/pb)으로 처리한다.
+   · 아래 값은 모두 "원래 값 + env(safe-area-inset-*)"라서 env()가 0인 데스크톱·태블릿에서는 기존과 완전히 같다. */
+#kioskVer{left:calc(6px + env(safe-area-inset-left))}
+#ackFab{margin-left:env(safe-area-inset-left);margin-bottom:env(safe-area-inset-bottom)}
+#kpA11yBtn:not(.kpInline){margin-right:env(safe-area-inset-right);margin-bottom:env(safe-area-inset-bottom)}
+#bgmToast{margin-right:env(safe-area-inset-right);margin-top:env(safe-area-inset-top)}
+#kpNet{margin-bottom:env(safe-area-inset-bottom);max-width:calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right))}
+#kpDemo{margin-left:env(safe-area-inset-left);margin-bottom:env(safe-area-inset-bottom)}
+#kpSay{max-width:calc(90% - env(safe-area-inset-left) - env(safe-area-inset-right))}
+#fsTip{margin-bottom:env(safe-area-inset-bottom);max-width:min(680px,calc(92vw - env(safe-area-inset-left) - env(safe-area-inset-right)))}
+.modal{padding:calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left))}
+.ov{padding:calc(24px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left))}
+#noticePop{padding:calc(20px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left))}
+#kpA11y,#kpSat{padding:calc(14px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left))}
+#board,#about,#admin{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+</style>
 </body>
 </html>
