@@ -138,7 +138,7 @@ body.big #tiles{grid-template-rows:repeat(3,minmax(0,1fr))}body.big .tile b{font
       <div class="hero">
         <div id="voiceHint" class="typeBtn" style="position:absolute;top:14px;left:50%;transform:translateX(-50%);margin:0;border-style:dashed;white-space:nowrap;font-size:15px;min-height:0;padding:6px 16px">화면을 한 번 눌러 주시면 음성으로 안내해 드리겠습니다</div>
         <h1 id="headline">궁금하신 업무를 눌러 주세요</h1>
-        <button class="mic" id="micBtn" aria-label="안내 듣기"><svg viewBox="0 0 24 24" fill="none" stroke="#0b4fc4" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg><span id="bellTip" aria-hidden="true"><span class="bt">클릭하세요</span></span></button>
+        <button class="mic" id="micBtn" aria-label="안내 듣기"><svg viewBox="0 0 24 24" fill="none" stroke="#0b4fc4" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg><span id="bellTip" aria-hidden="true"><span class="bt">터치 하세요</span></span></button>
         <div class="miclbl" id="micLbl">눌러서 안내 듣기</div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;z-index:1"><button class="typeBtn" data-type>글자로 물어보기</button><button class="typeBtn" id="callBtn">로비매니저 도움 요청</button></div>
         <div class="ladder"><span class="on">① 화면 확인</span><i>→</i><span>② 로비매니저</span><i>→</i><span>③ 창구</span></div>
@@ -3394,23 +3394,51 @@ html.kpCanvas body #kiosk{
   width:var(--kp-w)!important;height:720px!important;max-height:none!important;min-height:0!important;
   padding:0!important;margin:0!important;box-sizing:border-box;
   transform:scale(var(--kp-s));transform-origin:0 0}
+/* 2027-01-01 아이폰 가로 노치·홈 인디케이터(1안 80acb0d와 동일): 헤더·본문 안쪽 여백에 safe-area + 좌우 여유(--kp-*).
+   헤더 흰 띠는 화면 끝까지 유지(패드와 같음)하고, 글자·카드만 안전 영역 안으로 들어온다. */
+html.kpCanvas body #kiosk>header{padding-left:calc(24px + var(--kp-pl,0px))!important;padding-right:calc(24px + var(--kp-pr,0px))!important;padding-top:calc(12px + var(--kp-pt,0px))!important}
+html.kpCanvas body #kiosk>#stage{padding:0 var(--kp-pr,0px) var(--kp-pb,0px) var(--kp-pl,0px)!important}
+@media (orientation:landscape) and (max-height:560px) and (max-width:760px){
+  html.kpCanvas body #kiosk>header{padding-left:calc(14px + var(--kp-pl,0px))!important;padding-right:calc(14px + var(--kp-pr,0px))!important;padding-top:calc(10px + var(--kp-pt,0px))!important}
+}
 </style>
 <script>
-/* 휴대폰 가로에서만 켜고, 패드·PC·세로에서는 v41 원본 100% 그대로 */
+/* 휴대폰 가로에서만 켜고, 패드·PC·세로에서는 v41 원본 100% 그대로
+   2027-01-01: 1안(80acb0d)과 같은 아이폰 가로 노치·홈 인디케이터 수정 —
+   헤더·본문 안쪽 여백에 safe-area + 좌우 여유 12px을 넣는다. 실제 px을 scale(--kp-s)로 나눠
+   가상 캔버스 px(--kp-*)로 넣는다. env()가 0인 패드·PC는 이 분기 자체를 안 타므로 기존과 100% 동일. */
 (function(){
-  var de=document.documentElement,raf=0;
+  var de=document.documentElement,raf=0,sp=null;
+  var SIDE_GAP=12; /* 노치 안전 영역 위에 더 주는 좌우 여유(실제 px) — 1안과 동일 값 */
+  function safeArea(){
+    if(!sp||!sp.isConnected){
+      sp=document.createElement('div');sp.setAttribute('aria-hidden','true');
+      sp.style.cssText='position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+      (document.body||de).appendChild(sp);
+    }
+    var c=getComputedStyle(sp);
+    return {t:parseFloat(c.paddingTop)||0,r:parseFloat(c.paddingRight)||0,b:parseFloat(c.paddingBottom)||0,l:parseFloat(c.paddingLeft)||0};
+  }
   function calc(){
     var W=window.innerWidth||de.clientWidth,H=window.innerHeight||de.clientHeight;
     if(W>H&&H<=560){
-      var baseH=720,s=Math.min(W/1280,H/baseH);
+      var baseH=720,s=Math.min(W/1280,H/baseH),e=safeArea();
       de.style.setProperty('--kp-s',String(s));
       de.style.setProperty('--kp-w',(W/s)+'px');
+      de.style.setProperty('--kp-pl',((e.l+SIDE_GAP)/s)+'px');
+      de.style.setProperty('--kp-pr',((e.r+SIDE_GAP)/s)+'px');
+      de.style.setProperty('--kp-pt',(e.t/s)+'px');
+      de.style.setProperty('--kp-pb',(e.b/s)+'px');
       de.classList.add('kpCanvas');
       window.__kpCanvas=true;
     }else{
       de.classList.remove('kpCanvas');
       de.style.removeProperty('--kp-s');
       de.style.removeProperty('--kp-w');
+      de.style.removeProperty('--kp-pl');
+      de.style.removeProperty('--kp-pr');
+      de.style.removeProperty('--kp-pt');
+      de.style.removeProperty('--kp-pb');
       window.__kpCanvas=false;
     }
   }
@@ -3450,7 +3478,7 @@ html.kpCanvas body #kiosk{
    · 켜기/끄기: 상단 오른쪽 날짜/시간을 1.5초 안에 세 번 터치, 선택은 localStorage에 기억 */
 var BGM=(function(){
  var SRC='../bgm/lobby_bgm.mp3';
- var LV_ON=0.009,LV_DUCK=0.0006,IN_S=0.25,OUT_S=0.6,RESTORE_MS=300;   /* 2026-12-24: 평상시 0.9%(0.009) · 안내 중 0.06%(0.0006) — 덕킹 비율 약 1/15 유지 — 패드 볼륨 100% 기준 */
+ var LV_ON=0.05,LV_DUCK=0.0006,IN_S=0.25,OUT_S=0.6,RESTORE_MS=300;   /* 2027-01-01: 1안과 동일 — 평상시 5%(0.05) · 안내 중 0.06%(0.0006) — 패드 볼륨 100% 기준 */
  var on=true,started=false,duckN=0,blocked=0,btn=null;
  var el=null,gn=null,ac=null,mg=null,ok=false,acFail=0,why='init';
  var trc=0,trt=1,mv=LV_ON,mtv=LV_ON,tick=0;
@@ -3725,31 +3753,21 @@ html body .hero #micBtn #bellTip{
   font-family:inherit!important;font-size:15px!important;font-weight:800!important;
   letter-spacing:-.01em!important;line-height:1.2!important;white-space:nowrap!important;
   z-index:2!important;cursor:pointer;
-  /* 2026-12-14(2안): 배지 바탕은 12.5초까지 불투명, 글자(.bt)만 2초 동안 사라진다 — 17.5초 반복 */
-  animation:bellTipPill 17.5s linear infinite;
+  /* 2027-01-01: 1안과 같은 9.5초 주기 — 배지(바탕+글자)를 한 덩어리로 8초 유지 → 0.75초 사라짐 → 0.75초 다시 나타남 */
+  animation:bellTipFade 9.5s ease-in-out infinite;
 }
 html body .hero #micBtn #bellTip>.bt,
 html body .hero button#micBtn #bellTip>.bt{
   display:inline-block!important;font:inherit!important;color:inherit!important;
-  letter-spacing:inherit!important;white-space:nowrap!important;opacity:0;
-  animation:bellTipText 17.5s linear infinite;
+  letter-spacing:inherit!important;white-space:nowrap!important;
+  opacity:1;animation:none;
 }
-/* 2026-12-14 (2안): 문구(글자 .bt)와 사라지는 효과를 분리 — 바탕은 그대로 두고 글자만 2초 동안 사라진다.
-   글자: 나타남 3.5초(0~20%) → 7초 그대로(20~60%) → 2초 사라짐(60~71.43%) → 0
-   바탕: 나타남 3.5초 → 12.5초까지 그대로 → 12.5~12.8초에 걷힘 */
-@keyframes bellTipText{
-  0%{opacity:0}
-  20%{opacity:1}
-  60%{opacity:1}
-  71.43%{opacity:0}
-  100%{opacity:0}
-}
-@keyframes bellTipPill{
-  0%{opacity:0}
-  20%{opacity:1}
-  71.43%{opacity:1}
-  73.14%{opacity:0}
-  100%{opacity:0}
+/* 2027-01-01: '터치 하세요' 배지도 이전·다음 화살표와 같은 9.5초 주기(ease-in-out).
+   유지 0~8.0초(84.2105%) → 사라짐 8.0~8.75초(1→0·0.75초) → 다시 나타남 8.75~9.5초(0→1·0.75초) */
+@keyframes bellTipFade{
+  0%,84.2105%{opacity:1}
+  92.1053%{opacity:0}
+  100%{opacity:1}
 }
 @media (min-width:761px){
   html body .hero button#micBtn #bellTip,
@@ -4299,7 +4317,7 @@ window.__lunaGuide={layout:layout,schedule:scheduleLayout,react:react,geo:functi
    · 안내 음성 중 / 관리자·호출판·입력창이 열려 있을 때 / 1분 안에 터치가 있었을 때는 하지 않는다
    · 새로 고침은 10분에 1번까지만(반복 방지) */
 (function(){
-  var BUILD=window.__kioskBuild||"20261224-daepa3",boot=null,lastCheck=Date.now(),lastTouch=Date.now();
+  var BUILD=window.__kioskBuild||"20260101-touch-daepa",boot=null,lastCheck=Date.now(),lastTouch=Date.now();
   window.__kioskBuild=BUILD;
   function tag(){try{var d=document.getElementById('kioskVer');if(!d){d=document.createElement('div');d.id='kioskVer';document.body.appendChild(d)}d.textContent=BUILD}catch(e){}}
   function idleOk(){
@@ -4329,5 +4347,41 @@ window.__lunaGuide={layout:layout,schedule:scheduleLayout,react:react,geo:functi
   setInterval(check,60000);
 })();
 </script>
+<style id="safeAreaFix20270101">
+/* ── 2027-01-01 아이폰 가로 노치·홈 인디케이터(1안 safeAreaFix20261231과 동일): 화면에 fixed로 뜨는 것들에도 안전 여백 ──
+   · 본문·헤더는 kpCanvas가 헤더·#stage 안쪽 여백(--kp-pl/pr/pt/pb)으로 처리한다.
+   · 아래 값은 모두 "원래 값 + env(safe-area-inset-*)"라서 env()가 0인 데스크톱·태블릿에서는 기존과 완전히 같다. */
+#kioskVer{left:calc(6px + env(safe-area-inset-left))}
+#ackFab{margin-left:env(safe-area-inset-left);margin-bottom:env(safe-area-inset-bottom)}
+#kpA11yBtn:not(.kpInline){margin-right:env(safe-area-inset-right);margin-bottom:env(safe-area-inset-bottom)}
+#bgmToast{margin-right:env(safe-area-inset-right);margin-top:env(safe-area-inset-top)}
+#kpNet{margin-bottom:env(safe-area-inset-bottom);max-width:calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right))}
+#kpDemo{margin-left:env(safe-area-inset-left);margin-bottom:env(safe-area-inset-bottom)}
+#kpSay{max-width:calc(90% - env(safe-area-inset-left) - env(safe-area-inset-right))}
+#fsTip{margin-bottom:env(safe-area-inset-bottom);max-width:min(680px,calc(92vw - env(safe-area-inset-left) - env(safe-area-inset-right)))}
+.modal{padding:calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left))}
+.ov{padding:calc(24px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left))}
+#noticePop{padding:calc(20px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left))}
+#kpA11y,#kpSat{padding:calc(14px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left))}
+#board,#about,#admin{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+</style>
+<style id="pgFade20270101">
+/* ── 2027-01-01 '< 이전' · '> 다음' 화살표 내용(화살표+글자)이 8초 유지 → 0.75초 사라짐 → 0.75초 다시 나타남 = 9.5초 주기(1안 pgFade20261231과 동일).
+   · 버튼 상자와 클릭 영역은 그대로 → 사라진 순간에 눌러도 바로 페이지가 넘어간다
+   · 9.5s ease-in-out 반복: 0~84.2105%(8.0초) 그대로 → 84.2105~92.1053%(0.75초) 1→0 → 92.1053~100%(0.75초) 0→1
+   · '터치 하세요' 배지(bellTipFade)와 같은 주기·같은 키프레임 퍼센트
+   · 누를 수 없는 쪽(:disabled)은 애니메이션 없음(원래 visibility:hidden으로 숨김) */
+@keyframes pgFadeBreath{
+  0%,84.2105%{opacity:1}
+  92.1053%{opacity:0}
+  100%{opacity:1}
+}
+html body .pager .arrow svg,html body .pager .arrow>span{animation:none}
+html body .pager .arrow:not(:disabled) svg,html body .pager .arrow:not(:disabled)>span{animation:pgFadeBreath 9.5s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){
+  html body .pager .arrow svg,html body .pager .arrow>span{animation:none!important;opacity:1!important}
+  html body .hero #micBtn #bellTip,html body .hero button#micBtn #bellTip{animation:none!important;opacity:1!important}
+}
+</style>
 </body>
 </html>
