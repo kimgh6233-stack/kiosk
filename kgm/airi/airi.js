@@ -68,40 +68,40 @@ const css=`
 @keyframes airiS{25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}
 @keyframes airiL{50%{transform:rotate(-4deg)}}
 @keyframes airiJ{35%{transform:translateY(-7px) scale(.98,1.03)}}
-#airiP{pointer-events:none;position:fixed;z-index:25;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));width:min(300px,calc(100vw - 24px));background:var(--card,#fff);color:var(--fg,#0f1a14);border:1px solid var(--line,#e1e8e4);border-radius:18px;padding:12px;box-shadow:0 10px 30px rgba(6,78,59,.14);opacity:0;transform:translateY(6px);visibility:hidden;transition:opacity .18s ease-out,transform .18s ease-out,visibility 0s linear .18s}
+#airiP{pointer-events:none;position:fixed;z-index:25;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));width:min(300px,calc(100vw - 24px));background:rgba(12,22,19,.97);color:#EDF5F0;border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:12px;box-shadow:0 18px 44px rgba(0,0,0,.55),0 0 0 1px rgba(52,211,153,.10);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);opacity:0;transform:translateY(6px);visibility:hidden;transition:opacity .18s ease-out,transform .18s ease-out,visibility 0s linear .18s}
 #airiP.on{pointer-events:auto;opacity:1;transform:none;visibility:visible;transition:opacity .18s ease-out,transform .18s ease-out,visibility 0s}
 #airiP .h{display:flex;align-items:center;gap:8px}
-#airiP .h b{font-size:15px}#airiP .h small{color:var(--mut,#5b6b62);font-size:12px}
-#airiP .h button{border:0;background:none;color:var(--mut,#5b6b62);min-width:36px;min-height:36px;font-size:13px}
+#airiP .h b{font-size:15px;color:#EDF5F0}#airiP .h small{color:#93A89C;font-size:12px}
+#airiP .h button{border:0;background:none;color:#93A89C;min-width:36px;min-height:36px;font-size:13px}
 #airiP .h button:first-of-type{margin-left:auto}
 #airiP .h+#airiC{margin-top:8px}
-#airiT{pointer-events:none;position:fixed;left:0;top:0;z-index:19;box-sizing:border-box;background:var(--card,#fff);color:var(--fg,#0f1a14);border:1px solid var(--line,#e1e8e4);border-radius:14px;padding:7px 9px;font-size:11.5px;line-height:1.55;white-space:pre-line;max-height:168px;overflow-y:auto;overscroll-behavior:contain;word-break:keep-all;overflow-wrap:anywhere;box-shadow:0 4px 14px rgba(6,78,59,.12);opacity:0;visibility:hidden;transition:opacity .18s ease-out,visibility .18s}
+#airiT{pointer-events:none;position:fixed;left:0;top:0;z-index:19;box-sizing:border-box;background:rgba(12,22,19,.97);color:#EDF5F0;border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:7px 9px;font-size:11.5px;line-height:1.55;white-space:pre-line;max-height:168px;overflow-y:auto;overscroll-behavior:contain;word-break:keep-all;overflow-wrap:anywhere;box-shadow:0 12px 32px rgba(0,0,0,.55),0 0 0 1px rgba(52,211,153,.10);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);opacity:0;visibility:hidden;transition:opacity .18s ease-out,visibility .18s}
 #airiT.on{opacity:1;visibility:visible}
 #airiC{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
-#airiC button{border:0;background:var(--soft,#eaf3ee);color:var(--fg,#0f1a14);border-radius:99px;padding:7px 11px;font-size:12.5px;transition:transform .16s ease-out}
+#airiC button{border:0;background:#172a21;color:#EAF4EE;box-shadow:inset 0 0 0 1px rgba(255,255,255,.09);border-radius:99px;padding:7px 11px;font-size:12.5px;transition:transform .16s ease-out}
 #airiC button:active{transform:scale(.96)}
 #airiF{display:flex;gap:6px}
-#airiF input{flex:1;min-width:0;font-size:16px;padding:9px 11px;border-radius:12px;border:1px solid var(--line,#e1e8e4);background:var(--bg,#f2f5f3);color:inherit}
-#airiF button{border:0;border-radius:12px;padding:0 14px;background:var(--act,#047857);color:var(--onact,#fff);font-weight:600}
+#airiF input{flex:1;min-width:0;font-size:16px;padding:9px 11px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:#0b1713;color:#EAF4EE}#airiF input::placeholder{color:#8da297;opacity:1}
+#airiF button{border:0;border-radius:12px;padding:0 14px;background:#34D399;color:#06251A;font-weight:600}
 #airiPaw{position:fixed;left:0;top:0;z-index:19;width:66px;pointer-events:none;opacity:0;visibility:hidden;transform:translateY(5px);transition:opacity .22s ease-out,transform .22s ease-out,visibility .22s}
 #airiPaw.on{opacity:1;visibility:visible;transform:none}
 #airi.run .b{animation:airiW .26s ease-in-out infinite}
 #airi.down .b{animation:airiW .34s ease-in-out infinite}
 #airiPill{pointer-events:none;position:fixed;left:0;top:0;z-index:19;display:flex;gap:4px;white-space:nowrap;opacity:0;visibility:hidden;transition:opacity .18s ease-out,visibility .18s}
 #airiPill.on{opacity:1;visibility:visible}
-#airiPill button{pointer-events:auto;border:1px solid var(--line,#e1e8e4);background:var(--card,#fff);color:var(--fg,#0f1a14);border-radius:99px;height:26px;padding:0 10px;font-size:11.5px;line-height:24px;box-shadow:0 3px 10px rgba(6,78,59,.12);transition:transform .16s ease-out}
+#airiPill button{pointer-events:auto;border:1px solid rgba(255,255,255,.12);background:rgba(12,22,19,.97);color:#EDF5F0;border-radius:99px;height:26px;padding:0 10px;font-size:11.5px;line-height:24px;box-shadow:0 6px 18px rgba(0,0,0,.5);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);transition:transform .16s ease-out}
 #airiPill button:active{transform:scale(.96)}
-#airiPill button[data-p=fold]{color:var(--mut,#5b6b62);padding:0 8px}
+#airiPill button[data-p=fold]{color:#93A89C;padding:0 8px}
 #airiPill.fold button:not([data-p=fold]){display:none}
 #airi{opacity:1!important;visibility:visible!important}.airi-typing #airiPill,.airi-typing #airiT,.airi-typing #airiPaw,.airi-away #airiPill,.airi-away #airiT,.airi-away #airiPaw{opacity:0!important;pointer-events:none!important}
 
-#airiG{pointer-events:none;position:fixed;z-index:25;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));width:min(300px,calc(100vw - 24px));box-sizing:border-box;background:var(--card,#fff);color:var(--fg,#0f1a14);border:1px solid var(--line,#e1e8e4);border-radius:20px;padding:14px;box-shadow:0 10px 30px rgba(6,78,59,.14);opacity:0;transform:translateY(6px);visibility:hidden;transition:opacity .18s ease-out,transform .18s ease-out,visibility 0s linear .18s}
+#airiG{pointer-events:none;position:fixed;z-index:25;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));width:min(300px,calc(100vw - 24px));box-sizing:border-box;background:rgba(12,22,19,.97);color:#EDF5F0;border:1px solid rgba(255,255,255,.12);border-radius:20px;padding:14px;box-shadow:0 18px 44px rgba(0,0,0,.55),0 0 0 1px rgba(52,211,153,.10);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);opacity:0;transform:translateY(6px);visibility:hidden;transition:opacity .18s ease-out,transform .18s ease-out,visibility 0s linear .18s}
 #airiG.on{pointer-events:auto;opacity:1;transform:none;visibility:visible;transition:opacity .18s ease-out,transform .18s ease-out,visibility 0s}
 #airiG .h{display:flex;align-items:center;gap:8px;margin-bottom:8px}
-#airiG .h b{font-size:15px}#airiG .h small{color:var(--mut,#5b6b62);font-size:12px}
-#airiG .h button{margin-left:auto;border:0;background:none;color:var(--mut,#5b6b62);min-width:36px;min-height:36px;font-size:13px}
+#airiG .h b{font-size:15px;color:#EDF5F0}#airiG .h small{color:#93A89C;font-size:12px}
+#airiG .h button{margin-left:auto;border:0;background:none;color:#93A89C;min-width:36px;min-height:36px;font-size:13px}
 #airiG .g{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-#airiG .g button{border:0;background:var(--soft,#eaf3ee);color:var(--fg,#0f1a14);border-radius:12px;padding:11px 8px;font-size:13px;min-height:44px;transition:transform .16s ease-out}
+#airiG .g button{border:0;background:#172a21;color:#EAF4EE;box-shadow:inset 0 0 0 1px rgba(255,255,255,.09);border-radius:12px;padding:11px 8px;font-size:13px;min-height:44px;transition:transform .16s ease-out}
 #airiG .g button:active{transform:scale(.97)}
 nav.tabs{z-index:26}
 @media(max-width:520px){#airi{width:48px;height:60px}#airiPaw{width:52px}#airiPill button{height:24px;line-height:22px;padding:0 8px;font-size:10.5px}}
