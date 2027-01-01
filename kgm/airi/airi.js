@@ -143,7 +143,7 @@ function say(n){tok++;au.pause();if(mute)return;au.muted=false;au.src=asset(n+".
 const label=()=>mb.textContent=mute?"소리 켜기":"소리 끄기";label();
 const DIRS=["right","front-right","front","front-left","left","back-left","back","back-right"];
 for(const d of DIRS){new Image().src=asset(d+".png")}
-for(const x of ["blink","happy","talk","sorry"]){new Image().src=asset("front-")+x+".png"}
+for(const x of ["blink","happy","talk","sorry"]){new Image().src=asset("front-"+x+".png")}
 let dir="",shown="",ex="",exUntil=0,talkUntil=0,blinkAt=performance.now()+2500;
 function face(d){dir=d}
 function feel(e,ms){ex=e;exUntil=performance.now()+ms}
@@ -221,7 +221,7 @@ var AIRI_WORKER_URL="https://daepa-ai-worker.daepaai.workers.dev/v1/chat",airiWo
 function airiPII(q){var t=String(q||"");return /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(t)||/01[016789][-\s]?\d{3,4}[-\s]?\d{4}/.test(t)||/(?:\d[-\s]?){12,19}/.test(t)||/(비밀번호|패스워드|주민등록번호|보안코드|카드번호|계좌번호)\s*(는|은|:|=)?\s*\S+/.test(t)}
 function airiPageStep(){try{var h=String(location.hash||"").replace(/^#/,"");return (h||"home").slice(0,24)}catch(e){return "home"}}
 function airiLocalAgain(r){say("again");feel("sorry",2600);talkUntil=performance.now();bubble(r.t,Math.min(20000,6000+r.t.length*70))}
-function airiMood(m){if(m==="happy")feel("happy",3200);else if(m==="think")feel("think",3200);else if(m==="listen")feel("listen",3200);else feel("",2600)}
+function airiMood(m){if(m==="happy")feel("happy",3200);else feel("",2600)}
 function askWorker(q,r){
  const msg=String(q||"").trim().slice(0,500);
  if(!msg||airiPII(msg)){airiLocalAgain(r);return}
