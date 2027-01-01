@@ -1,7 +1,7 @@
 // 동치미 폰 버전: 화면 안에서 돌아다니고, 말을 알아듣고, 앱을 열어 줌
-import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, parseDailyChat, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, nearbyTransitUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=248';
-import { FACE_3D } from './faces3d.js?v=248';
-import { QUAD_FRAMES } from './quad.js?v=248';
+import { isWake, isSensitiveText, callName, wakeForms, wakeCallForms, wakeBareForms, wakeRegexSource, stripWakePrefix, CHARACTERS, assignCharacter, nextCharacter, parseLocal, parseDailyChat, isNegatedCommand, formatWorldClock, formatCalendar, appUrl, appFallback, searchUrl, kakaoShortcutUrl, APP_NAMES, normName, aliasesOf, urlForName, fallbackForName, snapName, findApp, parseMemory, busStopFor, busStationUrl, busRouteUrl, busStopMapUrl, subwayUrl, nearbyTransitUrl, TRANSIT_STATION, SUBWAY_DIRECTIONS, BLOCK_STABLE_MS, isSensitiveName, filterBlocks, createBlockTracker, planBlockPath, reachableBlockIds, chooseBubbleSpot, faceForAction, jumpEase, jumpLift, jumpSquash, landSquash, approachSpeed, restDuration, chooseAliveKind, PLACE_STAY_MS, stayKinds, planTravel, featureEnabled, formatCalcResult, formatDateTime, playResult, formatDday, pickResult, daysUntilNextWeekday, weekdayOffsetDays, DEVICE_FRAMES, deviceFrameRect, deviceSafeArea, resolveViewImage } from './commands.js?v=249';
+import { FACE_3D } from './faces3d.js?v=249';
+import { QUAD_FRAMES } from './quad.js?v=249';
 
 // 공통 대파 AI 모델: 루나와 은리는 같은 움직임·표정·자율 행동을 쓰고,
 // 대표 캐릭터는 루나(은결 고양이)·고유번호 000001이다.
@@ -180,6 +180,47 @@ function openAsk() {
 // 루나 그림(8방향+표정)을 바로 붙인다. 옛 후드 코드 그림은 쓰지 않는다.
 const FACES = ['idle', 'listen', 'think', 'happy', 'sad', 'surprised'];
 
+// ---------- v249: 대파AI Worker 두뇌 1순위 (질문 로그 강제 OFF·무상태) + v222 Apps Script 중계 폴백 ----------
+// 자유 질문 1개(500자)와 { page, step } 만 보낸다. history·client id·연락처·계정은 보내지 않는다. 키는 프론트에 없다.
+const DAEPA_WORKER_API = 'https://daepa-ai-worker.daepaai.workers.dev/v1/chat';
+// Worker 응답 {answer, mood, action, intent} → 기존 brain 모양 {reply, face, intent, action}
+function workerBrain(d, q) {
+  const moodFace = { happy: 'happy', listen: 'listen', think: 'think', idle: 'idle' };
+  const out = { reply: String(d.answer).slice(0, 600), face: moodFace[d.mood] || 'happy', source: 'daepa-worker', intent: '', action: {} };
+  if (d.action === 'open_weather') { out.intent = 'weather_search'; out.action = { query: '오늘 날씨' }; }
+  else if (d.action === 'open_transit') { out.intent = 'transit_nearby'; out.action = { mode: 'both' }; }
+  else if (d.action === 'open_timer') {
+    // 질문에 적힌 시간이 있을 때만 실제 타이머로 잇는다(시간이 없으면 답변만).
+    const mt = String(q || '').match(/(\d+(?:\.\d+)?)\s*(시간|분|초)/);
+    if (mt) {
+      const ms = Math.round(Number(mt[1]) * (mt[2] === '시간' ? 3600000 : mt[2] === '분' ? 60000 : 1000));
+      if (ms >= 3000 && ms <= 43200000) { out.intent = 'timer_set'; out.action = { ms, label: mt[0].replace(/\s+/g, ' ') }; }
+    }
+  }
+  return out;
+}
+async function askDaepaWorker(text) {
+  const ctl = ('AbortController' in window) ? new AbortController() : null;
+  const tid = ctl ? setTimeout(() => { try { ctl.abort(); } catch { /* 무시 */ } }, 12000) : 0;
+  try {
+    const res = await fetch(DAEPA_WORKER_API, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ profile: 'dongchimi', message: String(text).slice(0, 500), pageContext: { page: 'dongchimi-phone', step: (document.body && document.body.classList.contains('screen-mode')) ? 'screen' : 'home' }, lang: 'ko' }),
+      signal: ctl ? ctl.signal : undefined,
+    });
+    if (!res.ok) return null;
+    const d = await res.json();
+    if (!d || !d.ok || typeof d.answer !== 'string' || !d.answer) return null;
+    return workerBrain(d, text);
+  } catch { return null; }
+  finally { clearTimeout(tid); }
+}
+async function askGeminiBrain(text) {
+  // v249: 대파AI Worker 두뇌 먼저. 실패하면 아래 v222 Apps Script 중계로 안전하게 폴백한다.
+  const w = await askDaepaWorker(text);
+  if (w) return w;
+  return askGeminiBrainRelay(text);
+}
 // ---------- v222: 무료 Gemini 두뇌 중계 (키는 서버 Apps Script ScriptProperties에만, 클라이언트엔 키 없음) ----------
 const GEMINI_CHAT_API = 'https://script.google.com/macros/s/AKfycbzasZUPPu4zO3pWZ_trL76j9YXDoXGw530GGRYUOZUyMeDoRLdFdoVMlC_OZi8k0fWa/exec';
 const geminiChatHistory = [];
@@ -190,7 +231,7 @@ function chatClientId() {
     return id;
   } catch { return 'anon'; }
 }
-async function askGeminiBrain(text) {
+async function askGeminiBrainRelay(text) {
   const history = geminiChatHistory.slice(-6);
   const ctl = ('AbortController' in window) ? new AbortController() : null;
   const tid = ctl ? setTimeout(() => { try { ctl.abort(); } catch { /* 무시 */ } }, 12000) : 0;
@@ -223,6 +264,8 @@ function runBrainAction(brain) {
   if (intent === 'shopping_add' && act.item) { run({ action: 'shopping_add', item: String(act.item) }, reply); return; }
   if (intent === 'todo_add' && act.item) { run({ action: 'todo_add', item: String(act.item) }, reply); return; }
   if (intent === 'kakao_message' && act.recipient && act.message) { run({ action: 'kakao_message', recipient: String(act.recipient), message: String(act.message) }, reply); return; }
+  if (intent === 'weather_search') { run({ action: 'weather_search', query: String(act.query || '오늘 날씨') }, reply); return; }
+  if (intent === 'transit_nearby') { run({ action: 'transit', step: 'nearby', mode: String(act.mode || 'both') }, reply); return; }
   if (reply) {
     setFace('happy', 2400);
     say(reply, { ms: Math.min(9000, Math.max(4200, reply.length * 130)) });
