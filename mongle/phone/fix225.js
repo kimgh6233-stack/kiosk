@@ -130,6 +130,7 @@
       ? '이름 부르면 듣기가 켜져 있어요. 이름을 부르면 바로 들어요. 앱을 나가면 마이크가 꺼져요.'
       : '이름 부르면 듣기는 꺼져 있어요. 켜면 마이크 표시(주황 점)가 켜져요.';
   }
+  window.__fix225SyncWake = syncWake;   // v251: app.js가 저장된 이름 호출 상태를 스위치·버튼 표시에 맞출 때 쓴다
   const wakeEl = $('#wake');
   if (wakeEl) wakeEl.addEventListener('change', syncWake);
 

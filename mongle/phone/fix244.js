@@ -135,7 +135,11 @@
     }
   }
   const wakeEl = $('#wake');
-  if (wakeEl) wakeEl.addEventListener('change', () => syncWakeIndicator(true));
+  if (wakeEl) wakeEl.addEventListener('change', () => {
+    // v251: 음성 인식을 지원하지 않는 브라우저에서는 본체(app.js)가 정직한 안내를 띄운다. 여기서 "듣고 있어요"라고 하지 않는다.
+    if (wakeEl.checked && !(window.SpeechRecognition || window.webkitSpeechRecognition)) return;
+    syncWakeIndicator(true);
+  });
 
   function answerName() {
     const pet = $('#pet'); if (pet) pet.dataset.face = 'listen';
@@ -274,7 +278,8 @@
     if (curText !== lastListenText) {
       lastListenText = curText;
       const m = curText.match(/[“"](.+?)[”"]/);
-      if (m) actHeard(m[1]);
+      // v251: 이름 호출 안내("유결" 하고 불러 주세요)는 사용자가 부른 것이 아니다 — 이름·노래 가로채기에서 뺀다.
+      if (m && !/불러 주세요|계속 듣고 있어요/.test(curText)) actHeard(m[1]);
     }
     // 노래를 이미 틀었는데 본체가 생각·검색 카드를 띄우면 재생 안내로 되돌린다.
     if (musicActedAt && Date.now() - musicActedAt < 9000) {

@@ -948,6 +948,7 @@ let producedVoice = null;
 function stopProducedVoice() { if (producedVoice) { try { producedVoice.pause(); producedVoice.currentTime = 0; } catch {} producedVoice = null; } }
 function producedLineFor(text) {
   const t = String(text || '').trim();
+  if (/^네[!！]?$/.test(t)) return LUNA_VOICE_LINES.speak;   // v251: 이름 호출 짧은 대답 "네!" → 제작 음성 "네! 말씀하세요"
   if (/^네!\s*말씀하세요/.test(t)) return LUNA_VOICE_LINES.speak;
   if (/^네!\s*듣고 있어요/.test(t)) return LUNA_VOICE_LINES.listen;
   if (/무엇을 도와드릴까요|뭘 하고 싶으세요/.test(t)) return LUNA_VOICE_LINES.help;
@@ -2396,6 +2397,17 @@ function disarmWake() {
   const wakeBox = document.querySelector('#wake');
   if (wakeBox) wakeBox.checked = false;
 }
+// v251 (2027-01-02 사용자 승인): 설정에서 이름 호출을 켜 둔 상태(mongle.wake === 'on')는 앱을 열거나
+// 다른 앱에서 돌아와도 꺼 버리지 않고 저장된 상태를 지켜 다시 듣는다. 최초 미설정(기본 꺼짐)은 store.wake === false 라 그대로 꺼짐이다.
+function restoreWakeArm() {
+  if (!store.wake || !Rec || sensitiveFolderOpen() || diagRunning) return false;
+  wakeArmed = true; wakeBlocked = false; wakeBlockedNoticed = false;
+  wakeRuns = 0; wakeHeard = false; wakeSilentRuns = 0; wakeQuickEnds = 0;
+  const wakeBox = document.querySelector('#wake');
+  if (wakeBox) wakeBox.checked = true;
+  if (typeof window.__fix225SyncWake === 'function') { try { window.__fix225SyncWake(); } catch { /* 표시만 */ } }
+  return true;
+}
 function suspendMic() {
   clearSwitchGesture();   // 스위치를 누른 채 앱을 벗어나면 동작 기록을 버린다. 돌아온 뒤 합성 클릭이 그 기록으로 이름 호출을 켜지 못한다
   pendingDirectListen = null;   // 앱을 벗어나면 확인 중 예약한 듣기도 버린다(돌아와도 자동 재시작 없음)
@@ -2413,9 +2425,12 @@ function resumeMic() {
   if (!micWindowFocused) return;   // 초점이 돌아온 뒤에만 재시작한다(hasFocus는 믿지 않는다)
   const was = micSuspended;
   micSuspended = false;
-  // 돌아온 것만으로는 마이크를 다시 켜지 않는다(자동 재시작 없음).
-  // 이름 호출은 설정에서 직접 켠 경우에만, 한 번 듣기는 두 번 누르기·버튼으로만 시작한다.
-  if (was) setWakeState();
+  // v251: 이름 호출을 켜 둔 상태(mongle.wake === 'on')면 돌아왔을 때도 꺼 버리지 않고 그대로 이어 듣는다.
+  // 꺼 둔 상태(기본)면 돌아와도 마이크를 다시 켜지 않는다(한 번 듣기는 두 번 누르기·버튼으로만 시작).
+  if (was) {
+    if (restoreWakeArm()) scheduleWake(250);
+    setWakeState();
+  }
 }
 let tapInterrupt = false;   // 아이콘 터치가 듣기를 끊었을 때 안내가 다시 뜨지 않게
 let directListenRetry = 0;   // 두 번 터치 듣기가 소리 없이 끝나면 한 번 더 바로 듣는다
@@ -2525,6 +2540,7 @@ function listen(auto = false) {
 // 한 번 눌러 마이크를 허락받은 뒤부터 화면이 켜져 있는 동안 "몽글아"를 기다림.
 // "몽글아"만 부르면 "네!" 하고 듣기, "몽글아 인스타 열어줘"처럼 이어 말하면 바로 실행
 let wakeRec = null, wakeBlocked = false, wakeArmed = false;
+let wakeBlockedNoticed = false;   // v251: 마이크 권한 거부 안내를 한 번만 띄우기 위한 기록
 // 마이크 막힘 큰 안내는 어느 길로 막혀도 1분에 한 번만 보여 준다(안내 반복 방지).
 let lastMicHintAt = 0;
 function micHintDue() {
@@ -2653,7 +2669,7 @@ function startWake() {
     if (e.error !== 'not-allowed' && e.error !== 'service-not-allowed') return;
     wakeBlocked = true;
     setListenState('마이크가 막혔어요 · 화면을 한 번 눌러 주세요');
-    if (micHintDue()) say('마이크가 막혔어요. 화면을 한 번만 눌러 주세요.', { ms: 5000, speak: false });
+    wakePermissionNotice();   // v251: 권한 거부는 한 번만 분명히 안내하고 다시 켜는 루프를 멈춘다(wakeBlocked라 재시작 안 함)
   };
   r.onend = () => {
     if (wakeRec === r) wakeRec = null;
@@ -2703,16 +2719,23 @@ function exitCmdMode() {
 function answerWake(base) {
   if (!wakeArmed || overlayOpen() || sensitiveFolderOpen() || !micForeground()) return;   // 무장을 푼 뒤 늦게 온 이름 호출에는 대답하지 않는다
   if (navigator.vibrate) navigator.vibrate(10);
-  setFace('listen');
-  say('네! 뭘 하고 싶으세요?');
-  wakeMuteUntil = performance.now() + (store.voice ? 1800 : 300);   // 내 대답이 다시 들리지 않게
-  const gen = micGeneration;
-  setTimeout(() => {
-    // 기다리는 사이 숨기거나 설정·온보딩이 열렸거나 듣기가 끊겼으면 명령 대기로 들어가지 않는다
-    if (gen !== micGeneration || overlayOpen() || !micForeground() || !wakeRec) return;
-    enterCmdMode(Math.max(base, wakeLen));
-    bubbleText.textContent = '네! 뭘 하고 싶으세요?';
-  }, store.voice ? 1800 : 300);
+  // v251 (2027-01-02 사용자 승인): 이름이 들리면 기다리지 않고 바로 "네!" 말풍선 + 짧은 제작 음성(음성 켜짐 시) +
+  // 듣기 표정(listen)으로 대답하고, 그대로 명령 듣기로 이어 간다. 예전처럼 1.8초 기다렸다가 "뭘 하고 싶으세요?"를 길게 말하지 않는다.
+  wakeMuteUntil = performance.now() + (store.voice ? 1700 : 250);   // 내 "네!" 소리가 명령으로 다시 들리지 않게 잠깐 막는다
+  enterCmdMode(Math.max(base, wakeLen), true);   // 말풍선은 say가 띄우고, 듣기 표정·명령 듣기로 바로 들어간다
+  say('네!');   // 말풍선 "네!" · 음성이 켜져 있으면 제작 음성 "네! 말씀하세요"(1.5초)
+}
+// v251 (2027-01-02 사용자 승인): 이름 호출을 쓸 수 없을 때는 조용히 꺼지거나 끝없이 다시 켜지 말고,
+// 딱 한 번 분명한 말풍선으로 알린다.
+function wakeUnsupportedNotice() {
+  // 앱을 여는 순간의 새 버전 확인(updateChecking) 중에도 이 안내는 보여야 하므로 micForeground() 대신 화면 표시 여부만 본다.
+  if (document.hidden) return;
+  say('이 브라우저에서는 이름 호출이 안 돼요. 저를 두 번 눌러 말씀해 주세요.', { ms: 6000, speak: false });
+}
+function wakePermissionNotice() {
+  if (document.hidden || wakeBlockedNoticed) return;   // 같은 안내는 한 번만
+  wakeBlockedNoticed = true;
+  say('마이크 권한을 허용해 주시면 이름으로 부를 수 있어요.', { ms: 6000, speak: false });
 }
 // 웹앱 마이크가 안 될 때: 확실한 두 가지 길
 function deafHelp() {
@@ -2813,11 +2836,22 @@ function releaseUpdateHold(newer) {
   }
   if (!updateHold) return;
   updateHold = false;
-  // 예전에 켜 둔 이름 호출 설정이 남아 있어도 앱을 열 때 마이크를 자동으로 켜지 않는다.
-  // 이름 호출은 이번 실행에서 설정에서 직접 켠 경우에만 듣기 시작한다(자동 켜짐 재발 방지).
-  // 확인이 끝나기 전에 사용자가 직접 켠 경우(wakeArmed)는 그 뜻을 지켜 지금부터 듣는다.
-  if (wakeArmed) scheduleWake(250);
-  else setWakeState();
+  // v251 (2027-01-02 사용자 승인): 설정에서 이름 호출을 켜 둔 경우(mongle.wake === 'on')는
+  // 앱을 열 때마다 꺼 버리지 않고 저장된 상태를 지켜 다시 듣는다. 최초 미설정 기본값은 꺼짐이다.
+  if (store.wake && Rec) {
+    restoreWakeArm();
+    scheduleWake(250);
+  } else if (store.wake && !Rec) {
+    // 이 브라우저는 음성 인식(SpeechRecognition)을 지원하지 않는다 — 조용히 꺼진 척하지 않고 1회 정직하게 알린 뒤 끈다.
+    store.wake = false; wakeArmed = false;
+    setWakeState();
+    // 앱이 막 열릴 때 pageshow에서 앞선 말풍선을 정리(fix198)한 다음에 안내가 보이도록 잠깐 뒤에 띄운다.
+    setTimeout(wakeUnsupportedNotice, 900);
+  } else {
+    // 확인이 끝나기 전에 사용자가 직접 켠 경우(wakeArmed)는 그 뜻을 지켜 지금부터 듣는다.
+    if (wakeArmed) scheduleWake(250);
+    else setWakeState();
+  }
   tryPendingDirectListen();
 }
 // index 앞단 확인이 늦게(2.5초 뒤) 새 버전을 찾으면, 이미 듣기 시작한 옛 화면도 그 자리에서 끈다.
@@ -2854,8 +2888,8 @@ document.addEventListener('pointerdown', (e) => {
   if (!store.wake || !wakeArmed || !Rec || !micForeground()) return;   // 화면을 눌렀다고 마이크를 켜지 않는다(이번 실행에서 직접 켠 경우만 재시도)
   // 이름 호출을 켠 경우에만, 막혔던 듣기를 직접 누른 김에 다시 시도한다.
   if (wakeDeaf && Date.now() - wakeDeafAt < 20000 && !(e.target.closest && e.target.closest('#pet'))) return;
-  if ((wakeBlocked || wakeDeaf) && e.target.closest && e.target.closest('#pet')) {   // 은리를 직접 누를 때만 재시도한다
-    wakeArmed = true; wakeBlocked = false;
+  if ((wakeBlocked || wakeDeaf) && Rec && e.target.closest && e.target.closest('#pet')) {   // 은리를 직접 누를 때만 재시도한다
+    wakeArmed = true; wakeBlocked = false; wakeBlockedNoticed = false;
     if (wakeDeaf) { wakeDeaf = false; wakeRuns = 0; wakeHeard = false; wakeSilentRuns = 0; voiceFails = 0; }
     primeSpeech(); scheduleWake(0);
   }
@@ -7851,10 +7885,25 @@ $('#wake').addEventListener('change', (e) => {
   if (e.target.checked && sensitiveFolderOpen()) {   // 금융 폴더에서는 이름 호출을 켜지 않는다
     e.target.checked = false; wakeArmed = false; store.wake = false; stopAllMic(); setWakeState(); return;
   }
+  // v251: 음성 인식을 지원하지 않는 브라우저에서는 켜진 척하지 않는다. 조용히 꺼지지 않고 1회 정직하게 안내한다.
+  if (e.target.checked && !Rec) {
+    e.target.checked = false; wakeArmed = false; store.wake = false;
+    stopAllMic(); setWakeState(); wakeUnsupportedNotice(); return;
+  }
   store.wake = e.target.checked;
-  if (!e.target.checked) { wakeArmed = false; stopAllMic(); setWakeState(); }   // 이름 호출을 끄면 인식기·스트림·재시작 타이머까지 모두 멈춘다
-  else { wakeArmed = true; wakeBlocked = false; wakeDeaf = false; wakeRuns = 0; wakeHeard = false; wakeSilentRuns = 0; scheduleWake(0); }
+  if (!e.target.checked) { wakeArmed = false; wakeBlockedNoticed = false; stopAllMic(); setWakeState(); }   // 이름 호출을 끄면 인식기·스트림·재시작 타이머까지 모두 멈춘다
+  else { wakeArmed = true; wakeBlocked = false; wakeBlockedNoticed = false; wakeDeaf = false; wakeRuns = 0; wakeHeard = false; wakeSilentRuns = 0; scheduleWake(0); }
 });
+// v251: 홈센터 바로가기(fix225·fix241)는 openSettings를 거치지 않고 설정창을 열기 때문에,
+// 설정창이 열릴 때 이름 호출 스위치 표시를 실제 상태(wakeArmed)와 맞춘다.
+try {
+  if (sheet) new MutationObserver(() => {
+    if (!sheet.classList.contains('open')) return;
+    const wakeBox = document.querySelector('#wake');
+    if (wakeBox && wakeBox.checked !== wakeArmed) wakeBox.checked = wakeArmed;
+    if (typeof window.__fix225SyncWake === 'function') { try { window.__fix225SyncWake(); } catch { /* 표시만 */ } }
+  }).observe(sheet, { attributes: true, attributeFilter: ['class'] });
+} catch { /* 표시 동기화 실패해도 설정은 그대로 */ }
 $('#shortcut').addEventListener('change', (e) => { if (!e.isTrusted || !consumeSwitchGesture('shortcut')) { e.target.checked = store.shortcut; return; } store.shortcut = e.target.checked; });
 // 마이크 완전 끄기: 이름 호출 설정을 끄고 인식기·스트림·재시작 타이머를 모두 멈춘다.
 $('#mic-off').addEventListener('click', (e) => { if (!e.isTrusted) return;   // 합성 클릭으로 설정을 바꾸지 않는다(끄기는 말로도 된다)
@@ -9903,7 +9952,9 @@ async function clearAppCaches() {
 async function checkUpdate(fromReturn = false) {
   // 다른 앱에 갔다 돌아온 뒤의 확인이면, 숨김 신호를 놓쳤어도 무장부터 푼다.
   // 안 풀면 확인이 끝난 뒤 직접 켠 적 없는 이름 호출이 저절로 다시 켜진다.
-  if (fromReturn) { disarmWake(); pendingDirectListen = null; }
+  // v251: 다만 설정에서 이름 호출을 켜 둔 상태(mongle.wake === 'on')면 돌아왔을 때도 저장된 상태를 지켜
+  // 확인이 끝난 뒤 다시 듣는다(아래 finally에서 restoreWakeArm).
+  if (fromReturn && !store.wake) { disarmWake(); pendingDirectListen = null; }
   updateChecking += 1;   // 확인이 끝날 때까지 마이크를 새로 켜지 않는다
   // 서비스 워커가 넘어받는 등 확인이 시작될 때 이미 듣고 있으면, 옛 코드로 계속 듣지 않게 먼저 멈춘다.
   // 무장은 풀지 않는다. 확인이 끝나고 새 버전이 없으면 직접 켠 뜻대로 다시 듣는다.
@@ -9953,7 +10004,8 @@ async function checkUpdate(fromReturn = false) {
     if (abortTimer) clearTimeout(abortTimer);
     updateChecking = Math.max(0, updateChecking - 1);
     if (updateChecking === 0 && !window.__dongchimiUpdatePending && micForeground()) {
-      if (wakeArmed) scheduleWake(250);   // 직접 켠 이름 호출만 확인 뒤에 다시 듣는다
+      if (fromReturn && restoreWakeArm()) scheduleWake(250);   // v251: 저장된 이름 호출 상태면 돌아온 뒤 확인 다음에 다시 듣는다
+      else if (wakeArmed) scheduleWake(250);   // 직접 켠 이름 호출만 확인 뒤에 다시 듣는다
       tryPendingDirectListen();
     }
   }
