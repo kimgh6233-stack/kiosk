@@ -1361,7 +1361,7 @@ function chooseAliveAction(now) {
   // 화면이 안정돼 발판이 생겼으면 가끔 블록을 점프점프해 올라간다. 자리 머무는 중에는 가지 않는다.
   if (!staying && !reducedMotion() && stableBlocks.length && Math.random() < 0.22 && startBlockTrip()) return;   // 등반은 가끔만, 아이콘을 오래 가리지 않는다
   if (st.onBlock) { descendFromBlock(); return; }   // 블록 위에 남았으면 먼저 빈자리로 내려온다
-  st.mood = ['happy', 'happy', 'think', 'listen', 'surprised', 'idle'][Math.floor(Math.random() * 6)];   // 쉬는 표정도 바뀐다
+  st.mood = 'idle';   // v250: 무작위 표정 금지 — 쉬는 기본 표정은 idle, 표정은 행동·사용자 반응에서만 바뀐다
   const kinds = reducedMotion()
     ? [['walk', 22], ['sit', 16], ['look', 14], ['sleep', 10], ['lick', 11], ['yawn', 9]]
     : [['walk', 22], ['sit', 15], ['look', 12], ['wave', 8], ['stretch', 7], ['sleep', 6], ['jump', 6], ['cheer', 7], ['lick', 8], ['yawn', 7]];
@@ -1372,7 +1372,7 @@ function chooseAliveAction(now) {
   if (kind === 'walk' && now < arriveStayUntil) kind = Math.random() < 0.55 ? 'look' : 'sit';   // 도착 직후에는 다시 걷지 않고 머문다
   lastAliveKind = kind;
   if (kind === 'walk') {
-    st.mood = ['think', 'happy', 'idle', 'think'][Math.floor(Math.random() * 4)];
+    st.mood = 'idle';   // v250: 걷기 표정은 mood 무작위 대신 걷기 속도·방향(faceForAction)으로만 정한다
     startAutonomousWalk();
     // 자율 이동은 날지 않는다. 멀면 깡충 뛰어서 한 번에 목적지까지 간다(순간 이동처럼 보이지 않게).
     return;
@@ -1659,13 +1659,10 @@ function tickFrame(now) {
     // 클릭한 곳·아이콘 곁에서는 placeStayUntil까지 그 자리에서 둘러보고 앉는다.
     st.act = null;
     startAutonomousWalk();
-  } else if (hearing() && !st.groundTrip && (st.mode === 'walk' || st.act)) {
-    // 듣는 동안 정지: 가던 길을 버리고 그 자리에서 앞을 보고 서서 듣는다.
-    st.mode = 'rest'; st.act = null; st.gait = null; st.speed = 0; st.vx = 0; st.vy = 0; st.run = false;
-    st.tx = st.x; st.ty = st.y; st.until = Math.max(st.until || 0, now + 1800);
-    pet.classList.remove('walking');
-    requestView('front');
-  } else if (st.mode === 'walk' && (alive() || st.groundTrip)) {
+  } else if (hearing() && !st.groundTrip && st.act) {
+    // v250: 듣는 동안에도 이동은 막지 않는다(사용자 지시). 하던 몸동작만 정리하고 걷기는 그대로 이어 간다.
+    st.act = null;
+  } else if (st.mode === 'walk' && (alive() || st.groundTrip || hearing())) {
     // 토끼 깡충 보행: 목적지를 한 번 정하면 그 직선으로만 간다.
     // ① 제자리에서 45도씩(한 칸 95ms) 돌되, 마지막 한 칸부터는 웅크리며 출발을 겹친다
     // ② 웅크리기(땅, 위치 고정)
@@ -1722,12 +1719,9 @@ function tickFrame(now) {
           arriveStayUntil = now + 3600 + Math.random() * 2200;
           if (st.groundTrip) { const gt = st.groundTrip; st.groundTrip = null; gt.done(); }
           st.until = now + restMs() + 2600 + Math.random() * 1800;
-          st.mood = ['happy', 'think', 'listen', 'happy'][Math.floor(Math.random() * 4)];
+          st.mood = 'idle';   // v250: 도착할 때도 무작위 표정·무작위 대사 없이 idle 로 돌아온다
           pet.classList.remove('walking');
           setTimeout(showHintBubble, 500);
-          if (Math.random() < 0.12 && !hearing() && now >= quietUntil && !bubble.classList.contains('show') && !document.body.classList.contains('folder-open')) {
-            say(LINES[Math.floor(Math.random() * LINES.length)], { ms: 2000, speak: false });
-          }
         } else {
           // 출발·도착 가감속: 첫 깡충은 짧게(55%)→둘째 82%→이후 100%로 붙고,
           // 마지막 깡충은 남은 거리만큼만 가며 시간을 늘려(×1.3) 부드럽게 착지한다.
@@ -1794,21 +1788,10 @@ function tickFrame(now) {
   } else if (st.mode === 'rest' && !st.act && alive() && now > st.until) {
     chooseAliveAction(now);
   }
-  // 가만히 있을 때 가끔 혼잣말 (숨 쉬는 느낌 + 살아 있는 느낌)
-  if (alive() && !hearing() && now >= quietUntil && !bubble.classList.contains('show') && !document.body.classList.contains('folder-open') && now >= nextChatterAt) {
-    const [line, face] = pickOne(CHATTER);
-    lastChatter = now;
-    nextChatterAt = now + 30000 + Math.random() * 25000;
-    setFace(face, 3200);
-    say(line, { ms: screenMode() ? 2200 : 3000, speak: false });
-  }
-  // 쉬는 동안에도 표정은 2~4초마다 살짝 바뀐다. 무표정·뒷모습으로 오래 서 있지 않는다.
-  // 바쁜 상태로 쉬고 있어도(안내 대기 등) 표정은 이어서 바뀐다.
-  if (!document.hidden && st.mode === 'rest' && now >= nextMoodAt && now >= explicitFaceUntil) {
-    const moods = ['happy', 'think', 'listen', 'happy', 'surprised', 'think'];   // 무표정으로 오래 머물지 않는다
-    st.mood = moods[Math.floor(Math.random() * moods.length)];
-    nextMoodAt = now + 2000 + Math.random() * 2000;
-  }
+  // v250: 가만히 있을 때 무작위 혼잣말과 무작위 표정 전환을 하지 않는다(사용자 지시: 맥락 없는 표정·말 금지).
+  // CHATTER 대사는 사용자가 쓰다듬거나 반응할 때 쓰는 곳에서만 그대로 쓴다.
+  // v250 (2027-01-02 사용자 지시): 혼자 가만히 있을 때 무작위로 표정(놀람 포함)을 바꾸던 타이머를 뺐다.
+  // 표정은 사용자 행동·대화 맥락과 행동(actionFace)에만 따른다. nextMoodAt 변수는 남겨 둔다(참조 없음).
   // 가끔 고개를 살짝 기울여 둘러보고 표정을 바꾼다. 아이콘 위로 가지는 않는다.
   const canLook = !document.hidden && (!st.busy || hearing()) && !st.jump && !pending && !picking && !learning
     && !document.body.classList.contains('carrying') && !overlayOpen();
@@ -8798,7 +8781,8 @@ document.addEventListener('pointerdown', (e) => {
 // 듣기는 은리를 두 번 누르거나, 설정에서 이름 호출을 켠 경우에만 시작한다.
 let tapMoveSeq = 0;   // 새 터치가 오면 옛 이동의 도착 톡 치기는 버린다
 function tapToListen(x, y) {
-  if (st.busy || pending || picking || learning) return;
+  // v250: 듣는 중에는 st.busy가 listening 때문에 참으로 남는다. 듣기(hearing)일 때는 터치 이동을 막지 않는다.
+  if ((st.busy && !hearing()) || pending || picking || learning) return;
   const seq = ++tapMoveSeq;
   // 터치한 곳으로 간다: 가까우면 작은 깡충으로 걷고, 조금 멀면 큰 깡충 빠른 걸음, 너무 멀면 더 큰 깡충으로 뛰어가기.
   // 8방향으로 몸을 돌려 뒤로 걷지 않고, 도착 전에는 속도를 줄인다(tick 걷기).
@@ -8821,13 +8805,13 @@ function tapToListen(x, y) {
       if (kind === 'look') { lookUntil = st.act.until; lookTilt = dir * 5; lookShift = dir * 4; }
       lastAliveKind = kind;
     }
-    setFace('happy', 1400);
+    if (!hearing()) setFace('happy', 1400);   // v250: 듣는 중에는 도착해도 듣기 표정(listen)을 유지한다
   };
   clearTimeout(scrollDodge.timer); scrollDodge.active = false;   // 터치가 스크롤 복귀보다 먼저다
   hideHintBubble();
   if (dist <= 28 && st.mode !== 'walk') arriveTap();
   else walkToGround(tx, ty, false, true).then(() => { if (seq === tapMoveSeq) arriveTap(); });   // v162: 터치한 곳으로 우회 없이 바로 간다   // 빠른 연속 터치는 마지막 위치만, 중간 목적지는 거치지 않는다
-  if (!wakeArmed) setListenState('마이크 꺼져 있어요 · 유결을 두 번 누르면 들어요');
+  if (!wakeArmed && !hearing()) setListenState('마이크 꺼져 있어요 · 유결을 두 번 누르면 들어요');   // v250: 듣는 중에는 '마이크 꺼짐' 표시로 덮지 않는다
 }
 
 // 길게 누른 아이콘: 기억한 이름 보여 주고 고치기·지우기

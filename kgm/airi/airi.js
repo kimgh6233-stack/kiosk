@@ -121,15 +121,17 @@ document.body.append(me,pill,T,P,G,paw);
 let bt=0,pt2=0,pillHold=0,folded=false,away=false;
 const narrow=()=>matchMedia("(max-width:520px)").matches;
 function pillOn(ms){pill.classList.add("on");clearTimeout(pt2);if(ms)pillHold=Infinity}
-function pillOff(){if(narrow()&&!folded&&performance.now()>=pillHold)pill.classList.remove("on")}
+function pillOff(){/* v16: 알약은 기본 표시 유지(사용자가 접기 할 때만 접힘) */}
 const BLK="#big,input,select,textarea,button,h1,h2,h3,h4,summary,p,li,td,th,.nm,.px,.basis,.src,.hd,.note,.sm,.crow,.scc,.cash,.bk,.bar,.q,.kpi2 .k,.gauge-card,.slidepill,.snap";
 let blkEls=[],blkAt=0;
 function blockers(){const n=performance.now();if(n-blkAt>1500){blkAt=n;blkEls=[...document.querySelectorAll(BLK)].filter(x=>!x.closest("#airi,#airiP,#airiPill,#airiT,#airiOps .note,.tabs,#airiF"))}
  return blkEls.map(x=>x.getBoundingClientRect()).filter(r=>r.width>4&&r.height>4&&r.bottom>0&&r.top<innerHeight)}
 function hits(x,y,w,h,B){let n=0;for(const r of B)if(x<r.right&&x+w>r.left&&y<r.bottom&&y+h>r.top)n++;return n}
 function showPaw(){paw.classList.add("on");clearTimeout(showPaw.t);showPaw.t=setTimeout(()=>paw.classList.remove("on"),7000)}
-function bubble(t,ms){clearTimeout(bt);T.textContent=t;T.scrollTop=0;T.classList.add("on");if(ms)bt=setTimeout(()=>T.classList.remove("on"),ms)}
-function hush(){clearTimeout(bt);T.classList.remove("on")}
+const HOME_SAY="저 여기 있어요. 바로가기를 누르면 안내창이 열려요.";/* v16: 기본 말풍선 */
+function homeBubble(){try{if(folded||document.body.classList.contains("airi-away"))return;if(P.classList.contains("on")||G.classList.contains("on"))return;bubble(HOME_SAY,0)}catch(e){}}
+function bubble(t,ms){clearTimeout(bt);T.textContent=t;T.scrollTop=0;T.classList.add("on");if(ms)bt=setTimeout(()=>{T.classList.remove("on");bt=setTimeout(homeBubble,900)},ms)}
+function hush(){clearTimeout(bt);T.classList.remove("on");bt=setTimeout(homeBubble,900)}
 const tabs=document.querySelector("nav.tabs");
 const inp=P.querySelector("input"),mb=P.querySelector('[data-a=mute]');
 let mute=false;try{mute=localStorage.getItem("airi_mute")==="1"}catch(e){}
@@ -164,7 +166,8 @@ function box(){const w=me.offsetWidth,h=me.offsetHeight,W=document.documentEleme
  const y1=bot-h-PILL-8;return{w,h,W,bot,x0:8,x1:Math.max(8,W-w-8),y0:Math.min(top+64,y1),y1,roam:Math.max(top+64,y1-130)}}
 function mode(m){S.mode=m;me.className=m}
 {const b=box();S.x=S.tx=b.x1-8;S.y=S.ty=b.y1}
-face("front");mode("idle");if(!narrow())pill.classList.add("on");
+face("front");mode("idle");pill.classList.add("on");pillHold=Infinity;/* v16: 작은 화면에서도 알약 기본 표시 */
+setTimeout(function(){try{homeBubble()}catch(e){}},700);
 function wake(){S.last=Date.now();if(S.mode==="smile"||S.mode==="down"){paw.classList.remove("on");mode("idle");face("front");S.tx=S.x;S.ty=S.y;S.next=performance.now()+2500}}
 function goTo(cx,cy){const b=box();S.stay=true;
  /* 숫자·카드 겹침 0: 탭 지점 위가 아니라 옆·아래 안전 자리 중 겹침 없는 가장 가까운 곳 */
@@ -205,12 +208,12 @@ function comeOut(){wake();stopListen();closeGuide();P.classList.remove("on");
  const b=box(),B=blockers();let best=null;
  for(let gx=0;gx<=6;gx++)for(let gy=0;gy<=8;gy++){const x=b.x0+(b.x1-b.x0)*gx/6,y=b.roam+(b.y1-b.roam)*gy/8,n=hits(x,y,b.w,b.h+PILL,B),d=Math.hypot(x-S.x,y-S.y);if(!best||n<best.n||(n===best.n&&d<best.d))best={x,y,n,d}}
  mode("sniff");if(best&&best.n===0){S.tx=best.x;S.ty=best.y;S.stay=true;const d=Math.hypot(S.tx-S.x,S.ty-S.y);setTimeout(()=>{if(S.mode==="sniff")mode(d>200&&!calm?"run":"walk")},650)}
- pillOn(9000);bubble("저 여기 있어요. 바로가기를 누르면 안내창이 열려요.",5500)}
+ pillOn(9000);bubble(HOME_SAY,5500)}
 function close_(keep){stopListen();clearTimeout(S.ask);P.classList.remove("on");inp.value="";hush();if(keep!==true)pillOff();inp.blur();mode("idle");S.next=performance.now()+1500}
 pill.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const k=b.dataset.p;
  if(k==="go"){if(G.classList.contains("on"))closeGuide();else{P.classList.remove("on");G.classList.add("on");bubble("어디로 안내할까요?",3500);pillOn(9000)}return}
  if(k==="talk"){stopListen();textCard("글자로 입력해 주세요.");return}
- if(k==="fold"){folded=!folded;pill.classList.toggle("fold",folded);b.textContent=folded?"아이리 펴기":"접기";me.style.visibility="visible";if(folded){pillHold=0;closeGuide();close_(true);hush();paw.classList.remove("on");pill.classList.add("on")}else{if(narrow())pillOn(6000)}}});
+ if(k==="fold"){folded=!folded;pill.classList.toggle("fold",folded);b.textContent=folded?"아이리 펴기":"접기";me.style.visibility="visible";if(folded){pillHold=0;closeGuide();close_(true);hush();paw.classList.remove("on");pill.classList.add("on")}else{pillOn(6000);setTimeout(homeBubble,200)}}});
 addEventListener("focusin",e=>{const t=e.target;if(t&&t.matches&&t.matches("input,textarea,select")&&!P.contains(t))document.documentElement.classList.add("airi-typing")});
 addEventListener("focusout",()=>document.documentElement.classList.remove("airi-typing"));
 /* 대파AI Worker(Gemini) 두뇌 — 로컬 answer가 못 알아들은 자유 질문 1개만 보낸다 (2027-01-01)
@@ -276,7 +279,7 @@ let pt=performance.now();
 function tick(now){const dt=Math.min(50,now-pt)/1000;pt=now;const b=box(),idleFor=Date.now()-S.last;
  if(S.mode==="listen"&&idleFor>=60000)close_();
  if(S.mode!=="listen"){
-  if(idleFor>=60000&&S.mode!=="smile"&&S.mode!=="down"){S.stay=false;S.tx=Math.max(b.x0,Math.min(S.x,b.x1-74));S.ty=b.y1;pillOff();hush();mode("down")}
+  if(idleFor>=60000&&S.mode!=="smile"&&S.mode!=="down"){S.stay=false;S.tx=Math.max(b.x0,Math.min(S.x,b.x1-74));S.ty=b.y1;mode("down")}
   if((S.mode==="idle"||S.mode==="sniff")&&now>S.next){const r=Math.random();
    if(!calm&&!S.stay&&r<.6){const B=blockers();let ok=null;for(let q=0;q<8&&!ok;q++){const x=b.x0+Math.random()*(b.x1-b.x0),y=b.roam+Math.random()*(b.y1-b.roam);if(!hits(x,y,b.w,b.h+PILL,B))ok=[x,y]}if(ok){S.tx=ok[0];S.ty=ok[1];mode("walk")}else{mode("idle");S.next=now+3000}}
    else if(r<.8){mode("sniff");S.next=now+2300}
@@ -310,7 +313,7 @@ function checks(){const o=[],ov=(r1,r2)=>r1.left<r2.right&&r1.right>r2.left&&r1.
  o.push(["근무처","이 페이지의 화면 안내(차트·시세·메뉴)"+(document.getElementById("chart")?" · 확인됨":" · 확인 안 됨")]);
  const an=getComputedStyle(me.querySelector(".b")).animationName;o.push(["살아 움직임",calm?"움직임 줄임 설정을 따르는 중":(an&&an!=="none"?"움직이는 중 ("+S.mode+")":"지금은 멈춰 있어요")]);
  o.push(["번호 숨김",(paw.classList.contains("on")?"발바닥 요청으로 보이는 중":"숨김")+" · 말풍선·알약·안내 창에 번호 없음: "+(/000004/.test(P.textContent+pill.textContent+T.textContent)?"확인 필요":"정상")]);
- o.push(["알약","바로가기 · 텍스트로 말하기 · 접기"+(narrow()?" (작은 화면은 탭하면 나타남)":"")]);
+ o.push(["알약","바로가기 · 텍스트로 말하기 · 접기 · 기본 표시"+(narrow()?" (작은 화면도 기본 표시)":"")]);
  o.push(["음성","녹음 파일 한 세트만 사용 · 마이크는 두 번 누를 때만 켜짐("+(SR?"이 브라우저에서 지원":"이 브라우저에서 지원 안 됨")+") · 한 목소리인지는 확인 안 됨(직접 들어 봐야 해요)"]);
  const me_r=me.getBoundingClientRect(),pr=pill.getBoundingClientRect();let hit=0;
  if(!folded&&!away)document.querySelectorAll("#big,main input,select,.seg button,.chips button,.q,.mini").forEach(x=>{if(x.closest("#airiP,#airiOps"))return;const r=x.getBoundingClientRect();if(r.width&&r.height&&r.bottom>0&&r.top<innerHeight&&(ov(me_r,r)||(pill.classList.contains("on")&&ov(pr,r))))hit++});

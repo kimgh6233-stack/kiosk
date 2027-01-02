@@ -775,7 +775,7 @@ try{
 const move=i=>{pill.style.width=(100/btns.length)+"%";pill.style.transform="translateX("+(i*100)+"%)";btns.forEach((b,j)=>b.classList.toggle("on",j===i))};
 btns.forEach((b,i)=>b.onclick=()=>{move(i);const t=document.getElementById(b.dataset.go);if(b.dataset.go==="home")scrollTo({top:0,behavior:"smooth"});else if(t)t.scrollIntoView({behavior:"smooth"})});
 nav.addEventListener("keydown",e=>{if(e.key!=="ArrowRight"&&e.key!=="ArrowLeft")return;const cur=btns.findIndex(b=>b.classList.contains("on"));const nx=(cur+(e.key==="ArrowRight"?1:-1)+btns.length)%btns.length;btns[nx].focus();btns[nx].click()});
-move(0)})();</script><script src="airi/airi.js?v=13" defer></script>
+move(0)})();</script><script src="airi/airi.js?v=16" defer></script>
 <script>if("serviceWorker" in navigator){addEventListener("load",()=>{navigator.serviceWorker.register("sw.js?v=53").then(r=>r.update()).catch(()=>{});navigator.serviceWorker.addEventListener("controllerchange",()=>{if(!sessionStorage.getItem("kgm-sw-reloaded")){sessionStorage.setItem("kgm-sw-reloaded","1");location.reload()}})})}</script></body>
 </html>
 
