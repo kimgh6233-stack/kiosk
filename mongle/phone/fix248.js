@@ -190,9 +190,18 @@
     return { l: x0, r: x1, t: y0, b: y1, cx, w: x1 - x0, h: y1 - y0 };
   }
   function topSafe() {
+    // v252: 상단 안내 배너(#dc198-limit)가 보이면 그 아래를 안전선으로 삼아 말풍선·이름표가 배너를 덮지 않게 한다.
+    let top = 0;
     const bd = document.getElementById('dc-version-badge');
-    if (bd) { const r = bd.getBoundingClientRect(); if (r.height > 0) return Math.max(0, Math.round(r.top - 2)); }
-    return 0;
+    if (bd) { const r = bd.getBoundingClientRect(); if (r.height > 0) top = Math.max(0, Math.round(r.top - 2)); }
+    const note = document.getElementById('dc198-limit');
+    if (note) {
+      const cs = getComputedStyle(note); const nr = note.getBoundingClientRect();
+      if (nr.width > 80 && nr.height > 8 && cs.display !== 'none' && cs.visibility !== 'hidden' && parseFloat(cs.opacity) > 0.05 && nr.bottom > 0) {
+        top = Math.max(top, Math.round(nr.bottom + 3));
+      }
+    }
+    return top;
   }
   const rectOf = (el) => {
     if (!el) return null;
@@ -367,8 +376,10 @@
     for (const o of obstacles()) hard.push(o);
 
     const lower = (box.t + box.b) / 2 > vh * 0.42;
-    const bias = lower ? { above: 0, 'side-left': 1400, 'side-right': 1400, below: 3600 }
-                       : { below: 0, 'side-left': 1000, 'side-right': 1000, above: 2400 };
+    let bias = lower ? { above: 0, 'side-left': 1400, 'side-right': 1400, below: 3600 }
+                     : { below: 0, 'side-left': 1000, 'side-right': 1000, above: 2400 };
+    // v252: 이름 호출 "네!" 말풍선은 어디에 서 있든 답변 말풍선과 같은 머리 위(above) 앵커에 붙인다.
+    if (b.classList.contains('dc252-nae')) bias = { above: -1000000000000, 'side-left': 1000, 'side-right': 1000, below: 2400 };
     const cands = [];
     // 머리 위: 이름표가 있으면 이름표 위로 붙인다(이름표와 겹치지 않게)
     const topEdge = plateR ? Math.min(box.t, plateR.t) : box.t;

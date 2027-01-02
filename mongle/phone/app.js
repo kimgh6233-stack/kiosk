@@ -186,7 +186,14 @@ const DAEPA_WORKER_API = 'https://daepa-ai-worker.daepaai.workers.dev/v1/chat';
 // Worker 응답 {answer, mood, action, intent} → 기존 brain 모양 {reply, face, intent, action}
 function workerBrain(d, q) {
   const moodFace = { happy: 'happy', listen: 'listen', think: 'think', idle: 'idle' };
-  const out = { reply: String(d.answer).slice(0, 600), face: moodFace[d.mood] || 'happy', source: 'daepa-worker', intent: '', action: {} };
+  // v252 (2027-01-02 사용자 승인): Worker가 실제 날씨(route: "weather")를 돌려주면 그 답(기온·날씨·출처)을 그대로 보여 준다.
+  // 예전에는 action open_weather를 무조건 검색 안내(weather_search)로 바꿔 실제 날씨 답을 버렸다.
+  const weatherLive = d.route === 'weather' || (d.intent === 'weather' && /(?:℃|°C|Open-Meteo)/.test(String(d.answer || '')));
+  let answerText = String(d.answer).slice(0, 600);
+  // 출처 표기(CC BY 4.0)를 짧게 보강한다 — Worker 문구에 이미 괄호로 붙어 있으면 그대로 둔다.
+  if (weatherLive) answerText = answerText.replace(/출처\s*:\s*Open-Meteo(?!\s*\()/g, '출처: Open-Meteo (CC BY 4.0)');
+  const out = { reply: answerText, face: moodFace[d.mood] || 'happy', source: 'daepa-worker', intent: '', action: {}, weather: weatherLive };
+  if (weatherLive) { out.intent = 'weather_live'; return out; }   // 날씨 실응답은 검색 안내로 덮지 않는다(말풍선에 그대로)
   if (d.action === 'open_weather') { out.intent = 'weather_search'; out.action = { query: '오늘 날씨' }; }
   else if (d.action === 'open_transit') { out.intent = 'transit_nearby'; out.action = { mode: 'both' }; }
   else if (d.action === 'open_timer') {
@@ -271,6 +278,23 @@ function runBrainAction(brain) {
     say(reply, { ms: Math.min(9000, Math.max(4200, reply.length * 130)) });
   }
   st.busy = false;
+}
+// v252 (2027-01-02 사용자 승인): 날씨 질문은 로컬 parseWeather로 가로채지 않고 대파AI Worker의 실제 날씨
+// (POST /v1/chat dongchimi → route: "weather", 무료 Open-Meteo)를 먼저 받아 그대로 말풍선으로 보여 준다.
+// Worker가 실패하거나 오프라인이면 지금까지처럼 정직한 검색 안내(지어내지 않음 + 네이버 열기 버튼)로 폴백한다.
+async function answerWeatherLive(local, text) {
+  const seq = cmdSeq;
+  setFace('think', 2600);
+  say('잠깐 생각해 볼게요.', { ms: 1400, speak: false });
+  const wb = await askDaepaWorker(text || (local && local.query) || '오늘 날씨');
+  if (seq !== cmdSeq) { st.busy = false; return; }   // 기다리는 사이 새 명령이 오면 옛 날씨 답은 버린다
+  if (wb && wb.weather) {
+    st.busy = false;
+    setFace(FACES.includes(wb.face) ? wb.face : 'happy', 2600);
+    runBrainAction(wb);
+    return;
+  }
+  run(local, null);   // 실패·오프라인일 때만: 실제 날씨는 지어내지 않고 검색 화면에서 확인하도록 안내 + 네이버 열기
 }
 // v222: 아이폰 단축어(Shortcuts)가 주소로 보낸 텍스트·결제 알림·공유 내용을 읽고 응답·저장한다.
 function shortcutIncoming(text) {
@@ -835,6 +859,7 @@ function showHintBubble() {
 function hideHintBubble() { clearTimeout(hintTimer); if (bubble.classList.contains('hint')) { bubble.classList.remove('show', 'hint'); bubbleSpotLock = ''; } }   // v181: 예약된 안내가 입력창·폴더 위에 뒤늦게 뜨지 않게
 function say(text, { ms = 0, actions = [], speak = true, field = null, img = '', onDone = null, wide = false } = {}) {
   clearTimeout(hintTimer); bubble.classList.remove('hint');
+  if (!/^네!$/.test(String(text || '').trim())) bubble.classList.remove('dc252-nae');   // v252: 이름 호출 "네!" 전용 머리 위 앵커 표시는 다른 말풍선이 뜨면 푼다
   // 금융·결제·비밀번호 폴더에서는 말풍선을 띄우지 않는다.
   // 사용자가 직접 연 이름 입력칸(field)만 예외로 둔다.
   try { if (!field && (sensitiveFolderOpen() || document.body.classList.contains('folder-open') || document.body.classList.contains('folder-opening'))) { hideBubble(); if (onDone) onDone(); return; } } catch { /* 초기화 전이면 그대로 진행 */ }   // v177: 폴더 열림 중에는 이름 입력칸 말고 말풍선을 띄우지 않는다. v181: 폴더로 가는 중도 같다
@@ -2064,7 +2089,11 @@ function bubbleSize() {
   // 키보드·폴더 상태가 바뀌면 말풍선 최대 높이가 달라지므로 크기 캐시도 함께 나눈다.
   const key = `${bubbleText.textContent}|${bubbleActions.textContent}|${bubbleImg.hidden ? '' : bubbleImg.src.length + ':' + bubbleImg.src.slice(-24)}|${bubble.classList.contains('has-field')}${bubble.classList.contains('long')}${bubble.classList.contains('hint')}${bubble.classList.contains('has-actions')}|${innerWidth}x${innerHeight}|kb${keyboardInset > 80 ? 1 : 0}|folder${document.body.classList.contains('folder-open') ? 1 : 0}`;
   if (!bubbleSizeCache || bubbleSizeCache.key !== key) {
-    bubbleSizeCache = { key, w: bubble.offsetWidth, h: bubble.offsetHeight };
+    const w = bubble.offsetWidth, h = bubble.offsetHeight;
+    // v252: 설정창(홈센터)은 말풍선을 display:none으로 숨기므로 그동안 잰 0×0 크기는 캐시하지 않는다.
+    // (0폭으로 굳으면 설정을 닫은 뒤 말풍선이 몸 옆 0폭 자리로 가 몸을 덮었다 — 이름 호출 "네!" 위치 수정 중 발견)
+    if (w > 0 && h > 0) bubbleSizeCache = { key, w, h };
+    else return { key, w, h };
   }
   return bubbleSizeCache;
 }
@@ -2260,6 +2289,8 @@ function placeBubble() {
   ];
   // 머리 옆을 먼저 고르고, 위·아래는 자리가 없을 때만 쓴다.
   const bias = { 'side-left': 0, 'side-right': 0, above: 5200, below: 11000 };
+  // v252: 이름 호출 "네!" 말풍선은 답변 말풍선과 같은 머리 위(above) 앵커에 항상 붙인다(위 자리가 보이면).
+  if (bubble.classList.contains('dc252-nae') && fitsAbove) bias.above = -100000000;
   const isHint = bubble.classList.contains('hint');
   const usableSpots = isHint ? spots.filter((sp) => sp.kind !== 'below') : spots;
   // v130: 잠근 쪽이 지금 자리에서 안 맞으면 잠금을 풀고 다시 고른다(오른쪽 끝으로 이동한 경우).
@@ -2723,6 +2754,7 @@ function answerWake(base) {
   // 듣기 표정(listen)으로 대답하고, 그대로 명령 듣기로 이어 간다. 예전처럼 1.8초 기다렸다가 "뭘 하고 싶으세요?"를 길게 말하지 않는다.
   wakeMuteUntil = performance.now() + (store.voice ? 1700 : 250);   // 내 "네!" 소리가 명령으로 다시 들리지 않게 잠깐 막는다
   enterCmdMode(Math.max(base, wakeLen), true);   // 말풍선은 say가 띄우고, 듣기 표정·명령 듣기로 바로 들어간다
+  bubble.classList.add('dc252-nae');   // v252: 이름 호출 "네!"는 답변 말풍선과 같은 머리 위(above) 앵커에 붙인다
   say('네!');   // 말풍선 "네!" · 음성이 켜져 있으면 제작 음성 "네! 말씀하세요"(1.5초)
 }
 // v251 (2027-01-02 사용자 승인): 이름 호출을 쓸 수 없을 때는 조용히 꺼지거나 끝없이 다시 켜지 말고,
@@ -3506,6 +3538,8 @@ async function handle(text, opts = {}) {
   const local = parseLocal(text, { petName: petName() });
   // v192: 동네 없이 막연히 "맛집"만 말했으면 조건을 음성으로 되묻는다("주변 맛집"은 기존 위치 안내).
   if (local && local.action === 'place_search' && local.nearby && !/(주변|근처|현재\s*위치|가까운|내\s*주변)/.test(text)) { askPlaceWithVoice(local.category || local.query); return; }
+  // v252 (2027-01-02 사용자 승인): "○○ 날씨 어때?"처럼 로컬 parseWeather가 잡은 날씨 질문도 Worker 실제 날씨를 먼저 받는다.
+  if (local && local.action === 'weather_search') { await answerWeatherLive(local, text); return; }
   if (local) { run(local, null); return; }
 
   // v222: 정해진 규칙에 안 걸리는 자유 질문·대화·복합 명령은 무료 Gemini 두뇌에 물어본다(실패하면 안내로 안전하게 폴백).

@@ -43,17 +43,10 @@
   }
   function setState(text) { const st = $('#listen-state'); if (st) st.textContent = text; }
   function clampBubble() {
-    const b = $('#bubble'); if (!b || !b.classList.contains('show')) return;
-    if (window.__fix248 && document.body.classList.contains('screen-mode')) return;   // v248: 말풍선 자리는 fix248이 맡는다(인라인 transform 덮어쓰기 금지)
-    const r = b.getBoundingClientRect();
-    let dx = 0, dy = 0;
-    if (r.left < 8) dx = 8 - r.left;
-    if (r.right > innerWidth - 8) dx = (innerWidth - 8) - r.right;
-    if (r.top < 8) dy = 8 - r.top;
-    if (r.bottom > innerHeight - 8) dy = (innerHeight - 8) - r.bottom;
-    // v246: 이전 clamp 이동을 지우고 하나만 적용한다(누적 append가 말풍선 튐 원인).
-    const baseT = (b.style.transform || '').replace(/\s*translate\(-?\d+px,-?\d+px\)\s*$/, '');
-    b.style.transform = (dx || dy) ? baseT + ` translate(${Math.round(dx)}px,${Math.round(dy)}px)` : baseT;
+    // v252 (2027-01-02 사용자 승인): 말풍선 자리는 app.js placeBubble(--bx/--by → CSS transform)과 fix248이 정한다.
+    // 예전에는 여기서 inline transform을 덮어써(--bx/--by 무력화) 숨겨진 말풍선의 0,0 자리를 기준으로 translate(8px,8px)를
+    // 박아 버려, 다음에 뜬 말풍선(이름 호출 "네!")이 유결 머리가 아니라 화면 왼쪽 위로 튀었다. 위·아래·좌우 한계는 placeBubble이 이미 지킨다.
+    return;
   }
   setInterval(clampBubble, 600);
 
